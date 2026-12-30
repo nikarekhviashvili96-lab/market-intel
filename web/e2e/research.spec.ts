@@ -420,7 +420,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(topic).toHaveValue("Open banking");
       await topic.fill("");
       const names = form.getByRole("option");
-      await expect(names).toHaveText(["Resolution", "Supervision", "Deposit insurance", "Emergency liquidity", "Crypto", "Payments", "AML"]);
+      await expect(names).toHaveText(["Banking Sector Overview", "Resolution", "Supervision", "Deposit insurance", "Emergency liquidity", "Crypto", "Payments", "AML"]);
       await scan(page, `the open list of topics at ${width} px`);
       await pictures(page, "topics", width);
       await topic.pressSequentially("su");

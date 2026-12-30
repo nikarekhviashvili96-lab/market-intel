@@ -23,7 +23,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ingest.research import check, doubts, fetch, findings, form, gaps, plan, reader, report, roles, shown
+from ingest.research import banking, check, doubts, fetch, findings, form, gaps, plan, reader, report, roles, shown
 
 TBILISI = dt.timezone(dt.timedelta(hours=4))
 REQUEST, PLAN, STATE = "request.json", "plan.json", "rounds.json"
@@ -65,7 +65,8 @@ def _today(now: dt.datetime) -> str:
 def start(folder: Path, now: dt.datetime) -> None:
     """The run begins: the time its limit counts from, and the date for the lead researcher."""
     _write(folder / STATE, {"started": now.isoformat(), "given": {}})
-    _write(material_file(folder, roles.LEAD), {"today": _today(now)})
+    topic = {"fixed_questions": banking.for_the_lead()} if banking.is_asked(_read(folder / REQUEST)) else {}
+    _write(material_file(folder, roles.LEAD), {"today": _today(now), **topic})
 
 
 def given(folder: Path) -> dict[str, list[str]]:
@@ -74,7 +75,7 @@ def given(folder: Path) -> dict[str, list[str]]:
 
 
 def the_plan(folder: Path) -> plan.Plan:
-    return plan.read(_read(folder / PLAN))
+    return plan.read(_read(folder / PLAN), banking.fixed(_read(folder / REQUEST)))
 
 
 def answers(folder: Path) -> dict[str, Any]:
@@ -99,24 +100,26 @@ def _send(folder: Path, shares: Mapping[str, Sequence[str]], materials: Mapping[
 def first(folder: Path, now: dt.datetime) -> plan.Plan:
     """The lead researcher's plan, checked and fixed, and its questions shared among the reading sessions. A
     PlanError goes up: without a plan nothing is researched."""
-    made = plan.first(_answer(folder, roles.LEAD))
+    made = plan.first(_answer(folder, roles.LEAD), banking.fixed(_read(folder / REQUEST)))
     _write(folder / PLAN, made.kept())
     shares = {session: made.of(n) for n, session in enumerate(roles.READING, 1)}
     _send(folder, {session: [q["id"] for q in questions] for session, questions in shares.items()},
-          {session: {"today": _today(now), "official_language": made.official_language, "questions": [_asked(q) for q in questions]}
+          {session: {"today": _today(now), "official_language": made.official_language, "questions": [_asked(q, made) for q in questions]}
            for session, questions in shares.items()})
     return made
 
 
-def _asked(question: Mapping[str, Any]) -> dict[str, Any]:
-    return {name: question[name] for name in _ASKED}
+def _asked(question: Mapping[str, Any], made: plan.Plan) -> dict[str, Any]:
+    """A question as a session gets it; one of a fixed topic with the figures it asks for as fields (banking.py)."""
+    wanted = banking.wanted(question["id"]) if banking.holds(made.questions) else []
+    return {**{name: question[name] for name in _ASKED}, **({"fields": wanted} if wanted else {})}
 
 
 # ── after a round ──────────────────────────────────────────────────────────────────────────────────────────────────
 def found_so_far(folder: Path) -> findings.Found:
     """Every answer so far, after the check."""
     sent = given(folder)
-    return findings.check_answers({session: _answer(folder, session) for session in sent}, reader.checked(folder), sent)
+    return findings.check_answers({session: _answer(folder, session) for session in sent}, reader.checked(folder), sent, with_fields=banking.holds(the_plan(folder).questions))
 
 
 def still_open(folder: Path, found: findings.Found, country: str) -> list[gaps.Gap]:
@@ -130,7 +133,7 @@ def draft_for_the_lead(folder: Path, country: str) -> tuple[dict[str, Any], list
     found = found_so_far(folder)
     left = {gap.question: gap for gap in still_open(folder, found, country)}
     answers, done = [s["question"] for s in found.statements], gaps.answered(found.statements, the_plan(folder).questions)
-    questions = [{**_asked(q), "statements": answers.count(q["id"]),
+    questions = [{**{name: q[name] for name in _ASKED}, "statements": answers.count(q["id"]),
                   "state": "open" if q["id"] in left or q["figure"] and q["id"] not in done else "answered" if q["id"] in answers else "searched, not found"} for q in the_plan(folder).questions]
     return ({"questions": questions, "statements_left_out": found.failed},
             [{name: s[name] for name in ("id", "question", "text", "level", "article", "figure", "press")} for s in found.statements])
@@ -157,7 +160,8 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
     lost = {q for had in _silent(folder, found).values() for q in had}
     done, still = gaps.answered(found.statements, made.questions), {gap.question for gap in still_open(folder, found, country)}
     old, by_code = made.questions[:before], made.questions[added:]
-    no_figure = [q["id"] for q in old if q["figure"] and q["id"] not in done]
+    lacks = banking.missing(found.statements) if banking.holds(made.questions) else {}
+    no_figure = [q["id"] for q in old if q["figure"] and q["id"] not in done or q["id"] in lacks]
     ids = list(dict.fromkeys([*(q["id"] for q in old if q["main"] and q["id"] in {*still, *lost, *no_figure}),  # every open main question first
                               *(q["id"] for q in old if q["id"] in lost), *no_figure, *(q["id"] for q in old if q["id"] in still), *thin,
                               *(q["id"] for q in made.questions[before:added]), *(q["id"] for q in by_code if q["body"] is None), *(q["id"] for q in by_code)]))
@@ -226,7 +230,10 @@ def refused_institutions(folder: Path, found: findings.Found) -> list[str]:
 def third(folder: Path, country: str, now: dt.datetime) -> list[str]:
     """The questions of the third round: the first of the main ones that are still open, when time and money are left for it."""
     found = found_so_far(folder)
-    ids = [q for share in _shares(folder, found, gaps.main_open(still_open(folder, found, country)), 1, MOST_THIRD) for q in share]
+    wanted = gaps.main_open(still_open(folder, found, country))
+    if banking.holds(the_plan(folder).questions):
+        wanted = list(dict.fromkeys([*wanted, *banking.without_a_needed_one(found.statements)]))
+    ids = [q for share in _shares(folder, found, wanted, 1, MOST_THIRD) for q in share]
     if not ids or not _has_room(folder, now, roles.THIRD):
         return []
     _send(folder, {roles.THIRD: ids}, {roles.THIRD: _material(folder, the_plan(folder), found, country, ids, now)})
@@ -256,11 +263,15 @@ def _material(folder: Path, made: plan.Plan, found: findings.Found, country: str
     """What a session of a later round is given: its questions with what is known of each, the run's documents, and what
     a session that ended without an answer had opened for them."""
     counted = {gap.question: gap for gap in still_open(folder, found, country)}
+    lacks = banking.missing(found.statements) if banking.holds(made.questions) else {}
     questions = []
     for q in made.questions:
         if q["id"] in ids:
             gap = counted.get(q["id"])
-            questions.append({**_asked(q), "searches_that_count": gap.searches if gap else 0,
+            asked = _asked(q, made)
+            if "fields" in asked:
+                asked["fields"] = [f for f in asked["fields"] if f["what"] in lacks.get(q["id"], ())]  # those that are still missing
+            questions.append({**asked, "searches_that_count": gap.searches if gap else 0,
                               "a_search_in_the_official_language_counts": gap.has_local if gap else False,
                               "statements_there": [{"id": s["id"], "text": s["text"], "figure": s["figure"]} for s in found.statements if s["question"] == q["id"]]})
     questions.sort(key=lambda q: ids.index(q["id"]))
@@ -291,7 +302,10 @@ def for_the_editor(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]], 
     settled = doubts.settle(found.statements, list(asked), answers(folder))
     findings.count_the_main_questions(settled.statements, the_plan(folder).questions, found, given(folder), _queries(folder), _country(folder))
     findings.hold_a_statement(settled.statements, found)
-    return (*report.editor_draft(found, settled, the_plan(folder).questions), found, settled)
+    head, statements = report.editor_draft(found, settled, the_plan(folder).questions)
+    if banking.holds(the_plan(folder).questions):
+        head = {"has_tables_of_its_own": True, **head}
+    return head, statements, found, settled
 
 
 def _final(folder: Path) -> tuple[findings.Found, check.Record, dict[str, str]]:

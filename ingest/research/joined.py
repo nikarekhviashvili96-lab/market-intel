@@ -14,7 +14,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from ingest.research import form, reader, roles, rounds, shown, skills
+from ingest.research import banking, form, reader, roles, rounds, shown, skills
 
 _LIMIT = re.compile(r"(?:claude (?:ai )?usage limit reached|you['’]ve (?:hit|reached) your (?:[\w-]+ ){0,2}limit)(?!\w)", re.IGNORECASE)
 REFUSAL_FILE = "refused.json"  # why a draft was not made; its folder is the reader's, where no session can write
@@ -147,14 +147,14 @@ def _planned(folder: Path) -> dict[str, Any]:
     return {
         "reason": None, "at_limit": at_limit, **_answered(kept), "methods": methods_of(kept), "plan": rounds.the_plan(folder).kept(), "given": rounds.given(folder),
         "queries": {session: shown.queries(folder, session) for session in kept if session in roles.SEARCHING},
-        "usage": {session: k["usage"] for session, k in kept.items()}, **_what_was_read(folder)}
+        "usage": {session: k["usage"] for session, k in kept.items()}, **_what_was_read(folder, with_who=banking.is_asked(json.loads((folder / rounds.REQUEST).read_text(encoding="utf-8"))))}
 
 
 def _answered(kept: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     return {"answers": {session: k["answer"] for session, k in kept.items()}, "model": ", ".join(sorted({k["model"] for k in kept.values() if k["model"]}))}
 
 
-def _what_was_read(folder: Path) -> dict[str, Any]:
+def _what_was_read(folder: Path, with_who: bool = False) -> dict[str, Any]:
     record, opened = reader.checked(folder), {d["number"]: d["opened_at"] for d in reader.Record(folder).documents}
     return {
         "documents": [{"number": d.number, "address": d.address, "title": d.title, "label": d.label, "length": d.length,
@@ -164,4 +164,5 @@ def _what_was_read(folder: Path) -> dict[str, Any]:
         "unreadable": list(record.unreadable),
         "refused": list(record.refused),
         "refused_more": record.refused_more,
+        **({"refused_by": {session: list(addresses) for session, addresses in record.refused_by.items()}} if with_who else {}),
     }

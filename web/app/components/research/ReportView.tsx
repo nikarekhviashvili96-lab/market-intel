@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { keepCase } from "@/lib/keep-case";
 import { countryNamed } from "@/lib/research-countries";
 import { dayOf, PARTIAL, partialLine, PRESS_ONLY, requestTitle, RESEARCH_PATH, type Block, type Found, type NotCovered, type Partial, type Report, type Row, type Sentence, type Source } from "@/lib/research";
+import BankingTables, { BANKING_PARTS } from "./BankingTables";
 import Cites, { EvidenceFrame } from "./Cites";
 import SectionList from "./SectionList";
 
@@ -213,9 +214,15 @@ export default function ReportView({ report, children }: { report: Report; child
         { id: "also-found", heading: "Also found", groups: only(body.plain, false), isClosed: true },
       ].filter((list) => list.groups.length > 0)
     : [{ id: "found", heading: "What was found", groups: body.plain, isClosed: false }];
+  const [short, glance] = [body.inShort.length ? [{ id: "in-short", label: "In short" }] : [], body.glance.length ? [{ id: "at-a-glance", label: "At a glance" }] : []];
+  const inShort = body.inShort.length ? (
+    <section id="in-short" className={PART} data-testid="research-in-short">
+      <h2 className={TITLE}>In short</h2>
+      <Paragraph sentences={body.inShort} />
+    </section>
+  ) : null;
   const parts = [
-    ...(body.inShort.length ? [{ id: "in-short", label: "In short" }] : []),
-    ...(body.glance.length ? [{ id: "at-a-glance", label: "At a glance" }] : []),
+    ...(body.banking ? [...glance, ...BANKING_PARTS, ...short] : [...short, ...glance]),
     ...body.sections.map((section, i) => ({ id: `section-${i + 1}`, label: section.heading })),
     ...lists.map((list) => ({ id: list.id, label: list.heading })),
     { id: "sources", label: "Sources" },
@@ -254,17 +261,18 @@ export default function ReportView({ report, children }: { report: Report; child
             ) : null}
             {body.partial ? <PartialNote partial={body.partial} /> : null}
           </header>
-          {body.inShort.length ? (
-            <section id="in-short" className={PART} data-testid="research-in-short">
-              <h2 className={TITLE}>In short</h2>
-              <Paragraph sentences={body.inShort} />
-            </section>
-          ) : null}
+          {body.banking ? null : inShort}
           {body.glance.length ? (
             <section id="at-a-glance" className={PART} data-testid="research-glance">
               <h2 className={TITLE}>At a glance</h2>
               <Table label="At a glance" columns={["Question", "Answer"]} rows={body.glance.map((line) => ({ cells: [line.question, line.answer], cites: line.cites, pressOnly: line.pressOnly }))} />
             </section>
+          ) : null}
+          {body.banking ? (
+            <>
+              <BankingTables banking={body.banking} sources={body.sources} title={TITLE} part={PART} />
+              {inShort}
+            </>
           ) : null}
           {body.sections.map((section, i) => (
             <section key={i} id={`section-${i + 1}`} className={PART} data-testid="research-section">
