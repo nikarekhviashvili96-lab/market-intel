@@ -1,0 +1,8 @@
+{
+  "note": "Not a key: the base is one letter repeated. Both sides must make this signature.",
+  "letter": "a",
+  "times": 43,
+  "time": "1700000000",
+  "body": "{\"figures\":{\"revenue\":\"1000\"},\"values\":[]}",
+  "signature": "97907073db110575ee87ce8d6f2d51e8ce37822fe3ce451116993799720bfadd"
+}

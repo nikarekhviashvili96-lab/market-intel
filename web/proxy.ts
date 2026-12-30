@@ -3,6 +3,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isPublicPath } from "@/lib/auth-confirm";
+import { isCalculation } from "@/lib/companies/valuation-service";
 import { oldNews } from "@/lib/redirects";
 import { supabaseEnv } from "@/lib/supabase/env";
 
@@ -31,7 +32,7 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user && !isPublicPath(request.nextUrl.pathname)) {
+  if (!user && !isPublicPath(request.nextUrl.pathname) && !isCalculation(request.nextUrl.pathname)) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";
     login.search = "";

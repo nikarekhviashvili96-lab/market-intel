@@ -10,11 +10,13 @@ import { RowsSkeleton } from "@/app/components/Skeleton";
 import { noFiguresBecause, readingNote, wishState } from "@/lib/companies/list";
 import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
+import { hasBlock } from "@/lib/companies/valuation-service";
 import { buildPage } from "@/lib/companies/view";
 import { formatDate } from "@/lib/format";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import CompanyView from "../CompanyView";
+import ValuationBlock from "../Valuation";
 
 type Params = Promise<{ company: string }>;
 
@@ -67,10 +69,11 @@ function Body({ found }: { found: Exclude<Found, { is: "nothing" }> }) {
   const { company, reading } = found.stored;
   const none = noFiguresBecause(company);
   const note = readingNote(reading);
+  const valuation = hasBlock(company.ticker) ? <ValuationBlock company={company.id} /> : null;
   // a company with figures draws its own head: logo, name, industry and the four large figures (CompanyView)
   if (!none) {
     const page = buildPage(found.stored);
-    return <CompanyView page={page} note={note} peers={found.peers && buildPeers(found.stored, page, found.peers)} />;
+    return <CompanyView page={page} note={note} peers={found.peers && buildPeers(found.stored, page, found.peers)} valuation={valuation} />;
   }
   const facts = [company.ticker, company.latest_filed && `Latest report filed ${formatDate(company.latest_filed)}`].filter(Boolean);
   return (
@@ -84,6 +87,7 @@ function Body({ found }: { found: Exclude<Found, { is: "nothing" }> }) {
       <CardBlock label="Company" data-testid="company-without-figures">
         <p className="type-body max-w-3xl">{none}</p>
       </CardBlock>
+      {company.kind === "financial" ? valuation : null}
     </>
   );
 }
