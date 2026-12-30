@@ -82,7 +82,7 @@ def test_a_company_asked_for_is_stored_with_its_reports_figures_checks_and_measu
     assert (company["cik"], company["country"], company["addition_id"]) == ("11", "US", tables["additions"][0]["id"])
     assert {name: details[name] for name in job.DETAILS} == {
         "name": "Invented Company", "ticker": "INV", "year_end_month": 12, "kind": "ordinary", "financial_kind": None, "accounting_rules": "us_gaap",
-        "industry_code": "7372"}
+        "industry_code": "7372", "business_country": None, "registered_country": None}
     assert (reading["outcome"], reading["detail"], reading["company_id"]) == ("stored", None, company["id"])
     assert [(row["form"], row["kind"], row["period_start"], row["period_end"], row["filed"]) for row in tables["documents"]] == [
         ("10-K", "annual", day("2024-01-01"), day("2024-12-31"), day("2025-02-01")), ("10-K", "annual", day("2025-01-01"), day("2025-12-31"), day("2026-02-01")),
@@ -781,3 +781,24 @@ def test_the_input_decides_whether_all_are_read_again(monkeypatch: pytest.Monkey
     monkeypatch.setattr(job.Job, "run", lambda self, refresh, hand=(): asked.append(refresh) or 0)
     start(monkeypatch, SEC_CONTACT=CONTACT, INGEST_DATABASE_URL=ADDRESS, COMPANIES_REFRESH=ticked)
     assert job.main() == 0 and asked == [again]
+
+
+# ── where it is (the owner's order of 2026-12-30: the country, with the flag) ──
+@pytest.mark.parametrize("code, words, country", [
+    ("WA", "WA", "US"), ("DE", None, "US"), ("L2", "Ireland", "IE"), ("A6", "Ontario, Canada", "CA"), ("X0", "United Kingdom", "GB"),
+    ("L2", "Israel", None), ("L2", None, None), ("Q9", "Atlantis", None), ("", "", None), (None, None, None), (["WA"], "WA", None), ("wa", "WA", None)])
+def test_a_country_is_named_only_when_the_record_is_plain(code: object, words: object, country: str | None) -> None:
+    assert sec.country_of(code, words) == country
+
+
+@pytest.mark.parametrize("addresses", [None, [], "x", {"business": None}, {"business": ["WA"]}, {"mailing": {"stateOrCountry": "WA"}}])
+def test_a_record_without_a_business_address_names_no_country(addresses: object) -> None:
+    assert sec.record_of(record(addresses=addresses)).business_country is None
+
+
+def test_both_countries_are_stored_and_a_company_that_was_there_gets_them_with_the_next_reading(world: World) -> None:
+    assert world.run() == 0
+    where = {"addresses": {"business": {"stateOrCountry": "L2", "stateOrCountryDescription": "Ireland"}}, "stateOfIncorporation": "D0", "stateOfIncorporationDescription": "Bermuda"}
+    world.sec.answers[sec.submissions(11)] = record(**where)
+    assert world.run(refresh=True) == 0 and world.run(refresh=True) == 0
+    assert [(row["business_country"], row["registered_country"]) for row in world.db.tables["company_details"]] == [(None, None), ("IE", "BM")]

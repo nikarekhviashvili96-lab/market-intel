@@ -87,7 +87,8 @@ OUR_FAULT = "The reading failed through a fault of the site, not of the company;
 # estate operators (65) are ordinary companies here.
 FINANCIAL = {"60": "bank", "63": "insurer", "61": "other", "62": "other", "64": "other", "67": "other"}
 NOT_FINANCIAL = ("6794",)  # patent owners and lessors
-DETAILS = ("name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code")
+DETAILS = ("name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code", "business_country",
+           "registered_country")
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,14}")  # as the tables take it
 
 
@@ -338,7 +339,8 @@ class Job:
             raise Refused(NO_YEAR_END)
         if one.company and ticker not in record.tickers:  # it was renamed; a ticker the owner has just typed is his word
             ticker = next((name for name in record.tickers if _TICKER.fullmatch(name)), ticker)
-        return dict(zip(DETAILS, (record.name, ticker or None, month, "financial" if financial else "ordinary", financial, rules, record.industry_code),
+        return dict(zip(DETAILS, (record.name, ticker or None, month, "financial" if financial else "ordinary", financial, rules, record.industry_code,
+                                  record.business_country, record.registered_country),
                         strict=True)), found, late
 
     # ── its segments ──

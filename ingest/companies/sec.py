@@ -261,6 +261,28 @@ class Record:
     tickers: tuple[str, ...]
     industry_code: str  # its SIC code; empty when the record carries none
     year_end_month: int | None
+    business_country: str | None = None  # of its business address: ISO, two letters; None when it is not known for certain
+    registered_country: str | None = None  # of its incorporation
+
+
+# The SEC's own two letters of a place, FROM MEMORY and not from a page we read. A state is the United States; a code that begins with a
+# letter and a digit is a place abroad, and it counts only when the record's own words beside it name the same country.
+_STATES = frozenset("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN"
+                    " TX UT VT VA WA WV WI WY".split())
+_ABROAD = {**dict.fromkeys(("A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "B0"), ("CA", "canada")),
+           "D0": ("BM", "bermuda"), "E9": ("KY", "cayman"), "F4": ("CN", "china"), "K3": ("HK", "hong kong"), "L2": ("IE", "ireland"),
+           "L3": ("IL", "israel"), "M0": ("JP", "japan"), "N4": ("LU", "luxembourg"), "P7": ("NL", "netherlands"), "U0": ("SG", "singapore"),
+           "V8": ("CH", "switzerland"), "X0": ("GB", "united kingdom")}
+
+
+def country_of(code: Any, words: Any) -> str | None:
+    """The country a place of the record is in, or None: an unknown place is said to be unknown, never guessed."""
+    if not isinstance(code, str):
+        return None
+    if code in _STATES:
+        return "US"
+    country, name = _ABROAD.get(code, (None, ""))
+    return country if country and isinstance(words, str) and name in words.casefold() else None
 
 
 def ticker_numbers(answer: Any) -> dict[str, int]:
@@ -283,8 +305,13 @@ def record_of(answer: Any) -> Record:
         raise NotRead("the company's record has another shape than the one expected")
     tickers = answer.get("tickers")
     code = str(answer.get("sic") or "").strip()
+    addresses = answer.get("addresses")
+    business = addresses.get("business") if isinstance(addresses, dict) else None
+    business = business if isinstance(business, dict) else {}
     return Record(name[:300], tuple(one for one in tickers if isinstance(one, str)) if isinstance(tickers, list) else (),
-                  code if re.fullmatch(r"[0-9]{3,4}", code) else "", _year_end(answer.get("fiscalYearEnd")))
+                  code if re.fullmatch(r"[0-9]{3,4}", code) else "", _year_end(answer.get("fiscalYearEnd")),
+                  country_of(business.get("stateOrCountry"), business.get("stateOrCountryDescription")),
+                  country_of(answer.get("stateOfIncorporation"), answer.get("stateOfIncorporationDescription")))
 
 
 def plain(text: str) -> str:
