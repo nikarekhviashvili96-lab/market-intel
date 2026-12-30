@@ -523,3 +523,35 @@ def test_sensitivity_marks_the_cell_nearest_the_price_and_leaves_a_broken_cell_e
     zero = priced(("wacc_direct", "0.9"), ("growth_forever", "-5")).sensitivity
     assert zero.rows[0][0].reason == "The cost of capital must be above zero."
     assert zero.rows[2][0].value is not None
+
+
+# ------------------------------------------------- §4e, identity 10: the three values out of their order
+def test_identity_10_the_three_reasons_and_bear_above_base():
+    assert e2().order is None  # the three are equal here: in order
+    loss = e2(figures=e2_figures(operating_margin="-10"),
+              per_case={"bear": {"growth": "0", "margin": "-10"}, "base": {"growth": "10", "margin": "-10"},
+                        "bull": {"growth": "30", "margin": "-10"}})
+    assert list(loss.cases) == ["bear", "base", "bull"]  # never sorted
+    assert (loss.order.reason, loss.order.scenario) == ("loss", "base")
+    assert loss.order.line == "More revenue at a loss costs cash, so faster growth lowers the value here"
+    thin = e2(figures=e2_figures(operating_margin="5"),
+              per_case={n: {"growth": g, "margin": "5", "sales_to_capital": "0.5"}
+                        for n, g in (("bear", "0"), ("base", "10"), ("bull", "20"))})
+    assert thin.cases["bull"].per_share_balance_day.exact < thin.cases["base"].per_share_balance_day.exact
+    assert thin.order.reason == "return" and thin.order.line == (
+        "Each new dollar of capital earns 1.9% against a cost of 9.0%, so faster growth lowers the value here")
+    other = e2(per_case={"bear": {"margin": "30"}})  # Bear above Base, by its margin and not by growth
+    assert other.cases["bear"].per_share_balance_day.exact > other.cases["base"].per_share_balance_day.exact
+    assert (other.order.reason, other.order.scenario) == ("neither", "base")
+    assert other.order.line == ("The values follow the assumptions above; the forecast under Assumptions shows year "
+                                "by year where they part.")
+    usual = e2(per_case={"bear": {"growth": "5"}, "bull": {"growth": "15"}})
+    assert usual.order is None
+    assert e2(("growth", "-100", "bull")).order is None  # a case without a value: no order to speak of
+
+
+def test_a_suggestion_outside_a_sensible_range_is_not_judged_only_a_value_of_mine_is():
+    # the ranges are what the owner may set (§4b, "The limits bind only the rule"); found by breaking the rule
+    c = base(e2(shared={"tax_start": "45", "risk_free": "11"}, per_case={"base": {"growth": "70"}}))
+    assert not [w for w in c.warnings if "sensible range" in w.sentence]
+    assert said(base(e2(("growth", "70", "base"))), "growth") != []

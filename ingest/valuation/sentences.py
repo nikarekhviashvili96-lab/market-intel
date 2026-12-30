@@ -41,6 +41,11 @@ SPLIT = ("the number of shares changed by a factor of {n} after the balance-shee
 NOT_COUNTED_INVESTMENTS = "long-term investments are not counted"
 NO_PRICE = "no stored price"
 MISSING = "{name} is missing"
+# §4e: when the three values do not come out in the order Bear, Base, Bull
+ORDER_LOSS = "More revenue at a loss costs cash, so faster growth lowers the value here"
+ORDER_RETURN = "Each new dollar of capital earns {x}% against a cost of {y}%, so faster growth lowers the value here"
+ORDER_NEITHER = ("The values follow the assumptions above; the forecast under Assumptions shows year by year where "
+                 "they part.")
 # §4g, what the price implies (revenue growth; the specification gives no form for the margin)
 IMPLIED_ONE = ("At {price} dollars the price equals our value if revenue grows {x}% a year for {n} years, the other "
                "assumptions unchanged; the Base assumption is {base}%.")

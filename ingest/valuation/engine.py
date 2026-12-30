@@ -373,7 +373,7 @@ def _value(request: Request) -> Answer:
     around = Around(book, facts, years, growth_years, money, fixed_return, cases, base, settings.implied_driver)
     return Answer(refusals=tuple(refusals), warnings=tuple(warnings), cases=cases, price=price,
                   effects=around.effects(), as_if=around.as_if(), implied=around.implied(),
-                  sensitivity=around.sensitivity())
+                  sensitivity=around.sensitivity(), order=around.order())
 
 
 # ---------------------------------------------------------------------------------------------------- one case

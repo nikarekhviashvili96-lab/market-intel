@@ -27,6 +27,7 @@ from .model import (
     Effect,
     Effects,
     Implied,
+    Order,
     Sensitivity,
     SensitivityCell,
 )
@@ -40,6 +41,9 @@ from .sentences import (
     IMPLIED_SEVERAL,
     NO_PRICE,
     NO_RESULT,
+    ORDER_LOSS,
+    ORDER_NEITHER,
+    ORDER_RETURN,
     REVENUE_FALL,
 )
 
@@ -325,3 +329,26 @@ class Around:
                 value=None if worth is None else num(worth, PER_SHARE_DIGITS), reason=reason,
                 nearest_the_price=(r, c) == nearest) for c, (worth, reason) in enumerate(line))
                 for r, line in enumerate(table)))
+
+    # ------------------------------------------------- §4e: the values out of the order Bear, Base, Bull
+    def order(self) -> Order | None:
+        worth = {name: shown_value(self.cases.get(name)) for name in CASES}
+        if None in worth.values():
+            return None
+        pairs = [(a, b) for a, b in zip(CASES, CASES[1:]) if worth[a] > worth[b]]
+        if not pairs:
+            return None
+        first, second = pairs[0]
+        growth = {name: self.cases[name].inputs["growth"].used for name in (first, second)}
+        more = first if None not in growth.values() and growth[first].exact > growth[second].exact else second
+        case = self.cases[more]
+        if any(year.margin.exact < 0 for year in case.years[:self.base.growth_years]):
+            return Order("loss", more, ORDER_LOSS)
+        used = case.inputs
+        if all(used[rid].used is not None for rid in ("sales_to_capital", "margin", "tax_start")):
+            earned = (used["sales_to_capital"].used.exact * used["margin"].used.exact
+                      * (1 - used["tax_start"].used.exact / HUNDRED))
+            cost = case.cost_of_capital.wacc.exact
+            if earned < cost:
+                return Order("return", more, ORDER_RETURN.format(x=text(earned, 1), y=text(cost, 1)))
+        return Order("neither", more, ORDER_NEITHER)

@@ -324,6 +324,15 @@ class Sensitivity:
 
 
 @dataclass(frozen=True)
+class Order:
+    """§4e: the three values did not come out in the order Bear, Base, Bull. They stay under their own names."""
+
+    reason: str  # "loss", "return" or "neither"
+    scenario: str  # of the first two cases out of order, the one with more growth
+    line: str
+
+
+@dataclass(frozen=True)
 class Answer:
     refusals: tuple[Refusal, ...]
     warnings: tuple[Warning, ...]
@@ -335,6 +344,7 @@ class Answer:
     as_if: Any = None  # §4l, "if the last year held"
     effects: Any = None  # §4m, what each change did
     peer_multiples: Any = None  # §4i
+    order: Order | None = None  # §4e: None when the values come out as Bear, Base, Bull
 
 
 def to_plain(node: Any) -> Any:
