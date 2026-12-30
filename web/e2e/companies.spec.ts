@@ -526,6 +526,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(said).toHaveCount(2);
       await expect(said.nth(0)).toContainText("In the twelve months to Sep 30, 2026, $1.45 billion of income did not come from the business itself");
       await expect(said.nth(1)).toContainText("In fiscal 2026, a gain of $860 million on things the company sold is not income of the business itself.");
+      await expect(said.nth(0)).toBeVisible(); // the page comes in parts: its text is there before it is shown
       expect((await said.nth(0).boundingBox())!.y, "right under the large figures").toBeGreaterThan((await page.getByTestId("tiles").boundingBox())!.y);
       expect((await said.nth(1).boundingBox())!.y).toBeLessThan((await page.getByTestId("summary").boundingBox())!.y);
       expect(await faults(page, phone)).toBe("");

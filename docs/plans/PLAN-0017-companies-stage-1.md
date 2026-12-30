@@ -844,3 +844,9 @@ A one-off gain must not look like normal profit (the owner's order of 2026-12-30
   outside the SEC, so its reason for 2026 is from its releases of the first and the second quarter. No real company has been seen on the page yet.
 - 2026-12-30 — price to earnings stands on no company page (its place is Compare, T8), so its note waits there: Compare must take the notes of `not-the-business.ts` for
   it when the two branches meet. Its sample file (`companies-compare-sample.json`) has to be written anew then, because the registry has four measures more.
+- 2026-12-30 — **the second review of the fix: three points for companies beyond the ten** (mapping version 11; no figure of the ten changed). A sum
+  with optional lines proves only where exactly one choice of them fits, and `LongTermDebt` is not taken as the later part where optional lines left
+  out of the fit add to an amount above nothing and not above the debt due within a year: there the sum would fit as well with the whole debt
+  (by hand in `tests/test_companies_shapes.py`: 400 shown against a true 370). Liabilities worked out as a remainder also leave out the parent's
+  temporary equity, and the whole temporary equity less the parent's is the outside owners'. Meta's debt of 2024 is held against print (29,535)
+  on the cut of its report for 2024, `tests/fixtures/companies_sec_meta_2024.json`.
