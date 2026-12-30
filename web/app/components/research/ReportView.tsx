@@ -230,8 +230,9 @@ export default function ReportView({ report, children }: { report: Report; child
           <SavePdfButton />
         </div>
         <SectionList parts={parts} />
+        {/* max-sm:pr-1: a source number at the end of a line has a touch area of 44 px, which else reaches past the screen */}
         <article
-          className="relative flex min-w-0 flex-col gap-9 sm:rounded-panel sm:border sm:bg-card sm:p-8 lg:col-start-1 lg:row-start-2 lg:p-12 print:border-0 print:bg-transparent print:p-0"
+          className="relative flex min-w-0 flex-col gap-9 max-sm:pr-1 sm:rounded-panel sm:border sm:bg-card sm:p-8 lg:col-start-1 lg:row-start-2 lg:p-12 print:border-0 print:bg-transparent print:p-0"
           data-issue
           data-quiet-links
           data-testid="research-report"
