@@ -205,8 +205,8 @@ def keep(session: str, folder: str, execution_file: str) -> int:
     if session in roles.TOOLS:
         found["usage"] = joined.usage(Path(execution_file))
     messages = _messages(Path(execution_file))
-    # without an answer too, of a session after which a report may still be made (roles.NEEDED)
-    if (found["answer"] is not None or session in roles.NEEDED and _started(messages) is not None) and not own_tools_only(messages, session):
+    # without an answer too: a report may still be made after any of them
+    if (found["answer"] is not None or session in roles.ALL and _started(messages) is not None) and not own_tools_only(messages, session):
         joined.keep_answer(Path(folder), session, {**found, "answer": None})
         if session in roles.ALL:
             joined.keep_refusal(Path(folder), "no_answer")  # whatever it could do beside its own tools: nothing of this run is shown

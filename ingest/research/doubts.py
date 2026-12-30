@@ -29,7 +29,8 @@ from ingest.research import check, claims, findings, form, gaps, kept, roles
 from ingest.research.roles import MOST_A_PIECE
 
 REASONS = tuple(r for r in form.REVIEW_REASONS if r not in ("missing_topic", "not_reviewed"))
-SCHEMA = form.object_of(doubts=form.list_of(form.object_of(id=form.text_of(5), reason=form.choice(*REASONS), other=form.or_null(form.text_of(5))), 250))
+MOST_AN_ID = 5
+SCHEMA = form.object_of(doubts=form.list_of(form.object_of(id=form.text_of(MOST_AN_ID), reason=form.choice(*REASONS), other=form.or_null(form.text_of(MOST_AN_ID))), 250))
 CORRECT_SCHEMA = form.object_of(corrected=form.list_of(form.object_of(id=form.text_of(5), statement=form.or_null(findings.STATEMENT)), 250))
 MOST_A_STATEMENT = 8_000  # characters of the passages of one statement together
 MOST_TO_CORRECT = 3_000  # the same for the session that corrects: its task has it read the article again itself
@@ -171,8 +172,8 @@ def doubted(statements: Sequence[Mapping[str, Any]], questions: Sequence[str], a
 
 
 def not_reviewed(statements: Sequence[Mapping[str, Any]], questions: Sequence[str], answers: Mapping[str, Any]) -> set[str]:
-    """The statements of the reviewers that gave no answer, or none of the agreed form."""
-    return {i for session, ids in shares(statements, questions).items() if form.shape_problems(answers.get(session), SCHEMA) for i in ids}
+    """The statements of the reviewers that gave no answer, or none of the agreed form; and any whose id an answer cannot name."""
+    return {i for session, ids in shares(statements, questions).items() for i in ids if len(i) > MOST_AN_ID or form.shape_problems(answers.get(session), SCHEMA)}
 
 
 def _is_exclusive(s: Mapping[str, Any]) -> bool:

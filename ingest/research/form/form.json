@@ -61,7 +61,7 @@
     "not_found": {"en": "Not found in this run: {what}", "ka": "ამ ძიებისას ვერ მოიძებნა: {what}"},
     "not_original": {"en": "The original text of this law was not read, only a translation; an article may have changed since.", "ka": "ამ კანონის დედანი არ წაგვიკითხავს, წავიკითხეთ მხოლოდ თარგმანი; შესაძლოა, მუხლი მას შემდეგ შეიცვალა."},
     "ai_translation": {"en": "Unofficial translation by AI", "ka": "ხელოვნური ინტელექტის არაოფიციალური თარგმანი"},
-    "press_only": {"en": "Rests only on the press", "ka": "ეყრდნობა მხოლოდ პრესას"},
+    "press_only": {"en": "Press report", "ka": "პრესის ცნობა"},
     "chosen_by_ai": {"en": "chosen by the AI", "ka": "შერჩეულია ხელოვნური ინტელექტის მიერ"},
     "read_instead": {"en": "{refused} refused; the text was read at {read}. Whether the two texts are the same was not checked.", "ka": "მისამართმა {refused} წვდომაზე უარი თქვა; ტექსტი წავიკითხეთ აქ: {read}. არ შემოწმებულა, ემთხვევა თუ არა ეს ორი ტექსტი ერთმანეთს."},
     "could_not_be_read": {"en": "Could not be read: {what}", "ka": "ვერ წავიკითხეთ: {what}"},

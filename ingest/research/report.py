@@ -58,6 +58,7 @@ SCHEMA = form.object_of(
     bodies=form.list_of(form.object_of(name=form.text_of(100), **{what: form.list_of(form.text_of(5), 4) for what in plan.TELLS}), 25))
 INTERNATIONAL_HEADING, CHANGES_HEADING = "What {} found", "Recent changes"
 MOST_ANSWER, MOST_NOT_COVERED = 380, 5_800  # characters; the page takes 400 and 6,000 (web/lib/research.ts)
+MOST_LISTED = 1_600  # of a listed statement: as many as the page takes
 LEAST_ASKED = (5, 6)  # sentences "In short" and sections the task asks for; fewer refuses nothing, the log says it
 WORDS = (1_800, 3_500)  # what the task asks for; the record holds the count, nothing is refused for it
 GLANCE_WORDS = 30  # the task asks for 25
@@ -475,7 +476,9 @@ def listed(report: Report, statements: Sequence[Mapping[str, Any]]) -> list[dict
     """These statements by question, in the plan's order, in the words that passed the check. Letters that are not Latin are
     written in Latin ones where that can be done; a statement whose letters cannot be is shown as it is, not thrown away."""
     def entry(s: Mapping[str, Any]) -> dict[str, Any]:
-        text = latin.shown(_with_its_fields(s, report.found.sources)) or s["text"]
+        whole = _with_its_fields(s, report.found.sources)
+        text = latin.shown(whole) or s["text"]
+        text = text if len(text) <= MOST_LISTED else whole  # a letter may become three
         return {"text": text, "rests_on": [s["id"]], "not_reviewed": bool(s.get("not_reviewed"))}
 
     return [{"question": _in_latin(q["title"]), "statements": found} for q in report.questions if (found := [entry(s) for s in statements if s["question"] == q["id"]])]

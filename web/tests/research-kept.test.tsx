@@ -76,7 +76,7 @@ describe("a report of a run that did not go to its end", () => {
     expect(lines().slice(1, body.partial.why.length)).toEqual(body.partial.why.slice(1));
     expect(lines().at(-1)).toMatch(/of the 8 main questions|of 8 main questions/);
     const entry = entryOf(request, { id: 1, created_at: "2026-12-30T12:00:00Z", status: "ok", ...body });
-    expect([entry.outcome, entry.isPartial, !!entry.point]).toEqual(["finished", true, true]);
+    expect([entry.outcome, entry.isPartial, !!entry.point]).toEqual(["finished", true, name !== "limit"]);
     cleanup();
     render(<ResearchList entries={[entry]} />);
     expect(screen.getByTestId("issue-card").textContent).toContain("Partial report");
@@ -141,6 +141,19 @@ describe("a report of a run that did not go to its end", () => {
     body.plain![0].statements[0].text = "<img src=x onerror=alert(1)>";
     show(body);
     expect(screen.getByTestId("research-found").querySelectorAll("img")).toHaveLength(0);
+  });
+
+  it("the card's sentence is none that nobody reviewed, and one on the press alone says so", () => {
+    const point = (body: unknown) => entryOf(request, { id: 1, created_at: "2026-12-30T12:00:00Z", status: "ok", ...(body as object) }).point;
+    expect(point(read("limit"))).toBeNull(); // every statement of it is unreviewed
+    const body = read("limit");
+    body.plain![1].statements[0].not_reviewed = false;
+    expect(point(body)).toBe(body.plain![1].statements[0].text);
+    const press = read("press") as unknown as { in_short: { text: string }[] };
+    expect(point(press)).toBe(`${press.in_short[0].text} (Press report)`);
+    const listed = read("no-text");
+    (listed.plain![0].statements[0] as { press_only?: true }).press_only = true;
+    expect(point(listed)).toBe(`${listed.plain![0].statements[0].text} (Press report)`);
   });
 
   it("the page asks for the list", () => {

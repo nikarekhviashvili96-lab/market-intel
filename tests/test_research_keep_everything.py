@@ -12,7 +12,8 @@ from typing import Any
 
 import pytest
 
-from ingest.research import check, doubts, findings, form, joined, measure, report, roles, rounds, session, store
+from ingest.research import check, doubts, findings, form, joined, latin, measure, report, roles, rounds, session, store
+from ingest.research import text as t
 from tests import research_answers as a
 from tests.test_research_doubts import doubt
 from tests.test_research_never_lost import Run
@@ -401,7 +402,7 @@ def test_a_body_that_is_too_large_loses_first_what_no_page_shows(run: Kept, monk
 
 
 # ── what stays closed ──────────────────────────────────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize(("name", "answer"), [("reading-3", said()), ("reviewer-1", {"doubts": []}), ("reviewer-1", None), (roles.EDITOR, text((BANK, "s1"))), (roles.EDITOR, None)])
+@pytest.mark.parametrize(("name", "answer"), [("reading-3", said()), ("reading-3", None), ("again-1", None), (roles.LEAD_SECOND, None), ("reviewer-1", {"doubts": []}), ("reviewer-1", None), (roles.EDITOR, text((BANK, "s1"))), (roles.EDITOR, None)])
 def test_a_session_with_more_than_its_own_tools_still_ends_the_run(run: Kept, name: str, answer: Any, capsys: pytest.CaptureFixture[str]) -> None:
     run.read(FOUND)
     file = Path(execution(run.folder, name, **({"structured_output": answer} if answer is not None else {"is_error": True, "subtype": "error_max_turns"})))
@@ -444,3 +445,43 @@ def test_a_statement_somebody_doubted_is_not_in_the_list(run: Kept) -> None:
 
 def test_every_reason_a_text_can_be_missing_for_has_its_words() -> None:
     assert set(report.NO_TEXT) <= set(form.REFUSALS)
+
+
+# ── the security review of 2026-12-30 ──────────────────────────────────────────────────────────────────────────────
+def test_entries_that_are_lost_take_no_id_from_those_that_are_checked(run: Kept) -> None:
+    """20,000 entries of another form came before those of the next session: its first id was s20002, which no reviewer's answer can name."""
+    run.read(FOUND)
+    given = joined.read_execution(Path(execution(run.folder, "reading-1", structured_output=said(statement("q1", BANK), sources=SOURCES))))["answer"]
+    joined.keep_answer(run.folder, "reading-1", {"answer": {**given, "statements": given["statements"] + [{"x": 1}] * 20_000}, "model": "m", "limit": False,
+                                                 "usage": {"usd": 1.0, "turns": 1, "ms": 1}})
+    found = rounds.found_so_far(run.folder)
+    assert found.failed == 20_000 and [s["id"] for s in found.statements][:2] == ["s1", "s2"] and all(len(s["id"]) <= 5 for s in found.statements)
+
+
+def test_a_statement_no_reviewer_can_name_never_stands_as_reviewed(run: Kept) -> None:
+    run.read(FOUND)
+    found, _, asked = rounds._final(run.folder)
+    for s, name in zip(found.statements, ("s10000", "s99999"), strict=False):
+        s["id"] = name
+    answers = {name: {"doubts": []} for name in roles.REVIEWERS}
+    assert doubts.not_reviewed(found.statements, list(asked), answers) == {"s10000", "s99999"}
+
+
+@pytest.mark.parametrize(("version", "told"), [
+    ("consolidated text as of 3 March 2024; see the offer of a friend", "in the version read (3 March 2024)"), ("Version 7, March 2024", "in the version read (March 2024)"),
+    ("No 12 of 2024-03-05", "in the version read (2024-03-05)"), ("edition 05.03.2024 of the text", "in the version read (05.03.2024)"), ("the 2024 text", "in the version read (2024)"),
+    ("the new text", "in the version read")])
+def test_of_a_version_only_its_date_is_told(run: Kept, version: str, told: str) -> None:
+    source = {"document": 1, "title": "Law on the National Bank", "date": None, "version": version, "read": "original", "text_date": None}
+    s = {**statement("q2", "The fine has a ceiling.", quoted=a.Q_FINE, level="law"), "figure": {"value": "1,500 lari", "date": None, "applies": "now"}, "row": None}
+    assert findings.figure_date(s, {1: source}) == told
+    assert report._with_its_fields(s, {1: source}) == f"The fine has a ceiling (the figure: 1,500 lari, {told})."
+
+
+def test_a_latin_spelling_longer_than_the_page_takes_leaves_the_original(run: Kept, monkeypatch: pytest.MonkeyPatch) -> None:
+    run.read(FOUND)
+    run.review()
+    monkeypatch.setattr(latin, "shown", lambda text: text if text.startswith("Matter") else text + "x" * 1_600)
+    run.write(None)
+    assert BANK in [x for x, _ in listed(run.row())] and report.MOST_LISTED == 1_600
+    assert t.date_in("") is None

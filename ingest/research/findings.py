@@ -46,6 +46,7 @@ class Found(check.Report):
 
     sources: dict[int, dict[str, Any]] = field(default_factory=dict)  # document → what a session said of it
     named: dict[str, list[dict[str, Any]] | None] = field(default_factory=dict)  # session → its `open`; None: no answer
+    checked: int = 0  # the statements that were checked: their ids count on from here, and a lost entry takes none
 
     def fail(self, given: Mapping[str, Any], rules: Sequence[str]) -> None:
         super().fail(given, rules)
@@ -65,11 +66,12 @@ def _figure_rules(s: Mapping[str, Any], read: check._Read) -> list[str]:
 
 def figure_date(s: Mapping[str, Any], sources: Mapping[int, Mapping[str, Any]]) -> str | None:
     """The date of a statement's figure as a reader is told it. A figure in a law or a regulation without a date of its own is
-    that of the version read, with that version's date when it is known."""
+    that of the version read, with that version's date when it is known: only the date, for the rest of what a session says of a
+    version is its own words, and code writes this one into the report (security review of 2026-12-30, S4)."""
     if s["figure"]["date"] or s["level"] not in ("law", "regulation"):
         return s["figure"]["date"]
     said = [(sources.get(q["document"]) or {}).get(name) for q in s["quotes"] for name in ("version", "text_date", "date")]
-    known = next((x for x in said if x and t.has_year(x)), None)
+    known = next((date for x in said if x and (date := t.date_in(x))), None)
     return "in the version read" + (f" ({known})" if known else "")
 
 
@@ -172,7 +174,8 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
             continue
         for s in copy.deepcopy(answer["statements"]):
             found.total += 1
-            s = {"id": f"s{found.total}", "session": session, **s}
+            found.checked += 1
+            s = {"id": f"s{found.checked}", "session": session, **s}
             if _holds(s, read, found, given[session]):
                 found.statements.append(s)
         for said in answer["sources"]:

@@ -77,7 +77,7 @@ export type Entry = { request: Request; outcome: Outcome; reason: string | null;
 
 export const PARTIAL = "Partial report";
 /** At what rests on the press alone without saying so: the words of ingest/research/form/form.json, "press_only". */
-export const PRESS_ONLY = "Rests only on the press";
+export const PRESS_ONLY = "Press report";
 /** "2 of 9 main questions are answered, for 1 of them the figure of today is not in this report." */
 export function partialLine({ answered, main, withoutFigure }: Partial): string {
   const count = answered ? `${answered} of ${main} main questions ${answered === 1 ? "is" : "are"} answered` : `None of the ${main} main questions is answered`;
@@ -227,6 +227,13 @@ const DATE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", y
 /** The Tbilisi day a stored time falls on. */
 export const dayOf = (iso: string | null) => (iso ? DATE.format(new Date(iso)) : null);
 
+/** The card's sentence: the first of the text, or of what is listed the first that was reviewed. What rests on the press alone
+ *  says so on the card too; where nothing was reviewed the card has none (security review of 2026-12-30, S2). */
+function pointOf(body: ReportBody): string | null {
+  const first = body.inShort.at(0) ?? body.plain.flatMap((group) => group.statements).find((s) => !s.notReviewed);
+  return first ? `${first.text}${first.pressOnly ? ` (${PRESS_ONLY})` : ""}` : null;
+}
+
 /** `stored` is the request's row of REPORT_COLUMNS, when it has one. A stored report that does not hold whole counts as an
  *  attempt that failed: there is nothing to open. */
 export function entryOf(request: Request, stored: Record<string, unknown> | undefined): Entry {
@@ -240,7 +247,7 @@ export function entryOf(request: Request, stored: Record<string, unknown> | unde
   const id = parseIssueId(String(stored.id));
   const body = parseReportBody(stored);
   if (!body || id === null) return { ...nothing, outcome: "failed", reason: NOT_SHOWABLE };
-  return { ...nothing, outcome: "finished", madeAt: time(stored.created_at), href: `${RESEARCH_PATH}/${id}`, point: (body.inShort.at(0) ?? body.plain.at(0)?.statements.at(0))?.text ?? null, isPartial: body.partial !== null };
+  return { ...nothing, outcome: "finished", madeAt: time(stored.created_at), href: `${RESEARCH_PATH}/${id}`, point: pointOf(body), isPartial: body.partial !== null };
 }
 
 const REQUEST_COLUMNS = "id, created_at, country, topic, own_topic";

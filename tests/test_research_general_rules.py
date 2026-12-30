@@ -147,7 +147,7 @@ def test_a_figure_of_the_law_in_force_needs_no_date_of_its_own(ready: Path) -> N
     body = row(result(ready)).body
     assert body is not None and body["glance"][0]["answer"] == "Up to 1,500 lari, in the version read" and "Matter 0" not in body["not_covered"]
     law = rounds.found_so_far(ready).statements[0]
-    assert findings.figure_date(law, {1: {"version": "as of 3 March 2024"}}) == "in the version read (as of 3 March 2024)"
+    assert findings.figure_date(law, {1: {"version": "as of 3 March 2024"}}) == "in the version read (3 March 2024)"
     write(ready, "reading-1", said(statement("q1", "A fine is up to 1,500 lari.", quoted=a.Q_FINE, figure=fine), statement("q7"), statement("q13")))
     body = row(result(ready)).body  # no law: without a date it is not told as today's, and its date is said to be missing
     assert body is not None and body["glance"] == [] and f"Matter 0 (the date of the figure found; {report.NOTHING_SHOWN}" in body["not_covered"]
