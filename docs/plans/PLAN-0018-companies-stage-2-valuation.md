@@ -2,7 +2,7 @@
 id: PLAN-0018
 type: plan
 title: Companies, stage 2 — build plan for SPEC-0027 (the proofs first; the engine with its hand checks; the inputs and the control calculations on three companies; the block with three values; sliders; the full working; what the price implies and the sensitivity table; the checks beside; the ten companies; block 1 and Compare last)
-status: draft
+status: approved
 created: 2026-12-30
 updated: 2026-12-30
 spec: "[[SPEC-0027-companies-stage-2-valuation]]"
