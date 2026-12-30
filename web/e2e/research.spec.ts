@@ -646,6 +646,7 @@ for (const [way, says] of [["left-out", "7 of the 13 statements found"], ["not-r
         await page.keyboard.press("Escape");
       }
       await scan(page, `${way} at ${width}`);
+      await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); });
       await pictures(page, `kept-${way}`, width, true);
     }
   });

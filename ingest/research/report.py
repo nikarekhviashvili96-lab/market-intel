@@ -489,7 +489,7 @@ def _with_its_fields(s: Mapping[str, Any], sources: Mapping[int, Mapping[str, An
         more.append(", ".join(["the figure: " + s["figure"]["value"], *([date] if (date := findings.figure_date(s, sources)) else [])]))
     if s["row"] and s["row"]["grade"].casefold() not in s["text"].casefold():
         more.append(f"the official grade for principle {t.principle_number(s['row']['principle'])}: {s['row']['grade']}, {s['row']['date']}")
-    return s["text"] + (f" ({'; '.join(more)})" if more else "")
+    return f"{s['text'].rstrip('. ')} ({'; '.join(more)})." if more else s["text"]
 
 
 # ── figures ────────────────────────────────────────────────────────────────────────────────────────────────────────

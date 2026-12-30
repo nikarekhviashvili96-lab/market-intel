@@ -196,7 +196,7 @@ def test_no_text_is_the_plain_list_by_question_each_with_its_source(run: Kept) -
     numbers = {s["n"]: s for s in body["sources"]}
     assert all(s["cites"] and set(s["cites"]) <= set(numbers) and not s["not_reviewed"] for q in body["plain"] for s in q["statements"])
     assert "Detailed Assessment of Observance" in [s["title"] for s in body["sources"]] and all(s["address"].startswith("https://") for s in body["sources"])
-    assert f"{ASSETS} (the figure: 250 billion lari, December 2025)" in [x for x, _ in listed(row)]
+    assert f"{ASSETS[:-1]} (the figure: 250 billion lari, December 2025)." in [x for x, _ in listed(row)]
     assert (body["partial"]["answered"], body["in_short"], body["sections"]) == (5, [], [])
 
 
@@ -206,7 +206,7 @@ def test_an_official_grade_stands_beside_its_statement(run: Kept) -> None:
     run.review()
     run.write(None)
     [(line, _)] = listed(run.row())
-    assert line.casefold() == "major acquisitions were graded in the assessment. (the official grade for principle 7: materially non-compliant, june 2018)"
+    assert line.casefold() == "major acquisitions were graded in the assessment (the official grade for principle 7: materially non-compliant, june 2018)."
 
 
 @pytest.mark.parametrize(("answer", "said_"), [({"in_short": []}, "came back in a form that cannot be used"), ("SECRET", "came back in a form that cannot be used"),
