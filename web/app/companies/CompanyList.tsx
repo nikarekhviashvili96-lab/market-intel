@@ -1,48 +1,39 @@
-// The list of companies (SPEC-0026 REQ-2625): one row a company with its name, ticker, industry and the day of its latest report,
-// and what is still open — one asked for and not read yet, a ticker the SEC does not know, a reading that failed and why.
+// The list of companies (SPEC-0026 REQ-2625; the owner's orders of 2026-12-30): the overview of those on the site, and under it what is
+// still open — one asked for and not read yet, a ticker the SEC does not know, a reading that failed and why.
 // The box to add one stands above it (AddCompany.tsx).
-import Link from "next/link";
 import { CARD } from "@/app/components/CardBlock";
-import { listRows } from "@/lib/companies/list";
-import type { Listed } from "@/lib/companies/load";
+import { TickerLogo } from "@/app/components/Logo";
+import type { Overview } from "@/lib/companies/build-overview";
 import { cn } from "@/lib/utils";
+import OverviewTable from "./OverviewTable";
 
-const LOOK = "grid gap-1 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-6";
-
-export default function CompanyList({ listed, now }: { listed: Listed | null; now: Date }) {
-  const rows = listed ? listRows(listed, now) : [];
-  if (!rows.length) {
+/** `overview` null: the stored rows could not be read. */
+export default function CompanyList({ overview }: { overview: Overview | null }) {
+  if (!overview || (!overview.rows.length && !overview.open.length)) {
     return (
       <p className={cn(CARD, "type-body text-center text-ink-2")} data-testid="companies-empty">
-        {listed ? "No company yet." : "No company can be shown: the stored companies could not be read."}
+        {overview ? "No company yet." : "No company can be shown: the stored companies could not be read."}
       </p>
     );
   }
   return (
-    <ul className={cn(CARD, "flex flex-col divide-y divide-[var(--rule)] py-1 sm:py-1")} data-testid="companies-list">
-      {rows.map(({ id, href, name, facts, note, state }) => {
-        const body = (
-          <>
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className={cn("text-[15px] leading-snug break-words", href && "font-semibold group-hover:underline")}>{name}</span>
-              <span className="type-meta text-ink-2">{facts.join(" · ")}</span>
-            </span>
-            <span className="type-meta text-ink-2 sm:text-right">{state}</span>
-            {note ? <span className="type-meta max-w-2xl text-ink-2">{note}</span> : null}
-          </>
-        );
-        return (
-          <li key={id} data-testid="company-row">
-            {href ? (
-              <Link href={href} className={cn("group", LOOK)}>
-                {body}
-              </Link>
-            ) : (
-              <div className={LOOK}>{body}</div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {overview.rows.length ? <OverviewTable rows={overview.rows} headings={overview.headings} /> : null}
+      {overview.open.length ? (
+        <ul aria-label="Asked for" className={cn(CARD, "flex flex-col divide-y divide-[var(--rule)] py-1 sm:py-1")} data-testid="companies-open">
+          {overview.open.map(({ id, name, facts, note, state }) => (
+            <li key={id} data-testid="company-row" className="flex items-start gap-3 py-3.5">
+              <TickerLogo ticker={name} pictured={false} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-[15px] leading-snug break-words">{name}</span>
+                <span className="type-meta text-ink-2">{facts.join(" · ")}</span>
+                <span className="type-meta text-ink-2">{state}</span>
+                {note ? <span className="type-meta max-w-2xl text-ink-2">{note}</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 }

@@ -8,7 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
-import { companiesTables, withCompared, withOneOffGains, withPeers } from "./companies-sample";
+import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1209,6 +1209,7 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   // security answers (readableRows: nothing for a viewer or an account without a role)
   ...Object.fromEntries(Object.entries(companiesTables()).map(([table, rows]) => [`companies.${table}`, rows])),
   "companies.peers_current": [],
+  "companies.list_measures": listMeasures(companiesTables().measures_current),
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [
@@ -1387,6 +1388,7 @@ function flagForToday(id: string | null): boolean {
 function putCompanies(tables: ReturnType<typeof companiesTables>) {
   for (const [table, rows] of Object.entries(tables)) TABLES[`companies.${table}`] = rows;
   TABLES["companies.peers_current"] = [];
+  TABLES["companies.list_measures"] = listMeasures(tables.measures_current);
   companyListings = [];
 }
 /** The stored list of the search ([ticker, name, exchange, cik]); empty, as before the job's first run, until a check puts one here. */
@@ -1740,11 +1742,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // wish ({wish: ticker, minutes: how long ago}), the job's answer to the newest wish ({reading}), a company ({company}). The site's
   // own insert is answered below. /__fake/reset puts the sample back.
   if (req.method === "POST" && url.pathname === "/__fake/companies") {
-    const { wish, minutes = 0, reading, company, listings } = (await readBody(req)) as { listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
+    const { wish, minutes = 0, reading, company, listings, closes } = (await readBody(req)) as { closes?: [string, string, number][]; listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
     const [additions, readings] = [TABLES["companies.additions"], TABLES["companies.readings"]];
     if (wish) additions.unshift(companyWish(wish, new Date(Date.now() - minutes * 60_000).toISOString())!);
     if (company) TABLES["companies.company_list"].push(company);
     if (listings) companyListings = listings;
+    if (closes) TABLES["markets.observations_latest"] = [...TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ")), ...closes.map(([series_id, observation_date, value]) => ({ series_id, observation_date, value, as_of: observation_date + "T23:00:00Z" }))];
     const at = new Date().toISOString();
     if (reading) readings.unshift({ id: 9_000 + readings.length, addition_id: additions[0].id, company_id: null, started_at: at, ended_at: at, detail: null, ...reading });
     return send(req, res, 200, { additions: additions.map((r) => r.ticker), tool: TABLES["companies.company_list"][0].cik });

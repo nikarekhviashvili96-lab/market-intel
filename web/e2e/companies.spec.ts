@@ -94,8 +94,9 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await page.goto("/companies");
       const rows = page.getByTestId("company-row");
       await expect(rows).toHaveCount(4);
-      await expect(rows.nth(0)).toContainText("Invented Tools Company");
-      await expect(rows.nth(0)).toContainText("Latest report filed Nov 5, 2026");
+      const tool = page.locator('[data-company="ZZTOOL"]');
+      await expect(tool).toContainText("Invented Tools Company");
+      await expect(tool).toContainText("Nov 5, 2026");
       await expect(rows.nth(2)).toContainText("The SEC's list has no company with this ticker.");
       await expect(rows.nth(3), "asked for longer ago than 15 minutes").toContainText("No answer came");
       const tab = page.getByRole("navigation", { name: "Companies", exact: true });
@@ -104,8 +105,9 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       expect(await faults(page, phone)).toBe("");
       await look(page, "list", width, { scan: phone ? BOTH : [] });
 
-      await rows.nth(0).getByRole("link").click();
+      await tool.getByRole("link").click();
       await page.waitForURL((u) => u.pathname === PAGE);
+      await page.reload(); // the browser keeps the list it left, with a window of the same name
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invented Tools Company");
       await expect(tab.locator('[aria-current="page"]'), "a company's page is under the tab Companies").toHaveText(["Companies"]);
       await expect(page.getByTestId("summary")).toContainText("Revenue grew 11.5% to $10.24 billion in fiscal 2026");
@@ -327,7 +329,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(table.locator("tbody tr")).toHaveCount(6);
       // on a phone the company beside one peer, and a button for each of the others; on a wide screen all seven
       await expect(heads).toHaveCount(phone ? 3 : 8);
-      await expect(heads.nth(2)).toHaveText("ZZGEARJun 2026");
+      await expect(heads.nth(2)).toHaveText(/ZZGEAR.*Jun 2026$/);
       expect(await faults(page, phone)).toBe("");
       expect(await shownWords(page)).not.toMatch(/restated|not reported|†|Sources?:|could not run|passed|not checked/i);
       await part(page, "peers", "peers", width);
@@ -364,7 +366,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(box).toBeHidden();
       await page.reload();
       await expect(page.getByTestId("peers-which")).toHaveText("Your choice.");
-      await expect(heads.nth(2)).toHaveText("ZZSHOPJan 2026");
+      await expect(heads.nth(2)).toHaveText(/ZZSHOP.*Jan 2026$/);
       await expect(table.locator("thead th")).toHaveCount(7);
 
       await block.getByRole("button", { name: "Change the peers" }).click();
@@ -374,7 +376,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(box.getByRole("alert")).toHaveText("Not saved: only the site's owner can do this.");
       await be("owner");
       await page.reload();
-      await expect(heads.nth(2)).toHaveText("ZZSHOPJan 2026");
+      await expect(heads.nth(2)).toHaveText(/ZZSHOP.*Jan 2026$/);
     });
 
     test(`peers at ${width} px: three on the site and one more needed; none, and the sentence`, async ({ page }) => {
@@ -501,6 +503,61 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await press("ZZELEVEN");
       await expect(said).toHaveText("Ten new companies a day is the limit, those added by hand included. Add the next one after midnight in Tbilisi.");
       await look(page, "add-limit", width);
+    });
+  });
+}
+
+// the owner's orders of 2026-12-30: the list as an overview, on five invented companies
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`overview, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
+
+    test(`the overview at ${width} px: the same facts, sorted, filtered, Back, and four marked for Compare`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" });
+      const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+      await put({ closes: [["ZZTOOL", ago(2), 120.5], ["ZZTOOL", ago(1), 122.31], ["ZZFORG", ago(2), 48.2], ["ZZFORG", ago(1), 47.1]] } as object);
+      await logIn(page);
+      await page.goto("/companies");
+      const rows = page.locator("[data-company]");
+      const names = () => rows.evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.company));
+      await expect(rows).toHaveCount(5);
+      const tool = page.locator('[data-company="ZZTOOL"]');
+      for (const fact of ["Industrials and aerospace", "United States", "$122.31", "+1.50%", "+11.5%", "Nov 5, 2026"]) await expect(tool).toContainText(fact.replace("+11.5", "11.5"));
+      await expect(page.locator('[data-company="ZZBANK"] [data-column="margin"]')).toContainText("does not fit");
+      await expect(tool.getByTestId("revenue-line")).toBeVisible();
+      expect(await faults(page, phone)).toBe("");
+      await look(page, "overview", width, { scan: BOTH });
+
+      const first = await names();
+      if (phone) await page.getByRole("combobox", { name: "Sort by" }).selectOption("growth");
+      else await page.getByRole("columnheader", { name: "Revenue growth" }).getByRole("button").click();
+      await expect(page).toHaveURL(/\/companies\?sort=growth$/);
+      await expect.poll(async () => (await names()).at(-1), "what is missing stands last").toBe("ZZBANK");
+      expect(await names()).not.toEqual(first);
+      await page.getByRole("combobox", { name: "Country" }).selectOption({ label: "Ireland" });
+      await expect(rows).toHaveCount(1);
+      await expect(page).toHaveURL(/sort=growth&country=IE$/);
+      await page.reload();
+      await expect(rows, "the address holds the choice").toHaveCount(1);
+      await page.goBack();
+      await expect(rows).toHaveCount(5);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/companies$/);
+      await expect.poll(names).toEqual(first);
+
+      await page.locator('[data-company="ZZBANK"] [data-column="margin"]').getByRole("button").click();
+      await expect(page.getByTestId("explain")).toContainText("Does not fit this kind of company");
+      await page.keyboard.press("Escape");
+      const boxes = rows.getByRole("checkbox");
+      for (let i = 0; i < 4; i++) await boxes.nth(i).press("Space");
+      await boxes.nth(4).click();
+      await expect(boxes.nth(4)).not.toBeChecked();
+      await expect(page.getByTestId("companies-marked")).toContainText("at most");
+      await look(page, "overview-marked", width, { whole: false });
+      await page.getByRole("link", { name: "Compare 4" }).click();
+      await expect(page).toHaveURL(new RegExp(`/companies/compare\\?companies=${first.slice(0, 4).join(",")}$`));
     });
   });
 }

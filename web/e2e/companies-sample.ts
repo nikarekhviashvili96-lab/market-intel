@@ -15,6 +15,18 @@ export function companiesTables(name = "companies-sample.json"): Record<string, 
 
 /** `tables` with three more INVENTED ordinary companies for Compare (PLAN-0017 T8), as the job made them
  *  (tests/fixtures/companies-compare-sample.json, written by the same Python command): ZZFORG, ZZMILL and ZZLOSS. */
+/** What the view companies.list_measures (20261231000200) makes of the rows of measures_current: one row a company. */
+export function listMeasures(measures: Record<string, unknown>[]) {
+  const ids = ["operating_margin", "return_on_operating_assets", "revenue_growth", "revenue_shown"];
+  const found = new Map<string, Record<string, unknown>[]>();
+  for (const m of measures) {
+    if (m.segment !== null || m.basis !== "fiscal year" || m.fiscal_year === null || !ids.includes(String(m.measure_id))) continue;
+    const one = { id: m.measure_id, year: m.fiscal_year, end: m.period_end, value: m.value, reason: m.reason, detail: m.detail, failed: m.failed_checks };
+    found.set(String(m.company_id), [...(found.get(String(m.company_id)) ?? []), one]);
+  }
+  return [...found].map(([company_id, results]) => ({ company_id, results }));
+}
+
 export function withCompared(tables: ReturnType<typeof companiesTables>): ReturnType<typeof companiesTables> {
   const more = companiesTables("companies-compare-sample.json");
   return Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, [...rows, ...(more[name] ?? [])]]));
