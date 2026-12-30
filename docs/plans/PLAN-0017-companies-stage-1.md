@@ -959,6 +959,6 @@ The menu entry (Q24; the owner's order of 2026-12-30):
   leaves the section out of his answer and each address says "not found". A company's own page is under the tab Companies. No page linked to Companies from another
   place, so none was moved; `/company/<symbol>` stays under Portfolio with its links (Q28 stays open).
 - 2026-12-31 — a choice of the builder: **six names in the phone's bar** no longer have equal widths; a longer name takes what the short ones leave, each at least 44 px,
-  and below 375 px the names are 11 px instead of 12. In the header the site's name stands beside the mark from 1024 px (it was 768), so that six fit from 640 px.
+  and below 375 px the names are 11 px instead of 12. The letters keep their true width on every system: rounded up to whole pixels, as on GitHub's machine, the sixth name ran past the edge at 375 px (the check of #385). In the header the site's name stands beside the mark from 1024 px (it was 768), so that six fit from 640 px.
 - 2026-12-31 — a choice of the builder: **Compare with fewer than two companies chosen** shows the choice from the owner's list as the page itself; with fewer than two on the list
   it says so and leads there.
