@@ -420,7 +420,7 @@ def test_a_company_given_by_hand_is_stored_whole_without_a_wish_and_the_wishes_a
     assert tables["company_details"][1]["ticker"] == "TWO" and len(world.results("net_debt")) == 2 and len(tables["additions"]) == 1
     assert [row["company_id"] for row in tables["industries"]] == [row["id"] for row in tables["companies"]]
     out = capsys.readouterr().out
-    assert out.splitlines() == ["companies: asked for 1, given by hand 1, to be read again 0", "companies: stored: 2"] and "TWO" not in out
+    assert out.splitlines() == ["companies: asked for 1, given by hand 1, to be read again 0", "companies: stored: 2", "companies: figures by segment not read: 2"] and "TWO" not in out
 
 
 def test_a_second_start_with_the_same_ticker_adds_nothing_and_asks_only_for_the_list(world: World, capsys: pytest.CaptureFixture[str]) -> None:
@@ -731,7 +731,7 @@ def test_the_log_holds_words_and_counts_only(world: World, capsys: pytest.Captur
     world.db.ask("TWO", "NOPE")
     world.run()
     assert capsys.readouterr().out.splitlines() == ["companies: asked for 3, given by hand 0, to be read again 0", "companies: failed: 1", "companies: stored: 1",
-                                                    "companies: unknown ticker: 1"]
+                                                    "companies: unknown ticker: 1", "companies: figures by segment not read: 1"]
 
 
 def start(monkeypatch: pytest.MonkeyPatch, **settings: str) -> None:

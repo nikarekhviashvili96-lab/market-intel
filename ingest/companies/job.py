@@ -17,6 +17,7 @@ THE LOG IS PUBLIC: fixed words, counts and the kind of a fault; never a company,
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -30,9 +31,10 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ingest.companies import audit, industries, measures, playbooks, registry, sec
+from ingest.companies import audit, industries, measures, playbooks, registry, sec, segments
 from ingest.companies.figures import (
     CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, until)
+from ingest.companies.prove import MAX_SEGMENT_BYTES, annuals, data_file
 from ingest.companies.prove import names as names_only
 from ingest.companies.store import Asked, Row, Store
 
@@ -48,6 +50,15 @@ CURRENCY = "USD"
 STORED, UNKNOWN, ALREADY, LIMIT, NOT_REFRESHED, FAILED = (
     "stored", "unknown ticker", "already on the site", "day limit reached", "could not be refreshed", "failed")
 FISCAL_YEAR, TWELVE_MONTHS = "fiscal year", "last twelve months"
+# By segment (PLAN-0017, the owner's yes of 2026-12-30): what a line of the report's own data file is → our line. Another profit of a segment
+# has no line of ours and is not stored. The measures are those of the block Business and the operating income itself, by fiscal year.
+SEGMENT_LINES = {"revenue": "revenue", "operating income": "operating_income", "earnings before tax": "pretax_income", "gross profit": "gross_profit"}
+SEGMENT_MEASURES = ("revenue_shown", "revenue_growth", "operating_income_shown", "operating_margin")
+READ, THERE, NOT_READ = "read from the reports' own files", "already stored for the newest annual report", "not read"
+
+
+class Enough(Exception):
+    """The reports' own files of one start have reached their size together (MAX_SEGMENT_BYTES): no further one is asked for."""
 SAME_AS_YEAR = "the same as the fiscal year: no quarterly report has followed it yet"
 
 NO_SUCH_TICKER = "The SEC's list has no company with this ticker."
@@ -135,6 +146,8 @@ class Job:
         self.industries = industries.load(found)  # a playbook that is not whole stops the run before the SEC is asked
         self.numbers: dict[str, int] | None = None  # ticker → the SEC's number, asked once in a run
         self.faults: Counter[str] = Counter()  # the kinds of our own failures
+        self.by_segment: Counter[str] = Counter()  # how the reading of the segments ended, company by company
+        self.segment_bytes = 0  # of the reports' own files read in this start
 
     def run(self, refresh: bool, hand: Sequence[str] = ()) -> int:
         self.definitions()
@@ -162,6 +175,8 @@ class Job:
             ends[end] += 1
         for end, count in sorted(ends.items()):
             print(f"companies: {end}: {count}")
+        for end, count in sorted(self.by_segment.items()):
+            print(f"companies: figures by segment {end}: {count}")
         if silent:
             print(f"companies: the SEC was asked nothing more: {silent}")
         for kind, count in sorted(self.faults.items()):
@@ -219,6 +234,7 @@ class Job:
         if not sec.is_about(facts, cik):
             raise Refused(NOT_ABOUT_IT)
         details, found, late = self.understood(record, facts, cik, ticker, one)
+        parts = self.segments(one.company, cik, about, found) if found else []  # before the transaction: it asks the SEC
         with self.store.transaction():
             company = one.company
             if company is None:
@@ -226,7 +242,7 @@ class Job:
                 [(company,)] = self.store.add("companies", [{"addition_id": one.addition, "country": "US", "cik": str(cik)}], "id")
             if self.store.details(company, DETAILS) != details:
                 self.store.add("company_details", [{"company_id": company, **details}])
-            detail = self.figures(company, found, hashlib.sha256(body).hexdigest(), details["ticker"]) if found else (
+            detail = self.figures(company, found, hashlib.sha256(body).hexdigest(), details["ticker"], parts) if found else (
                 BANKS if details["kind"] == "financial" else NOT_COVERED)
             self.propose(company, details, found)
             self.say(one, started, STORED, " ".join(filter(None, (detail, left_out(late)))) or None, company)
@@ -283,8 +299,50 @@ class Job:
         return dict(zip(DETAILS, (record.name, ticker or None, month, "financial" if financial else "ordinary", financial, rules, record.industry_code),
                         strict=True)), found, late
 
+    # ── its segments ──
+    def segments(self, company: uuid.UUID | None, cik: int, about: Any, found: Figures) -> list[tuple[str, segments.Kept]]:
+        """Revenue and the profit line by segment out of the own data files of the three newest annual reports: (the report's number, the
+        amount) for every year that adds up to the company's total, in the file and in the figures read above. Nothing is asked when the
+        newest annual report has its segments stored: a new file comes once a year. WHATEVER FAILS HERE COSTS THE COMPANY NOTHING ELSE: its
+        other figures are stored all the same, and the end is counted in the log."""
+        try:
+            wanted = annuals(about, {document.id: str(document.filed) for document in {figure.document for figure in found.all} if document.form == "10-K"})
+            if company and wanted[0][0] in {row[1] for row in self.store.figures(company) if row[11] is not None}:
+                self.by_segment[THERE] += 1
+                return []
+            reports = [segments.by_name(segments.read(self.data_file(cik, number, document), cik, None)) for number, document in wanted]
+            rows = []
+            for row in segments.kept(segments.series(reports)):
+                line = SEGMENT_LINES.get(row.line)
+                whole = found.get(line, row.start, row.end) if line else None
+                if whole is not None and whole.last.value == row.total and row.currency == CURRENCY:  # the same company total as the SEC's collected figures
+                    rows.append((wanted[row.report - 1][0], row))
+            self.by_segment[READ] += 1
+            return rows
+        except (sec.NotRead, sec.Stopped, Enough):  # after a refusal the next company's own reading says so
+            self.by_segment[NOT_READ] += 1
+        except Exception as exc:  # noqa: BLE001 — its text could hold anything; the company's other figures are still stored
+            self.by_segment[NOT_READ] += 1
+            self.faults[type(exc).__name__] += 1
+        return []
+
+    def data_file(self, cik: int, number: str, document: str | None) -> bytes:
+        """One annual report's own data file: under the name that follows from the record, or under the one the folder's list gives. Only
+        the addresses the reader allows, its size limit for one answer and its pace, and a limit for all the files of one start together;
+        the file is parsed with no document type and so no entity."""
+        if self.segment_bytes >= MAX_SEGMENT_BYTES:
+            raise Enough
+        body = None
+        if document is not None:
+            with contextlib.suppress(sec.NotThere):
+                body = self.reader.get(sec.report_file(cik, number, re.sub(r"\.htm$", "_htm.xml", document)))
+        if body is None:
+            body = self.reader.get(sec.report_file(cik, number, data_file(sec.parsed(self.reader.get(sec.report_file(cik, number, "index.json"))))))
+        self.segment_bytes += len(body)
+        return body
+
     # ── its figures ──
-    def figures(self, company: uuid.UUID, found: Figures, print_: str, ticker: str | None) -> str | None:
+    def figures(self, company: uuid.UUID, found: Figures, print_: str, ticker: str | None, parts: Sequence[tuple[str, segments.Kept]] = ()) -> str | None:
         """Stores what is new, then checks and calculates on the figures as they are stored. Gives back what the owner must know."""
         of: dict[Document, list[Figure]] = {}
         for figure in found.all:
@@ -298,13 +356,20 @@ class Job:
             "line_version": self.registry.version[0], "segment": figure.segment, "period_start": figure.start, "period_end": figure.end, "value": figure.value,
             "unit": (unit := self.registry.lines[figure.line].unit), "currency": CURRENCY if unit == "money" else None, "kind": "structured",
             "place": figure.place, "note": figure.note or None} for figure in found.all if figure.document.id in ids])
+        there = self.store.documents(company)  # by segment: under the report it was read from, at that report's mapping; a row that is there stays
+        self.store.add("figures", [{
+            "company_id": company, "document_id": there[number].id, "way": "sec", "mapping_version": there[number].mapping_version,
+            "line_id": SEGMENT_LINES[part.line], "line_version": self.registry.version[0], "segment": part.name, "period_start": part.start,
+            "period_end": part.end, "value": part.value, "unit": "money", "currency": CURRENCY, "kind": "structured", "place": part.place[:1000],
+            "note": part.note or None} for number, part in parts if number in there], once=True)
 
         numbers, kept = {}, {}
         for number, source, kind, filed, link, amends, form, line, value, start, end, segment, place, note in self.store.figures(company):
             document = Document(source, kind, filed, link, amends, form=form)
             figure = Figure(line, value, end, document, place, start, segment, note or "", is_stand_in(place, note or "", self.names), is_weak(note or "", self.names))
             numbers[figure] = number
-            kept.setdefault(source, set()).add(figure)
+            if segment is None:  # the segments come from the reports' own files, not from the answer the stored figures are held against
+                kept.setdefault(source, set()).add(figure)
         differ = sum(kept.get(document.id) != set(read) for document, read in of.items())
         whole = Figures(numbers, [gap for gap in found.gaps if gap.document.id in kept])
         checks = self.check(company, whole)
@@ -327,29 +392,38 @@ class Job:
 
     def measure(self, company: uuid.UUID, about: measures.Company, numbers: dict[Figure, int]) -> None:
         """Every measure for five fiscal years and the last twelve months. A result that says what the newest stored one says is
-        not stored again; its fingerprint holds the one before it, so that a result that comes back is the newest again."""
+        not stored again; its fingerprint holds the one before it, so that a result that comes back is the newest again.
+        By segment: the measures of SEGMENT_MEASURES for the fiscal years (a report's file gives no quarter by segment here); for a row
+        outside the segments only its amount. A segment's year without a value gets no row: the reasons of the table are the company's."""
         twelve = about.figures.last_twelve_months()
-        columns: list[tuple[str, Column | None]] = [*((FISCAL_YEAR, year) for year in about.figures.years[-5:]), (TWELVE_MONTHS, twelve)]
+        years = [(FISCAL_YEAR, year) for year in about.figures.years[-5:]]
+        columns: list[tuple[str, Column | None]] = [*years, (TWELVE_MONTHS, twelve)]
+        wanted: list[tuple[str, Column | None, str, str | None]] = [(basis, column, name, None) for basis, column in columns for name in self.registry.measures]
+        wanted += [(basis, year, name, segment) for segment in about.figures.segments for basis, year in years for name in SEGMENT_MEASURES
+                   if name in self.registry.measures and (name == "revenue_shown" or not segment.startswith(segments.OUTSIDE))]
         before = self.store.results(company)
         rows, rests = [], {}
-        for basis, column in columns:
-            for one in self.registry.measures.values():
-                result = measures.calculate(self.registry, about, one.id, column)
-                used = sorted({numbers[reported.last] for reported in result.figures})
-                row = {"measure_id": one.id, "measure_version": one.version, "unit": one.unit, "basis": basis,
-                       "fiscal_year": column.fiscal_year if column else None, "period_start": first_day(column), "period_end": column.at if column else None,
-                       "value": result.value, "currency": CURRENCY if one.unit == "money" and result.value is not None else None,
-                       "reason": result.reason or None, "detail": result.detail or None, "restated": result.restated,
-                       "notes": [*result.notes, *([SAME_AS_YEAR] if column and basis == TWELVE_MONTHS and not column.is_last_twelve_months else [])],
-                       "failed_checks": list(dict.fromkeys(check.name for check in result.failed_checks))}
-                close = about.close if result.value is not None and self.uses_close(one.id) else None
-                row |= {"close_day": close.day if close else None, "close_price": close.value if close else None}
-                chain = before.get((one.id, basis, row["fiscal_year"] if basis == FISCAL_YEAR else None), [])
-                if chain and chain[-1] == fingerprint(row, used, chain[-2:-1]):
-                    continue
-                row["fingerprint"] = fingerprint(row, used, chain[-1:])
-                rows.append({"company_id": company, **row})
-                rests[row["fingerprint"]] = used
+        for basis, column, name, segment in wanted:
+            one = self.registry.measures[name]
+            result = measures.calculate(self.registry, about, one.id, column, segment)
+            if segment and result.value is None:
+                continue
+            used = sorted({numbers[reported.last] for reported in result.figures})
+            row = {"measure_id": one.id, "measure_version": one.version, "unit": one.unit, "basis": basis,
+                   "fiscal_year": column.fiscal_year if column else None, "period_start": first_day(column), "period_end": column.at if column else None,
+                   "value": result.value, "currency": CURRENCY if one.unit == "money" and result.value is not None else None,
+                   "reason": result.reason or None, "detail": result.detail or None, "restated": result.restated,
+                   "notes": [*result.notes, *([SAME_AS_YEAR] if column and basis == TWELVE_MONTHS and not column.is_last_twelve_months else [])],
+                   "failed_checks": list(dict.fromkeys(check.name for check in result.failed_checks))}
+            close = about.close if result.value is not None and self.uses_close(one.id) else None
+            row |= {"close_day": close.day if close else None, "close_price": close.value if close else None}
+            chain = before.get((one.id, basis, row["fiscal_year"] if basis == FISCAL_YEAR else None, segment), [])
+            said = row | {"segment": segment} if segment else row  # the company's own results keep the fingerprints they have
+            if chain and chain[-1] == fingerprint(said, used, chain[-2:-1]):
+                continue
+            row["fingerprint"] = fingerprint(said, used, chain[-1:])
+            rows.append({"company_id": company, "segment": segment, **row})
+            rests[row["fingerprint"]] = used
         stored = self.store.add("measures", rows, "id, fingerprint")
         self.store.add("measure_figures", [{"measure_id": measure, "figure_id": figure, "company_id": company}
                                            for measure, print_ in stored for figure in rests[print_]])

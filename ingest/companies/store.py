@@ -127,14 +127,14 @@ class Store:
             " f.note from companies.figures f join companies.documents d on d.id = f.document_id where f.company_id = %s and d.way = 'sec'"
             " and f.mapping_version = (select max(n.mapping_version) from companies.figures n where n.document_id = f.document_id) order by f.id", company)
 
-    def results(self, company: uuid.UUID) -> dict[tuple[str, str, int | None], list[str]]:
-        """(measure, basis, fiscal year) → the fingerprints of its stored results, the newest last, in the order of the view
-        measures_current; the last twelve months are one row whatever year they start from."""
-        found: dict[tuple[str, str, int | None], list[str]] = {}
-        for measure, basis, year, fingerprint in self._read(
-                "select measure_id, basis, case when basis = 'fiscal year' then fiscal_year end, fingerprint from companies.measures"
-                " where company_id = %s and segment is null order by calculated_at, id", company):
-            found.setdefault((measure, basis, year), []).append(fingerprint)
+    def results(self, company: uuid.UUID) -> dict[tuple[str, str, int | None, str | None], list[str]]:
+        """(measure, basis, fiscal year, segment) → the fingerprints of its stored results, the newest last, in the order of the view
+        measures_current; the last twelve months are one row whatever year they start from; the company itself has no segment."""
+        found: dict[tuple[str, str, int | None, str | None], list[str]] = {}
+        for measure, basis, year, segment, fingerprint in self._read(
+                "select measure_id, basis, case when basis = 'fiscal year' then fiscal_year end, segment, fingerprint from companies.measures"
+                " where company_id = %s order by calculated_at, id", company):
+            found.setdefault((measure, basis, year, segment), []).append(fingerprint)
         return found
 
     def close(self, ticker: str) -> Close | None:

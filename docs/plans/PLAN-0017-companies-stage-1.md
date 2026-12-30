@@ -906,3 +906,22 @@ nothing stored, no page, no migration, no new permission in the workflow, no new
 - 2026-12-30 — against print: the three companies of [[companies-control-numbers]] as before (Walmart's 36 and 52 are printed there as the corporate
   part's line). For the seven, the company totals of both lines in the last two years equal the printed ones (26 of 26 held; Tesla's gross profit is not in
   the notes held). **No segment row of the seven is held against print yet:** the printed segment tables were not read.
+- 2026-12-30 — **the reader and the storage, in the mode `read`** (`ingest/companies/job.py`, `segments.kept`; tests `tests/test_companies_job_segments.py`).
+  No migration and no new permission: the column `segment` of `companies.figures` and `companies.measures` was there, and so were the addresses.
+  For each company the job asks for the own data files of its three newest annual reports, once: when the newest annual report has its segments
+  stored, no file is asked for (a new report brings three files, because a year is joined only with the reports before it). Stored, append-only as
+  the other figures, are only years with an exact verdict whose company total in the file equals the SEC's collected figure of that line and year, in
+  dollars: each segment under its plain name, each row outside the segments under "Not in a segment: " and its own name, under the report it was read
+  from, with the verdict as its note when it says more than "exact". Lines: `revenue`, `operating_income`, and the other measure under its own line
+  (`pretax_income` for P&G, `gross_profit` for Tesla), never as operating income. Measures by segment and fiscal year: revenue, its growth, operating
+  income and its margin; a row outside the segments has only its amount.
+  A failure in the segments never costs the company its other figures: a file not there, not XBRL, with a document type, another company's, a refusal,
+  a fault of this code: the company is stored whole and the log counts "figures by segment not read". The log is fixed words and counts. The limits of
+  the proof hold: only the reader's address forms, no document type and so no entity, 60 MB for one answer, 250 MB for all files of one start.
+- 2026-12-30 — rehearsed offline on the saved answers of run 52716164538 with the database in memory: the ten stored, 52 requests in the first reading
+  (the list, two per company, 31 files; about half a minute of pace, some minutes with the downloads; the step's limit is 30), 317 figures by segment,
+  the years as in the table above; the second reading asked for no file. Tests: 24 new, 1,277 of the package; 23 rules broken on purpose, each caught.
+  **Not built:** the share of the total as a stored measure (no definition; it is segment revenue over the company's, both stored) and a margin of
+  the other measures (no definition). **Not verified:** the read against the real database (its tests run on GitHub only) and against the SEC.
+  **The page as it is already shows every stored segment** as its own block (`web/lib/companies/view.ts`): after a reading the rows "Not in a
+  segment: …" stand there as blocks too, without the sentence on since when and without the other measure's name, until the page's own change.

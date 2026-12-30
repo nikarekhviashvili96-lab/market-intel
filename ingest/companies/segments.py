@@ -543,3 +543,49 @@ def _join(joined: Series, older: dict[str, list[Table]]) -> str:
         new.sort(key=lambda table: (table.end, table.start, table.currency), reverse=True)
     joined.renamed |= names
     return ""
+
+
+# ── what is stored ─────────────────────────────────────────────────────────────────────────────────────────────────
+OUTSIDE = "Not in a segment: "  # before the name of a row that is no segment: a corporate part, an elimination, a line under another name
+
+
+@dataclass(frozen=True)
+class Kept:
+    """One amount to store: a segment's, or a row outside the segments, of one year that adds up."""
+
+    report: int  # which of the company's reports it is from, the newest being 1
+    line: str  # what it is: "revenue", "operating income", "earnings before tax", "gross profit" …
+    name: str  # the row's name for a reader
+    start: dt.date
+    end: dt.date
+    currency: str
+    value: Decimal
+    total: Decimal  # the company's total of this line and year in the same file
+    place: str  # the file's own names
+    note: str  # the verdict, when it says more than "exact"
+
+
+def plain(name: str) -> str:
+    """A reader's name out of the file's: "own:WalmartInternationalSegmentMember" → "Walmart International"."""
+    local = name.partition(":")[2] or name
+    local = re.sub(r"Member$", "", local) or local
+    local = re.sub(r"(?<!Non)Segment$", "", local) or local  # "…SegmentMember" is a segment; "NonSegment" is the part outside them
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", local)[:200]
+
+
+def kept(joined: Series) -> list[Kept]:
+    """The rows of every year that may be shown. A year in which two rows would carry one name is left out whole: one could not be told from
+    the other. A row outside the segments that is nothing is left out; the others still add up."""
+    rows: list[Kept] = []
+    for line, years in joined.years.items():
+        for table in years:
+            if not table.shown or table.total is None:
+                continue
+            named = [(plain(name) if what == "segment" else OUTSIDE + plain(name), name if what == "line" else f"{table.tag} [{name}]", what, value)
+                     for name, what, value in table.rows()]
+            if len({name for name, *_ in named}) != len(named):
+                continue
+            rows += [Kept(table.report, joined.kinds.get(line, line), name, table.start, table.end, table.currency, value, table.total, place,
+                          "" if table.verdict == "exact" else table.verdict)
+                     for name, place, what, value in named if what == "segment" or value]
+    return rows
