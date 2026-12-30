@@ -163,17 +163,17 @@ def test_a_company_the_database_refuses_leaves_nothing_and_the_next_one_is_store
 def test_unknown_already_there_a_bank_and_the_days_limit(s) -> None:
     owner, sec = owner_of(s), Sec()
     small: dict[str, Any] = {"sic": "6021", "facts": filings(quarter=False)}  # banks: no figures, so the test stays short
-    for number in range(20, 31):
+    for number in range(20, 41):
         sec.company(number, f"T{number}", **small)
-    ask(s, owner, "NOPE", *(f"T{number}" for number in range(20, 30)))
+    ask(s, owner, "NOPE", *(f"T{number}" for number in range(20, 40)))
     assert run(s, sec) == 0
-    assert Counter(ends(s)) == {("stored", job.BANKS): 10, ("unknown ticker", job.NO_SUCH_TICKER): 1}
-    ask(s, owner, "T20", "T30")
+    assert Counter(ends(s)) == {("stored", job.BANKS): 20, ("unknown ticker", job.NO_SUCH_TICKER): 1}
+    ask(s, owner, "T20", "T40")
     for _ in range(2):  # told of the limit once
         run(s, sec, now=NOW + dt.timedelta(hours=1))
-        assert Counter(ends(s)[11:]) == {("already on the site", job.IS_THERE): 1, ("day limit reached", job.ENOUGH_TODAY): 1}
+        assert Counter(ends(s)[21:]) == {("already on the site", job.IS_THERE): 1, ("day limit reached", job.ENOUGH_TODAY): 1}
     run(s, sec, now=NOW + dt.timedelta(days=1))
-    assert ends(s)[13:] == [("stored", job.BANKS)]
+    assert ends(s)[23:] == [("stored", job.BANKS)]
     assert counts(s)["figures"] == counts(s)["measures"] == 0
 
 
@@ -181,25 +181,25 @@ def test_a_company_given_by_hand_is_stored_with_the_jobs_rights_under_no_wish_an
     owner, sec = owner_of(s), Sec()
     small: dict[str, Any] = {"sic": "6021", "facts": filings(quarter=False)}
     sec.company(11)
-    for number in range(20, 31):
+    for number in range(20, 41):
         sec.company(number, f"T{number}", **small)
-    ask(s, owner, *(f"T{number}" for number in range(20, 25)))
+    ask(s, owner, *(f"T{number}" for number in range(20, 35)))
     assert run(s, sec, hand=["INV", "NOPE"]) == 0  # the unknown one is only counted: a reading needs a wish or a company
     s.admin()
-    assert s.rows("select cik, addition_id is null from companies.companies order by cik::int") == [("11", True), *((str(number), False) for number in range(20, 25))]
+    assert s.rows("select cik, addition_id is null from companies.companies order by cik::int") == [("11", True), *((str(number), False) for number in range(20, 35))]
     assert s.rows("select outcome, company_id is not null, count(*) from companies.readings where addition_id is null group by 1, 2") == [("stored", True, 1)]
-    assert s.rows("select count(*) from companies.additions") == [(5,)] and counts(s)["figures"] > 0
+    assert s.rows("select count(*) from companies.additions") == [(15,)] and counts(s)["figures"] > 0
     before = counts(s)
     assert run(s, sec, hand=["INV"]) == 0 and counts(s) == before  # a second start adds nothing, not a line either
-    # the day's ten hold for both ways together: six are there, so four of these five are added
-    assert run(s, sec, hand=[f"T{number}" for number in range(25, 30)], now=NOW + dt.timedelta(hours=1)) == 0
-    assert counts(s)["companies"] == 10
-    assert run(s, sec, refresh=True, hand=["T29", "T30"], now=NOW + dt.timedelta(hours=2)) == 0 and counts(s)["companies"] == 10  # a new reading counts for nothing
-    assert run(s, sec, refresh=True, now=NOW + dt.timedelta(days=1)) == 0  # ten new readings on another day hold nobody back
-    assert run(s, sec, hand=["T29", "T30"], now=NOW + dt.timedelta(days=1, hours=1)) == 0 and counts(s)["companies"] == 12
+    # the day's twenty hold for both ways together: sixteen are there, so four of these five are added
+    assert run(s, sec, hand=[f"T{number}" for number in range(35, 40)], now=NOW + dt.timedelta(hours=1)) == 0
+    assert counts(s)["companies"] == 20
+    assert run(s, sec, refresh=True, hand=["T39", "T40"], now=NOW + dt.timedelta(hours=2)) == 0 and counts(s)["companies"] == 20  # a new reading counts for nothing
+    assert run(s, sec, refresh=True, now=NOW + dt.timedelta(days=1)) == 0  # twenty new readings on another day hold nobody back
+    assert run(s, sec, hand=["T39", "T40"], now=NOW + dt.timedelta(days=1, hours=1)) == 0 and counts(s)["companies"] == 22
     s.admin()
     assert s.rows("select count(*) from companies.companies where addition_id is null") == [(7,)]
-    assert s.rows("select count(*) from companies.additions") == [(5,)] and s.rows("select count(*) from companies.peers") == [(0,)]
+    assert s.rows("select count(*) from companies.additions") == [(15,)] and s.rows("select count(*) from companies.peers") == [(0,)]
     assert s.rows("select count(*) from companies.industries where created_by is not null") == [(0,)]
     s.role(JOB)
     s.refused("insert into companies.additions (ticker) values ('NEW')")

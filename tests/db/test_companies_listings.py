@@ -16,7 +16,7 @@ from tests.test_companies_listings import COUNT, first, names, second
 
 JOB = "ingest_writer"
 SOME = {"MSO": (900_001, "INVENTED MICROSOFTWARE CORP"), "MICR": (900_002, "Zebra Holdings"), "GOOX": (900_003, "Alphabetical Inc."), "GOOXL": (900_003, "Alphabetical Inc."),
-        "BRX-B": (900_004, "Berk & Co /DE/"), "ZQ": (900_005, "Microbial 100% Pure_Labs")}
+        "BRX-B": (900_004, "Berk & Co /DE/"), "ZQ": (900_005, "Microbial 98765% Pure_Labs")}
 
 
 def fill(s, rows: dict[str, tuple[int, str]]) -> str | None:
@@ -64,7 +64,7 @@ def test_a_run_that_fails_in_the_middle_leaves_every_row_out(s) -> None:
 @pytest.mark.parametrize("typed, found", [
     ("goox", ["GOOX", "GOOXL"]), ("GOOXL", ["GOOXL"]), ("micr", ["MICR", "ZQ", "MSO"]),  # the ticker, the start of a name, the start of a word
     ("brx.b", ["BRX-B"]), ("BRX-B", ["BRX-B"]), ("berk co", ["BRX-B"]), ("  zebra  hold", ["MICR"]), ("softw", []),
-    ("%", []), ("_", []), ("", []), ("'; drop table x; --", []), ("100%", ["ZQ"]), ("pure_labs", ["ZQ"]), (".*", []), ("z%a", []),
+    ("%", []), ("_", []), ("", []), ("'; drop table x; --", []), ("98765%", ["ZQ"]), ("pure_labs", ["ZQ"]), (".*", []), ("z%a", []),
 ])
 def test_what_is_typed_finds_the_ticker_then_the_name_then_a_word_and_is_no_pattern(s, typed: str, found: list[str]) -> None:
     fill(s, names(**SOME))

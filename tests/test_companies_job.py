@@ -331,21 +331,22 @@ def test_reports_of_long_ago_are_not_read(world: World) -> None:
 
 
 # ── the day's limit ────────────────────────────────────────────────────────────────────────────────────────────────
-def test_the_eleventh_company_of_a_day_waits_and_is_told_once(world: World) -> None:
-    for number in range(12, 22):
+def test_the_company_beyond_the_twenty_of_a_day_waits_and_is_told_once(world: World) -> None:
+    assert job.MOST_A_DAY == 20
+    for number in range(12, 32):
         world.sec.company(number, f"T{number}")
         world.db.ask(f"T{number}")
     world.db.ask("NOPE")
     world.run()
     ends = world.db.ends()
-    assert [end for end, _ in ends] == ["stored"] * 10 + ["day limit reached", "unknown ticker"] and ends[10][1] == job.ENOUGH_TODAY
-    assert sec.submissions(21) not in world.sec.asked
+    assert [end for end, _ in ends] == ["stored"] * 20 + ["day limit reached", "unknown ticker"] and ends[20][1] == job.ENOUGH_TODAY
+    assert sec.submissions(31) not in world.sec.asked
     world.now += dt.timedelta(hours=1)
     world.run()
-    assert len(world.db.ends()) == 12
+    assert len(world.db.ends()) == 22
     world.now = NOW.replace(hour=20, minute=1)  # after midnight in Tbilisi, still the same day in UTC
     world.run()
-    assert world.db.ends()[-1] == ("stored", None) and len(world.db.tables["companies"]) == 11
+    assert world.db.ends()[-1] == ("stored", None) and len(world.db.tables["companies"]) == 21
 
 
 def test_a_new_reading_does_not_count_and_is_not_held_back(world: World) -> None:
@@ -482,23 +483,23 @@ def test_by_hand_a_refusal_of_the_sec_is_only_counted_and_a_fault_of_ours_makes_
     assert "companies: could not be refreshed: 2" in capsys.readouterr().out and sec.submissions(13) not in world.sec.asked
 
 
-def test_the_days_ten_hold_for_the_wishes_and_the_tickers_by_hand_together(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    for number in range(12, 24):
+def test_the_days_twenty_hold_for_the_wishes_and_the_tickers_by_hand_together(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    for number in range(12, 34):
         world.sec.company(number, f"T{number}")
-    for number in range(12, 16):
+    for number in range(12, 26):
         world.db.ask(f"T{number}")
-    hand = tuple(f"T{number}" for number in range(16, 23))
-    assert world.run(hand=hand) == 0  # the wish INV and four more, then five of the seven by hand
-    assert len(world.db.tables["companies"]) == 10 and [end for end, _ in world.db.ends()] == ["stored"] * 10
-    assert "companies: day limit reached: 2" in capsys.readouterr().out and sec.submissions(21) not in world.sec.asked
-    world.db.ask("T23")
+    hand = tuple(f"T{number}" for number in range(26, 33))
+    assert world.run(hand=hand) == 0  # the wish INV and fourteen more, then five of the seven by hand
+    assert len(world.db.tables["companies"]) == 20 and [end for end, _ in world.db.ends()] == ["stored"] * 20
+    assert "companies: day limit reached: 2" in capsys.readouterr().out and sec.submissions(31) not in world.sec.asked
+    world.db.ask("T33")
     world.now += dt.timedelta(hours=1)
-    assert world.run(refresh=True, hand=hand[-2:]) == 0  # a new reading of the ten does not count, and none of the three is added
-    assert len(world.db.tables["companies"]) == 10 and world.db.ends()[10:] == [("day limit reached", job.ENOUGH_TODAY)] + [("stored", None)] * 10
+    assert world.run(refresh=True, hand=hand[-2:]) == 0  # a new reading of the twenty does not count, and none of the three is added
+    assert len(world.db.tables["companies"]) == 20 and world.db.ends()[20:] == [("day limit reached", job.ENOUGH_TODAY)] + [("stored", None)] * 20
     world.now = NOW.replace(hour=20, minute=1)  # after midnight in Tbilisi
-    assert world.run(refresh=True) == 0  # ten new readings on the new day hold nobody back
+    assert world.run(refresh=True) == 0  # twenty new readings on the new day hold nobody back
     assert world.run(hand=hand[-2:]) == 0
-    assert [row["addition_id"] is None for row in world.db.tables["companies"]] == [False] * 5 + [True] * 5 + [False] + [True] * 2
+    assert [row["addition_id"] is None for row in world.db.tables["companies"]] == [False] * 15 + [True] * 5 + [False] + [True] * 2
 
 
 # ── when something fails ───────────────────────────────────────────────────────────────────────────────────────────

@@ -41,7 +41,9 @@ from ingest.valuation_inputs import document as inputs_document
 from ingest.valuation_inputs import rules as inputs_rules
 from ingest.valuation_inputs import stored as inputs_stored
 
-MOST_A_DAY = 10  # companies added (REQ-2602), asked for on the site and given by hand together; a new reading of one that is there does not count
+# companies added (REQ-2602), for the list, for a comparison and by hand together; a new reading of one that is there does not count. The site
+# has the same number (web/lib/companies/ask.ts); web/tests/companies-add.test.ts holds the two together
+MOST_A_DAY = 20
 MOST_BY_HAND = 10  # tickers in one start
 # The only companies a start by hand may add: the first ten, named by the owner (PLAN-0017 T10; his order of 2026-12-29). Any other
 # company needs his press on the site, so whoever else could start the run cannot choose what is stored.
