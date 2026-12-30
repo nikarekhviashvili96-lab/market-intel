@@ -2,7 +2,7 @@
 // is the engine's text in its slot; no number is made, changed or rounded here. What the rules and the engine say of a company comes
 // with their answer. The words of advice of REQ-2717 are in none of it (tests/companies-valuation.test.tsx).
 import type { Slider } from "./valuation-address";
-import type { Case, Far, Line, Num, Valuation } from "./valuation";
+import type { Case, Far, Field, Line, Num, Valuation } from "./valuation";
 
 export const CASE_NAMES: Record<Case, string> = { bear: "Bear", base: "Base", bull: "Bull" };
 
@@ -13,9 +13,69 @@ export const SLIDER_NAMES: Record<Slider, { name: string; about: string; unit: s
   wacc_direct: { name: "Cost of capital", about: "a year, for all three cases", unit: "%", said: "percent a year" },
 };
 
+/** Every input of §4m's table with the name of the page, its unit and the unit as it is read aloud. */
+const RATE = { unit: "%", said: "percent a year" };
+const SHARE = { unit: "%", said: "percent" };
+const MONEY = { unit: "million", said: "million dollars" };
+export const FIELD_NAMES: Record<Field, { name: string; unit: string; said: string }> = {
+  ...SLIDER_NAMES,
+  risk_free: { name: "Risk-free rate", ...RATE },
+  beta_unlevered: { name: "Beta without debt", unit: "", said: "a number" },
+  relever_debt_weight: { name: "Debt weight that puts debt back into beta", ...SHARE },
+  equity_premium: { name: "Equity risk premium", ...RATE },
+  debt_spread: { name: "Spread of the cost of debt", ...RATE },
+  cost_of_debt: { name: "Cost of debt before tax", ...RATE },
+  tax_capital: { name: "Tax rate in the cost of capital", ...SHARE },
+  debt_weight: { name: "Weight of debt", ...SHARE },
+  equity_weight: { name: "Weight of equity", ...SHARE },
+  tax_start: { name: "Tax rate on profit, year 1", ...SHARE },
+  tax_end: { name: "Tax rate on profit, year 10 and after", ...SHARE },
+  growth_forever: { name: "Growth for ever, after year 10", ...RATE },
+  return_new_capital: { name: "Return on new capital, after year 10", ...RATE },
+  cash: { name: "Cash and short-term investments", ...MONEY },
+  long_term_investments: { name: "Long-term investments", ...MONEY },
+  debt: { name: "Borrowings", ...MONEY },
+  pension_deficit: { name: "Pension and other retirement deficits", ...MONEY },
+  preferred_shares: { name: "Preferred shares", ...MONEY },
+  minority_interests: { name: "Non-controlling interests", ...MONEY },
+  share_count: { name: "Diluted shares", unit: "million", said: "million shares" },
+  timing: { name: "When in the year the cash arrives", unit: "", said: "" },
+};
+/** The list under "Assumptions": the table of §4m in its groups. */
+export const GROUPS: { title: string; fields: Field[] }[] = [
+  { title: "Forecast", fields: ["growth", "margin", "sales_to_capital", "tax_start", "tax_end", "timing"] },
+  { title: "Cost of capital", fields: ["wacc_direct", "risk_free", "beta_unlevered", "relever_debt_weight", "equity_premium", "debt_spread", "cost_of_debt", "tax_capital", "debt_weight", "equity_weight"] },
+  { title: "After year 10", fields: ["growth_forever", "return_new_capital"] },
+  { title: "From the business to one share", fields: ["cash", "long_term_investments", "debt", "pension_deficit", "preferred_shares", "minority_interests", "share_count"] },
+];
+
+/** Why this input is suggested as it is, and where that comes from: the rules' own reason, or for an input that follows from others the
+ *  sentence of §4m's table. No slot stays empty: without a stored figure it says so. */
+export function reasonOf(field: Field, which: Case, { cases, cost, reasons }: Pick<Valuation, "cases" | "cost" | "reasons">): { why: string; source: string } {
+  const of = (id: Field) => reasons.find((one) => one.id === id && (one.case === which || one.case === "all"));
+  const text = (id: Field) => { const used = cases?.[which].inputs[id].used ?? null; return used === null ? null : unit(used, FIELD_NAMES[id].unit); };
+  const from = (...ids: Field[]) => [...new Set(ids.flatMap((id) => { const one = of(id); return one ? [[(one.source ?? "").replace(/^Source: /, "").replace(/, https:\/\/[^\s,]+/g, ""), one.date].filter(Boolean).join(", ")] : []; }))].join("; ");
+  const own = of(field);
+  if (own) return { why: whole(own.why), source: from(field) };
+  const [rate, weight, parts] = [text("risk_free"), text("debt_weight"), cost.parts?.text];
+  const direct = cases?.[which].inputs.wacc_direct.used != null;
+  const follows: Partial<Record<Field, [string, Field[]]>> = {
+    wacc_direct: [`${direct ? "Without it," : "Not set:"} the cost of capital is calculated from its parts${parts ? `, ${parts}%` : ""}.`, []],
+    relever_debt_weight: [`The same debt weight as in the cost of capital${weight ? `, ${weight}` : ""}.`, ["debt_weight"]],
+    cost_of_debt: ["The risk-free rate plus the spread.", ["risk_free", "debt_spread"]],
+    equity_weight: [of("debt_weight")?.why ?? "What the weight of debt leaves of 100%.", ["debt_weight"]],
+    growth_forever: [`The lower of the risk-free rate${rate ? ` (${rate})` : ""} and 3%: no company outgrows the economy for ever.${direct ? " The risk-free rate still sets this suggestion, although the parts are not used for the cost of capital." : ""}`, ["risk_free"]],
+    return_new_capital: ["New investment earns exactly its cost: growth after year 10 adds no value.", []],
+    share_count: ["The shares on the cover of the report, with its allowance for options and awards where it gives one.", ["cash"]],
+    timing: ["Cash comes in through the year, so each year's cash is counted from its middle.", []],
+  };
+  const [why, ids] = follows[field] ?? [FIELD_NAMES[field].unit === "million" ? "Not counted: the line could not be read." : "No suggestion: what it is made from is not stored.", []];
+  return { why, source: from(...ids) || (field in follows ? SAY.rule : "") };
+}
+
 /** "$131.20", "−$10.49": the engine's text with its sign before the dollar. */
 export const dollars = ({ text }: Num): string => (text.startsWith("\u2212") ? `\u2212$${text.slice(1)}` : `$${text}`);
-export const unit = (one: Num | string, of: string): string => (typeof one === "string" ? one : `${one.text}${of}`);
+export const unit = (one: Num | string, of: string): string => (typeof one === "string" ? one : `${one.text}${/^\w/.test(of) ? " " : ""}${of}`);
 const whole = (sentence: string): string => `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}${/[.!?]$/.test(sentence) ? "" : "."}`;
 const list = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join(""));
 const isCase = (name: string): name is Case => Object.hasOwn(CASE_NAMES, name);
@@ -76,7 +136,7 @@ export function noValue({ cases, refusals, missing }: Pick<Valuation, "cases" | 
   return [...found.values()].map(({ id, sentence, cases: its }) => {
     const names = list(its.map((one) => CASE_NAMES[one]));
     const slider = sliderFor(id);
-    const todo = slider ? `Set \u201c${SLIDER_NAMES[slider].name}\u201d${slider === "wacc_direct" ? "" : ` for ${names}`} below to see a value.` : "Nothing stands in for it.";
+    const todo = slider ? `Set \u201c${SLIDER_NAMES[slider].name}\u201d${slider === "wacc_direct" ? "" : ` for ${names}`} below to see a value.` : Object.hasOwn(FIELD_NAMES, id) ? `Set \u201c${FIELD_NAMES[id as Field].name}\u201d under Assumptions to see a value.` : "Nothing stands in for it.";
     return { why: whole(`no value for ${names}: ${missing.find((one) => one.startsWith(sentence)) ?? sentence}`), todo };
   });
 }
@@ -93,27 +153,6 @@ export const OTHER_METHODS: { name: string; why: string }[] = [
   { name: "Residual income on equity", why: "The main method for banks; it comes with the banks' method." },
   { name: "Dividend discount", why: "Many companies return cash by buying back shares, so dividends alone say too little. It comes with the banks' method." },
   { name: "Sum of the parts", why: "The filings' structured data carry no figures by segment to value each part." },
-];
-
-/** The table of inputs of §4m in its order, with the names of the page; what a slider moves is not repeated. */
-export const INPUT_NAMES: { id: string; name: string; unit: string }[] = [
-  { id: "risk_free", name: "Risk-free rate", unit: "%" },
-  { id: "beta_unlevered", name: "Beta without debt", unit: "" },
-  { id: "equity_premium", name: "Equity risk premium", unit: "%" },
-  { id: "debt_spread", name: "Spread of the cost of debt", unit: "%" },
-  { id: "tax_capital", name: "Tax rate in the cost of capital", unit: "%" },
-  { id: "debt_weight", name: "Weight of debt", unit: "%" },
-  { id: "tax_start", name: "Tax rate on profit, year 1", unit: "%" },
-  { id: "tax_end", name: "Tax rate on profit, year 10 and after", unit: "%" },
-  { id: "growth_forever", name: "Growth for ever, after year 10", unit: "%" },
-  { id: "return_new_capital", name: "Return on new capital, after year 10", unit: "%" },
-  { id: "cash", name: "Cash and short-term investments", unit: " million" },
-  { id: "long_term_investments", name: "Long-term investments", unit: " million" },
-  { id: "debt", name: "Borrowings", unit: " million" },
-  { id: "pension_deficit", name: "Pension and other retirement deficits", unit: " million" },
-  { id: "preferred_shares", name: "Preferred shares", unit: " million" },
-  { id: "minority_interests", name: "Non-controlling interests", unit: " million" },
-  { id: "share_count", name: "Diluted shares", unit: " million" },
 ];
 
 const MOST_WRONG = 5;
@@ -149,8 +188,18 @@ export const SAY = {
   returnAll: "Return all to the suggestions",
   typeNumber: "Type a number, for example 7.5.",
   assumptions: "Assumptions",
-  behind: (which: Case) => `What else ${CASE_NAMES[which]} rests on`,
-  behindNote: "Assumptions, not facts. They can be changed here in a later step.",
+  behind: (which: Case) => `What ${CASE_NAMES[which]} rests on`,
+  behindNote: "Assumptions, not facts. Growth, margin and sales to capital are set by the sliders above, for one case; what is set here counts for all three.",
+  rule: "a rule of this method",
+  follows: "follows the other inputs",
+  notUsed: "not used",
+  notSet: "not set",
+  timings: { middle: "Middle", end: "End" },
+  calculated: "Calculated, not typed",
+  beta: "Beta with debt",
+  equity: "Cost of equity",
+  used: "Cost of capital in use",
+  bridgeDebt: (filed: string) => `The borrowings here are yours; the weights of the cost of capital rest on the filing's ${filed} million.`,
   /** An amount the engine does not count because none is stored: no nought, and no word that the company has none. */
   notStored: "none stored",
   parts: "Cost of capital from its parts",

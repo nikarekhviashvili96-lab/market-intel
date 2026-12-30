@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { FAKE_URL } from "./fake-supabase";
 import { logIn } from "./session";
+import { DRIVERS, SHARED } from "../lib/companies/valuation";
 import { sampleAnswer } from "./valuation-sample";
 
 const IDS: Record<string, string> = { "00000000-0000-4000-8000-0000d0000001": "ZZFORG", "00000000-0000-4000-8000-0000d0000008": "ZZMILL", "00000000-0000-4000-8000-0000d000000e": "ZZLOSS" };
@@ -93,8 +94,11 @@ for (const width of [375, 1440]) {
       const at = await block(page).getByTestId("valuation-track").evaluateAll((all) => all.map((one) => Number((one as SVGElement).dataset.at) - Number((one as SVGElement).dataset.close)));
       expect(at.map(Math.sign)).toEqual([-1, -1, 1]);
       await look(page, "healthy", width);
+      // AC-2716, AC-2725: before the press the switch and the four sliders with their fields; after it every input of the table
+      await expect(block(page).locator("input")).toHaveCount(11);
       await page.getByTestId("valuation-assumptions").click();
       await expect(page.getByTestId("valuation-methods").locator("li")).toHaveCount(5);
+      for (const field of [...DRIVERS, ...SHARED]) await expect(page.getByTestId("valuation-behind").locator(`[data-input=${field}]`), field).toBeVisible();
       await look(page, "healthy-assumptions", width);
 
       await open(page, "ZZLOSS");
@@ -222,6 +226,32 @@ test("two sliders set quickly, one of them refused: the other is used, and the r
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", { base: { growth: "8.3" } }));
   expect(new URL(page.url()).searchParams.get("growth_base")).toBe("8.3");
 });
+
+for (const width of [375, 1440]) {
+  test.describe(`the list at ${width} px`, () => {
+    test.use({ viewport: { width, height: width === 375 ? 812 : 900 } });
+    test("a part of the cost of capital, the growth for ever refused, and back again (AC-2721, AC-2723)", async ({ page }) => {
+      test.setTimeout(60_000);
+      const its = await service(page);
+      await open(page, "ZZFORG");
+      await page.getByTestId("valuation-assumptions").click();
+      const row = (id: string) => page.getByTestId("valuation-behind").locator(`[data-input=${id}]`);
+      const put = async (id: string, text: string) => { await row(id).getByRole("textbox").fill(text); await row(id).getByRole("textbox").press("Enter"); };
+      await put("beta_unlevered", "1.1");
+      await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { beta_unlevered: "1.1" } }));
+      await expect(row("beta_unlevered")).toContainText("Suggested 0.8700, changed by me");
+      await put("growth_forever", "10");
+      await expect(row("growth_forever").getByTestId("valuation-refused")).toContainText("Growth for ever of 10.00% is at or above the cost of capital");
+      await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { beta_unlevered: "1.1" } }));
+      expect(new URL(page.url()).search).toBe("?beta_unlevered=1.1");
+      await look(page, "assumptions-changed-refused", width);
+      await row("beta_unlevered").getByRole("button").click();
+      await expect(shown(page, "base")).toHaveText(value("ZZFORG"));
+      expect(its.asked.at(-1)).toEqual({});
+      expect(new URL(page.url()).search).toBe("");
+    });
+  });
+}
 
 test("switched on for no other company, and nothing for a viewer (AC-2701)", async ({ page }) => {
   await page.goto("/companies/ZZTOOL");

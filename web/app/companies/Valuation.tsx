@@ -6,10 +6,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { buttonClass } from "@/app/portfolio/ui";
-import { askValuation, CASES, type Case, type Line, type Mine, type Valuation } from "@/lib/companies/valuation";
-import { changesOf, inAddress, mineOf, nothingMine, readAddress, SLIDERS, withAll, writeAddress, type Change, type Slider } from "@/lib/companies/valuation-address";
+import { askValuation, CASES, type Case, type Field, type Line, type Mine, type Valuation } from "@/lib/companies/valuation";
+import { causeOf, changesOf, inAddress, mineOf, nothingMine, readAddress, sameField, SLIDERS, withAll, writeAddress, type Change } from "@/lib/companies/valuation-address";
 import { places } from "@/lib/companies/valuation-picture";
-import { CASE_NAMES, dollars, lastYear, missingLines, noValue, SAY, SLIDER_NAMES, warningLines } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, dollars, FIELD_NAMES, lastYear, missingLines, noValue, SAY, warningLines } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import ValuationBehind from "./ValuationBehind";
 import ValuationSlider from "./ValuationSlider";
@@ -21,10 +21,6 @@ const MOST_WARNINGS = 3;
 const hard = ({ refusals }: Valuation): Line[] => refusals.filter(({ sentence }) => !/ is missing$/.test(sentence));
 /** A change not accepted yet; `address`: it came with the address, not from a slider. */
 type Pending = Change & { address?: true };
-const sameSlider = (a: Change, b: Change) => a.slider === b.slider && (a.slider === "wacc_direct" || a.which === b.which);
-/** Does this refusal speak of this change? A driver's names it and its case; one of the cost of capital, or of the growth for ever that is
- *  at or above it, comes from the fourth slider. */
-const isOf = ({ id, case: of }: Line, { slider, which }: Change) => (slider === "wacc_direct" ? id === slider || id === "growth_forever" : id === slider && (of === which || of === "all three"));
 type Refused = { change: Pending; sentences: string[]; /** Other changes made with it are used. */ rest: boolean };
 type State = {
   phase: "asking" | "ready" | "failed";
@@ -56,7 +52,7 @@ function useValuation(company: string) {
     now.stop?.abort();
     const stop = (now.stop = new AbortController());
     const { accepted } = now;
-    const changes = now.pending.filter((one) => (mineOf(accepted, one.slider, one.which) ?? null) !== one.value);
+    const changes = now.pending.filter((one) => (mineOf(accepted, one.field, one.which) ?? null) !== one.value);
     const target = withAll(accepted, changes);
     setState((s) => ({ ...s, phase: "asking", mine: target, refused: [] }));
     /** null: a newer change took over, or it failed and the page says so with no number left on it. */
@@ -86,11 +82,11 @@ function useValuation(company: string) {
     if (!said.length) return settle(target, got);
     const refuse = (out: Pending[], by: Line[], rest: boolean): Refused[] =>
       out.map((change) => {
-        const its = by.filter((one) => isOf(one, change));
+        const its = by.filter((one) => causeOf(one, changes) === change);
         return { change, sentences: [...new Set((its.length ? its : by).map((one) => one.sentence))], rest };
       });
     // one more question, so that a valid change is kept: without those the refusals speak of, or else without the newest
-    const named = changes.filter((change) => said.some((one) => isOf(one, change)));
+    const named = changes.filter((change) => said.some((one) => causeOf(one, changes) === change));
     const out = named.length ? named : changes.slice(-1);
     const kept = changes.filter((change) => !out.includes(change));
     if (kept.length) {
@@ -120,7 +116,7 @@ function useValuation(company: string) {
 
   const change = (...changes: Change[]) => {
     const now = last.current;
-    now.pending = [...now.pending.filter((one) => !changes.some((newer) => sameSlider(one, newer))), ...changes];
+    now.pending = [...now.pending.filter((one) => !changes.some((newer) => sameField(one, newer))), ...changes];
     setWrong([]);
     void ask();
   };
@@ -141,11 +137,16 @@ function useValuation(company: string) {
   };
 }
 
-/** A refused change at its slider, or, with its case's name, above the sliders of another case. */
-function refusedLine({ change: { slider, value }, sentences, rest }: Refused): string {
-  const { name, unit } = SLIDER_NAMES[slider];
-  return [value === null ? SAY.notBack(name) : SAY.refused(name, value.replace("-", "\u2212"), unit), ...sentences, rest ? SAY.restKept : SAY.kept].join(" ");
+/** A refused change at its slider or field, or above the sliders when that is not on the screen. */
+function refusedLine({ change: { field, value }, sentences, rest }: Refused): string {
+  const { name, unit } = FIELD_NAMES[field];
+  return [value === null ? SAY.notBack(name) : SAY.refused(name, value.replace("-", "\u2212"), /^\w/.test(unit) ? ` ${unit}` : unit), ...sentences, rest ? SAY.restKept : SAY.kept].join(" ");
 }
+
+const refusedAt = (refused: Refused[], field: Field, which: Case): string | null => {
+  const here = refused.find(({ change }) => !change.address && sameField(change, { field, which }));
+  return here ? refusedLine(here) : null;
+};
 
 export default function ValuationBlock({ company }: { company: string }) {
   const v = useValuation(company);
@@ -178,13 +179,13 @@ export default function ValuationBlock({ company }: { company: string }) {
         ) : null}
         {shown?.cases ? (
           <>
-            <Sliders v={v} cases={shown.cases} cost={shown.cost} />
+            <Sliders v={v} cases={shown.cases} cost={shown.cost} open={open} />
             <div className="flex flex-col gap-4 border-t pt-4">
               <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)} className={buttonClass("outline", "self-start max-sm:mx-3")} data-testid="valuation-assumptions">
                 {SAY.assumptions}
               </button>
               <div id={panel} hidden={!open}>
-                {open ? <ValuationBehind which={which} answer={shown.cases[which]} cost={shown.cost} warnings={shown.warnings} /> : null}
+                {open ? <ValuationBehind which={which} valuation={shown} mine={v.mine} refusedAt={(field) => refusedAt(v.refused, field, which)} onSet={(field, value) => v.change({ field, which, value })} stands={v.stands} /> : null}
               </div>
             </div>
           </>
@@ -339,13 +340,12 @@ function Track({ value, close, old, base }: { value: number | null; close: numbe
   );
 }
 
-function Sliders({ v, cases, cost }: { v: ReturnType<typeof useValuation>; cases: NonNullable<Valuation["cases"]>; cost: Valuation["cost"] }) {
+function Sliders({ v, cases, cost, open }: { v: ReturnType<typeof useValuation>; cases: NonNullable<Valuation["cases"]>; cost: Valuation["cost"]; /** The list of the other assumptions stands open below. */ open: boolean }) {
   const { which, mine } = v;
   const group = useId();
   const its = cases[which];
-  const refused = v.refused.filter((one) => !one.change.address);
-  const isHere = ({ change }: Refused, slider: Slider) => sameSlider(change, { slider, which, value: null });
-  const elsewhere = refused.filter((one) => !SLIDERS.some((slider) => isHere(one, slider)));
+  const shared = (field: Field) => !CASES.some((name) => name !== which && !sameField({ field, which }, { field, which: name }));
+  const elsewhere = v.refused.filter(({ change }) => !change.address && !SLIDERS.some((field) => sameField(change, { field, which })) && !(open && shared(change.field)));
   return (
     <div className="flex flex-col gap-4 border-t pt-4 max-sm:px-3" data-testid="valuation-sliders">
       <div role="radiogroup" aria-labelledby={`${group}name`} className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -363,21 +363,21 @@ function Sliders({ v, cases, cost }: { v: ReturnType<typeof useValuation>; cases
       </div>
       {elsewhere.map((one) => (
         <p key={inAddress(one.change)} role="alert" className="type-body max-w-3xl text-down-text" data-testid="valuation-refused">
-          {CASE_NAMES[one.change.which]}: {refusedLine(one)}
+          {shared(one.change.field) ? "" : `${CASE_NAMES[one.change.which]}: `}
+          {refusedLine(one)}
         </p>
       ))}
       <div className="grid gap-x-10 gap-y-4 lg:grid-cols-2">
         {SLIDERS.map((slider) => {
           const suggestion = slider === "wacc_direct" ? cost.parts : its.inputs[slider].suggestion;
-          const here = refused.find((one) => isHere(one, slider));
           return (
             <ValuationSlider
               key={`${slider} ${slider === "wacc_direct" ? "" : which}`}
               slider={slider}
               own={mineOf(mine, slider, which) ?? null}
               suggestion={typeof suggestion === "string" ? null : suggestion}
-              refused={here ? refusedLine(here) : null}
-              onSet={(value) => v.change({ slider, which, value })}
+              refused={refusedAt(v.refused, slider, which)}
+              onSet={(value) => v.change({ field: slider, which, value })}
               stands={v.stands}
             />
           );

@@ -50,8 +50,9 @@ export function ownOrigin(address: string): string | null {
  *  as it is, and the day's market, each a text or null. */
 export type StoredInputs = { document: unknown; market: Record<"close" | "close_day" | "risk_free" | "risk_free_day" | "today", string | null> };
 
-/** What of the engine's answer this page does not show yet: it is not sent to the browser. */
-const LEFT_OUT = new Set(["years", "bridge", "sensitivity", "effects", "economic_profit", "terminal", "operating", "peer_multiples"]);
+/** What of the engine's answer this page does not show: it is not sent to the browser. The last four are of an input: the page has the
+ *  owner's value already, and source and day stand with the suggestion. */
+const LEFT_OUT = new Set(["years", "bridge", "sensitivity", "effects", "economic_profit", "terminal", "operating", "peer_multiples", "scope", "mine", "source", "date"]);
 const cut = (raw: unknown): unknown => {
   if (Array.isArray(raw)) return raw.map(cut);
   if (typeof raw !== "object" || raw === null) return raw;
@@ -59,7 +60,7 @@ const cut = (raw: unknown): unknown => {
 };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** An input's day in the page's own words; none where its source names the day already. */
+/** A suggestion's day in the page's own words; none where its source names the day already. */
 function withDays(raw: unknown): unknown {
   if (Array.isArray(raw)) return raw.map(withDays);
   if (typeof raw !== "object" || raw === null) return raw;
@@ -72,8 +73,10 @@ function withDays(raw: unknown): unknown {
 
 /** What the browser gets of the calculation's answer: what the page shows, and no more. */
 export function forPage(raw: unknown): object {
-  const { kind, missing, price_day, growth_cut_cases, answer } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
-  return { kind, missing, price_day, growth_cut_cases, answer: withDays(cut(answer)) };
+  const { kind, missing, price_day, growth_cut_cases, suggestions, answer } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  // the values of the suggestions stand in the answer, as the engine's text; their reasons stand here alone
+  const reasons = Array.isArray(suggestions) ? suggestions.map(({ id, case: of, why, source, date }: Record<string, unknown>) => ({ id, case: of, why, source, date })) : suggestions;
+  return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer) };
 }
 
 export type Calculated = { ok: true; answer: object } | { ok: false; why: string };

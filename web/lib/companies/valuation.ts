@@ -7,13 +7,24 @@ export type Case = (typeof CASES)[number];
 export const DRIVERS = ["growth", "margin", "sales_to_capital"] as const;
 export type Driver = (typeof DRIVERS)[number];
 
+/** Every other input of SPEC-0027 §4m's table, in its order: one value for all three cases. */
+export const SHARED = [
+  "wacc_direct", "risk_free", "beta_unlevered", "relever_debt_weight", "equity_premium", "debt_spread", "cost_of_debt", "tax_capital", "debt_weight", "equity_weight", "tax_start", "tax_end",
+  "growth_forever", "return_new_capital", "cash", "long_term_investments", "debt", "pension_deficit", "preferred_shares", "minority_interests", "share_count", "timing",
+] as const;
+export type Shared = (typeof SHARED)[number];
+export type Field = Driver | Shared;
+
 /** The owner's own values, in the form the engine takes them (SPEC-0027 §4m): numbers as text, so that they stay exact. */
-export type Mine = { shared?: { wacc_direct?: string } } & { [C in Case]?: { [D in Driver]?: string } };
+/** `cost_of_debt_from`: which of the cost of debt and its spread counts, "cost" or "spread", when both are his (§4m, rule 5). */
+export type Mine = { shared?: { [S in Shared | "cost_of_debt_from"]?: string } } & { [C in Case]?: { [D in Driver]?: string } };
 
 export type Num = { exact: string; text: string };
 export type Line = { id: string; case: string; sentence: string };
 const ORIGINS = ["suggestion", "mine", "follows", "not used", "not counted", "missing"] as const;
-export type Input = { suggestion: Num | string | null; used: Num | string | null; origin: (typeof ORIGINS)[number]; source: string | null; date: string | null };
+export type Input = { suggestion: Num | string | null; used: Num | string | null; origin: (typeof ORIGINS)[number] };
+/** Why the rules suggest what they suggest, with its source and day. */
+export type Reason = { id: string; case: string; why: string; source: string | null; date: string | null };
 export type CaseAnswer = {
   /** The value of one share under these assumptions; null: there is none, and a refusal says why. */
   value: Num | null;
@@ -35,8 +46,9 @@ export type Valuation = {
   /** A figure the forecast starts from is not stored: there is no input to show or to set, and `missing` says what is missing. */
   noFigures: boolean;
   /** The cost of capital, one for all three cases, from the first case that has it: what its parts give (the suggestion of the fourth
-   *  slider), and the engine's sentence when it is set directly. */
-  cost: { parts: Num | null; line: string | null };
+   *  slider), what follows from them, the one in use, and the engine's sentence when it is set directly. */
+  cost: { parts: Num | null; beta: Num | null; equity: Num | null; used: Num | null; line: string | null };
+  reasons: Reason[];
   refusals: Line[];
   warnings: Line[];
   order: string | null;
@@ -88,11 +100,11 @@ function line(raw: unknown, where: string): Line {
 function input(raw: unknown, where: string): Input {
   const one = rec(raw, where);
   const origin = ORIGINS.find((known) => known === one.origin) ?? wrong(`${where}.origin`);
-  return { suggestion: maybe(one.suggestion, where, worth), used: maybe(one.used, where, worth), origin, source: maybe(one.source, where, str), date: maybe(one.date, where, str) };
+  return { suggestion: maybe(one.suggestion, where, worth), used: maybe(one.used, where, worth), origin };
 }
 
-/** What a slider cannot be drawn without. */
-const NEEDED = [...DRIVERS, "wacc_direct"];
+/** What the sliders and the list of assumptions cannot be drawn without. */
+const NEEDED = [...DRIVERS, ...SHARED];
 
 function oneCase(raw: unknown, name: Case, price: Num | null): CaseAnswer {
   const one = rec(raw, name);
@@ -111,6 +123,7 @@ function oneCase(raw: unknown, name: Case, price: Num | null): CaseAnswer {
   };
 }
 
+const NO_COST = { cost_of_capital: null };
 /** One case of a company with nothing to start from: no inputs, so no value either. */
 const isBare = (raw: unknown, name: Case): boolean => {
   const one = rec(raw, name);
@@ -120,7 +133,7 @@ const isBare = (raw: unknown, name: Case): boolean => {
 function costOf(cases: Rec): Valuation["cost"] {
   const all = CASES.map((name) => maybe(rec(cases[name], name).cost_of_capital, `${name}.cost_of_capital`, rec)).filter((one) => one !== null);
   const first = <T>(key: string, read: (raw: unknown, where: string) => T) => all.map((one) => maybe(one[key], `cost_of_capital.${key}`, read)).find((one) => one !== null) ?? null;
-  return { parts: first("wacc_parts", num), line: first("line", str) };
+  return { parts: first("wacc_parts", num), beta: first("beta", num), equity: first("cost_of_equity", num), used: first("wacc", num), line: first("line", str) };
 }
 
 function far(raw: unknown, where: string): Far {
@@ -162,7 +175,11 @@ export function readValuation(raw: unknown): Valuation {
     priceDay: maybe(all.price_day, "price_day", str),
     cases: none || noFigures ? null : { bear: oneCase(named.bear, "bear", price), base: oneCase(named.base, "base", price), bull: oneCase(named.bull, "bull", price) },
     noFigures,
-    cost: none ? { parts: null, line: null } : costOf(named),
+    cost: costOf(none ? { bear: NO_COST, base: NO_COST, bull: NO_COST } : named),
+    reasons: arr(all.suggestions, "suggestions").map((raw) => {
+      const one = rec(raw, "suggestions");
+      return { id: str(one.id, "suggestions"), case: str(one.case, "suggestions"), why: str(one.why, "suggestions"), source: maybe(one.source, "suggestions", str), date: maybe(one.date, "suggestions", str) };
+    }),
     refusals,
     warnings: [...notes, ...arr(answer.warnings, "warnings").map((one) => line(one, "warnings"))],
     order: order && str(order.line, "order"),

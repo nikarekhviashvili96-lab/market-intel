@@ -164,7 +164,8 @@ def test_a_request_signed_as_the_site_signs_it_gets_the_answer_the_page_is_teste
     assert {"kind", "missing", "price_day", "growth_cut", "growth_cut_cases", "answer"} <= set(got)
     for ticker, company in COMPANIES.items():
         for one in company["answers"]:
-            assert sample.shown(answered(ask, sample.request(company["request"], one["mine"]))) == one["answer"], (ticker, one["mine"])
+            whole = answered(ask, sample.request(company["request"], one["mine"]))
+            assert sample.shown(whole) == one["answer"] and whole["suggestions"] == company["suggestions"], (ticker, one["mine"])
 
 
 def test_with_the_repositorys_own_settings_file_too(ask: Ask, real: Any) -> None:

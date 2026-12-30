@@ -1,0 +1,155 @@
+"use client";
+
+// One assumption that is typed (SPEC-0027 REQ-2725, §4m): the number field with what waits in it, which a slider shares, and a row of the
+// list under "Assumptions": the value, the suggestion, why, where from, "changed by me" and the way back. It calculates nothing.
+import { useEffect, useId, useRef, useState } from "react";
+import { inputClass } from "@/app/portfolio/ui";
+import type { Field, Input, Num } from "@/lib/companies/valuation";
+import { sameNumber, TIMINGS, typed } from "@/lib/companies/valuation-address";
+import { FIELD_NAMES, SAY, unit as withUnit } from "@/lib/companies/valuation-words";
+import { cn } from "@/lib/utils";
+
+type Draft = {
+  field: Field;
+  /** The owner's own value, as he gave it. */
+  own: string | null;
+  /** What is shown while there is none. */
+  now: string;
+  /** What "back to the suggestion" gives; null: that follows from other inputs. */
+  back: Num | null;
+  onSet: (value: string | null) => void;
+  /** False when a failure, not the switch, took this field away. */
+  stands: () => boolean;
+};
+
+/** What is dragged or typed and not handed on yet, and the handing on. */
+export function useDraft({ field, own, now, back, onSet, stands }: Draft) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  /** Hands on what waits: once, and the suggestion's shown value, set by hand or by typing, as the suggestion. */
+  const take = () => {
+    if (draft === null) return;
+    const value = typed(field, draft);
+    setBad(value === null);
+    if (value === null) return;
+    setDraft(null);
+    if (own === null ? sameNumber(field, draft, now) : back !== null && sameNumber(field, draft, back.text)) {
+      if (own !== null) onSet(null);
+    } else if (value !== own) onSet(value);
+  };
+  const latest = useRef({ take, stands });
+  useEffect(() => {
+    latest.current = { take, stands };
+  });
+  // what waits when the switch, or closing the list, takes the field away belongs to its own case and is not lost
+  useEffect(() => () => void (latest.current.stands() && latest.current.take()), []);
+  return {
+    draft,
+    bad,
+    text: draft ?? own?.replace("-", "\u2212") ?? now,
+    write: (text: string) => {
+      setBad(false);
+      setDraft(text);
+    },
+    take,
+    takeLatest: () => latest.current.take(),
+  };
+}
+
+export function NumberField({ field, draft, told, wide = false }: { field: Field; draft: ReturnType<typeof useDraft>; told: string; wide?: boolean }) {
+  const { name, unit, said } = FIELD_NAMES[field];
+  return (
+    <form
+      className="flex shrink-0 items-center gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        draft.take();
+      }}
+    >
+      <input
+        type="text"
+        inputMode="text"
+        autoComplete="off"
+        aria-label={`${name}, ${said}`}
+        aria-invalid={draft.bad || undefined}
+        aria-describedby={told}
+        value={draft.text}
+        onChange={(event) => draft.write(event.target.value)}
+        onBlur={draft.take}
+        className={cn(inputClass, "h-11 text-right font-semibold tabular-nums", wide ? "w-24" : "w-20")}
+      />
+      <span aria-hidden="true" className={cn("type-body text-ink-2", wide ? "w-13" : "w-4")}>
+        {unit}
+      </span>
+    </form>
+  );
+}
+
+/** "Back to the suggestion", at the one input it brings back. */
+export function Back({ name, onBack }: { name: string; onBack: () => void }) {
+  return (
+    <button type="button" onClick={onBack} aria-label={`${SAY.back}: ${name}`} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2 sm:min-h-6">
+      {SAY.back}
+    </button>
+  );
+}
+
+type Props = Omit<Draft, "now" | "back"> & { input: Input; why: string; source: string; notes: string[]; refused: string | null; /** A partner of this input is his, so this one follows it and not its suggestion. */ follows: boolean; /** Set by a slider of the main view: shown here, changed there. */ fixed: boolean };
+
+export default function ValuationField({ field, own, input, why, source, notes, refused, follows, fixed, onSet, stands }: Props) {
+  const { name, unit } = FIELD_NAMES[field];
+  const { suggestion, used, origin } = input;
+  const text = (one: Num | string | null) => (one === null || typeof one === "string" ? "" : one.text);
+  const draft = useDraft({ field, own, now: text(used), back: follows || typeof suggestion === "string" ? null : suggestion, onSet, stands });
+  const id = useId();
+  const told = draft.bad ? SAY.typeNumber : refused;
+  const suggested = suggestion === null ? null : `${SAY.suggested} ${field === "timing" ? SAY.timings.middle.toLowerCase() : withUnit(suggestion, unit)}`;
+  const marks = [origin === "follows" ? SAY.follows : suggested ?? SAY.noSuggestion, own === null ? null : SAY.mine, origin === "not used" ? SAY.notUsed : null].filter(Boolean).join(", ");
+  return (
+    <div className="flex flex-col py-2.5" data-input={field}>
+      <div className="flex items-center justify-between gap-3">
+        <span className="type-body min-w-0 font-medium">{name}</span>
+        {fixed ? (
+          <span className="type-body text-right font-medium whitespace-nowrap tabular-nums" data-used>
+            {own !== null ? `${own.replace("-", "\u2212")}${unit}` : used === null ? SAY.notSet : withUnit(used, unit)}
+          </span>
+        ) : field === "timing" ? (
+          <Timing name={name} value={own ?? (typeof used === "string" ? used : "")} onSet={(value) => onSet(value === suggestion ? null : value)} told={`${id}note`} />
+        ) : (
+          <NumberField field={field} draft={draft} told={told ? `${id}told` : `${id}note`} wide />
+        )}
+      </div>
+      <div className="type-meta flex flex-wrap items-center gap-x-3 text-ink-2">
+        <span id={`${id}note`}>{marks}</span>
+        {own === null || fixed ? null : <Back name={name} onBack={() => onSet(null)} />}
+      </div>
+      <p className="type-meta max-w-prose break-words text-ink-2">{why}</p>
+      {source && !why.includes(source) ? <p className="type-meta max-w-prose break-words text-ink-3">{source}</p> : null}
+      {notes.map((one) => (
+        <p key={one} className="type-body mt-1 max-w-prose break-words" data-note>
+          {one}
+        </p>
+      ))}
+      {told ? (
+        <p id={`${id}told`} role="alert" className="type-body text-down-text" data-testid="valuation-refused">
+          {told}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The one input that is a word: two choices. */
+function Timing({ name, value, onSet, told }: { name: string; value: string; onSet: (value: string) => void; told: string }) {
+  const group = useId();
+  return (
+    <div role="radiogroup" aria-label={name} aria-describedby={told} className="flex shrink-0 rounded-ctl bg-[var(--seg-track)] p-1">
+      {TIMINGS.map((one) => (
+        <label key={one} className="type-body relative inline-flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-ctl px-3 has-checked:bg-[var(--seg-on)] has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+          <input type="radio" name={group} value={one} checked={value === one} onChange={() => onSet(one)} className="absolute inset-0 cursor-pointer appearance-none rounded-ctl outline-none" />
+          {SAY.timings[one]}
+        </label>
+      ))}
+    </div>
+  );
+}

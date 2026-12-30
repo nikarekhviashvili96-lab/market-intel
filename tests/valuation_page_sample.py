@@ -26,7 +26,19 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web" / "tests" / "fixtures" / "valuation-sample.json"
 TODAY = dt.date(2026, 3, 2)
 # What the block of T4 and T5 does not read: the later tasks take these from the answer when they are built.
-LEFT_OUT = ("years", "bridge", "sensitivity", "effects", "economic_profit", "terminal", "operating", "peer_multiples", "suggestions", "far_outside")
+LEFT_OUT = ("years", "bridge", "sensitivity", "effects", "economic_profit", "terminal", "operating", "peer_multiples", "suggestions", "far_outside",
+            "scope", "mine", "source", "date")  # of an input: the page has its own value already, and the source stands with the suggestion
+
+
+# One value or more of the list under "Assumptions", for all three cases: what is used, what is warned of, what is refused.
+ASSUMPTIONS: tuple[dict[str, str], ...] = (
+    {"beta_unlevered": "1.1"}, {"beta_unlevered": "-0.1"}, {"debt_weight": "30"}, {"debt_weight": "30", "equity_weight": "60"}, {"debt_weight": "100"},
+    {"relever_debt_weight": "20"}, {"debt_spread": "1"}, {"cost_of_debt": "6"}, {"debt_spread": "1", "cost_of_debt": "6", "cost_of_debt_from": "cost"},
+    {"debt_spread": "2", "cost_of_debt": "6", "cost_of_debt_from": "spread"}, {"tax_capital": "25"}, {"growth_forever": "2"}, {"growth_forever": "9"},
+    {"growth_forever": "8"}, {"growth_forever": "2", "beta_unlevered": "1.1"}, {"growth_forever": "10", "beta_unlevered": "1.1"}, {"return_new_capital": "0"},
+    {"return_new_capital": "1"}, {"return_new_capital": "12"}, {"timing": "end"}, {"debt": "400"}, {"debt": "12000"}, {"cash": "-5"}, {"share_count": "0"},
+    {"share_count": "110"}, {"wacc_direct": "9", "risk_free": "2.5"}, {"risk_free": "5"}, {"growth_forever": "2", "beta_unlevered": "1.1", "debt": "400"},
+)
 
 
 def _stored(ticker: str, revenues: str, margins: str, turnover: str, last: dict[str, Any] | None = None, **changes: Any) -> rules.Stored:
@@ -63,7 +75,8 @@ def companies() -> dict[str, tuple[rules.Stored, list[dict[str, Any]]]]:
             {"base": {"growth": "12"}}, {"base": {"growth": "12"}, "shared": {"wacc_direct": "9"}}, {"shared": {"wacc_direct": "9"}},
             {"shared": {"wacc_direct": "2"}}, {"bull": {"margin": "25"}}, {"base": {"growth": "-100"}}, {"base": {"growth": "75"}}, {"base": {"growth": "8.3"}},
             {"base": {"growth": "12"}, "shared": {"wacc_direct": "2"}}, {"base": {"growth": "-100"}, "shared": {"wacc_direct": "9"}},
-            {"base": {"growth": "-100"}, "shared": {"wacc_direct": "2"}}]),
+            {"base": {"growth": "-100"}, "shared": {"wacc_direct": "2"}},
+            *({"shared": one} for one in ASSUMPTIONS)]),
         "ZZLOSS": (_stored("ZZLOSS", "7200 5900 6100 6600 7800 6500", "1.2 -9.8 -2.1 -4.6 -1.3 -14.2", "3.2", borrowings=D(3100), borrowings_opening=D(2900),
                            preferred_shares=D(480), preferred_source="10-K filed Feb 10, 2026", interest_expense=D(170), price=D("61.80")), [
             {"bear": {"margin": "5"}}, {"bear": {"margin": "5"}, "bull": {"margin": "12"}}, {"shared": {"wacc_direct": "9"}}]),
@@ -108,7 +121,8 @@ def made() -> str:
     known = held()
     for ticker, (stored, wanted) in companies().items():
         asked = asked_of(stored)
-        out[ticker] = {"request": asked, "answers": [{"mine": mine, "answer": shown(answer(request(asked, mine), known))} for mine in ({}, *wanted)]}
+        # the suggestions do not move with the owner's values: once for each company
+        out[ticker] = {"request": asked, "suggestions": answer(request(asked, {}), known)["suggestions"], "answers": [{"mine": mine, "answer": shown(answer(request(asked, mine), known))} for mine in ({}, *wanted)]}
     note = "INVENTED companies. Made by python -m tests.valuation_page_sample with the real rules and the real engine; never typed. Not in it: " + ", ".join(LEFT_OUT) + "."
     return json.dumps({"note": note, "companies": out}, ensure_ascii=False, separators=(",", ":")).replace('{"mine":', '\n{"mine":') + "\n"
 

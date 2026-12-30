@@ -6,12 +6,13 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ValuationBlock from "@/app/companies/Valuation";
 import { SAMPLE, sampleAnswer } from "@/e2e/valuation-sample";
-import { askValuation, CASES, readValuation, type Mine } from "@/lib/companies/valuation";
+import { askValuation, CASES, DRIVERS, readValuation, SHARED, type Field, type Mine } from "@/lib/companies/valuation";
 import { readAddress, readMine, typed, writeAddress } from "@/lib/companies/valuation-address";
 import { onSlider, places } from "@/lib/companies/valuation-picture";
-import { INPUT_NAMES, lastYear, noValue, OTHER_METHODS, SAY, SLIDER_NAMES, warningLines } from "@/lib/companies/valuation-words";
+import { FIELD_NAMES, GROUPS, lastYear, noValue, OTHER_METHODS, reasonOf, SAY, SLIDER_NAMES, warningLines } from "@/lib/companies/valuation-words";
 
 const WEB = path.resolve(__dirname, "..");
+const ALL_FIELDS: Field[] = [...DRIVERS, ...SHARED];
 const read = (ticker: string, mine: Mine = {}) => readValuation(sampleAnswer(ticker, mine));
 
 describe("the strict reading of an answer", () => {
@@ -105,10 +106,10 @@ describe("the address", () => {
     expect(writeAddress(search, {}, "base")).toBe("?open=peers");
   });
   it("says in words what it does not use, and uses the rest", () => {
-    const { mine, which, wrong } = readAddress("?growth_base=lots&margin_bull=20&case=best&risk_free=3&growth_base_year_3=0&margin_bull=21&method=dividend&growth_bear=1e9");
+    const { mine, which, wrong } = readAddress("?growth_base=lots&margin_bull=20&case=best&risk_free_bull=3&growth_base_year_3=0&margin_bull=21&method=dividend&growth_bear=1e9");
     expect(mine).toEqual({ bull: { margin: "20" } });
     expect(which).toBe("base");
-    expect(wrong).toEqual(["growth_base=lots is not a number", "case=best is none of the three cases", "risk_free cannot be set on this page yet", "growth_base_year_3 cannot be set on this page yet", "margin_bull stands there twice", "growth_bear=1e9 is not a number"]);
+    expect(wrong).toEqual(["growth_base=lots is not a number", "case=best is none of the three cases", "risk_free_bull cannot be set on this page yet", "growth_base_year_3 cannot be set on this page yet", "margin_bull stands there twice", "growth_bear=1e9 is not a number"]);
   });
   it("a long address gets at most five sentences, each short", () => {
     const many = readAddress(`?${Array.from({ length: 9 }, (_, i) => `growth_base_year_${i + 1}=1`).join("&")}&margin_bull=${"x".repeat(500)}`).wrong;
@@ -122,12 +123,15 @@ describe("the address", () => {
     expect(Math.max(...many.map((one) => one.length))).toBeLessThan(80);
   });
   it("a number as it is typed", () => {
-    expect(["7.5", " 7,5 % ", "\u22123", "+4", "12.0%"].map(typed)).toEqual(["7.5", "7.5", "-3", "4", "12.0"]);
-    for (const text of ["", "abc", "1e5", "1,234,567", "--2", "7.", "Infinity", "0x10"]) expect(typed(text), text).toBeNull();
+    expect(["7.5", " 7,5 % ", "\u22123", "+4", "12.0%"].map((text) => typed("growth", text))).toEqual(["7.5", "7.5", "-3", "4", "12.0"]);
+    for (const text of ["", "abc", "1e5", "1,234,567", "--2", "7.", "Infinity", "0x10"]) expect(typed("growth", text), text).toBeNull();
+    // an amount in millions: thousands with commas, up to nine digits
+    expect(["19,520", "1,234,567.5", "94565", "\u22125", "7,5"].map((text) => typed("debt", text))).toEqual(["19520", "1234567.5", "94565", "-5", "7.5"]);
+    for (const text of ["1,2345", "12,3456,789", "1234567890"]) expect(typed("debt", text), text).toBeNull();
   });
   it("the values of a request are checked one by one", () => {
     expect(readMine({ base: { growth: "12" }, shared: { wacc_direct: "9" } })).toEqual({ base: { growth: "12" }, shared: { wacc_direct: "9" } });
-    for (const raw of [null, [], { base: { growth: 12 } }, { base: { wacc_direct: "9" } }, { shared: { growth: "9" } }, { best: {} }, { base: { cash: "1" } }, { base: { growth: "1; drop" } }]) expect(readMine(raw), JSON.stringify(raw)).toBeNull();
+    for (const raw of [null, [], { base: { growth: 12 } }, { base: { wacc_direct: "9" } }, { shared: { growth: "9" } }, { best: {} }, { base: { cash: "1" } }, { shared: { cash: "1234567890" } }, { shared: { timing: "noon" } }, { shared: { cost_of_debt_from: "both", debt_spread: "1", cost_of_debt: "6" } }, { base: { growth: "1; drop" } }]) expect(readMine(raw), JSON.stringify(raw)).toBeNull();
   });
 });
 
@@ -172,24 +176,26 @@ describe("the words", () => {
     const own = [
       ...Object.values(SAY).filter((said) => typeof said === "string"),
       SAY.close(one, "a day"), SAY.failed("why"), SAY.refused("Growth", "1", "%"), SAY.notBack("Growth"), SAY.address(["one"]), SAY.behind("base"), SAY.more(2),
-      ...OTHER_METHODS.flatMap(({ name, why }) => [name, why]), ...INPUT_NAMES.map(({ name }) => name), ...Object.values(SLIDER_NAMES).flatMap((said) => Object.values(said)),
+      ...OTHER_METHODS.flatMap(({ name, why }) => [name, why]), ...GROUPS.map(({ title }) => title), ...Object.values(FIELD_NAMES).map(({ name }) => name), SAY.bridgeDebt("900"),
+      ...ALL_FIELDS.map((field) => reasonOf(field, "bear", { ...read("ZZFORG"), reasons: [] }).why), ...Object.values(SLIDER_NAMES).flatMap((said) => Object.values(said)),
       ...Object.keys(SAMPLE).flatMap((ticker) => [lastYear(read(ticker)) ?? "", ...noValue(read(ticker)).flatMap(({ why, todo }) => [why, todo])]),
     ];
     expect(own.length).toBeGreaterThan(60);
     expect(own.filter((text) => BANNED.test(text))).toEqual([]);
     expect(BANNED.test("It is cheap.")).toBe(true);
   });
-  it("of the sentences that come with an answer, one of the rules' own holds a banned word, and it is known", () => {
-    const said = Object.entries(SAMPLE).flatMap(([ticker, { answers }]) => answers.flatMap(({ mine }) => { const v = read(ticker, mine); return [v.kind.sentence, v.order ?? "", v.cost.line ?? "", ...v.missing, ...v.refusals.map((r) => r.sentence), ...v.warnings.map((w) => w.sentence)]; }));
-    // "The margin target is not from this company's own history": SPEC-0027 §4j fixes this sentence word for word.
-    expect([...new Set(said.filter((text) => BANNED.test(text)))].map((text) => text.split(":")[0])).toEqual(["The margin target is not from this company's own history"]);
+  it("of the sentences that come with an answer, three of the rules' own hold a banned word, and they are known", () => {
+    const said = Object.entries(SAMPLE).flatMap(([ticker, { answers }]) => answers.flatMap(({ mine }) => { const v = read(ticker, mine); return [v.kind.sentence, v.order ?? "", v.cost.line ?? "", ...v.missing, ...v.refusals.map((r) => r.sentence), ...v.warnings.map((w) => w.sentence), ...v.reasons.map((one) => one.why)]; }));
+    // "The margin target is not from this company's own history": SPEC-0027 §4j fixes this sentence word for word; "shares worth {E} at the close" and
+    // "own margins give no target" are §4m's own sentences on the weights and on the margin.
+    expect([...new Set(said.filter((text) => BANNED.test(text)))].map((text) => text.split(":")[0].replace(/ [\d,]+ .*/, "")).filter((text, i, all) => all.indexOf(text) === i).sort()).toEqual(["Debt of", "The margin target is not from this company's own history", expect.stringMatching(/^This company's own margins give no target; this is the operating margin of /)]);
   });
 });
 
 describe("the page's own code calculates and formats no number (AC-2702)", () => {
   const files = [...readdirSync(path.join(WEB, "app/companies")).filter((f) => /^Valuation.*\.tsx$/.test(f)).map((f) => `app/companies/${f}`), ...["valuation", "valuation-words", "valuation-address", "valuation-picture"].map((f) => `lib/companies/${f}.ts`)];
   it("no formatter is imported or used", () => {
-    expect(files).toHaveLength(7);
+    expect(files).toHaveLength(8);
     for (const file of files) {
       const code = readFileSync(path.join(WEB, file), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       expect(code, file).not.toMatch(/lib\/format|companies\/words|\.\/words"|NumberFormat|toLocaleString|toPrecision|Math\.round|formatValue/);
@@ -286,8 +292,8 @@ describe("the block", () => {
     expect(row("pension_deficit").querySelector("[data-note]")!.textContent).toMatch(/^Pension and other retirement deficits are not taken off/);
     expect(row("equity_premium").querySelector("[data-note]")).toBeNull();
     expect(warningLines(readValuation(answer))).toContain(note);
-    expect(row("pension_deficit").querySelector("dd")!.textContent).toBe("none stored");
-    expect(row("preferred_shares").querySelector("dd")!.textContent).toBe("0 million");
+    expect(row("pension_deficit").textContent).toContain("Not counted: the line could not be read.");
+    expect(row("preferred_shares").querySelector("input")!.value).toBe("0");
   });
 
   it("a company like Boeing: Base alone has a value, and setting Bear's margin gives Bear one", async () => {
@@ -571,7 +577,7 @@ describe("the block", () => {
     await type("wacc_direct", "9");
     const line = screen.getByTestId("valuation-cost-line");
     expect(line.textContent).toMatch(/^The cost of capital is set directly at 9\.00%\. The parts below are not used; they would give 8\.27%\./);
-    expect(line.compareDocumentPosition(screen.getByTestId("valuation-behind").querySelector("dl")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(screen.getByTestId("valuation-behind").querySelector("[data-input=risk_free]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   const drag = async (id: keyof typeof SLIDER_NAMES, to: string, wait = 300) => {
@@ -619,6 +625,200 @@ describe("the block", () => {
     await settle(300);
     expect(asked).toEqual([{}]);
   });
+  // ------------------------------------------------------------------------------------- "Assumptions" (A1, A3, A5)
+  const list = () => screen.getByTestId("valuation-behind");
+  const row = (id: string) => list().querySelector<HTMLElement>(`[data-input=${id}]`)!;
+  const input = (id: string) => within(row(id)).getByRole<HTMLInputElement>("textbox");
+  const press = async () => { fireEvent.click(screen.getByRole("button", { name: SAY.assumptions })); await settle(); };
+  const put = async (id: string, text: string) => {
+    fireEvent.change(input(id), { target: { value: text } });
+    fireEvent.submit(input(id).closest("form")!);
+    await settle();
+  };
+  const base = (mine: Mine) => `$${read("ZZFORG", mine).cases!.base.value!.text}`;
+
+  it("every input of the table has its row: value, suggestion, why with every slot filled, and where from (AC-2725)", async () => {
+    expect(GROUPS.flatMap(({ fields }) => fields).sort()).toEqual([...ALL_FIELDS].sort());
+    for (const ticker of ["ZZFORG", "ZZLOSS", "ZZMILL", "NOGROUP", "UNPRICED"]) {
+      const v = read(ticker);
+      for (const which of CASES) for (const field of ALL_FIELDS) {
+        const { why, source } = reasonOf(field, which, v);
+        expect(why, `${ticker} ${field}`).toMatch(/^[A-Z].*\.$/);
+        expect(`${why} ${source}`, `${ticker} ${field}`).not.toMatch(/\{|\}|undefined|null|https?:|\(\)|, \./);
+        if (ticker === "ZZFORG") expect(source, field).not.toBe("");
+      }
+    }
+    await open();
+    await press();
+    expect([...list().querySelectorAll("h4")].map((el) => el.textContent)).toEqual([...GROUPS.map(({ title }) => title), SAY.others]);
+    for (const field of ALL_FIELDS) {
+      const { name } = FIELD_NAMES[field];
+      expect(row(field).textContent, field).toContain(name);
+      expect(row(field).textContent, field).toContain(reasonOf(field, "base", read("ZZFORG")).why);
+      const one = read("ZZFORG").cases!.base.inputs[field];
+      if (one.suggestion && typeof one.suggestion !== "string") expect(row(field).textContent, field).toContain(`Suggested ${one.suggestion.text}`);
+    }
+    // the drivers and the cost of capital are moved by the sliders alone
+    for (const field of [...DRIVERS, "wacc_direct"]) expect(row(field).querySelector("input"), field).toBeNull();
+    expect(row("wacc_direct").textContent).toContain("not set");
+    expect(row("cost_of_debt").textContent).toContain(SAY.follows);
+  });
+
+  it("a part of the cost of capital: what follows from it follows, it is marked, stands in the address, and one press brings it back (A1)", async () => {
+    await open();
+    await press();
+    const before = [row("beta").textContent, row("wacc").textContent];
+    await put("beta_unlevered", "1.1");
+    const mine: Mine = { shared: { beta_unlevered: "1.1" } };
+    expect(asked.at(-1)).toEqual(mine);
+    const { cost } = read("ZZFORG", mine);
+    expect(shownValues()[1]).toBe(base(mine));
+    expect([row("beta"), row("cost_of_equity"), row("wacc")].map((el) => el.querySelector("dd")!.textContent)).toEqual([cost.beta!.text, `${cost.equity!.text}%`, `${cost.used!.text}%`]);
+    expect(row("wacc").textContent).not.toBe(before[1]);
+    expect(field("wacc_direct").value).toBe(cost.parts!.text); // the fourth slider follows
+    expect(row("beta_unlevered").textContent).toContain("Suggested 0.8700, changed by me");
+    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    fireEvent.click(within(row("beta_unlevered")).getByRole("button", { name: `${SAY.back}: Beta without debt` }));
+    await settle();
+    expect(row("beta").textContent).toBe(before[0]);
+    expect(window.location.search).toBe("");
+    await put("beta_unlevered", "1.1");
+    await put("beta_unlevered", "0.87"); // its own suggestion, typed
+    expect(asked.at(-1)).toEqual({});
+  });
+
+  it("the lines on two debt weights and on two tax rates stand at their rows (A1)", async () => {
+    await open("ZZFORG", "?relever_debt_weight=20");
+    await press();
+    expect(row("relever_debt_weight").querySelector("[data-note]")!.textContent).toBe("Beta is given the debt of a company with 20.0% debt; the cost of capital is weighted with 4.4% debt. You set them apart.");
+    fireEvent.click(screen.getByRole("button", { name: SAY.returnAll }));
+    await settle();
+    await put("tax_capital", "25");
+    expect(row("tax_capital").querySelector("[data-note]")!.textContent).toContain("The tax rate in the cost of capital is 25.0%; the tax rate on operating profit in the last forecast year and after is 21.0%.");
+  });
+
+  it("of the cost of debt and its spread the one set later counts, and the address says which (§4m, rule 5)", async () => {
+    await open();
+    await press();
+    await put("debt_spread", "1");
+    await put("cost_of_debt", "6");
+    expect(asked.at(-1)).toEqual({ shared: { debt_spread: "1", cost_of_debt: "6", cost_of_debt_from: "cost" } });
+    expect(row("debt_spread").textContent).toContain("changed by me, not used");
+    expect(row("cost_of_debt").textContent).not.toContain("not used");
+    await put("debt_spread", "2");
+    expect(asked.at(-1)).toEqual({ shared: { debt_spread: "2", cost_of_debt: "6", cost_of_debt_from: "spread" } });
+    expect(row("cost_of_debt").textContent).toContain("changed by me, not used");
+    const { search } = window.location;
+    expect(readAddress(search).mine).toEqual(asked.at(-1));
+    cleanup();
+    await open("ZZFORG", search); // a reload gives the same
+    expect(asked.at(-1)).toEqual({ shared: { debt_spread: "2", cost_of_debt: "6", cost_of_debt_from: "spread" } });
+    expect(window.location.search).toBe(search);
+    expect(readAddress("?debt_spread=1&cost_of_debt=6").mine.shared!.cost_of_debt_from).toBe("cost");
+    expect(readMine({ shared: { cost_of_debt: "6", debt_spread: "1" } })!.shared!.cost_of_debt_from).toBe("cost");
+    expect(readMine({ shared: { cost_of_debt: "6", cost_of_debt_from: "cost" } })).toEqual({ shared: { cost_of_debt: "6" } });
+  });
+
+  it("one weight set makes the other follow; both that do not add up are refused at the one set last (AC-2721, AC-2727)", async () => {
+    await open();
+    await press();
+    await put("debt_weight", "30");
+    expect(input("equity_weight").value).toBe("70.0");
+    expect(row("equity_weight").textContent).toContain(SAY.follows);
+    await put("equity_weight", "60");
+    expect(within(row("equity_weight")).getByTestId("valuation-refused").textContent).toBe("Weight of equity of 60% is not used. The weights of debt and equity add up to 90.0%, not 100%. The values are those from before.");
+    expect(within(row("debt_weight")).queryByTestId("valuation-refused")).toBeNull();
+    expect(input("equity_weight").value).toBe("70.0");
+    expect(shownValues()[1]).toBe(base({ shared: { debt_weight: "30" } }));
+    expect(window.location.search).toBe("?debt_weight=30");
+  });
+
+  it.each<[Field, string, RegExp]>([
+    ["beta_unlevered", "-0.1", /^Beta without debt of \u22120\.1 is not used\. A beta below zero is not accepted/],
+    ["debt_weight", "100", /^Weight of debt of 100% is not used\. The debt weight for beta must be below 100%/],
+    ["growth_forever", "9", /^Growth for ever, after year 10 of 9% is not used\. Growth for ever of 9\.00% is at or above the cost of capital of 8\.27%/],
+    ["return_new_capital", "0", /^Return on new capital, after year 10 of 0% is not used\. With a return on new capital of 0%/],
+    ["share_count", "0", /^Diluted shares of 0 million is not used\. The number of shares must be above zero\./],
+  ])("%s %s: refused at its row in its own words, and nothing else moves (AC-2723, AC-2727)", async (field, value, words) => {
+    await open();
+    await press();
+    const before = shownValues();
+    await put(field, value);
+    expect(within(row(field)).getByTestId("valuation-refused").textContent).toMatch(words);
+    expect(screen.getAllByTestId("valuation-refused")).toHaveLength(1);
+    expect(shownValues()).toEqual(before);
+    expect(window.location.search).toBe("");
+  });
+
+  it.each<[Field, string, RegExp]>([
+    ["growth_forever", "8", /outside the sensible range .*|within one percentage point/],
+    ["return_new_capital", "1", /^A return of 1\.00% does not pay for growth of 3\.00%/],
+    ["cash", "-5", /is below zero: \u22125\./],
+    ["debt", "12,000", /^Borrowings of 12,000 is outside the sensible range/],
+  ])("%s %s: used, with its warning at the row (AC-2723, AC-2724)", async (field, value, words) => {
+    await open();
+    await press();
+    await put(field, value);
+    expect(screen.queryByTestId("valuation-refused")).toBeNull();
+    expect([...row(field).querySelectorAll("[data-note]")].map((el) => el.textContent).join(" ")).toMatch(words);
+    expect(row(field).textContent).toContain(SAY.mine);
+    if (field === "debt") expect(row("debt").textContent).toContain("The borrowings here are yours; the weights of the cost of capital rest on the filing's 900 million.");
+  });
+
+  it("two fields set quickly, one refused: the good one is kept (C3 for every field)", async () => {
+    await open();
+    await press();
+    gate = new Promise(() => {});
+    await put("beta_unlevered", "1.1");
+    gate = null;
+    await put("growth_forever", "10");
+    expect(within(row("growth_forever")).getByTestId("valuation-refused").textContent).toContain("Your other changes are used.");
+    expect(shownValues()[1]).toBe(base({ shared: { beta_unlevered: "1.1" } }));
+    expect(window.location.search).toBe("?beta_unlevered=1.1");
+  });
+
+  it("an address with values of the list: the good ones used, a refused one named, and with the list closed a refusal stands above the sliders", async () => {
+    await open("ZZFORG", "?beta_unlevered=1.1&growth_forever=10&timing=noon");
+    expect(screen.getByTestId("valuation-address").textContent).toMatch(/^Not used from the address: growth_forever=10: Growth for ever of 10\.00% .*; timing=noon is none of the two words\.$/);
+    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(shownValues()[1]).toBe(base({ shared: { beta_unlevered: "1.1" } }));
+    await press();
+    fireEvent.change(input("growth_forever"), { target: { value: "10" } });
+    await press(); // closed with a number still waiting: it is handed on
+    expect(screen.getByTestId("valuation-refused").textContent).toMatch(/^Growth for ever, after year 10 of 10% is not used\./);
+  });
+
+  it("the timing is a choice of two words", async () => {
+    await open();
+    await press();
+    fireEvent.click(within(row("timing")).getByRole("radio", { name: "End" }));
+    await settle();
+    expect(asked.at(-1)).toEqual({ shared: { timing: "end" } });
+    expect(row("timing").textContent).toContain("Suggested middle, changed by me");
+    fireEvent.click(within(row("timing")).getByRole("radio", { name: "Middle" }));
+    await settle();
+    expect(asked.at(-1)).toEqual({});
+  });
+
+  it("the cost of capital set directly: a part changed then moves no value, and growth for ever says what the risk-free rate still does", async () => {
+    await open("ZZFORG", "?wacc_direct=9");
+    await press();
+    await put("risk_free", "2.5");
+    expect(screen.getByTestId("valuation-cost-line").textContent).toContain("The parts below are not used");
+    expect(row("growth_forever").textContent).toContain("The lower of the risk-free rate (2.50%) and 3%: no company outgrows the economy for ever. The risk-free rate still sets this suggestion");
+    expect(row("wacc_direct").textContent).toContain("9%");
+  });
+
+  it("\"return all\" clears every value of mine, those of the list too (AC-2725)", async () => {
+    await open("ZZFORG", "?growth_forever=2&beta_unlevered=1.1&debt=400");
+    expect(asked.at(-1)).toEqual({ shared: { growth_forever: "2", beta_unlevered: "1.1", debt: "400" } });
+    fireEvent.click(screen.getByRole("button", { name: SAY.returnAll }));
+    await settle();
+    expect(asked.at(-1)).toEqual({});
+    expect(window.location.search).toBe("");
+    expect(block().textContent).not.toContain(SAY.mine);
+  });
+
   it.each(["NOCAPITAL", "NOREVENUE", "NOYEARS"])("%s: what is missing in words, no slider, and no \"Try again\" (C1)", async (of) => {
     await open(of, "?growth_base=12");
     const said = [...screen.getByTestId("valuation-missing").querySelectorAll("li")].map((el) => el.textContent!.toLowerCase());
@@ -629,11 +829,12 @@ describe("the block", () => {
 
   it("before \"Assumptions\" only the switch and the four sliders change a value; after it stand the rest and the other methods", async () => {
     await open();
+    // the switch, and a field beside each slider: nothing else before the press (AC-2716)
     for (const [kind, n] of [["range", 4], ["text", 4], ["radio", 3]] as const) expect(block().querySelectorAll(`input[type=${kind}]`), kind).toHaveLength(n);
     expect(screen.queryByTestId("valuation-behind")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: SAY.assumptions }));
     const behind = screen.getByTestId("valuation-behind");
-    expect(behind.textContent).toContain("Risk-free rate4.31%");
+    expect(behind.textContent).toContain("Suggested 4.31%");
     for (const { name, why } of OTHER_METHODS) expect(behind.textContent).toContain(`${name}${why}`);
     expect(within(screen.getByTestId("valuation-methods")).queryByRole("button")).toBeNull();
   });

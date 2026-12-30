@@ -1,60 +1,92 @@
-// What opens with "Assumptions" (SPEC-0027 REQ-2705, REQ-2716, §4a): the other assumptions of the chosen case as the calculation used
-// them, each with its source and date, and the other methods with the reason why none is chosen here. The fields to change each one
-// (REQ-2725) take the place of the first list when they are built.
-import type { Case, CaseAnswer, Input, Line, Valuation } from "@/lib/companies/valuation";
-import { INPUT_NAMES, OTHER_METHODS, SAY, unit, warningLines } from "@/lib/companies/valuation-words";
+// What opens with "Assumptions" (SPEC-0027 REQ-2705, REQ-2716, REQ-2721, REQ-2723, REQ-2725; PLAN-0018 A1, A3, A5): every input of §4m's
+// table in its groups, each with its suggestion, why, where from, and the owner's own value; what follows by calculation; and the other
+// methods with the reason why none is chosen here.
+import { mineOf } from "@/lib/companies/valuation-address";
+import type { Case, Field, Mine, Num, Valuation } from "@/lib/companies/valuation";
+import { GROUPS, OTHER_METHODS, reasonOf, SAY, SLIDER_NAMES, unit, warningLines } from "@/lib/companies/valuation-words";
+import ValuationField from "./ValuationField";
 
 const HEAD = "type-body font-semibold";
-/** The source without its long web address, and its day. */
-const source = ({ source, date }: Input): string => [(source ?? "").replace(/, https:\/\/[^\s,]+/g, ""), date].filter(Boolean).join(", ");
-const worth = ({ used, origin }: Input, of: string): string => (used !== null ? unit(used, of) : origin === "not counted" ? SAY.notStored : origin);
+/** The two weights: while one is his, the other follows it. */
+const PARTNER: Partial<Record<Field, Field>> = { debt_weight: "equity_weight", equity_weight: "debt_weight" };
 
-export default function ValuationBehind({ which, answer: { inputs }, cost, warnings }: { which: Case; answer: CaseAnswer; cost: Valuation["cost"]; warnings: Line[] }) {
-  const rows = INPUT_NAMES.flatMap(({ id, name, unit: of }) => (inputs[id] ? [{ id, name, of, row: inputs[id] }] : []));
+type Props = { which: Case; valuation: Valuation; mine: Mine; refusedAt: (field: Field) => string | null; onSet: (field: Field, value: string | null) => void; stands: () => boolean };
+
+export default function ValuationBehind({ which, valuation, mine, refusedAt, onSet, stands }: Props) {
+  const { cases, cost, warnings } = valuation;
+  if (!cases) return null;
+  const { inputs } = cases[which];
+  const notesOf = (id: Field) => warningLines({ warnings: warnings.filter((one) => one.id === id && (one.case === which || one.case === "all three")) });
+  const filed = inputs.debt.origin === "mine" && inputs.debt.suggestion !== null && typeof inputs.debt.suggestion !== "string" ? inputs.debt.suggestion : null;
   return (
-    <div className="grid gap-x-10 gap-y-6 max-sm:px-3 lg:grid-cols-2" data-testid="valuation-behind">
-      <div className="min-w-0">
+    <div className="flex flex-col gap-6 max-sm:px-3" data-testid="valuation-behind">
+      <div>
         <h3 className={HEAD}>{SAY.behind(which)}</h3>
-        <p className="type-meta mt-0.5 mb-2 text-ink-2">{SAY.behindNote}</p>
-        {cost.line ? (
-          <p className="type-body mb-2" data-testid="valuation-cost-line">
-            {cost.line}
-          </p>
-        ) : null}
-        <dl className="flex flex-col divide-y divide-[var(--rule)] border-t">
-          {cost.parts ? <Row id="wacc_parts" name={SAY.parts} value={unit(cost.parts, "%")} /> : null}
-          {rows.map(({ id, name, of, row }) => (
-            <Row key={id} id={id} name={name} value={worth(row, of)} from={source(row)} notes={warningLines({ warnings: warnings.filter((one) => one.id === id && (one.case === which || one.case === "all three")) })} />
-          ))}
-        </dl>
+        <p className="type-meta mt-0.5 max-w-3xl text-ink-2">{SAY.behindNote}</p>
       </div>
-      <div className="min-w-0" data-testid="valuation-methods">
-        <h3 className={HEAD}>{SAY.others}</h3>
-        <ul className="mt-2 flex flex-col divide-y divide-[var(--rule)] border-t">
-          {OTHER_METHODS.map(({ name, why }) => (
-            <li key={name} className="type-body py-2.5">
-              <span className="font-medium">{name}</span>
-              <span className="type-meta block text-ink-2">{why}</span>
-            </li>
-          ))}
-        </ul>
+      <div className="gap-x-10 lg:columns-2">
+        {GROUPS.map(({ title, fields }) => (
+          <section key={title} aria-label={title} className="mb-6 min-w-0">
+            <h4 className="type-meta border-b pb-1.5 font-semibold text-ink-2">{title}</h4>
+            {title === "Cost of capital" && cost.line ? (
+              <p className="type-body border-b py-2.5" data-testid="valuation-cost-line">
+                {cost.line}
+              </p>
+            ) : null}
+            <div className="flex flex-col divide-y divide-[var(--rule)]">
+              {fields.map((field) => (
+                <div key={field} className="break-inside-avoid">
+                  <ValuationField
+                    field={field}
+                    own={mineOf(mine, field, which) ?? null}
+                    input={inputs[field]}
+                    {...reasonOf(field, which, valuation)}
+                    notes={field === "debt" && filed ? [...notesOf(field), SAY.bridgeDebt(filed.text)] : notesOf(field)}
+                    refused={field in SLIDER_NAMES ? null : refusedAt(field)}
+                    follows={PARTNER[field] !== undefined && mineOf(mine, PARTNER[field], which) !== undefined}
+                    fixed={field in SLIDER_NAMES}
+                    onSet={(value) => onSet(field, value)}
+                    stands={stands}
+                  />
+                </div>
+              ))}
+            </div>
+            {title === "Cost of capital" ? <Follows rows={[["beta", SAY.beta, cost.beta, ""], ["cost_of_equity", SAY.equity, cost.equity, "%"], ["wacc_parts", SAY.parts, cost.parts, "%"], ["wacc", SAY.used, cost.used, "%"]]} /> : null}
+          </section>
+        ))}
+        <section aria-labelledby="valuation-methods" className="min-w-0 break-inside-avoid" data-testid="valuation-methods">
+          <h4 id="valuation-methods" className="type-meta border-b pb-1.5 font-semibold text-ink-2">
+            {SAY.others}
+          </h4>
+          <ul className="flex flex-col divide-y divide-[var(--rule)]">
+            {OTHER_METHODS.map(({ name, why }) => (
+              <li key={name} className="type-body py-2.5">
+                <span className="font-medium">{name}</span>
+                <span className="type-meta block text-ink-2">{why}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </div>
   );
 }
 
-/** One input: its name and value, its source, and what the rules or the engine say of this very input (a note with the input's id). */
-function Row({ id, name, value, from = "", notes = [] }: { id: string; name: string; value: string; from?: string; notes?: string[] }) {
+/** What the parts give: beta, the cost of equity and of all capital cannot be typed. */
+function Follows({ rows }: { rows: [id: string, name: string, value: Num | null, of: string][] }) {
+  const known = rows.filter(([, , value]) => value !== null);
+  if (!known.length) return null;
   return (
-    <div className="type-body grid grid-cols-[1fr_auto] gap-x-4 py-2" data-input={id}>
-      <dt>{name}</dt>
-      <dd className="text-right font-medium whitespace-nowrap tabular-nums">{value}</dd>
-      {from ? <dd className="type-meta col-span-2 break-words text-ink-2">{from}</dd> : null}
-      {notes.map((one) => (
-        <dd key={one} className="col-span-2 mt-1 break-words" data-note>
-          {one}
-        </dd>
-      ))}
+    <div className="mt-2 break-inside-avoid rounded-ctl bg-soft px-4 py-3">
+      <h5 className="type-meta font-semibold text-ink-2">{SAY.calculated}</h5>
+      <dl className="mt-1 flex flex-col">
+        {known.map(([id, name, value, of]) => (
+          <div key={id} className="type-body flex justify-between gap-4 py-1" data-input={id}>
+            <dt>{name}</dt>
+            <dd className="font-medium whitespace-nowrap tabular-nums">{unit(value!, of)}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

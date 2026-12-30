@@ -37,7 +37,7 @@ vi.mock("@/lib/cached", async (original) => ({
 }));
 
 import * as route from "@/app/api/companies/valuation/route";
-import { SAMPLE, sampleAnswer } from "@/e2e/valuation-sample";
+import { SAMPLE, sampleAnswer, wholeAnswer as whole } from "@/e2e/valuation-sample";
 import { readValuation } from "@/lib/companies/valuation";
 import { hasBlock, isCalculation, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
 import { storedInputs } from "@/lib/companies/valuation-inputs";
@@ -52,8 +52,6 @@ const press = (body: unknown = { company: COMPANY, mine: {} }, { host = HOST, he
 type Sent = { url: string; headers: Headers; body: string };
 let sent: Sent[];
 let answer: (body: { values?: Record<string, Record<string, string>> }) => Response;
-/** The calculation's own answer, as Python wrote it into the file. */
-const whole = (ticker: string, mine: object = {}) => SAMPLE[ticker].answers.find((one) => JSON.stringify(one.mine) === JSON.stringify(mine))!.answer as { answer: object };
 beforeEach(() => {
   Object.assign(db, {
     role: { data: "owner", error: null }, kept: 0, asked: [], units: "Percent", rate: [{ date: "2026-02-26", value: 4.25 }, { date: "2026-02-27", value: 4.31 }],
@@ -132,7 +130,7 @@ describe("the request and its answer", () => {
     expect(new Set(db.asked)).toEqual(new Set(["companies.valuation_inputs_current: document", "companies.measures_current: close_day, close_price::text", "series: DGS10"]));
   });
   it("what the page does not show yet does not go to the browser", async () => {
-    answer = () => Response.json({ ...whole("ZZFORG"), suggestions: [1], answer: { ...whole("ZZFORG").answer, effects: { secret: 1 }, sensitivity: { rows: [] } } });
+    answer = () => Response.json({ ...whole("ZZFORG"), far_outside: [1], answer: { ...whole("ZZFORG").answer, effects: { secret: 1 }, sensitivity: { rows: [] } } });
     expect(await (await press()).json()).toEqual(sampleAnswer("ZZFORG"));
   });
 
@@ -153,8 +151,9 @@ describe("the request and its answer", () => {
     expect(sent).toEqual([]);
   });
   it("the days of the sources are written as everywhere on the page, and a day the source names itself is not said twice", async () => {
-    const said = (await (await press()).json()) as { answer: { cases: { base: { inputs: Record<string, { source: string; date: string | null }> } } } };
-    const { cash, equity_premium, beta_unlevered } = said.answer.cases.base.inputs;
+    const { suggestions } = (await (await press()).json()) as { suggestions: { id: string; source: string; date: string | null }[] };
+    const [cash, equity_premium, beta_unlevered] = ["cash", "equity_premium", "beta_unlevered"].map((id) => suggestions.find((one) => one.id === id)!);
+    expect(cash).not.toHaveProperty("value"); // the value stands in the answer, as the engine's text
     expect(cash).toMatchObject({ source: "10-K filed Feb 10, 2026", date: "Dec 31, 2025" });
     expect(equity_premium.source).toContain("2026-12-01");
     expect(equity_premium.date).toBeNull();

@@ -1,6 +1,6 @@
 // The owner's own assumptions in the page's address (SPEC-0027 REQ-2703, §4m "The address"): fixed ids and numbers, nothing else, so a
 // reload or a copied link gives the same values. A value of the owner's stays the text he gave: the engine reads it exactly.
-import { CASES, DRIVERS, type Case, type Driver, type Mine } from "./valuation";
+import { CASES, DRIVERS, SHARED, type Case, type Driver, type Field, type Line, type Mine } from "./valuation";
 
 export type Slider = Driver | "wacc_direct";
 export const SLIDERS: readonly Slider[] = [...DRIVERS, "wacc_direct"];
@@ -14,57 +14,100 @@ export const RANGE: Record<Slider, { min: number; max: number; step: number }> =
 };
 
 const NUMBER = /^-?\d{1,4}(\.\d{1,4})?$/;
+/** Amounts in millions run to nine digits, with a comma between thousands; every other number to four. */
+const AMOUNTS: readonly Field[] = ["cash", "long_term_investments", "debt", "pension_deficit", "preferred_shares", "minority_interests", "share_count"];
+const AMOUNT = /^-?\d{1,9}(\.\d{1,4})?$/;
+/** When in the year the cash arrives: the one input that is a word. */
+export const TIMINGS = ["middle", "end"] as const;
+const isDriver = (field: Field): field is Driver => DRIVERS.some((one) => one === field);
+/** A value in the engine's form: what an address or a request may hold for this input. */
+const isValue = (field: Field, value: string): boolean => (field === "timing" ? TIMINGS.some((one) => one === value) : (AMOUNTS.includes(field) ? AMOUNT : NUMBER).test(value));
+
 /** The same number, however many noughts end it: 8.1 and 8.10. */
-export const sameNumber = (a: string, b: string): boolean => {
-  const [one, other] = [a, b].map((text) => typed(text)?.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
+export const sameNumber = (field: Field, a: string, b: string): boolean => {
+  const [one, other] = [a, b].map((text) => typed(field, text)?.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
   return one !== undefined && one === other;
 };
 /** A number as a person types it, a comma or a true minus sign too; null: it is none. */
-export function typed(text: string): string | null {
-  const plain = text.trim().replace(/\s*[%\u00d7]$/, "").replace("\u2212", "-").replace(/^\+/, "").replace(/^(-?\d{1,4}),(\d{1,4})$/, "$1.$2");
-  return NUMBER.test(plain) ? plain : null;
+export function typed(field: Field, text: string): string | null {
+  const bare = text.trim().replace(/\s*[%\u00d7]$/, "").replace("\u2212", "-").replace(/^\+/, "");
+  const plain = AMOUNTS.includes(field) && /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(bare) ? bare.replaceAll(",", "") : bare.replace(AMOUNTS.includes(field) ? /^(-?\d{1,9}),(\d{1,2})$/ : /^(-?\d{1,4}),(\d{1,4})$/, "$1.$2");
+  return isValue(field, plain) ? plain : null;
 }
 
-export const mineOf = (mine: Mine, slider: Slider, which: Case): string | undefined => (slider === "wacc_direct" ? mine.shared?.wacc_direct : mine[which]?.[slider]);
+export const mineOf = (mine: Mine, field: Field, which: Case): string | undefined => (isDriver(field) ? mine[which]?.[field] : mine.shared?.[field]);
 
-/** `mine` with one value set, or taken away by null; a part left with nothing is not there. */
-export function withMine(mine: Mine, slider: Slider, which: Case, value: string | null): Mine {
-  const part = slider === "wacc_direct" ? "shared" : which;
+const FROM = "cost_of_debt_from";
+const FROM_WORDS = { debt_spread: "spread", cost_of_debt: "cost" } as const;
+/** `mine` with one value set, or taken away by null; a part left with nothing is not there. Of the cost of debt and its spread the one set
+ *  later counts, and the mark of rule 5 says which, as long as both are his. */
+export function withMine(mine: Mine, field: Field, which: Case, value: string | null): Mine {
+  const part = isDriver(field) ? which : "shared";
   const now: Record<string, string> = { ...mine[part] };
-  if (value === null) delete now[slider];
-  else now[slider] = value;
+  if (value === null) delete now[field];
+  else now[field] = value;
+  if (field === "debt_spread" || field === "cost_of_debt") {
+    if ("debt_spread" in now && "cost_of_debt" in now) now[FROM] = FROM_WORDS[field];
+    else delete now[FROM];
+  }
   const next = { ...mine, [part]: now };
   if (!Object.keys(now).length) delete next[part];
   return next;
 }
-/** One change of one assumption; null: back to the suggestion. */
-export type Change = { slider: Slider; which: Case; value: string | null };
-export const withAll = (mine: Mine, changes: Change[]): Mine => changes.reduce((now, { slider, which, value }) => withMine(now, slider, which, value), mine);
-/** Every value of `mine`, one by one. */
-export const changesOf = (mine: Mine): Change[] => [...NAMES.values()].flatMap(([slider, which]) => mineOf(mine, slider, which) === undefined ? [] : [{ slider, which, value: mineOf(mine, slider, which)! }]);
+/** One change of one assumption; null: back to the suggestion. `which` is the case shown; it counts for a driver alone. */
+export type Change = { field: Field; which: Case; value: string | null };
+export const sameField = (a: Omit<Change, "value">, b: Omit<Change, "value">): boolean => a.field === b.field && (!isDriver(a.field) || a.which === b.which);
+export const withAll = (mine: Mine, changes: Change[]): Mine => changes.reduce((now, { field, which, value }) => withMine(now, field, which, value), mine);
+/** Every value of `mine`, one by one; of the two costs of debt the one in use comes last, so that it stays the one in use. */
+export const changesOf = (mine: Mine): Change[] => {
+  const all = [...NAMES.values()].flatMap(([field, which]) => (mineOf(mine, field, which) === undefined ? [] : [{ field, which, value: mineOf(mine, field, which)! }]));
+  return mine.shared?.[FROM] === "spread" ? [...all.filter((one) => one.field !== "debt_spread"), ...all.filter((one) => one.field === "debt_spread")] : all;
+};
 /** What stands in the address for a change, as it is written there. */
-export const inAddress = ({ slider, which, value }: Change): string => `${slider === "wacc_direct" ? slider : `${slider}_${which}`}=${value ?? ""}`;
+const nameOf = ({ field, which }: Omit<Change, "value">): string => (isDriver(field) ? `${field}_${which}` : field);
+export const inAddress = (change: Change): string => `${nameOf(change)}=${change.value ?? ""}`;
 export const nothingMine = (mine: Mine): boolean => Object.keys(mine).length === 0;
 
-/** Every other input of the table of §4m: an address may name one, and this page cannot set it yet, so it says so. */
-const LATER = /^(growth|margin|sales_to_capital)_(bear|base|bull)_year_\d{1,2}$|^(risk_free|beta_unlevered|relever_debt_weight|equity_premium|debt_spread|cost_of_debt|tax_capital|debt_weight|equity_weight|tax_start|tax_end|growth_forever|return_new_capital|cash|long_term_investments|debt|pension_deficit|preferred_shares|minority_interests|share_count|timing)(_(bear|base|bull))?$/;
-const NAMES = new Map<string, [Slider, Case]>([["wacc_direct", ["wacc_direct", "base"]], ...DRIVERS.flatMap((driver) => CASES.map((which): [string, [Slider, Case]] => [`${driver}_${which}`, [driver, which]]))]);
+/** The parts the cost of capital follows from. */
+const PARTS: readonly Field[] = ["risk_free", "beta_unlevered", "relever_debt_weight", "equity_premium", "debt_spread", "cost_of_debt", "tax_capital", "debt_weight", "equity_weight"];
+/** Which inputs a refusal can come from, where it is more than the one it names. */
+const CAUSES: Record<string, readonly Field[]> = {
+  growth_forever: ["growth_forever", "wacc_direct", ...PARTS],
+  wacc: PARTS,
+  debt_weight: ["debt_weight", "equity_weight"],
+  relever_debt_weight: ["relever_debt_weight", "debt_weight", "equity_weight"],
+  return_new_capital: ["return_new_capital", "growth_forever"],
+};
+/** The change a refusal comes from: the newest of those it can come from; undefined: of none of them. */
+export const causeOf = <C extends Change>({ id, case: of }: Line, changes: C[]): C | undefined =>
+  changes.findLast(({ field, which }) => (isDriver(field) ? id === field && (of === which || of === "all three") : (CAUSES[id] ?? [id]).includes(field)));
+
+/** What an address may name and this page cannot set yet: a typed year, and one case's own value of an input that is for all three. */
+const LATER = new RegExp(`^(${DRIVERS.join("|")})_(bear|base|bull)_year_\\d{1,2}$|^(${SHARED.join("|")})_(bear|base|bull)$`);
+const NAMES = new Map<string, [Field, Case]>([...SHARED.map((field): [string, [Field, Case]] => [field, [field, "base"]]), ...DRIVERS.flatMap((driver) => CASES.map((which): [string, [Field, Case]] => [`${driver}_${which}`, [driver, which]]))]);
 const CASE = "case";
+
+/** Both costs of debt from outside: the mark says which counts, and without one it is the cost itself (rule 5). */
+const inUse = (mine: Mine, from: string | null): Mine => (mine.shared?.[FROM] ? { ...mine, shared: { ...mine.shared, [FROM]: from ?? "cost" } } : mine);
 
 /** What the address says, and in words what of it is not used. A name that is not of the valuation is somebody else's and stays. */
 export function readAddress(search: string): { mine: Mine; which: Case; wrong: string[] } {
   let mine: Mine = {};
   let which: Case = "base";
+  let from: string | null = null;
   const wrong: string[] = [];
   const seen = new Set<string>();
   for (const [name, value] of new URLSearchParams(search)) {
     const known = NAMES.get(name);
     const short = value.length > 20 ? `${value.slice(0, 20)}…` : value;
-    if (!known && name !== CASE && !LATER.test(name)) continue;
+    if (!known && name !== CASE && name !== FROM && !LATER.test(name)) continue;
     if (seen.has(name)) wrong.push(`${name} stands there twice`);
     else if (known) {
-      if (NUMBER.test(value)) mine = withMine(mine, ...known, value);
-      else wrong.push(`${name}=${short} is not a number`);
+      if (isValue(known[0], value)) mine = withMine(mine, ...known, value);
+      else wrong.push(`${name}=${short} is ${known[0] === "timing" ? "none of the two words" : "not a number"}`);
+    } else if (name === FROM) {
+      if (value === "spread" || value === "cost") from = value;
+      else wrong.push(`${name}=${short} is none of the two words`);
     } else if (name === CASE) {
       const one = CASES.find((known) => known === value);
       if (one) which = one;
@@ -72,18 +115,19 @@ export function readAddress(search: string): { mine: Mine; which: Case; wrong: s
     } else wrong.push(`${name} cannot be set on this page yet`);
     seen.add(name);
   }
-  return { mine, which, wrong };
+  return { mine: inUse(mine, from), which, wrong };
 }
 
 /** The address with these values in it; whatever else it holds stays. */
 export function writeAddress(search: string, mine: Mine, which: Case): string {
   const params = new URLSearchParams(search);
-  for (const name of [...params.keys()]) if (NAMES.has(name) || name === CASE || LATER.test(name)) params.delete(name);
+  for (const name of [...params.keys()]) if (NAMES.has(name) || name === CASE || name === FROM || LATER.test(name)) params.delete(name);
   if (which !== "base") params.set(CASE, which);
-  for (const [name, [slider, of]] of NAMES) {
-    const value = mineOf(mine, slider, of);
+  for (const [name, [field, of]] of NAMES) {
+    const value = mineOf(mine, field, of);
     if (value !== undefined) params.set(name, value);
   }
+  if (mine.shared?.[FROM]) params.set(FROM, mine.shared[FROM]);
   const text = params.toString();
   return text ? `?${text}` : "";
 }
@@ -93,14 +137,19 @@ export function readMine(raw: unknown): Mine | null {
   const isPart = (one: unknown): one is Record<string, unknown> => typeof one === "object" && one !== null && !Array.isArray(one);
   if (!isPart(raw)) return null;
   let mine: Mine = {};
+  let from: string | null = null;
   for (const [part, values] of Object.entries(raw)) {
     const which = CASES.find((known) => known === part);
     if ((!which && part !== "shared") || !isPart(values)) return null;
     for (const [id, value] of Object.entries(values)) {
-      const slider = SLIDERS.find((known) => known === id);
-      if (!slider || (slider === "wacc_direct") !== (part === "shared") || typeof value !== "string" || !NUMBER.test(value)) return null;
-      mine = withMine(mine, slider, which ?? "base", value);
+      if (!which && id === FROM && (value === "spread" || value === "cost")) {
+        from = value;
+        continue;
+      }
+      const field = (which ? DRIVERS : SHARED).find((known) => known === id);
+      if (!field || typeof value !== "string" || !isValue(field, value)) return null;
+      mine = withMine(mine, field, which ?? "base", value);
     }
   }
-  return mine;
+  return inUse(mine, from);
 }
