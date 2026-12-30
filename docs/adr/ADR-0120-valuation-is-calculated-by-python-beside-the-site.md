@@ -2,7 +2,7 @@
 id: ADR-0120
 type: adr
 title: The valuation is calculated by the Python engine itself when the page asks — a small calculation service beside the site that reads no database and answers only requests signed by the site's server; the site prints the engine's text and calculates nothing; no result is stored
-status: proposed
+status: accepted
 date: 2026-12-30
 deciders: owner (`/approve`); proposed by Claude
 related:
