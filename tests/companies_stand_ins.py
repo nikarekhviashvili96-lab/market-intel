@@ -107,6 +107,7 @@ UNIQUE = {
     "figures": ("document_id", "mapping_version", "line_id", "segment", "period_start", "period_end"), "lines": ("id", "version"),
     "measure_definitions": ("id", "version"), "checks": ("document_id", "mapping_version", "rules_version", "name", "period_start", "period_end"),
     "measures": ("company_id", "measure_id", "basis", "fiscal_year", "segment", "fingerprint"), "measure_figures": ("measure_id", "figure_id"),
+    "quarters": ("company_id", "kind", "item_id", "quarter_end", "fingerprint"),
 }
 
 
@@ -127,6 +128,14 @@ def against_the_rules(table: str, row: Row) -> str | None:
                      "half a closing price": (get("close_day") is None) != (get("close_price") is None)},
         "company_details": {"a financial kind that does not fit": (get("kind") == "financial") != (get("financial_kind") is not None)},
         "industries": {"the same playbook twice": get("second_playbook") is not None and get("second_playbook") == get("playbook")},
+        "quarters": {"no value and no reason, or both ": no_value != (get("reason") is not None),
+                     "a value that rests on no figure": not no_value and not get("figure_ids"),
+                     "a value without the end of its period": not no_value and end is None,
+                     "calculated, and no value": get("calculated") is not None and no_value,
+                     "money without a currency  ": not no_value and money != (get("currency") is not None),
+                     "a quarter that ends before it starts": table == "quarters" and row["quarter_start"] > row["quarter_end"],
+                     "a quarter that is none of the four": table == "quarters" and row["quarter"] not in (1, 2, 3, 4),
+                     "half a closing price ": (get("close_day") is None) != (get("close_price") is None)},
         "readings": {"no detail": get("outcome") in ("could not be refreshed", "failed") and get("detail") is None},
     }.get(table, {})
     every = {"a period that ends before it starts": bool(start and end and start > end),
@@ -145,6 +154,7 @@ class Memory(Store):
         self.broken: str | None = None  # a table that refuses every row
         self._numbers = itertools.count(1)
         self._own_numbers = itertools.count(1)  # of the valuation's inputs: the table has its own, as in the database
+        self._quarter_numbers = itertools.count(1)  # and so have the quarters: the rows of the older tables keep the numbers they had
 
     def ask(self, *tickers: str) -> None:
         for ticker in tickers:
@@ -184,7 +194,7 @@ class Memory(Store):
                     continue
                 raise DatabaseRefuses(f"{table}: there already")
             there.add(mark)
-            number = next(self._own_numbers if table == "valuation_inputs" else self._numbers)
+            number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._numbers)
             new = {"id": uuid.uuid4() if table in ("companies", "documents") else number, **row, "number": number}
             self.tables[table].append(new)
             found.append(tuple(new[name] for name in returning.split(", ")) if returning else ())
@@ -248,6 +258,12 @@ class Memory(Store):
         for row in self._of("measures", company_id=company):
             key = (row["measure_id"], row["basis"], row["fiscal_year"] if row["basis"] == "fiscal year" else None, row.get("segment"))
             found.setdefault(key, []).append(row["fingerprint"])
+        return found
+
+    def quarter_results(self, company: uuid.UUID) -> dict[tuple[str, str, dt.date], list[str]]:
+        found: dict[tuple[str, str, dt.date], list[str]] = {}
+        for row in self._of("quarters", company_id=company):
+            found.setdefault((row["kind"], row["item_id"], row["quarter_end"]), []).append(row["fingerprint"])
         return found
 
     def close(self, ticker: str) -> Close | None:
