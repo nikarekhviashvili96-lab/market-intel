@@ -104,6 +104,8 @@ class _Reader:
         self.until = 0
 
     def space(self, prefix: str | None, uri: str | None) -> None:
+        if len(uri or "") > MAX_TEXT:  # it becomes part of the name of every element that uses it
+            raise sec.NotRead("the file has a number, a date or a name that is too long")
         self.spaces[prefix or ""].append(uri or "")
 
     def space_ends(self, prefix: str | None) -> None:
