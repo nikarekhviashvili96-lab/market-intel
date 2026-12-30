@@ -1,4 +1,4 @@
-// Compare, /companies/compare?companies=A,B&angle=…&period=… (SPEC-0026 REQ-2614, REQ-2615; PLAN-0017 T8). Not in the menu. Owner only,
+// Compare, /companies/compare?companies=A,B&angle=…&period=… (SPEC-0026 REQ-2614, REQ-2615; PLAN-0017 T8). The second tab of Companies. Owner only,
 // decided on the server as every page of Companies is: the role is asked first, and anyone else gets "not found" before a row is read.
 // The address is checked before anything of it reaches a query, and it alone holds the view. Read on every request; only the database is
 // asked, and nothing is started.

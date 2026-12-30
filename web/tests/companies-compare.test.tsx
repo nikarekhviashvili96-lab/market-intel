@@ -300,11 +300,26 @@ describe("the page", () => {
     const doc = await page(FOUR, "debt");
     expect([...doc.querySelectorAll("[data-glance]")].map((a) => [a.getAttribute("data-glance"), a.className.includes("max-sm:hidden")])).toEqual([["operating_margin", false], ["revenue_growth", false], ["net_debt_to_ebitda", true], ["ev_to_ebitda", false]]);
   });
-  it("fewer than two companies: the page asks for two and offers the choice", async () => {
-    const doc = await page(["ZZTOOL"], "growth");
-    expect(doc.querySelector('[data-testid="compare-few"]')?.textContent).toBe("Choose at least two companies to compare.");
-    expect(doc.querySelector('[data-testid="compare-choose"]')?.hasAttribute("open")).toBe(true);
-    expect(doc.querySelector(TABLE)).toBeNull();
+  it("fewer than two companies: the choice from his list is the page itself, in the open, and nothing stands there that needs a choice first", async () => {
+    for (const names of [[], ["ZZTOOL"]]) {
+      const doc = await page(names, "growth");
+      const few = doc.querySelector('[data-testid="compare-few"]')!;
+      expect(few.textContent).toContain("Choose two to four companies from your list, then press Compare.");
+      const form = few.querySelector('form[method="get"][action="/companies/compare"]')!;
+      expect(form.querySelectorAll('input[type="checkbox"][name="companies"]').length).toBeGreaterThan(3);
+      expect([...form.querySelectorAll("input[checked]")].map((box) => box.getAttribute("value"))).toEqual(names);
+      expect(form.querySelector('button[type="submit"]')?.textContent).toBe("Compare");
+      expect([doc.querySelector("details"), doc.querySelector('nav[aria-label="Period"]'), doc.querySelector(TABLE)]).toEqual([null, null, null]);
+    }
+  });
+  it("a list with fewer than two companies: Compare says so and leads to the list, where one is added", async () => {
+    const { loaded, compare } = await compared([]);
+    for (const [has, said] of [[0, "no company yet"], [1, "one company so far"]] as const) {
+      const html = renderToStaticMarkup(<CompareView compare={compare} choice={{ companies: [], angle: "growth", period: "year" }} companies={loaded.companies.slice(0, has)} notes={[]} />);
+      const few = new DOMParser().parseFromString(html, "text/html").querySelector('[data-testid="compare-few"]')!;
+      expect(few.textContent).toContain(said);
+      expect([few.querySelector("form"), few.querySelector("a")?.getAttribute("href")]).toEqual([null, "/companies"]);
+    }
   });
 });
 

@@ -951,3 +951,14 @@ nothing stored, no page, no migration, no new permission in the workflow, no new
   among ten; the data file holds no calculation that says which of them belong to the reconciliation or with which sign. Taking them would be a search
   for a subset that fits, which is guessing. The rule "total less the company's own sum" stays off (the owner's decision).
 - 2026-12-30 — **the page's own change:** Business shows one table "Segments" (`web/lib/companies/segments.ts`, `web/app/companies/Segments.tsx`): a row a segment, the largest first, one row "Not in a segment" that opens to its parts, the whole company; the profit line under its own name; what is missing in words; every year behind a tap and under "More detail". The page works out only a segment's share of revenue, the sum outside the segments and whether the rows add up, each said at its source; no share when a segment is below zero, the total is not above zero or the rows do not add up. Looked at with the ten companies' saved answers of run 52716164538 at 375 and 1440 px; not seen on the live site.
+
+The menu entry (Q24; the owner's order of 2026-12-30):
+
+- 2026-12-31 — **Companies is a section of its own, the last one, after Portfolio, with two tabs, Companies and Compare**, both for the owner alone. This replaces "no menu entry"
+  of REQ-2625, the "Out" line of the spec on a menu entry and "the menu holds no Companies entry" of AC-2601 for the owner; for a viewer all three stand: the server
+  leaves the section out of his answer and each address says "not found". A company's own page is under the tab Companies. No page linked to Companies from another
+  place, so none was moved; `/company/<symbol>` stays under Portfolio with its links (Q28 stays open).
+- 2026-12-31 — a choice of the builder: **six names in the phone's bar** no longer have equal widths; a longer name takes what the short ones leave, each at least 44 px,
+  and below 375 px the names are 11 px instead of 12. The letters keep their true width on every system: rounded up to whole pixels, as on GitHub's machine, the sixth name ran past the edge at 375 px (the check of #385). In the header the site's name stands beside the mark from 1024 px (it was 768), so that six fit from 640 px.
+- 2026-12-31 — a choice of the builder: **Compare with fewer than two companies chosen** shows the choice from the owner's list as the page itself; with fewer than two on the list
+  it says so and leads there.
