@@ -290,6 +290,9 @@ design: its page says a fact must "Apply to the entire filing entity". Three way
 
 **Recommendation:** 1 for stage 1, and 3 as a task of its own afterwards, because it would close the other gaps too.
 
+2026-12-30: way 3 is being tried, on the owner's order. What the official pages say of that file: [[companies-sources]] §10. The mode "prove" now asks
+for the three files; it has not run since, so nothing is proven yet. The answers will be written here.
+
 ## What was corrected in the list of names
 
 Of the 139 names in `ingest/companies/us_gaap.json` (version 5), 116 were seen in the reports of at least one of the three and are marked with the day and the
