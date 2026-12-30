@@ -8,7 +8,8 @@ fallback; SPEC-0010: in the ticker's own currency, minor units divided to major)
 weekly Commitments of Traders through ingest/cot.py (SPEC-0009). After every other series come the soft sources, whose
 failure is a note and not a red run: the Emerging Markets figures (ingest/economy.py: the IMF, the World Bank's data and
 the national banks, and the policy rate on the five banks' own pages, ingest/policy_rate.py; SPEC-0018 REQ-1807, REQ-1820,
-ADR-0113) and the Pension Fund of Georgia (ingest/georgia.py PensionFund; D-133).
+ADR-0113; with them the 10-year Treasury yield, DGS10, from the Federal Reserve Board's own file: READ_FROM) and the
+Pension Fund of Georgia (ingest/georgia.py PensionFund; D-133).
 
 `python -m ingest --backfill` (SPEC-0005 REQ-503; the site starts it through `workflow_dispatch` when the owner adds a
 ticker): only the tracked tickers (the owner's Watchlist and portfolios, `portfolio.tracked_symbols`) that do not yet
@@ -101,6 +102,10 @@ ECB_DATA = "ecbdata"  # the ECB Data Portal's statistics (SPEC-0024): apart from
 SOFT_SOURCES = (*ECONOMY_SOURCES, PENSION_FUND, ECB_DATA)
 ECB_SOURCES = ("ecb",)  # the euro reference rates: the FX fallback for a currency NBG lacks (SPEC-0010 REQ-1013)
 PRICE_SOURCES = ("yahoo", "fmp")
+# A series read from another source than its registry row names: FRED is not asked for it any more, and the row, the id
+# and what is stored stay as they are (the owner's word of 2026-12-30 on D-703, for this one series; docs/domain/
+# fred-replacement.md §8). Its failure still makes the job exit 1. The source's own row: migration 20261230120000.
+READ_FROM = {economy.BOARD_TEN_YEAR: "frbh15"}
 PRIVATE = "a private ticker"
 
 # (id, source, owner_only, oldest stored date)
@@ -136,6 +141,20 @@ def select_series(rows: list[Row], tracked: set[str], backfill: bool, today: dt.
         if (src in PRICE_SOURCES and sid in tracked and needs_history(today, src, oldest))
         or (oldest is None and (georgia.FX_ID.match(sid) or ecb.SERIES_ID.match(sid)))
     ]
+
+
+SQL_KNOWN_SOURCES = "select id from core.sources where id = any(%s)"
+
+
+def read_from(conn: Any, rows: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The run's series with READ_FROM's source in place of the registry's. Until that source has its row (the migration
+    did not go through) nothing could be stored under its name: the series is then read as before, and the log says so."""
+    moved = sorted({READ_FROM[sid] for sid, _ in rows if sid in READ_FROM})
+    known = {r[0] for r in conn.execute(SQL_KNOWN_SOURCES, (moved,)).fetchall()} if moved else set()
+    for source in moved:
+        if source not in known:
+            print(f"{source}: not in core.sources yet (its migration is not applied): its series are read as before")
+    return [(sid, READ_FROM[sid] if READ_FROM.get(sid) in known else source) for sid, source in rows]
 
 
 def logo_profiles(conn: Any, tracked: set[str], quotes: dict[str, prices.Quote]) -> None:
@@ -302,10 +321,12 @@ def main(argv: list[str] | None = None) -> int:
         rows = select_series(registry, tracked, backfill, today)
         if basis_only:  # every price series the daily run fetches — tracked or not (ADR-0105 "the backfill")
             rows = [(sid, source) for sid, source in rows if source in PRICE_SOURCES]
+        rows = read_from(conn, rows)
         # the soft sources last: a slow one holds up nothing else; a bank's page after its rate file, for they share a
         # host; then what was added later, in that order, so that a fault there costs nothing older (Economy.asked_last)
         rows.sort(key=lambda r: (r[1] in SOFT_SOURCES, max(economy.Economy.asked_last(r[0]) - 1, 0),
-                                 r[1] in policy_rate.SOURCES, economy.Economy.asked_last(r[0])))
+                                 r[1] in policy_rate.SOURCES,
+                                 economy.Economy.asked_last(r[0]) if r[1] in SOFT_SOURCES else 0))
         series_ids = [r[0] for r in rows]
         if backfill and not series_ids:
             print("nothing to backfill")
@@ -383,14 +404,16 @@ def main(argv: list[str] | None = None) -> int:
             elif source_id == ECB_DATA:
                 fetch = portal.fetch_for(series_id)
             elif source_id in ECONOMY_SOURCES:
-                fetch, span = em.fetch_for(series_id), em.span(series_id, now())
+                fetch = em.fetch_for(series_id)
+                span = None if series_id in READ_FROM else em.span(series_id, now())  # None: the window it had at FRED
             elif source_id == PENSION_FUND:
                 fetch = fund.fetch_for(series_id)
             else:
                 fetch = georgia.fetch_for(client, series_id)
             in_pass = full and is_price
             result = run(conn, fetch, now, series_id, series_id in tracked, in_pass, KIND_FULL_SERIES if in_pass else None,
-                         prices.settled_through(series_id, run_began) if is_price else None, span)
+                         prices.settled_through(series_id, run_began) if is_price else None, span,
+                         source_id if series_id in READ_FROM else None)
             count, newest = conn.execute(
                 "select count(*), max(observation_date) from markets.observations_latest where series_id = %s",
                 (series_id,),
@@ -413,7 +436,9 @@ def main(argv: list[str] | None = None) -> int:
                 error = result.error or ""
                 # a reader's own fault is named per economy source; any other soft source's would be a plain failure
                 ours = is_reader_error(error) and source_id not in economy.SOURCES
-                if source_id in SOFT_SOURCES and not is_database_error(error) and not ours:
+                # a series that moved is no soft one: it ends the run red as it did at FRED, so the backup run asks again
+                if (source_id in SOFT_SOURCES and series_id not in READ_FROM and not is_database_error(error)
+                        and not ours):
                     soft_errors.setdefault(source_id, []).append(error)
                     if not is_reader_error(error):
                         notes.append(name)
@@ -428,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     failed.append(name)
 
-        for line in soft_lines([source_id for _, source_id in rows], soft_errors):
+        for line in soft_lines([source_id for sid, source_id in rows if sid not in READ_FROM], soft_errors):
             print(line)
         for line in count_lines(with_basis, owner_only):
             print(line)
