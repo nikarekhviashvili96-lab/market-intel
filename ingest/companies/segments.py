@@ -564,8 +564,10 @@ def _join(joined: Series, older: dict[str, list[Table]]) -> str:
 def _outside_renamed(both: list[tuple[str, Table, Table]]) -> dict[tuple[str, str], str]:
     """(line, a name the older report gives a row outside the segments) → the name the newer report gives it: in every year both show, the
     older name stands with an amount that exactly one row of the newer report has under a name the older report does not use. A name that
-    fits two, or that fits in one year and not in another, is carried nowhere."""
+    fits two, or that fits in one year and not in another, is carried nowhere; nor one that is zero in every such year, for two zeros say
+    nothing about each other."""
     found: dict[tuple[str, str], set[str]] = {}
+    told: set[tuple[str, str]] = set()  # not zero in at least one of those years
     for line, newer, table in both:
         if not (newer.shown and table.shown):
             continue
@@ -574,7 +576,8 @@ def _outside_renamed(both: list[tuple[str, Table, Table]]) -> dict[tuple[str, st
             if name not in new:
                 fit = {other for other, amount in new.items() if amount == value and other not in old}
                 found[line, name] = found[line, name] & fit if (line, name) in found else fit
-    return {key: next(iter(fit)) for key, fit in found.items() if len(fit) == 1}
+                told |= {(line, name)} if value else set()
+    return {key: next(iter(fit)) for key, fit in found.items() if len(fit) == 1 and key in told}
 
 
 # ── what is stored ─────────────────────────────────────────────────────────────────────────────────────────────────

@@ -515,3 +515,18 @@ def test_an_older_report_with_the_same_kind_of_profit_under_another_name_is_join
     older = (*year(OLD, (ONE, 50, 5), (TWO, 30, 3)), *year(OLDER, (ONE, 45, 4), (TWO, 25, 2)))
     found = joined(tuple(one.replace(INCOME, "inv:SegmentOperatingProfit") for one in NEWEST), tuple(one.replace(INCOME, "inv:SegmentProfitLoss") for one in older))
     assert ends(found, "operating income") == [2025, 2024, 2023] and found.kinds["operating income"] == "a profit of the segment" and not found.left_out
+
+
+@pytest.mark.parametrize("common, name", [(0, "Intersegment Elimination"), (-7, "Corporate Non Segment")])
+def test_two_zeros_do_not_make_two_rows_the_same_row(common: int, name: str) -> None:
+    """Two rows outside the segments that are both zero in the one year two reports share say nothing about each other's name."""
+    def year(of: str, item: str, amount: int) -> list[str]:
+        period = (f"{of}-01-01", f"{of}-12-31")
+        return [fact((800 + amount) * 10**6, period=period), fact(500 * 10**6, (SEG, "inv:OneMember"), period=period),
+                fact(300 * 10**6, (SEG, "inv:TwoMember"), period=period), fact(amount * 10**6, (ITEM, item), period=period)]
+
+    newest = file(*year("2025", CORPORATE, -30), *year("2024", CORPORATE, common))
+    older = file(*year("2024", ELIMINATION, common), *year("2023", ELIMINATION, -50))
+    joined = segments.series([segments.by_name(segments.read(body, 11, None)) for body in (newest, older)])
+    [oldest] = [row for row in segments.kept(joined) if row.name.startswith(segments.OUTSIDE) and row.end.year == 2023]
+    assert (oldest.name, oldest.value) == (segments.OUTSIDE + name, -50 * 10**6)
