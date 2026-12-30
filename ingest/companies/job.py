@@ -322,7 +322,8 @@ class Job:
         self.store.add("checks", [{
             "company_id": company, "document_id": stored[check.document.id].id, "mapping_version": stored[check.document.id].mapping_version,
             "rules_version": audit.RULES_VERSION, "name": check.name, "period_start": check.start, "period_end": check.end, "status": check.status,
-            "difference": check.difference, "because": check.because or None} for check in checks], once=True)
+            "difference": check.difference, "because": check.because if check.status == audit.NOT_CHECKED else None}  # the table keeps a reason only there
+            for check in checks], once=True)
         return checks
 
     def measure(self, company: uuid.UUID, about: measures.Company, numbers: dict[Figure, int]) -> None:

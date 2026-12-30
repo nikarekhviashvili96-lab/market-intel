@@ -63,6 +63,17 @@ def world() -> World:
     return found
 
 
+# ── what the real tables refuse, the tables of the tests refuse too ────────────────────
+def test_a_check_that_passes_with_an_explanation_is_stored_without_it(world: World) -> None:
+    """Boeing, 2026-12-30: the change in cash misses the closing cash by the cash of a business held for sale. The table keeps a reason
+    only for a check that could not run, and refused the whole company."""
+    world.sec.company(11, facts=filings(change_in_cash=71, investing_cash_flow=-59, cash_held_for_sale=41))
+    assert world.run() == 0
+    [held] = [row for row in world.db.tables["checks"] if row["name"] == audit.CASH_HELD and row["period_end"] == day("2025-12-31") and row["period_start"]]
+    assert (held["status"], held["difference"], held["because"]) == (audit.PASSED, 0, None)
+    assert all(row["because"] for row in world.db.tables["checks"] if row["status"] == audit.NOT_CHECKED)
+
+
 # ── one company, whole ─────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_company_asked_for_is_stored_with_its_reports_figures_checks_and_measures(world: World) -> None:
     assert world.run() == 0

@@ -109,6 +109,31 @@ UNIQUE = {
 }
 
 
+def against_the_rules(table: str, row: Row) -> str | None:
+    """What the real table's own checks (the migration's `check (...)` lines that hold two columns together, or a length) refuse in a row.
+    Boeing was refused on 2026-12-30 by one of them, in the first storing of real companies, because no test here knew it."""
+    get = row.get
+    start, end = get("period_start"), get("period_end")
+    unread, no_value, money = get("status") == "not checked", get("value") is None, get("unit") == "money"
+    rules = {
+        "documents": {"filed before its period ends": table == "documents" and row["filed"] < end},
+        "figures": {"money without a currency": money != (get("currency") is not None), "a place too long": len(get("place") or "") > 1000},
+        "checks": {"a difference where nothing was checked, or none where it was": unread != (get("difference") is None),
+                   "a reason beside a check that ran, or none beside one that did not": unread != (get("because") is not None)},
+        "measures": {"no value and no reason, or both": no_value != (get("reason") is not None),
+                     "a value without its period": not no_value and None in (get("fiscal_year"), start, end),
+                     "money without a currency ": not no_value and money != (get("currency") is not None),
+                     "half a closing price": (get("close_day") is None) != (get("close_price") is None)},
+        "company_details": {"a financial kind that does not fit": (get("kind") == "financial") != (get("financial_kind") is not None)},
+        "industries": {"the same playbook twice": get("second_playbook") is not None and get("second_playbook") == get("playbook")},
+        "readings": {"no detail": get("outcome") in ("could not be refreshed", "failed") and get("detail") is None},
+    }.get(table, {})
+    every = {"a period that ends before it starts": bool(start and end and start > end),
+             "a blank text": any(isinstance(value, str) and not value.strip() for value in row.values()),
+             "not a number": any(isinstance(value, Decimal) and not value.is_finite() for value in row.values())}
+    return next((said for said, broken in {**rules, **every}.items() if broken), None)
+
+
 class Memory(Store):
     """The tables as lists of rows, each with a number that grows. A transaction that fails leaves them as they were."""
 
@@ -149,6 +174,8 @@ class Memory(Store):
         there = {tuple(row.get(name) for name in key) for row in self.tables[table]}
         assert len({tuple(row) for row in rows}) <= 1, "the rows of one statement have the same columns"
         for row in rows:
+            if against := against_the_rules(table, row):
+                raise DatabaseRefuses(f"{table}: {against}")
             mark = tuple(row.get(name) for name in key)
             if key and mark in there:
                 if once:
