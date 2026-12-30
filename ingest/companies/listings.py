@@ -22,7 +22,7 @@ from ingest.companies.store import Store
 
 SOURCE = "sec"
 FEWEST = 1_000  # tickers; the SEC's list holds about ten times as many
-SHORTEST = 0.9  # of the stored list
+SHORTEST = 0.9  # of the stored list, and of the first list for the second one
 MOST_ODD = 0.05  # of the rows of an answer that are no ticker with a number and a name
 MOST_MOVED = 0.5  # of the stored tickers that suddenly belong to another number
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,14}")  # as the table takes it
@@ -72,8 +72,11 @@ def joined(tickers: list[Listing], exchanges: list[Listing], before: dict[str, L
     """The list as it is to be stored: the first list's rows with the exchange the second gives the same ticker and number."""
     if not exchanges:  # what was known of an exchange stays while the same company has the ticker
         return [replace(row, exchange=was.exchange) if (was := before.get(row.ticker)) and was.cik == row.cik else row for row in tickers]
-    where = {(row.ticker, row.cik): row.exchange for row in exchanges}
-    return [replace(row, exchange=where.get((row.ticker, row.cik))) for row in tickers] if tickers else exchanges
+    if not tickers:
+        return exchanges
+    # a ticker the second list passes over keeps what was known of it
+    where = {(row.ticker, row.cik): row.exchange for row in (*before.values(), *exchanges)}
+    return [replace(row, exchange=where.get((row.ticker, row.cik))) for row in tickers]
 
 
 def judge(found: list[Listing], before: dict[str, Listing]) -> None:
@@ -103,7 +106,15 @@ def refresh(db: Store, reader: sec.Reader, answer: Any = None) -> str | None:
     """Brings the stored list up to date and gives back the kind of a fault of ours, or None. `answer`: the list of tickers when this run
     has read it. A refusal of the SEC or an odd list is no fault: what is stored stays, and the log says so."""
     try:
-        tickers, exchanges = of_tickers(answer if answer is not None else _asked(reader, sec.TICKERS)), of_exchanges(_asked(reader, sec.EXCHANGES))
+        tickers = of_tickers(answer if answer is not None else _asked(reader, sec.TICKERS))
+        try:
+            exchanges = of_exchanges(_asked(reader, sec.EXCHANGES))
+        except sec.Stopped:
+            if not tickers:
+                raise
+            exchanges = []  # a refusal of the second list takes nothing from the first
+        if len(exchanges) < SHORTEST * len(tickers):
+            exchanges = []  # a part of a list would tell no exchange for all the others
         count, written = store(db, tickers, exchanges)
         print(f"companies: the list for the search: {count} tickers, {written} new or changed{'' if exchanges else ', without exchanges'}")
     except sec.Stopped as exc:

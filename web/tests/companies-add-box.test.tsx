@@ -138,6 +138,43 @@ describe("search while typing (the owner's order of 2026-12-30)", () => {
     expect(screen.getAllByRole("option")).toHaveLength(2);
   });
 
+  it("a refused choice keeps its rows: Enter shows them again and never sends the name as a ticker", async () => {
+    known = [NEW, { ...NEW, symbol: "ZZ-M", name: "INVENTED MORE CORP" }];
+    render(<AddCompany said={null} />);
+    await type("invented");
+    answer = Response.json({ error: "Less than two minutes ago." }, { status: 409 });
+    await act(async () => { fireEvent.click(screen.getAllByRole("option")[0]); });
+    await pass(0.4);
+    expect([box().value, screen.queryAllByRole("option").length]).toEqual(["invented", 0]);
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await pass(0.4);
+    expect(sent.map(([, init]) => init.body), "the first choice alone").toEqual(['{"ticker":"ZZ-N"}']);
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+  });
+
+  it("a press on Add with the mouse leaves the rows open, puts the cursor back, and says why aloud", async () => {
+    known = [NEW, TOOLS];
+    render(<AddCompany said={null} />);
+    await type("invented");
+    fireEvent.blur(box());
+    await pass(0.08);
+    await act(async () => { fireEvent.submit(screen.getByTestId("add-company")); });
+    await pass(0.3);
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    expect(document.activeElement).toBe(box());
+    expect(screen.getByTestId("search-note").getAttribute("role")).toBe("status");
+  });
+
+  it("Escape before the answer takes the Enter back", async () => {
+    known = [NEW];
+    render(<AddCompany said={null} />);
+    fireEvent.change(box(), { target: { value: "zz-n" } });
+    fireEvent.keyDown(box(), { key: "Enter" });
+    fireEvent.keyDown(box(), { key: "Escape" });
+    await pass(0.4);
+    expect(sent).toEqual([]);
+  });
+
   it("the ticker typed in full, with a dot too, is that company", async () => {
     known = [NEW];
     render(<AddCompany said={null} />);
