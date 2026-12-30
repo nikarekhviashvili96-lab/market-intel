@@ -31,7 +31,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ingest.companies import audit, industries, measures, playbooks, registry, sec, segments
+from ingest.companies import audit, industries, measures, own_file, playbooks, registry, sec, segments
 from ingest.companies.figures import (
     CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, until)
 from ingest.companies.prove import MAX_SEGMENT_BYTES, annuals, data_file
@@ -149,6 +149,7 @@ class Job:
         self.faults: Counter[str] = Counter()  # the kinds of our own failures
         self.by_segment: Counter[str] = Counter()  # how the reading of the segments ended, company by company
         self.segment_bytes = 0  # of the reports' own files read in this start
+        self.own: list[Figure] = []  # what the files of the company being read give beside its segments
 
     def run(self, refresh: bool, hand: Sequence[str] = ()) -> int:
         self.definitions()
@@ -307,13 +308,21 @@ class Job:
         newest annual report has its segments stored: a new file comes once a year. WHATEVER FAILS HERE COSTS THE COMPANY NOTHING ELSE: its
         other figures are stored all the same, and the end is counted in the log.
         A list is the series as the newest reports give it, and what is shown by segment follows it alone; None says that nothing was read
-        anew (stored already, or a failure), and then nothing that stands by segment changes."""
+        anew (stored already, or a failure), and then nothing that stands by segment changes.
+        The same files give what stage 2 reads beside the segments (`own_file`; PLAN-0018 T2): kept in `self.own` for `figures`. So a report
+        stored under an older mapping is read anew: the newer mapping may read more from its file."""
+        self.own = []
         try:
-            wanted = annuals(about, {document.id: str(document.filed) for document in {figure.document for figure in found.all} if document.form == "10-K"})
-            if company and wanted[0][0] in {row[1] for row in self.store.figures(company) if row[11] is not None}:
+            documents = {document.id: document for document in {figure.document for figure in found.all} if document.form == "10-K"}
+            wanted = annuals(about, {number: str(document.filed) for number, document in documents.items()})
+            if company and wanted[0][0] in {row[1] for row in self.store.figures(company) if row[11] is not None} and (
+                    self.store.documents(company)[wanted[0][0]].mapping_version >= self.names.version):
                 self.by_segment[THERE] += 1
                 return None
-            reports = [segments.by_name(segments.read(self.data_file(cik, number, document), cik, None)) for number, document in wanted]
+            files = [segments.read(self.data_file(cik, number, document), cik, None) for number, document in wanted]
+            reports = [segments.by_name(file) for file in files]
+            own = [figure for (number, _), file in zip(wanted, files, strict=True) for figure in own_file.figures(
+                file, documents[number], self.names, {figure.end for figure in found.all if figure.document.id == number and figure.start is None})]
             rows = []
             for row in segments.kept(segments.series(reports)):
                 line = SEGMENT_LINES.get(row.line)
@@ -321,6 +330,7 @@ class Job:
                 if whole is not None and whole.last.value == row.total and row.currency == CURRENCY:  # the same company total as the SEC's collected figures
                     rows.append((wanted[row.report - 1][0], row))
             self.by_segment[READ] += 1
+            self.own = own
             return rows
         except (sec.NotRead, sec.Stopped, Enough):  # after a refusal the next company's own reading says so
             self.by_segment[NOT_READ] += 1
@@ -368,6 +378,13 @@ class Job:
             "line_id": SEGMENT_LINES[part.line], "line_version": self.registry.version[0], "segment": part.name, "period_start": part.start,
             "period_end": part.end, "value": part.value, "unit": "money", "currency": CURRENCY, "kind": "structured", "place": part.place[:1000],
             "note": part.note or None} for number, part in parts or () if number in there], once=True)
+        # from the reports' own files beside the segments. A row that is there stays, so an amount the collected figures of that report give for the
+        # same line and day, stored just above, is never replaced by the file's: one report has one row for it under one mapping
+        self.store.add("figures", [{
+            "company_id": company, "document_id": there[figure.document.id].id, "way": "sec", "mapping_version": there[figure.document.id].mapping_version,
+            "line_id": figure.line, "line_version": self.registry.version[0], "segment": None, "period_start": figure.start, "period_end": figure.end,
+            "value": figure.value, "unit": "money", "currency": CURRENCY, "kind": "structured", "place": figure.place[:1000], "note": figure.note}
+            for figure in self.own if figure.document.id in there], once=True)
         series = {(number, SEGMENT_LINES[part.line], part.name, part.start, part.end) for number, part in parts or ()}
 
         numbers, kept = {}, {}
@@ -377,7 +394,7 @@ class Job:
             if segment is not None and (source, line, segment, start, end) not in series:
                 continue  # of an older cut, or nothing was read anew
             numbers[figure] = number
-            if segment is None:  # the segments come from the reports' own files, not from the answer the stored figures are held against
+            if segment is None and own_file.FROM_FILE not in (note or ""):  # what comes from the reports' own files is not in the answer the stored figures are held against
                 kept.setdefault(source, set()).add(figure)
         differ = sum(kept.get(document.id) != set(read) for document, read in of.items())
         whole = Figures(numbers, [gap for gap in found.gaps if gap.document.id in kept])

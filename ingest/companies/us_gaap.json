@@ -1,5 +1,5 @@
 {
- "version": 11,
+ "version": 12,
  "proof": "2026-12-29, the SEC's answers for Microsoft, Walmart and Boeing (run 52543776715); name by name under `proven` and `unproven`",
  "about": "How the SEC's structured data (US accounting rules) name our lines. For a line, the first way whose tags all stand in one filing for one period is taken; a way of several tags is added up, and the figure says so. A plain name is a us-gaap tag, dei: is named in full. A name in small letters is one of `parts`: a named piece with its own ways (and only parts above it), so that an empty cell can say which piece is missing. A remainder below zero is not taken: the part was not in the total. `notes`, and the note of a part: what must be said beside a figure that uses it. A figure from a tag of `notes`, or with a part counted as none, is only a stand-in: it is used where no filing gives the figure itself, however old that one is. `shown_by`: tags that show a line is there although no way gives its amount; then it is a missing amount, never none.",
  "about_absent_parts": "THE OWNER'S DECISION of 2026-12-29 (PLAN-0017, question 1): a part a filing does not name counts as none only when the balance sheet still adds up without it. `adds_up` names the subtotals of `sums` that must do so; no tag of the part or of its `unless`, and none of `not_beside`, may stand in the filing for that day. A subtotal adds up when it equals, to the dollar, its `lines` (of each, the first name that stands there) plus any of `perhaps`: names that are a line of the sheet at one company and only a note at another. A line filed under a name that is not listed leaves the sum short, and the cell stays empty with its reason. Finance leases may lie inside an 'other' or 'accrued' line, as they do at Microsoft, so beside such a line the sum proves nothing about them.",
@@ -40,6 +40,28 @@
  "shown_by": {
   "preferred_shares": {"missing": "the amount owed to them, of which the filing names only the dividends", "tags": ["DividendsPreferredStock", "DividendsPreferredStockCash", "PreferredStockDividendsIncomeStatementImpact"]}
  },
+ "about_from_file": "PLAN-0018 T2 (the owner's answer 5 of 2026-12-30, and SPEC-0027 §4b). What is read from an annual report's own data file, by ingest/companies/own_file.py, for the three newest annual reports. `at_a_day`: lines the SEC's collected figures may leave out because the report gives them by class of share; they are read by the same names, in the same order, as the line's ways of one name, for the whole company or added over the classes the file names, and only where the collected figures of that report give no amount for the day. `operating_sum`: the line that says how much of the gains of `gains` (our lines) stands inside operating income. `costs`: the ways a report adds its operating income up, each of single costs only, because a total of costs could hold the gain unseen. The gain stands inside where operating income equals revenue less the costs of one way plus the gain, to the dollar, alone or with exactly one more line under the company's own name (Boeing's income from operating investments), and does not add up without the gain; where it adds up without a line for the gain, nothing of it stands inside, and the figure says that a gain netted inside one of the costs would not be seen; otherwise no figure is made.",
+ "from_file": {
+  "at_a_day": ["preferred_shares"],
+  "operating_sum": {
+   "line": "disposal_gains_inside",
+   "total": "OperatingIncomeLoss",
+   "revenue": ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax"],
+   "costs": [
+    "CostOfRevenue + SellingGeneralAndAdministrativeExpense + ResearchAndDevelopmentExpense",
+    "CostOfGoodsAndServicesSold + SellingGeneralAndAdministrativeExpense + ResearchAndDevelopmentExpense",
+    "CostOfRevenue + GeneralAndAdministrativeExpense + ResearchAndDevelopmentExpense",
+    "CostOfGoodsAndServicesSold + GeneralAndAdministrativeExpense + ResearchAndDevelopmentExpense",
+    "CostOfRevenue + SellingGeneralAndAdministrativeExpense",
+    "CostOfGoodsAndServicesSold + SellingGeneralAndAdministrativeExpense",
+    "CostOfRevenue + GeneralAndAdministrativeExpense",
+    "CostOfGoodsAndServicesSold + GeneralAndAdministrativeExpense"
+   ],
+   "gains": ["disposal_gain", "business_gain"],
+   "outside": "operating income adds up from revenue and the named costs without a line for the gain; a gain netted inside one of those costs would not be seen",
+   "with_own_line": "operating income adds up with the gain and one more line under the company's own name"
+  }
+ },
  "lines": {
   "revenue": ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax"],
   "cost_of_revenue": ["CostOfRevenue", "CostOfGoodsAndServicesSold"],
@@ -73,6 +95,7 @@
   "inventory": ["InventoryNet", "InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"],
   "current_assets": ["AssetsCurrent"],
   "non_current_assets": ["AssetsNoncurrent"],
+  "long_term_investments": ["LongTermInvestments", "OtherLongTermInvestments", "MarketableSecuritiesNoncurrent", "EquitySecuritiesFVNINoncurrent"],
   "goodwill": ["Goodwill"],
   "total_assets": ["Assets"],
   "current_liabilities": ["LiabilitiesCurrent"],
@@ -90,6 +113,7 @@
   ],
   "operating_lease_liabilities": ["OperatingLeaseLiability", "OperatingLeaseLiabilityCurrent + OperatingLeaseLiabilityNoncurrent"],
   "lease_discount_rate": ["OperatingLeaseWeightedAverageDiscountRatePercent"],
+  "pension_deficit": ["PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent", "DefinedBenefitPensionPlanLiabilitiesNoncurrent + OtherPostretirementDefinedBenefitPlanLiabilitiesNoncurrent", "DefinedBenefitPensionPlanLiabilitiesNoncurrent", "OtherPostretirementDefinedBenefitPlanLiabilitiesNoncurrent"],
   "temporary_equity": ["TemporaryEquityCarryingAmountAttributableToParent"],
   "redeemable_interests": ["outside_equity"],
   "non_controlling_interests": ["MinorityInterest"],
@@ -99,6 +123,8 @@
   "liabilities_and_equity": ["LiabilitiesAndStockholdersEquity"],
   "cash_held_for_sale": ["DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents"],
   "weighted_shares": ["WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted", "WeightedAverageNumberOfDilutedSharesOutstanding"],
+  "weighted_shares_basic": ["WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted"],
+  "weighted_shares_diluted": ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted"],
   "shares_outstanding": ["dei:EntityCommonStockSharesOutstanding"],
 
   "operating_cash_flow": ["NetCashProvidedByUsedInOperatingActivities"],
@@ -213,6 +239,8 @@
   "PaymentsOfDividendsCommonStock": "2026-12-29, MSFT WMT BA",
   "PaymentsToAcquirePropertyPlantAndEquipment": "2026-12-29, MSFT WMT BA",
   "PreferredStockDividendsIncomeStatementImpact": "2026-12-29, BA",
+  "PreferredStockLiquidationPreferenceValue": "2026-12-30, BA: 5,750 at the end of 2025 and of 2024 in its annual reports' own data files, as printed; the SEC's collected figures do not carry it",
+  "PreferredStockValue": "2026-12-30, PG: 756 and 777 at 30 June 2026 and 2025 in its annual report's own data file, as printed; BA: 6, the par value, as printed",
   "PrepaidExpenseAndOtherAssetsCurrent": "2026-12-29, WMT",
   "ProceedsFromDebtMaturingInMoreThanThreeMonths": "2026-12-29, MSFT",
   "ProceedsFromIssuanceOfDebt": "2026-12-29, BA",
@@ -232,6 +260,12 @@
   "ShareBasedCompensation": "2026-12-29, MSFT BA",
   "ShortTermBorrowings": "2026-12-29, WMT",
   "ShortTermInvestments": "2026-12-29, MSFT BA",
+  "LongTermInvestments": "2026-12-30, MSFT BA: on the balance sheet of every annual report since 2020 (Microsoft's 'Equity and other investments', Boeing's 'Investments')",
+  "OtherLongTermInvestments": "2026-12-30, GOOGL NVDA: Alphabet's 'Non-marketable securities', 68,687 at the end of 2025",
+  "MarketableSecuritiesNoncurrent": "2026-12-30, AAPL: 80,213 and 77,723 at the end of September 2026 and 2025, as printed",
+  "EquitySecuritiesFVNINoncurrent": "2026-12-30, NVDA: 22,251 at 25 January 2026",
+  "GeneralAndAdministrativeExpense": "2026-12-30, BA: its annual report's own data file",
+  "SellingGeneralAndAdministrativeExpense": "2026-12-30, PG WMT: their annual reports' own data files",
   "StockholdersEquity": "2026-12-29, MSFT WMT BA",
   "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": "2026-12-29, WMT BA",
   "UnbilledContractsReceivable": "2026-12-29, BA",
@@ -254,9 +288,8 @@
   "OtherShortTermBorrowings",
   "PaymentsToAcquireProductiveAssets",
   "PreferredStockIncludingAdditionalPaidInCapital",
-  "PreferredStockLiquidationPreferenceValue",
-  "PreferredStockValue",
   "PreferredStockValueOutstanding",
+  "PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent",
   "PrepaidExpenseCurrent",
   "RestrictedCash",
   "RestrictedCashCurrent",

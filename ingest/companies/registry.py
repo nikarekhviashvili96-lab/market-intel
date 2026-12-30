@@ -282,6 +282,23 @@ class Sum:
 
 
 @dataclass(frozen=True)
+class OperatingSum:
+    """How a report adds its operating income up, to tell whether a gain on disposals stands inside it (SPEC-0027 §4b)."""
+
+    line: str  # our line for the amount of the gains that stands inside
+    total: str
+    revenue: tuple[str, ...]  # the first name that stands in the report
+    costs: tuple[tuple[str, ...], ...]  # each a way of single costs
+    gains: tuple[str, ...]  # our lines
+    outside: str  # said beside a figure of nothing
+    with_own_line: str  # said where one line under the company's own name closes the sum
+
+    @property
+    def tags(self) -> set[str]:
+        return {self.total, *self.revenue, *(tag for way in self.costs for tag in way)}
+
+
+@dataclass(frozen=True)
 class Mapping:
     version: int
     proof: str  # where and when the names were seen in real filings
@@ -290,6 +307,8 @@ class Mapping:
     notes: dict[str, str]  # tag → what must be said beside a figure taken from it
     sums: dict[str, Sum]  # by the subtotal's own tag
     shown_by: dict[str, tuple[str, tuple[str, ...]]]  # line → what is missing, and the tags over a period that show the line is there
+    at_a_day: tuple[str, ...] = ()  # lines also read from an annual report's own data file, where the collected figures give no amount
+    operating_sum: OperatingSum | None = None  # read from that file too
 
     @property
     def beside(self) -> set[str]:
@@ -306,7 +325,13 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
     found = read(path)
     if not isinstance(found.get("proof"), str) or not found["proof"].strip():
         raise RegistryError(f"{path.name} does not say whether its names are proven")
-    if wrong := set(found["lines"]) ^ set(lines):
+    from_file = found.get("from_file", {})
+    at_a_day, operating_sum = tuple(from_file.get("at_a_day", ())), _operating_sum(from_file.get("operating_sum"), lines, path)
+    if set(at_a_day) - set(found["lines"]) or any(lines[line].period != "date" or lines[line].unit != "money" for line in at_a_day if line in lines):
+        raise RegistryError(f"{path.name}: a line read from the report's own file at a day is no amount of money at a day, or has no way")
+    if operating_sum and operating_sum.line in found["lines"]:
+        raise RegistryError(f"{path.name}: {operating_sum.line!r} is read from the report's own sum and from names, which is one too many")
+    if wrong := (set(found["lines"]) | ({operating_sum.line} if operating_sum else set())) ^ set(lines):
         raise RegistryError(f"{path.name} and the lines differ: {', '.join(sorted(wrong))}")
     sums = {total: Sum(tuple(tuple(names.split(" | ")) for names in row["lines"]), tuple(row["perhaps"])) for total, row in found.get("sums", {}).items()}
     parts: dict[str, Part] = {}
@@ -320,14 +345,34 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
         if unknown := {*parts[part].adds_up, *parts[part].within} - set(sums):
             raise RegistryError(f"{path.name}: {part!r} names an unknown subtotal: {', '.join(sorted(unknown))}")
     ways = {line: _ways(texts, line, parts) for line, texts in found["lines"].items()}
+    if operating_sum:
+        ways[operating_sum.line] = ()  # no name of the collected figures gives it: it is read from the report's own sum
     shown_by = {line: (row["missing"], tuple(row["tags"])) for line, row in found.get("shown_by", {}).items()}
-    names = Mapping(found["version"], found["proof"], ways, parts, found.get("notes", {}), sums, shown_by)
+    names = Mapping(found["version"], found["proof"], ways, parts, found.get("notes", {}), sums, shown_by, at_a_day, operating_sum)
     if unknown := set(names.notes) - set().union(*map(names.tags, ways.values())):
         raise RegistryError(f"{path.name}: a note for a tag no line uses: {', '.join(sorted(unknown))}")
-    proven, unproven, used = set(found.get("proven", {})), set(found.get("unproven", ())), set().union(names.beside, *map(names.tags, ways.values()))
+    proven, unproven, used = set(found.get("proven", {})), set(found.get("unproven", ())), set().union(names.beside, operating_sum.tags if operating_sum else (), *map(names.tags, ways.values()))
     if wrong := (proven ^ unproven) ^ used | proven & unproven:
         raise RegistryError(f"{path.name}: neither proven nor unproven, or both, or not used: {', '.join(sorted(wrong))}")
     return names
+
+
+def _operating_sum(row: Any, lines: dict[str, Line], path: Path) -> OperatingSum | None:
+    if row is None:
+        return None
+    try:
+        found = OperatingSum(row["line"], row["total"], tuple(row["revenue"]), tuple(tuple(way.split(" + ")) for way in row["costs"]), tuple(row["gains"]),
+                             row["outside"], row["with_own_line"])
+    except (KeyError, TypeError, AttributeError):
+        raise RegistryError(f"{path.name}: the sum of operating income is not whole") from None
+    if set(row) - {"line", "total", "revenue", "costs", "gains", "outside", "with_own_line"} or not all(
+            (found.revenue, found.costs, found.gains, found.outside.strip(), found.with_own_line.strip())):
+        raise RegistryError(f"{path.name}: the sum of operating income is not whole")
+    if not all(_TAG.fullmatch(tag) for tag in found.tags) or any(len(set(way)) != len(way) for way in found.costs) or len(set(found.costs)) != len(found.costs):
+        raise RegistryError(f"{path.name}: the sum of operating income names something that is no tag, or a cost twice")
+    if found.line not in lines or lines[found.line].period != "flow" or any(lines.get(gain) is None or lines[gain].one_off != "gain" for gain in found.gains):
+        raise RegistryError(f"{path.name}: the sum of operating income needs a line over a period, and gains that are lines of ours")
+    return found
 
 
 def _ways(texts: Any, line: str, parts: dict[str, Part]) -> tuple[Way, ...]:

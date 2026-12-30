@@ -75,6 +75,7 @@ class Report:
     figures: dict[Place, Decimal]
     unsure: frozenset[Place]  # given more than once with values that do not agree; they do not stand in `figures`
     exact_to: dict[Place, int] = field(default_factory=dict)  # the file's own word on each figure's rounding: -6 is to the million, 99 exact
+    at_a_day: dict[Place, Decimal] = field(default_factory=dict)  # amounts of money that stand at a day (PLAN-0018 T2): `start` and `end` are that day
 
 
 @dataclass
@@ -210,7 +211,7 @@ class _Reader:
                 self.collect(lambda text: members.update({axis: self.resolved(text)}))
         elif space == XBRLI and local == "identifier":
             self.collect(lambda text: context.update(who=(attrs.get("scheme"), text.strip())))
-        elif space == XBRLI and local in ("startDate", "endDate"):
+        elif space == XBRLI and local in ("startDate", "endDate", "instant"):
             self.collect(lambda text: context.update({local: text.strip()}))
 
     def measure(self, text: str) -> None:
@@ -264,12 +265,17 @@ def read(body: bytes, cik: int, tags: Iterable[str] | None) -> Report:
     if not ours:
         raise sec.NotRead("the file is not about this company")
     given: dict[Place, list[tuple[int, Decimal]]] = defaultdict(list)
+    standing: dict[Place, list[tuple[int, Decimal]]] = defaultdict(list)
     for tag, attrs, text in reader.facts:
         context, unit = attrs.get("contextRef", ""), attrs.get("unitRef", "")
         if context not in reader.contexts or unit not in reader.units:
             raise sec.NotRead("a figure points to a context or a unit that is not there")
         about = reader.contexts[context]
-        start, end = _day(about.get("startDate")), _day(about.get("endDate"))
+        start, end, day = _day(about.get("startDate")), _day(about.get("endDate")), _day(about.get("instant"))
+        if context in ours and reader.units[unit] and day is not None and start is None and end is None and _NUMBER.fullmatch(text.strip()):
+            # an amount at a day: kept apart, and one that is no number is left out, so that nothing the segments are read by changes
+            standing[Place(tag, day, day, reader.units[unit], frozenset(about["members"].items()))].append((_decimals(attrs.get("decimals")), Decimal(text.strip())))
+            continue
         if context not in ours or not reader.units[unit] or start is None or end is None:
             continue  # another company's, no money, or an amount at a day
         if not _NUMBER.fullmatch(text.strip()):
@@ -277,8 +283,9 @@ def read(body: bytes, cik: int, tags: Iterable[str] | None) -> Report:
         place = Place(tag, start, end, reader.units[unit], frozenset(about["members"].items()))
         given[place].append((_decimals(attrs.get("decimals")), Decimal(text.strip())))
     agreed = {place: _agreed(values) for place, values in given.items()}
+    at_a_day = {place: value for place, values in standing.items() if (value := _agreed(values)) is not None}  # told twice with two values: left out
     return Report({place: value for place, value in agreed.items() if value is not None},
-                  frozenset(place for place, value in agreed.items() if value is None), {place: max(values)[0] for place, values in given.items()})
+                  frozenset(place for place, value in agreed.items() if value is None), {place: max(values)[0] for place, values in given.items()}, at_a_day)
 
 
 def _is(who: Any, cik: int) -> bool:
