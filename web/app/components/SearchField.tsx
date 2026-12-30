@@ -56,6 +56,8 @@ export default function SearchField<S extends Found>(props: Props<S>) {
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const pending = useRef<{ timer: number; ctrl: AbortController } | null>(null);
+  const closing = useRef<number | undefined>(undefined); // the list closes a moment after the field is left
+  const letters = useRef(0); // keystrokes so far
   const queued = useRef(false); // Enter was pressed before the search had answered
 
   /** What the highlighted row is called, else what is typed. */
@@ -109,6 +111,8 @@ export default function SearchField<S extends Found>(props: Props<S>) {
 
   async function finish(choice: Taken<S>) {
     const typed = text || choice.symbol;
+    const answered = { items, forText };
+    const before = letters.current;
     queued.current = false;
     setText("");
     search("");
@@ -117,7 +121,11 @@ export default function SearchField<S extends Found>(props: Props<S>) {
     setNote(null);
     const near = await onAdd(choice);
     if (near === "keep") {
-      setText((now) => now || typed); // unless he has typed on meanwhile
+      if (letters.current !== before) return; // he has typed on meanwhile
+      // with the rows that answer it: without them the next Enter would take a name for a ticker
+      setText(typed);
+      setItems(answered.items);
+      setForText(answered.forText);
     } else if (near?.length) {
       // the server's listings for a typed symbol it could not find exactly: shown to pick from
       setText(typed);
@@ -135,7 +143,10 @@ export default function SearchField<S extends Found>(props: Props<S>) {
     const exact = found.find((s) => same(typed, s.symbol));
     if (exact) return choose(exact);
     if (found.length) {
-      // nothing is called exactly this: show the ones that match instead of adding a ticker nobody knows
+      // nothing is called exactly this: show the ones that match instead of adding a ticker nobody knows. A press on the button has just
+      // left the field, so the closing it began is called off
+      window.clearTimeout(closing.current);
+      input.current?.focus();
       setOpen(true);
       setActive(found.findIndex((s) => !s.refused));
       setNote(pick(typed));
@@ -170,6 +181,7 @@ export default function SearchField<S extends Found>(props: Props<S>) {
       if (open && fresh && active >= 0 && items[active]) choose(items[active]);
       else submitTyped();
     } else if (e.key === "Escape") {
+      queued.current = false;
       setOpen(false);
       setActive(-1);
     }
@@ -213,6 +225,7 @@ export default function SearchField<S extends Found>(props: Props<S>) {
             value={text}
             onChange={(e) => {
               queued.current = false;
+              letters.current += 1;
               setText(e.target.value);
               search(e.target.value);
               setActive(-1);
@@ -221,7 +234,7 @@ export default function SearchField<S extends Found>(props: Props<S>) {
               onType?.();
             }}
             onFocus={() => setOpen(true)}
-            onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+            onBlur={() => { closing.current = window.setTimeout(() => setOpen(false), 120); }}
             onKeyDown={onKeyDown}
             className={cn(inputClass, "w-full", inputClassName)}
           />
@@ -259,7 +272,7 @@ export default function SearchField<S extends Found>(props: Props<S>) {
       <p className="sr-only" role="status" aria-live="polite">
         {showList ? `${items.length} listings found` : loading ? "Searching…" : ""}
       </p>
-      {note ? <p className="text-sm text-[var(--down-text)]" data-testid="search-note">{note}</p> : null}
+      {note ? <p className="text-sm text-[var(--down-text)]" role="status" data-testid="search-note">{note}</p> : null}
     </form>
   );
 }

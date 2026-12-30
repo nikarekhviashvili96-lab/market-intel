@@ -102,9 +102,33 @@ def test_a_list_that_is_odd_or_much_shorter_changes_nothing(world: World, capsys
     assert "stays as it was" in (out := capsys.readouterr().out) and why in out
 
 
-def test_a_refusal_of_the_sec_changes_nothing_and_is_no_fault(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    assert world.run(first(names(T7=(7, "New"))), 403) is None and len(world.db.tables["listings"]) == COUNT
+def test_a_refusal_of_the_first_list_changes_nothing_and_is_no_fault(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    assert world.run(403, second(names(T7=(7, "New")))) is None and len(world.db.tables["listings"]) == COUNT
     assert "refused" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("status", [403, 429, 500, 503])
+def test_a_refusal_of_the_sister_list_alone_does_not_throw_the_first_list_away(world: World, capsys: pytest.CaptureFixture[str], status: int) -> None:
+    capsys.readouterr()
+    assert world.run(first(names(T7=(7, "New"))), status) is None
+    assert world.now()["T7"] == ("7", "New", "Nasdaq") and len(world.db.tables["listings"]) == COUNT + 1
+    assert "without exchanges" in capsys.readouterr().out
+    empty = World()
+    assert empty.run(first(names()), status) is None and empty.now()["T7"] == ("7", "Invented 7 Inc.", None)
+
+
+def test_a_short_sister_list_counts_as_absent_and_erases_no_exchange(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    capsys.readouterr()
+    assert world.run(first(names()), second(names(int(COUNT * 0.89)), "NYSE")) is None
+    assert len(world.db.tables["listings"]) == COUNT and world.now()["T1"][2] == world.now()["T1200"][2] == "Nasdaq"
+    assert "without exchanges" in capsys.readouterr().out
+
+
+def test_a_ticker_the_sister_list_passes_over_keeps_its_exchange_and_gets_no_second_row(world: World) -> None:
+    some = second(names())
+    some["data"] = [row for row in some["data"] if row[2] != "T7"]
+    assert world.run(first(names()), some) is None
+    assert len(world.db.tables["listings"]) == COUNT and world.now()["T7"][2] == "Nasdaq"
 
 
 def test_a_failure_in_the_middle_leaves_the_list_as_it_was_and_no_text_of_it_in_the_log(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -176,6 +200,23 @@ def test_the_migration_only_adds_and_gives_the_rights_of_the_sister_tables() -> 
     found = statements(CODE)
     assert [one for one in found if not any(re.fullmatch(form, one) for form in ALLOWED)] == []
     assert [form for form in ALLOWED if sum(bool(re.fullmatch(form, one)) for one in found) != 1] == []
+
+
+OVERVIEW = re.sub(r"--[^\n]*", "", FILE.with_name("20261231000200_spec0026_overview.sql").read_text(encoding="utf-8"))
+OVERVIEW_ALLOWED = (  # each exactly once
+    r"alter table companies\.company_details add column business_country text check \(business_country ~ '\^\[A-Z\]\{2\}\$'\),"
+    r" add column registered_country text check \(registered_country ~ '\^\[A-Z\]\{2\}\$'\)",
+    r"grant insert \(business_country, registered_country\) on companies\.company_details to ingest_writer",
+    r"create or replace view companies\.company_list with \(security_invoker = true\) as select .*",
+    r"create view companies\.list_measures with \(security_invoker = true\) as select .*",
+    rf"revoke all on companies\.list_measures from {EVERYONE}", r"grant select on companies\.list_measures to authenticated",
+)
+
+
+def test_the_migration_of_the_overview_only_adds() -> None:
+    found = statements(OVERVIEW)
+    assert [one for one in found if not any(re.fullmatch(form, one) for form in OVERVIEW_ALLOWED)] == []
+    assert [form for form in OVERVIEW_ALLOWED if sum(bool(re.fullmatch(form, one)) for one in found) != 1] == []
 
 
 def test_what_is_typed_is_never_a_pattern() -> None:
