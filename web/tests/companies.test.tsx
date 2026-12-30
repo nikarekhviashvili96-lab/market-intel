@@ -3,14 +3,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import CompanyView from "@/app/companies/CompanyView";
 import CompanyList from "@/app/companies/CompanyList";
 import { companiesTables } from "@/e2e/companies-sample";
 import { listRows, noFiguresBecause, readingNote } from "@/lib/companies/list";
 import { loadCompany, loadList, parseCompany, type Listed, type MeasureRow, type Stored } from "@/lib/companies/load";
 import { checkSummary, summarySentences, writeSummary, type SummaryFacts } from "@/lib/companies/summary";
-import { buildPage, LINE_ORDER, MEASURE_ORDER, PICTURE, type Row } from "@/lib/companies/view";
+import { buildPage, LINE_ORDER, MAIN_ROWS, MARGINS, MEASURE_ORDER, PICTURE, TILES, type Row } from "@/lib/companies/view";
 import { long, longMoney, plainDays, short, SHORT_REASONS } from "@/lib/companies/words";
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -115,7 +115,7 @@ describe("the stored rows on the page", () => {
   });
 
   it("the failed check is named with its difference and marks the values that rest on it; checks not run are said and not counted (AC-2605)", () => {
-    expect(page.checks.failed).toEqual([{ name: "the balance sheet balances", day: "Jun 30, 2025", difference: "$12 million", reports: expect.any(Array) }]);
+    expect(page.checks.failed).toEqual([{ name: "the balance sheet balances", day: "Jun 30, 2025", difference: "$12 million", reports: expect.any(Array), touches: ["fiscal 2025", "fiscal 2026"] }]);
     expect(page.checks.failed[0].reports).toHaveLength(2);
     expect(row(page.business, "revenue_shown").cells[3].failed).toEqual(["the balance sheet balances"]);
     expect(page.checks.notRun).toHaveLength(5);
@@ -160,7 +160,9 @@ describe("the stored rows on the page", () => {
     const written = PICTURE.map((id) => [...table.querySelectorAll(`[data-row="${id}"] [data-value]`)].map((cell) => cell.getAttribute("data-value")).filter((v) => v !== "0"));
     expect(drawn).toEqual(written);
     expect(drawn.flat().length).toBeGreaterThan(20);
-    expect(doc.querySelector('[data-picture="cash_to_dividends"]')!.textContent).toContain("2022: not reported by the company");
+    // why a year has no bar is told behind the tap and in the table under "More detail"
+    expect(doc.querySelector('[data-picture="cash_to_dividends"]')!.textContent).not.toContain("not reported");
+    expect(doc.querySelector('table[aria-label="Where the cash went, every row"] [data-row="cash_to_dividends"]')!.textContent).toContain("not reported by the company");
   });
 
   it("segments: rows of their own when they are stored, the sentence when they are not (AC-2607)", () => {
@@ -190,7 +192,8 @@ describe("the stored rows on the page", () => {
 
   it("the blocks stand in the specification's order, the stage-2 line once (AC-2606)", () => {
     const heads = [...dom(html).querySelectorAll("h2, [data-testid=stage-two], [data-testid=more] > summary > :first-child")].map((el) => el.textContent!.trim());
-    expect(heads).toEqual(["In short", "Business", "Quality and debt", "Where the cash went", "Audit checks", "Conclusion and valuation come in stage 2.", "Peers", "More detail"]);
+    // the audit checks stand under "More detail" since the owner's order of 2026-12-29; a failed one has its line on top
+    expect(heads).toEqual(["In short", "Business", "Quality and debt", "Where the cash went", "Conclusion and valuation come in stage 2.", "Peers", "More detail"]);
     expect(html.match(/Conclusion and valuation come in stage 2/g)).toHaveLength(1);
   });
 
@@ -220,6 +223,211 @@ describe("the stored rows on the page", () => {
 
   it("a company without one whole year says so", () => {
     expect(renderToStaticMarkup(<CompanyView page={buildPage({ ...tool(), measures: [], figures: [], checks: [], documents: [] })} />)).toContain("nothing to show yet");
+  });
+});
+
+/** The main view as a reader sees it: without "More detail" and without what is only read out. */
+function mainView(markup: string): Document {
+  const doc = dom(markup);
+  for (const el of [...doc.querySelectorAll('[data-testid="more"], .sr-only')]) el.remove();
+  return doc;
+}
+const drawn = (stored: Stored) => renderToStaticMarkup(<CompanyView page={buildPage(stored)} />);
+/** The stored company with one measure changed in every fiscal year, or in the last one. */
+function changed(id: string, change: Partial<MeasureRow>, only?: number): Stored {
+  const stored = tool();
+  for (const m of stored.measures) if (m.measure_id === id && m.segment === null && (only === undefined || (m.basis === "fiscal year" && m.fiscal_year === only))) Object.assign(m, change);
+  return stored;
+}
+const NOT_REPORTED = { value: null, reason: "not reported by the company" };
+
+describe("the page as a reader meets it (the owner's order of 2026-12-29, a to e)", () => {
+  let main: Document;
+  beforeAll(() => {
+    main = mainView(html);
+  });
+  const tile = (stored: Stored, id: string) => dom(drawn(stored)).querySelector(`[data-tile="${id}"]`)!.textContent;
+
+  it("a: the logo, name, ticker and industry, then four large figures with five years each, then In short", () => {
+    const order = [...main.querySelectorAll('[data-testid="company-head"], [data-testid="tiles"], [data-testid="failed-check"], [data-testid="summary"], section')].map((el) => el.getAttribute("data-testid") ?? el.getAttribute("aria-label"));
+    expect(order.slice(0, 5)).toEqual(["company-head", "tiles", "failed-check", "summary", "Business"]);
+    const head = main.querySelector('[data-testid="company-head"]')!;
+    expect(head.querySelector("[data-logo]"), "the site's own logo tile").not.toBeNull();
+    expect([head.querySelector("h1")!.textContent, head.querySelector('[data-testid="head-ticker"]')!.textContent, head.querySelector('[data-testid="head-industry"]')!.textContent]).toEqual(["Invented Tools Company", "ZZTOOL", "Industrials and aerospacedraft"]);
+    expect(head.textContent).toContain("Latest report filed Nov 5, 2026");
+    const tiles = [...main.querySelectorAll('[data-testid="tile"]')];
+    expect(tiles.map((t) => t.querySelector("[data-tile]")!.getAttribute("data-tile"))).toEqual(TILES);
+    expect(tiles.map((t) => t.querySelector("[data-tile]")!.textContent)).toEqual(["$10.24bn", "16.7%", "$825M", "0.37×"]);
+    expect(tiles.map((t) => t.querySelector('[data-testid="spark"]')!.getAttribute("data-points"))).toEqual(["5", "5", "5", "5"]);
+    expect(tiles.map((t) => t.textContent)).toEqual(["Revenue$10.24bnUp 11.5% on 202520222026", "Operating margin16.7%15.5% in 202520222026", "Free cash flow$825MDown 11.3% on 202520222026", "Net debt to EBITDA0.37×0.40× in 202520222026"]);
+  });
+  it("a: net debt to EBITDA below zero is said as what it is, never as a multiple", () => {
+    const more = changed("net_debt_to_ebitda", { value: -0.5 }, 2026);
+    expect(tile(more, "net_debt_to_ebitda"), "EBITDA below zero").toBe("Not meaningful");
+    for (const m of more.measures) if (m.measure_id === "net_debt" && m.fiscal_year === 2026) m.value = -400_000_000;
+    expect(tile(more, "net_debt_to_ebitda"), "cash larger than debt").toBe("More cash than debt");
+    const row = buildPage(more).main.find((r) => r.id === "net_debt_to_ebitda")!;
+    expect([row.cells[0].text, row.cells[0].full, row.details[0].notes[0]]).toEqual(["net cash", "More cash than debt (−0.50 times)", "Cash and short-term investments are larger than the debt, so net debt and this ratio are below zero."]);
+    expect(tile(changed("net_debt_to_ebitda", { value: null, reason: "no meaningful value, because it would divide by zero or by a loss" }, 2026), "net_debt_to_ebitda")).toBe("Not meaningful");
+    expect(drawn(more)).not.toContain("−0.50×");
+  });
+  it("b: revenue as bars with its growth, the margins as lines, cash flow against profit, and where the cash went", () => {
+    const bars = [...main.querySelectorAll('[data-testid="revenue-picture"] [data-bar]')].map((b) => Number(b.getAttribute("data-value")));
+    expect(bars).toEqual(row(page.business, "revenue_shown").cells.slice(0, 5).map((c) => c.value));
+    expect([...main.querySelectorAll('[data-testid="revenue-picture"] [data-growth]')].map((g) => g.textContent)).toEqual(["+9.7%", "+8.3%", "−2.0%", "+10.7%", "+11.5%"]);
+    const margins = main.querySelector('[data-testid="margins-picture"]')!;
+    expect([...margins.querySelectorAll("[data-line]")].map((l) => l.getAttribute("data-line"))).toEqual(MARGINS);
+    expect(margins.querySelectorAll("[data-dot]")).toHaveLength(15);
+    expect(margins.querySelectorAll("[data-zero]"), "the zero line").toHaveLength(1);
+    expect([...margins.querySelectorAll("[data-end]")].map((e) => e.textContent), "drawn on a phone, a button on a wide screen, then the name").toEqual(["39.0%39.0%Gross margin", "16.7%16.7%Operating margin", "8.1%8.1%Free cash flow margin"]);
+    expect([...margins.querySelectorAll('button[data-testid="line-name"]')].map((b) => b.textContent), "on a phone the names are the buttons").toEqual(["Gross margin", "Operating margin", "Free cash flow margin"]);
+    expect([...main.querySelectorAll('[data-testid="cash-profit-picture"] [data-line]')].map((l) => l.getAttribute("data-line"))).toEqual(["cash_from_business", "net_income"]);
+    expect(main.querySelectorAll('[data-testid="cash-picture"] [data-picture]')).toHaveLength(PICTURE.length);
+    // every picture says its figures in words too
+    for (const id of ["revenue-picture", "margins-picture", "cash-profit-picture", "cash-picture"]) expect(dom(html).querySelector(`[data-testid="${id}"] .sr-only`)!.textContent, id).toMatch(/2022 .*; 2026 /);
+  });
+  it("b: a year without a figure is a gap in the line, never a zero", () => {
+    const doc = dom(drawn(changed("gross_margin", NOT_REPORTED, 2024)));
+    const margins = doc.querySelector('[data-testid="margins-picture"]')!;
+    expect(margins.querySelectorAll('[data-dot="gross_margin"]')).toHaveLength(4);
+    expect(margins.querySelector('[data-line="gross_margin"]')!.getAttribute("d")!.match(/M/g), "the line breaks").toHaveLength(2);
+    expect(margins.querySelector(".sr-only")!.textContent).toContain("2024 no figure");
+    expect(doc.querySelectorAll('[data-testid="revenue-picture"] [data-bar]')).toHaveLength(5);
+    expect(dom(drawn(changed("revenue_shown", NOT_REPORTED, 2023))).querySelectorAll('[data-testid="revenue-picture"] [data-bar]')).toHaveLength(4);
+  });
+  it("c: sources, crosses, restated and not reported are off the main view and whole under More detail; every figure is a button", () => {
+    expect(main.querySelector('[data-testid="company-sources"], [data-testid="failed-note"], [data-testid="check-not-run"], [data-testid="industry-notes"]')).toBeNull();
+    expect(main.body.textContent).not.toMatch(/restated|not reported|†|Sources?:|could not run|not checked|passed/i);
+    const more = dom(html).querySelector('[data-testid="more"]')!;
+    for (const kept of ["restated", "†", "not reported by the company", "First reported: $9.11 billion", "checks could not run", "an amended report, filed Nov 20, 2024", "was read on"]) expect(more.textContent, kept).toContain(kept);
+    for (const id of ["more-measures", "more-cash", "more-statements", "more-restated", "more-reports", "more-checks", "more-definitions", "more-playbook", "more-limits", "checks", "industry-notes"]) expect(more.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
+    const figures = [...dom(html).querySelectorAll("td [data-value]")];
+    expect(figures.length).toBeGreaterThan(300);
+    for (const figure of figures) expect(figure.closest("button[data-figure]"), figure.outerHTML).not.toBeNull();
+    expect(main.querySelectorAll("button[data-figure]").length).toBeGreaterThan(40);
+    expect(main.querySelector('[data-testid="tile"]')!.matches("button[data-figure]")).toBe(true);
+  });
+  it("d: a failed audit check is one plain line near the top; without one nothing is said of the checks", () => {
+    expect(main.querySelector('[data-testid="failed-check"]')!.textContent).toBe("An audit check failed: “the balance sheet balances” does not hold at Jun 30, 2025, off by $12 million. It touches the figures of fiscal 2025 and fiscal 2026. Annual report to Jun 30, 2026 (10-K), filed Aug 14, 2026");
+    expect(main.querySelectorAll('[data-testid="failed-check"]')).toHaveLength(1);
+    const stored = tool();
+    for (const c of stored.checks) if (c.status === "failed") c.status = "passed";
+    for (const m of stored.measures) m.failed_checks = [];
+    const clean = mainView(drawn(stored));
+    expect(clean.querySelector('[data-testid="failed-check"]')).toBeNull();
+    expect(clean.body.textContent).not.toMatch(/audit|check/i);
+    expect(clean.querySelector('[data-testid="tiles"]')!.nextElementSibling!.getAttribute("data-testid"), "In short follows the figures").toBe("summary");
+  });
+  it("e: a row with no figure in any year is not on the main view, and stands with its reason under More detail", () => {
+    expect(MAIN_ROWS.every((id) => main.querySelector(`table[aria-label="Quality and debt"] [data-row="${id}"]`))).toBe(true);
+    const markup = drawn(changed("cover", NOT_REPORTED));
+    expect(mainView(markup).querySelector('[data-row="cover"]')).toBeNull();
+    expect(dom(markup).querySelector('table[aria-label="All measures"] [data-row="cover"]')!.textContent).toContain("not reported by the company");
+    const cash = drawn(changed("cash_to_dividends", NOT_REPORTED));
+    expect(mainView(cash).querySelector('[data-picture="cash_to_dividends"], [data-row="cash_to_dividends"]')).toBeNull();
+    expect(dom(cash).querySelector('table[aria-label="Where the cash went, every row"] [data-row="cash_to_dividends"]')).not.toBeNull();
+    // one year without a figure keeps the row: the cell says so, and the reason is read out
+    expect(main.querySelector('table[aria-label="Where the cash went"] [data-row="cash_to_dividends"]')!.textContent).toContain("no figure");
+    const margins = dom(drawn(changed("gross_margin", NOT_REPORTED))).querySelector('[data-testid="margins-picture"]')!;
+    expect([...margins.querySelectorAll("[data-line]")].map((l) => l.getAttribute("data-line"))).toEqual(MARGINS.slice(1));
+  });
+});
+
+describe("what the review of the new page found (2026-12-30, C1 to C8)", () => {
+  const tile = (stored: Stored, id: string) => dom(drawn(stored)).querySelector(`[data-tile="${id}"]`)?.textContent ?? null;
+  const NO_DIVISOR = { value: null, reason: "no meaningful value, because it would divide by zero or by a loss" };
+  const BALANCE = "the balance sheet balances";
+
+  it("C1: net debt to EBITDA that would divide by a loss reads “not meaningful”, never “no figure”, and five years of losses keep the fourth figure and the row", () => {
+    const losses = mainView(drawn(changed("net_debt_to_ebitda", NO_DIVISOR)));
+    expect(losses.querySelector('[data-tile="net_debt_to_ebitda"]')!.textContent).toBe("Not meaningful");
+    expect(losses.querySelectorAll('[data-testid="tile"]')).toHaveLength(4);
+    const cells = losses.querySelector('table[aria-label="Quality and debt"] [data-row="net_debt_to_ebitda"]')!;
+    expect(cells.textContent).toContain("not meaningful");
+    expect(cells.textContent).not.toContain("no figure");
+    const one = mainView(drawn(changed("net_debt_to_ebitda", NO_DIVISOR, 2026))).querySelector('table[aria-label="Quality and debt"] [data-row="net_debt_to_ebitda"]')!;
+    expect([...one.querySelectorAll("td")].map((cell) => cell.textContent)).toEqual(["not meaningful", "0.40×"]);
+    // every other reason stays what it was: no fourth figure, no row, and "no figure" in a cell
+    expect(tile(changed("net_debt_to_ebitda", NOT_REPORTED), "net_debt_to_ebitda")).toBeNull();
+    expect(mainView(drawn(changed("net_debt_to_ebitda", NOT_REPORTED))).querySelector('[data-row="net_debt_to_ebitda"]')).toBeNull();
+    expect(mainView(drawn(changed("cover", NO_DIVISOR))).querySelector('[data-row="cover"]'), "the exception is this measure's alone").toBeNull();
+  });
+
+  it("C2: a failed check touches the periods whose figures come from its own document and day, the last twelve months too", () => {
+    const stored = tool();
+    // the name alone proves nothing: fiscal 2022 carries it here, and rests on no figure of the failed report's day
+    for (const m of stored.measures) if (m.basis === "fiscal year" && m.fiscal_year === 2022) m.failed_checks = [BALANCE];
+    expect(buildPage(stored).checks.failed[0].touches).toEqual(["fiscal 2025", "fiscal 2026"]);
+    const failing = stored.checks.find((c) => c.status === "failed")!;
+    const figure = stored.figures.find((f) => f.document_id === failing.document_id && f.period_end === failing.period_end)!;
+    const twelve = stored.measures.find((m) => m.basis === "last twelve months" && m.segment === null && m.value !== null)!;
+    expect(buildPage(stored).checks.failed[0].touches).not.toContain("the last twelve months");
+    twelve.failed_checks = [BALANCE];
+    stored.rests.set(twelve.id, [...(stored.rests.get(twelve.id) ?? []), figure.id]);
+    const touched = buildPage(stored);
+    expect(touched.checks.failed[0].touches).toEqual(["fiscal 2025", "fiscal 2026", "the last twelve months"]);
+    expect(renderToStaticMarkup(<CompanyView page={touched} />)).toContain("It touches the figures of fiscal 2025, fiscal 2026 and the last twelve months.");
+  });
+
+  it("C3: one-off items are judged over all five years, and those without any figure are said in one plain sentence", () => {
+    const { id, label } = page.more.measures.find((r) => r.id.startsWith("one_off_"))!;
+    const name = label.replace(/^One-off: /, "");
+    const stored = changed(id, NOT_REPORTED);
+    const none = buildPage(stored);
+    expect(none.oneOffs.none.find((one) => one.reason === "not reported by the company")!.labels).toContain(name);
+    expect(renderToStaticMarkup(<CompanyView page={none} />)).toMatch(new RegExp(`One-off items not reported in any of these years: [^.]*${name.replace(/[()]/g, "\\$&")}`));
+    // named three years ago: it is no item "not reported in any of these years"; the two years of the main view have nothing to show of it
+    for (const m of stored.measures) if (m.measure_id === id && m.basis === "fiscal year" && m.fiscal_year === 2023) Object.assign(m, { value: 5_000_000, reason: null });
+    const once = buildPage(stored);
+    expect(once.oneOffs.none.flatMap((one) => one.labels)).not.toContain(name);
+    expect(once.oneOffs.named.map((r) => r.id)).not.toContain(id);
+    expect(row(once.more.measures, id).cells[1].text).toBe("5.0M");
+  });
+
+  it("C4: the window of a statement line says a failed check too", () => {
+    const assets = row(page.more.statements.find((s) => s.name === "balance sheet")!.rows, "total_assets");
+    expect(assets.cells[3].failed).toEqual([BALANCE]);
+    expect(assets.details.find((d) => d.period.startsWith("Fiscal 2025"))!.notes).toContain(`Audit check failed: ${BALANCE}.`);
+    expect(assets.details.find((d) => d.period.startsWith("Fiscal 2024"))!.notes.join(" ")).not.toContain("Audit check failed");
+  });
+
+  it("C5: a line that ends before the last year names the year of its end figure", () => {
+    const margins = dom(drawn(changed("gross_margin", NOT_REPORTED, 2026))).querySelector('[data-testid="margins-picture"]')!;
+    expect(margins.querySelector('[data-end="gross_margin"] [data-end-year]')!.textContent).toBe("2025");
+    expect(margins.querySelector('[data-end="gross_margin"] button')!.getAttribute("aria-label")).toContain("Fiscal 2025");
+    expect(margins.querySelector('[data-end="operating_margin"] [data-end-year]')).toBeNull();
+    expect(dom(html).querySelector("[data-end-year]"), "no year where every line reaches the last one").toBeNull();
+  });
+
+  it("C6: each amount and each growth in the bars is a figure one can tap, with its own row and period", () => {
+    const picture = dom(html).querySelector('[data-testid="revenue-picture"]')!;
+    const [amounts, growths] = ["bar-amount", "bar-growth"].map((id) => [...picture.querySelectorAll(`button[data-figure][data-testid="${id}"]`)]);
+    expect(amounts.map((b) => b.textContent)).toEqual(["7.81bn", "8.46bn", "8.29bn", "9.18bn", "10.24bn"]);
+    expect(amounts.at(-1)!.getAttribute("aria-label")).toBe("Revenue, Fiscal 2026, ended Jun 30, 2026: $10.24 billion, 10.24bn"); // the whole figure, and the words a reader sees
+    expect(growths.map((b) => b.textContent)).toEqual(["2022 +9.7%", "2023 +8.3%", "2024 −2.0%", "2025 +10.7%", "2026 +11.5%"]);
+    expect(growths[2].getAttribute("aria-label")).toBe(`${row(page.business, "revenue_growth").label}, ${page.years[2].name}: −2.0%, 2024 −2.0%`);
+    for (const button of [...amounts, ...growths]) {
+      expect(button.closest('[aria-hidden="true"]'), "a button is never hidden from a screen reader").toBeNull();
+      expect(button.className, "as wide as its column; the browser test measures the 44 px").toContain("w-full");
+    }
+    // a year without growth has no button, and none that opens an empty window
+    expect(dom(drawn(changed("revenue_growth", NOT_REPORTED, 2022))).querySelectorAll('[data-testid="bar-growth"]')).toHaveLength(4);
+  });
+
+  it("C7: the minus sign stands before the dollar sign in a large figure", () => {
+    expect(tile(changed("free_cash_flow", { value: -825_000_000 }, 2026), "free_cash_flow")).toBe("−$825M");
+    expect(tile(tool(), "free_cash_flow")).toBe("$825M");
+  });
+
+  it("C8: with one single year the name of a line stands under its dot, not beside a line that is not there", () => {
+    const stored = tool();
+    stored.measures = stored.measures.filter((m) => m.basis !== "fiscal year" || m.fiscal_year === 2026);
+    const one = buildPage(stored);
+    expect(one.years.map((p) => p.head)).toEqual(["2026"]);
+    const margins = dom(renderToStaticMarkup(<CompanyView page={one} />)).querySelector('[data-testid="margins-picture"]')!;
+    expect(margins.querySelectorAll("[data-end][data-below]")).toHaveLength(MARGINS.length);
+    expect(margins.querySelectorAll('[data-end][class*="left-full"]')).toHaveLength(0);
+    expect(dom(html).querySelector("[data-end][data-below]"), "five years: the names stand at the ends of the lines").toBeNull();
   });
 });
 

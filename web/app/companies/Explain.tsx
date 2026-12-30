@@ -1,6 +1,6 @@
 "use client";
 
-// A row's name, which a tap opens (SPEC-0026 REQ-2603, REQ-2615, REQ-2616): what the measure is, in the words of its stored
+// A row's name or one of its figures, which a tap opens (SPEC-0026 REQ-2603, REQ-2615, REQ-2616): what the measure is, in the words of its stored
 // definition, and for each period its value or the reason why there is none, the figures it was worked out from, and the reports
 // they stand in with their dates and links. One native <dialog> for the page: focus moves in, Escape or a tap beside it closes it,
 // and focus returns to the name. The reports come to the browser once, in the frame around the page.
@@ -8,7 +8,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from "r
 import type { Detail, Report } from "@/lib/companies/view";
 import { SOURCE_LINK } from "@/lib/issue-look";
 
-type Asked = { label: string; words: string; details: Detail[] };
+type Asked = { label: string; words: string; details: Detail[]; /** The period whose figure was tapped: it stands first. */ period?: string };
 const Reports = createContext<Report[]>([]);
 const Ask = createContext<(asked: Asked) => void>(() => {});
 
@@ -53,7 +53,7 @@ export function ExplainFrame({ reports, children }: { reports: Report[]; childre
             </div>
             <p>{asked.words}</p>
             <ul className="flex flex-col divide-y divide-[var(--rule)] border-t">
-              {asked.details.map((d) => (
+              {[...asked.details.filter((d) => d.period === asked.period), ...asked.details.filter((d) => d.period !== asked.period)].map((d) => (
                 <li key={d.period} className="flex flex-col gap-1 py-3 last:pb-0" data-testid="explain-period">
                   <span className="type-meta text-ink-2">{d.period}</span>
                   <span className={d.empty ? "text-ink-2" : "font-semibold"}>{d.text}</span>
@@ -91,6 +91,20 @@ function Links({ reports }: { reports: number[] }) {
       <ReportLine report={all[i]} />
     </span>
   ));
+}
+
+/** A figure that a tap opens: the window of its row, with this figure's period first. `className` gives it its look and its room
+ *  for a finger; what it shows are its children, and `shown` is their text: the spoken name holds it beside the whole figure, so
+ *  that a reader who speaks what he sees reaches it. Without `shown` the children are the name (a large figure says its own). */
+export function FigureButton({ label, words, details, period, shown, className, children, ...rest }: Asked & { shown?: string; className?: string; children: React.ReactNode; "data-testid"?: string }) {
+  const ask = useContext(Ask);
+  const whole = details.find((d) => d.period === period)?.text ?? "";
+  const name = shown === undefined ? undefined : `${label}${period ? `, ${period}` : ""}: ${whole}${whole.includes(shown) ? "" : `, ${shown}`}`;
+  return (
+    <button type="button" aria-haspopup="dialog" aria-label={name} onClick={() => ask({ label, words, details, period })} className={className} data-figure="" {...rest}>
+      {children}
+    </button>
+  );
 }
 
 export function ExplainButton({ label, words, details }: Asked) {

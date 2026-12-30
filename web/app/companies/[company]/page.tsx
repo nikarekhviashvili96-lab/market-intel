@@ -66,6 +66,8 @@ function Body({ found }: { found: Exclude<Found, { is: "nothing" }> }) {
   const { company, reading } = found.stored;
   const none = noFiguresBecause(company);
   const note = readingNote(reading);
+  // a company with figures draws its own head: logo, name, industry and the four large figures (CompanyView)
+  if (!none) return <CompanyView page={buildPage(found.stored)} note={note} />;
   const facts = [company.ticker, company.latest_filed && `Latest report filed ${formatDate(company.latest_filed)}`].filter(Boolean);
   return (
     <>
@@ -75,13 +77,9 @@ function Body({ found }: { found: Exclude<Found, { is: "nothing" }> }) {
           {note}
         </p>
       ) : null}
-      {none ? (
-        <CardBlock label="Company" data-testid="company-without-figures">
-          <p className="type-body max-w-3xl">{none}</p>
-        </CardBlock>
-      ) : (
-        <CompanyView page={buildPage(found.stored)} />
-      )}
+      <CardBlock label="Company" data-testid="company-without-figures">
+        <p className="type-body max-w-3xl">{none}</p>
+      </CardBlock>
     </>
   );
 }

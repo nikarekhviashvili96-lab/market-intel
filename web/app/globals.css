@@ -815,3 +815,17 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
     display: none;
   }
 }
+
+/* A part that folds on a phone only (a company's industry measures): from 640 px its content is always shown and the summary
+   leaves. A browser that cannot open it this way keeps the summary, so nothing is ever out of reach. */
+@supports selector(details::details-content) {
+  @media (width >= 640px) {
+    details[data-phone-fold]::details-content {
+      content-visibility: visible;
+      display: block;
+    }
+    details[data-phone-fold] > summary {
+      display: none;
+    }
+  }
+}

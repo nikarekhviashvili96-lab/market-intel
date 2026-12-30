@@ -22,7 +22,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { chooseIndustry } from "@/app/companies/actions";
 import CompanyView from "@/app/companies/CompanyView";
-import { IndustryBlock, PlaybookText } from "@/app/companies/Industry";
+import { IndustryBlock, IndustryNotes, PlaybookText } from "@/app/companies/Industry";
 import { companiesTables } from "@/e2e/companies-sample";
 import type { IndustryRow, Stored } from "@/lib/companies/load";
 import { calculated, isDraft, OUTSIDE, parseChoice, playbookOf, PLAYBOOKS, referenceOf, refused, sentence, type Playbook } from "@/lib/companies/playbooks";
@@ -106,16 +106,16 @@ describe("the industry on the page", () => {
   it("each measure with its values, its kind, its mark and its sentence (AC-2610)", () => {
     const table = doc.querySelector('table[aria-label="Industry: Industrials and aerospace"]')!;
     const rows = [...table.querySelectorAll("[data-row]")];
-    expect(rows.map((r) => r.getAttribute("data-row"))).toEqual(["inventory_share", "customer_advances_share", "capital_expenditure_to_depreciation", "research_share"]);
+    // customer advances have no figure in any year: the row stands only under "More detail", with its reason
+    expect(rows.map((r) => r.getAttribute("data-row"))).toEqual(["inventory_share", "capital_expenditure_to_depreciation", "research_share"]);
+    expect(doc.querySelector('table[aria-label="All measures"] [data-row="customer_advances_share"]')!.textContent).toContain("not reported by the company");
     // by hand from the sample: inventory 1,700 of 10,240 and 1,610 of 9,180 (1,290 of 7,810 in 2022); spending 565 of 420 and 530 of 398
     // (425 of 332); research 173 of 10,240 and 162 of 9,180 (129 of 7,810)
-    expect(rows.map((r) => [...r.querySelectorAll("[data-value]")].map((cell) => cell.textContent))).toEqual([["16.6%", "17.5%† audit check failedrestated"], [], ["134.5%", "133.2%† audit check failed"], ["1.7%", "1.8%† audit check failedrestated"]]);
-    expect(rows[1].textContent).toContain("not reported by the company");
+    expect(rows.map((r) => [...r.querySelectorAll("[data-value]")].map((cell) => cell.textContent))).toEqual([["16.6%", "17.5%"], ["134.5%", "133.2%"], ["1.7%", "1.8%"]]);
     expect([...table.querySelectorAll("[data-under]")].map((cell) => cell.textContent)).toEqual([
-      "Inventory equalled 16.6% of a year's revenue at the end of fiscal 2026, up from 16.5% in fiscal 2022; for comparison: the total of the US group “Machinery” was 16.6% (January 2026).Calculated from the filings draft",
-      "Calculated from the filings draft",
-      "Spending on buildings and equipment equalled 134.5% of depreciation and amortisation in fiscal 2026, up from 128.0% in fiscal 2022.Calculated from the filings draft",
-      "Research and development took 1.7% of revenue in fiscal 2026, the same as in fiscal 2022; for comparison: the total of the US group “Machinery” was 2.0% (January 2026).Calculated from the filings draft",
+      "Inventory equalled 16.6% of a year's revenue at the end of fiscal 2026, up from 16.5% in fiscal 2022; for comparison: the total of the US group “Machinery” was 16.6% (January 2026). Calculated from the filings draft",
+      "Spending on buildings and equipment equalled 134.5% of depreciation and amortisation in fiscal 2026, up from 128.0% in fiscal 2022. Calculated from the filings draft",
+      "Research and development took 1.7% of revenue in fiscal 2026, the same as in fiscal 2022; for comparison: the total of the US group “Machinery” was 2.0% (January 2026). Calculated from the filings draft",
     ]);
   });
   it("under them once: no level, why there is no comparison, and the source of each comparison with its link and day", () => {
@@ -141,8 +141,14 @@ describe("the industry on the page", () => {
     expect(words(shown(tool(null)), "industry-which")).toContain("None has been proposed yet");
     const his = shown(tool({ playbook: "retail", reason: null, created_by: "x" }));
     expect(words(his, "industry-which")).toBe("RetaildraftYour choice.");
-    expect(words(his, "industry-notes"), "his playbook is not that of the industry code").toContain("the industry code does not place the company");
+    expect(parsed(<IndustryNotes industry={buildPage(tool({ playbook: "retail", reason: null, created_by: "x" })).industry} />).body.textContent, "his playbook is not that of the industry code").toContain("the industry code does not place the company");
     expect(words(shown(tool({ playbook: "none", reason: null, created_by: "x" })), "industry-which")).toBe("No playbook fitsYour choice.");
+  });
+  it("the head says “No playbook fits” when that is stored or chosen, and “No industry yet” only when nothing is (C9)", () => {
+    const head = (industry: Partial<IndustryRow> | null) => words(parsed(<CompanyView page={buildPage(tool(industry))} />), "head-industry");
+    expect(head({ playbook: "none", reason: null, created_by: "x" })).toBe("No playbook fits");
+    expect(head({ playbook: "none", reason: "The SEC lists the company under industry code 4911, which none of the five playbooks fits." })).toBe("No playbook fits");
+    expect(head(null)).toBe("No industry yet");
   });
   it("two playbooks: a measure of both stands once, under the first (REQ-2611)", () => {
     const page = buildPage(tool({ second_playbook: "retail" }));

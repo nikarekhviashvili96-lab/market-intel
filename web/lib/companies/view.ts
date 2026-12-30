@@ -5,7 +5,7 @@ import { formatDate, formatAxisDate } from "@/lib/format";
 import type { CheckRow, Definition, DocumentRow, FigureRow, LineRow, MeasureRow, Stored } from "./load";
 import { calculated, isDraft, playbookOf, referenceOf, sentence, type Playbook, type PlaybookMeasure } from "./playbooks";
 import { summarySentences, writeSummary, type Point } from "./summary";
-import { long, longMoney, NOT_CALCULATED, plainDays, short, SHORT_REASONS, upper, type Unit } from "./words";
+import { long, longMoney, NOT_CALCULATED, percent, plainDays, short, SHORT_REASONS, upper, type Unit } from "./words";
 
 /** The order of the registry files ingest/companies/measures.json and lines.json, which the tables do not keep. Names, words and
  *  units are never written here (AC-2618). tests/companies.test.tsx holds both lists to the files; what is not in them stands last. */
@@ -38,10 +38,25 @@ export type Detail = { period: string; text: string; empty: boolean; from: [line
 export type Cell = { text: string; full: string; value: number | null; reason: string | null; restated: boolean; failed: string[] };
 export type Row = { id: string; label: string; words: string; cells: Cell[]; details: Detail[] };
 export type Report = { text: string; filed: string; amended: boolean; href: string | null };
-export type FailedCheck = { name: string; day: string; difference: string; reports: number[] };
+export type FailedCheck = { name: string; day: string; difference: string; reports: number[]; /** The fiscal years whose shown figures rest on it. */ touches: string[] };
+/** One of the four large figures on top: the last fiscal year's stored value, what it was the year before, and the five years as a small line. */
+export type Tile = { row: Row; text: string; /** Words stand where a number would mislead. */ words: boolean; change: string | null; points: (number | null)[]; from: string; to: string };
+/** The four large figures, in this order; the charts draw `MARGINS`. */
+export const TILES = ["revenue_shown", "operating_margin", "free_cash_flow", "net_debt_to_ebitda"];
+export const MARGINS = ["gross_margin", "operating_margin", "free_cash_flow_margin"];
+/** The few rows of Quality and debt that stand on the main view; all the others stand under "More detail". */
+export const MAIN_ROWS = ["cash_against_profit", "return_on_operating_assets", "return_on_operating_assets_leases", "net_debt", "net_debt_to_ebitda", "cover"];
+export const NET_CASH = "more cash than debt";
+export const NO_MEANING = "not meaningful";
+/** The job's reason for a ratio whose divisor is zero or a loss (ingest/companies/measures.py; held equal by SHORT_REASONS' test). */
+export const NO_DIVISOR = "no meaningful value, because it would divide by zero or by a loss";
+/** Net debt to EBITDA with an EBITDA of zero or below has something to say, "not meaningful": it counts as shown. */
+const saysNoMeaning = (id: string, reason: string | null | undefined): boolean => /^net_debt_to_ebitda/.test(id) && reason === NO_DIVISOR;
+/** The last twelve months, as a failed check's line names them among the years it touches. */
+export const TWELVE_MONTHS = "the last twelve months";
 
 /** One playbook of the company, with its measures: each a row, its sentence (null where the last year is empty) and its kind. */
-export type IndustryBook = { book: Playbook; draft: boolean; measures: { row: Row; kind: string; sentence: string | null }[] };
+export type IndustryBook = { book: Playbook; draft: boolean; measures: { row: Row; kind: string; sentence: string | null; /** A figure in at least one of the years shown. */ any: boolean }[] };
 export type Industry = {
   /** The company's playbook, and a second one; none when no playbook fits. */
   books: IndustryBook[];
@@ -59,12 +74,23 @@ export type Industry = {
 export type Page = {
   /** What the owner's choice is stored for. */
   company: string;
+  name: string;
+  ticker: string | null;
+  /** The day the newest report was filed. */
+  filed: string | null;
+  tiles: Tile[];
+  /** What the charts draw, each row over the fiscal years; a row without a figure in any year is not here. */
+  charts: { revenue: Row | null; growth: Row | null; margins: Row[]; cashFlow: Row | null; profit: Row | null };
+  /** Quality and debt on the main view: the last year and the one before. */
+  main: Row[];
   years: Period[];
   twelve: Period | null;
   reports: Report[];
   /** null: the check refused the text, so none is shown. */
   summary: string[] | null;
   business: Row[];
+  /** The one table under the charts of Business: its rows with a figure, then the margins, the last twelve months beside the years. */
+  businessTable: Row[];
   segments: { name: string; rows: Row[] }[];
   quality: Row[];
   debt: Row[];
@@ -158,8 +184,7 @@ export function buildPage(stored: Stored): Page {
     if (!m || m.value === null) {
       const reason = m?.reason ?? NOT_CALCULATED;
       return { text: SHORT_REASONS[reason] ?? reason, full: reason, value: null, reason, restated: false, failed: [] };
-    }
-    return { text: short(m.value, m.unit), full: long(m.value, m.unit, m.currency), value: m.value, reason: null, restated: m.restated, failed: m.failed_checks };
+    }    return { text: short(m.value, m.unit), full: long(m.value, m.unit, m.currency), value: m.value, reason: null, restated: m.restated, failed: m.failed_checks };
   };
   const rowsOf = (wanted: Definition[], periods: Period[], segment = ""): Row[] =>
     wanted.map((d) => {
@@ -167,7 +192,18 @@ export function buildPage(stored: Stored): Page {
       // the words are those of the version the newest value was made with
       const made = stands.findLast((m) => m !== undefined);
       const said = (made && definitions.get(`${d.id} ${made.measure_version}`)) ?? d;
-      return { id: d.id, label: said.label, words: said.words, cells: stands.map(measureCell), details: periods.map((p, i) => ({ end: p.end, detail: detailOf(stands[i], p) })).sort((a, b) => b.end.localeCompare(a.end)).map((one) => one.detail) };
+      // net debt to EBITDA below zero is no multiple to read: with more cash than debt it says so; with a negative EBITDA it means nothing
+      const below = (m: MeasureRow | undefined, p: Period): string | null =>
+        !/^net_debt_to_ebitda/.test(d.id) || !m || m.value === null || m.value >= 0 ? null : (cellOf.get(`${d.id.replace("_to_ebitda", "")}|${segment}|${p.year ?? "twelve"}`)?.value ?? 0) < 0 ? NET_CASH : NO_MEANING;
+      const cells = stands.map((m, i): Cell => {
+        const words = below(m, periods[i]);
+        return words ? { ...measureCell(m), text: words === NET_CASH ? "net cash" : "no meaning", full: `${upper(words)} (${long(m!.value!, m!.unit, m!.currency)})` } : measureCell(m);
+      });
+      const details = periods.map((p, i) => {
+        const [detail, words] = [detailOf(stands[i], p), below(stands[i], p)];
+        return { end: p.end, detail: words ? { ...detail, text: cells[i].full, notes: [words === NET_CASH ? "Cash and short-term investments are larger than the debt, so net debt and this ratio are below zero." : "EBITDA is below zero, so the ratio says nothing.", ...detail.notes] } : detail };
+      });
+      return { id: d.id, label: said.label, words: said.words, cells, details: details.sort((a, b) => b.end.localeCompare(a.end)).map((one) => one.detail) };
     });
 
   // ── the blocks
@@ -176,7 +212,10 @@ export function buildPage(stored: Stored): Page {
   const isDebt = (d: Definition) => /^(net_debt|cover)/.test(d.id);
   const isOneOff = (d: Definition) => d.id.startsWith("one_off_");
   const oneOffs = rowsOf(quality.filter(isOneOff), near);
-  const nothing = oneOffs.filter((row) => row.cells.every((c) => c.reason !== null));
+  // judged over all the fiscal years shown: an item named three years ago is no item "not reported in any of these years"
+  const overYears = rowsOf(quality.filter(isOneOff), years);
+  const nothing = oneOffs.filter((row, i) => overYears[i].cells.every((c) => c.reason !== null));
+  const reasonsOf = new Map(nothing.map((row) => [row, [...new Set(overYears[oneOffs.indexOf(row)].cells.map((c) => c.full))]]));
   const segments = [...new Set(stored.measures.flatMap((m) => m.segment ?? []))].sort();
 
   // ── the industry measures of the company's playbooks (REQ-2609 to REQ-2611)
@@ -197,7 +236,7 @@ export function buildPage(stored: Stored): Page {
     books: books.map((book) => ({
       book, draft: isDraft(book),
       measures: taken.filter((one) => one.book === book).map(({ measure, row, reference }) => ({
-        row, kind: measure.kind,
+        row, kind: measure.kind, any: years.some((p) => (cellOf.get(`${measure.id}||${p.year}`)?.value ?? null) !== null),
         sentence: sentence(measure.sentence!, years.map((p) => [p.year!, cellOf.get(`${measure.id}||${p.year}`)?.value ?? null]), reference.text),
       })),
     })),
@@ -221,7 +260,18 @@ export function buildPage(stored: Stored): Page {
     return c.status === "failed" && !stored.checks.some((o) => o.status === "passed" && o.name === c.name && o.period_start === c.period_start && o.period_end === c.period_end && (placeOf.get(o.document_id) ?? Infinity) < report);
   };
   const open = stored.checks.filter(isOpen).sort((a, b) => b.period_end.localeCompare(a.period_end) || (placeOf.get(a.document_id) ?? 0) - (placeOf.get(b.document_id) ?? 0));
+  // a period is touched by THIS failure when one of its measures carries the check's name and rests on a figure of the check's own
+  // document and period end: the same check may have failed for another year too, and that is another line
+  const marked = (same: CheckRow[]): string[] => {
+    const rest = (m: MeasureRow): boolean => (stored.rests.get(m.id) ?? []).some((id) => {
+      const f = figures.get(id);
+      return f !== undefined && f.period_end === same[0].period_end && same.some((c) => c.document_id === f.document_id);
+    });
+    const touched = (p: Period): boolean => whole.some((m) => (p.year === null ? m.basis === "last twelve months" : m.basis === "fiscal year" && m.fiscal_year === p.year) && m.failed_checks.includes(same[0].name) && rest(m));
+    return all.filter(touched).map((p) => (p.year === null ? TWELVE_MONTHS : `fiscal ${p.year}`));
+  };
   const failed = group(open, (c) => `${c.name}|${c.period_start}|${c.period_end}`).map((same): FailedCheck => ({
+    touches: marked(same),
     name: same[0].name,
     day: formatDate(same[0].period_end),
     difference: same[0].difference === null ? "" : longMoney(Math.abs(same[0].difference)),
@@ -253,20 +303,22 @@ export function buildPage(stored: Stored): Page {
   const statementRow = (line: LineRow): Row => {
     const found = years.map((p) => reported.get(`${line.id}|${line.period === "flow" ? p.start : null}|${p.end}`));
     const missing = (p: Period) => (known.has(`${line.period === "flow" ? p.start : null}|${p.end}`) ? "not reported by the company" : "not enough history");
+    // as measures.py `calculate`: a failed check in any report that gives this same value marks it
+    const marksOf = (same: FigureRow[], f: FigureRow): string[] => {
+      const giving = new Set(same.filter((one) => one.value === f.value).map((one) => one.document_id));
+      return [...new Set(open.filter((c) => giving.has(c.document_id) && c.period_end === f.period_end).map((c) => c.name))];
+    };
     return {
       id: line.id, label: line.name, words: line.meaning,
       cells: found.map((same, i): Cell => {
         const f = same?.at(-1);
         if (!f) return { text: SHORT_REASONS[missing(years[i])], full: missing(years[i]), value: null, reason: missing(years[i]), restated: false, failed: [] };
-        // as measures.py `calculate`: a failed check in any report that gives this same value marks it
-        const giving = new Set(same!.filter((one) => one.value === f.value).map((one) => one.document_id));
-        const marks = [...new Set(open.filter((c) => giving.has(c.document_id) && c.period_end === f.period_end).map((c) => c.name))];
-        return { text: short(f.value, f.unit), full: long(f.value, f.unit, f.currency), value: f.value, reason: null, restated: same![0].value !== f.value, failed: marks };
+        return { text: short(f.value, f.unit), full: long(f.value, f.unit, f.currency), value: f.value, reason: null, restated: same![0].value !== f.value, failed: marksOf(same!, f) };
       }),
       details: found.map((same, i): Detail => {
         const f = same?.at(-1);
         if (!same || !f) return { period: years[i].name, text: upper(missing(years[i])), empty: true, from: [], reports: [], notes: [] };
-        const notes = [...(same[0].value !== f.value ? [`Restated: first reported as ${long(same[0].value, f.unit, f.currency)} in the report filed ${reports[reportOf(same[0])]?.filed}.`] : []), ...(f.note ? [`${upper(plainDays(f.note))}.`] : [])];
+        const notes = [...(same[0].value !== f.value ? [`Restated: first reported as ${long(same[0].value, f.unit, f.currency)} in the report filed ${reports[reportOf(same[0])]?.filed}.`] : []), ...marksOf(same, f).map((name) => `Audit check failed: ${name}.`), ...(f.note ? [`${upper(plainDays(f.note))}.`] : [])];
         return { period: years[i].name, text: long(f.value, f.unit, f.currency), empty: false, from: [], reports: [reportOf(f)].filter((n) => n >= 0), notes };
       }).reverse(),
     };
@@ -282,17 +334,49 @@ export function buildPage(stored: Stored): Page {
   // the close of the period shown: an older year may have been calculated with another one
   const closes = new Set(priced.flatMap((d) => cellOf.get(`${d.id}||${now?.year ?? "twelve"}`)?.close_day ?? []));
 
+  // ── the top of the page and its charts: stored values only, each row over the five fiscal years
+  const some = (row: Row | undefined): Row | null => (row && row.cells.some((c) => c.value !== null || saysNoMeaning(row.id, c.reason)) ? row : null);
+  const over = (id: string): Row | null => some(rowsOf(versions.filter((d) => d.id === id && whole.some((m) => m.measure_id === id)), years)[0]);
+  const business = rowsOf(at("business"), all);
+  const marginRows = MARGINS.flatMap((id) => some(rowsOf(versions.filter((d) => d.id === id && whole.some((m) => m.measure_id === id)), all)[0]) ?? []);
+  const lastYear = years.at(-1);
+  const before = years.at(-2);
+  const tiles = TILES.flatMap((id): Tile[] => {
+    const row = over(id);
+    if (!row || !lastYear) return [];
+    const [now, was] = [row.cells.at(-1)!, before ? row.cells.at(-2)! : null];
+    const m = cellOf.get(`${id}||${lastYear.year}`);
+    const grew = cellOf.get(`${id === "revenue_shown" ? "revenue_growth" : `${id}_growth`}||${lastYear.year}`)?.value ?? null;
+    const words = now.value === null || now.text === "net cash" || now.text === "no meaning";
+    // the minus sign stands before the dollar sign, as in every sentence: −$825M
+    const dollars = m?.unit === "money" && m.currency === "USD" ? now.text.replace(/^(−?)/, "$1$$") : now.text;
+    const text = now.value === null ? upper(now.reason === NO_DIVISOR ? NO_MEANING : now.text) : words ? upper(now.full.replace(/ \(.*$/, "")) : dollars;
+    const change = !before ? null : grew !== null && grew !== 0 ? `${grew > 0 ? "Up" : "Down"} ${percent(Math.abs(grew))} on ${before.head}` : was && was.value !== null ? `${was.text} in ${before.head}` : null;
+    return [{ row, text, words, change, points: row.cells.map((c) => (c.text === "no meaning" ? null : c.value)), from: years[0].head, to: lastYear.head }];
+  });
+  const profit = some(rowOfLine.find(({ line }) => line.id === "net_income")?.row);
+  const qualityRows = rowsOf(quality.filter((d) => !isOneOff(d)), near);
+  const hasFigure = (id: string): boolean => years.some((p) => (cellOf.get(`${id}||${p.year}`)?.value ?? null) !== null || saysNoMeaning(id, cellOf.get(`${id}||${p.year}`)?.reason));
+
   return {
     company: stored.company.id,
+    name: stored.company.name,
+    ticker: stored.company.ticker,
+    filed: stored.company.latest_filed ? formatDate(stored.company.latest_filed) : null,
+    tiles,
+    charts: { revenue: over("revenue_shown"), growth: over("revenue_growth"), margins: MARGINS.flatMap((id) => over(id) ?? []), cashFlow: over("cash_from_business"), profit },
+    main: MAIN_ROWS.flatMap((id) => (hasFigure(id) ? qualityRows.find((row) => row.id === id) ?? [] : [])),
     years, twelve, reports,
     summary: writeSummary(sentences),
-    business: rowsOf(at("business"), all),
+    business,
+    businessTable: [...business.filter((row) => !MARGINS.includes(row.id) && some(row)), ...marginRows],
     segments: segments.map((name) => ({ name, rows: rowsOf(at("business"), all, name) })),
     quality: rowsOf(quality.filter((d) => !isDebt(d) && !isOneOff(d)), near),
     debt: rowsOf(quality.filter(isDebt), near),
     oneOffs: {
-      named: oneOffs.filter((row) => !nothing.includes(row)),
-      none: group(nothing, (row) => row.cells[0].full).map((same) => ({ reason: same[0].cells[0].full, labels: same.map((row) => row.label.replace(/^One-off: /, "")) })),
+      // on the main view stand those with a figure in the two years it shows; one named only in an older year stands under "More detail"
+      named: oneOffs.filter((row) => row.cells.some((c) => c.value !== null)),
+      none: group(nothing, (row) => reasonsOf.get(row)!.join("; ")).map((same) => ({ reason: reasonsOf.get(same[0])!.join("; "), labels: same.map((row) => row.label.replace(/^One-off: /, "")) })),
     },
     industry: industryBlock,
     cash: rowsOf(at("where the cash went"), years),

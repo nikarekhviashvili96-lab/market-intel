@@ -1,17 +1,18 @@
 // "Industry" in Quality and debt, and the playbook to read under "More detail" (SPEC-0026 REQ-2609 to REQ-2611; PLAN-0017 T6). Whatever
-// is taken from a playbook the owner has not read carries the mark "draft". No word and no colour says how the company stands.
+// is taken from a playbook the owner has not read carries the mark "draft". No word and no colour says how the company stands. The
+// main view holds each measure that has a figure with its one sentence; where the comparisons were read, and what has no level or
+// no comparison, stands with the playbook under "More detail". `change`: the owner's own choice, beside the heading.
 import { SOURCE_LINK } from "@/lib/issue-look";
 import { formatDate } from "@/lib/format";
 import { safeLink } from "@/lib/issues";
-import { isDraft, NONE, PLAYBOOKS, type Playbook, type PlaybookMeasure } from "@/lib/companies/playbooks";
+import { isDraft, type Playbook, type PlaybookMeasure } from "@/lib/companies/playbooks";
 import type { Page } from "@/lib/companies/view";
 import { lower, upper } from "@/lib/companies/words";
-import IndustryChoice from "./IndustryChoice";
 import { YearTable } from "./Tables";
 
 const LINK = "inline-flex min-h-11 items-center text-primary underline underline-offset-2 sm:min-h-6";
 
-function Draft({ on }: { on: boolean }) {
+export function Draft({ on }: { on: boolean }) {
   return on ? (
     <span className="type-meta rounded-ctl border px-1.5 font-normal whitespace-nowrap text-ink-2" data-testid="draft">
       draft
@@ -50,43 +51,51 @@ function Which({ industry }: { industry: Page["industry"] }) {
   );
 }
 
-export function IndustryBlock({ page: { company, industry, years } }: { page: Page }) {
+export function IndustryBlock({ page: { industry, years }, change }: { page: Page; change?: React.ReactNode }) {
   const near = years.slice(-2).reverse();
-  const { books, noLevel, noReference, sources } = industry;
-  const draft = books.some((one) => one.draft);
+  const any = industry.books.some(({ measures }) => measures.some((one) => one.any));
   return (
-    <div className="mt-6 flex flex-col gap-2" data-testid="industry">
-      <div className="flex items-center justify-between gap-4 max-sm:px-3">
+    <div className="mt-5 flex flex-col gap-2 border-t pt-4" data-testid="industry">
+      <div className="flex max-w-3xl items-center justify-between gap-3 max-sm:px-3">
         <h3 className="type-body font-semibold">Industry</h3>
-        <IndustryChoice
-          company={company}
-          playbook={industry.playbook}
-          second={industry.second}
-          options={PLAYBOOKS.map((book) => ({ name: book.playbook, title: book.title, about: book.companies }))}
-          none={NONE}
-        />
+        {change}
       </div>
       <Which industry={industry} />
-      {books.map(({ book, draft, measures }) =>
-        measures.length ? (
+      {/* on a phone the measures and their sentences wait behind one tap; on a wide screen (globals.css, data-phone-fold) they are open */}
+      {any ? (
+        <details data-phone-fold="" data-testid="industry-fold">
+          <summary className="type-body flex min-h-11 cursor-pointer items-center text-primary underline underline-offset-2 max-sm:px-3">The industry’s measures and what they say</summary>
+      {industry.books.map(({ book, draft, measures: every }) => {
+        const measures = every.filter((one) => one.any);
+        return measures.length ? (
           <div key={book.playbook} className="max-w-3xl">
             <YearTable
+              quiet
               label={`Industry: ${book.title}`}
               rows={measures.map(({ row }) => row)}
               periods={near}
               under={measures.map(({ sentence, kind }) => (
                 <>
-                  {sentence ? <span className="type-body block">{sentence}</span> : null}
-                  <span className="type-meta mt-1 flex items-center gap-2 text-ink-2">
+                  {sentence ? <span className="type-body">{sentence} </span> : null}
+                  <span className="type-meta inline-flex items-center gap-2 text-ink-2">
                     {upper(kind)} <Draft on={draft} />
                   </span>
                 </>
               ))}
             />
           </div>
-        ) : null,
-      )}
-      {books.length ? (
+        ) : null;
+      })}
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+/** Beside the playbook under "More detail": what has no level, what has no comparison, and where each comparison was read. */
+export function IndustryNotes({ industry: { books, noLevel, noReference, sources } }: { industry: Page["industry"] }) {
+  const draft = books.some((one) => one.draft);
+  return books.length ? (
         <div className="type-meta flex max-w-3xl flex-col gap-1 text-ink-2 max-sm:px-3" data-testid="industry-notes">
           {noLevel.map((text) => (
             <p key={text}>{upper(text)}.</p>
@@ -114,9 +123,7 @@ export function IndustryBlock({ page: { company, industry, years } }: { page: Pa
             </p>
           ) : null}
         </div>
-      ) : null}
-    </div>
-  );
+  ) : null;
 }
 
 const said = (form: string): string => `${form.replace("{value}", "…%").replace("{year}", "the fiscal year")}.`;

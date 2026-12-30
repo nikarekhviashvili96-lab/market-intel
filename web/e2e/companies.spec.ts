@@ -30,7 +30,8 @@ async function look(page: Page, name: string, width: number, { scan = [] as stri
   await dress(page, "light");
 }
 
-/** Numbers that wrap, cells wider than their room, lines thicker than 1 px, and (on a phone) controls under 44 px. */
+/** Numbers that wrap, cells wider than their room, lines thicker than 1 px, and (on a phone) controls under 44 px: all in one
+ *  line, so that a failure on another machine names them. */
 const faults = (page: Page, phone: boolean) =>
   page.evaluate((phone) => {
     const found: string[] = [];
@@ -50,7 +51,7 @@ const faults = (page: Page, phone: boolean) =>
     for (const box of document.querySelectorAll("main .overflow-x-auto")) {
       const name = box.querySelector("table")?.getAttribute("aria-label");
       // six columns of amounts do not fit a phone: this one table, behind "More detail", scrolls in its own box
-      if (box.checkVisibility() && box.scrollWidth > box.clientWidth + 1 && !(phone && name === "All measures")) found.push(`table scrolls: ${name}`);
+      if (box.checkVisibility() && box.scrollWidth > box.clientWidth && !(phone && name === "All measures")) found.push(`table scrolls: ${name} by ${box.scrollWidth - box.clientWidth} px`);
     }
     if (phone) for (const el of document.querySelectorAll("main a, main button, main summary")) {
       if (!el.checkVisibility()) continue;
@@ -58,10 +59,29 @@ const faults = (page: Page, phone: boolean) =>
       const layer = getComputedStyle(el, "::before");
       if (Math.max(box.height, parseFloat(layer.height) || 0) < 43.5 || Math.max(box.width, parseFloat(layer.width) || 0) < 43.5) found.push(`small: ${el.textContent}`);
     }
-    return [...new Set(found)];
+    return [...new Set(found)].join(" | ");
   }, phone);
 
+/** What a reader sees on the main view, "More detail" closed: the words that are shown, without what is only read out. */
+const shownWords = (page: Page) =>
+  page.evaluate(() => {
+    const said: string[] = [];
+    const walk = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      const el = node.parentElement!;
+      if (el.checkVisibility() && !el.closest(".sr-only, dialog")) said.push(node.textContent!);
+    }
+    return said.join(" ");
+  });
+/** The tables a reader sees, each with the number of its columns. */
+const tablesShown = (page: Page) => page.evaluate(() => [...document.querySelectorAll("main table")].filter((t) => t.checkVisibility()).map((t) => `${t.getAttribute("aria-label")}: ${t.querySelectorAll("thead th").length}`));
+/** The closed page's height on a phone before the owner's order of 2026-12-29 (docs/screens/companies, the picture of that day: 10,546 px at two device pixels a point). */
+const PHONE_BEFORE = 5273;
+
 test.afterEach(() => be("owner"));
+// The logo of a company comes through the site's own image route, which asks an outside service for it: an invented ticker has
+// none, and no test may wait for an outside answer. The letter tile stays, as it does for every company without a logo.
+test.beforeEach(({ page }) => page.route("**/_next/image?*", (route) => route.abort()));
 
 for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`${width} px`, () => {
@@ -78,19 +98,44 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(rows.nth(2)).toContainText("The SEC's list has no company with this ticker.");
       await expect(rows.nth(3)).toContainText("Waiting to be read");
       await expect(page.locator('nav a[href^="/companies"]'), "nothing of Companies is in the menu").toHaveCount(0);
-      expect(await faults(page, phone)).toEqual([]);
+      expect(await faults(page, phone)).toBe("");
       await look(page, "list", width, { scan: phone ? BOTH : [] });
 
       await rows.nth(0).getByRole("link").click();
       await page.waitForURL((u) => u.pathname === PAGE);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invented Tools Company");
       await expect(page.getByTestId("summary")).toContainText("Revenue grew 11.5% to $10.24 billion in fiscal 2026");
-      await expect(page.getByTestId("failed-check")).toContainText("the balance sheet balances, Jun 30, 2025");
-      await expect(page.getByTestId("check-not-run")).toHaveCount(5);
-      await expect(page.getByTestId("stage-two")).toHaveCount(1);
-      expect(await faults(page, phone)).toEqual([]);
       await look(page, "page-top", width, { whole: false });
       await look(page, "page", width, { scan: phone ? BOTH : [] });
+      // a: what the company is and four large figures, each with its five years, then "In short"
+      const head = page.getByTestId("company-head");
+      await expect(head.locator("[data-logo]")).toBeVisible();
+      await expect(head).toContainText("ZZTOOL");
+      await expect(head.getByTestId("head-industry")).toHaveText("Industrials and aerospacedraft");
+      await expect(head).toContainText("Latest report filed Nov 5, 2026");
+      const tiles = page.getByTestId("tile");
+      await expect(tiles).toHaveCount(4);
+      await expect(tiles.nth(0)).toContainText("$10.24bnUp 11.5% on 2025");
+      await expect(tiles.nth(3)).toContainText("0.37×0.40× in 2025");
+      await expect(page.getByTestId("spark")).toHaveCount(4);
+      // d: the failed check in one line near the top; what passed or could not run is not on the main view
+      await expect(page.locator("p[data-testid=failed-check]")).toHaveText("An audit check failed: “the balance sheet balances” does not hold at Jun 30, 2025, off by $12 million. It touches the figures of fiscal 2025 and fiscal 2026. Annual report to Jun 30, 2026 (10-K), filed Aug 14, 2026");
+      await expect(page.getByTestId("checks")).toBeHidden();
+      await expect(page.getByTestId("stage-two")).toHaveCount(1);
+      // b: the charts carry the page
+      for (const picture of ["revenue-picture", "margins-picture", "cash-profit-picture", "cash-picture"]) await expect(page.getByTestId(picture)).toBeVisible();
+      // c: sources, crosses, "restated", "not reported" and the checks that could not run are off the main view
+      expect(await shownWords(page)).not.toMatch(/restated|not reported|†|Sources?:|could not run|passed|not checked/i);
+      // f: on a phone no table of more than three columns, and shorter than it was; the line in the log says by how much
+      const tables = await tablesShown(page);
+      if (!phone) expect(tables.length).toBeGreaterThan(1);
+      if (phone) {
+        expect(tables, "the one table of a phone's main view, with its columns").toEqual(["Quality and debt: 3"]);
+        const height = await page.evaluate(() => document.documentElement.scrollHeight);
+        console.log(`PHONE HEIGHT ${height} of ${PHONE_BEFORE}`);
+        expect(height).toBeLessThan(PHONE_BEFORE);
+      }
+      expect(await faults(page, phone)).toBe("");
 
       // the measure's words, where it comes from, and an empty cell's reason on a tap; Escape gives the place back
       const open = page.getByTestId("explain");
@@ -105,9 +150,23 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await page.keyboard.press("Escape");
       await expect(open).toBeHidden();
       await expect(ratio).toBeFocused();
-      const growth = page.getByRole("table", { name: "Business" }).getByRole("button", { name: "Revenue growth over one year" });
-      await growth.click();
-      await expect(open.getByTestId("explain-period").first()).toContainText("Not enough history");
+      // a tap on a figure: its own period first, with what it rests on, its notes and its report
+      await page.getByRole("table", { name: "Quality and debt" }).locator('[data-row="return_on_operating_assets"] [data-figure]').nth(1).click();
+      await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2025");
+      await expect(open.getByTestId("explain-period").first()).toContainText("Audit check failed: the balance sheet balances.");
+      await open.getByRole("button", { name: "Close" }).click();
+      await tiles.nth(0).click();
+      await expect(open).toContainText("Revenue as the company reports it.");
+      await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2026");
+      await expect(open.getByTestId("explain-period").nth(1)).toContainText("Restated");
+      await open.getByRole("button", { name: "Close" }).click();
+      // a figure in the bars opens its own row at its own year
+      await page.getByTestId("bar-growth").nth(2).click();
+      await expect(open).toContainText("Revenue growth over one year");
+      await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2024");
+      await open.getByRole("button", { name: "Close" }).click();
+      await page.getByTestId("bar-amount").nth(1).click();
+      await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2023");
       await open.getByRole("button", { name: "Close" }).click();
 
       // More detail unfolds what is here already: nothing is asked of anybody
@@ -116,18 +175,24 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       const more = page.getByTestId("more");
       await more.locator("> summary").click();
       for (const part of await more.locator("details > summary").all()) await part.click();
+      await page.getByRole("table", { name: "All measures" }).getByRole("button", { name: "Revenue growth over one year", exact: true }).click();
+      await expect(open.getByTestId("explain-period").first()).toContainText("Not enough history");
+      await open.getByRole("button", { name: "Close" }).click();
+      await expect(page.getByTestId("check-not-run")).toHaveCount(5);
+      await expect(page.getByTestId("check-not-run").first()).toBeVisible();
+      await expect(page.getByTestId("more")).toContainText("restated");
       await expect(page.getByTestId("more-restated")).toContainText("First reported: $9.11 billion");
       await expect(page.getByTestId("more-reports")).toContainText("an amended report, filed Nov 20, 2024");
       await expect(page.getByTestId("more-definitions")).toContainText("Operating income plus depreciation and amortisation.");
       expect(asked, "unfolding asks for nothing").toEqual([]);
-      expect(await faults(page, phone)).toEqual([]);
+      expect(await faults(page, phone)).toBe("");
       await look(page, "more", width, { scan: phone ? [] : ["light"] });
       if (phone) {
         await page.setViewportSize({ width: 320, height: 700 });
         const wide = await page.evaluate(() => [...document.querySelectorAll("main *")].filter((el) => el.checkVisibility() && !el.closest(".overflow-x-auto") && el.getBoundingClientRect().right > document.documentElement.clientWidth).map((el) => `${el.tagName} ${el.textContent!.slice(0, 60)}`));
         expect(wide, "320 px: beyond the edge").toEqual([]);
         expect(await sideways(page), "320 px").toBeLessThanOrEqual(0);
-        expect((await faults(page, phone)).filter((fault) => !fault.startsWith("table scrolls")), "320 px").toEqual([]);
+        expect((await faults(page, phone)).split(" | ").filter((fault) => fault && !fault.startsWith("table scrolls")).join(" | "), "320 px").toBe("");
       }
 
       await page.goto("/companies/zzbank");
@@ -136,6 +201,14 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await look(page, "bank", width, { scan: phone ? BOTH : [] });
     });
   });
+}
+
+/** On a phone the industry's measures wait behind one tap; on a wide screen they are open and there is nothing to tap. */
+async function openIndustry(page: Page, phone: boolean) {
+  const fold = page.getByTestId("industry-fold");
+  await expect(fold.getByRole("table").first()).toBeVisible({ visible: !phone });
+  await expect(fold.locator("> summary")).toBeVisible({ visible: phone });
+  if (phone) await fold.locator("> summary").tap();
 }
 
 /** The part "Industry" by itself, in both looks, for the eye (only on the builder's own machine). */
@@ -159,14 +232,15 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await page.goto(PAGE);
       const block = page.getByTestId("industry");
       await expect(block.getByTestId("industry-which")).toContainText("Proposed from the SEC’s industry code, because the SEC lists the company under industry code 3490");
+      await openIndustry(page, phone);
       const table = page.getByRole("table", { name: "Industry: Industrials and aerospace" });
-      await expect(table.locator("[data-under]")).toHaveCount(4);
+      await expect(table.locator("[data-under]")).toHaveCount(3);
       await expect(table).toContainText("Inventory equalled 16.6% of a year's revenue at the end of fiscal 2026, up from 16.5% in fiscal 2022; for comparison: the total of the US group “Machinery” was 16.6% (January 2026).");
-      await table.getByRole("button", { name: "Inventory as a share of revenue" }).click();
+      await table.getByRole("button", { name: "Inventory as a share of revenue", exact: true }).click();
       // in the order of our lines: revenue stands before inventory
       await expect(page.getByTestId("explain").getByTestId("explain-from").first()).toHaveText("Worked out from:Revenue$10.24 billionInventory$1.70 billion");
       await page.keyboard.press("Escape");
-      expect(await faults(page, phone)).toEqual([]);
+      expect(await faults(page, phone)).toBe("");
       await part(page, "industry", "industry", width);
     });
 
@@ -191,6 +265,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(which).toContainText("Your choice.");
       await page.reload();
       await expect(which).toContainText(/Retail.*and Software.*Your choice\./);
+      await openIndustry(page, phone);
       await expect(page.getByRole("table", { name: "Industry: Retail" })).toBeVisible();
       await part(page, "industry", "industry-two", width);
 
@@ -213,15 +288,17 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
     test(`draft at ${width} px: the mark beside what a playbook gives, and the whole playbook under More detail`, async ({ page }) => {
       await logIn(page);
       await page.goto(PAGE);
-      await expect(page.getByTestId("industry").getByTestId("draft")).toHaveCount(6);
+      await expect(page.getByTestId("industry").getByTestId("draft")).toHaveCount(4);
+      await expect(page.getByTestId("company-head").getByTestId("draft")).toHaveCount(1);
       await page.getByTestId("more").locator("> summary").click();
       const fold = page.getByTestId("more-playbook");
       await fold.locator("> summary").click();
-      await expect(fold.getByTestId("draft")).toHaveText("draft");
+      await expect(fold.getByTestId("playbook").getByTestId("draft")).toHaveText("draft");
+      await expect(fold.getByTestId("industry-notes")).toContainText("was read on");
       await expect(fold.getByTestId("playbook-measure")).toHaveCount(6);
       await expect(fold).toContainText("Aircraft under construction stay in stock for years.");
       await expect(fold).toContainText("Not read yet: figures taken from a filing's text come with the second half of stage 1.");
-      expect(await faults(page, phone)).toEqual([]);
+      expect(await faults(page, phone)).toBe("");
       expect(await sideways(page)).toBeLessThanOrEqual(0);
       await part(page, "more-playbook", "playbook", width);
     });

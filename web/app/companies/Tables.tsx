@@ -1,34 +1,41 @@
 // The tables of a company's page (SPEC-0026 REQ-2603, REQ-2604, REQ-2615, REQ-2621). A cell holds a stored value, or the reason why
-// there is none in a few words: never blank, never a zero, never a bare dash. "restated" stands in the cell; a value that rests on a
-// failed audit check carries † and the line under the table names the check.
+// there is none in a few words: never blank, never a zero, never a bare dash. A figure is a button: a tap opens its source, its
+// formula and every note. Under "More detail" "restated" stands in the cell and a value that rests on a failed audit check carries †,
+// with the line under the table that names the check; on the main view (`quiet`) both are told only behind the tap.
 import { Fragment } from "react";
 import ScrollHint from "@/app/components/ScrollHint";
-import type { Cell, Period, Row } from "@/lib/companies/view";
+import { NO_DIVISOR, NO_MEANING, type Cell, type Period, type Row } from "@/lib/companies/view";
 import { cn } from "@/lib/utils";
-import { ExplainButton } from "./Explain";
+import { ExplainButton, FigureButton } from "./Explain";
 
-function Value({ cell }: { cell: Cell }) {
+// room for a finger on a phone; on a wide screen the figure keeps the line's own height
+const TAP = "inline-flex min-h-11 min-w-11 items-center justify-end text-right sm:min-h-0 sm:min-w-0 hover:underline hover:decoration-ctl-border hover:underline-offset-4";
+
+function Value({ cell, row, period, quiet }: { cell: Cell; row: Row; period: Period; quiet: boolean }) {
   if (cell.reason !== null) {
     return (
-      <span className="type-meta inline-block font-sans leading-tight whitespace-normal text-ink-3" data-reason={cell.reason} title={cell.reason}>
-        <span aria-hidden="true">{cell.text}</span>
+      <span className="type-meta inline-block font-sans leading-tight whitespace-normal text-ink-3 max-sm:py-2" data-reason={cell.reason} title={cell.reason}>
+        {/* a ratio that would divide by a loss has something to say; every other reason waits behind the row's name */}
+        <span aria-hidden="true">{!quiet ? cell.text : cell.reason === NO_DIVISOR ? NO_MEANING : "no figure"}</span>
         <span className="sr-only">{cell.reason}</span>
       </span>
     );
   }
   return (
-    <span title={cell.full} data-value={cell.value}>
-      <span className="whitespace-nowrap">
-        {cell.text}
-        {cell.failed.length ? (
-          <>
-            <span aria-hidden="true">†</span>
-            <span className="sr-only"> audit check failed</span>
-          </>
-        ) : null}
+    <FigureButton label={row.label} words={row.words} details={row.details} period={period.name} shown={`${cell.text}${cell.restated && !quiet ? " restated" : ""}`} className={TAP}>
+      <span title={cell.full} data-value={cell.value}>
+        <span className="relative whitespace-nowrap">
+          {cell.text}
+          {cell.failed.length && !quiet ? (
+            <>
+              <span aria-hidden="true" className="absolute left-full">†</span>
+              <span className="sr-only"> audit check failed</span>
+            </>
+          ) : null}
+        </span>
+        {cell.restated && !quiet ? <span className="type-meta block font-sans leading-tight text-ink-2">restated</span> : null}
       </span>
-      {cell.restated ? <span className="type-meta block font-sans leading-tight text-ink-2">restated</span> : null}
-    </span>
+    </FigureButton>
   );
 }
 
@@ -45,17 +52,19 @@ export function FailedNote({ rows }: { rows: Row[] }) {
 const HEAD = "type-meta font-semibold text-ink-2";
 
 /** One measure a row, the periods side by side. With more than two periods the name takes a line of its own on a phone, so that
- *  every value has room. `under`: words that stand below a row, over its whole width. The roles are written out, because a grid row is no table row to every screen reader. */
-export function YearTable({ label, rows, periods, under }: { label: string; rows: Row[]; periods: Period[]; under?: React.ReactNode[] }) {
+ *  every value has room; such a table stands only under "More detail" there. `under`: words that stand below a row, over its whole
+ *  width. `quiet`: the main view. The roles are written out, because a grid row is no table row to every screen reader. */
+export function YearTable({ label, rows, periods, under, quiet = false }: { label: string; rows: Row[]; periods: Period[]; under?: React.ReactNode[]; quiet?: boolean }) {
   const wide = periods.length > 2;
-  // on a phone every column is as wide as the longest number of the table (13 px figures, 7.8 px each, and the †), so that numbers
-  // never run into each other; when the columns then need more than the card has, the table scrolls in its own box
-  const longest = Math.max(50, ...rows.flatMap((row) => row.cells.map((c) => (c.reason === null ? Math.ceil(c.text.length * 7.8) + (c.failed.length ? 9 : 3) : 0))));
+  // on a phone every column is as wide as the longest number of the table (12 px figures, 7.2 px each, in a table of
+  // several years, else 13 px and 7.8; and the room between two columns, in which the † hangs), so that numbers never run into each other; when the columns then need
+  // more than the card has, the table scrolls in its own box
+  const longest = Math.max(50, ...rows.flatMap((row) => row.cells.map((c) => (c.reason === null ? Math.ceil(c.text.length * (wide ? 7.2 : 7.8)) + 8 : 0))));
   const columns = { "--columns": periods.length, "--column": `${longest}px` } as React.CSSProperties;
   const line = wide ? "max-sm:grid max-sm:grid-cols-[repeat(var(--columns),minmax(var(--column),1fr))]" : "";
   return (
     <ScrollHint className="max-sm:px-3">
-      <table role="table" aria-label={label} className="relative w-full text-sm max-sm:text-[13px]" style={columns}>
+      <table role="table" aria-label={label} className={cn("relative w-full text-sm", wide ? "max-sm:text-xs" : "max-sm:text-[13px]")} style={columns}>
         <thead role="rowgroup">
           <tr role="row" className={cn("border-b", line)}>
             <th role="columnheader" className={cn("py-2 text-left", HEAD, wide && "max-sm:sr-only")}>
@@ -80,13 +89,20 @@ export function YearTable({ label, rows, periods, under }: { label: string; rows
                   {same ? (
                     <td role="cell" colSpan={periods.length} className={cn("py-2 pl-2 text-right sm:pl-4", wide && "max-sm:col-span-full max-sm:pt-0 max-sm:pl-0 max-sm:text-left")}>
                       <span className="type-meta font-sans text-ink-3" data-reason={row.cells[0].reason}>
-                        {row.cells[0].full}
+                        {quiet && row.cells[0].reason === NO_DIVISOR ? (
+                          <>
+                            <span aria-hidden="true">{NO_MEANING}</span>
+                            <span className="sr-only">{row.cells[0].full}</span>
+                          </>
+                        ) : (
+                          row.cells[0].full
+                        )}
                       </span>
                     </td>
                   ) : (
                     row.cells.map((cell, i) => (
-                      <td key={i} role="cell" className={cn("py-2 text-right align-middle tabular-nums sm:pl-4", wide ? "pl-0.5 max-sm:pt-0" : "pl-2")}>
-                        <Value cell={cell} />
+                      <td key={i} role="cell" className={cn("text-right align-middle tabular-nums max-sm:py-0 sm:py-2 sm:pl-4", wide ? "pl-0.5" : "pl-2")}>
+                        <Value cell={cell} row={row} period={periods[i]} quiet={quiet} />
                       </td>
                     ))
                   )}
@@ -107,39 +123,5 @@ export function YearTable({ label, rows, periods, under }: { label: string; rows
   );
 }
 
-// Both tables are "relative": the words that are only read out are placed absolutely, and would else widen the page past the
-// edge of the box the table scrolls in.
-
-/** One period a row, the measures side by side: for a few measures over many periods. */
-export function PeriodTable({ label, rows, periods }: { label: string; rows: Row[]; periods: Period[] }) {
-  return (
-    <ScrollHint className="max-sm:px-3">
-      <table aria-label={label} className="relative w-full text-sm">
-        <thead>
-          <tr className="border-b">
-            <th className={cn("py-2 text-left align-bottom", HEAD)}>Year</th>
-            {rows.map((row) => (
-              <th key={row.id} className="py-0.5 pl-3 text-right align-bottom text-xs [&_button]:text-right">
-                <ExplainButton label={row.label} words={row.words} details={row.details} />
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {periods.map(({ key, name, head }, i) => (
-            <tr key={key} className="border-b last:border-b-0" data-row={key}>
-              <th scope="row" title={name} className="py-2.5 text-left font-normal text-ink-2">
-                {head}
-              </th>
-              {rows.map((row) => (
-                <td key={row.id} className="py-2.5 pl-3 text-right align-middle tabular-nums">
-                  <Value cell={row.cells[i]} />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </ScrollHint>
-  );
-}
+// The table is "relative": the words that are only read out are placed absolutely, and would else widen the page past the edge
+// of the box the table scrolls in.
