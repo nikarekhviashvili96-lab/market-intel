@@ -26,9 +26,9 @@ export const MEASURE_ORDER = [
 export const LINE_ORDER = [
   "revenue", "cost_of_revenue", "gross_profit", "operating_income", "interest_expense", "pretax_income", "income_tax", "net_income_all", "net_income_outside", "net_income",
   "depreciation_amortisation", "share_based_pay", "research_development", "advertising", "operating_lease_cost", "restructuring", "goodwill_impairment", "asset_impairment",
-  "all_impairments", "disposal_gain", "disposal_gains_inside", "business_gain", "litigation", "tax_law_change", "tax_allowance_change", "tax_settlement", "cash", "restricted_cash",
-  "cash_and_investments", "inventory", "current_assets", "non_current_assets", "long_term_investments", "goodwill", "total_assets", "current_liabilities", "customer_advances", "non_current_liabilities",
-  "total_liabilities", "borrowings", "operating_lease_liabilities", "lease_discount_rate", "pension_deficit", "temporary_equity", "redeemable_interests", "non_controlling_interests", "preferred_shares", "equity",
+  "all_impairments", "disposal_gain", "disposal_gains_inside", "equity_method_income", "equity_method_income_inside", "business_gain", "litigation", "tax_law_change", "tax_allowance_change", "tax_settlement", "cash", "restricted_cash",
+  "cash_and_investments", "inventory", "current_assets", "non_current_assets", "long_term_investments", "equity_method_investments", "unlisted_equity_investments", "goodwill", "total_assets", "current_liabilities", "customer_advances", "non_current_liabilities",
+  "total_liabilities", "borrowings", "operating_lease_liabilities", "lease_discount_rate", "pension_deficit", "pension_deficit_current", "pension_surplus", "temporary_equity", "redeemable_interests", "non_controlling_interests", "preferred_shares", "equity",
   "equity_all", "liabilities_and_equity", "cash_held_for_sale", "weighted_shares", "weighted_shares_basic", "weighted_shares_diluted", "shares_outstanding", "operating_cash_flow", "investing_cash_flow", "financing_cash_flow",
   "exchange_rate_effect", "change_in_cash", "cash_flow_cash", "capital_expenditure", "debt_raised", "debt_repaid", "net_short_term_borrowing", "dividends", "buybacks",
 ];

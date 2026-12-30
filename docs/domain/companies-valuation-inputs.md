@@ -58,7 +58,9 @@ filing wins, as for every figure. The job keeps reports of seven years, so it st
 `long_term_investments`: the one line of the balance sheet whose name says that the investments are held for longer than a year.
 The first name that stands in a filing is taken, in this order: `LongTermInvestments`, `OtherLongTermInvestments`,
 `MarketableSecuritiesNoncurrent`, `EquitySecuritiesFVNINoncurrent`. A name that does not say "long-term" is never read, and
-nothing is added up.
+nothing is added up. A figure taken from one of the last three names is marked as a stand-in and says: "long-term investments
+are taken from a name of one kind of them; investments of another kind, and those the company holds inside another line of its
+balance sheet, are not in it" (Apple, Alphabet, Nvidia).
 
 | Company | Years | Newest year | Name, and what the company calls it | Print |
 |---|---|---|---|---|
@@ -69,19 +71,46 @@ nothing is added up.
 | Nvidia | 7 (2020–2026) | 22,251 | `EquitySecuritiesFVNINoncurrent`; `OtherLongTermInvestments` until 2024 | not at hand |
 | Walmart, Amazon, Meta, Tesla, Procter & Gamble | 0 | empty | no such name stands in their filings | — |
 
-**Empty is not nothing.** Amazon and Meta do hold such investments, inside "Other assets" or under a name of a note that does not
-say where on the balance sheet it stands (`EquitySecuritiesWithoutReadilyDeterminableFairValueAmount`: Meta 20,076, Amazon 16,200
-at the end of 2025). They are not read: the amount cannot be proven to be a line outside operations. For these five the bridge
-says "long-term investments are not counted".
+**Empty is not nothing.** Print (the reading of 2026-12-30) shows investments that our line does not hold:
+
+- Meta prints a balance-sheet line of its own, "Non-marketable equity investments", 27,524 at the end of 2025 and 6,070 the year
+  before. No standard name gives it (the file has it under Meta's own name). Its two parts do have standard names and are
+  stored on the two lines below: 20,076 + 7,448 = 27,524 and 6,018 + 52 = 6,070. `long_term_investments` stays empty for Meta.
+- Amazon holds about 65.4 billion inside its other assets; standard names give 16,200 (shares without a market price) and 659
+  (equity method) of it, the rest (notes and warrants) has no amount under a standard name.
+- Nvidia holds 4,840 and Walmart 5,675 inside other assets beside what we read; no standard name gives either amount.
+
+For Walmart, Amazon, Meta, Tesla and Procter & Gamble the bridge says "long-term investments are not counted", and for Amazon
+and Meta it can name the amounts of the two lines below.
+
+### Two amounts stored beside the line, so that one asset stands in one place (review of 2026-12-30)
+
+| Line | Name | Newest year end / the one before |
+|---|---|---|
+| `equity_method_investments` | `EquityMethodInvestments` | Boeing 997 / 948; Microsoft 12,000 / 6,000; Meta 7,448 / 52; Amazon 659 / 1,200; Alphabet 2,000 at the end of 2024, nothing filed for 2025 (print: "about 2.5 billion" in words) |
+| `unlisted_equity_investments` | `EquitySecuritiesWithoutReadilyDeterminableFairValueAmount` | Microsoft 12,400 / 2,900; Alphabet 64,094 / 35,218; Amazon 16,200 / 989; Meta 20,076 / 6,018; Nvidia 22,251 / 3,387 |
+| `equity_method_income` | `IncomeLossFromEquityMethodInvestments` | Boeing 33 / 104; Amazon −554 / −101; the others file no amount |
+
+Both amounts at a day are amounts of a note: the name does not say on which line of the balance sheet they stand. They are
+**never added to `long_term_investments`**: at Microsoft, Alphabet, Nvidia and Boeing they are a part of that line (Boeing 997
+of 1,048; Microsoft 12,000 of 36,348; Nvidia's 22,251 is the whole line).
+
+`equity_method_income_inside` says how much of that income stands inside operating income, by the rule of section 5. At the ten
+the rule gives **no figure**: Boeing's 33 stands inside its own line "Income from operating investments, net" (25 in 2025, 71 in
+2024; the 25 is the whole line, the share of equity-method income is 33) together with other income, so the sum cannot tell
+it; Amazon's way of costs is not one of ours; the others file no amount. Print says: inside at Boeing; outside at Microsoft,
+Alphabet, Nvidia, Amazon, Meta and Walmart.
+
+**The rule for the bridge, for later (not built here):** income inside operating income → long-term investments less the
+equity-method amount; outside → the whole line; cannot be told → the whole line with a warning that names the equity-method
+amount. With what is stored today every one of the ten is "cannot be told".
 
 **Not verified:**
-- Whether Boeing's 1,048 lies outside its operations. 997 of it are investments counted by the equity method, and their income
-  (25 in 2025) stands inside Boeing's operating income; counting the investment in the bridge as well would count it twice. The
-  name alone cannot tell, and no rule was built for it.
 - Alphabet also names 266 of long-term marketable securities at the end of 2024 (and up to 1,400 in the years before) beside its
   37,982; they are not added, because nothing proves that they are not inside another line. If they are a line of their own, our
   figure is too low by that much.
-- Microsoft's, Alphabet's and Nvidia's amounts against print.
+- Amazon's about 65.4 billion and Nvidia's and Walmart's amounts inside other assets are from the print notes of the
+  coordinating session, not from a figure we store.
 
 ## 3. Pension and other retirement deficits
 
@@ -96,8 +125,25 @@ pension line plus the retirees' line (`DefinedBenefitPensionPlanLiabilitiesNoncu
 | Procter & Gamble | 8 (2019–2026) | 2,940 = 2,204 + 736 | not at hand |
 | the other eight | 0 | empty | Microsoft and Walmart print no pension obligation ([[companies-control-numbers]]); the other six: not at hand |
 
-The part due within a year is not in the line (Boeing: 139 of pensions inside its accrued liabilities, [[companies-control-numbers]]).
-An empty cell says that the filing names no such line; it is never a nought.
+Where only one of the two lines stands, the figure is a stand-in and says what it leaves out ("only the pension line is named
+in this filing; what it owes for retirees' health care and other benefits, if anything, is not in it", and the other way
+round). An empty cell says that the filing names no such line; it is never a nought.
+
+### The plans that are overfunded, and the part due within a year (review of 2026-12-30)
+
+The approved rule takes a deficit off; it says nothing of a plan that holds more than it owes. Procter & Gamble's plans are
+together a net **asset** of 3,136 at June 2026, while `pension_deficit` shows 2,940. So two more lines are stored, read from the
+annual report's own data file (section 4's rule, added over the kinds of plan of `RetirementPlanTypeAxis` only), and the bridge
+names them in a warning until the owner decides:
+
+| Line | Name | From the real files | Print |
+|---|---|---|---|
+| `pension_surplus` | `DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent` | Procter & Gamble 6,205 = 1,992 + 4,213 (June 2026), 6,744 (2025); Boeing 221 = 145 + 76 (2025), 1,310 (2024) | equal: 1,992 + 4,213, 1,621 + 5,123; 145 + 76, 1,289 + 21 |
+| `pension_deficit_current` | `PensionAndOtherPostretirementDefinedBenefitPlansCurrentLiabilities` | Procter & Gamble 130 = 85 + 45, 119 (2025); Boeing 442 = 136 + 306, 452 (2024) | 85 and 136 (the pension parts) equal; 130 equal; Boeing's 306 for retirees not at hand |
+
+Procter & Gamble: 6,205 − 130 − 2,940 = 3,135 against the printed net asset of 3,136 (rounding in the report).
+**Not verified:** that the kinds of plan under that axis never overlap in another company's file (a subtotal filed as one more
+member would be added twice).
 
 ## 4. Preferred shares, read from the annual report's own data file
 
@@ -105,7 +151,9 @@ The SEC's collected figures leave out an amount that a report gives by class of 
 the own data files of the three newest annual reports (the files the segments are read from; the reader of
 `ingest/companies/segments.py` now keeps amounts at a day too, apart from the amounts over a period). The rule, in
 `ingest/companies/own_file.py`: the line's plain names in the mapping's order (the liquidation preference first); under a name,
-the amount of the whole company, or, where the file gives the name only by the members of one single axis, the sum over them; an
+the amount of the whole company, or, where the file gives the name only by the classes of share
+(`us-gaap:StatementClassOfStockAxis`, and no other axis), the sum over them; the sum is made only where the name stands for the
+same classes as the carrying amount (`PreferredStockValue`) does at that day, so that no class is missing from it; an
 amount cut in any other way is passed over; only at a day the report's collected figures stand at. Every such figure says "read
 from the annual report's own data file". Where the collected figures of the same report give an amount for the line and the day,
 that row stays and the file's is not stored.
@@ -134,33 +182,38 @@ calculated). Boeing's last twelve months stay empty: the newest quarterly report
 inside the operating income the company reports. It is read from the report's own sum, in the annual report's data file, for each
 fiscal year of the file in which a gain or loss stands:
 
-- the gain stands **inside** where operating income equals revenue less the costs of one way plus the gain, to the dollar, alone
-  or with exactly one more line under the company's own name, and does not add up without the gain;
+- the gain stands **inside** where operating income equals revenue less the costs of one way plus the gain, to the dollar;
+- it also stands inside where the sum closes with the gain and **one more line under the company's own name**, but only if the
+  SAME name closes, with its sign, every year of the file that names a gain and does not add up otherwise, and there are at
+  least two such years. One year alone proves nothing: among some twenty amounts under own names one closes a small sum by
+  chance (review of 2026-12-30);
 - **nothing** of it stands inside where operating income adds up from revenue and those costs without a line for the gain. The
-  figure is a nought and says: "a gain netted inside one of those costs would not be seen";
+  figure is a nought and its note says: "an amount netted inside one of those costs would not be seen". **This note is a
+  warning the valuation must show** beside the figure;
 - otherwise **no figure**: the sum does not tell, and the valuation must say so.
 
-A way is made of single costs only (cost of revenue; selling, general and administrative costs or general and administrative
-costs; research and development or not): a total of costs could hold the gain unseen. Two gains are tried each alone and together;
-two answers that differ, two own lines that would close the sum, or an own line that closes it without the gain give no figure.
+A way is made of single costs only (cost of revenue; selling, general and administrative costs, or general and administrative
+costs with or without research and development): a total of costs could hold the gain unseen. No way takes research and
+development off beside selling, general and administrative costs, which hold it at Procter & Gamble. Two costs that are a line
+of operating income in one year and none in another may be in the sum or not: a written-down intangible asset with no fixed
+life (`ImpairmentOfIntangibleAssetsIndefinitelivedExcludingGoodwill`, the standard name of Procter & Gamble's 1,341 of 2024) and
+written-down goodwill. Two gains are tried each alone and together; two answers that differ give no figure.
 
 | Company | From the real files | Print |
 |---|---|---|
-| Boeing | inside: 9,672 (2025), 46 (2024), 2 (2023), 6 (2022). 2025: 89,463 − 85,174 − 6,090 − 3,615 + 9,672 + 25 = 4,281; the 25 is "income from operating investments" under Boeing's own name | "Gain on dispositions, net" 9,672 inside the operating income of 2025: equal |
-| Procter & Gamble | nothing inside: 2026 (gain 351), 2025 (−755), 2023, 2022. 2026: 87,032 − 43,362 − 23,922 = 19,748. **2024: no figure** — the sum does not close | operating income 19,748 printed; where the 351 is printed: not at hand |
+| Boeing | inside: 9,672 (2025), 46 (2024), 2 (2023), 6 (2022), 277 (2021), each in a file whose years all close with the same own line. 2025: 89,463 − 85,174 − 6,090 − 3,615 + 9,672 + 25 = 4,281; 2024: 66,517 − 68,508 − 5,021 − 3,812 + 46 + 71 = −10,707; the 25 and the 71 are "Income from operating investments, net" under Boeing's own name | "Gain on dispositions, net" 9,672 inside the operating income of 2025: equal |
+| Procter & Gamble | nothing inside: 2026 (gain 351), 2025 (−755), 2024, 2023, 2022. 2026: 87,032 − 43,362 − 23,922 = 19,748; 2024: 84,039 − 40,848 − 23,305 − 1,341 = 18,545 | operating income 19,748 and 18,545 and the 1,341 printed: equal; where the 351 is printed: not at hand |
 | Walmart | nothing inside in the year to January 2022 (loss of 433 on the sale of businesses) | not at hand |
 | the other seven | no gain is named in the years of their files | — |
 
 **Not verified:** that Procter & Gamble's and Walmart's gains are printed outside operating income (the sum says only that no
-line of operating income is the gain); why Procter & Gamble's sum of 2024 does not close (its report of that year would say:
-probably a written-down intangible asset inside operating income); years older than the three newest reports' files, for which
-nothing is read.
+line of operating income is the gain); years older than the three newest reports' files, for which nothing is read.
 
 ## 6. What the live tables need
 
 Nothing beyond what the nightly job writes itself. The job stores every line under the new version of the lines before any figure
 (`companies.lines`: unit, period and one-off are the same kinds as before), and the figures of a line are tied to that row. After
-the merge the first run reads every stored report again under mapping 12, which adds the new lines' figures to the reports
+the merge the first run reads every stored report again under mapping 13 (lines version 7), which adds the new lines' figures to the reports
 already stored, and reads the data files again in the same run. No migration, no permission.
 
 ## 7. For the reader of the printed reports

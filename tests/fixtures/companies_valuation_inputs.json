@@ -4,6 +4,31 @@
   "cik": 789019,
   "facts": {
    "us-gaap": {
+    "EquitySecuritiesWithoutReadilyDeterminableFairValueAmount": {
+     "units": {
+      "USD": [
+       {
+        "end": "2025-06-30",
+        "val": 2900000000,
+        "accn": "0001193125-26-323660",
+        "fy": 2026,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-07-29",
+        "frame": "CY2025Q2I"
+       },
+       {
+        "end": "2026-06-30",
+        "val": 12400000000,
+        "accn": "0001193125-26-323660",
+        "fy": 2026,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-07-29"
+       }
+      ]
+     }
+    },
     "LongTermInvestments": {
      "units": {
       "USD": [
@@ -103,6 +128,31 @@
         "form": "10-K",
         "filed": "2026-07-29",
         "frame": "CY2026"
+       }
+      ]
+     }
+    },
+    "EquityMethodInvestments": {
+     "units": {
+      "USD": [
+       {
+        "end": "2025-06-30",
+        "val": 6000000000,
+        "accn": "0001193125-26-323660",
+        "fy": 2026,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-07-29",
+        "frame": "CY2025Q2I"
+       },
+       {
+        "end": "2026-06-30",
+        "val": 12000000000,
+        "accn": "0001193125-26-323660",
+        "fy": 2026,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-07-29"
        }
       ]
      }
@@ -220,6 +270,71 @@
         "fp": "FY",
         "form": "10-K",
         "filed": "2026-01-30"
+       }
+      ]
+     }
+    },
+    "EquityMethodInvestments": {
+     "units": {
+      "USD": [
+       {
+        "end": "2024-12-31",
+        "val": 948000000,
+        "accn": "0001628280-26-004357",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-01-30",
+        "frame": "CY2024Q4I"
+       },
+       {
+        "end": "2025-12-31",
+        "val": 997000000,
+        "accn": "0001628280-26-004357",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-01-30",
+        "frame": "CY2025Q4I"
+       }
+      ]
+     }
+    },
+    "IncomeLossFromEquityMethodInvestments": {
+     "units": {
+      "USD": [
+       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
+        "val": 70000000,
+        "accn": "0001628280-26-004357",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-01-30",
+        "frame": "CY2023"
+       },
+       {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "val": 104000000,
+        "accn": "0001628280-26-004357",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-01-30",
+        "frame": "CY2024"
+       },
+       {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "val": 33000000,
+        "accn": "0001628280-26-004357",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-01-30",
+        "frame": "CY2025"
        }
       ]
      }
@@ -470,6 +585,31 @@
   "cik": 1652044,
   "facts": {
    "us-gaap": {
+    "EquitySecuritiesWithoutReadilyDeterminableFairValueAmount": {
+     "units": {
+      "USD": [
+       {
+        "end": "2024-12-31",
+        "val": 35218000000,
+        "accn": "0001652044-26-000018",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-05",
+        "frame": "CY2024Q4I"
+       },
+       {
+        "end": "2025-12-31",
+        "val": 64094000000,
+        "accn": "0001652044-26-000018",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-05"
+       }
+      ]
+     }
+    },
     "OtherLongTermInvestments": {
      "units": {
       "USD": [
@@ -596,6 +736,95 @@
   "cik": 1018724,
   "facts": {
    "us-gaap": {
+    "EquityMethodInvestments": {
+     "units": {
+      "USD": [
+       {
+        "end": "2024-12-31",
+        "val": 1200000000,
+        "accn": "0001018724-26-000004",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-06",
+        "frame": "CY2024Q4I"
+       },
+       {
+        "end": "2025-12-31",
+        "val": 659000000,
+        "accn": "0001018724-26-000004",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-06"
+       }
+      ]
+     }
+    },
+    "EquitySecuritiesWithoutReadilyDeterminableFairValueAmount": {
+     "units": {
+      "USD": [
+       {
+        "end": "2024-12-31",
+        "val": 989000000,
+        "accn": "0001018724-26-000004",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-06",
+        "frame": "CY2024Q4I"
+       },
+       {
+        "end": "2025-12-31",
+        "val": 16200000000,
+        "accn": "0001018724-26-000004",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-06"
+       }
+      ]
+     }
+    },
+    "IncomeLossFromEquityMethodInvestments": {
+     "units": {
+      "USD": [
+       {
+        "start": "2023-01-01",
+        "end": "2023-12-31",
+        "val": -12000000,
+        "accn": "0001018724-26-000004",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-06",
+        "frame": "CY2023"
+       },
+       {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "val": -101000000,
+        "accn": "0001018724-26-000004",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-06",
+        "frame": "CY2024"
+       },
+       {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "val": -554000000,
+        "accn": "0001018724-26-000004",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-06",
+        "frame": "CY2025"
+       }
+      ]
+     }
+    },
     "WeightedAverageNumberOfDilutedSharesOutstanding": {
      "units": {
       "shares": [
@@ -681,6 +910,31 @@
   "cik": 1326801,
   "facts": {
    "us-gaap": {
+    "EquitySecuritiesWithoutReadilyDeterminableFairValueAmount": {
+     "units": {
+      "USD": [
+       {
+        "end": "2024-12-31",
+        "val": 6018000000,
+        "accn": "0001628280-26-003942",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-01-29",
+        "frame": "CY2024Q4I"
+       },
+       {
+        "end": "2025-12-31",
+        "val": 20076000000,
+        "accn": "0001628280-26-003942",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-01-29"
+       }
+      ]
+     }
+    },
     "WeightedAverageNumberOfDilutedSharesOutstanding": {
      "units": {
       "shares": [
@@ -755,6 +1009,31 @@
         "form": "10-K",
         "filed": "2026-01-29",
         "frame": "CY2025"
+       }
+      ]
+     }
+    },
+    "EquityMethodInvestments": {
+     "units": {
+      "USD": [
+       {
+        "end": "2024-12-31",
+        "val": 52000000,
+        "accn": "0001628280-26-003942",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-01-29",
+        "frame": "CY2024Q4I"
+       },
+       {
+        "end": "2025-12-31",
+        "val": 7448000000,
+        "accn": "0001628280-26-003942",
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-01-29"
        }
       ]
      }
@@ -840,6 +1119,40 @@
         "form": "10-K",
         "filed": "2026-02-25",
         "frame": "CY2025"
+       }
+      ]
+     }
+    },
+    "EquitySecuritiesWithoutReadilyDeterminableFairValueAmount": {
+     "units": {
+      "USD": [
+       {
+        "end": "2024-01-28",
+        "val": 1321000000,
+        "accn": "0001045810-26-000021",
+        "fy": 2026,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-25",
+        "frame": "CY2023Q4I"
+       },
+       {
+        "end": "2025-01-26",
+        "val": 3387000000,
+        "accn": "0001045810-26-000021",
+        "fy": 2026,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-25"
+       },
+       {
+        "end": "2026-01-25",
+        "val": 22251000000,
+        "accn": "0001045810-26-000021",
+        "fy": 2026,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2026-02-25"
        }
       ]
      }

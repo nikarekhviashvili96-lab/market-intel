@@ -315,14 +315,18 @@ class Job:
         try:
             documents = {document.id: document for document in {figure.document for figure in found.all} if document.form == "10-K"}
             wanted = annuals(about, {number: str(document.filed) for number, document in documents.items()})
-            if company and wanted[0][0] in {row[1] for row in self.store.figures(company) if row[11] is not None} and (
-                    self.store.documents(company)[wanted[0][0]].mapping_version >= self.names.version):
+            there = self.store.documents(company).get(wanted[0][0]) if company else None
+            if there and there.mapping_version >= self.names.version and wanted[0][0] in {row[1] for row in self.store.figures(company) if row[11] is not None}:
                 self.by_segment[THERE] += 1
                 return None
             files = [segments.read(self.data_file(cik, number, document), cik, None) for number, document in wanted]
             reports = [segments.by_name(file) for file in files]
-            own = [figure for (number, _), file in zip(wanted, files, strict=True) for figure in own_file.figures(
-                file, documents[number], self.names, {figure.end for figure in found.all if figure.document.id == number and figure.start is None})]
+            try:  # a fault in what is read beside the segments never costs the segments
+                own = [figure for (number, _), file in zip(wanted, files, strict=True) for figure in own_file.figures(
+                    file, documents[number], self.names, {figure.end for figure in found.all if figure.document.id == number and figure.start is None})]
+            except Exception as exc:  # noqa: BLE001 — its text could hold anything
+                own = []
+                self.faults[type(exc).__name__] += 1
             rows = []
             for row in segments.kept(segments.series(reports)):
                 line = SEGMENT_LINES.get(row.line)

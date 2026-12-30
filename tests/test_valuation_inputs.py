@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 
-from ingest.companies import own_file, registry, sec, segments
+from ingest.companies import job, own_file, registry, sec, segments
 from ingest.companies.figures import Figures, _Reading, _Taken, from_sec
 from tests.companies_made_up import MILLION, REGISTRY, document
 from tests.test_companies_job import World
@@ -38,7 +38,9 @@ CLASS = "us-gaap:StatementClassOfStockAxis"
 A, B = (CLASS, "us-gaap:SeriesAPreferredStockMember"), (CLASS, "us-gaap:SeriesBPreferredStockMember")
 LIQUIDATION, CARRYING = "us-gaap:PreferredStockLiquidationPreferenceValue", "us-gaap:PreferredStockValue"
 END = dt.date(2025, 12, 31)
-RULE = NAMES.operating_sum
+RULE, EQUITY = NAMES.operating_sums
+PLANS, RETIREES = ("us-gaap:RetirementPlanTypeAxis", "us-gaap:PensionPlansDefinedBenefitMember"), ("us-gaap:RetirementPlanTypeAxis", "us-gaap:OtherPostretirementBenefitPlansDefinedBenefitMember")
+SURPLUS, CURRENT_PART = "us-gaap:DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent", "us-gaap:PensionAndOtherPostretirementDefinedBenefitPlansCurrentLiabilities"
 
 
 @pytest.fixture(autouse=True)
@@ -69,7 +71,7 @@ def newest(ticker: str, line: str, back: int = 0) -> tuple[str, str] | None:
 # ── the lines and their versions ───────────────────────────────────────────────────────────────────────────────────
 def test_the_new_lines_stand_in_the_registry_with_a_new_version_of_the_lines_and_of_the_mapping() -> None:
     lines = REGISTRY.lines
-    assert REGISTRY.version[0] == 6 and NAMES.version == 12
+    assert REGISTRY.version[0] == 7 and NAMES.version == 13
     assert [(lines[name].unit, lines[name].period, lines[name].statement) for name in (BASIC, DILUTED, INVESTMENTS, PENSION, INSIDE)] == [
         ("shares", "flow", "income"), ("shares", "flow", "income"), ("money", "date", "balance sheet"), ("money", "date", "balance sheet"), ("money", "flow", "income")]
     assert not any(lines[name].one_off for name in (BASIC, DILUTED, INVESTMENTS, PENSION, INSIDE))  # none is weighed by the tax rule
@@ -153,6 +155,41 @@ def test_dilution_is_never_below_nothing_at_the_ten() -> None:
         assert basic and diluted and Decimal(diluted[0]) >= Decimal(basic[0]), ticker
 
 
+# ── the review of 2026-12-30: one asset in one place ───────────────────────────────────────────────────────────────
+EQUITY_METHOD, UNLISTED, EQUITY_INCOME = "equity_method_investments", "unlisted_equity_investments", "equity_method_income"
+# (company, line) → the newest year end and the one before, in millions; a pair that is not here must be empty
+BESIDE = {
+    ("MSFT", EQUITY_METHOD): ("12000", "6000"), ("BA", EQUITY_METHOD): ("997", "948"), ("AMZN", EQUITY_METHOD): ("659", "1200"), ("META", EQUITY_METHOD): ("7448", "52"),
+    ("MSFT", UNLISTED): ("12400", "2900"), ("GOOGL", UNLISTED): ("64094", "35218"), ("AMZN", UNLISTED): ("16200", "989"), ("META", UNLISTED): ("20076", "6018"),
+    ("NVDA", UNLISTED): ("22251", "3387"), ("BA", EQUITY_INCOME): ("33", "104"), ("AMZN", EQUITY_INCOME): ("-554", "-101"),
+}
+
+
+def test_equity_method_investments_their_income_and_unlisted_shares_of_the_ten_as_printed() -> None:
+    """Printed: Boeing 997 / 948 (note 13) and 33 / 104 (p. 125); Microsoft 12.0 and 6.0 billion; Meta 7,448 / 52; Amazon 659 million and
+    1.2 billion, (554) / (101), 16.2 billion and 989 million."""
+    found = {(ticker, line): tuple(got[0] for got in (newest(ticker, line), newest(ticker, line, 1)) if got) for ticker in TEN for line in (EQUITY_METHOD, UNLISTED, EQUITY_INCOME)}
+    assert {pair: amounts for pair, amounts in found.items() if amounts} == BESIDE
+
+
+def test_metas_line_of_the_balance_sheet_is_its_unlisted_shares_and_its_equity_method_investments_together() -> None:
+    """Meta prints "Non-marketable equity investments" 27,524 and 6,070 under a name of its own; no standard name gives the line, and the
+    two parts of it do: 20,076 + 7,448 and 6,018 + 52. The line of long-term investments stays empty, and nothing is added up for it."""
+    for back, printed in ((0, 27524), (1, 6070)):
+        assert sum(Decimal(newest("META", line, back)[0]) for line in (UNLISTED, EQUITY_METHOD)) == printed  # type: ignore[index]
+    assert newest("META", INVESTMENTS) is None
+
+
+def test_a_line_taken_from_one_name_alone_says_what_it_may_leave_out() -> None:
+    notes = {(ticker, line): {figure.note for figure in real(ticker).all if figure.line == line} for ticker in TEN for line in (INVESTMENTS, PENSION)}
+    one_kind = {NAMES.parts["investments_of_one_kind"].note}
+    assert notes["AAPL", INVESTMENTS] == notes["GOOGL", INVESTMENTS] == notes["NVDA", INVESTMENTS] == one_kind and "are not in it" in next(iter(one_kind))
+    assert notes["MSFT", INVESTMENTS] == notes["BA", INVESTMENTS] == notes["BA", PENSION] == notes["PG", PENSION] == {""}  # the whole line: nothing to say
+    alone = _Reading({"DefinedBenefitPensionPlanLiabilitiesNoncurrent": Decimal(4287)}, NAMES).line(PENSION)
+    assert isinstance(alone, _Taken) and [tag for _, tag in alone.tags] == ["DefinedBenefitPensionPlanLiabilitiesNoncurrent"]
+    assert "retirees' health care" in NAMES.parts["pension_line_alone"].note and "a pension deficit" in NAMES.parts["retirees_line_alone"].note
+
+
 # ── the rules of the mapping, on invented filings ──────────────────────────────────────────────────────────────────
 def read(line: str, **stand: int) -> tuple[Decimal, str] | None:
     got = _Reading({tag: Decimal(value) for tag, value in stand.items()}, NAMES).line(line)
@@ -198,10 +235,15 @@ def changed(tmp_path: Path, change: Any) -> registry.Mapping:
     (lambda found: found["from_file"]["operating_sum"].pop("outside"), "the sum of operating income is not whole"),
     (lambda found: found["from_file"]["operating_sum"].update(more=1), "the sum of operating income is not whole"),
     (lambda found: found["from_file"]["operating_sum"]["costs"].append("CostOfRevenue + CostOfRevenue"), "a cost twice"),
-    (lambda found: found["from_file"]["operating_sum"].update(gains=["restructuring"]), "gains that are lines of ours"),
-    (lambda found: found["from_file"]["operating_sum"].update(line="revenue"), "one too many"),
-    (lambda found: found["from_file"].update(at_a_day=["revenue"]), "no amount of money at a day"),
-    (lambda found: found["from_file"].update(at_a_day=[INSIDE]), "no amount of money at a day"),
+    (lambda found: found["from_file"]["operating_sum"]["lines"].update({INSIDE: ["shares_outstanding"]}), "lines over a period"),
+    (lambda found: found["from_file"]["operating_sum"]["lines"].update(cash=["disposal_gain"]), "lines over a period"),
+    (lambda found: found["from_file"]["operating_sum"]["lines"].update(revenue=["disposal_gain"]), "one too many"),
+    (lambda found: found["from_file"]["operating_sum"].update(lines={}), "the sum of operating income is not whole"),
+    (lambda found: found["from_file"]["operating_sum"]["perhaps"].append("CostOfRevenue"), "a cost twice"),
+    (lambda found: found["from_file"]["at_a_day"].update(revenue={"axis": "StatementClassOfStockAxis"}), "no amount of money at a day"),
+    (lambda found: found["from_file"]["at_a_day"].update({INSIDE: {"axis": "StatementClassOfStockAxis"}}), "no amount of money at a day"),
+    (lambda found: found["from_file"]["at_a_day"][PREFERRED].pop("axis"), "read at a day from the report's own file is not whole"),
+    (lambda found: found["from_file"]["at_a_day"][PREFERRED].update(axis="SomeOtherAxis"), "neither proven nor unproven"),
     (lambda found: found["from_file"]["operating_sum"]["costs"].append("CostOfRevenue + OperatingExpenses"), "neither proven nor unproven"),
     (lambda found: found.pop("from_file"), "the lines differ"),
 ])
@@ -212,7 +254,7 @@ def test_a_mapping_whose_part_for_the_reports_own_file_is_not_whole_does_not_loa
 
 def test_no_way_to_the_operating_sum_adds_a_total_of_costs() -> None:
     """A total of costs or of operating expenses could hold the gain unseen, so a sum made with one proves nothing either way."""
-    assert RULE is not None and not {"CostsAndExpenses", "OperatingExpenses", "OperatingCostsAndExpenses"} & RULE.tags
+    assert not {"CostsAndExpenses", "OperatingExpenses", "OperatingCostsAndExpenses"} & RULE.tags
 
 
 # ── the reader: amounts at a day ───────────────────────────────────────────────────────────────────────────────────
@@ -243,14 +285,14 @@ def test_boeings_preferred_shares_are_what_their_holders_are_owed_first_as_print
     """Boeing's balance sheet of 2025 prints "aggregate liquidation preference $5,750" beside a carrying amount of 6 (the par value); its
     data file gives both by class of share, and the SEC's collected figures give neither."""
     assert from_file(day_fact(5_750_000_000, A), day_fact(6_000_000, A, tag=CARRYING)) == [
-        (PREFERRED, END, 5750, "PreferredStockLiquidationPreferenceValue", f"{own_file.BY_CLASS}; {own_file.FROM_FILE}", False)]
+        (PREFERRED, END, 5750, "PreferredStockLiquidationPreferenceValue", f"{own_file.BY_MEMBER}; {own_file.FROM_FILE}", False)]
 
 
 def test_procter_and_gambles_preferred_shares_inside_equity_are_added_over_their_two_classes_as_printed() -> None:
     """756 at 30 June 2026 (Class A 756, Class B none); the file gives no liquidation preference, and the figure says so."""
     [(line, _, value, place, note, stand_in)] = from_file(day_fact(756_000_000, A, tag=CARRYING), day_fact(0, B, tag=CARRYING))
     assert (line, value, place, stand_in) == (PREFERRED, 756, "PreferredStockValue", True)
-    assert note == f"{NAMES.notes['PreferredStockValue']}; {own_file.BY_CLASS}; {own_file.FROM_FILE}"
+    assert note == f"{NAMES.notes['PreferredStockValue']}; {own_file.BY_MEMBER}; {own_file.FROM_FILE}"
 
 
 def test_the_amount_of_the_whole_company_is_taken_before_any_sum_over_classes() -> None:
@@ -263,35 +305,111 @@ def test_an_amount_cut_in_any_other_way_proves_nothing_of_the_whole_company() ->
     assert from_file(day_fact(5750, A), day_fact(10, other)) == []  # by two different axes: which is the whole cannot be told
     assert from_file(day_fact(5750, A, at="2025-06-30")) == []  # at a day that is no balance-sheet day of this report
     assert from_file(fact(5750, A, tag=LIQUIDATION)) == []  # over a period: no amount at a day
+    assert from_file(day_fact(5750, other)) == []  # by one axis that is not the classes of shares: a part of equity is no class
+    assert from_file(day_fact(5750, PLANS)) == []
+
+
+def test_a_sum_over_classes_that_may_miss_a_class_is_not_made() -> None:
+    """What the holders are owed first is added only over the same classes as the carrying amount names: with a class more under that
+    name, the sum would leave its preference out. The carrying amount is then what the file proves, and it says what it is."""
+    assert [(value, place, stand_in) for _, _, value, place, _, stand_in in
+            from_file(day_fact(5_750_000_000, A), day_fact(6_000_000, A, tag=CARRYING), day_fact(4_000_000, B, tag=CARRYING))] == [(10, "PreferredStockValue", True)]
+    assert from_file(day_fact(5_750_000_000, A)) == []  # no carrying amount at all: nothing says that these are all the classes
+
+
+def test_overfunded_plans_and_the_part_due_within_a_year_are_added_over_the_kinds_of_plan_as_printed() -> None:
+    """Procter & Gamble at 30 June 2026: pension plans 1,992 and other retiree plans 4,213 overfunded; 85 + 45 due within a year.
+    Boeing at the end of 2025: 145 + 76, and 136 + 306."""
+    def both(tag: str, pension: int, retirees: int) -> list[str]:
+        return [day_fact(pension * 10**6, PLANS, tag=tag), day_fact(retirees * 10**6, RETIREES, tag=tag)]
+
+    assert [(line, value, place, note, stand_in) for line, _, value, place, note, stand_in in from_file(*both(SURPLUS, 1992, 4213), *both(CURRENT_PART, 85, 45))] == [
+        ("pension_deficit_current", 130, CURRENT_PART[8:], f"{own_file.BY_MEMBER}; {own_file.FROM_FILE}", False),
+        ("pension_surplus", 6205, SURPLUS[8:], f"{own_file.BY_MEMBER}; {own_file.FROM_FILE}", False)]
+    assert [value for _, _, value, *_ in from_file(*both(SURPLUS, 145, 76), *both(CURRENT_PART, 136, 306))] == [442, 221]
+    assert from_file(day_fact(1992, A, tag=SURPLUS)) == []  # by class of share: no kind of plan
 
 
 def test_only_the_lines_the_mapping_names_are_read_at_a_day_and_only_by_their_plain_names() -> None:
-    assert NAMES.at_a_day == (PREFERRED,)
+    assert list(NAMES.at_a_day) == [PREFERRED, "pension_deficit_current", "pension_surplus"]
     assert from_file(day_fact(80_213_000_000, tag="us-gaap:MarketableSecuritiesNoncurrent"), day_fact(5, tag="inv:PreferredStockLiquidationPreferenceValue")) == []
 
 
-# ── a gain on disposals inside operating income ────────────────────────────────────────────────────────────────────
-def told(**stand: int) -> tuple[Decimal, str, str] | None:
-    assert RULE is not None
-    return own_file.inside({("own:" + tag[4:] if tag.startswith("own_") else "us-gaap:" + tag): Decimal(value) for tag, value in stand.items()}, RULE, NAMES)
+# ── what stands inside operating income ────────────────────────────────────────────────────────────────────────────
+Y24, Y25 = (dt.date(2024, 1, 1), dt.date(2024, 12, 31)), (dt.date(2025, 1, 1), END)
+
+
+def years(*stands: dict[str, int], rule: registry.OperatingSum = RULE) -> list[tuple[Decimal, str, str] | None]:
+    """What the rule tells of each year of one file, the newest first."""
+    periods = [(dt.date(2025 - back, 1, 1), dt.date(2025 - back, 12, 31)) for back in range(len(stands))]
+    found = own_file.inside({period: {("own:" + tag[4:] if tag.startswith("own_") else "us-gaap:" + tag): Decimal(value) for tag, value in stand.items()}
+                             for period, stand in zip(periods, stands, strict=True)}, rule, NAMES)
+    return [found.get(period) for period in periods]
+
+
+def told(rule: registry.OperatingSum = RULE, **stand: int) -> tuple[Decimal, str, str] | None:
+    return years(stand, rule=rule)[0]
 
 
 BOEING_2025 = {"Revenues": 89463, "CostOfRevenue": 85174, "GeneralAndAdministrativeExpense": 6090, "ResearchAndDevelopmentExpense": 3615,
                "GainLossOnDispositionOfAssets": 9672, "OperatingIncomeLoss": 4281, "own_IncomeLossfromInvestments": 25, "own_Other": 1602,
                "IncomeLossFromEquityMethodInvestments": 33}
+BOEING_2024 = {"Revenues": 66517, "CostOfRevenue": 68508, "GeneralAndAdministrativeExpense": 5021, "ResearchAndDevelopmentExpense": 3812,
+               "GainLossOnDispositionOfAssets": 46, "OperatingIncomeLoss": -10707, "own_IncomeLossfromInvestments": 71, "own_Other": 1222,
+               "IncomeLossFromEquityMethodInvestments": 104}
 PG_2026 = {"Revenues": 87032, "CostOfGoodsAndServicesSold": 43362, "SellingGeneralAndAdministrativeExpense": 23922, "ResearchAndDevelopmentExpense": 2100,
            "GainLossOnDispositionOfAssets1": 351, "OperatingIncomeLoss": 19748, "own_Other": 534}
+OUTSIDE_PG = "OperatingIncomeLoss - Revenues + CostOfGoodsAndServicesSold + SellingGeneralAndAdministrativeExpense"
+IMPAIRED = "ImpairmentOfIntangibleAssetsIndefinitelivedExcludingGoodwill"
 
 
-def test_boeings_gain_of_2025_stands_inside_its_operating_income() -> None:
-    """89,463 - 85,174 - 6,090 - 3,615 + 9,672 + 25 (income from operating investments, under Boeing's own name) = 4,281, as printed."""
-    assert told(**BOEING_2025) == (9672, "GainLossOnDispositionOfAssets", RULE.with_own_line)  # type: ignore[union-attr]
+def test_boeings_gains_stand_inside_its_operating_income_by_one_line_of_its_own_in_every_year() -> None:
+    """2025: 89,463 - 85,174 - 6,090 - 3,615 + 9,672 + 25 = 4,281; 2024: 66,517 - 68,508 - 5,021 - 3,812 + 46 + 71 = -10,707, as printed. The
+    line that closes both is "Income from operating investments, net", under Boeing's own name."""
+    assert years(BOEING_2025, BOEING_2024) == [(9672, "GainLossOnDispositionOfAssets", RULE.with_own_line), (46, "GainLossOnDispositionOfAssets", RULE.with_own_line)]
 
 
-def test_procter_and_gambles_gain_of_2026_does_not() -> None:
-    """87,032 - 43,362 - 23,922 = 19,748: the printed operating income adds up without the gain of 351. Research and development (2,100)
-    is a part of the selling and general costs there, so the way that takes it off as well does not fit, and says nothing."""
-    assert told(**PG_2026) == (0, "OperatingIncomeLoss - Revenues + CostOfGoodsAndServicesSold + SellingGeneralAndAdministrativeExpense", RULE.outside)  # type: ignore[union-attr]
+def test_a_line_of_its_own_that_closes_one_year_proves_nothing() -> None:
+    """The review of 2026-12-30: among some twenty amounts under a company's own names one closes a sum of small numbers by chance."""
+    assert told(**BOEING_2025) is None  # one year alone
+    assert years(BOEING_2025, BOEING_2024 | {"own_IncomeLossfromInvestments": 70}) == [None, None]  # it closes 2025 and not 2024
+    renamed = {("own_Another" if tag == "own_IncomeLossfromInvestments" else tag): value for tag, value in BOEING_2024.items()}
+    assert years(BOEING_2025, renamed) == [None, None]  # each year closes, under two different names
+    # a second name that closes one of the years by chance does not unsettle the one that closes both
+    assert [got and got[0] for got in years(BOEING_2025 | {"own_Chance": 25}, BOEING_2024)] == [9672, 46]
+    assert years(BOEING_2025 | {"own_Second": 25}, BOEING_2024 | {"own_Second": 71}) == [None, None]  # two names close both: which one cannot be told
+
+
+def test_a_line_of_its_own_that_closes_every_year_without_the_gain_tells_nothing_of_the_gain() -> None:
+    whole = [{("own_Whole" if tag == "own_IncomeLossfromInvestments" else tag): value + gain * (tag == "own_IncomeLossfromInvestments") for tag, value in year.items()}
+             for year, gain in ((BOEING_2025, 9672), (BOEING_2024, 46))]
+    assert years(*whole) == [None, None]
+
+
+def test_a_line_of_its_own_closes_the_sum_with_its_sign_only() -> None:
+    assert years(BOEING_2025 | {"own_IncomeLossfromInvestments": -25}, BOEING_2024 | {"own_IncomeLossfromInvestments": -71}) == [None, None]
+
+
+def test_procter_and_gambles_gain_of_2026_does_not_and_the_figure_carries_the_warning() -> None:
+    """87,032 - 43,362 - 23,922 = 19,748: the printed operating income adds up without the gain of 351."""
+    assert told(**PG_2026) == (0, OUTSIDE_PG, RULE.outside)
+    assert "netted inside one of those costs would not be seen" in RULE.outside
+
+
+def test_no_way_takes_research_off_beside_selling_and_general_costs_which_hold_it() -> None:
+    """Procter & Gamble's research and development (2,100) is a part of its selling, general and administrative costs. With that way the
+    year to June 2024 closed by chance on restructuring charges of 659 taken as a line of its own."""
+    assert not [way for way in RULE.costs if "SellingGeneralAndAdministrativeExpense" in way and "ResearchAndDevelopmentExpense" in way]
+    assert told(**PG_2026 | {"OperatingIncomeLoss": 19748 - 2100 + 351}) is None
+
+
+def test_procter_and_gambles_year_to_june_2024_adds_up_with_the_intangible_asset_it_wrote_down() -> None:
+    """84,039 - 40,848 - 23,305 - 1,341 = 18,545, as printed ("Indefinite-lived intangible asset impairment charge"). The gain's amount here is made up."""
+    year = {"Revenues": 84039, "CostOfGoodsAndServicesSold": 40848, "SellingGeneralAndAdministrativeExpense": 23305, IMPAIRED: 1341, "OperatingIncomeLoss": 18545,
+            "GainLossOnDispositionOfAssets1": 22}
+    assert told(**year) == (0, f"{OUTSIDE_PG} + {IMPAIRED}", RULE.outside)
+    assert told(**year | {"OperatingIncomeLoss": 18567}) == (22, "GainLossOnDispositionOfAssets1", "")
+    assert told(**year | {IMPAIRED: 0}) is None and told(**year | {"OperatingIncomeLoss": 18545 + 1341}) == (0, OUTSIDE_PG, RULE.outside)
 
 
 def test_example_f_of_the_specification_the_gain_alone_closes_the_sum() -> None:
@@ -313,10 +431,7 @@ def test_two_gains_are_told_each_alone_or_both_together() -> None:
 
 
 @pytest.mark.parametrize("change", [
-    {"OperatingIncomeLoss": 4280},  # the sum does not close: an impairment, or a line we do not know, stands in it
-    {"own_Second": 25},  # two lines of its own would close it: which one cannot be told
-    {"own_Second": -25},
-    {"own_Whole": 9697},  # one line of its own closes it without any gain
+    {"OperatingIncomeLoss": 4280},  # the sum does not close: a line we do not know stands in it
     {"GainLossOnDispositionOfAssets": 0},  # no gain is named
     {"Revenues": None},
     {"OperatingIncomeLoss": None},
@@ -324,30 +439,37 @@ def test_two_gains_are_told_each_alone_or_both_together() -> None:
 ])
 def test_where_the_reports_own_sum_does_not_tell_no_figure_is_made(change: dict[str, int | None]) -> None:
     stand = {tag: value for tag, value in (BOEING_2025 | change).items() if value is not None}
-    assert told(**stand) is None  # type: ignore[arg-type]
+    assert years(stand, BOEING_2024)[0] is None
 
 
-def test_a_sum_that_closes_without_the_gain_and_also_with_it_through_a_line_of_its_own_proves_nothing() -> None:
-    assert told(**PG_2026 | {"own_Offset": 351}) is None
+def test_the_income_from_equity_method_investments_is_told_by_the_same_sum() -> None:
+    """Inside where the sum closes with it, nothing inside (with the warning) where it closes without. Boeing's 33 of 2025 stands inside a
+    line of its own of 25 together with other income, so the sum cannot tell it: no figure, and the valuation takes the whole line with a warning."""
+    stand = {"Revenues": 1000, "CostOfRevenue": 700, "SellingGeneralAndAdministrativeExpense": 150, "IncomeLossFromEquityMethodInvestments": 30}
+    assert EQUITY.line == "equity_method_income_inside" and EQUITY.gains == ("equity_method_income",)
+    assert told(EQUITY, **stand, OperatingIncomeLoss=180) == (30, "IncomeLossFromEquityMethodInvestments", "")
+    assert told(EQUITY, **stand, OperatingIncomeLoss=150) == (0, "OperatingIncomeLoss - Revenues + CostOfRevenue + SellingGeneralAndAdministrativeExpense", EQUITY.outside)
+    assert years(BOEING_2025, BOEING_2024, rule=EQUITY) == [None, None]
+    assert told(**stand, OperatingIncomeLoss=180) is None  # and the rule of the gains says nothing of it
 
 
-def test_the_gain_of_each_year_of_a_file_is_told_from_the_whole_companys_amounts_of_that_year_only() -> None:
+def test_the_amounts_of_each_year_of_a_file_are_told_from_the_whole_companys_amounts_of_that_year_only() -> None:
     def year(period: tuple[str, str], income: int, gain: int, *members: tuple[str, str]) -> list[str]:
         amounts = {"Revenues": 1000, "CostOfRevenue": 700, "SellingGeneralAndAdministrativeExpense": 150, "GainLossOnDispositionOfAssets": gain, "OperatingIncomeLoss": income}
         return [fact(value * 10**6, *members, tag=f"us-gaap:{tag}", period=period) for tag, value in amounts.items()]
 
     quarter, segment = ("2025-10-01", "2025-12-31"), ("us-gaap:StatementBusinessSegmentsAxis", "inv:OneMember")
     report = segments.read(file(*year(Y2025, 200, 50), *year(("2024-01-01", "2024-12-31"), 150, 40), *year(quarter, 200, 50), *year(("2023-01-01", "2023-12-31"), 200, 50, segment)), CIK, None)
-    found = own_file.gains_inside(report, document("annual", "2026-02-01"), NAMES)
+    found = own_file.inside_operating_income(report, document("annual", "2026-02-01"), NAMES)
     assert [(figure.line, f"{figure.start}", f"{figure.end}", figure.value / MILLION, figure.place, figure.note, figure.stand_in) for figure in found] == [
-        (INSIDE, "2024-01-01", "2024-12-31", 0, "OperatingIncomeLoss - Revenues + CostOfRevenue + SellingGeneralAndAdministrativeExpense", f"{RULE.outside}; {own_file.FROM_FILE}", False),  # type: ignore[union-attr]
+        (INSIDE, "2024-01-01", "2024-12-31", 0, "OperatingIncomeLoss - Revenues + CostOfRevenue + SellingGeneralAndAdministrativeExpense", f"{RULE.outside}; {own_file.FROM_FILE}", False),
         (INSIDE, "2025-01-01", "2025-12-31", 50, "GainLossOnDispositionOfAssets", own_file.FROM_FILE, False)]
 
 
 # ── the job stores them under the report they were read from ───────────────────────────────────────────────────────
 COSTS = [fact(value * 10**6, tag=f"us-gaap:{tag}", period=Y2025) for tag, value in
          {"CostOfRevenue": 700, "SellingGeneralAndAdministrativeExpense": 150, "GainLossOnDispositionOfAssets": 50}.items()]
-OWED = day_fact(5_750_000_000, A, cik=11)
+OWED, PAR = day_fact(5_750_000_000, A, cik=11), day_fact(6_000_000, A, tag=CARRYING, cik=11)
 
 
 @pytest.fixture()
@@ -367,7 +489,7 @@ def stored(world: World, *lines: str) -> list[tuple[Any, ...]]:
 def files(world: World, collected: bool = False) -> World:
     """The invented company with its two files; the newest holds the costs, a gain and what the preferred shares are owed. `collected`:
     the SEC's collected figures give an amount of the preferred shares too (20, as tests/companies_made_up.py has it)."""
-    with_files(world, file(*LAST, *EARLIER, *COSTS, OWED), file(*EARLIER, *OLDEST))
+    with_files(world, file(*LAST, *EARLIER, *COSTS, OWED, PAR), file(*EARLIER, *OLDEST))
     if not collected:
         del world.sec.answers[sec.company_facts(11)]["facts"]["us-gaap"]["PreferredStockLiquidationPreferenceValue"]
     return world
@@ -410,3 +532,20 @@ def test_a_report_stored_under_an_older_mapping_is_read_anew_from_its_file(world
 def test_a_file_that_cannot_be_read_costs_the_company_nothing_else(world: World) -> None:
     with_files(world, b"<no-xbrl/>")
     assert world.run() == 0 and world.db.ends() == [("stored", None)] and stored(world, PREFERRED, INSIDE) == []
+
+
+def test_a_fault_in_what_is_read_beside_the_segments_costs_the_segments_nothing(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*_: object) -> list[Any]:
+        raise ZeroDivisionError("a fault of ours")
+
+    monkeypatch.setattr(own_file, "figures", broken)
+    assert files(world).run() == 1  # the fault is counted and the run says so
+    assert len([row for row in world.db.tables["figures"] if row["segment"] is not None]) == 10 and stored(world, PREFERRED, INSIDE) == []
+
+
+def test_what_one_reading_found_in_the_files_is_gone_before_the_next_company_or_run(world: World) -> None:
+    """`Job.segments` empties `own` first: a company whose files are not read anew must never be given the last company's amounts."""
+    one = job.Job(files(world).db, world.sec.reader(), world.registry, world.names, lambda: world.now)
+    assert one.run(False, ()) == 0 and {figure.line for figure in one.own} == {PREFERRED, INSIDE}
+    assert one.run(True, ()) == 0 and one.own == []
+
