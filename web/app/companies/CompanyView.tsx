@@ -6,13 +6,15 @@
 import { CARD, CARD_GRID, CardBlock } from "@/app/components/CardBlock";
 import { TickerLogo } from "@/app/components/Logo";
 import { KPI_LABEL, KPI_VALUE, SectionCard } from "@/app/components/SectionCard";
-import { NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
+import { noIndustry, NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
+import type { Peers } from "@/lib/companies/peers";
 import { PICTURE, type Page, type Tile } from "@/lib/companies/view";
 import { lower, upper } from "@/lib/companies/words";
 import { cn } from "@/lib/utils";
 import { ExplainFrame, FigureButton, ReportLine } from "./Explain";
 import { Draft, IndustryBlock, IndustryNotes, PlaybookText } from "./Industry";
 import IndustryChoice from "./IndustryChoice";
+import PeersBlock from "./Peers";
 import { CashPicture, Lines, RevenueBars, Spark } from "./Pictures";
 import { FailedNote, YearTable } from "./Tables";
 
@@ -49,9 +51,7 @@ function Head({ page }: { page: Page }) {
                     <Draft on={draft} />
                   </span>
                 ))
-              : industry.playbook === NONE
-                ? "No playbook fits"
-                : "No industry yet"}
+              : noIndustry(industry.playbook)}
           </span>
           {page.filed ? <span>Latest report filed {page.filed}</span> : null}
         </div>
@@ -79,7 +79,7 @@ function Figure({ tile: { row, text, words, change, points, from, to } }: { tile
   );
 }
 
-export default function CompanyView({ page, note }: { page: Page; note?: string | null }) {
+export default function CompanyView({ page, note, peers = null }: { page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null }) {
   const { years, twelve, reports, charts } = page;
   const all = twelve ? [...years, twelve] : years;
   const near = years.slice(-2).reverse();
@@ -108,7 +108,7 @@ export default function CompanyView({ page, note }: { page: Page; note?: string 
   const against = [charts.cashFlow, charts.profit].flatMap((row) => row ?? []);
   const few = [...page.main, ...page.oneOffs.named];
   return (
-    <ExplainFrame reports={reports}>
+    <ExplainFrame reports={peers ? [...reports, ...peers.reports] : reports}>
       <div className={CARD_GRID}>
         {head}
         {page.tiles.length ? (
@@ -175,9 +175,7 @@ export default function CompanyView({ page, note }: { page: Page; note?: string 
           Conclusion and valuation come in stage 2.
         </p>
 
-        <CardBlock title="Peers" data-testid="peers">
-          <p className="type-body text-ink-2">No peers have been chosen for this company yet.</p>
-        </CardBlock>
+        <PeersBlock peers={peers} />
 
         <More page={page} />
       </div>

@@ -116,8 +116,14 @@ const group = <T,>(items: readonly T[], key: (item: T) => string): T[][] => {
   return [...found.values()];
 };
 const newest = (a: DocumentRow, b: DocumentRow): number => a.filed.localeCompare(b.filed) || Number(a.is_amendment) - Number(b.is_amendment) || (a.link ?? "").localeCompare(b.link ?? "");
-/** As ingest/companies/figures.py `stand_in`: such a figure counts only where no report gives the figure itself. */
-const isStandIn = (figure: FigureRow): boolean => /counted as none|balance-sheet amount/.test(figure.note ?? "");
+/** The notes of a figure that only stands in for another, as ingest/companies/figures.py `stand_in` knows them. */
+const STAND_INS = [
+  "counted as none", "balance-sheet amount", "cash is taken from a name that would also hold restricted cash",
+  "shareholders' equity is the total equity less the non-controlling interests", "short-term investments are the current debt securities plus the equity securities at fair value",
+];
+/** 0: the figure itself; 1: a stand-in, which counts only where no report gives the figure itself; 2: one with a part left out that the
+ *  filing does not name, which counts only where there is nothing better for that day. */
+const standIn = ({ note }: FigureRow): number => (note?.includes("not named in this filing") ? 2 : STAND_INS.some((text) => note?.includes(text)) ? 1 : 0);
 
 export function buildPage(stored: Stored): Page {
   // ── the reports, the newest first; everything else names one by its place here
@@ -295,8 +301,8 @@ export function buildPage(stored: Stored): Page {
 
   // ── the full statements: each line as last reported
   const byLine = group(stored.figures.filter((f) => f.segment === null), (f) => `${f.line_id}|${f.period_start}|${f.period_end}`).map((same) => {
-    const own = same.filter((f) => !isStandIn(f));
-    return (own.length ? own : same).sort(byAge);
+    const nearest = Math.min(...same.map(standIn));
+    return same.filter((f) => standIn(f) === nearest).sort(byAge);
   });
   const reported = new Map(byLine.map((same) => [`${same[0].line_id}|${same[0].period_start}|${same[0].period_end}`, same]));
   const known = new Set(stored.figures.flatMap((f) => [`${f.period_start}|${f.period_end}`]));

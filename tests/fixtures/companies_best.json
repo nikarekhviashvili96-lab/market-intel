@@ -1,0 +1,17 @@
+[
+  {"about": "a margin: the highest", "measure": "operating_margin", "row": [{"value": "0.12"}, {"value": "0.31"}, {"value": "-0.04"}], "best": [1]},
+  {"about": "a loss against a larger loss: no multiple, so the smaller one", "measure": "operating_margin", "row": [{"value": "-0.2"}, {"value": "-0.1"}], "best": [1]},
+  {"about": "two equal values: both", "measure": "free_cash_flow_margin", "row": [{"value": "0.121"}, {"value": "0.05"}, {"value": "0.121"}], "best": [0, 2]},
+  {"about": "an amount has no better direction", "measure": "revenue_shown", "row": [{"value": "1000"}, {"value": "3000"}], "best": []},
+  {"about": "one value alone is not the best of anything", "measure": "revenue_growth", "row": [{"value": "0.1"}, {"value": null}], "best": []},
+  {"about": "an empty cell is passed over", "measure": "return_on_operating_assets", "row": [{"value": null}, {"value": "0.2"}, {"value": "0.3"}], "best": [2]},
+  {"about": "the highest rests on a failed check: it is left out", "measure": "operating_margin", "row": [{"value": "0.5", "failed": true}, {"value": "0.2"}, {"value": "0.1"}], "best": [1]},
+  {"about": "a failed check leaves one value: none", "measure": "operating_margin", "row": [{"value": "0.5", "failed": true}, {"value": "0.2"}], "best": []},
+  {"about": "a multiple: the lowest, zero too", "measure": "net_debt_to_ebitda", "row": [{"value": "0.37"}, {"value": "0"}, {"value": "2.7"}], "best": [1]},
+  {"about": "another multiple below zero is never the best", "measure": "price_to_earnings", "row": [{"value": "-4"}, {"value": "20"}, {"value": "15"}], "best": [2]},
+  {"about": "more cash than debt may be the best", "measure": "net_debt_to_ebitda", "net_cash": true, "row": [{"value": "0.8"}, {"value": "-1.2"}, {"value": "2"}], "best": [1]},
+  {"about": "more cash than debt, adjusted for leases, too", "measure": "net_debt_to_ebitda_leases", "net_cash": true, "row": [{"value": "-0.3"}, {"value": "0.5"}], "best": [0]},
+  {"about": "two with more cash than debt: equal, both the best", "measure": "net_debt_to_ebitda", "net_cash": true, "row": [{"value": "-0.1"}, {"value": "-10"}, {"value": "2"}], "best": [0, 1]},
+  {"about": "two with more cash than debt, adjusted for leases: both", "measure": "net_debt_to_ebitda_leases", "net_cash": true, "row": [{"value": "-0.1"}, {"value": "-10"}, {"value": "2"}], "best": [0, 1]},
+  {"about": "more cash than debt behind a failed check is not", "measure": "net_debt_to_ebitda", "net_cash": true, "row": [{"value": "-1.2", "failed": true}, {"value": "0.8"}, {"value": "2"}], "best": [1]}
+]

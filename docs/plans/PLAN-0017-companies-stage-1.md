@@ -657,3 +657,52 @@ Figures by segment from a report's own data file (the owner's order of 2026-12-2
   rule is to be corrected when it is built. The proof and the proposal: [[companies-first-comparison]], "Segments".
 - 2026-12-30 — **proposed, not decided:** build it in stage 1 for revenue and operating income; three requests a company at first, no migration; first one more
   proof over the ten companies with an older annual and a quarterly report. Nothing is built before the yes.
+
+T9, "Add a company" on the list page (`web/app/api/companies/add/`, `web/app/companies/AddCompany.tsx`, `web/lib/companies/add.ts` and
+`ask.ts`), choices of the builder of 2026-12-29. Tested with a stand-in for the database and for GitHub; no run was started from the site
+and no real company has been added:
+
+- 2026-12-29 — T9: **a wish can never be deleted** (the table only adds), so everything that can refuse a press is asked before the wish is
+  stored: the company already there, the day's limit, the last two minutes, the site's start token, and GitHub's list of runs.
+- 2026-12-29 — T9: **one press in two minutes, for any ticker, and none while a run is going**: the second one is refused with a sentence and stores
+  nothing, as at Research. A run reads its wishes once at its start, so a wish stored during it could be missed. Two presses in the
+  same second store both wishes and start one run, which reads both.
+- 2026-12-29 — T9: **the ticker is never sent to GitHub**: the site sends the mode "read" alone, and the job finds the wish in the table.
+- 2026-12-29 — T9: **whether the SEC knows a ticker is told by the job**, not by the site, which asks the SEC nothing. So an unknown ticker does leave a wish
+  in `additions`, and a line in the list, but no company; a company already on the site leaves no row at all.
+- 2026-12-29 — T9: **ten a day** is counted as the job counts it (companies stored since midnight in Tbilisi). The job decides again.
+- 2026-12-29 — T9: **a company asked for a second time is a new wish**, when the first one has no company yet. The job may then meet two wishes for one
+  company; the second is answered "already on the site".
+- 2026-12-29 — T9: **the list looks again by itself every 15 seconds, for 15 minutes after the press**, only while it is in view, and reads the
+  database alone. After that it says "No answer came". The site does not ask GitHub how a run ended, so it says that the reading did not
+  start or failed, and not which. The line under the box speaks of the company asked for last for one hour.
+- 2026-12-29 — T9: **when GitHub refuses the start** the wish stays; the sentence says so, and that Add can be pressed again in two minutes.
+- 2026-12-29 — T9: **no "Refresh" button** for a stored company: the specification asks for none. The workflow's own tick "refresh", by hand in
+  GitHub, stays the way to read stored companies again.
+- 2026-12-29 — T9: the browser check of the list now expects "No answer came" for the sample's old wish; a company's own page keeps "Waiting to be read".
+- 2026-12-30 — T9 stands on the new company page (branch `companies-add-company-2`), the work of 2026-12-29 whole. New since then, each with its test:
+  - **the industry in the list** reads as at the head of the company's page: the playbook's title, "No playbook fits" when `none` is stored or
+    chosen, "No industry yet" when nothing is. This ends the T6 line that the list writes the word "none". "Draft" is not repeated in the list.
+  - **ten a day, both ways together**: the site counts the companies whose first stored reading ended since midnight in Tbilisi, those asked for on
+    the site and those given by hand, as the job does from #356 on (replaces the line "ten a day" above). The two sentences say so.
+  - after a look at the pictures as a reader: **the sentences are shorter**; a wish on its way reads "Waiting to be read" under "Asked for on …"
+    (before, "asked for" stood there twice); in each row what is the matter stands before the reason, on a phone too.
+  - **the input `tickers` of #356 is never sent by the site**: a press sends the mode "read" alone, and a press that names `tickers` is refused.
+    `tests/test_companies_workflow.py` holds that every input the site leaves out has a value that means "nothing" (no ticker, no reading again).
+T7, Peers, choices of the builder:
+
+- 2026-12-30 — T7: **the proposal is worked out when the page opens and is stored nowhere**, so it follows a company that is added; only the
+  owner's choice is a row. "Nearest in revenue" is the plain difference between the revenues of each one's latest fiscal year; a company
+  without a stored revenue stands last, one that was not read yet is not proposed. A second playbook counts as shared, on both sides.
+- 2026-12-30 — T7: **confirming is opening the window and pressing "Save"**: it opens with the proposal in its places. He may choose any
+  ordinary US company of the site, of another industry too, and fewer than four; the page then says how many are missing. A bank, the company
+  itself, one company twice, a seventh and an unknown one are refused on the server.
+- 2026-12-30 — T7: **"best" is worked out for the page and read from the registry's stored `better`**, by the rule of `compare` and `best` in
+  `measures.py`; `tests/fixtures/companies_best.json` is asked of both. A figure that rests on a failed audit check is shown, is never the best, and is
+  named in one line under the table (in Compare it is an empty cell, REQ-2615). The owner's exception for net cash holds on the site now; in Python
+  its cases are skipped until the branch `companies-debt-rules` is merged, and then run by themselves. Several companies with more cash than debt
+  count as equal and are all marked best: how far below zero the ratio lies says as much of small earnings as of much cash.
+- 2026-12-30 — T7: **on a phone** the table has three columns: the measure, this company and one peer, with a button for each peer; "best" is
+  always the best of the whole set. An empty cell can be tapped too and gives its reason.
+- 2026-12-30 — T7: the link "Compare with peers" waits behind one constant, `COMPARE_PAGE` in `web/lib/companies/peers.ts`; T8 turns it on and
+  settles the form of the address. A bank has no Peers block: its page says already that the measures do not fit it.

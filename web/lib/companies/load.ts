@@ -5,6 +5,7 @@
 // the owner alone opens these pages. Every open reads the newest rows. A read that fails never shows an error's text.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunked, readAllRows } from "@/lib/paged";
+import { PEER_MEASURES, proposePeers } from "./peer-rules";
 import type { Unit } from "./words";
 
 export type CompanyRow = {
@@ -48,7 +49,7 @@ export type MeasureRow = {
   close_day: string | null;
   close_price: number | null;
 };
-export type Definition = { id: string; version: number; label: string; words: string; unit: Unit; places: string[] };
+export type Definition = { id: string; version: number; label: string; words: string; unit: Unit; places: string[]; /** Which direction is the better one: the rule of "best" (./peer-rules) reads it. */ better: "high" | "low" | "none" };
 export type LineRow = { id: string; version: number; name: string; meaning: string; unit: Unit; statement: string; period: "flow" | "date" };
 
 export type Stored = {
@@ -64,8 +65,19 @@ export type Stored = {
   definitions: Definition[];
   lines: LineRow[];
 };
+/** What the block Peers rests on (REQ-2613): which companies stand there and why, all he may choose from, and the stored rows of the
+ *  latest fiscal year of each one shown. */
+export type PeerRows = {
+  peers: string[];
+  /** The owner's own choice; else the proposal made by code. */
+  chosen: boolean;
+  /** Why none is proposed. */
+  none: string | null;
+  others: { company: CompanyRow; /** It shares a playbook with this company. */ same: boolean }[];
+  stored: Pick<Stored, "company" | "documents" | "figures" | "measures" | "rests">[];
+};
 /** What an address leads to: a company, one that waits for its reading, nothing — or "unread", when the database did not answer. */
-export type Found = { is: "company"; stored: Stored } | { is: "waiting"; ticker: string; asked: string; reading: Reading | null } | { is: "nothing" } | { is: "unread" };
+export type Found = { is: "company"; stored: Stored; /** null: they could not be read, or the company has no such block. */ peers: PeerRows | null } | { is: "waiting"; ticker: string; asked: string; reading: Reading | null } | { is: "nothing" } | { is: "unread" };
 
 const COMPANY = "id, name, ticker, year_end_month, kind, financial_kind, accounting_rules, industry_code, latest_filed";
 const READING = "addition_id, company_id, ended_at, outcome, detail";
@@ -88,7 +100,7 @@ export function parseCompany(raw: string): { id: string } | { ticker: string } |
   return TICKER.test(text.toUpperCase()) ? { ticker: sameTicker(text) } : null;
 }
 
-const schema = (supabase: SupabaseClient) => supabase.schema("companies");
+export const schema = (supabase: SupabaseClient) => supabase.schema("companies");
 type Db = ReturnType<typeof schema>;
 
 async function rows<T>(ask: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
@@ -97,7 +109,7 @@ async function rows<T>(ask: PromiseLike<{ data: unknown; error: unknown }>): Pro
   return data as T[];
 }
 /** Every row of a read, however many: one answer holds at most 1,000. `order` ends with what tells two rows apart; "-" is newest first. */
-const every = <T,>(db: Db, table: string, columns: string, order: string[], narrow: (query: ReturnType<ReturnType<Db["from"]>["select"]>) => ReturnType<ReturnType<Db["from"]>["select"]>): Promise<T[]> =>
+export const every = <T,>(db: Db, table: string, columns: string, order: string[], narrow: (query: ReturnType<ReturnType<Db["from"]>["select"]>) => ReturnType<ReturnType<Db["from"]>["select"]>): Promise<T[]> =>
   readAllRows<T>((from, to, counted) => {
     let query = narrow(db.from(table).select(columns, counted ? { count: "exact" } : undefined));
     for (const column of order) query = (column.startsWith("-") ? query.order(column.slice(1), { ascending: false }) : query.order(column)) as typeof query;
@@ -129,7 +141,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
     // two companies can carry one ticker after a renaming: the one with the newer report is meant
     const found = await rows<CompanyRow>("id" in wanted ? listed.eq("id", wanted.id) : listed.eq("ticker", wanted.ticker));
     const company = found.sort((a, b) => (b.latest_filed ?? "").localeCompare(a.latest_filed ?? ""))[0];
-    if (company) return { is: "company", stored: await loadStored(db, company) };
+    if (company) return await loadFound(db, company);
     if ("id" in wanted) return { is: "nothing" };
     const wishes = await every<Wish>(db, "additions", WISH, ["-created_at", "id"], (query) => query.in("ticker", [...new Set([wanted.ticker, wanted.ticker.replaceAll("-", ".")])]));
     if (!wishes[0]) return { is: "nothing" };
@@ -137,7 +149,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
     // a company renamed since, or asked for by the ticker of another share class: the answer to the wish names it
     const named = answers.find((r) => r.company_id !== null && (r.outcome === "stored" || r.outcome === ALREADY))?.company_id;
     const [renamed] = named ? await rows<CompanyRow>(db.from("company_list").select(COMPANY).eq("id", named)) : [];
-    if (renamed) return { is: "company", stored: await loadStored(db, renamed) };
+    if (renamed) return await loadFound(db, renamed);
     const reading = answers.find((r) => r.addition_id === wishes[0].id) ?? null;
     return { is: "waiting", ticker: wishes[0].ticker, asked: wishes[0].created_at, reading };
   } catch {
@@ -145,23 +157,81 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
   }
 }
 
-async function loadStored(db: Db, company: CompanyRow): Promise<Stored> {
-  const [reading = null] = await rows<Reading>(db.from("readings").select(READING).eq("company_id", company.id).neq("outcome", ALREADY).order("ended_at", { ascending: false }).order("id", { ascending: false }).limit(1));
-  const empty = { company, reading, industry: null, documents: [], figures: [], checks: [], measures: [], rests: new Map(), definitions: [], lines: [] };
-  if (company.kind !== "ordinary" || company.accounting_rules !== "us_gaap") return empty; // nothing is stored for it, and nothing would fit
-  const of = <T,>(table: string, columns: string, order: string[]) => every<T>(db, table, columns, order, (query) => query.eq("company_id", company.id));
-  const [documents, figures, checks, measures, definitions, lines, [industry = null]] = await Promise.all([
-    of<DocumentRow>("documents", "id, link, form, kind, is_amendment, period_start, period_end, filed", ["filed", "id"]),
-    of<FigureRow>("figures_current", "id, document_id, line_id, segment, period_start, period_end, value, unit, currency, note", ["id"]),
-    of<CheckRow>("checks_current", "document_id, name, period_start, period_end, status, difference, because", ["id"]),
-    of<MeasureRow>("measures_current", "id, measure_id, measure_version, unit, segment, basis, fiscal_year, period_start, period_end, value, currency, reason, detail, notes, restated, failed_checks, close_day, close_price", ["id"]),
-    every<Definition>(db, "measure_definitions", "id, version, label, words, unit, places", ["id", "version"], (query) => query),
-    every<LineRow>(db, "lines", "id, version, name, meaning, unit, statement, period", ["version", "id"], (query) => query),
-    of<IndustryRow>("industries_current", "company_id, playbook, second_playbook, reason, created_by", ["company_id"]),
-  ]);
+const fits = (company: CompanyRow): boolean => company.kind === "ordinary" && company.accounting_rules === "us_gaap";
+
+async function loadFound(db: Db, company: CompanyRow): Promise<Found> {
+  // peers that cannot be read take nothing from the company's own page
+  const [stored, peers] = await Promise.all([loadStored(db, company), fits(company) ? loadPeers(db, company).catch(() => null) : null]);
+  return { is: "company", stored, peers };
+}
+
+const DOCUMENT = "id, link, form, kind, is_amendment, period_start, period_end, filed";
+const FIGURE = "id, document_id, line_id, segment, period_start, period_end, value, unit, currency, note";
+const MEASURE = "id, measure_id, measure_version, unit, segment, basis, fiscal_year, period_start, period_end, value, currency, reason, detail, notes, restated, failed_checks, close_day, close_price";
+
+async function loadLinks(db: Db, measures: { id: number }[]): Promise<Map<number, number[]>> {
   const rests = new Map<number, number[]>();
   const links = await Promise.all(chunked(measures.map((m) => m.id), 150).map((ids) =>
     every<{ measure_id: number; figure_id: number }>(db, "measure_figures", "measure_id, figure_id", ["measure_id", "figure_id"], (query) => query.in("measure_id", ids))));
   for (const { measure_id, figure_id } of links.flat()) rests.set(measure_id, [...(rests.get(measure_id) ?? []), figure_id]);
-  return { ...empty, industry, documents, figures, checks, measures, rests, definitions, lines };
+  return rests;
+}
+
+async function loadPeers(db: Db, own: CompanyRow): Promise<PeerRows> {
+  const [companies, industries, his] = await Promise.all([
+    every<CompanyRow>(db, "company_list", COMPANY, ["name", "id"], (query) => query),
+    every<Omit<IndustryRow, "reason" | "created_by">>(db, "industries_current", "company_id, playbook, second_playbook", ["company_id"], (query) => query),
+    // his own set only: nothing writes a stored proposal yet
+    rows<{ place: number; peer_id: string; created_by: string | null }>(db.from("peers_current").select("place, peer_id, created_by").eq("company_id", own.id)),
+  ]);
+  const known = new Map(companies.map((company) => [company.id, company]));
+  // one that has since become a bank, or files under other rules, leaves the set: its old figures would stand beside measures that do not fit it
+  const still = (id: string): boolean => known.has(id) && fits(known.get(id)!);
+  const choice = his.filter((row) => row.created_by !== null && still(row.peer_id)).sort((a, b) => a.place - b.place).map((row) => row.peer_id);
+  const books = new Map(industries.map((row) => [row.company_id, [row.playbook, row.second_playbook]]));
+  const others = companies.filter((company) => company.id !== own.id && fits(company));
+  const revenue = choice.length ? [] : await yearly(db, [own.id, ...others.map((company) => company.id)], ["revenue_shown"]);
+  const proposal = proposePeers(own.id, others, books, new Map(revenue.map((m) => [m.company_id, m.value])));
+  const peers = choice.length ? choice : proposal.peers;
+  const measures = await yearly(db, peers, PEER_MEASURES);
+  const rests = await loadLinks(db, measures);
+  const figures = (await Promise.all(chunked([...new Set([...rests.values()].flat())], 150).map((ids) => every<FigureRow>(db, "figures_current", FIGURE, ["id"], (query) => query.in("id", ids))))).flat();
+  const documents = (await Promise.all(chunked([...new Set(figures.map((f) => f.document_id))], 150).map((ids) => every<DocumentRow>(db, "documents", DOCUMENT, ["filed", "id"], (query) => query.in("id", ids))))).flat();
+  return {
+    peers, chosen: choice.length > 0, none: proposal.none,
+    others: others.map((company) => ({ company, same: proposal.same.includes(company.id) })),
+    stored: peers.map((id) => {
+      const mine = measures.filter((m) => m.company_id === id);
+      const used = new Set(mine.flatMap((m) => rests.get(m.id) ?? []));
+      const its = figures.filter((f) => used.has(f.id));
+      return { company: known.get(id)!, measures: mine, rests, figures: its, documents: documents.filter((d) => its.some((f) => f.document_id === d.id)) };
+    }),
+  };
+}
+
+/** These measures of these companies, each company for its own latest fiscal year. */
+async function yearly(db: Db, companies: string[], measures: string[]): Promise<(MeasureRow & { company_id: string })[]> {
+  const found = (await Promise.all(chunked(companies, 100).map((ids) =>
+    every<MeasureRow & { company_id: string }>(db, "measures_current", `company_id, ${MEASURE}`, ["id"], (query) => query.in("company_id", ids).in("measure_id", measures).eq("basis", "fiscal year"))))).flat()
+    .filter((m) => m.segment === null && m.fiscal_year !== null && m.period_end !== null);
+  const latest = new Map<string, number>();
+  for (const m of found) latest.set(m.company_id, Math.max(m.fiscal_year!, latest.get(m.company_id) ?? 0));
+  return found.filter((m) => m.fiscal_year === latest.get(m.company_id));
+}
+
+async function loadStored(db: Db, company: CompanyRow): Promise<Stored> {
+  const [reading = null] = await rows<Reading>(db.from("readings").select(READING).eq("company_id", company.id).neq("outcome", ALREADY).order("ended_at", { ascending: false }).order("id", { ascending: false }).limit(1));
+  const empty = { company, reading, industry: null, documents: [], figures: [], checks: [], measures: [], rests: new Map(), definitions: [], lines: [] };
+  if (!fits(company)) return empty; // nothing is stored for it, and nothing would fit
+  const of = <T,>(table: string, columns: string, order: string[]) => every<T>(db, table, columns, order, (query) => query.eq("company_id", company.id));
+  const [documents, figures, checks, measures, definitions, lines, [industry = null]] = await Promise.all([
+    of<DocumentRow>("documents", DOCUMENT, ["filed", "id"]),
+    of<FigureRow>("figures_current", FIGURE, ["id"]),
+    of<CheckRow>("checks_current", "document_id, name, period_start, period_end, status, difference, because", ["id"]),
+    of<MeasureRow>("measures_current", MEASURE, ["id"]),
+    every<Definition>(db, "measure_definitions", "id, version, label, words, unit, places, better", ["id", "version"], (query) => query),
+    every<LineRow>(db, "lines", "id, version, name, meaning, unit, statement, period", ["version", "id"], (query) => query),
+    of<IndustryRow>("industries_current", "company_id, playbook, second_playbook, reason, created_by", ["company_id"]),
+  ]);
+  return { ...empty, industry, documents, figures, checks, measures, rests: await loadLinks(db, measures), definitions, lines };
 }

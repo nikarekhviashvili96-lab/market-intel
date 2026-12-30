@@ -1,6 +1,6 @@
 // PLAN-0017 T5 — Companies in the browser (SPEC-0026 REQ-2601, REQ-2603 to REQ-2608, REQ-2615, REQ-2617, REQ-2621, REQ-2622, REQ-2625;
 // AC-2601, AC-2604 to AC-2606, AC-2616, AC-2617, AC-2624, AC-2625): the list and a company's page on three INVENTED companies
-// (e2e/companies-sample.ts). No real database, no outside address. What needs no browser is in tests/companies.test.tsx; few
+// (e2e/companies-sample.ts), and T9's "Add" (REQ-2602; AC-2602). No real database, no outside address, no run. What needs no browser is in tests/companies.test.tsx; few
 // tests with much in each, because all browser checks share one time limit. "No outside call" is in e2e/outside-calls.spec.ts.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -79,6 +79,7 @@ const tablesShown = (page: Page) => page.evaluate(() => [...document.querySelect
 const PHONE_BEFORE = 5273;
 
 test.afterEach(() => be("owner"));
+const put = (body: object) => fetch(`${FAKE_URL}/__fake/companies`, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json() as Promise<{ additions: string[] }>);
 // The logo of a company comes through the site's own image route, which asks an outside service for it: an invented ticker has
 // none, and no test may wait for an outside answer. The letter tile stays, as it does for every company without a logo.
 test.beforeEach(({ page }) => page.route("**/_next/image?*", (route) => route.abort()));
@@ -96,7 +97,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(rows.nth(0)).toContainText("Invented Tools Company");
       await expect(rows.nth(0)).toContainText("Latest report filed Nov 5, 2026");
       await expect(rows.nth(2)).toContainText("The SEC's list has no company with this ticker.");
-      await expect(rows.nth(3)).toContainText("Waiting to be read");
+      await expect(rows.nth(3), "asked for longer ago than 15 minutes").toContainText("No answer came");
       await expect(page.locator('nav a[href^="/companies"]'), "nothing of Companies is in the menu").toHaveCount(0);
       expect(await faults(page, phone)).toBe("");
       await look(page, "list", width, { scan: phone ? BOTH : [] });
@@ -305,6 +306,89 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
   });
 }
 
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`peers, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.beforeEach(() => test.setTimeout(90_000));
+    test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
+    const put = (n: number) => fetch(`${FAKE_URL}/__fake/peers?n=${n}`, { method: "POST" });
+
+    test(`peers at ${width} px: the proposal, a figure's source, his choice after a reload, and a viewer's press writes nothing`, async ({ page }) => {
+      await put(6);
+      await logIn(page);
+      await page.goto(PAGE);
+      const block = page.getByTestId("peers");
+      const table = page.getByRole("table", { name: "Peers" });
+      const heads = table.locator("thead th:visible");
+      await expect(page.getByTestId("peers-which")).toHaveText("Proposed: the same industry, nearest in revenue.");
+      await expect(table.locator("tbody tr")).toHaveCount(6);
+      // on a phone the company beside one peer, and a button for each of the others; on a wide screen all seven
+      await expect(heads).toHaveCount(phone ? 3 : 8);
+      await expect(heads.nth(2)).toHaveText("ZZGEARJun 2026");
+      expect(await faults(page, phone)).toBe("");
+      expect(await shownWords(page)).not.toMatch(/restated|not reported|†|Sources?:|could not run|passed|not checked/i);
+      await part(page, "peers", "peers", width);
+      if (phone) for (const theme of BOTH) {
+        await dress(page, theme);
+        const axe = await new AxeBuilder({ page }).include('[data-testid="peers"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+        expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), theme).toEqual([]);
+      }
+      await dress(page, "light");
+      if (phone) await page.getByTestId("peers-beside").getByRole("button", { name: "ZZCAST" }).tap();
+      const open = page.getByTestId("explain");
+      const cast = (row: string) => table.locator(`[data-row="${row}"] td:nth-child(5) [data-figure]`);
+      await expect(cast("net_debt_to_ebitda")).toHaveText("not meaningful");
+      await cast("return_on_operating_assets").click();
+      await expect(open).toContainText("Not reported by the company");
+      await page.keyboard.press("Escape");
+      await cast("revenue_shown").click();
+      await expect(open.getByRole("heading")).toHaveText("Revenue, ZZCAST");
+      await expect(open.getByRole("link")).toHaveAttribute("href", "https://www.sec.gov/invented/ZZCAST");
+      await page.keyboard.press("Escape");
+      expect(await faults(page, phone), "with another peer beside it").toBe("");
+
+      const box = page.getByTestId("peers-choice");
+      await block.getByRole("button", { name: "Confirm or change the peers" }).click();
+      await expect(box.getByRole("combobox")).toHaveCount(6);
+      await box.getByLabel("Peer 1").selectOption({ label: "ZZSHOP, Invented Stores" });
+      await box.getByLabel("Peer 6").selectOption("");
+      const small = await box.evaluate((el) => [...el.querySelectorAll("select, button")].filter((one) => one.getBoundingClientRect().height < 43.5).map((one) => one.textContent));
+      if (phone) expect(small, "44 px to the finger").toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('[data-testid="peers-choice"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(axe.violations.map((v) => v.id)).toEqual([]);
+      await part(page, "peers-choice", "peers-choice", width);
+      await box.getByRole("button", { name: "Save" }).click();
+      await expect(box).toBeHidden();
+      await page.reload();
+      await expect(page.getByTestId("peers-which")).toHaveText("Your choice.");
+      await expect(heads.nth(2)).toHaveText("ZZSHOPJan 2026");
+      await expect(table.locator("thead th")).toHaveCount(7);
+
+      await block.getByRole("button", { name: "Change the peers" }).click();
+      await box.getByLabel("Peer 1").selectOption("");
+      await be("viewer");
+      await box.getByRole("button", { name: "Save" }).click();
+      await expect(box.getByRole("alert")).toHaveText("Not saved: only the site's owner can do this.");
+      await be("owner");
+      await page.reload();
+      await expect(heads.nth(2)).toHaveText("ZZSHOPJan 2026");
+    });
+
+    test(`peers at ${width} px: three on the site and one more needed; none, and the sentence`, async ({ page }) => {
+      await put(3);
+      await logIn(page);
+      await page.goto(PAGE);
+      await expect(page.getByTestId("peers-which")).toHaveText("Proposed: the same industry, nearest in revenue. 1 more needed for a set of four.");
+      expect(await faults(page, phone)).toBe("");
+      await part(page, "peers", "peers-three", width);
+      await put(0);
+      await page.reload();
+      await expect(page.getByTestId("peers-which")).toHaveText("No peers are on the site yet: no other company here has the playbook “Industrials and aerospace”.");
+      await expect(page.getByRole("table", { name: "Peers" })).toHaveCount(0);
+    });
+  });
+}
+
 test("a viewer, an account without a role and nobody: not found or the login, and no word of a company in the answer; an unknown address; one that waits", async ({ page, playwright, baseURL }) => {
   await logIn(page);
   await page.goto("/companies/ZZWAIT");
@@ -327,4 +411,104 @@ test("a viewer, an account without a role and nobody: not found or the login, an
     expect([answer.status(), new URL(answer.headers().location, baseURL).pathname], address).toEqual([307, "/login"]);
   }
   await signedOut.dispose();
+});
+
+// PLAN-0017 T9. GitHub is never asked: the site of these checks has no start token, so a press that passes every check ends at "not set
+// up"; the one accepted press is answered here and its wish put into the fake, as the route does (tests/companies-add.test.ts).
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`add, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
+
+    test(`add a company at ${width} px: the box, each sentence, and the list that looks again by itself`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await logIn(page);
+      await page.goto("/companies");
+      const box = page.getByRole("textbox", { name: "Ticker" });
+      const button = page.getByRole("button", { name: "Add", exact: true });
+      const said = page.getByTestId("add-said");
+      const rows = page.getByTestId("company-row");
+      const press = async (ticker: string) => {
+        await box.fill(ticker);
+        await (phone ? button.tap() : button.click());
+      };
+
+      // one line, tall enough for a finger, and letters a phone does not zoom into
+      await expect(said).toContainText("A US company by its ticker");
+      const [its, beside] = [(await box.boundingBox())!, (await button.boundingBox())!];
+      expect(Math.abs(its.y + its.height / 2 - beside.y - beside.height / 2)).toBeLessThan(2);
+      expect(beside.x).toBeGreaterThan(its.x + its.width);
+      expect(await box.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+      if (phone) expect([its.height, beside.height, beside.width].every((side) => side >= 44), "44 px").toBe(true);
+
+      // refused by the site's own server, with nothing stored
+      await press("no ticker");
+      await expect(said).toContainText("Type a ticker of at most 15");
+      await look(page, "add-bad", width);
+      await press("zztool");
+      await expect(said).toHaveText("ZZTOOL is already on the site. Open Invented Tools Company");
+      await expect(said.getByRole("link")).toHaveAttribute("href", "/companies/ZZTOOL");
+      expect(await faults(page, phone)).toBe("");
+      await look(page, "add-there", width, { scan: phone ? BOTH : [] });
+      await press("ZZNEW");
+      await expect(said).toHaveText("Adding a company is not set up on this site.");
+      expect((await put({})).additions, "nothing was stored").not.toContain("ZZNEW");
+
+      // accepted: the wish stands in the list at once, and the answer comes without a touch
+      let sent: unknown;
+      await page.route("**/api/companies/add", async (route) => {
+        sent = route.request().postDataJSON();
+        await put({ wish: "ZZNEW" });
+        await route.fulfill({ status: 202, json: { started: true } });
+      });
+      await press("zznew");
+      const wish = rows.filter({ hasText: "ZZNEW" });
+      await expect(wish).toContainText("Waiting to be read");
+      await expect(said).toContainText("ZZNEW waits to be read.");
+      await expect(box).toHaveValue("");
+      expect(sent).toEqual({ ticker: "ZZNEW" });
+      expect(await faults(page, phone)).toBe("");
+      await look(page, "add-waits", width, { scan: phone ? BOTH : [] });
+      await put({ reading: { outcome: "unknown ticker", detail: "The SEC's list has no company with this ticker." } });
+      await expect(said).toHaveText("The SEC’s list has no company with the ticker ZZNEW. Nothing was added.", { timeout: 20_000 });
+      await expect(wish).toContainText("Unknown ticker");
+      await look(page, "add-unknown", width, { scan: phone ? BOTH : [] });
+      await page.unroute("**/api/companies/add");
+
+      // the other answers of the job, each on a page opened again
+      const bank = { id: "00000000-0000-4000-8000-0000000009a1", cik: "990009", name: "Invented Lending Company", ticker: "ZZLEND", year_end_month: 12, kind: "financial", financial_kind: "other", accounting_rules: "us_gaap", industry_code: "6141", latest_filed: null };
+      const answers: [string, object, string][] = [
+        ["late", { wish: "ZZLATE", minutes: 16 }, "No answer about ZZLATE came within 15 minutes"],
+        ["failed", { wish: "ZZFAIL", reading: { outcome: "failed", detail: "The SEC has no figures in structured form for this company." } }, "ZZFAIL could not be read. The list says why"],
+        ["bank", { wish: "ZZLEND", company: bank, reading: { outcome: "stored", company_id: bank.id } }, "ZZLEND is on the list with its name only. Banks and other financial companies come later"],
+      ];
+      for (const [name, rowsPut, text] of answers) {
+        await fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" });
+        await put(rowsPut);
+        await page.reload();
+        await expect(said).toContainText(text);
+        await look(page, `add-${name}`, width);
+      }
+
+      // the server's two limits, through the real route
+      await press("ZZTWO");
+      await expect(said).toHaveText("A company was asked for less than two minutes ago. Add the next one in a moment.");
+      await look(page, "add-twice", width);
+      for (let i = 0; i < 10; i++) await put({ reading: { addition_id: null, outcome: "stored", company_id: `00000000-0000-4000-8000-0000000008${10 + i}` } }); // as if added by hand
+      await press("ZZELEVEN");
+      await expect(said).toHaveText("Ten new companies a day is the limit, those added by hand included. Add the next one after midnight in Tbilisi.");
+      await look(page, "add-limit", width);
+    });
+  });
+}
+
+test("a viewer sees no box, and the route that adds is not there for him", async ({ page }) => {
+  await logIn(page);
+  await be("viewer");
+  for (const method of ["POST", "GET", "DELETE"]) {
+    const answer = await page.context().request.fetch("/api/companies/add", { method, data: method === "POST" ? { ticker: "ZZNEW" } : undefined });
+    expect([answer.status(), await answer.json()], method).toEqual([404, { error: "Not found." }]);
+  }
+  expect((await put({})).additions).not.toContain("ZZNEW");
+  expect(await (await page.context().request.get("/companies")).text()).not.toContain("add-company");
 });
