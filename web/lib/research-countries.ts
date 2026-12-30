@@ -57,21 +57,22 @@ function mistakes(typed: string, name: string): { whole: number; start: number }
 /** One mistake is forgiven, two in eight letters or more; in fewer than four letters none, for there every name is near. */
 const forgiven = (letters: number) => (letters < 4 ? 0 : letters < 8 ? 1 : 2);
 
-/** The countries whose whole name was typed with a small mistake, the nearest first; `started`: a name only begun too. */
-function near(typed: string, started: boolean): Known[] {
-  const found = COUNTRIES.flatMap((country) => {
-    const far = Math.min(...country.names.map((name) => {
-      const most = forgiven(name.length);
-      const isWhole = most > 0 && Math.abs(name.length - typed.length) <= most;
-      if (!isWhole && !started) return Infinity;
-      const { whole, start } = mistakes(typed, isWhole ? name : name.slice(0, typed.length + 2));
-      if (isWhole && whole <= most) return whole;
-      return started && start <= forgiven(typed.length) ? 10 + start : Infinity; // after every whole name
-    }));
-    return far < Infinity ? [{ country, place: far }] : [];
-  });
-  return inOrder(found);
-}
+/** The mistakes that make `typed` the whole of one of the country's names, where they are forgiven. */
+const wholeMistakes = ({ names }: Known, typed: string): number =>
+  Math.min(...names.map((name) => {
+    const most = forgiven(name.length);
+    if (!most || Math.abs(name.length - typed.length) > most) return Infinity;
+    const { whole } = mistakes(typed, name);
+    return whole <= most ? whole : Infinity;
+  }));
+
+/** The countries whose whole name was typed with a small mistake, the nearest first. */
+const nearlyWhole = (typed: string): Placed[] =>
+  COUNTRIES.map((country) => ({ country, place: wholeMistakes(country, typed) })).filter(({ place }) => place < Infinity);
+
+/** The countries of which a name was begun with a small mistake. */
+const nearlyBegun = (typed: string): Placed[] =>
+  COUNTRIES.map((country) => ({ country, place: Math.min(...country.names.map((name) => mistakes(typed, name.slice(0, typed.length + 2)).start)) })).filter(({ place }) => place <= forgiven(typed.length));
 
 type Placed = { country: Known; place: number };
 const inOrder = (found: Placed[]) => found.sort((a, b) => a.place - b.place).map(({ country }) => country);
@@ -82,29 +83,46 @@ const matches = (typed: string): Placed[] =>
     return place === null ? [] : [{ country, place }];
   });
 
+/** Without "Republic of" in front, for a name that is not in the list with it. */
+const short = (words: string) => fold(words.replace(/^republic of /, ""));
+
 /** What the field suggests, the best first. A small typing mistake is looked for only when no name begins with what was typed,
  *  nor a word of one: letters in the middle of a name are a weak sign ("Inia" stands in "Ethiopia", and India was meant). */
 export function searchCountries(typed: string): Country[] {
-  const words = fold(typed);
+  return suggested(fold(typed)).slice(0, MOST_SHOWN);
+}
+function suggested(words: string): Known[] {
   if (!words) return [];
   const found = matches(words);
-  const isWeak = found.every(({ place }) => place === INSIDE);
-  const meant = isWeak ? near(words, found.length === 0) : [];
-  return [...new Set([...meant, ...inOrder(found)])].slice(0, MOST_SHOWN);
+  if (!found.length && short(words) !== words) return suggested(short(words));
+  if (found.some(({ place }) => place < INSIDE)) return inOrder(found);
+  const begun = found.length ? [] : nearlyBegun(words);
+  return [...new Set([nearlyWhole(words), begun, found].flatMap(inOrder))];
+}
+
+/** The country Enter takes when no row is marked: the one named whole; else a single suggestion, when its English or Georgian
+ *  name begins with what was typed or a whole name nearly is it. Any other single row may be far from what was meant. */
+export function countryForEnter(typed: string): Country | null {
+  const named = countryNamed(typed);
+  const rows = suggested(fold(typed));
+  if (named || rows.length !== 1) return named;
+  const isMeant = [fold(typed), short(fold(typed))].some((words) => rows[0].names.slice(0, 2).some((name) => name.startsWith(words)) || wholeMistakes(rows[0], words) < Infinity);
+  return isMeant ? rows[0] : null;
 }
 
 /** The country whose name this is: the English, the Georgian or another one, whole. A name several share ("Korea") is none's. */
 export function countryNamed(name: string): Country | null {
   const words = fold(name);
-  return COUNTRIES.find((country) => country.names.includes(words)) ?? null;
+  const called = (whole: string) => COUNTRIES.find((country) => country.names.includes(whole));
+  return called(words) ?? called(short(words)) ?? null;
 }
 
-/** As countryNamed, and a name with a small mistake too when it can be one country only: for a report stored before the
- *  field knew the list. */
+/** As countryNamed, and a whole name with a mistake too, for a report stored before the field knew the list. Nobody confirms
+ *  this one, so it is stricter than the suggestions: one letter ("St. Martin" is two from St. Maarten), and no other country near. */
 export function countryMeant(name: string): Country | null {
   const words = fold(name);
-  const exact = countryNamed(words);
-  if (exact || !words || matches(words).length) return exact;
-  const found = near(words, false);
-  return found.length === 1 ? found[0] : null;
+  const named = countryNamed(name);
+  if (named || !words || matches(words).length) return named;
+  const found = nearlyWhole(words);
+  return found.length === 1 && found[0].place === 1 ? found[0].country : null;
 }

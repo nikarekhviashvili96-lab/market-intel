@@ -4,7 +4,7 @@
 // with the flag and the name, chosen by a click, a tap or Enter. How a name is found, and that nothing outside the list can
 // be started: lib/research-countries.ts. A name typed whole ("UK") counts as chosen; its flag in the field says so.
 import FlagMark from "@/app/components/FlagMark";
-import { countryNamed, searchCountries } from "@/lib/research-countries";
+import { countryForEnter, countryNamed, searchCountries } from "@/lib/research-countries";
 import { COUNTRY_MAX, NO_COUNTRY } from "@/lib/research-request";
 import Combobox from "./Combobox";
 
@@ -27,7 +27,7 @@ export default function CountryField(field: { value: string; onValue: (value: st
       end={chosen ? <FlagMark flag={chosen.flag} height={16} /> : null}
       none={NO_COUNTRY}
       opensOnEntry={!chosen}
-      sensible={chosen?.name ?? (found.length === 1 ? found[0].name : null)}
+      sensible={countryForEnter(field.value)?.name ?? null}
       {...field}
     />
   );

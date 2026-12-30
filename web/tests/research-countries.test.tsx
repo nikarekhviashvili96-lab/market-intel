@@ -90,6 +90,17 @@ describe("the search", () => {
     for (const none of ["Atlantis", "Zzzz", "xk", "constructor", "<script>"]) expect(names(none), none).toEqual([]);
   });
 
+  it("names people write that the list does not: turned round, shortened, with Republic of, three common misspellings", () => {
+    for (const [typed, name] of [
+      ["S Korea", "South Korea"], ["S. Korea", "South Korea"], ["N Korea", "North Korea"], ["Korea, South", "South Korea"], ["Korea North", "North Korea"],
+      ["Democratic Republic of Congo", "Congo - Kinshasa"], ["Lybia", "Libya"], ["Morroco", "Morocco"], ["Kirgistan", "Kyrgyzstan"],
+      ["Republic of Georgia", "Georgia"], ["the Republic of Kazakhstan", "Kazakhstan"], ["Republic of the Gambia", "Gambia"],
+      ["Republic of Korea", "South Korea"], ["Republic of Ireland", "Ireland"], ["Republic of the Congo", "Congo - Brazzaville"], ["Republic of China", "Taiwan"],
+    ]) expect([countryNamed(typed)?.name, names(typed)[0]], typed).toEqual([name, name]);
+    expect(names("Republic of Kaz")).toEqual(["Kazakhstan"]);
+    expect([countryNamed("Republic of"), countryNamed("Republic of Atlantis"), names("Republic of Atlantis")]).toEqual([null, null, []]);
+  });
+
   it("one letter left out of any name: its country is there; the few others began another name", () => {
     const lost: string[] = [];
     for (const [, , name, georgian] of rows) for (const whole of [name, georgian]) for (let i = 0; i < whole.length; i++) {
@@ -112,7 +123,9 @@ describe("only a country of the list is started", () => {
 describe("the name on an old report", () => {
   const request = (country: string) => parseRequest({ id: "00000000-0000-4000-8000-000000000601", created_at: "2026-12-30T10:00:00Z", country, topic: "aml", own_topic: null })!;
   it("is shown as the list writes it where one country is meant, else as it is stored", () => {
-    for (const [stored, shown] of [["Kazakhtstan", "Kazakhstan"], ["the United Kingdom", "United Kingdom"], ["Turkey", "Türkiye"], ["Korea", "Korea"], ["Meridia", "Meridia"], ["Kaz", "Kaz"]]) expect(requestTitle(request(stored)), stored).toBe(`${shown} — AML`);
+    for (const [stored, shown] of [["Kazakhtstan", "Kazakhstan"], ["the United Kingdom", "United Kingdom"], ["Turkey", "Türkiye"], ["Republic of Georgia", "Georgia"], ["Germny", "Germany"],
+      // near two countries, or two letters away from one: nobody knows which was meant
+      ["Irland", "Irland"], ["Slovania", "Slovania"], ["St. Martin", "St. Martin"], ["Moravia", "Moravia"], ["Korea", "Korea"], ["Meridia", "Meridia"], ["Kaz", "Kaz"]]) expect(requestTitle(request(stored)), stored).toBe(`${shown} — AML`);
   });
 
   const body = parseReportBody(JSON.parse(readFileSync(path.resolve(__dirname, "fixtures/research-report.json"), "utf-8")))!;
@@ -171,6 +184,22 @@ describe("the field", () => {
     fireEvent.keyDown(box(), { key: "Escape" });
     expect(options()).toEqual([]);
     expect(enter(), "closed: an ordinary field").toBe(true);
+  });
+
+  it("Enter takes a single row only for what begins its name or nearly is it; any row can still be tapped", () => {
+    render(<Field />);
+    const enter = (typed: string) => {
+      type(typed);
+      fireEvent.keyDown(box(), { key: "Enter" });
+      return box().value;
+    };
+    for (const typed of ["Wales", "Asia", "chine", "Saba"]) {
+      expect(enter(typed), typed).toBe(typed);
+      expect(options(), `${typed}: one row, to be tapped`).toHaveLength(1);
+      fireEvent.click(screen.getByRole("option"));
+      expect(box().value).toBe(names(typed)[0]);
+    }
+    for (const [typed, name] of [["Kaz", "Kazakhstan"], ["ყაზ", "Kazakhstan"], ["Kazakhtstan", "Kazakhstan"], ["Azerbajan", "Azerbaijan"], ["Republic of Kaz", "Kazakhstan"], ["Holland", "Netherlands"]]) expect(enter(typed), typed).toBe(name);
   });
 
   it("no country: said once, in a region that is read out", () => {
