@@ -2391,7 +2391,7 @@
   ["00000000-0000-4000-8000-0000c000000d","2026-12-28T08:03:00+00:00","ZZWAIT"]]},
  "industries_current": {"columns": ["company_id", "playbook", "second_playbook", "reason", "created_by"], "rows": [
   ["00000000-0000-4000-8000-0000c0000001","industrials-and-aerospace",null,"The SEC lists the company under industry code 3490 (valves and other metal products), which fits the playbook “Industrials and aerospace”.",null]]},
- "company_list": {"columns": ["id", "cik", "name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code", "latest_filed"], "rows": [
-  ["00000000-0000-4000-8000-0000c0000001","990001","Invented Tools Company","ZZTOOL",6,"ordinary",null,"us_gaap","3490","2026-11-05"],
-  ["00000000-0000-4000-8000-0000c000000b","990002","Invented Savings Bank","ZZBANK",12,"financial","bank","us_gaap","6022",null]]}
+ "company_list": {"columns": ["id", "cik", "name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code", "business_country", "registered_country", "latest_filed"], "rows": [
+  ["00000000-0000-4000-8000-0000c0000001","990001","Invented Tools Company","ZZTOOL",6,"ordinary",null,"us_gaap","3490","US","US","2026-11-05"],
+  ["00000000-0000-4000-8000-0000c000000b","990002","Invented Savings Bank","ZZBANK",12,"financial","bank","us_gaap","6022",null,null,null]]}
 }

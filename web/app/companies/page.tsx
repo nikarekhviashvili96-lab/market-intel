@@ -5,8 +5,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
+import { buildOverview } from "@/lib/companies/build-overview";
 import { saidOf } from "@/lib/companies/list";
-import { loadList } from "@/lib/companies/load";
+import { loadList, loadListFigures } from "@/lib/companies/load";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import AddCompany from "./AddCompany";
@@ -27,11 +28,12 @@ async function Companies() {
   if (role.error || role.data !== "owner") notFound();
   const listed = await loadList(supabase);
   const now = new Date();
+  const overview = listed && buildOverview(listed, await loadListFigures(supabase, listed.companies.flatMap((c) => c.ticker ?? []), now), now);
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <PageTitle title="Companies" />
       <AddCompany said={listed && saidOf(listed, now)} />
-      <CompanyList listed={listed} now={now} />
+      <CompanyList overview={overview} />
     </main>
   );
 }

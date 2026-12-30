@@ -66,7 +66,7 @@ export default function PeersTable({ columns, rows, named }: { columns: PeerColu
                       {column.short}
                     </span>
                   ) : (
-                    <Link href={column.href} aria-label={`${column.short}, ${column.name}`} className="inline-flex min-h-11 min-w-11 flex-col items-end justify-end gap-1 text-primary underline underline-offset-2 sm:min-h-6">
+                    <Link href={column.href} title={column.name} className="inline-flex min-h-11 min-w-11 flex-col items-end justify-end gap-1 text-primary underline underline-offset-2 sm:min-h-6">
                       <Tile column={column} />
                       {column.short}
                     </Link>

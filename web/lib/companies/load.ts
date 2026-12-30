@@ -5,7 +5,10 @@
 // the owner alone opens these pages. Every open reads the newest rows. A read that fails never shows an error's text.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunked, readAllRows } from "@/lib/paged";
+import { readObservations } from "@/lib/load-many";
+import type { Point } from "@/lib/observations";
 import { sameTicker } from "./ask";
+import { LIST_MEASURES } from "./overview";
 import { PEER_MEASURES, proposePeers } from "./peer-rules";
 import type { Unit } from "./words";
 
@@ -21,6 +24,9 @@ export type CompanyRow = {
   accounting_rules: "us_gaap" | "ifrs" | "other";
   industry_code: string;
   latest_filed: string | null;
+  /** Of its business address and of its registration, as the source's record has them; empty or not there: not read yet. */
+  business_country?: string | null;
+  registered_country?: string | null;
 };
 export type Reading = { addition_id: string | null; company_id: string | null; ended_at: string; outcome: string; detail: string | null };
 /** The outcome of a wish for a company that was there already: it says nothing of the company's figures. */
@@ -82,7 +88,8 @@ export type PeerRows = {
 /** What an address leads to: a company, one that waits for its reading, nothing — or "unread", when the database did not answer. */
 export type Found = { is: "company"; stored: Stored; /** null: they could not be read, or the company has no such block. */ peers: PeerRows | null } | { is: "waiting"; ticker: string; asked: string; reading: Reading | null } | { is: "nothing" } | { is: "unread" };
 
-const COMPANY = "id, name, ticker, year_end_month, kind, financial_kind, accounting_rules, industry_code, latest_filed";
+/** Every column of the view: one that a migration adds is then missing until it has run, and no page breaks. */
+const COMPANY = "*";
 const READING = "addition_id, company_id, ended_at, outcome, detail";
 const WISH = "id, ticker, created_at";
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -132,6 +139,32 @@ export async function loadList(supabase: SupabaseClient): Promise<Listed | null>
   } catch {
     return null;
   }
+}
+
+/** One year of a measure as the view companies.list_measures gives it. */
+export type Result = { id: string; year: number; end: string | null; value: number | null; reason: string | null; detail: string | null; failed: string[] };
+/** Null: it could not be read, and the cells say so. */
+export type ListFigures = { results: Map<string, Result[]> | null; definitions: Definition[]; closes: Map<string, Point[]> | null };
+/** A close older than this is no price of today: the list then says that none is stored. */
+const CLOSE_DAYS = 10;
+
+/** What the overview shows beside the list's own rows, in three reads however many companies there are (the closes: one for each hundred): the
+ *  measures, one row a company; their definitions; the closes of the last days. The list stands without what cannot be read. */
+export async function loadListFigures(supabase: SupabaseClient, tickers: string[], now: Date): Promise<ListFigures> {
+  const db = schema(supabase);
+  const since = new Date(now.getTime() - CLOSE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const measures = async () => {
+    const found = await every<{ company_id: string; results: Result[] }>(db, "list_measures", "company_id, results", ["company_id"], (query) => query);
+    return new Map(found.map((row) => [row.company_id, row.results]));
+  };
+  const closes = async () => {
+    const found = new Map<string, Point[]>(tickers.map((ticker) => [ticker, []]));
+    if (tickers.length) for (const o of await readObservations(supabase, tickers, since)) found.get(o.series_id)?.push({ date: o.observation_date, value: Number(o.value) });
+    return found;
+  };
+  const definitions = every<Definition>(db, "measure_definitions", "id, version, label, words, unit, places, better", ["id", "version"], (query) => query.in("id", [...LIST_MEASURES]));
+  const [first, second, third] = await Promise.all([measures().catch(() => null), definitions.catch(() => []), closes().catch(() => null)]);
+  return { results: first, definitions: second, closes: third };
 }
 
 export async function loadCompany(supabase: SupabaseClient, wanted: { id: string } | { ticker: string }): Promise<Found> {
