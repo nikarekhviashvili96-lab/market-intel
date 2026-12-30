@@ -690,3 +690,23 @@ T7, Peers, choices of the builder:
   always the best of the whole set. An empty cell can be tapped too and gives its reason.
 - 2026-12-30 — T7: the link "Compare with peers" waits behind one constant, `COMPARE_PAGE` in `web/lib/companies/peers.ts`; T8 turns it on and
   settles the form of the address. A bank has no Peers block: its page says already that the measures do not fit it.
+
+A one-off gain must not look like normal profit (the owner's order of 2026-12-30), choices of the builder:
+
+- 2026-12-30 — **the rule** (`web/lib/companies/not-the-business.ts`): what a period earned or lost outside the business is said when it is at least a
+  fifth of operating income (`LARGE`), by size, losses and operating losses too; beside an operating income of zero any amount is. A fifth, because of the
+  ten companies ordinary interest and small gains stay well under it (the highest is Nvidia's 13.6%). One sentence for the last twelve months and one for the last
+  fiscal year, the larger amount of each, between the four large figures and "In short". By the saved answers of the ten it shows for Alphabet and Amazon (2025: 23.7% and 24.5%; twelve
+  months: 85.2% and 71.2%), Boeing (225.9% and 99.5%) and Tesla (29.0% and 31.6%; no typed reason: the sentence says that interest received counts here).
+- 2026-12-30 — **four measures more in the registry**, for the page calculates no figure (REQ-2616): operating income; income from outside the business
+  (income before tax less operating income, the interest expense added back); the same after interest; operating income without the gain on disposals. Without the
+  interest added back every company with much debt would show a loss outside its business. Where the filing has no line for the
+  interest, nothing is counted as zero: a gain is then said as what is left after the interest, and a loss, which could be that interest, is not said.
+- 2026-12-30 — **the reason is a typed text** (`not-the-business.json`) for exactly one company, period and kind, with its source, page and day of reading; it never
+  brings a number of money and never shows for a later period. Typed: Alphabet, Amazon and Boeing, each for 2025 and for the twelve months to Sep 30, 2026. The site cannot tell from the data whether a gain on disposals stands inside
+  operating income; the typed text says it for Boeing, and for any other company the sentence says "where the company counts it inside".
+- 2026-12-30 — **behind a tap** every figure that rests on net income or operating income of such a period says so, in the pictures, the statements and Peers too, and a growth that starts from one.
+- 2026-12-30 — not verified: Boeing's annual report for 2025 was not found on Boeing's own site, so its reason is from its release of January 27, 2026; Amazon's quarterly report to September 2026 was not found
+  outside the SEC, so its reason for 2026 is from its releases of the first and the second quarter. No real company has been seen on the page yet.
+- 2026-12-30 — price to earnings stands on no company page (its place is Compare, T8), so its note waits there: Compare must take the notes of `not-the-business.ts` for
+  it when the two branches meet. Its sample file (`companies-compare-sample.json`) has to be written anew then, because the registry has four measures more.

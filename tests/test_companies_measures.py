@@ -62,6 +62,10 @@ WORKED = {
     "cover": "10",  # 200 / 20
     "one_off_restructuring": "7", "one_off_goodwill": "8", "one_off_impairment": "9", "one_off_disposals": "-3",
     "one_off_business_sale": "6", "one_off_litigation": "4",
+    "operating_income_shown": "200",
+    "outside_business": "0",  # 180 - 200 + 20: all that lies between the two is the interest
+    "outside_business_after_interest": "-20",  # 180 - 200
+    "operating_income_without_disposals": "203",  # 200 - (-3)
     "cash_from_business": "195", "cash_to_investment": "-100", "cash_from_debt": "90", "cash_to_debt": "-40", "cash_to_dividends": "-50",
     "cash_to_buybacks": "-60", "cash_short_term_debt": "10", "cash_change": "30",
     "cash_everything_else": "-15",  # 30 - (195 - 100 + 90 - 40 + 10 - 50 - 60) = 30 - 45
@@ -96,6 +100,22 @@ def test_formula(measure: str) -> None:
     assert found.reason == "" and found.version == REGISTRY.measures[measure].version
     assert near(found.value / MILLION if measure in MONEY else found.value, WORKED[measure]), found.value
     assert isinstance(found.value, Decimal) and found.figures
+
+
+@pytest.mark.parametrize("changed, worked", [
+    ({"pretax_income": 330}, "150"),  # a gain on investments of 150: 330 - 200 + 20
+    ({"pretax_income": 80}, "-100"),  # a loss of 100
+    ({"pretax_income": 90, "operating_income": -10}, "120"),  # 90 + 10 + 20, beside an operating loss
+])
+def test_income_from_outside_the_business(changed: dict[str, Any], worked: str) -> None:
+    found = of("outside_business", five_years(changed))
+    assert near(found.value / MILLION, worked)
+
+
+def test_without_an_interest_line_only_the_difference_after_interest_stands() -> None:
+    found = five_years({"pretax_income": 330, "interest_expense": None})
+    assert (of("outside_business", found).value, of("outside_business", found).reason) == (None, M.NOT_REPORTED)
+    assert near(of("outside_business_after_interest", found).value / MILLION, "130")
 
 
 def test_the_two_returns_are_never_mixed() -> None:

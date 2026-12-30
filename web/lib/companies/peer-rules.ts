@@ -1,6 +1,7 @@
 // The two rules of Peers that are decided by code alone (SPEC-0026 REQ-2613, REQ-2615; PLAN-0017 T7): which companies are proposed,
 // and which value of a row is the best. No figure is calculated here.
 import type { CompanyRow, Definition } from "./load";
+import { RULE_MEASURES } from "./not-the-business";
 import { NONE, playbookOf } from "./playbooks";
 
 /** A set holds four to six companies; with fewer the page says how many are missing. */
@@ -8,8 +9,8 @@ export const FEWEST_PEERS = 4;
 export const MOST_PEERS = 6;
 /** The six measures of SPEC-0026 §4a in its order: those the registry places in "peers" (held to it by tests/companies-peers.test.tsx). */
 export const PEER_ROWS = ["revenue_shown", "revenue_growth", "operating_margin", "return_on_operating_assets", "net_debt_to_ebitda", "free_cash_flow_margin"];
-/** With net debt, which tells a ratio below zero from cash apart from one that means nothing. */
-export const PEER_MEASURES = [...PEER_ROWS, "net_debt"];
+/** With net debt, which tells a ratio below zero from cash apart from one that means nothing, and with what tells that a year holds a large one-off gain. */
+export const PEER_MEASURES = [...PEER_ROWS, "net_debt", ...RULE_MEASURES];
 
 /** The companies that share a playbook with this one, the nearest in revenue first, at most six: the revenue of each one's latest
  *  fiscal year, by the plain difference. One without a stored revenue stands last; one not read yet is not proposed. */

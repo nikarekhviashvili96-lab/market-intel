@@ -512,3 +512,27 @@ test("a viewer sees no box, and the route that adds is not there for him", async
   expect((await put({})).additions).not.toContain("ZZNEW");
   expect(await (await page.context().request.get("/companies")).text()).not.toContain("add-company");
 });
+
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`one-off gains, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
+
+    test(`one-off gains at ${width} px: a sentence for each period near the large figures, and again behind a figure that rests on it`, async ({ page }) => {
+      await fetch(`${FAKE_URL}/__fake/one-off-gains`, { method: "POST" });
+      await logIn(page);
+      await page.goto(PAGE);
+      const said = page.getByTestId("not-the-business");
+      await expect(said).toHaveCount(2);
+      await expect(said.nth(0)).toContainText("In the twelve months to Sep 30, 2026, $1.45 billion of income did not come from the business itself");
+      await expect(said.nth(1)).toContainText("In fiscal 2026, a gain of $860 million on things the company sold is not income of the business itself.");
+      expect((await said.nth(0).boundingBox())!.y, "right under the large figures").toBeGreaterThan((await page.getByTestId("tiles").boundingBox())!.y);
+      expect((await said.nth(1).boundingBox())!.y).toBeLessThan((await page.getByTestId("summary").boundingBox())!.y);
+      expect(await faults(page, phone)).toBe("");
+      await look(page, "one-off-gains", width, { scan: phone ? BOTH : [], whole: false });
+      await page.getByTestId("tile").nth(1).click();
+      await expect(page.getByTestId("explain").getByTestId("explain-period").first()).toContainText("Operating income of fiscal 2026 may include a gain of $860 million on things the company sold: this figure rests on it.");
+      await look(page, "one-off-gains-words", width, { whole: false });
+    });
+  });
+}
