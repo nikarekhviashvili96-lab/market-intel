@@ -79,24 +79,26 @@ export function reasonOf(field: Field, which: Case, { cases, cost, reasons }: Pi
 }
 
 /** "$131.20", "−$10.49": the engine's text with its sign before the dollar. */
-export const dollars = ({ text }: Num): string => (text.startsWith("\u2212") ? `\u2212$${text.slice(1)}` : `$${text}`);
+export const dollars = ({ text }: Num): string => (/^[+\u2212]/.test(text) ? `${text[0]}$${text.slice(1)}` : `$${text}`);
 export const unit = (one: Num | string, of: string): string => (typeof one === "string" ? one : `${one.text}${/^\w/.test(of) ? " " : ""}${of}`);
 const whole = (sentence: string): string => `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}${/[.!?]$/.test(sentence) ? "" : "."}`;
 const list = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join(""));
 const isCase = (name: string): name is Case => Object.hasOwn(CASE_NAMES, name);
 
 /** Those the block names first when not all are shown: a check that failed, then what the values rest on most. */
-const FIRST = ["audit_failed", "preliminary", "short_history", "terminal_on_loss", "margin_below_zero", "margin_year_0", "margin_no_bear_bull", "margin_not_own", "old_price", "price", "no_price", "terminal_value"];
+const FIRST = ["audit_failed", "preliminary", "short_history", "terminal_on_loss", "margin_below_zero", "margin_year_0", "margin_not_own", "old_price", "price", "no_price", "terminal_value"];
 const rank = (id: string) => (FIRST.includes(id) ? FIRST.indexOf(id) : FIRST.length);
 
 /** Said by the engine for each case that has a value, but true of the company: no case is named. */
 const LAST_YEAR = "margin_year_0";
+/** Why losses leave Bear and Bull without a margin: said once, where their values would stand (`noValue`), not among the warnings too. */
+const NO_BEAR_BULL = "margin_no_bear_bull";
 /** The warnings as lines, each once: what the rules and the engine both say is one line, and the fuller one stays; a warning of one or
  *  two cases names them. */
 export function warningLines({ warnings }: Pick<Valuation, "warnings">): string[] {
   const plain = (text: string) => text.toLowerCase().replace(/\.$/, "");
   const said = new Map<string, Line[]>();
-  for (const one of warnings) said.set(plain(one.sentence), [...(said.get(plain(one.sentence)) ?? []), one]);
+  for (const one of warnings) if (one.id !== NO_BEAR_BULL) said.set(plain(one.sentence), [...(said.get(plain(one.sentence)) ?? []), one]);
   const all = [...said].filter(([text]) => ![...said.keys()].some((other) => other !== text && other.startsWith(text)));
   const lines = all.map(([, same]) => {
     const cases = same.map((one) => one.case);
@@ -131,7 +133,7 @@ const PARTS = ["beta_unlevered", "equity_premium", "debt_spread", "debt_weight",
 const sliderFor = (id: string): Slider | null => (id === "growth" || id === "margin" || id === "sales_to_capital" ? id : PARTS.includes(id) ? "wacc_direct" : null);
 
 /** Why there is no value, and what the owner can do, one entry for each reason with the cases it is true of. */
-export function noValue({ cases, refusals, missing }: Pick<Valuation, "cases" | "refusals" | "missing">): { why: string; todo: string }[] {
+export function noValue({ cases, refusals, missing, warnings }: Pick<Valuation, "cases" | "refusals" | "missing" | "warnings">): { why: string; todo: string }[] {
   if (!cases) return [];
   const found = new Map<string, { id: string; sentence: string; cases: Case[] }>();
   for (const { id, case: of, sentence } of refusals) {
@@ -142,7 +144,8 @@ export function noValue({ cases, refusals, missing }: Pick<Valuation, "cases" | 
     const names = list(its.map((one) => CASE_NAMES[one]));
     const slider = sliderFor(id);
     const todo = slider ? `Set \u201c${SLIDER_NAMES[slider].name}\u201d${slider === "wacc_direct" ? "" : ` for ${names}`} below to see a value.` : Object.hasOwn(FIELD_NAMES, id) ? `Set \u201c${FIELD_NAMES[id as Field].name}\u201d under Assumptions to see a value.` : "Nothing stands in for it.";
-    return { why: whole(`no value for ${names}: ${missing.find((one) => one.startsWith(sentence)) ?? sentence}`), todo };
+    const losses = id === "margin" && !its.includes("base") && warnings.some((one) => one.id === NO_BEAR_BULL);
+    return { why: whole(`no value for ${names}: ${losses ? SAY.losses : missing.find((one) => one.startsWith(sentence)) ?? sentence}`), todo };
   });
 }
 
@@ -174,6 +177,8 @@ export const SAY = {
   order: "The values follow the assumptions, so they need not stand in the order Bear, Base, Bull.",
   belowZero: "A value below zero means that these assumptions leave nothing for the shareholders.",
   none: "No value",
+  losses: "this company's own margins are from loss years, so the rules set no margin for them",
+  gap: { assumption: "Assumption", uses: "Base uses", changed: "Changed to", to: "changed to", value: "Value of a share", past: ", past the price", waiting: "Looking for the one assumption that alone would give the price\u2026" },
   asking: "Calculating\u2026",
   old: "The values shown are from before this change.",
   failed: (why: string) => `Could not calculate: ${why}. No value is shown.`,

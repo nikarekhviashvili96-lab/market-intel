@@ -41,21 +41,24 @@ from .sentences import (
     COST_ABOVE_ZERO,
     EFFECTS_LINE,
     GAP_HEAD,
-    GAP_HEAD_NONE,
+    GAP_HOW,
+    GAP_HOW_NONE,
     GAP_LINE,
     GAP_NAMES,
     GAP_OVERLAP,
+    GAP_PAST,
     GAP_REACH,
     GAP_REACH_NAMES,
     GAP_REACH_NONE,
+    GAP_REACH_POINTS,
+    GAP_REACH_RANGE,
     GAP_TOGETHER,
+    GAP_TYPED,
     GAP_WHAT,
     KEEPS_BELOW_GROWTH,
     KEEPS_NO_BASE,
     KEEPS_NO_CAPITAL,
     KEEPS_NOT_ABOVE_ZERO,
-    KEEPS_PRICE,
-    KEEPS_PRICE_EQUAL,
     KEEPS_RETURN,
     KEEPS_USED,
     GROWTH_FOREVER,
@@ -104,6 +107,11 @@ def apart(a: Decimal, b: Decimal, signed: bool = True) -> Num:
     cent = Decimal(1).scaleb(-PER_SHARE_DIGITS)
     shown = a.quantize(cent, rounding=ROUND_HALF_UP) - b.quantize(cent, rounding=ROUND_HALF_UP)
     return Num(a - b, text(shown if signed else abs(shown), PER_SHARE_DIGITS, signed=signed))
+
+
+def in_dollars(signed: str) -> str:
+    """"+49.39" as "+$49.39": the sign, if there is one, before the dollar."""
+    return f"{signed[0]}${signed[1:]}" if signed[0] in "+\u2212" else f"${signed}"
 
 
 def far_from_price(base: Decimal, price: Decimal) -> bool:
@@ -280,21 +288,18 @@ class Around:
             return KeepsReturn(reason=NO_RESULT, **known)
         sentence = KEEPS_RETURN.format(
             n=n, r=earned.text, used=KEEPS_USED[set_by].format(m=text(state.new_return, 2)),
-            v=text(worth, PER_SHARE_DIGITS), b=text(base, PER_SHARE_DIGITS),
-            d=apart(worth, base, signed=False).text, more="less" if worth < base else "more")
-        from_price = None
+            v=text(worth, PER_SHARE_DIGITS), d=in_dollars(apart(worth, base).text))
         price = self.facts.price
-        if price is not None and state.priced:
-            from_price = apart(worth, price)
-            if from_price.text == text(Decimal(0), PER_SHARE_DIGITS):
-                sentence += KEEPS_PRICE_EQUAL.format(p=text(price, PER_SHARE_DIGITS))
-            else:
-                sentence += KEEPS_PRICE.format(p=text(price, PER_SHARE_DIGITS), q=apart(price, worth, signed=False).text,
-                                               side="above" if price > worth else "below")
+        from_price = apart(worth, price) if price is not None and state.priced else None
         return KeepsReturn(value=num(worth, PER_SHARE_DIGITS), from_base=apart(worth, base),
                            from_price=from_price, sentence=sentence, **known)
 
     # ------------------------------------------ and what explains a Base far from the price
+    def has_years(self, rid: str) -> bool:
+        """Years of this driver that the owner typed for Base: its slider is then not what Base uses, and a change of
+        the driver would remove them. Such a driver is neither named nor searched."""
+        return bool(self.book.typed.get((rid, "base")))
+
     def candidates(self, keeps: KeepsReturn, below: bool) -> list[tuple[str, Decimal, Decimal]]:
         """Each assumption that may be named: its id, what Base uses, and what it is changed to."""
         state, f = self.base.state, self.facts
@@ -306,7 +311,8 @@ class Around:
             ("margin", state.sliders["margin"], f.margin),
             ("sales_to_capital", state.sliders["sales_to_capital"], f.last_sales),
         ]
-        return [(rid, used, to) for rid, used, to in found if used is not None and to is not None and to != used]
+        return [(rid, used, to) for rid, used, to in found
+                if used is not None and to is not None and to != used and not self.has_years(rid)]
 
     def gap(self, keeps: KeepsReturn) -> Gap | None:
         state, price = self.base.state, self.facts.price
@@ -335,25 +341,26 @@ class Around:
             unit = "" if rid == "sales_to_capital" else "%"
             name = GAP_NAMES[rid].format(n=n, m=m)
             what = GAP_WHAT[rid].format(n=n, lower="lower" if below else "higher")
+            past = worth > price if below else worth < price
             sentence = GAP_LINE.format(
                 name=name, a=text(used, was), b=text(to, now), unit=unit, what=what,
                 v=text(worth, PER_SHARE_DIGITS), d=apart(worth, base, signed=False).text,
-                more="less" if worth < base else "more")
+                more="less" if worth < base else "more", past=GAP_PAST if past else "")
             lines.append(GapLine(
-                id=rid, name=name, unit=unit, used=num(used, was), changed_to=num(to, now),
+                id=rid, name=name, unit=unit, used=num(used, was), changed_to=num(to, now), what=what,
                 value=num(worth, PER_SHARE_DIGITS), dollars=apart(worth, base),
-                closes=num(closes, PER_SHARE_DIGITS), sentence=sentence))
+                closes=num(closes, PER_SHARE_DIGITS), past=past, sentence=sentence))
         together = self.run(book, "base") if len(lines) > 1 else None  # one alone is its own line already
         percent = (base / price - 1) * HUNDRED
-        head = (GAP_HEAD if lines else GAP_HEAD_NONE).format(
-            x=text(abs(percent), 1), side="below" if below else "above", p=text(price, PER_SHARE_DIGITS))
+        head = GAP_HEAD.format(x=text(abs(percent), 1), side="below" if below else "above")
         return Gap(
             direction="below" if below else "above", base=num(base, PER_SHARE_DIGITS),
             price=num(price, PER_SHARE_DIGITS), percent=num(percent, 1, signed=True),
-            dollars=apart(price, base), head=head, lines=tuple(lines),
+            dollars=apart(price, base), head=head, how=GAP_HOW if lines else GAP_HOW_NONE, lines=tuple(lines),
             together=None if together is None else num(together, PER_SHARE_DIGITS),
             together_line=None if together is None else GAP_TOGETHER.format(v=text(together, PER_SHARE_DIGITS)),
-            overlap=GAP_OVERLAP, reach=self.reach(price))
+            overlap=GAP_OVERLAP, reach=self.reach(price),
+            typed=GAP_TYPED if any(self.has_years(rid) for rid in DRIVERS) else None)
 
     def reach(self, price: Decimal) -> GapReach:
         """The first of the cost of capital (set directly), the margin reached and growth that alone gives the
@@ -364,9 +371,11 @@ class Around:
         used = {"wacc_direct": state.cost, "margin": state.sliders["margin"], "growth": state.sliders["growth"]}
         ranges = {"wacc_direct": (max(COST_RANGE[0], state.cost - REACH_POINTS),
                                   min(COST_RANGE[1], state.cost + REACH_POINTS)), **IMPLIED_RANGE}
+        searched = []
         for rid in REACH_ORDER:
-            if used[rid] is None or ranges[rid][0] >= ranges[rid][1]:
+            if used[rid] is None or ranges[rid][0] >= ranges[rid][1] or self.has_years(rid):
                 continue
+            searched.append(rid)
             low, high = ranges[rid]
 
             def gap(x: Decimal, rid: str = rid) -> Decimal | None:
@@ -379,15 +388,20 @@ class Around:
             found = solve(gap, low, high, max(1, int((high - low) * STEPS_A_POINT)), HALF_A_CENT)
             if found:
                 figure = min(found, key=lambda x: abs(x - used[rid]))
-                was = GAP_DIGITS[rid][0]
+                was = GAP_DIGITS[rid][0]  # the digits of what Base uses, beside which it stands
                 sentence = GAP_REACH.format(
-                    name=GAP_REACH_NAMES[rid].format(m=self.base.growth_years), x=text(figure, 1),
+                    name=GAP_REACH_NAMES[rid].format(m=self.base.growth_years), x=text(figure, was),
                     p=text(price, PER_SHARE_DIGITS), b=text(used[rid], was))
-                return GapReach("one", rid, num(figure, 1), num(used[rid], was), sentence)
-        (c0, c1), (m0, m1), (g0, g1) = (ranges[rid] for rid in REACH_ORDER)
-        return GapReach("none", sentence=GAP_REACH_NONE.format(
-            c0=text(c0, 2), c1=text(c1, 2), m0=text(m0, 0), m1=text(m1, 0), g0=text(g0, 0), g1=text(g1, 0),
-            p=text(price, PER_SHARE_DIGITS)))
+                return GapReach("one", rid, num(figure, was), num(used[rid], was), sentence)
+        if not searched:
+            return GapReach("none")
+        named = []
+        for rid in searched:
+            (low, high), digits = ranges[rid], 2 if rid == "wacc_direct" else 0
+            name = GAP_REACH_NAMES[rid].format(m=self.base.growth_years)
+            named.append(GAP_REACH_RANGE.format(name=name[0].lower() + name[1:], low=text(low, digits), high=text(high, digits))
+                         + (GAP_REACH_POINTS if rid == "wacc_direct" and high - low == 2 * REACH_POINTS else ""))
+        return GapReach("none", sentence=GAP_REACH_NONE.format(ranges=", ".join(named), p=text(price, PER_SHARE_DIGITS)))
 
     @staticmethod
     def held(book: _Book, driver: str, last: Decimal) -> _Book:

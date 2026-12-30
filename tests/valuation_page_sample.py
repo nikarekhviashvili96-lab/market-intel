@@ -46,6 +46,10 @@ ASSUMPTIONS: tuple[dict[str, str], ...] = (
 )
 
 
+# Asked a second time with the searches, as the page does where Base stands far from the price: what alone would give the price.
+SEARCHED = ("FARBELOW", "FARABOVE", "ZZLOSS")
+
+
 def _stored(ticker: str, revenues: str, margins: str, turnover: str, last: dict[str, Any] | None = None, **changes: Any) -> rules.Stored:
     """Consecutive fiscal years to 2025: revenue in millions, operating margin in percent, revenue for a dollar of capital."""
     revenue, margin = [D(one) for one in revenues.split()], [D(one) for one in margins.split()]
@@ -134,9 +138,13 @@ def asked_of(stored: rules.Stored) -> dict[str, Any]:
                                                         **_rate(stored), "today": TODAY.isoformat()}}
 
 
-def request(asked: dict[str, Any], mine: dict[str, Any]) -> dict[str, Any]:
+def request(asked: dict[str, Any], mine: dict[str, Any], searches: bool = False) -> dict[str, Any]:
     """The whole request, as web/lib/companies/valuation-service.ts writes it."""
-    return {**asked, "settings": {"searches": False}, **({"values": mine} if mine else {})}
+    return {**asked, "settings": {"searches": searches}, **({"values": mine} if mine else {})}
+
+
+def _reach(asked: dict[str, Any], mine: dict[str, Any], known: Any) -> dict[str, Any]:
+    return {"reach": answer(request(asked, mine, searches=True), known)["answer"]["gap"]["reach"]}
 
 
 def made() -> str:
@@ -146,7 +154,7 @@ def made() -> str:
         asked = asked_of(stored)
         # the suggestions and reasons do not move with the owner's values: once for each company
         plain = answer(request(asked, {}), known)
-        out[ticker] = {"request": asked, "suggestions": plain["suggestions"], "reasons": plain["reasons"], "answers": [{"mine": mine, "answer": shown(answer(request(asked, mine), known))} for mine in ({}, *wanted)]}
+        out[ticker] = {"request": asked, "suggestions": plain["suggestions"], "reasons": plain["reasons"], "answers": [{"mine": mine, "answer": shown(answer(request(asked, mine), known)), **(_reach(asked, mine, known) if ticker in SEARCHED else {})} for mine in ({}, *wanted)]}
     note = "INVENTED companies. Made by python -m tests.valuation_page_sample with the real rules and the real engine; never typed. Not in it: " + ", ".join(LEFT_OUT) + "."
     return json.dumps({"note": note, "companies": out}, ensure_ascii=False, separators=(",", ":")).replace('{"mine":', '\n{"mine":') + "\n"
 

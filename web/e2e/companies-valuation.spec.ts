@@ -10,19 +10,19 @@ import { DRIVERS, SHARED } from "../lib/companies/valuation";
 import { sampleAnswer } from "./valuation-sample";
 
 const IDS: Record<string, string> = { "00000000-0000-4000-8000-0000d0000001": "ZZFORG", "00000000-0000-4000-8000-0000d0000008": "ZZMILL", "00000000-0000-4000-8000-0000d000000e": "ZZLOSS" };
-type Service = { asked: object[]; wait: number; down: boolean; /** Another company of the sample answers in this page's place. */ as: string | null };
+type Service = { asked: object[]; /** The slower second questions: what alone would give the price. */ searched: object[]; wait: number; down: boolean; /** Another company of the sample answers in this page's place. */ as: string | null };
 type Num = { text: string };
 const value = (ticker: string, mine = {}, name = "base") => `$${(sampleAnswer(ticker, mine) as { answer: { cases: Record<string, { per_share_price_day: Num }> } }).answer.cases[name].per_share_price_day.text}`;
 
 /** The calculation's place: it answers from the sample, slowly or not at all when a test says so. */
 async function service(page: Page): Promise<Service> {
-  const it: Service = { asked: [], wait: 0, down: false, as: null };
+  const it: Service = { asked: [], searched: [], wait: 0, down: false, as: null };
   await page.route("**/api/companies/valuation", async (route) => {
-    const { company, mine } = route.request().postDataJSON() as { company: string; mine: Record<string, Record<string, string>> };
-    it.asked.push(mine);
+    const { company, mine, searches } = route.request().postDataJSON() as { company: string; mine: Record<string, Record<string, string>>; searches?: boolean };
+    (searches ? it.searched : it.asked).push(mine);
     if (it.wait) await new Promise((done) => setTimeout(done, it.wait));
     if (it.down) return route.fulfill({ status: 502, json: { error: "the calculation did not answer" } }).catch(() => {});
-    return route.fulfill({ json: sampleAnswer(it.as ?? IDS[company], mine) }).catch(() => {}); // a newer change may have stopped this one
+    return route.fulfill({ json: sampleAnswer(it.as ?? IDS[company], mine, searches) }).catch(() => {}); // a newer change may have stopped this one
   });
   return it;
 }
@@ -103,7 +103,8 @@ for (const width of [375, 1440]) {
 
       await open(page, "ZZLOSS");
       await expect(block(page).locator("[data-value]")).toHaveCount(1);
-      await expect(page.getByTestId("valuation-no-value")).toContainText("No value for Bear and Bull: the operating margin reached is missing.");
+      await expect(page.getByTestId("valuation-no-value")).toContainText("No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.");
+      await expect(page.getByTestId("valuation-reach")).toContainText("alone would give the price of $61.80");
       await look(page, "boeing-like", width);
 
       await open(page, "ZZMILL");
@@ -112,6 +113,30 @@ for (const width of [375, 1440]) {
       await page.getByTestId("valuation-more").click();
       expect(await page.getByTestId("valuation-warning").count()).toBeGreaterThan(5);
       await look(page, "warnings-all", width);
+    });
+
+    test(`beside the three values at ${width} px: the line under them, the distance from the price, and a last year's sales to capital`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const its = await service(page);
+      its.as = "FARBELOW";
+      await open(page, "ZZFORG");
+      await expect(page.getByTestId("valuation-keeps")).toContainText("Base would be $235.25 (+$45.81).");
+      await expect(page.getByTestId("valuation-gap").getByRole("heading")).toHaveText("Why Base stands 53.8% below the price");
+      await expect(page.getByTestId("valuation-gap").locator("[data-gap]")).toHaveCount(3);
+      await expect(page.getByTestId("valuation-reach")).toHaveText("An operating margin reached of about 36.2% alone would give the price of $410.00; Base uses 16.9%.");
+      expect([its.asked.length, its.searched.length]).toEqual([1, 1]);
+      await look(page, "far-below", width);
+      its.as = "FARABOVE";
+      await open(page, "ZZFORG");
+      await expect(page.getByTestId("valuation-gap").locator("[data-gap]")).toHaveCount(1);
+      await expect(page.getByTestId("valuation-reach")).toContainText("alone would give the price of $96.40");
+      await look(page, "far-above", width);
+      its.as = "SLOWER";
+      await open(page, "ZZFORG");
+      await expect(page.getByTestId("valuation-last-year")).toContainText("Last year's sales to capital of 1.44 is the lowest");
+      await expect(page.getByTestId("valuation-gap")).toHaveCount(0);
+      expect(its.searched).toHaveLength(2);
+      await look(page, "slower", width);
     });
 
     test(`what the review changed at ${width} px: nothing to start from, a part of an address refused, the cost of capital set directly`, async ({ page }) => {

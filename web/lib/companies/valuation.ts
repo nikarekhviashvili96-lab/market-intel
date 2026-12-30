@@ -34,6 +34,21 @@ export type CaseAnswer = {
   inputs: Record<string, Input>;
 };
 export type Far = { last: Num; direction: "above" | "below"; base: Num | null; value: Num | null; tooFar: boolean };
+/** One assumption of Base changed alone: what Base uses, what it is changed to and what that figure is, the value of one share it gives,
+ *  and how far that is from Base. */
+export type GapLine = { id: string; name: string; what: string; unit: string; used: Num; to: Num; value: Num; change: Num; /** The value lies on the other side of the price. */ past: boolean };
+/** Only where Base stands far from the price: what explains most of the distance, in the engine's words. */
+export type Gap = {
+  head: string;
+  how: string;
+  lines: GapLine[];
+  together: string | null;
+  overlap: string;
+  /** The line on years the owner typed, whose driver is then left out. */
+  typed: string | null;
+  /** What alone would give the price: a slower search, asked for after the values stand. Neither waiting nor a sentence: it did not come. */
+  reach: { waiting: boolean; sentence: string | null };
+};
 export type Valuation = {
   kind: { name: string; recommended: string | null; sentence: string };
   /** What is missing, with the reason the rules give. */
@@ -52,7 +67,11 @@ export type Valuation = {
   refusals: Line[];
   warnings: Line[];
   order: string | null;
-  asIf: { base: Num | null; growth: Far | null; margin: Far | null; both: Num | null; /** Base's growth, which the sentence names, stands at the rule's limit. */ cut: boolean };
+  /** Under the three values: Base if new capital kept earning what it earns in the last forecast year, or why that is not made. `base`:
+   *  Base has a value. */
+  keeps: { base: boolean; sentence: string | null; reason: string | null } | null;
+  gap: Gap | null;
+  asIf: { /** The sentence on a last year's sales to capital far from the median. */ sales: string | null; base: Num | null; growth: Far | null; margin: Far | null; both: Num | null; /** Base's growth, which the sentence names, stands at the rule's limit. */ cut: boolean };
 };
 
 export class Unreadable extends Error {}
@@ -88,6 +107,14 @@ function num(raw: unknown, where: string): Num {
   if (typeof exact !== "string" || typeof text !== "string" || !EXACT.test(exact) || !TEXT.test(text)) return wrong(where);
   // the two must be one number: a minus on one side only, or a text of another number, is no answer
   if ((text.startsWith("\u2212") && !exact.startsWith("-")) || !oneNumber(exact, text)) return wrong(where);
+  return { exact, text };
+}
+/** A difference in dollars: its text is that of the two figures as they are shown, so that a reader who subtracts them finds it. */
+function between(raw: unknown, where: string, of: Num, from: Num): Num {
+  const { exact, text } = rec(raw, where);
+  if (typeof exact !== "string" || typeof text !== "string" || !EXACT.test(exact) || !TEXT.test(text)) return wrong(where);
+  const [all, less, more] = [of, from, { text }].map((one) => digitsOf(one.text));
+  if (all.behind !== less.behind || all.behind !== more.behind || all.whole - less.whole !== more.whole) return wrong(where);
   return { exact, text };
 }
 const worth = (raw: unknown, where: string): Num | string => (typeof raw === "string" ? raw : num(raw, where));
@@ -151,6 +178,40 @@ function atLimit(raw: unknown, cut: unknown[]): boolean {
   return cut.includes(outer) && base !== null && limit !== null && num(base, "as_if.growth").exact === num(limit, "as_if.growth").exact;
 }
 
+function keepsOf(raw: unknown): Valuation["keeps"] {
+  if (raw === null) return null;
+  const one = rec(raw, "keeps_return");
+  const [value, base] = [maybe(one.value, "keeps_return.value", num), maybe(one.base, "keeps_return.base", num)];
+  const [sentence, reason] = [maybe(one.sentence, "keeps_return.sentence", str), maybe(one.reason, "keeps_return.reason", str)];
+  // a figure comes with its sentence, and no figure with its reason
+  if ((value === null) !== (sentence === null) || (sentence === null) === (reason === null)) return wrong("keeps_return");
+  return { base: base !== null, sentence, reason };
+}
+
+const MOST_LINES = 3;
+function gapOf(raw: unknown): Gap | null {
+  if (raw === null) return null;
+  const one = rec(raw, "gap");
+  const base = num(one.base, "gap.base");
+  const reach = rec(one.reach, "gap.reach");
+  const outcome = str(reach.outcome, "gap.reach");
+  const lines = arr(one.lines, "gap.lines").map((line) => {
+    const { id, name, what, unit, used, changed_to, value: gives, dollars, past } = rec(line, "gap.lines");
+    const value = num(gives, "gap.lines");
+    return { id: str(id, "gap.lines"), name: str(name, "gap.lines"), what: str(what, "gap.lines"), unit: str(unit, "gap.lines"), used: num(used, "gap.lines"), to: num(changed_to, "gap.lines"), value, change: between(dollars, "gap.lines", value, base), past: yes(past, "gap.lines") };
+  });
+  if (lines.length > MOST_LINES) return wrong("gap.lines");
+  return {
+    head: str(one.head, "gap.head"),
+    how: str(one.how, "gap.how"),
+    lines,
+    together: maybe(one.together_line, "gap.together_line", str),
+    overlap: str(one.overlap, "gap.overlap"),
+    typed: maybe(one.typed, "gap.typed", str),
+    reach: { waiting: outcome === "not asked", sentence: maybe(reach.sentence, "gap.reach", str) },
+  };
+}
+
 /** The site's answer: the kind of company and what the rules say of its inputs, and the engine's own answer (ingest/valuation/model.py, to_plain). */
 export function readValuation(raw: unknown): Valuation {
   const all = rec(raw, "answer");
@@ -167,6 +228,7 @@ export function readValuation(raw: unknown): Valuation {
     return { id: str(id, "notes"), case: "all three", sentence: str(text, "notes") };
   });
   const asIf = maybe(answer.as_if, "as_if", rec);
+  const sales = asIf && maybe(asIf.sales_to_capital, "as_if.sales_to_capital", rec);
   const order = maybe(answer.order, "order", rec);
   return {
     kind: { name: str(kind.name, "kind"), recommended: maybe(kind.recommended, "kind", str), sentence: str(kind.sentence, "kind") },
@@ -183,7 +245,10 @@ export function readValuation(raw: unknown): Valuation {
     refusals,
     warnings: [...notes, ...arr(answer.warnings, "warnings").map((one) => line(one, "warnings"))],
     order: order && str(order.line, "order"),
+    keeps: keepsOf(maybe(answer.keeps_return, "keeps_return", rec)),
+    gap: gapOf(maybe(answer.gap, "gap", rec)),
     asIf: {
+      sales: sales && str(sales.sentence, "as_if.sales_to_capital"),
       base: asIf && maybe(asIf.base, "as_if", num),
       growth: asIf && maybe(asIf.growth, "as_if.growth", far),
       margin: asIf && maybe(asIf.margin, "as_if.margin", far),
@@ -198,12 +263,13 @@ export const VALUATION_PATH = "/api/companies/valuation";
 const PATIENCE_MS = 15_000;
 export type Asked = { ok: true; valuation: Valuation } | { ok: false; why: string };
 
-/** One calculation for this company with the owner's values. Never throws; an interrupted one answers nobody. */
-export async function askValuation(company: string, mine: Mine, stop: AbortSignal): Promise<Asked> {
+/** One calculation for this company with the owner's values. Never throws; an interrupted one answers nobody. `searches`: what alone would
+ *  give the price is looked for too, which takes much longer. */
+export async function askValuation(company: string, mine: Mine, stop: AbortSignal, searches = false): Promise<Asked> {
   let answer: Response;
   let sent: unknown;
   try {
-    answer = await fetch(VALUATION_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company, mine }), cache: "no-store", signal: AbortSignal.any([stop, AbortSignal.timeout(PATIENCE_MS)]) });
+    answer = await fetch(VALUATION_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company, mine, ...(searches ? { searches } : {}) }), cache: "no-store", signal: AbortSignal.any([stop, AbortSignal.timeout(PATIENCE_MS)]) });
     sent = await answer.json();
   } catch {
     return { ok: false, why: "the site did not answer" };

@@ -386,9 +386,11 @@ class GapLine:
     unit: str  # "%" or ""
     used: Num  # what Base uses
     changed_to: Num
+    what: str  # what that figure is, in words
     value: Num  # the value per share it gives
     dollars: Num  # value - Base, signed
-    closes: Num  # by how many dollars the distance between Base and the price becomes smaller
+    closes: Num  # by how many dollars the distance between Base and the price becomes smaller; the order rests on it, no line shows it
+    past: bool  # the value lies on the other side of the price
     sentence: str
 
 
@@ -414,11 +416,13 @@ class Gap:
     percent: Num  # (Base / price - 1) x 100, signed
     dollars: Num  # price - Base, signed
     head: str
+    how: str  # how the lines are made and ordered, or that no assumption brings the value nearer
     lines: tuple[GapLine, ...]  # at most three, the one that closes most first
     together: Num | None  # the value per share with all the named changes at once; None with fewer than two
     together_line: str | None
     overlap: str  # the fixed sentence: the effects are measured, not added up
     reach: GapReach
+    typed: str | None = None  # the fixed line where years the owner typed for Base leave a driver out of the lines
 
 
 @dataclass(frozen=True)

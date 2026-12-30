@@ -81,11 +81,12 @@ export function forPage(raw: unknown): object {
 
 export type Calculated = { ok: true; answer: object } | { ok: false; why: string };
 
-export async function calculate({ origin, cookie, inputs, mine }: { origin: string; cookie: string; inputs: StoredInputs; mine: Mine }): Promise<Calculated> {
+export async function calculate({ origin, cookie, inputs, mine, searches = false }: { origin: string; cookie: string; inputs: StoredInputs; mine: Mine; searches?: boolean }): Promise<Calculated> {
   const base = baseValue();
   if (!base) return { ok: false, why: "the calculation is not set up on this site" };
-  // `searches`: the implied assumption and the sensitivity table, which the page does not show yet, are left out (0.03 s, not 0.8 s)
-  const body = JSON.stringify({ ...inputs, settings: { searches: false }, ...(Object.keys(mine).length ? { values: mine } : {}) });
+  // `searches`: what alone would give the price, with the implied assumption, which the page does not show yet: 0.5 to 0.9 s, not 0.03 s,
+  // so the page asks for it apart, after the values stand
+  const body = JSON.stringify({ ...inputs, settings: { searches }, ...(Object.keys(mine).length ? { values: mine } : {}) });
   const time = String(Math.floor(Date.now() / 1000));
   const headers: Record<string, string> = { "content-type": "application/json", "x-valuation-time": time, "x-valuation-signature": sign(base, time, body) };
   if (cookie) headers.cookie = cookie;

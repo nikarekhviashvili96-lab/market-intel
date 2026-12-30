@@ -6,12 +6,13 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { buttonClass } from "@/app/portfolio/ui";
-import { askValuation, CASES, type Case, type Field, type Line, type Mine, type Valuation } from "@/lib/companies/valuation";
+import { askValuation, CASES, type Case, type Field, type Gap, type Line, type Mine, type Valuation } from "@/lib/companies/valuation";
 import { causeOf, changesOf, inAddress, mineOf, nothingMine, readAddress, sameField, sameMine, SLIDERS, withAll, writeAddress, type Change } from "@/lib/companies/valuation-address";
 import { places } from "@/lib/companies/valuation-picture";
 import { CASE_NAMES, dollars, FIELD_NAMES, lastYear, missingLines, noValue, SAY, warningLines } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import ValuationBehind from "./ValuationBehind";
+import { Distance, Keeps } from "./ValuationGap";
 import ValuationSlider from "./ValuationSlider";
 
 const TEXT = "type-body max-w-3xl max-sm:px-3";
@@ -69,6 +70,16 @@ function useValuation(company: string) {
       Object.assign(now, { accepted: mine, pending: [], shown });
       write(mine, now.which);
       setState({ phase: "ready", why: "", mine, shown, refused });
+      if (shown.gap?.reach.waiting) void search(mine, shown, shown.gap);
+    };
+    /** What alone would give the price takes the engine longer: asked once the values stand, and only where Base stands far from the price.
+     *  A newer change stops it, and its late answer lands nowhere. */
+    const search = async (mine: Mine, of: Valuation, gap: Gap) => {
+      const answer = await askValuation(company, mine, stop.signal, true);
+      if (stop.signal.aborted || now.shown !== of) return;
+      const sentence = answer.ok ? (answer.valuation.gap?.reach.sentence ?? null) : null;
+      const shown = (now.shown = { ...of, gap: { ...gap, reach: { waiting: false, sentence } } });
+      setState((s) => ({ ...s, shown }));
     };
     const got = await get(target);
     if (!got) return;
@@ -181,6 +192,7 @@ function Block({ company }: { company: string }) {
         {shown ? shown.noFigures ? <Missing valuation={shown} /> : <Method valuation={shown} /> : null}
         {shown?.cases ? <Weak valuation={shown} /> : null}
         {shown?.cases ? <Values valuation={shown} old={waiting} /> : null}
+        {shown?.cases && shown.gap ? <Distance gap={shown.gap} old={waiting} /> : null}
         <p role="status" className={cn("type-body text-ink-2 max-sm:px-3", !waiting && "sr-only")} data-testid="valuation-status">
           {waiting ? `${SAY.asking}${shown ? ` ${SAY.old}` : ""}` : ""}
         </p>
@@ -248,8 +260,8 @@ function Weak({ valuation }: { valuation: Valuation }) {
   const [all, setAll] = useState(false);
   const lines = warningLines(valuation);
   const rest = lines.length - MOST_WARNINGS;
-  const far = lastYear(valuation);
-  if (!lines.length && !far) return null;
+  const far = [lastYear(valuation), valuation.asIf.sales].filter((one) => one !== null);
+  if (!lines.length && !far.length) return null;
   return (
     <div className="flex flex-col gap-3 max-sm:px-3">
       {lines.length ? (
@@ -269,12 +281,14 @@ function Weak({ valuation }: { valuation: Valuation }) {
           ) : null}
         </div>
       ) : null}
-      {far ? (
+      {far.length ? (
         <div className="max-w-3xl rounded-ctl bg-soft px-4 py-3">
           <h3 className="type-meta font-semibold text-ink-2">{SAY.lastYear}</h3>
-          <p className="type-body mt-1.5" data-testid="valuation-last-year">
-            {far}
-          </p>
+          {far.map((one) => (
+            <p key={one} className="type-body mt-1.5" data-testid="valuation-last-year">
+              {one}
+            </p>
+          ))}
         </div>
       ) : null}
     </div>
@@ -323,6 +337,7 @@ function Values({ valuation, old }: { valuation: Valuation; old: boolean }) {
           })}
         </tbody>
       </table>
+      <Keeps keeps={valuation.keeps} old={old} />
       {price || CASES.some((name) => cases[name].value) ? (
         <p className="type-meta text-ink-2" data-testid="valuation-close">
           {price ? SAY.close(price, priceDay) : SAY.noClose}

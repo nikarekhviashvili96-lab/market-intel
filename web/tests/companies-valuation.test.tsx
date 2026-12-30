@@ -44,6 +44,9 @@ describe("the strict reading of an answer", () => {
     ["a text that is a tenth of its number", (a) => put(a.answer, "price", { exact: "195.20", text: "19.52" })],
     ["a text rounded the wrong way", (a) => put(a.answer, "price", { exact: "195.2051", text: "195.20" })],
     ["a text without the minus of its number", (a) => put(a.answer, "price", { exact: "-195.20", text: "195.20" })],
+    ["no place for the line under the values", (a) => delete a.answer.keeps_return],
+    ["a line under the values without its sentence", (a) => put(a.answer.keeps_return, "sentence", null)],
+    ["no place for the distance", (a) => delete a.answer.gap],
     ["one case alone without inputs", (a) => put(base(a), "inputs", null)],
   ])("refuses %s", (_, spoil) => {
     const answer = sampleAnswer("ZZFORG");
@@ -163,7 +166,7 @@ describe("the words", () => {
   });
 
   it("a value that is missing says which input and what to do", () => {
-    expect(noValue(read("ZZLOSS"))).toEqual([{ why: "No value for Bear and Bull: the operating margin reached is missing.", todo: "Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value." }]);
+    expect(noValue(read("ZZLOSS"))).toEqual([{ why: "No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.", todo: "Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value." }]);
     const [none] = noValue(read("NOGROUP"));
     expect(none.why).toContain("No value for Bear, Base and Bull: the beta without debt is missing: no industry group is named");
     expect(none.todo).toBe("Set \u201cCost of capital\u201d below to see a value.");
@@ -175,7 +178,7 @@ describe("the words", () => {
     const one = { exact: "1", text: "1" };
     const own = [
       ...Object.values(SAY).filter((said) => typeof said === "string"),
-      SAY.close(one, "a day"), SAY.failed("why"), SAY.refused("Growth", "1", "%"), SAY.notBack("Growth"), SAY.address(["one"]), SAY.behind("base"), SAY.more(2),
+      SAY.close(one, "a day"), SAY.failed("why"), SAY.refused("Growth", "1", "%"), SAY.notBack("Growth"), SAY.address(["one"]), SAY.behind("base"), SAY.more(2), ...Object.values(SAY.gap),
       ...OTHER_METHODS.flatMap(({ name, why }) => [name, why]), ...GROUPS.map(({ title }) => title), ...Object.values(FIELD_NAMES).map(({ name }) => name), SAY.bridgeDebt("900"),
       ...ALL_FIELDS.map((field) => reasonOf(field, "bear", { ...read("ZZFORG"), reasons: [] }).why), ...Object.values(SLIDER_NAMES).flatMap((said) => Object.values(said)),
       ...Object.keys(SAMPLE).flatMap((ticker) => [lastYear(read(ticker)) ?? "", ...noValue(read(ticker)).flatMap(({ why, todo }) => [why, todo])]),
@@ -185,7 +188,7 @@ describe("the words", () => {
     expect(BANNED.test("It is cheap.")).toBe(true);
   });
   it("of the sentences that come with an answer, three of the rules' own hold a banned word, and they are known", () => {
-    const said = Object.entries(SAMPLE).flatMap(([ticker, { answers }]) => answers.flatMap(({ mine }) => { const v = read(ticker, mine); return [v.kind.sentence, v.order ?? "", v.cost.line ?? "", ...v.missing, ...v.refusals.map((r) => r.sentence), ...v.warnings.map((w) => w.sentence), ...v.reasons.map((one) => one.why)]; }));
+    const said = Object.entries(SAMPLE).flatMap(([ticker, { answers }]) => answers.flatMap(({ mine }) => { const v = read(ticker, mine); return [v.kind.sentence, v.order ?? "", v.keeps?.sentence ?? "", v.keeps?.reason ?? "", v.asIf.sales ?? "", ...(v.gap ? [v.gap.head, v.gap.how, v.gap.together ?? "", v.gap.overlap, ...v.gap.lines.flatMap(({ name, what }) => [name, what])] : []), v.cost.line ?? "", ...v.missing, ...v.refusals.map((r) => r.sentence), ...v.warnings.map((w) => w.sentence), ...v.reasons.map((one) => one.why)]; }));
     // "The margin target is not from this company's own history": SPEC-0027 §4j fixes this sentence word for word; "shares worth {E} at the close" and
     // "own margins give no target" are §4m's own sentences on the weights and on the margin.
     expect([...new Set(said.filter((text) => BANNED.test(text)))].map((text) => text.split(":")[0].replace(/ [\d,]+ .*/, "")).filter((text, i, all) => all.indexOf(text) === i).sort()).toEqual(["Debt of", "The margin target is not from this company's own history", expect.stringMatching(/^This company's own margins give no target; this is the operating margin of /)]);
@@ -195,7 +198,7 @@ describe("the words", () => {
 describe("the page's own code calculates and formats no number (AC-2702)", () => {
   const files = [...readdirSync(path.join(WEB, "app/companies")).filter((f) => /^Valuation.*\.tsx$/.test(f)).map((f) => `app/companies/${f}`), ...["valuation", "valuation-words", "valuation-address", "valuation-picture"].map((f) => `lib/companies/${f}.ts`)];
   it("no formatter is imported or used", () => {
-    expect(files).toHaveLength(8);
+    expect(files).toHaveLength(9);
     for (const file of files) {
       const code = readFileSync(path.join(WEB, file), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       expect(code, file).not.toMatch(/lib\/format|companies\/words|\.\/words"|NumberFormat|toLocaleString|toPrecision|Math\.round|formatValue/);
@@ -216,10 +219,18 @@ describe("the block", () => {
   let ticker: string;
   let gate: Promise<void> | null;
   let down: boolean;
+  /** The second, slower question where Base stands far from the price: what was asked, and what holds the answer back or takes it away. */
+  let slow: { asked: Mine[]; gate: Promise<void> | null; down: boolean };
   beforeEach(() => {
-    [asked, ticker, gate, down] = [[], "ZZFORG", null, false];
+    [asked, ticker, gate, down, slow] = [[], "ZZFORG", null, false, { asked: [], gate: null, down: false }];
     vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => {
-      const { mine } = JSON.parse(init.body as string) as { mine: Mine };
+      const { mine, searches } = JSON.parse(init.body as string) as { mine: Mine; searches?: boolean };
+      if (searches) {
+        slow.asked.push(mine);
+        const its = ticker;
+        await slow.gate; // answers even when it was stopped: the page itself must not take it
+        return slow.down ? Response.json({ error: "the calculation did not answer" }, { status: 502 }) : Response.json(sampleAnswer(its, mine, true));
+      }
       asked.push(mine);
       if (gate) await gate;
       if (init.signal?.aborted) throw new DOMException("stopped", "AbortError");
@@ -295,6 +306,129 @@ describe("the block", () => {
     expect(warningLines(readValuation(answer))).toContain(note);
     expect(row("pension_deficit").textContent).toContain("Not counted: the line could not be read.");
     expect(row("preferred_shares").querySelector("input")!.value).toBe("0");
+  });
+
+  // --------------------------------------------------------------------------------- beside the three values (the owner, 2026-12-30)
+  const gapRows = () => [...screen.getByTestId("valuation-gap").querySelectorAll("[data-gap]")].map((el) => [...el.querySelectorAll("[data-part]")].map((part) => part.textContent));
+  it("one line under the three values: Base if new capital kept earning what it earns in year 10", async () => {
+    await open("ZZFORG");
+    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% of year 10 instead of its cost of 8.27%, Base would be $236.83 (+$46.48).");
+    expect(screen.queryByTestId("valuation-gap")).toBeNull();
+    expect(slow.asked).toEqual([]); // Base is near the price: no second question
+  });
+  it("the line says whose the return is; without a figure its reason stands there, and without a Base nothing", async () => {
+    await open("FARBELOW", "?return_new_capital=12");
+    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% of year 10 instead of the 12.00% you set, Base would be $235.25 (+$26.12).");
+    cleanup();
+    await open("NOGROUP");
+    expect(screen.queryByTestId("valuation-keeps")).toBeNull();
+    const all = sampleAnswer("ZZFORG") as { answer: { keeps_return: object } };
+    Object.assign(all.answer.keeps_return, { value: null, sentence: null, reason: "Capital earns 2.0% in year 10 of Base: so this figure is not made." });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(all)));
+    cleanup();
+    await open("ZZFORG");
+    expect(screen.getByTestId("valuation-keeps").textContent).toBe("Capital earns 2.0% in year 10 of Base: so this figure is not made.");
+  });
+  it("Base far below the price: up to three assumptions, all of them together, and what alone would give the price, which comes later", async () => {
+    let free = () => {};
+    slow.gate = new Promise((done) => (free = done));
+    await open("FARBELOW");
+    const gap = screen.getByTestId("valuation-gap");
+    expect(within(gap).getByRole("heading").textContent).toBe("Why Base stands 53.8% below the price");
+    expect(gapRows()).toEqual([
+      ["The return on new capital after year 10what capital earns in year 10 of Base", "Base uses 8.30%", "changed to 29.4%", "Value of a share $235.25+$45.81"],
+      ["The cost of capitalone point lower, set directly", "Base uses 8.30%", "changed to 7.30%", "Value of a share $220.20+$30.76"],
+      ["The operating margin reachedthe last fiscal year's own margin, in every year from now on", "Base uses 16.9%", "changed to 17.8%", "Value of a share $199.72+$10.28"],
+    ]);
+    expect(within(gap).getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Assumption", "Base uses", "Changed to", "Value of a share"]);
+    expect(gap.textContent).toContain("All of these together: $309.37 a share.");
+    expect(gap.textContent).toContain("they do not add up.");
+    // the values never wait for the second question
+    expect(block().dataset.phase).toBe("ready");
+    expect(shownValues()).toHaveLength(3);
+    expect(slow.asked).toEqual([{}]);
+    expect(screen.getByTestId("valuation-reach").textContent).toContain("\u2026");
+    free();
+    await settle();
+    expect(screen.getByTestId("valuation-reach").textContent).toBe("An operating margin reached of about 36.2% alone would give the price of $410.00; Base uses 16.9%.");
+    expect(slow.asked).toHaveLength(1);
+  });
+  it("Base far above the price: one assumption is one row, without a line of all together", async () => {
+    await open("FARABOVE");
+    expect(screen.getByTestId("valuation-gap").textContent).toContain("Why Base stands 99.2% above the price");
+    expect(gapRows()).toEqual([["The cost of capitalone point higher, set directly", "Base uses 8.21%", "changed to 9.21%", "Value of a share $167.49\u2212$24.54"]]);
+    expect(screen.getByTestId("valuation-gap").textContent).not.toMatch(/together|overlap/);
+  });
+  it("a change that passes the price says so at its row, and years he typed are named in one line", async () => {
+    const all = sampleAnswer("FARBELOW") as { answer: { gap: { lines: object[]; typed: string | null } } };
+    Object.assign(all.answer.gap.lines[1], { past: true });
+    all.answer.gap.typed = "Years you typed are left as they are.";
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(all)));
+    await open("FARBELOW");
+    expect(gapRows().map((parts) => parts[3])).toEqual(["Value of a share $235.25+$45.81", "Value of a share $220.20+$30.76, past the price", "Value of a share $199.72+$10.28"]);
+    expect(screen.getByTestId("valuation-gap").textContent).toContain("Years you typed are left as they are.");
+  });
+  it("no assumption brings Base nearer: the engine's words, and no table", async () => {
+    const all = sampleAnswer("FARABOVE") as { answer: { gap: object } };
+    Object.assign(all.answer.gap, { lines: [], how: "None of the assumptions measured, changed alone, brings the value nearer the price." });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(all)));
+    await open("FARABOVE");
+    expect(screen.getByTestId("valuation-gap").textContent).toContain("None of the assumptions measured");
+    expect(screen.getByTestId("valuation-gap").querySelector("table")).toBeNull();
+  });
+  it("a slider moved: all of it is of the new values, and the late answer to the older question is never shown", async () => {
+    let free = () => {};
+    slow.gate = new Promise((done) => (free = done));
+    await open("FARBELOW");
+    slow.gate = new Promise(() => {}); // the newer one stays open
+    await press();
+    await put("return_new_capital", "12");
+    const now = read("FARBELOW", { shared: { return_new_capital: "12" } });
+    expect(screen.getByTestId("valuation-gap").textContent).toContain(now.gap!.head);
+    expect(now.gap!.head).toBe("Why Base stands 49.0% below the price");
+    expect(gapRows()[0][0]).toContain("The cost of capital");
+    free();
+    await settle(20);
+    expect(screen.getByTestId("valuation-reach").textContent).not.toContain("36.2%");
+    expect(screen.getByTestId("valuation-reach").textContent).toContain("\u2026");
+    expect(slow.asked).toEqual([{}, { shared: { return_new_capital: "12" } }]);
+  });
+  it("while a change is calculated the line and the list are marked as old, and when it fails they go", async () => {
+    await open("FARBELOW");
+    let free = () => {};
+    gate = new Promise((done) => (free = done));
+    await press();
+    await put("return_new_capital", "12");
+    for (const id of ["valuation-keeps", "valuation-gap"]) expect(screen.getByTestId(id).dataset.old, id).toBe("true");
+    down = true;
+    free();
+    await settle();
+    for (const id of ["valuation-keeps", "valuation-gap"]) expect(screen.queryByTestId(id), id).toBeNull();
+  });
+  it("the second question fails: nothing stands there, and the values stay", async () => {
+    slow.down = true;
+    await open("FARBELOW");
+    expect(screen.queryByTestId("valuation-reach")).toBeNull();
+    expect(screen.queryByTestId("valuation-failed")).toBeNull();
+    expect(gapRows()).toHaveLength(3);
+  });
+  it("a last year's sales to capital far from the median stands in the box of the last year, alone or after the other sentence", async () => {
+    const said = "Last year's sales to capital of 1.44 is the lowest of this company's five years, 34.0% below their median of 2.18, which the rule takes; if 1.44 stood in every forecast year, Base would be $178.95 instead of $190.33 \u2014 an \u201cas if\u201d figure, not a forecast.";
+    await open("SLOWER");
+    expect(screen.getAllByTestId("valuation-last-year").map((el) => el.textContent)).toEqual([said]);
+    cleanup();
+    const all = sampleAnswer("GREW") as { answer: { as_if: { sales_to_capital: object | null } } };
+    all.answer.as_if.sales_to_capital = (sampleAnswer("SLOWER") as typeof all).answer.as_if.sales_to_capital;
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(all)));
+    await open("GREW");
+    expect(screen.getAllByTestId("valuation-last-year").map((el) => el.textContent)).toEqual([lastYear(read("GREW")), said]);
+  });
+  it("losses, so no Bear and no Bull: the reason once, with what he can do, and not in the box above too", async () => {
+    await open("ZZLOSS");
+    fireEvent.click(screen.getByTestId("valuation-more"));
+    const text = block().textContent!;
+    expect(text.match(/loss years/g)).toHaveLength(1);
+    expect(screen.getByTestId("valuation-no-value").textContent).toBe("No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them. Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value.");
   });
 
   it("a company like Boeing: Base alone has a value, and setting Bear's margin gives Bear one", async () => {

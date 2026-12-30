@@ -122,6 +122,10 @@ describe("the request and its answer", () => {
     expect(said).toEqual(sampleAnswer("ZZFORG", { base: { growth: "12" } }));
     expect(JSON.stringify(said)).not.toContain(BASE);
   });
+  it("the second question asks for the searches, and only when it says so in so many words", async () => {
+    for (const searches of [true, "true", 1, undefined]) await press({ company: COMPANY, mine: {}, searches });
+    expect(sent.map(({ body }) => (JSON.parse(body) as { settings: object }).settings)).toEqual([{ searches: true }, { searches: false }, { searches: false }, { searches: false }]);
+  });
   it("keeps nothing between requests, and reads the document, the close and the yield alone", async () => {
     await press();
     await press();
@@ -203,7 +207,7 @@ describe("the request and its answer", () => {
   it("a document the calculation cannot read: its words, no value", async () => {
     const said = "The document of the inputs is of shape 7; this code reads shape 1 only.";
     answer = () => Response.json({ kind: { name: "not read", recommended: null, sentence: said }, missing: [], price_day: null, growth_cut: false, growth_cut_cases: [], suggestions: [], reasons: [], far_outside: [],
-      answer: { refusals: [{ id: "request", case: "all three", sentence: said }], warnings: [], cases: {}, price: null, as_if: null, notes: [], order: null } });
+      answer: { refusals: [{ id: "request", case: "all three", sentence: said }], warnings: [], cases: {}, price: null, as_if: null, notes: [], order: null, keeps_return: null, gap: null } });
     const got = await press();
     expect(got.status).toBe(200);
     expect(readValuation(await got.json())).toMatchObject({ cases: null, refusals: [{ sentence: said }] });
