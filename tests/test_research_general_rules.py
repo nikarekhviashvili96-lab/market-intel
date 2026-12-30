@@ -90,7 +90,7 @@ def test_not_covered_says_which_figure_was_sought_and_no_line_goes_around_it(rea
     assert vague.glance == [] and vague.rules == {check.NO_FIGURE: 1}
     assert judged(ready, edited()).glance == []  # a figure that no statement marks as the one sought would read as if it were
     body = row(result(ready)).body
-    assert body is not None and any(x.startswith("Matter 0 (no figure of today was found: the assets today; not searched ") for x in a.missing(body))
+    assert body is not None and any(x.startswith("Matter 0 (no figure of today was found: the assets today; no search ") for x in a.missing(body))
 
 
 def test_the_line_holds_the_figure_itself_and_the_change_adopted_for_later(ready: Path) -> None:  # noqa: F811

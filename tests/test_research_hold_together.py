@@ -192,5 +192,80 @@ def test_not_covered_says_which_way_was_not_gone(run: Kept) -> None:  # noqa: F8
     marked(run.folder, "q6", figure="the number of licensed insurers")
     ids = ready(run)
     run.write(text((BANK, ids[BANK])))
-    assert f"Matter 5 (the figure sought: the number of licensed insurers; not searched {report._listed([gaps.IN_ENGLISH, gaps.IN_THE_LANGUAGE, gaps.AT_THE_SITE])})" in a.missing(page(run.row()))
+    assert f"Matter 5 (the figure sought: the number of licensed insurers; no search {report._listed([gaps.IN_ENGLISH, gaps.IN_THE_LANGUAGE, gaps.AT_THE_SITE])} was named for it)" in a.missing(page(run.row()))
     assert said and statement  # the names the other files share
+
+
+# ── the reasons of "Not covered" are said only when they are so (the two reviews of Part 1) ─────────────────────────
+DATED = "The minimum charter capital of a bank is 100 billion soums from 1 April 2024."
+RATIO = "The capital adequacy ratio of a commercial bank shall be at least 15%."
+RATIO_OF = "The capital adequacy ratio of a commercial bank shall be at least 15% of its risk-weighted assets."
+
+
+def line_of(body: dict[str, Any], n: int) -> str:
+    [line] = [x for x in a.missing(body) if x == f"Matter {n}" or x.startswith(f"Matter {n} (")]
+    return line
+
+
+def test_the_date_is_not_called_missing_when_the_entry_shown_holds_one(run: Kept) -> None:  # noqa: F811
+    marked(run.folder, "q4", figure="the minimum charter capital of a bank")
+    quoted = [a.quote(2, a.Q_RUSSIAN, "The minimum size of a bank's charter capital is 100 billion soums from 1 April 2024.")]
+    ids = ready(run, {**FOUND, "q4": [{**statement("q4", DATED, 2), "quotes": quoted}]})
+    body = sections(run, ("Matter", [text_block(sentence(DATED, ids[DATED]))]))
+    assert line_of(body, 3) == f"Matter 3 ({report.NOT_CONFIRMED})" and report.NO_DATE not in json.dumps(body["not_covered"])
+    assert "Matter 3" in body["partial"]["partly"]  # and it is not called answered either
+
+
+@pytest.mark.parametrize("asked", ["the maximum number of licensed commercial banks", "the limit a bank may lend to one borrower", "the number of licences the bank withdrew",
+                                   "the fee for a licence of a commercial bank"])
+def test_another_amount_of_the_question_s_own_statement_is_not_its_figure(run: Kept, asked: str) -> None:  # noqa: F811
+    """The statement gives a ratio; the question asks for a number of things or an amount of money. Its date is not what is missing."""
+    marked(run.folder, "q2", figure=asked)
+    ids = ready(run, {**FOUND, "q2": [statement("q2", RATIO, quoted=a.Q_RATIO, level="law")]})
+    body = sections(run, ("Matter", [text_block(sentence(RATIO, ids[RATIO]))]))
+    assert line_of(body, 1).startswith(f"Matter 1 (no figure of today was found: {asked}")
+
+
+@pytest.mark.parametrize("asked", ["the number of commercial banks", "the number of banks breaching the capital ratio", "the amount of capital of a commercial bank",
+                                   "the total assets of commercial banks"])
+def test_a_figure_of_another_kind_does_not_stand_in_another_part(run: Kept, asked: str) -> None:  # noqa: F811
+    """A "number of" needs a counted thing of that kind, an amount of money a currency: a ratio that shares the words is neither."""
+    marked(run.folder, "q6", figure=asked)
+    ids = ready(run, {**FOUND, "q2": [statement("q2", RATIO_OF, quoted=a.Q_RATIO, level="law")]})
+    body = sections(run, ("Matter", [text_block(sentence(RATIO_OF, ids[RATIO_OF]))]))
+    assert line_of(body, 5).startswith(f"Matter 5 (the figure sought: {asked}") and report.ELSEWHERE not in json.dumps(body["not_covered"])
+
+
+@pytest.mark.parametrize(("asked", "is_there"), [
+    ("the capital adequacy ratio of a commercial bank", True), ("the ratio of capital to the risk-weighted assets of a commercial bank", True),
+    ("the number of commercial banks", False)])
+def test_a_ratio_stands_in_another_part_for_a_question_that_asks_a_ratio(run: Kept, asked: str, is_there: bool) -> None:  # noqa: F811
+    marked(run.folder, "q6", figure=asked)
+    ids = ready(run, {**FOUND, "q2": [statement("q2", RATIO_OF, quoted=a.Q_RATIO, level="law")]})
+    body = sections(run, ("Matter", [text_block(sentence(RATIO_OF, ids[RATIO_OF]))]))
+    assert (line_of(body, 5) == f"Matter 5 ({report.ELSEWHERE})") is is_there
+
+
+@pytest.mark.parametrize(("asked", "text", "kind"), [
+    ("the number of commercial banks", "It licensed 12 commercial banks.", True), ("the number of commercial banks", "Commercial banks | 12", True),
+    ("the number of commercial banks", "Commercial banks hold 12% of the assets.", False), ("the number of commercial banks", "Commercial banks paid 12 million lari.", False),
+    ("the number of commercial banks", "The 12 branches of commercial banks.", False), ("the number of commercial banks", "Commercial banks were counted in 2024.", False),
+    ("the capital ratio", "The capital ratio is 15%.", True), ("the capital ratio", "The capital is 15 million lari.", False), ("the share of state banks", "State banks hold 40 per cent.", True),
+    ("the minimum capital of a bank", "The minimum capital is 100 billion soums.", True), ("the minimum capital of a bank", "The minimum capital is 15% of assets.", False),
+    ("the term of an appeal", "An appeal takes 30 days.", True), ("the minimum capital of a bank", "The minimum capital was set in 2024.", False)])
+def test_the_kind_of_amount_a_figure_asks_for(asked: str, text: str, kind: bool) -> None:
+    wanted = {report._plain_word(word) for word in report._WORD.findall(asked) if len(word) > 2} - report._NO_MARK
+    assert report._is_of_the_kind(asked, text, (), wanted) is kind
+
+
+def test_a_search_that_was_made_is_not_called_not_made(run: Kept) -> None:  # noqa: F811
+    """The sessions searched in English, in the language and at the site, and named none of it for this question: nobody knows
+    that it was "not searched", only that no such search was named for it."""
+    from tests.test_research_rounds import searched
+    marked(run.folder, "q2", figure="the number of banks fined")
+    for name in ("reading-1", "reading-2", "reading-3", "reading-4", "reading-5"):
+        searched(run.folder, name, "number of banks fined Georgia", "site:bank.gov.ge fines banks", LOCAL)
+    ids = ready(run)
+    body = sections(run, ("Matter", [text_block(sentence(BANK, ids[BANK]))]))
+    assert "not searched" not in json.dumps(body["not_covered"])
+    assert line_of(body, 1).endswith(f"; no search {report._listed([gaps.IN_ENGLISH, gaps.IN_THE_LANGUAGE, gaps.AT_THE_SITE])} was named for it)")

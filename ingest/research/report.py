@@ -34,7 +34,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ingest.research import check, claims, doubts, fetch, findings, form, gaps, hosts, latin, plan, roles
+from ingest.research import check, claims, doubts, fetch, figures, findings, form, gaps, hosts, latin, plan, roles
 from ingest.research import text as t
 from ingest.research.check import Refused
 
@@ -92,6 +92,7 @@ NOTHING_SHOWN = 'what was found stands under "Also found"'
 FIGURE_NOT_SHOWN = "its figure of today was found, but is not in this report"
 ELSEWHERE = "its figure stands in another part of this report"
 NO_DATE, ONLY_LATER = "the date of its figure was not found", "the figure in force today was not found, only one for later"
+NOT_CONFIRMED = "its figure is in this report, but was not confirmed with its date"  # the entry shown holds a year: nobody may say that none was found
 MOST_LINES, MOST_LINE = 6, 280  # of "Not covered" that stand open, and characters of each
 ANSWERED, PARTLY, OPEN = "answered", "partly answered", "open"
 # Words of a figure's description that do not tell it from another figure
@@ -105,6 +106,34 @@ _FILE_NAME = re.compile(r"\.(?:pdf|docx?|xlsx?|html?|aspx?|php|txt|zip)\b|\w_\w|
 def _plain_word(word: str) -> str:
     said = t.fold(word).casefold().removesuffix("'s").strip("'")
     return said[:-1] if len(said) > 3 and said.endswith("s") else said
+
+
+# ── the kind of amount a figure asks for ───────────────────────────────────────────────────────────────────────────
+_ASKS_A_COUNT = re.compile(r"\b(?:number|count|how\s+many)\b", re.IGNORECASE)
+_ASKS_A_SHARE = re.compile(r"\b(?:ratios?|shares?|rates?|percent\w*|per\s?cent|proportion|yield|margin)\b|%", re.IGNORECASE)
+_SHARES = frozenset(("%", "pp", "bp", "‰"))
+
+
+def _is_of_the_kind(asked: str, text: str, columns: Sequence[str], wanted: set[str]) -> bool:
+    """The text holds an amount of the kind the figure's description asks for: a "number of" a counted thing that the
+    description names ("12 commercial banks", "Commercial banks | 12"), a ratio, share or rate a per cent, and every other
+    one an amount that is no per cent and no bare year. A ratio that shares the words of a count is not that count."""
+    said = t.flat(t.fold(_NO_FIGURE.sub(" ", text)))
+    found = figures.amounts(said)
+    if _ASKS_A_COUNT.search(asked):
+        def counts(x: figures.Amount) -> bool:
+            after = figures._until(said[x.end:x.end + 60])
+            if x.unit or x.scale != 1 or re.fullmatch(r"(?:19|20)\d\d", said[x.number_start:x.number_end]):
+                return False
+            if after.strip():
+                things = {figures._stem(word) for word in wanted}
+                return figures._is_counted(after, things)
+            return bool(wanted & _words([re.split(r"[.;,()]|\d", said[max(0, x.start - 60):x.start])[-1], *columns]))  # the cell before it, or its column
+        return any(map(counts, found))
+    if _ASKS_A_SHARE.search(asked):
+        return any(x.unit in _SHARES for x in found)
+    return any(x.unit not in _SHARES and (x.unit or x.scale != 1 or not re.fullmatch(r"(?:19|20)\d\d", said[x.number_start:x.number_end])
+                                          and re.match(r"\s?[^\W\d_]{2}", said[x.end:])) for x in found)
 
 
 def _words(texts: Iterable[str]) -> set[str]:
@@ -274,7 +303,8 @@ class Report:
     def states(self) -> dict[str, tuple[str, str]]:
         """Question → ANSWERED, PARTLY or OPEN, and what is missing in plain words. It is asked of what a reader finds: open is a
         question of which nothing stands in the report; partly answered one whose figure of today is missing or has no date,
-        and one that stands only under "Also found", which is closed. A figure that is in the report is never missing."""
+        and one that stands only under "Also found", which is closed. A figure that is in the report is never missing, and no
+        reason is given that may be false: the date is "not found" only when no entry that shows the figure holds a year."""
         entries = _all_entries(self)
         asks_for = {s["id"]: s["question"] for s in self.settled.statements}
         shown = {asks_for[i] for entry in entries if not entry.get("by_code") and (self.no_text or entry.get("not_reviewed", True)) for i in entry["rests_on"] if i in asks_for}
@@ -291,7 +321,7 @@ class Report:
                 if stands == "elsewhere":
                     return PARTLY, ELSEWHERE
                 if stands:
-                    return PARTLY, ONLY_LATER if (id_, "later") in figures and (id_, "now") not in figures else NO_DATE
+                    return PARTLY, ONLY_LATER if (id_, "later") in figures and (id_, "now") not in figures else NO_DATE if stands == "own" else NOT_CONFIRMED
                 return PARTLY, f"no figure of today was found: {q['figure']}"
             if id_ in untold and not stands:
                 return PARTLY, FIGURE_NOT_SHOWN
@@ -301,9 +331,10 @@ class Report:
 
     def _holds_the_figure(self, q: Mapping[str, Any]) -> str | None:
         """A sentence, line or row of the report holds an amount and speaks of the figure this question asks for: one that rests
-        on a statement of the question ("own") says that statement's figure or shares a word with the figure's description; any
-        other one ("elsewhere") has every word that tells it from other figures."""
-        found = None
+        on a statement of the question ("own"; "own, dated" when one such entry holds a year) says that statement's figure, or
+        shares a word with the figure's description and holds an amount of the kind it asks for; any other one ("elsewhere")
+        has every word that tells it from other figures, and an amount of that kind (_is_of_the_kind)."""
+        found, is_own, is_dated = None, False, False
         said = {_plain_word(word) for word in _WORD.findall(t.fold(q["figure"])) if len(word) > 2}
         wanted = {word for word in said if word not in _NO_MARK} or said
         own = {s["id"] for s in self.settled.statements if s["question"] == q["id"]}
@@ -313,13 +344,12 @@ class Report:
             text = " · ".join(_said_in(entry))
             if claims.is_figure(_NO_FIGURE.sub(" ", text)):
                 there = _words([text, *columns])
-                if own & {*entry["rests_on"]} and any(amount <= {*t.numbers(text)} for amount in amounts):
-                    return "own"
-                if own & {*entry["rests_on"]} and wanted & there:
-                    return "own"
-                if wanted <= there:
+                is_kind = _is_of_the_kind(q["figure"], " | ".join(_said_in(entry)), columns, wanted)
+                if own & {*entry["rests_on"]} and (any(amount <= {*t.numbers(text)} for amount in amounts) or wanted & there and is_kind):
+                    is_own, is_dated = True, is_dated or t.has_year(text)
+                elif wanted <= there and is_kind:
                     found = "elsewhere"
-        return found
+        return ("own, dated" if is_dated else "own") if is_own else found
 
     def _without_its_figure(self) -> set[str]:
         """The questions that ask for a figure and whose figure of today was found but is said in no entry shown: the reader would
@@ -824,13 +854,14 @@ def not_covered(report: Report, record: check.Record) -> dict[str, list[str]] | 
     """What stands at the report's end: `lines`, at most MOST_LINES short ones on main questions, the open ones first; `more`,
     behind "More": the other main ones, then the other questions, the institutions whose findings are missing and, when the
     request asks for it, who is behind the bodies the report names. What no session was asked is told as not asked, never as
-    looked for."""
+    looked for; and a way of searching is told as not named for the question, never as not gone."""
     states = report.states()
 
     def line(q: Mapping[str, Any]) -> str:
         state, missing = states[q["id"]]
-        ways = report.ways_left.get(q["id"], ()) if missing not in (ELSEWHERE, NOTHING_SHOWN, FIGURE_NOT_SHOWN, NO_DATE, ONLY_LATER) else ()
-        more = [*([missing] if missing else []), *([f"not searched {_listed(ways)}"] if ways else []), *([] if q["id"] in report.asked else ["not asked"])]
+        ways = report.ways_left.get(q["id"], ()) if missing not in (ELSEWHERE, NOTHING_SHOWN, FIGURE_NOT_SHOWN, NO_DATE, NOT_CONFIRMED, ONLY_LATER) else ()
+        # Only the searches a session named for a question are known to be its own: another one may have been made (the review of Part 1)
+        more = [*([missing] if missing else []), *([f"no search {_listed(ways)} was named for it"] if ways else []), *([] if q["id"] in report.asked else ["not asked"])]
         return q["title"] + (f" ({'; '.join(more)})" if more else "")
 
     def order(q: Mapping[str, Any]) -> int:
