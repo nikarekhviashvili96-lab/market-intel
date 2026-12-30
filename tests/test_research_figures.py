@@ -121,7 +121,7 @@ def test_a_number_the_source_writes_otherwise_costs_no_statement(folder: Path, s
     # two figures of two years are no range, and one end of a range is not the figure
     ("8-12%", "8% in 2020 and 12% in 2024"), ("8% to 12%", "12% to 8%"), ("USD 5", "USD 5-10"), ("10 million tenge", "5-10 million tenge"),
     # the period and the thing after "per"
-    ("USD 1,000 per branch", "USD 1,000 per account"), ("USD 1,000 per month", "USD 1,000 per branch"),
+    ("USD 30 per branch", "USD 30 per account"), ("USD 30 per month", "USD 30 per branch"),
     ("4% of insured deposits", "4% of insured loans and deposits"),
     # "AT1" is a name, and its "1" no amount
     ("1 bank", "The AT1 capital of a bank rose."), ("2 banks", "AT2 and AT-2 instruments of banks"),
@@ -196,17 +196,48 @@ def test_a_right_figure_stands_beside_those(value: str, source: str) -> None:
     assert stands(value, source)
 
 
+# ── the second look: right figures the repairs had lost, and the wrong ones beside them ─────────────────────────────
+@pytest.mark.parametrize(("value", "source"), [
+    # the new value of a change is no end of a range
+    ("14.25%", "The rate was cut from 14.5% to 14.25%."), ("EUR 100,000", "The amount was raised from EUR 50,000 to EUR 100,000."), ("3.1%", "Inflation fell from 4.2% to 3.1%."),
+    # a "not" that forbids to pass the number leaves the number
+    ("10%", "No person shall hold more than 10% of the shares."), ("8%", "A bank may not operate with a ratio below 8%."), ("5.0%", "The board did not change the rate and kept it at 5.0%."),
+    ("4%", "A fee of 4% is charged without delay."), ("at least 15%", "The ratio is 15% or more."), ("up to 15%", "The share is 15% or less."),
+    ("50 basis points", "The rate rose by 0.5 percentage points."), ("0.5 percentage points", "The rate rose by 50 basis points."),
+    # an aside of a sentence
+    ("15%", "The minimum ratio (15%) applies to every bank."), ("2.5%", "A buffer (2.5%) is held."),
+])
+def test_a_right_figure_the_repairs_had_lost(value: str, source: str) -> None:
+    assert stands(value, source)
+
+
+@pytest.mark.parametrize(("value", "source"), [
+    ("14.5%", "The rate was cut from 14.5% to 14.25%."), ("EUR 50,000", "The amount was raised from EUR 50,000 to EUR 100,000."), ("12%", "The ratio is from 8% to 12%."),
+    ("4%", "The rate is not 4%."), ("4%", "The rate was not high and is not 4%."), ("4%", "Net margin (4%) was weak."), ("4%", "Growth: (4%)"), ("4%", "The interest rate (4%)"),
+    ("at least 15%", "The ratio is 15% or less."), ("up to 15%", "The ratio is 15% or more."), ("0.5%", "The rate rose by 50 basis points."), ("50 basis points", "The rate is 0.5%."), ("5 basis points", "It rose by 0.5 percentage points."),
+    ("10 active banks", "10 banks, 7 of them active"),
+])
+def test_the_wrong_ones_beside_them_still_fall(value: str, source: str) -> None:
+    assert not stands(value, source)
+
+
+def test_a_narrower_table_right_under_a_wider_one_keeps_its_own_headings() -> None:
+    folded = t.fold("Bank | Assets, million euros | City\nA | 5 | X\nYear | Branches\n2025 | 7")
+    first = folded.rfind("2025")
+    assert not figures.stands("EUR 7 million", folded, first, len(folded)) and figures.stands("7 branches", folded, first, len(folded))
+
+
 def as_source(value: str, source: str) -> str | None:
     folded = t.fold(source)
     return figures.as_the_source(value, folded, 0, len(folded))
 
 
 @pytest.mark.parametrize(("value", "source", "shown"), [
-    ("USD 1,000", "The limit is $1,000.", "$1,000"), ("USD 1,000 per month", "The limit is $1,000 monthly.", "$1,000 per month"), ("USD 1,000", "It is 1,000 dollars.", "1,000 dollars"),
+    ("USD 1,000", "The limit is $1,000.", "$1,000"), ("USD 30 per month", "The fee is $30 monthly.", "$30 per month"), ("USD 1,000", "It is 1,000 dollars.", "1,000 dollars"),
     ("$1,000", "The limit is CAD 1,000.", "CAD 1,000"), ("$500", "It costs HK$500.", "HK$500"), ("$5 million", "It paid USD 5m.", "USD 5m"), ("5 billion som", "It is KGS 5 billion.", "KGS 5 billion"),
     # never from another currency, number, scale or period
     ("USD 1,000", "The limit is CAD 1,000.", None), ("USD 1,000", "The limit is HK$1,000.", None), ("USD 1,000", "The limit is $1,000 million.", None), ("USD 1,000", "The limit is $2,000.", None),
-    ("USD 1,000 per month", "The limit is $1,000 a year.", None), ("USD 1,000", "The limit is not $1,000.", None), ("USD 1,000", "The limit is EUR 1,000.", None), ("USD 1,000", "The limit is USD 1,000.", None),
+    ("USD 30 per month", "The fee is $30 a year.", None), ("USD 1,000", "The limit is not $1,000.", None), ("USD 1,000", "The limit is EUR 1,000.", None), ("USD 1,000", "The limit is USD 1,000.", None),
     ("USD 1,000", "Paid, $ | Fee\n1,000 | 5", None),
 ])
 def test_the_source_s_own_currency_is_the_figure_and_none_is_guessed(value: str, source: str, shown: str | None) -> None:

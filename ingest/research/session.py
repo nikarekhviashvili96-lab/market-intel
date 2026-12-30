@@ -441,7 +441,11 @@ def project_names(root: Path = ROOT) -> frozenset[str]:
 
 def _started(messages: Sequence[Any]) -> dict[str, Any] | None:
     """The session's own start message in the execution file: written by the client, not by the model."""
-    return next((m for m in messages if isinstance(m, dict) and m.get("type") == "system" and m.get("subtype") == "init"), None)
+    return next(iter(_starts(messages)), None)
+
+
+def _starts(messages: Sequence[Any]) -> list[dict[str, Any]]:
+    return [m for m in messages if isinstance(m, dict) and m.get("type") == "system" and m.get("subtype") == "init"]
 
 
 def _names(value: Any) -> list[str] | None:
@@ -458,12 +462,11 @@ def _servers(started: Mapping[str, Any]) -> list[str] | None:
 
 def own_tools_only(messages: Sequence[Any], kind: str) -> bool:
     """The session's own start message names no tool beyond those of its kind (and the two the client always keeps), and
-    its only tool server is our reader — none at all for the probe, which has no reader. No start message: False."""
-    started = _started(messages)
-    tools = None if started is None else _names(started.get("tools"))
-    if started is None or tools is None:
-        return False
-    return set(tools) - set(UNREMOVABLE_TOOLS) <= allowed_tools(kind) and _servers(started) == ([] if kind == "probe" else ["reader"])
+    its only tool server is our reader — none at all for the probe, which has no reader. No start message: False; of several
+    each must hold."""
+    starts, servers = _starts(messages), [] if kind == "probe" else ["reader"]
+    named = [(_names(started.get("tools")), _servers(started)) for started in starts]
+    return bool(starts) and all(tools is not None and set(tools) - set(UNREMOVABLE_TOOLS) <= allowed_tools(kind) and there == servers for tools, there in named)
 
 
 def review_proofs(messages: Sequence[Any]) -> dict[str, bool]:

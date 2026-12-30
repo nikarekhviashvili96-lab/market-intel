@@ -113,7 +113,7 @@ def _plain_word(word: str) -> str:
 
 # ── the kind of amount a figure asks for ───────────────────────────────────────────────────────────────────────────
 _ASKS_A_COUNT = re.compile(r"\b(?:number|count|how\s+many)\b", re.IGNORECASE)
-_ASKS_A_SHARE = re.compile(r"\b(?:ratios?|shares?|rates?|percent\w*|per\s?cent|proportion|yield|margin)\b|%", re.IGNORECASE)
+_ASKS_A_SHARE = re.compile(r"\b(?:ratios?|shares?|rates?|percent\w*|per\s?cent|proportion|yield|margin|buffers?|levels?|inflation|growth|requirements?|to\s+gdp|non-performing)\b|%", re.IGNORECASE)
 _SHARES = frozenset(("%", "pp", "bp", "‰"))
 
 
@@ -128,7 +128,7 @@ def _is_of_the_kind(asked: str, text: str, columns: Sequence[str], wanted: set[s
             after = figures._until(said[x.end:x.end + 60])
             if x.unit or x.scale != 1 or re.fullmatch(r"(?:19|20)\d\d", said[x.number_start:x.number_end]):
                 return False
-            if after.strip():
+            if (first := figures._WORD.search(after)) and first[0].casefold() not in figures._PREPOSITIONS:
                 things = {figures._stem(word) for word in wanted}
                 return figures._is_counted(after, things)
             return bool(wanted & _words([re.split(r"[.;,()]|\d", said[max(0, x.start - 60):x.start])[-1], *columns]))  # the cell before it, or its column

@@ -252,6 +252,8 @@ def test_a_ratio_stands_in_another_part_for_a_question_that_asks_a_ratio(run: Ke
     ("the number of commercial banks", "The 12 branches of commercial banks.", False), ("the number of commercial banks", "Commercial banks were counted in 2024.", False),
     ("the capital ratio", "The capital ratio is 15%.", True), ("the capital ratio", "The capital is 15 million lari.", False), ("the share of state banks", "State banks hold 40 per cent.", True),
     ("the minimum capital of a bank", "The minimum capital is 100 billion soums.", True), ("the minimum capital of a bank", "The minimum capital is 15% of assets.", False),
+    ("the size of the capital requirement", "A bank holds 15% of its risk-weighted assets.", True), ("the level of non-performing loans", "Non-performing loans | 3.1%", True), ("the capital buffer", "The buffer is 2.5%.", True),
+    ("the number of commercial banks", "The number of commercial banks was 38 in January.", True), ("the number of commercial banks", "The number of branches was 38 in January.", False),
     ("the term of an appeal", "An appeal takes 30 days.", True), ("the minimum capital of a bank", "The minimum capital was set in 2024.", False)])
 def test_the_kind_of_amount_a_figure_asks_for(asked: str, text: str, kind: bool) -> None:
     wanted = {report._plain_word(word) for word in report._WORD.findall(asked) if len(word) > 2} - report._NO_MARK

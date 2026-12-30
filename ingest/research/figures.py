@@ -73,8 +73,8 @@ _PERIODS = {"day": r"(?:per|a|each|every)\s+(?:calendar\s+)?day|/\s?day|daily|в
             "month": r"(?:per|a|each|every)\s+(?:calendar\s+)?month|/\s?month|monthly|в\s+месяц|ежемесячн\w*|თვეში", "quarter": r"(?:per|a|each|every)\s+quarter|/\s?quarter|quarterly|в\s+квартал",
             "year": r"(?:per|a|each|every)\s+(?:calendar\s+)?year|/\s?year|per\s+annum|p\.\s?a\.|yearly|annual(?:ly)?|в\s+год|ежегодн\w*|წელიწადში|წელს"}
 _PERIOD = re.compile("|".join(f"(?P<{name}>(?<![^\\W_])(?:{words})(?![^\\W_]))" for name, words in _PERIODS.items()), re.IGNORECASE)
-_BOUNDS = (re.compile(r"\bup\s+to\b|\bat\s+most\b|\bmaximum\b|\bmax\b|\b(?:no|not)\s+(?:more|higher|greater)\s+than\b|\bnot?\s+exceed\w*\b|\bceiling\b|\bcapped\b|\bwithin\b|не\s+(?:более|выше|превыша\w*)|\bдо\b|არაუმეტეს|მდე\b", re.IGNORECASE),
-           re.compile(r"\bat\s+least\b|\bminimum\b|\bmin\b|\bminimal\b|\bsmallest\b|\b(?:no|not)\s+(?:less|lower|fewer)\s+than\b|\bfloor\b|не\s+(?:менее|ниже)|\bминимальн\w*|არანაკლებ|მინიმალურ\w*|მინიმუმ", re.IGNORECASE))
+_BOUNDS = (re.compile(r"\bup\s+to\b|\bat\s+most\b|\bmaximum\b|\bmax\b|\b(?:no|not)\s+(?:more|higher|greater)\s+than\b|\bnot?\s+exceed\w*\b|\bceiling\b|\bcapped\b|\bwithin\b|\bor\s+(?:less|lower|fewer)\b(?!\s+than)|не\s+(?:более|выше|превыша\w*)|\bдо\b|არაუმეტეს|მდე\b", re.IGNORECASE),
+           re.compile(r"\bat\s+least\b|\bminimum\b|\bmin\b|\bminimal\b|\bsmallest\b|\b(?:no|not)\s+(?:less|lower|fewer)\s+than\b|\bfloor\b|\bor\s+(?:more|higher|greater)\b(?!\s+than)|не\s+(?:менее|ниже)|\bминимальн\w*|არანაკლებ|მინიმალურ\w*|მინიმუმ", re.IGNORECASE))
 _FILLER = frozenset("""the a an of for in at by as and or to per each every is are was were be been being has have had with on from than that this which it its total about approximately around some
     over under above below more less not no up least most maximum minimum max min exceed ceiling floor only today now currently end since until both all stood amounted equal equals reached
     against between during after before under into out their his her there these those can may must shall will would""".split())
@@ -82,10 +82,12 @@ _WORD = re.compile(r"[^\W\d_]{2,}")
 _BESIDE = 60  # characters around a number in which its thing stands
 _COUNTED = re.compile(r"\b(?:number|count|quantity|количество|число|რაოდენობა)\b", re.IGNORECASE)
 _TIMES = frozenset(("day", "week", "month", "quart", "year", "hour", "minut"))
+_ASIDE = re.compile(r"\b(?:ratio|rate|buffer|limit|requirement|surcharge|fee|cap|threshold|minimum|maximum|level)\s\($", re.IGNORECASE)
+_VERB = re.compile(r"\s(?:is|are|was|were|shall|must|may|will|has|have|appl(?:y|ies|ied)|remains?|remained)\b", re.IGNORECASE)
 _JOINED = re.compile(r"\s*(?:-|to|до)\s*", re.IGNORECASE)
 _NON = re.compile(r"\bnon[-\s]", re.IGNORECASE)  # "non-bank" is one word, and not "bank"
 # "not 4%" is another statement than "4%"; "not more than 4%" is a bound, and those are taken away first
-_NOT = re.compile(r"\b(?:not|never|no|neither|nor|cannot|without)\b|n['’]t\b|\b(?:не|нет|ни|არ|არა|არც)\b", re.IGNORECASE)
+_NOT = re.compile(r"\b(?:not|never|no|neither|nor|cannot)\b|n['’]t\b|\b(?:не|нет|ни|არ|არა|არც)\b", re.IGNORECASE)
 _TOGETHER = frozenset(("and", "or", "nor", "plus", "и", "или", "და", "ან"))  # "40 insurers and banks" are not 40 banks
 
 
@@ -100,6 +102,7 @@ class Amount:
     number_end: int
     mark: str = ""  # "." or "," when the number has that one mark with three digits behind it: 1,234 or 1.234
     other: tuple[int, Decimal] | None = None  # of a range: which end the other one is (0 the first), and its size
+    is_new: bool = False  # the end of a change: "cut from 14.5% to 14.25%"
     is_doubtful: bool = False  # "(4%)": a negative amount of an account, or an aside; nobody can tell
 
     @property
@@ -174,7 +177,9 @@ def amounts(said: str) -> list[Amount]:
             value = -value
         elif m[0][0].isdigit() and before.endswith("(") and after.startswith(")"):
             value, b, after = -value, b + 1, after[1:]  # "(300)" of an account, "(2.5)%"
-        is_doubtful = m[0][0].isdigit() and before.endswith("(") and bool(re.match(rf"\s?(?:{_SHARE.pattern})\s?\)", after, re.IGNORECASE))
+        is_bracket = m[0][0].isdigit() and before.endswith("(") and bool(re.match(rf"\s?(?:{_SHARE.pattern})\s?\)", after, re.IGNORECASE))
+        # "The minimum ratio (15%) applies": an aside of a sentence, and no negative amount
+        is_doubtful = is_bracket and not (_ASIDE.search(before) and _VERB.match(after.partition(")")[2]))
         start, end, unit, scale = a, b, "", Decimal(1)
         lead = next((c for c in _CURRENCY.finditer(before) if re.fullmatch(r"\s?", before[c.end():]) or _SCALE.fullmatch(before[c.end():].strip())), None)
         if lead:
@@ -223,7 +228,8 @@ def amounts(said: str) -> list[Amount]:
                 found[n] = replace(second, unit=first.unit)
             if not found[n - 1].unit:
                 found[n - 1] = replace(found[n - 1], unit=found[n].unit)
-            found[n - 1], found[n] = replace(found[n - 1], other=(1, found[n].size)), replace(found[n], other=(0, found[n - 1].size))
+            is_new = bool(_CHANGE.search(_until(text[max(0, first.start - 90):first.start], True)))
+            found[n - 1], found[n] = replace(found[n - 1], other=(1, found[n].size)), replace(found[n], other=(0, found[n - 1].size), is_new=is_new)
     return found
 
 
@@ -231,6 +237,10 @@ def _same_unit(wanted: str, there: str) -> bool:
     """One currency under two names, or a name only one currency has ("pounds" and GBP). A name several countries share is
     never told as one of them, and none of them as the bare name: "$" is not "USD", nor "CAD" a bare "$"."""
     return wanted == there or _SHARED.get(wanted) == {there}
+
+
+def _in_points(x: Amount) -> Amount:
+    return replace(x, value=x.value * 100, unit="bp", mark="") if x.unit == "pp" else x
 
 
 def _kin(wanted: str, there: str) -> bool:
@@ -359,15 +369,27 @@ def _clause(text: str, x: Amount, low: int, high: int) -> str:
     return text[first:last.start() if last else high]
 
 
+def _alone(text: str, x: Amount, low: int, high: int) -> str:
+    """The clause of a bare number, no further than the next number: "10 banks, 7 of them active" are not 10 active ones."""
+    first = max((m.end() for m in _WRITTEN.finditer(text, low, x.start)), default=low)
+    behind = _WRITTEN.search(text, x.end, high)
+    return _clause(text, x, first, behind.start() if behind else high)
+
+
 def _negated(text: str, x: Amount, low: int, high: int) -> bool:
     """A "not" stands with this number in its clause: before it with no other number between ("the rate is not 4%"), or
     right behind it ("4% is not the rate"). The "not" of a bound ("not more than") is none."""
     before, after = _until(text[max(low, x.start - _BESIDE):x.start], True), text[x.end:min(high, x.end + 20)]
     for rule in _BOUNDS:
         before = rule.sub(" ", before)
-    return bool(_NOT.search(before) or _NOT_BEHIND.match(after))
+    before = re.split(r"\band\b", before)[-1]
+    denies = list(_NOT.finditer(before))
+    # "no person may hold more than 10%": what is denied is to pass the number
+    return bool(denies and not _CROSSES.search(before[denies[-1].end():]) or _NOT_BEHIND.match(after))
 
 
+_CHANGE = re.compile(r"\b(?:rais\w+|increas\w+|cut|lower(?:ed|ing)|reduc\w+|decreas\w+|f[ea]ll\w*|r[io]se\w*|risen|gr[eo]w\w*|declin\w+|dropp?\w*|chang\w+|mov\w+|improv\w+|up|down)\b[^|]*\bfrom\s*$", re.IGNORECASE)
+_CROSSES = re.compile(r"\b(?:exceed\w*|more\s+than|less\s+than|fewer\s+than|(?:higher|lower|greater)\s+than|below|above|under|over|within)(?:\s+\w+){0,1}\s*$", re.IGNORECASE)
 _NOT_BEHIND = re.compile(r"\s*(?:(?:is|are|was|were|does|do|did|has|have|will|would|shall|should|can|could|may|must)\s*)?(?:not\b|n['’]t\b|never\b)", re.IGNORECASE)
 
 
@@ -437,6 +459,8 @@ def _pairs(value: str, folded: str, start: int, end: int, is_kin: bool = False) 
     def holds(w: Amount, x: Amount) -> bool:
         if x.is_doubtful or w.is_doubtful:
             return False
+        if {w.unit, x.unit} == {"pp", "bp"}:
+            w, x = _in_points(w), _in_points(x)  # half a percentage point is 50 basis points; a per cent is neither
         if x.unit or x.scale != 1:
             if w.size != x.size or w.unit and not same(w.unit, x.unit):
                 return False
@@ -446,7 +470,7 @@ def _pairs(value: str, folded: str, start: int, end: int, is_kin: bool = False) 
             return False  # the headings of a bare number are looked for only when it may be the wanted one
         headings = _headings(folded, x.number_start, x.number_end)
         x = _with_heading(x, headings)
-        if w.size != x.size or w.unit and not same(w.unit, x.unit) or w.other != x.other or not _same_mark(w, x, folded):
+        if w.size != x.size or w.unit and not same(w.unit, x.unit) or w.other != x.other and not (x.is_new and w.other is None) or not _same_mark(w, x, folded):
             return False
         if _negated(said, w, 0, len(said)) != _negated(text, x, start, end):
             return False
@@ -457,7 +481,7 @@ def _pairs(value: str, folded: str, start: int, end: int, is_kin: bool = False) 
             beside = _period(_until(text[x.end:min(end, x.end + 25)]))
             if beside and not wants <= beside or not beside and _period(quoted) != wants:
                 return False
-        known = {_stem(word) for word in _WORD.findall(_NON.sub("non", " ".join([_clause(text, x, start, end), *headings])))}
+        known = {_stem(word) for word in _WORD.findall(_NON.sub("non", " ".join([_clause(text, x, start, end) if x.unit or x.scale != 1 else _alone(text, x, start, end), *headings])))}
         if not set(things) <= known:
             return False
         if w.unit:
