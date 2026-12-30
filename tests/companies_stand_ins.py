@@ -176,7 +176,9 @@ class Memory(Store):
         return next((row["id"] for row in self._of("companies", cik=str(cik))), None)
 
     def added_since(self, moment: dt.datetime) -> int:
-        return len({row["addition_id"] for row in self._of("readings", outcome="stored") if row["addition_id"] and row["ended_at"] >= moment})
+        stored = self._of("readings", outcome="stored")
+        before = {row["company_id"] for row in stored if row["ended_at"] < moment}
+        return len({row["company_id"] for row in stored if row["ended_at"] >= moment} - before)
 
     def refused_since(self, addition: uuid.UUID, moment: dt.datetime) -> bool:
         return any(row["ended_at"] >= moment for row in self._of("readings", addition_id=addition, outcome="day limit reached"))

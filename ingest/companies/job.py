@@ -1,9 +1,12 @@
 """The job of Companies (SPEC-0026 REQ-2602, REQ-2603, REQ-2622, REQ-2625; ADR-0119; PLAN-0017 T4): python -m ingest.companies.job
 
-It takes the companies the owner asked for that have no finished reading and, when COMPANIES_REFRESH is "true", also those already
-on the site. For each it asks the SEC two things, the company's record and its figures, and stores the figures, the audit
+It takes the companies the owner asked for that have no finished reading, the tickers given by hand at the start of the run in
+GitHub (at most ten; they are read from the file GitHub names in GITHUB_EVENT_PATH, never from a setting GitHub prints) and, when
+COMPANIES_REFRESH is "true", also those already on the site. For each it asks the SEC two things, the company's record and its figures, and stores the figures, the audit
 checks, the measures and the proposed playbook in ONE transaction: a company is stored whole or not at all. How it went is a row of
-companies.readings, in a plain sentence the owner reads on the site.
+companies.readings, in a plain sentence the owner reads on the site. A reading needs a wish or a company: a ticker given by hand that
+is unknown, already on the site, held back by the day's limit or not readable is only counted in the log, and nothing is written. One
+already on the site is read again only with the refresh, as one of the companies on the site: the same company is never asked twice in a run.
 
 A refusal or silence of the SEC ends the asking, not the run: the companies left are marked "could not be refreshed", and the
 exit code is 0. One company's bad data ends only that company's reading. The exit code is 1 when a setting is missing, a
@@ -33,7 +36,11 @@ from ingest.companies.figures import (
 from ingest.companies.prove import names as names_only
 from ingest.companies.store import Asked, Row, Store
 
-MOST_A_DAY = 10  # companies added (REQ-2602); a new reading of one that is there does not count
+MOST_A_DAY = 10  # companies added (REQ-2602), asked for on the site and given by hand together; a new reading of one that is there does not count
+MOST_BY_HAND = 10  # tickers in one start
+# The only companies a start by hand may add: the first ten, named by the owner (PLAN-0017 T10; his order of 2026-12-29). Any other
+# company needs his press on the site, so whoever else could start the run cannot choose what is stored.
+NAMED = ("MSFT", "WMT", "BA", "AAPL", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "PG")
 MOST_CHECKS = 5_000  # of one reading: eight kinds over at most four periods of some 30 reports are about 1,000
 HISTORY = dt.timedelta(days=7 * 366)  # reports filed longer ago are not read: five years, and the years their growth needs
 TBILISI = ZoneInfo("Asia/Tbilisi")
@@ -71,6 +78,14 @@ class Refused(Exception):
     """This company cannot be read; the text is one of our own sentences, for the owner."""
 
 
+EVENT = "GITHUB_EVENT_PATH"  # GitHub's name of the file that holds what the run was started with
+NO_INPUTS = "what the run was started with could not be read"
+NOT_TICKERS = ("the tickers given by hand are not all written as the site takes them: capital letters and digits, a point or a hyphen inside,"
+               " at most 15 signs, separated by commas or spaces")
+TOO_MANY = f"more than {MOST_BY_HAND} tickers were given by hand"
+NOT_NAMED = "a ticker given by hand is not one of the ten companies the owner named; any other is added on the site"
+
+
 class Stop(Exception):
     """The run does not go on; the text is one of our own fixed sentences, so the public log may hold it."""
 
@@ -78,6 +93,33 @@ class Stop(Exception):
 def financial_kind(industry_code: str) -> str | None:
     code = industry_code.zfill(4)
     return None if code in NOT_FINANCIAL else FINANCIAL.get(code[:2])
+
+
+def by_hand(path: str | None) -> list[str]:
+    """The tickers the run was started with, each once, in their order. They are checked by the rule of the table of wishes; what is
+    not a ticker, or more than ten, or none of the companies the owner named, stops the run before anything is asked. The sentences
+    name no ticker: the log is public."""
+    if not path:
+        return []  # not started by GitHub
+    try:
+        with open(path, encoding="utf-8") as file:
+            event = json.load(file)
+        given = (event.get("inputs") or {}).get("tickers")
+    except (OSError, ValueError, AttributeError):
+        raise Stop(NO_INPUTS) from None
+    if given is None:
+        return []
+    if not isinstance(given, str):
+        raise Stop(NO_INPUTS)
+    tickers = [ticker for ticker in re.split(r"[,\s]+", given) if ticker]
+    if not all(_TICKER.fullmatch(ticker) for ticker in tickers):
+        raise Stop(NOT_TICKERS)
+    once = list({ticker.replace(".", "-"): ticker for ticker in reversed(tickers)}.values())[::-1]  # the first of each stays
+    if len(once) > MOST_BY_HAND:
+        raise Stop(TOO_MANY)
+    if any(ticker not in NAMED for ticker in once):
+        raise Stop(NOT_NAMED)
+    return once
 
 
 def fingerprint(*of: Any) -> str:
@@ -94,13 +136,14 @@ class Job:
         self.numbers: dict[str, int] | None = None  # ticker → the SEC's number, asked once in a run
         self.faults: Counter[str] = Counter()  # the kinds of our own failures
 
-    def run(self, refresh: bool) -> int:
+    def run(self, refresh: bool, hand: Sequence[str] = ()) -> int:
         self.definitions()
         waiting, there = self.store.waiting(), self.store.on_the_site() if refresh else []
-        print(f"companies: asked for {len(waiting)}, to be read again {len(there)}", flush=True)
+        given = [Asked(ticker) for ticker in hand]  # after the wishes: one that is both is stored under its wish
+        print(f"companies: asked for {len(waiting)}, given by hand {len(given)}, to be read again {len(there)}", flush=True)
         ends: Counter[str] = Counter()
         silent = ""  # why the SEC is asked nothing more
-        for one in [*waiting, *there]:
+        for one in [*waiting, *given, *there]:
             started = self.now()
             try:
                 if silent:
@@ -126,6 +169,8 @@ class Job:
         return 1 if self.faults else 0
 
     def say(self, one: Asked, started: dt.datetime, outcome: str, detail: str | None = None, company: uuid.UUID | None = None) -> None:
+        if not (one.addition or company or one.company):
+            return  # a ticker given by hand that became no company: a reading needs a wish or a company, so it is only counted
         self.store.add("readings", [{"addition_id": one.addition, "company_id": company or one.company, "started_at": started,
                                      "ended_at": max(self.now(), started), "outcome": outcome, "detail": detail[:1000] if detail else None}])
 
@@ -156,11 +201,10 @@ class Job:
             midnight = self.now().astimezone(TBILISI).replace(hour=0, minute=0, second=0, microsecond=0)
             if cik is None or there:
                 end, detail = (ALREADY, IS_THERE) if there else (UNKNOWN, NO_SUCH_TICKER)
-                self.say(one, started, end, detail, there)
+                self.say(one, started, end, detail, there if one.addition else None)  # by hand: the company gets no line for it
                 return end
             if self.store.added_since(midnight) >= MOST_A_DAY:
-                assert one.addition
-                if not self.store.refused_since(one.addition, midnight):
+                if one.addition and not self.store.refused_since(one.addition, midnight):
                     self.say(one, started, LIMIT, ENOUGH_TODAY)
                 return LIMIT
         about = sec.parsed(self.reader.get(sec.submissions(cik)))
@@ -354,6 +398,7 @@ def main() -> int:
         stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]  # L-001
     logging.getLogger("psycopg").setLevel(logging.CRITICAL + 1)  # it writes the text of a failed rollback to stderr by itself
     try:
+        hand = by_hand(os.environ.get(EVENT))
         reader = sec.Reader(sec.contact_line())
         url = os.environ.get("INGEST_DATABASE_URL", "").strip()
         if not url:
@@ -361,7 +406,7 @@ def main() -> int:
         found = registry.load()
         names = registry.mapping(found.lines)
         with connect(url) as conn:
-            return Job(Store(conn), reader, found, names).run(os.environ.get("COMPANIES_REFRESH") == "true")
+            return Job(Store(conn), reader, found, names).run(os.environ.get("COMPANIES_REFRESH") == "true", hand)
     except (sec.NoContact, Stop) as exc:
         print(f"companies: stopped, nothing was read: {exc}")
     except Exception as exc:  # noqa: BLE001 — its text could hold the database's address, and the log is public

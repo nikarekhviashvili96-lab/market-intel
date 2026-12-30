@@ -13,11 +13,11 @@ from typing import Any
 import httpx
 import pytest
 
-from ingest.companies import prove, sec
+from ingest.companies import job, prove, sec
 
 CONTACT = "Invented Reader robot@invented.example"  # nobody's
 EMAIL = "robot@invented.example"
-NUMBERS = {"MSFT": 11, "WMT": 22, "BA": 33}  # invented
+NUMBERS = {ticker: 11 * n for n, ticker in enumerate(prove.COMPANIES, 1)}  # invented: MSFT 11, WMT 22, BA 33
 
 
 def figure(**more: Any) -> dict[str, Any]:
@@ -113,8 +113,8 @@ def test_the_whole_proof(run: Run, tmp_path: Path) -> None:
         "figures": 1, "last period": "2017-12-31", "last filed": "2018-02-01", "in use": False}
 
 
-def test_the_three_companies_are_the_owners() -> None:
-    assert prove.COMPANIES == ("MSFT", "WMT", "BA")
+def test_the_companies_are_the_ten_the_owner_named() -> None:
+    assert prove.COMPANIES[:3] == ("MSFT", "WMT", "BA") and prove.COMPANIES == job.NAMED
     assert set(prove.QUOTED) == set(sec.PAGES)
     assert len(prove.LINES) == 7
 
@@ -196,7 +196,7 @@ def test_another_shape_is_not_an_answer(run: Run, shape: Any) -> None:
 @pytest.mark.parametrize("shape", [[], "text", {"0": {"ticker": "MSFT", "cik_str": "11"}}, {"0": {"ticker": "OTHER", "cik_str": 1}}])
 def test_a_ticker_list_without_our_companies(run: Run, shape: Any) -> None:
     code, out, asked = run(answers(**{sec.TICKERS: json.dumps(shape)}))
-    assert code == 1 and out.count("its number was not found in the ticker list") == 3
+    assert code == 1 and out.count("its number was not found in the ticker list") == len(prove.COMPANIES)
     assert len(asked) == 1 + len(sec.PAGES)
 
 

@@ -48,10 +48,10 @@ def ask(s, owner: uuid.UUID, *tickers: str) -> None:
         s.conn.execute("insert into companies.additions (ticker, created_by) values (%s, %s)", (ticker, owner))
 
 
-def run(s, sec: Sec, refresh: bool = False, store: Store | None = None, now: dt.datetime = NOW, names: Any = NAMES) -> int:
+def run(s, sec: Sec, refresh: bool = False, store: Store | None = None, now: dt.datetime = NOW, names: Any = NAMES, hand: Sequence[str] = ()) -> int:
     """One run with the rights of the job; what waits for the end of a transaction is checked at once."""
     s.role(JOB)
-    code = job.Job(store or Store(s.conn), sec.reader(), REGISTRY, names, lambda: now).run(refresh)
+    code = job.Job(store or Store(s.conn), sec.reader(), REGISTRY, names, lambda: now).run(refresh, hand)
     s.conn.execute("set constraints all immediate")
     s.conn.execute("set constraints all deferred")
     return code
@@ -175,6 +175,36 @@ def test_unknown_already_there_a_bank_and_the_days_limit(s) -> None:
     run(s, sec, now=NOW + dt.timedelta(days=1))
     assert ends(s)[13:] == [("stored", job.BANKS)]
     assert counts(s)["figures"] == counts(s)["measures"] == 0
+
+
+def test_a_company_given_by_hand_is_stored_with_the_jobs_rights_under_no_wish_and_no_wish_is_written(s) -> None:
+    owner, sec = owner_of(s), Sec()
+    small: dict[str, Any] = {"sic": "6021", "facts": filings(quarter=False)}
+    sec.company(11)
+    for number in range(20, 31):
+        sec.company(number, f"T{number}", **small)
+    ask(s, owner, *(f"T{number}" for number in range(20, 25)))
+    assert run(s, sec, hand=["INV", "NOPE"]) == 0  # the unknown one is only counted: a reading needs a wish or a company
+    s.admin()
+    assert s.rows("select cik, addition_id is null from companies.companies order by cik::int") == [("11", True), *((str(number), False) for number in range(20, 25))]
+    assert s.rows("select outcome, company_id is not null, count(*) from companies.readings where addition_id is null group by 1, 2") == [("stored", True, 1)]
+    assert s.rows("select count(*) from companies.additions") == [(5,)] and counts(s)["figures"] > 0
+    before = counts(s)
+    assert run(s, sec, hand=["INV"]) == 0 and counts(s) == before  # a second start adds nothing, not a line either
+    # the day's ten hold for both ways together: six are there, so four of these five are added
+    assert run(s, sec, hand=[f"T{number}" for number in range(25, 30)], now=NOW + dt.timedelta(hours=1)) == 0
+    assert counts(s)["companies"] == 10
+    assert run(s, sec, refresh=True, hand=["T29", "T30"], now=NOW + dt.timedelta(hours=2)) == 0 and counts(s)["companies"] == 10  # a new reading counts for nothing
+    assert run(s, sec, refresh=True, now=NOW + dt.timedelta(days=1)) == 0  # ten new readings on another day hold nobody back
+    assert run(s, sec, hand=["T29", "T30"], now=NOW + dt.timedelta(days=1, hours=1)) == 0 and counts(s)["companies"] == 12
+    s.admin()
+    assert s.rows("select count(*) from companies.companies where addition_id is null") == [(7,)]
+    assert s.rows("select count(*) from companies.additions") == [(5,)] and s.rows("select count(*) from companies.peers") == [(0,)]
+    assert s.rows("select count(*) from companies.industries where created_by is not null") == [(0,)]
+    s.role(JOB)
+    s.refused("insert into companies.additions (ticker) values ('NEW')")
+    s.refused("insert into companies.additions (ticker, created_by) values ('NEW', %s)", (owner,))
+    s.refused("insert into companies.additions default values")
 
 
 def test_a_price_is_taken_only_in_dollars_and_only_when_it_is_stored(s) -> None:
