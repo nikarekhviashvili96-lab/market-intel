@@ -10,8 +10,8 @@ import { buildOverview, type Overview } from "@/lib/companies/build-overview";
 import { loadList, loadListFigures, type ListFigures, type Listed } from "@/lib/companies/load";
 import { arrange, choicesOf, compareMarked, LIST_MEASURES, parseView, SORTS, viewAddress, type OverviewRow } from "@/lib/companies/overview";
 
-const params = vi.hoisted(() => ({ now: "" }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(params.now) }));
+// the hook of the framework stays behind on purpose: the rows follow the address itself
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
 const NOW = new Date("2026-12-29T18:00:00Z");
 const tables = withCompared(companiesTables());
@@ -28,10 +28,11 @@ const cell = (ticker: string, column: string) => document.querySelector(`[data-c
 let pushed: string[] = [];
 
 beforeEach(() => {
-  params.now = "";
+  window.history.replaceState(null, "", "/companies");
   pushed = [];
   HTMLDialogElement.prototype.showModal ??= () => {}; // the DOM of the tests has no dialogs
-  vi.spyOn(window.history, "pushState").mockImplementation((_state, _title, address) => void pushed.push(String(address)));
+  const push = window.history.pushState.bind(window.history);
+  vi.spyOn(window.history, "pushState").mockImplementation((state, title, address) => { pushed.push(String(address)); push(state, title, address); });
 });
 afterEach(() => {
   cleanup();
@@ -77,7 +78,9 @@ describe("what a row says", () => {
     expect([cell("ZZTOOL", "growth").textContent!.includes("check failed"), cell("ZZTOOL", "margin").textContent!.includes("check failed")]).toEqual([true, false]);
   });
   it("a bank shows no measure, even a stored one; other rules are not covered yet; an unread view says so", () => {
-    const bank = rowOf(overview(), "ZZBANK");
+    const all = figures();
+    all.results!.set(rowOf(overview(), "ZZBANK").id, all.results!.get(rowOf(overview(), "ZZTOOL").id)!);
+    const bank = rowOf(overview(sheet(), all), "ZZBANK");
     expect([bank.sector.title, bank.growth.text, bank.margin.text, bank.capital.text]).toEqual(["Bank", "does not fit", "does not fit", "does not fit"]);
     const listed = sheet();
     listed.companies.find((c) => c.ticker === "ZZTOOL")!.accounting_rules = "ifrs";
@@ -131,18 +134,19 @@ describe("the order and the filters", () => {
   });
   it("a press on a heading sorts and says so; a second turns it; filters go into the address and Show all takes them out", () => {
     const heading = (name: string) => screen.getByRole("columnheader", { name: new RegExp(name) });
-    const { unmount } = show(overview());
+    show(overview());
     expect(heading("Company").getAttribute("aria-sort")).toBe("ascending");
     fireEvent.click(within(heading("Operating margin")).getByRole("button"));
     fireEvent.change(screen.getByRole("combobox", { name: "Country" }), { target: { value: "IE" } });
-    expect(pushed).toEqual(["/companies?sort=margin", "/companies?country=IE"]);
-    unmount();
-    params.now = "sort=margin&country=IE";
-    show(overview());
+    expect(pushed).toEqual(["/companies?sort=margin", "/companies?sort=margin&country=IE"]);
     expect([heading("Operating margin").getAttribute("aria-sort"), screen.getAllByTestId("company-row").length, screen.getByTestId("companies-count").textContent]).toEqual(["descending", 1, "1 of 5 companies"]);
     fireEvent.click(within(heading("Operating margin")).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
-    expect(pushed.slice(2)).toEqual(["/companies?sort=margin&way=asc&country=IE", "/companies?sort=margin"]);
+    expect(pushed.slice(2)).toEqual(["/companies?sort=margin&way=asc&country=IE", "/companies?sort=margin&way=asc"]);
+    expect(heading("Operating margin").getAttribute("aria-sort")).toBe("ascending");
+    window.history.replaceState(null, "", "/companies"); // Back
+    fireEvent.popState(window);
+    expect([heading("Company").getAttribute("aria-sort"), heading("Operating margin").getAttribute("aria-sort")]).toEqual(["ascending", "none"]);
   });
 });
 

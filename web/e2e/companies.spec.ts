@@ -579,7 +579,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       const box = page.getByRole("combobox", { name: "Ticker or company" });
       await expect(page.getByRole("button", { name: "Add", exact: true })).toBeEnabled();
       await box.fill("invented");
-      const found = page.getByRole("option");
+      const found = page.getByTestId("ticker-suggestions").getByRole("option"); // the filters of the list have options too
       await expect(found).toHaveCount(4);
       await expect(found.nth(0)).toContainText("On the site");
       await expect(found.nth(1), "the other share class of it").toContainText("On the site");
