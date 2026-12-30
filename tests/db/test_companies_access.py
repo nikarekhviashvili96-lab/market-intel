@@ -32,7 +32,7 @@ TABLES = {
     "documents": "form", "figures": "value", "document_events": "event", "checks": "status", "measures": "value", "measure_figures": "company_id",
     "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name",
 }
-VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current")
+VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures")
 JOB_ADDS = set(TABLES) - {"additions", "document_events"}
 CHOICES = {"additions": {"ticker", "created_by"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}}
@@ -548,6 +548,12 @@ def test_the_newest_result_and_the_newest_details_are_shown(s) -> None:
     put(s, "documents", document_row(company))
     assert shown(s, "select name, year_end_month, financial_kind, latest_filed from companies.company_list where id = %s", (company,)) == [
         ("New name", 6, "bank", day("2026-02-01"))]
+    assert shown(s, "select business_country, registered_country from companies.company_list where id = %s", (company,)) == [(None, None)]
+    put(s, "company_details", {"company_id": company, "name": "New name", "year_end_month": 6, "kind": "financial", "financial_kind": "bank",
+                               "accounting_rules": "ifrs", "business_country": "IE", "registered_country": "BM"})
+    assert shown(s, "select business_country, registered_country from companies.company_list where id = %s", (company,)) == [("IE", "BM")]
+    s.refused(*insert("company_details", {"company_id": company, "name": "x", "year_end_month": 6, "kind": "ordinary", "accounting_rules": "ifrs",
+                                          "business_country": "ie"}), error=E.CheckViolation)
     twelve = {"basis": "last twelve months"}
     for number, changed in enumerate(({}, {"value": Decimal(1001)}, {**twelve, "period_end": day("2026-03-31")}, {**twelve, "period_end": day("2026-06-30")},
                                       {"fiscal_year": 2024})):
