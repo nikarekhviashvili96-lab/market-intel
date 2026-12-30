@@ -641,3 +641,19 @@ After the review of the new page on 2026-12-30 (its points C1 to C9):
   GitHub's check of #355 had shown); a figure's spoken name holds the words that are seen.
 - 2026-12-30 — T5 and T6: the new page was run in a browser (375 and 1440 px, light and dark) and its pictures stand in `docs/screens/companies`, in place of those of the first version; a phone shows 3,503 px instead of 5,273. This ends
   the "not verified" of the lines above about the browser and the pictures. Not seen yet: a real company on this page.
+Figures by segment from a report's own data file (the owner's order of 2026-12-29, point 4): a proof only. Nothing is stored, no page, no migration.
+
+- 2026-12-30 — the mode "prove" ends with one more part: for Microsoft, Walmart and Boeing it asks for the newest annual report's own data file and
+  counts revenue and operating income by segment (`ingest/companies/segments.py`; what the axes mean: [[companies-sources]] §10). It comes after
+  the ten companies' answers are saved and counted, so a refusal there costs none of them. Three more requests; two more for a
+  company whose file has another name than expected.
+- 2026-12-30 — **a new address of the same source**: `www.sec.gov/Archives/edgar/data/<number>/<report>/`, and in it only `index.json` and a name that ends in `_htm.xml`.
+  The same reader, so the same contact line, pace, size limit and stop after a refusal. The mode "read" does not use it.
+- 2026-12-30 — a choice of the builder: the sum of the segments and the other items is laid beside the company's total of the same file; a difference is an
+  answer and is said, and a figure given twice with two values is counted and not used. The log holds counts only; names and amounts are in `segments.json`.
+- 2026-12-30 — **not run on the real files yet.** It waits for the security review of the new address.
+- 2026-12-30 — **run and proven** (52682456863, after the security review): the three files carry revenue and operating income for every segment over three years;
+  90 of 90 figures equal the printed ones (Boeing's 2025 against its unaudited release). Our reader added Boeing's sales between segments once too often; the
+  rule is to be corrected when it is built. The proof and the proposal: [[companies-first-comparison]], "Segments".
+- 2026-12-30 — **proposed, not decided:** build it in stage 1 for revenue and operating income; three requests a company at first, no migration; first one more
+  proof over the ten companies with an older annual and a quarterly report. Nothing is built before the yes.
