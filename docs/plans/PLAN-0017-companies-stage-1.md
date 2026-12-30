@@ -620,4 +620,5 @@ against their printed annual reports; what is proven is arithmetic inside one fi
   this piece did not hold it; neither touches a figure the page shows for the newest years. A sum with several optional lines (`within`, `adds_up`)
   can in principle be met by chance; no such case is known among the ten.
 - 2026-12-30 — **the page** must also know these notes as stand-ins: "only depreciation is named in this filing", "if it does, they are counted
-  twice" (already among the debt notes). The note "long-term debt is taken as the part due later than in a year" is a proven reading, not a stand-in.
+  twice" (already among the debt notes); the first of the two is, like "not named in this filing", the weakest kind: a later report that names
+  depreciation alone does not replace an earlier one that named the amortisation too (Tesla's 2021 stays 1,961). The note "long-term debt is taken as the part due later than in a year" is a proven reading, not a stand-in.

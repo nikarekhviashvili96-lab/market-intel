@@ -205,7 +205,7 @@ def test_depreciation_alone_is_shown_with_its_note_and_ebitda_carries_it() -> No
     """Alphabet prints one line, "Depreciation of property and equipment" (21,136), and no amortisation: ours equals it. Tesla: see DIFFERENT."""
     for ticker in ("GOOGL", "TSLA"):
         line, cell = reported(ticker, "depreciation_amortisation").last, measure(ticker, "ebitda")
-        assert line.stand_in and line.note == ONLY_DEPRECIATION and line.place == "Depreciation"
+        assert line.stand_in and line.weak and line.note == ONLY_DEPRECIATION and line.place == "Depreciation"
         assert cell.value == reported(ticker, "operating_income").last.value + line.value and ONLY_DEPRECIATION in cell.notes
     assert measure("GOOGL", "ebitda").value == (129039 + 21136) * MILLION
 

@@ -520,8 +520,11 @@ def test_current_finance_leases_beside_the_debt_due_within_a_year_are_added_and_
     assert amount("borrowings", annual(DebtCurrent=50, LongTermDebtNoncurrent=310, FinanceLeaseLiabilityCurrent=5)) is None  # the later half has no amount
 
 
-def test_only_finance_leases_can_be_left_out_as_not_named() -> None:
-    assert {name: part.if_unnamed for name, part in NAMES.parts.items() if part.if_unnamed} == {"finance_leases": UNNAMED, "finance_leases_later": UNNAMED}
+def test_only_finance_leases_and_amortisation_beside_depreciation_can_be_left_out_as_not_named() -> None:
+    """The owner's rule for finance leases, and since 2026-12-30 the same for depreciation alone (decided for the owner). Nothing else."""
+    assert {name: part.if_unnamed for name, part in NAMES.parts.items() if part.if_unnamed} == {
+        "finance_leases": UNNAMED, "finance_leases_later": UNNAMED,
+        "amortisation_beside_depreciation": "only depreciation is named in this filing; amortisation is not in it"}
     for figure in annual(**ACCRUED).all:
         assert is_stand_in(figure.place, figure.note, NAMES) == figure.stand_in, figure.line  # a stored figure is known as a stand-in from its note
 
@@ -594,7 +597,11 @@ def test_depreciation_and_amortisation_are_added_only_without_a_total_and_said()
     assert added.value == 240 * MILLION and "names no total of depreciation and amortisation" in added.notes[0]
     # Depreciation alone (decided for the owner on 2026-12-30): shown, as a stand-in that says what is not in it, and EBITDA carries the note
     alone = read(filing({**without, "Depreciation": 30}))
-    assert alone.get("depreciation_amortisation", FY2025.start, FY2025.end).last.stand_in
+    line = alone.get("depreciation_amortisation", FY2025.start, FY2025.end).last
+    assert line.stand_in and line.weak and line.place == "Depreciation"
+    # a later report that names depreciation alone does not replace an earlier one that named the amortisation too (Tesla's 2021)
+    both = read(filing({**without, **parts}), filing({"Depreciation": 30}, filed="2027-02-01", number=2))
+    assert amount("depreciation_amortisation", both) == 40 and "were added" in both.get("depreciation_amortisation", FY2025.start, FY2025.end).last.note
     assert (of("ebitda", alone).value, of("ebitda", alone).notes) == (230 * MILLION, ("only depreciation is named in this filing; amortisation is not in it",))
     # the filing does name amortisation, or a total, for another period: this year's is a missing amount, and "only depreciation" would be false
     for elsewhere in ("AmortizationOfIntangibleAssets", "DepreciationDepletionAndAmortization"):
