@@ -11,5 +11,5 @@ export default function TopicField(field: { value: string; onValue: (value: stri
   const words = field.value.trim().toLowerCase();
   const whole = NAMES.some((name) => name.toLowerCase() === words); // a name taken: the others are offered again
   const names = whole ? NAMES : NAMES.filter((name) => name.toLowerCase().includes(words));
-  return <Combobox label="Topic" listLabel="Topics" placeholder="Type anything, or choose from the list" maxLength={TOPIC_MAX} names={names} {...field} />;
+  return <Combobox label="Topic" listLabel="Topics" placeholder="Type, or choose from the list" maxLength={TOPIC_MAX} names={names} {...field} />;
 }

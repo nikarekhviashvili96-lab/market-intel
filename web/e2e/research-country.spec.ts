@@ -161,6 +161,7 @@ test.describe("a phone with its keyboard up", () => {
     await expect(list).toBeVisible();
     const box = (await list.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(3 * 44);
+    expect(((box.height - 5) / 44) % 1, "half of the next row shows that the list goes on").toBeCloseTo(0.5, 1);
     expect(box.y + box.height, "above the keyboard").toBeLessThanOrEqual(667 - 291);
     expect((await country.boundingBox())!.y, "the field is still seen").toBeGreaterThanOrEqual(0);
     await page.screenshot({ path: "test-results/screens/research-country-keyboard-light-375.png" });
