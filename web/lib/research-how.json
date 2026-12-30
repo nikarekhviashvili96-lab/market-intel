@@ -1,0 +1,56 @@
+{
+  "agents": [
+    {
+      "key": "lead",
+      "count": 1
+    },
+    {
+      "key": "reading",
+      "count": 5
+    },
+    {
+      "key": "lead-second",
+      "count": 1
+    },
+    {
+      "key": "again",
+      "count": 2
+    },
+    {
+      "key": "third",
+      "count": 1
+    },
+    {
+      "key": "reviewer",
+      "count": 3
+    },
+    {
+      "key": "editor",
+      "count": 1
+    }
+  ],
+  "questions": [
+    15,
+    20
+  ],
+  "main_questions": [
+    6,
+    12
+  ],
+  "questions_a_reader": 4,
+  "added_questions": 10,
+  "last_questions": 3,
+  "most_hours": 6,
+  "minutes_apart": 15,
+  "reports_a_day": 2,
+  "more_reports_a_day": 6,
+  "last_day_of_more": "2027-01-02",
+  "closed_from": {
+    "day": 2,
+    "hour": 18
+  },
+  "closed_until": {
+    "day": 3,
+    "hour": 16
+  }
+}
