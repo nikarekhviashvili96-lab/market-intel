@@ -135,6 +135,10 @@ describe("the cells and the best figure (REQ-2615)", () => {
     expect([783e6, -3.501e9].map(oneUnit([783e6, -3.501e9])!)).toEqual(["0.78bn", "−3.50bn"]);
     expect([783e6, 12e6].map(oneUnit([783e6, 12e6])!)).toEqual(["783M", "12M"]);
     expect(oneUnit([450_000, 1200])).toBeNull();
+    // an amount too small for the row's unit is written in its own: it never reads as zero, and a true zero stays one
+    expect([3.5e9, 4e6, -4e6, 0].map(oneUnit([3.5e9, 4e6])!)).toEqual(["3.50bn", "4.0M", "−4.0M", "0.00bn"]);
+    expect([680e9, 40e6].map(oneUnit([680e9, 40e6])!)).toEqual(["680.0bn", "40M"]);
+    expect([12e6, 450_000].map(oneUnit([12e6, 450_000])!)).toEqual(["12M", "450,000"]);
   });
   it("every mark is what the one rule of “best” answers for the values shown; no figure that rests on a failed check is shown; every reason is of the fixed list", async () => {
     const { compare, loaded } = await compared(FOUR);
@@ -242,6 +246,10 @@ describe("the bars", () => {
     expect(barAt(-50, -100, 100)).toEqual({ zero: 50, left: 25, width: 25 });
     const thin = barAt(-0.01, -100, 100);
     expect([thin.width, thin.left + thin.width]).toEqual([1, thin.zero]);
+    // −0.1% beside 50%: the zero line leaves room for the thinnest bar, and the largest one still ends at the edge
+    const [low, high] = [barAt(-0.001, -0.001, 0.5), barAt(0.5, -0.001, 0.5)];
+    expect([low.left, low.width, low.zero]).toEqual([0, 1, 1]);
+    expect([high.left, high.width, high.zero]).toEqual([1, 99, 1]);
     const up = barAt(0.01, -100, 100);
     expect([up.width, up.left]).toEqual([1, up.zero]);
   });

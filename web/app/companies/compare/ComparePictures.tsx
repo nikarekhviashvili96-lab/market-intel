@@ -22,12 +22,13 @@ export function Swatch({ place }: { place: number }) {
 }
 
 /** Where a bar stands on a scale from `lo` to `hi` that holds zero, in percent: it starts at zero and grows away from it, to the
- *  right for a figure above zero and to the left for one below, the thinnest bar too. */
+ *  right for a figure above zero and to the left for one below, the thinnest bar too: the zero line leaves room for it on each
+ *  side that holds a figure. */
 export function barAt(value: number, lo: number, hi: number): { zero: number; left: number; width: number } {
-  const span = hi - lo || 1;
-  const zero = ((0 - lo) / span) * 100;
-  const width = Math.max(THINNEST, (Math.abs(value) / span) * 100);
-  return { zero, left: value < 0 ? Math.max(0, zero - width) : zero, width };
+  const share = ((0 - lo) / (hi - lo || 1)) * 100;
+  const zero = Math.min(hi > 0 ? 100 - THINNEST : 100, Math.max(lo < 0 ? THINNEST : 0, share));
+  const width = Math.max(THINNEST, value < 0 ? (value / lo) * zero : hi > 0 ? (value / hi) * (100 - zero) : 0);
+  return { zero, left: value < 0 ? zero - width : zero, width };
 }
 
 /** The same figures in words, for a reader who does not see the picture. */
