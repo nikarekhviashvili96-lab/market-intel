@@ -2,7 +2,7 @@
 // four large figures, a failed audit check in one line, the short summary, then the charts of Business, Quality and debt and
 // "Where the cash went", the line of stage 2, Peers, and everything else whole behind "More detail": all years, the statements,
 // the sources, what was restated or not reported, and every check. The page shows stored rows and calculates nothing
-// (lib/companies/view.ts); every stored string is a text node, every address passed safeLink.
+// (lib/companies/view.ts) but the shares and one sum of the table of segments (lib/companies/segments.ts); every stored string is a text node, every address passed safeLink.
 import { CARD, CARD_GRID, CardBlock } from "@/app/components/CardBlock";
 import { TickerLogo } from "@/app/components/Logo";
 import { KPI_LABEL, KPI_VALUE, SectionCard } from "@/app/components/SectionCard";
@@ -17,6 +17,7 @@ import { Draft, IndustryBlock, IndustryNotes, PlaybookText } from "./Industry";
 import IndustryChoice from "./IndustryChoice";
 import PeersBlock from "./Peers";
 import { CashPicture, Lines, RevenueBars, Spark } from "./Pictures";
+import SegmentsBlock from "./Segments";
 import { FailedNote, YearTable } from "./Tables";
 
 const SUB = "type-body font-semibold max-sm:px-3";
@@ -156,13 +157,7 @@ export default function CompanyView({ page, note, peers = null }: { page: Page; 
           <div className="mt-6 max-sm:hidden">
             <YearTable quiet label="Business" rows={page.businessTable} periods={all} />
           </div>
-          {page.segments.map((segment) => (
-            <div key={segment.name} className="mt-6 flex flex-col gap-1" data-testid="segment">
-              <h3 className={SUB}>{segment.name}</h3>
-              <YearTable quiet label={segment.name} rows={segment.rows.map((row) => ({ ...row, cells: row.cells.slice(-2).reverse(), details: row.details }))} periods={all.slice(-2).reverse()} />
-            </div>
-          ))}
-          {page.segments.length ? null : <p className="type-meta mt-3 text-ink-3 max-sm:px-3">The company as a whole: segments not available in structured data.</p>}
+          <SegmentsBlock segments={page.segments} />
         </SectionCard>
 
         <SectionCard label="Quality and debt" title="Quality and debt">
@@ -281,12 +276,13 @@ function More({ page }: { page: Page }) {
             <YearTable label="Where the cash went, every row" rows={page.cash} periods={years} />
             <FailedNote rows={page.cash} />
           </div>
-          {page.segments.map((segment) => (
-            <div key={segment.name} className="flex flex-col gap-1">
-              <h3 className={SUB}>{segment.name}</h3>
-              <YearTable label={`${segment.name}, every year`} rows={segment.rows} periods={all} />
+          {page.segments !== null && typeof page.segments !== "string" ? page.segments.every.map(({ label, rows, periods }) => (
+            <div key={label} className="flex flex-col gap-1" data-testid="more-segments">
+              <h3 className={SUB}>{label}</h3>
+              <YearTable label={label} rows={rows} periods={periods} />
+              <FailedNote rows={rows} />
             </div>
-          ))}
+          )) : null}
           {page.oneOffs.none.map((none) => (
             <p key={none.reason} className={TEXT} data-reason={none.reason}>
               {none.reason === "not reported by the company" ? "One-off items not reported in any of these years" : `One-off items without a figure in any of these years (${none.reason})`}: {none.labels.join("; ")}.

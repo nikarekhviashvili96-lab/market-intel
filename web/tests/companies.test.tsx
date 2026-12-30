@@ -180,17 +180,9 @@ describe("the stored rows on the page", () => {
     expect(doc.querySelector('table[aria-label="Where the cash went, every row"] [data-row="cash_to_dividends"]')!.textContent).toContain("not reported by the company");
   });
 
-  it("segments: rows of their own when they are stored, the sentence when they are not (AC-2607)", () => {
+  it("segments: the sentence when none is stored (AC-2607); with segments: companies-segments.test.tsx", () => {
     expect(html).toContain("segments not available in structured data");
-    const stored = tool();
-    const parts = stored.measures.filter((m) => m.basis === "fiscal year" && ["revenue_shown", "operating_margin"].includes(m.measure_id));
-    stored.measures.push(...parts.map((m): MeasureRow => ({ ...m, id: m.id + 100_000, segment: "Hand tools", value: m.measure_id === "revenue_shown" ? 4_000_000_000 : 0.2 })));
-    const with_ = buildPage(stored);
-    expect(with_.segments.map((s) => [s.name, texts(s.rows[0])[0]])).toEqual([["Hand tools", "4.00bn"]]);
-    expect(texts(row(with_.business, "revenue_shown"))[0], "the total stays the total").toBe("7.81bn");
-    const shown = renderToStaticMarkup(<CompanyView page={with_} />);
-    expect(shown).toContain("Hand tools");
-    expect(shown).not.toContain("segments not available");
+    expect(page.segments).toBeNull();
   });
 
   it("no cell of any table is blank, a bare dash or a zero that is none (AC-2616)", () => {
