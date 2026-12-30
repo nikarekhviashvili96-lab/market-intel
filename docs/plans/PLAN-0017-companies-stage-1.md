@@ -540,3 +540,5 @@ night: "If a run started by hand may take tickers without loosening who may writ
   not name, and every other company needs his press on the site. So nobody more than before decides what is stored.
 - 2026-12-30 — T10, the agent's decision: **the proof asks about all ten named companies**, not three. Stored rows cannot be deleted, so the figures of the
   other seven are looked at in the proof's file before the mode "read" stores them. The same source, the same pace, no database.
+- 2026-12-30 — GitHub's check of #356 failed once on a test this branch does not touch: the width of Portfolio's holdings at 1440 px, 3 px too wide (`web/e2e/table-scroll-hint.spec.ts`). The same test passes on the agent's machine. The likely cause,
+  not proven: it measures before the site's font has loaded, while its neighbours wait for it; the wait comes with the pull request of the company page.
