@@ -62,7 +62,8 @@ class _Statements:
     def __init__(self, document: Document, figures: list[Figure], lines: dict[str, Line]) -> None:
         self.document, self.lines = document, lines
         self.said: dict[tuple[str, dt.date | None, dt.date], str] = {}  # what a check that passed has to say
-        self.by = {(figure.line, figure.start, figure.end): figure for figure in figures}
+        # a stand-in is worked out from other names of the document (a total less a part, a wider name): a check on it would prove nothing
+        self.by = {(figure.line, figure.start, figure.end): figure for figure in figures if not figure.stand_in}
         flows = [figure for figure in figures if figure.start]
         self.end = max((figure.end for figure in flows or figures))
         self.start = min((figure.start for figure in flows if figure.start and figure.end == self.end), default=None)

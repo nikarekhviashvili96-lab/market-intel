@@ -567,3 +567,38 @@ words are in his order of that night under "Your open questions". No migration, 
   measure and of a figure, which the tap already shows, so it needs no change. One thing does: `isStandIn` there knows a stand-in by the words "counted
   as none" or "balance-sheet amount". Until it also knows "not named in this filing", the table of statement lines could show such borrowings where an
   older report of the same day gives them with the leases; the measures are not touched by this, they are calculated here.
+
+The gaps of the ten named companies, from the SEC's real answers of 2026-12-30 (`us_gaap.json` version 8, `figures.py`, `audit.py`;
+`tests/test_companies_seven.py` with small cuts of the seven further answers). **Not compared with print:** nobody has held the figures of the seven
+against their printed annual reports; what is proven is arithmetic inside one filing, to the dollar. No migration, no new right.
+
+- 2026-12-30 — **Meta's borrowings.** Its trade payables stand under `AccountsPayableTradeCurrent`; with that name among the lines of current
+  liabilities the sheet adds up (8,894 + 30,729 + 2,213 = 41,836), so no short-term debt lies unnamed and borrowings are long-term debt plus finance
+  leases, 59,928 at the end of 2025.
+- 2026-12-30 — **among stand-ins, the one that leaves finance leases out as "not named" is the last choice** (`Figure.weak`, `Figures.get`). Meta's
+  quarterly reports repeat the year's end without the lease note; without this rule their 58,744 replaced the annual report's 59,928.
+- 2026-12-30 — **a part may be a stand-in** (`stand_in` in `us_gaap.json`): a piece under a wider or a less sure name, said by its note, never taken
+  where a filing gives the figure itself, and not at all beside a tag of its `unless`. Three such parts: cash under the name that would also hold
+  restricted cash (Procter & Gamble; not taken where any restricted cash is named), shareholders' equity as the total equity less the non-controlling
+  interests (Procter & Gamble), short-term investments as current debt securities plus equity securities at fair value (Nvidia since January 2026;
+  with them its current assets add up to the dollar, 125,605).
+- 2026-12-30 — **no audit check runs on a stand-in** (`audit._Statements`): equity worked out as a total less a part would pass "the parts of total
+  equity add up" by itself. Such a check is "not checked". No check that ran before runs differently: the counts of passed, failed and not checked of
+  all ten companies are the same as before, so the rules version of the checks stays 2.
+- 2026-12-30 — Nvidia and Procter & Gamble have borrowings through the owner's rule of the same day (debt due within a year plus long-term debt due
+  later, "finance leases are not named in this filing"); the current part of long-term debt is inside the debt due within a year and is counted once.
+- 2026-12-30 — **left empty on purpose, each with its reason in the cell:** Tesla's borrowings (it files `DebtCurrent` and `LongTermDebt`; the second
+  name is by its definition the whole long-term debt, so adding the two could count the part due within a year twice; at Tesla the figures suggest
+  it is only the later part, which the data alone cannot prove); depreciation and amortisation of Alphabet since 2021 and of Tesla since 2022 (only
+  depreciation is filed, no amortisation and no total); Apple's interest expense since 2024 (not filed); Amazon's buybacks of 2025 (the payment is
+  not filed; the count of shares bought back is filed as zero); Procter & Gamble's cash for the year to June 2024 (its current assets miss their
+  parts by 2 million, so the sum cannot prove that there are no short-term investments).
+- 2026-12-30 — **two kinds of failed checks, both a reason of ours, proven and not yet corrected.** Tesla 2020: assets 52,148 = liabilities 28,418 +
+  total equity 23,075 + redeemable interests 604 + 51 of convertible notes between debt and equity (`TemporaryEquityCarryingAmountAttributableToParent`),
+  a line we do not read. Procter & Gamble 2019 and 2020: it files 676 and 569 under `LiabilitiesNoncurrent`, which cannot be its non-current
+  liabilities (73,822 less 32,976 is 40,846); the name is one of our unproven ones. Correcting them needs a new line and a look at the printed page.
+- 2026-12-30 — the limits: the seven cuts hold 199 to 248 figures and 28 to 46 checks each; the whole answers of the ten give at most 679 checks. Nothing
+  comes near `MOST_FIGURES`, `MOST_REPORTS` or `MOST_CHECKS`, and none was changed.
+- 2026-12-30 — **the page** must know these notes as stand-ins, the last one as the weakest: "counted as none", "balance-sheet amount", "cash is taken
+  from a name that would also hold restricted cash", "shareholders' equity is the total equity less the non-controlling interests", "short-term
+  investments are the current debt securities plus the equity securities at fair value", and, below all of them, "not named in this filing".

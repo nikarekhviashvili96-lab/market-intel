@@ -64,7 +64,8 @@ class Figure:
     start: dt.date | None = None  # none for what stands at a day
     segment: str | None = None
     note: str = ""  # what must be said beside it
-    stand_in: bool = False  # preferred shares at their balance-sheet amount, a part counted as none, or debt without finance leases that are not named
+    stand_in: bool = False  # preferred shares at their balance-sheet amount, a part counted as none or under a wider name, or debt without finance leases that are not named
+    weak: bool = False  # a stand-in that leaves out a part nothing proves to be none: the last choice, also among stand-ins
 
     def __post_init__(self) -> None:
         if not isinstance(self.value, Decimal) or not self.value.is_finite():
@@ -160,7 +161,7 @@ class Figures:
         found = self._by.get((line, segment, start, end))
         if not found:
             return None
-        found = [figure for figure in found if not figure.stand_in] or found
+        found = [figure for figure in found if not figure.stand_in] or [figure for figure in found if not figure.weak] or found
         last = found[-1]
         return Reported(last, found[0], tuple(figure.document for figure in found if figure.value == last.value))
 
@@ -287,7 +288,12 @@ def accounting_rules(facts: dict[str, Any]) -> str | None:
 def is_stand_in(place: str, note: str, names: Mapping) -> bool:
     """`Figure.stand_in` of a stored figure, which has no column of its own: its place and its note tell it."""
     return COUNTED_AS_NONE in note or any(tag in names.notes for tag in place.split()) or any(
-        part.if_unnamed and part.if_unnamed in note for part in names.parts.values())
+        part.if_unnamed and part.if_unnamed in note or part.stand_in and part.note in note for part in names.parts.values())
+
+
+def is_weak(note: str, names: Mapping) -> bool:
+    """`Figure.weak` of a stored figure: its note says that a part is not named."""
+    return any(part.if_unnamed and part.if_unnamed in note for part in names.parts.values())
 
 
 def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Mapping, since: dt.date = dt.date.min) -> Figures:
@@ -321,7 +327,7 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
                 got = _Reading({tag: at[(start, end)] for tag, at in stand.items() if (start, end) in at}, names).line(line.id)
                 if isinstance(got, _Taken):
                     place = " ".join(f"{'+' if sign > 0 else '-'} {tag}" for sign, tag in got.tags).removeprefix("+ ")
-                    found.append(Figure(line.id, got.value, end, document, place, start, note="; ".join(got.notes), stand_in=got.stand_in))
+                    found.append(Figure(line.id, got.value, end, document, place, start, note="; ".join(got.notes), stand_in=got.stand_in, weak=got.unnamed))
                 elif got.names:
                     gaps.append(Gap(line.id, start, end, document, got.names))
                 if len(found) + len(gaps) > MOST_FIGURES:
@@ -424,10 +430,10 @@ class _Reading:
             note = (self.names.notes[name],) if name in self.names.notes else ()
             return _Taken(self.stand[name], ((1, name),), note, bool(note)) if name in self.stand else _Lacking(("",), False)
         part, lacking = self.names.parts[name], []
-        for way in part.ways:
+        for way in part.ways if not (part.stand_in and {*part.unless} & {*self.stand}) else ():
             got = self.way(way, lenient)
             if isinstance(got, _Taken):
-                return replace(got, notes=(*got.notes, part.note)) if part.note else got
+                return replace(got, notes=(*got.notes, part.note), stand_in=got.stand_in or part.stand_in) if part.note else got
             lacking.append(got)
         named = (self.names.tags(part.ways) | {*part.unless}) & set(self.stand)
         if lenient and part.adds_up and not (self.names.tags(part.ways) | {*part.unless, *part.not_beside}) & set(self.stand) and all(map(self.adds_up, part.adds_up)):

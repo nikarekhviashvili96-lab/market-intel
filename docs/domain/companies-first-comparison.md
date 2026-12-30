@@ -285,6 +285,10 @@ figure with its leases. A filing that names its finance leases in part (one of t
 other missing line. So the three conditions above no longer empty the debt block; they put the note beside it. The figures of Microsoft, Walmart and
 Boeing in this document did not change: all three name their finance leases (`tests/test_companies_real.py`).
 
+**2026-12-30 — the seven further companies are not in this comparison.** Their figures were read from the SEC's answers of that day and checked
+only by arithmetic inside one filing (`tests/test_companies_seven.py`); none was held against a printed report. What was added to the mapping
+for them, and what stays empty, is in [[PLAN-0017-companies-stage-1]] under that date.
+
 ## Segments
 
 **The SEC's service carries no figure by segment:** 0 of 33,058 figures of Microsoft, 0 of 25,528 of Walmart and 0 of 34,924 of Boeing. This is by

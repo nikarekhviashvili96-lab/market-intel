@@ -409,6 +409,62 @@ def test_debt_without_its_unnamed_leases_never_replaces_a_figure_given_with_them
     assert amount("borrowings", read(later)) == 350  # alone it is all there is
 
 
+def test_among_stand_ins_the_one_that_leaves_a_part_out_unproven_is_the_last_choice() -> None:
+    """A report whose sheet adds up without short-term debt and that names its leases: 380, a stand-in. A later one repeats the day with
+    the debt and an accrued line, without the lease note: 330, "not named". The 380 stays, whichever was read first."""
+    first = filing({**CORE, **LEASES})
+    later = filing({**NAMED, "AccruedLiabilitiesCurrent": 40, "ShortTermBorrowings": 0}, filed="2026-05-01", form="10-Q", number=2)
+    for found in (read(first, later), read(later, first)):
+        given = {figure.document.kind: figure for figure in found.all if figure.line == "borrowings"}
+        assert (given["annual"].stand_in, given["annual"].weak, given["quarterly"].stand_in, given["quarterly"].weak) == (True, False, True, True)
+        assert amount("borrowings", found) == 380 and UNNAMED not in of("net_debt", found).notes and not of("net_debt", found).restated
+    assert amount("borrowings", read(later)) == 330
+
+
+# ── a piece under a wider or a less sure name (the SEC's answers for the ten, 2026-12-30) ──
+WIDER = "cash is taken from a name that would also hold restricted cash; the filing names no restricted cash"
+PLAIN = {tag: value for tag, value in CORE.items() if tag != "CashCashEquivalentsAndShortTermInvestments"}
+SHEET = {**PLAIN, "DebtAndCapitalLeaseObligations": 400, "InventoryNet": 70, "ReceivablesNetCurrent": 30, "AssetsCurrent": 220}
+
+
+def test_cash_under_the_name_that_would_hold_restricted_cash_is_taken_only_where_none_is_named() -> None:
+    """By hand: cash 120 under the wider name; with 70 + 30 it is the 220 of current assets, so no short-term investments; net debt 280."""
+    wide = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+    found = read(filing({**SHEET, wide: 120}))
+    assert amount("cash", found) == 120 and found.get("cash", None, FY2025.end).last.stand_in and found.get("cash", None, FY2025.end).last.note == WIDER
+    assert of("net_debt", found).value == 280 * MILLION and of("net_debt", found).notes == (f"{WIDER}; the filing names no short-term investments, {NONE}",)
+    for restricted in NAMES.parts["cash_by_wider_name"].unless:  # the wider name does hold something else: no figure, and the cell says which
+        empty = read(filing({**SHEET, wide: 120, restricted: 5}))
+        assert amount("cash", empty) is None and of("net_debt", empty).value is None, restricted
+    own = read(filing({**SHEET, wide: 125, "CashAndCashEquivalentsAtCarryingValue": 120, "RestrictedCashAndCashEquivalents": 5, "AssetsCurrent": 220}))
+    assert amount("cash", own) == 120 and not own.get("cash", None, FY2025.end).last.note  # the plain name always comes first
+    later = filing({wide: 125}, filed="2026-05-01", form="10-Q", number=2)  # a later report gives the day only under the wider name
+    for both in (read(filing({**SHEET, "CashAndCashEquivalentsAtCarryingValue": 120}), later), read(later, filing({**SHEET, "CashAndCashEquivalentsAtCarryingValue": 120}))):
+        assert amount("cash", both) == 120
+
+
+def test_equity_without_a_line_of_its_own_is_the_total_less_the_outside_owners_and_no_check_runs_on_it() -> None:
+    total = {"StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": 600, "MinorityInterest": 30}
+    found = annual(**total)
+    equity = found.get("equity", None, FY2025.end).last
+    assert (equity.value, equity.stand_in, equity.is_added_up) == (570 * MILLION, True, True) and "total equity less the non-controlling interests" in equity.note
+    adds_up = [check for check in audit.run(found, REGISTRY.lines) if check.name == audit.subtotal_name(REGISTRY.lines["equity_all"])]
+    assert [(check.status, check.because) for check in adds_up] == [(audit.NOT_CHECKED, "Shareholders' equity is not in this document")]
+    assert amount("equity", annual(**total, StockholdersEquity=565)) == 565  # its own line comes first, also when it differs
+    assert amount("equity", annual(StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest=600)) is None  # no outside owners named: not worked out
+
+
+def test_short_term_investments_of_two_kinds_are_added_and_said() -> None:
+    tags = {**PLAIN, "CashAndCashEquivalentsAtCarryingValue": 120, "DebtAndCapitalLeaseObligations": 400}
+    found = read(filing({**tags, "DebtSecuritiesCurrent": 60, "EquitySecuritiesFvNi": 20}))
+    cell = of("net_debt", found)
+    assert cell.value == 200 * MILLION and len(cell.notes) == 1 and "whose name does not say that all of them are current" in cell.notes[0]
+    assert found.get("cash_and_investments", None, FY2025.end).last.stand_in
+    for one in ("DebtSecuritiesCurrent", "EquitySecuritiesFvNi"):  # one of the two alone is not the short-term investments
+        assert of("net_debt", read(filing({**tags, one: 60}))).value is None
+    assert of("net_debt", read(filing({**tags, "DebtSecuritiesCurrent": 60, "EquitySecuritiesFvNi": 20, "ShortTermInvestments": 70}))).value == 210 * MILLION
+
+
 def test_only_finance_leases_can_be_left_out_as_not_named() -> None:
     assert {name: part.if_unnamed for name, part in NAMES.parts.items() if part.if_unnamed} == {"finance_leases": UNNAMED, "finance_leases_later": UNNAMED}
     for figure in annual(**ACCRUED).all:

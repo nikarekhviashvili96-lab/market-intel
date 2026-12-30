@@ -266,6 +266,7 @@ class Part:
     not_beside: tuple[str, ...] = ()  # lines that may hold it unnamed, beside which the sums prove nothing
     unless: tuple[str, ...] = ()  # tags that show the piece is there under another name
     note: str = ""  # what must be said beside a figure it is a piece of
+    stand_in: bool = False  # its ways give the piece under a wider or a less sure name: said by its note, never taken where a filing gives the figure itself, and not at all beside a tag of `unless`
     if_unnamed: str = ""  # said beside a figure made without it, where no name of it stands and nothing proves there is none; empty: no such figure
 
 
@@ -307,10 +308,12 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
     sums = {total: Sum(tuple(tuple(names.split(" | ")) for names in row["lines"]), tuple(row["perhaps"])) for total, row in found.get("sums", {}).items()}
     parts: dict[str, Part] = {}
     for part, row in found.get("parts", {}).items():
-        if set(row) - {"name", "ways", "adds_up", "not_beside", "unless", "note", "if_unnamed"} or not row.get("name") or not _ID.fullmatch(part):
+        if set(row) - {"name", "ways", "adds_up", "not_beside", "unless", "note", "if_unnamed", "stand_in"} or not row.get("name") or not _ID.fullmatch(part):
             raise RegistryError(f"{path.name}: the part {part!r} is not whole")
         parts[part] = Part(row["name"], _ways(row.get("ways"), part, parts), tuple(row.get("adds_up", ())), tuple(row.get("not_beside", ())),
-                           tuple(row.get("unless", ())), row.get("note", ""), row.get("if_unnamed", ""))
+                           tuple(row.get("unless", ())), row.get("note", ""), row.get("stand_in", False), row.get("if_unnamed", ""))
+        if parts[part].stand_in is not True and "stand_in" in row or parts[part].stand_in and not parts[part].note:
+            raise RegistryError(f"{path.name}: the part {part!r} is a stand-in only with `true` and with a note that says so")
         if unknown := set(parts[part].adds_up) - set(sums):
             raise RegistryError(f"{path.name}: {part!r} names an unknown subtotal: {', '.join(sorted(unknown))}")
     ways = {line: _ways(texts, line, parts) for line, texts in found["lines"].items()}
