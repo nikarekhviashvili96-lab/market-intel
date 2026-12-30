@@ -26,7 +26,7 @@ from typing import Any, TextIO
 
 from ingest.research import form, pace, reader, roles, rounds
 
-REQUEST = "request.json"
+REQUEST = rounds.REQUEST
 REQUEST_FIELDS = ("mode", "language", "country", "topic", "own_topic", "standards", "focus")
 _READING = ("read_request", "open", "outline", "find", "read")
 TOOLS: dict[str, tuple[str, ...]] = {

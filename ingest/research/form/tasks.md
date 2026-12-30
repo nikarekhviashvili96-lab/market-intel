@@ -234,11 +234,11 @@ You write the report. `read_draft` gives you, in pieces, the questions that have
 with the numbers of their `sources`; the first piece says once what each source is. Read every piece first, several at once
 and up to five in one turn. Write in English for a reader who knows finance and not this country's law.
 
-- `in_short`: 5 to 7 sentences that answer the topic. The most important first.
+- `in_short`: 5 to 7 sentences that answer the topic. The most important first. Fewer when few questions have an answer.
 - `glance`: one line for each question whose `main` is true: `question` its id, `answer` at most 25 words. Give the number,
   the name or the date itself, not that there is one. A question with a `figure` is answered by the figure of its statement, with
   its date, and by the change that is already adopted, with the date it applies from; write no line where `has_its_answer` is false.
-- `sections`: 6 to 9. `heading` says something about its content. `blocks` are paragraphs (`kind` "text", with `sentences`;
+- `sections`: 6 to 9, fewer when few questions have an answer. `heading` says something about its content. `blocks` are paragraphs (`kind` "text", with `sentences`;
   `columns` and `rows` empty) and tables (`kind` "table", with 2 to 5 `columns` and `rows` of as many `cells`; `sentences`
   empty). A paragraph is one thought in 3 to 6 sentences that follow from each other. A table only where numbers or
   instruments are compared. A rank or a number in a table is written as such in every row, "1", "2", "3", never "Next" or "then".
@@ -254,7 +254,8 @@ and up to five in one turn. Write in English for a reader who knows finance and 
   text itself tells what they say.
 
 Together 1,800 to 3,500 words, as one connected text and not as a list of statements: put together what belongs together,
-say what follows from what, and explain a technical term once.
+say what follows from what, and explain a technical term once. With few statements the text is as short as they are: never
+stretch it and never say a thing twice to reach a number.
 
 - Every sentence, line and row names in `rests_on` the ids of the 1 to 8 statements it rests on. Code looks up every
   number, name and abbreviation in them; a sentence with one that is not there is left out.

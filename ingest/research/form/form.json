@@ -136,14 +136,14 @@
     "field principle": {"en": "Its principle has no number.", "ka": "მის პრინციპს ნომერი არ აქვს."}
   },
   "refusals": {
-    "no_answer": {"en": "More than half of the main questions stayed without an answer, or a part of the run ended without one.", "ka": "მთავარი კითხვების ნახევარზე მეტი უპასუხოდ დარჩა, ან კვლევის ერთი ნაწილი პასუხის გარეშე დასრულდა."},
+    "no_answer": {"en": "No statement passed the check, or a part of the run ended without an answer.", "ka": "შემოწმება ვერც ერთმა დებულებამ ვერ გაიარა, ან კვლევის ერთი ნაწილი პასუხის გარეშე დასრულდა."},
     "shape": {"en": "An answer did not have the agreed form.", "ka": "პასუხს შეთანხმებული ფორმა არ ჰქონდა."},
     "plain_text": {"en": "An answer held markup, a web address or hidden characters.", "ka": "პასუხში იყო ფორმატირების კოდი, ვებმისამართი ან უხილავი სიმბოლოები."},
     "document_not_read": {"en": "A statement named a document that was not read for it.", "ka": "დებულება მიუთითებდა დოკუმენტზე, რომელიც მისთვის არ წაკითხულა."},
     "quote_not_read": {"en": "A quotation does not stand in what was read.", "ka": "ციტატა წაკითხულ ტექსტში არ არის."},
     "too_many_failed": {"en": "More than half of the statements failed the check.", "ka": "შემოწმება ვერ გაიარა დებულებების ნახევარზე მეტმა."},
     "conclusion_length": {"en": "The conclusions are too long.", "ka": "დასკვნები ზედმეტად გრძელია."},
-    "conclusion_basis": {"en": "The conclusions do not rest on statements that passed.", "ka": "დასკვნები არ ეყრდნობა იმ დებულებებს, რომლებმაც შემოწმება გაიარა."},
+    "conclusion_basis": {"en": "No sentence of the report could be proved by statements that passed.", "ka": "ანგარიშის ვერც ერთი წინადადება ვერ დადასტურდა იმ დებულებებით, რომლებმაც შემოწმება გაიარა."},
     "comparison_rows": {"en": "The comparison does not have each requirement exactly once.", "ka": "შედარებაში ყოველი მოთხოვნა ზუსტად ერთხელ არ წერია."},
     "georgian": {"en": "The Georgian text is not complete or not mostly Georgian.", "ka": "ქართული ტექსტი არასრულია ან უმეტესად ქართული არ არის."},
     "review_answer": {"en": "The reviewer's answer held something it may not hold.", "ka": "შემმოწმებლის პასუხში იყო ის, რაც დაშვებული არ არის."},

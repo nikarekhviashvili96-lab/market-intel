@@ -130,6 +130,7 @@ class Report:
     left_out: list[dict[str, Any]] = field(default_factory=list)  # as given, with "rules": for the owner's eyes only
     removed: list[dict[str, Any]] = field(default_factory=list)  # by the review
     missing: list[dict[str, str]] = field(default_factory=list)  # topics the review missed: {"part", "topic"}
+    main_states: dict[str, int] = field(default_factory=dict)  # of a research plan: gaps.STATES → how many main questions
     notice: dict[str, int] | None = None  # {"doubted", "given"} when the review doubted more than 1 in 4
 
     def note(self, where: str, rules: Sequence[str]) -> None:
@@ -684,11 +685,18 @@ def check_georgian(answer: Any, report: Report) -> Report:
 
 
 # ── what the run's log says ────────────────────────────────────────────────────────────────────────────────────────
+def main_questions(report: Report) -> list[str]:
+    """How many main questions of a research plan are in each state (gaps.STATES), as one line; none where nobody counted."""
+    states = report.main_states
+    return [f"main questions {sum(states.values())}: " + ", ".join(f"{state} {count}" for state, count in states.items())] if states else []
+
+
 def counted(report: Report) -> list[str]:
     """What the check counted, in fixed words and numbers only: the log of a run is public."""
     lines = [f"statements given {report.total}, left out {report.failed}",
              *([f"sentences of the conclusions given {report.sentences}, left out {report.sentences_out}"] if report.sentences else []),
              f"counted apart: table fields not established {report.fields}, not-found lines left out {report.lines}, links dropped {report.dropped_links}"]
+    lines[1:1] = main_questions(report)
     return lines + [f"rule broken, {rule}: {count}" for rule, count in sorted(report.rules.items(), key=lambda r: (-r[1], r[0])) if rule in form.RULES]
 
 

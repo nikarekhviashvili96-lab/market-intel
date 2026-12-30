@@ -1033,6 +1033,7 @@
    "address": "https://www.parlement.meridia.example/projets/resolution-2027"
   }
  ],
+ "partial": null,
  "not_covered": "Not covered: Special manager; Liability of the authority’s staff.",
  "methods": [
   {

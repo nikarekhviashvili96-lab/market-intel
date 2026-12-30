@@ -3,7 +3,7 @@ sentence by sentence, and the stored body.
 
 - The editor writes only from statements that stand. Each sentence, each row of a table and each line of "At a glance"
   names the statements it rests on; code looks up its numbers, its names, its grades and what it says does not exist. One
-  that fails is left out and counted, never the report; a report without a sentence in its sections is refused.
+  that fails is left out and counted, never the report; a report without any sentence is refused.
 - `judged` goes from the sessions' answers to the checked report. The machine that reads the web runs it for the next
   session's draft, `store` runs it again on the sealed result and is the one that decides.
 - The owner's order of 2026-12-29: what the IMF, the World Bank and the FSB found and what changed stand in sections of their
@@ -42,17 +42,18 @@ _NAMES = {"imf": "IMF International Monetary Fund", "worldbank": "World Bank Gro
 _BASIS = form.list_of(form.text_of(5), 8, 1)
 _SENTENCE = form.object_of(text=form.text_of(700), rests_on=_BASIS)
 SCHEMA = form.object_of(
-    in_short=form.list_of(_SENTENCE, 7, 5),
+    in_short=form.list_of(_SENTENCE, 7, 1),
     glance=form.list_of(form.object_of(question=form.text_of(4), answer=form.text_of(240), rests_on=_BASIS), 12),
     sections=form.list_of(form.object_of(heading=form.text_of(120), blocks=form.list_of(form.object_of(
         kind=form.choice("text", "table"), sentences=form.list_of(_SENTENCE, 10), columns=form.list_of(form.text_of(80), 5),
-        rows=form.list_of(form.object_of(cells=form.list_of(form.text_of(240), 5, 1), rests_on=_BASIS), 25)), 12, 1)), 9, 6),
+        rows=form.list_of(form.object_of(cells=form.list_of(form.text_of(240), 5, 1), rests_on=_BASIS), 25)), 12, 1)), 9, 1),
     international=form.list_of(form.object_of(by=form.choice(*INSTITUTIONS), text=form.text_of(700), rests_on=_BASIS), 12),
     changes=form.list_of(form.object_of(question=form.text_of(4), text=form.text_of(240), rests_on=_BASIS), 8),
     standard_ideas=form.list_of(form.object_of(idea=form.text_of(80), standard=form.text_of(80), rests_on=_BASIS), 8),
     bodies=form.list_of(form.object_of(name=form.text_of(100), **{what: form.list_of(form.text_of(5), 4) for what in plan.TELLS}), 25))
 INTERNATIONAL_HEADING, CHANGES_HEADING = "What {} found", "Recent changes"
 MOST_ANSWER, MOST_NOT_COVERED = 380, 5_800  # characters; the page takes 400 and 6,000 (web/lib/research.ts)
+LEAST_ASKED = (5, 6)  # sentences "In short" and sections the task asks for; fewer refuses nothing, the log says it
 WORDS = (1_800, 3_500)  # what the task asks for; the record holds the count, nothing is refused for it
 GLANCE_WORDS = 30  # the task asks for 25
 PUBLISHERS = {"official": "Official", "international": "International body", "press": "Press"}
@@ -72,6 +73,8 @@ _ASKS_CHANGES = re.compile(r"^\W*(?:what|which)\s+(?:(?:has|have|was|were|is|are
                            r"(?:chang(?:es|ed)|amend(?:ed|ments)|reform(?:s|ed))\b", re.IGNORECASE)
 _A_RANK_COLUMN = re.compile(r"rank(?:ing)?|order|priority|place|position|step|class|no\.?|number|#|№", re.IGNORECASE)
 NOT_STATED = "not stated"
+NOTHING_SHOWN = "something was found, but nothing of it is in this report"
+FIGURE_NOT_SHOWN = "its figure of today was found, but is not in this report"
 _KINDS_OF_BODY = frozenset("national state central public fund agency authority commission committee council board bureau corporation facility office bank service company".split())
 _FILE_NAME = re.compile(r"\.(?:pdf|docx?|xlsx?|html?|aspx?|php|txt|zip)\b|\w_\w|%[0-9A-Fa-f]{2}", re.IGNORECASE)
 
@@ -227,9 +230,74 @@ class Report:
     headings: int = 0  # headings that failed and were replaced
     rules: Counter[str] = field(default_factory=Counter)
 
+    def open_main(self) -> list[dict[str, Any]]:
+        """The main questions of which a reader finds nothing: no sentence, line or row of the report rests on a statement of theirs."""
+        used = {i for entry in _all_entries(self) for i in entry["rests_on"]}
+        shown = {s["question"] for s in self.settled.statements if s["id"] in used}
+        return [q for q in self.questions if q["main"] and q["id"] not in shown]
+
+    def unshown(self) -> set[str]:
+        """Those of them with a statement that stands."""
+        return {q["id"] for q in self.open_main()} & {s["question"] for s in self.settled.statements}
+
+    def without_its_figure(self) -> set[str]:
+        """The main questions that ask for a figure, stand in the report, and whose figure of today was found but is said in no
+        entry shown: the reader would not know it exists. What an entry says counts, not the statement it rests on: another
+        statement of the question may give the amount in words only, and a sentence on the figure's own may leave it out."""
+        asks_for = {s["id"]: s["question"] for s in self.settled.statements}
+        told = set()
+        for s in self.settled.statements:
+            if s["figure"] and gaps.answered([s], self.questions):
+                amount = {*t.numbers(s["figure"]["value"])}
+                told |= {s["question"] for entry in _all_entries(self) if s["question"] in {asks_for.get(i) for i in entry["rests_on"]}
+                         and amount <= {n for x in _said_in(entry) for n in t.numbers(x)}}
+        left = {q["id"] for q in [*self.open_main(), *self.unanswered()]}
+        return {q["id"] for q in self.questions if q["main"] and q["figure"] and q["id"] not in left | told}
+
     def unanswered(self) -> list[dict[str, Any]]:
         there = gaps.answered(self.settled.statements, self.questions)
         return [q for q in self.questions if q["id"] not in there]
+
+
+@dataclass(frozen=True)
+class Standing:
+    """How many main questions a reader finds an answer to. The page's line, whether a report is partial and the log all come
+    from here."""
+
+    main: int
+    without_figure: int  # of those answered, how many have no figure of today although they ask for one
+    open: tuple[str, ...]  # the others, by their names, in the plan's order
+
+    @property
+    def answered(self) -> int:
+        return self.main - len(self.open)
+
+    @property
+    def is_partial(self) -> bool:
+        """More than half are open: exactly half is a whole report (the owner's second order of 2026-12-30)."""
+        return 2 * len(self.open) > self.main
+
+    def stored(self) -> dict[str, Any] | None:
+        """What the page gets on top of a partial report; None for a whole one."""
+        return {"answered": self.answered, "main": self.main, "without_figure": self.without_figure, "open": list(self.open)} if self.is_partial else None
+
+    def counted(self) -> str:
+        return (f"partial report {'yes' if self.is_partial else 'no'}, main questions answered {self.answered} of {self.main},"
+                f" of them without a figure of today {self.without_figure}")
+
+
+def standing(report: Report) -> Standing:
+    """A main question is answered for the reader when something of it stands in the report. Every other one stands under "Not
+    covered" (not_covered asks the same `open_main`), and so does one that is answered without the figure of today."""
+    left = [q["id"] for q in report.open_main()]
+    main = [q for q in report.questions if q["main"]]
+    no_figure = {q["id"] for q in report.unanswered()} - set(left) | report.without_its_figure()
+    return Standing(len(main), sum(q["id"] in no_figure for q in main), tuple(_in_latin(q["title"]) for q in main if q["id"] in left))
+
+
+def _in_latin(name: str) -> str:
+    said = latin.shown(name)
+    return said if said and latin.is_latin(said) else "a question whose name cannot be written in Latin letters"
 
 
 # ── the editor's draft and answer ──────────────────────────────────────────────────────────────────────────────────
@@ -351,11 +419,12 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
             asked = {basis.statements[i]["question"] for i in rests_on}
             heading = next(q["title"] for q in report.questions if q["id"] in asked)
         report.sections.append({"heading": heading, "blocks": blocks})
-    if not any(b["kind"] == "text" for section in report.sections for b in section["blocks"]):
-        raise Refused("conclusion_basis", report=report.found)
+    has_text = bool(report.in_short) or any(b["kind"] == "text" for section in report.sections for b in section["blocks"])
     _name_what_the_law_does_not(report, basis, ideas)
     _changes(report, basis, answer["changes"])
     _international(report, basis, answer["international"])
+    if not has_text and not report.international:  # no sentence of the editor's is left; a note of code's own is none
+        raise Refused("conclusion_basis", report=report.found)
     report.bodies = answer["bodies"]
     return _in_latin_letters(report)
 
@@ -370,9 +439,10 @@ def _asks(line: Mapping[str, Any], questions: Sequence[Mapping[str, Any]]) -> bo
 
 
 def _gives_the_figure(line: Mapping[str, Any], basis: Basis, questions: Sequence[Mapping[str, Any]]) -> bool:
-    """A line on a question that asks for a figure holds one. Whether it is the one that was sought code cannot tell where no
-    statement gives it as the figure: then "Not covered" names what was sought beside the line."""
-    return not _asks(line, questions) or claims.is_figure(line["answer"]) or any(_holds(line, figure) for _, figure in _figures(line, basis, "now"))
+    """A line on a question that asks for a figure holds the figure of today, and such a question without one (gaps.answered)
+    has no line: an amount without its date, or one for later, would read as today's. "Not covered" says what is missing."""
+    return not _asks(line, questions) or line["question"] in gaps.answered(basis.statements.values(), questions) and any(
+        _holds(line, figure) for _, figure in _figures(line, basis, "now"))
 
 
 def _holds(line: Mapping[str, Any], figure: Mapping[str, Any]) -> bool:
@@ -528,21 +598,26 @@ def _behind(report: Report) -> dict[str, list[str]]:
 
 
 def not_covered(report: Report, record: check.Record) -> str | None:
-    """The one line at the report's end: the questions without an answer, the main ones first, with the figure that was sought;
+    """The one line at the report's end: the questions without an answer, the main ones first, with the figure that was sought,
+    also where statements speak about it and only the figure of today is missing; the main ones of which nothing is shown;
     the institutions whose findings are missing; and what is not known of the bodies the report names. What no session was
     asked is told as not asked, never as looked for."""
+    named, unanswered = {s["question"] for s in report.settled.statements}, {q["id"] for q in report.unanswered()}
+    unshown, figure_unshown = report.unshown(), report.without_its_figure()
     undated = {s["question"] for s in report.settled.statements if s["figure"] and s["figure"]["applies"] == "now"}
 
     def title(q: Mapping[str, Any]) -> str:
-        more = [*([] if not q["figure"] else ["the date of the figure found"] if q["id"] in undated else [f"the figure sought, with its date: {q['figure']}"]),
-                *([] if q["id"] in report.asked else ["not asked"])]
+        more = [*([] if not q["figure"] or q["id"] not in unanswered else ["the date of the figure found"] if q["id"] in undated else
+                  [f"no figure of today with its date was confirmed: {q['figure']}"] if q["id"] in named else [f"the figure sought, with its date: {q['figure']}"]),
+                *([f"{FIGURE_NOT_SHOWN}: {q['figure']}"] if q["id"] in figure_unshown else []), *([NOTHING_SHOWN] if q["id"] in unshown else []), *([] if q["id"] in report.asked else ["not asked"])]
         return q["title"] + (f" ({'; '.join(more)})" if more else "")
 
     def is_asked(name: str) -> bool:
         return any(q["body"] and _called(q["body"])[0].casefold() == name.casefold() and q["id"] in report.asked for q in report.questions)
 
     behind = _behind(report)
-    missing = [title(q) for q in sorted(report.unanswered(), key=lambda q: not q["main"]) if not q["body"] or _called(q["body"])[0] not in behind]
+    listed = sorted((q for q in report.questions if q["id"] in unanswered | unshown | figure_unshown), key=lambda q: (not q["main"], q["id"] not in unanswered))
+    missing = [title(q) for q in listed if not q["body"] or _called(q["body"])[0] not in behind]
     refused = {institution(address) for address in record.refused}
     known = {s["id"]: s for s in report.settled.statements}
     told = {institution(record.documents[q["document"]].address) for e in _all_entries(report) for i in e["rests_on"] if i in known for q in known[i]["quotes"]}
@@ -553,7 +628,7 @@ def not_covered(report: Report, record: check.Record) -> str | None:
             q["title"].startswith(plan.FINDINGS) and q["id"] in report.asked for q in report.questions) else "the country's own authorities' pages were not asked for it"
         missing.append(f"what {_listed(without)} found" + (f" (the site of {closed} could not be read, and {instead})" if closed else ""))
     lines = [*missing, *(f"{name}: {', '.join(f'who {what} it' for what in whats)}" + ("" if is_asked(name) else " (no question of its own was asked)") for name, whats in behind.items())]
-    lines = [x if latin.is_latin(x) else "a question whose name cannot be written in Latin letters" for x in map(latin.shown, lines)]
+    lines = [_in_latin(x) for x in lines]
     kept: list[str] = []
     for n, line in enumerate(lines):
         if len("; ".join([*kept, line])) > MOST_NOT_COVERED:
@@ -571,11 +646,13 @@ def basis_of(found: findings.Found, settled: doubts.Settled, made: plan.Plan, re
     return Basis({s["id"]: s for s in settled.statements}, found.sources, record.documents, _words(asked))
 
 
-def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made: plan.Plan, record: check.Record, request: Mapping[str, Any]) -> Report:
+def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made: plan.Plan, record: check.Record, request: Mapping[str, Any],
+           queries: Mapping[str, Sequence[str]]) -> Report:
     """The whole way: the check of the statements, the review with its corrections, the editor's text."""
-    found = findings.final(answers, record, given, made.questions)
+    found = findings.final(answers, record, given, made.questions, queries, request["country"])
     settled = doubts.settle(found.statements, [q["id"] for q in made.questions], answers, record)
-    findings.hold_the_main_questions(settled.statements, made.questions, found)  # a doubt may have taken an only answer
+    findings.count_the_main_questions(settled.statements, made.questions, found, given, queries, request["country"])
+    findings.hold_a_statement(settled.statements, found)  # a doubt may have taken the last one
     asked = frozenset(q for ids in given.values() for q in ids)
     return edited(Report(found, settled, made.questions, asked=asked), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
 
@@ -637,7 +714,7 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
                                                                 for session, ids in given.items()], country)
     return {
         "form": 2, "mode": "overview", "language": "en", "in_short": in_short, "glance": glance, "sections": sections, "evidence": evidence,
-        "sources": sources, "not_covered": not_covered(report, record),
+        "sources": sources, "partial": standing(report).stored(), "not_covered": not_covered(report, record),
         "record": {
             "counts": counts(report, record, given, queries, usage, [gap.question for gap in left]), "plan": made.kept(),
             "statements": report.settled.statements, "left_out": report.found.left_out, "doubts": report.settled.doubts,
@@ -683,7 +760,10 @@ def counts(report: Report, record: check.Record, given: Mapping[str, Sequence[st
 def counted(body_: Mapping[str, Any]) -> list[str]:
     """The same for the run's public log: fixed words and numbers only."""
     found = body_["record"]["counts"]
-    lines = [f"{name.replace('_', ' ')}: {value}" for name, value in found.items() if name != "rules"]
+    # Not the page's count (Standing), which is of what a reader finds: two counts, two names
+    names = {"main_questions_answered": "main questions with a confirmed answer"}
+    lines = [f"{names.get(name, name.replace('_', ' '))}: {value}" for name, value in found.items() if name != "rules"]
+    lines += [f"short text {'yes' if len(body_['in_short']) < LEAST_ASKED[0] or len(body_['sections']) < LEAST_ASKED[1] else 'no'}"]
     lines += [f"rule broken, {rule}: {count}" for rule, count in found["rules"].items() if rule in form.RULES]
     return lines + [f"{s['session']}: " + ", ".join(f"{name} {s[name]}" for name in ("questions", "documents", "characters", "searches", "usd", "turns"))
                     for s in body_["record"]["sessions"]]

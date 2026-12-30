@@ -61,7 +61,7 @@ def judged(folder: Path, answer: Any) -> report.Report:  # noqa: F811
     write(folder, roles.EDITOR, answer)
     from ingest.research import reader
 
-    return report.judged(rounds.answers(folder), rounds.given(folder), rounds.the_plan(folder), reader.checked(folder), REQUEST)
+    return report.judged(rounds.answers(folder), rounds.given(folder), rounds.the_plan(folder), reader.checked(folder), REQUEST, {})
 
 
 def kept_texts(found: report.Report) -> list[str]:
@@ -169,6 +169,8 @@ def test_an_empty_section_falls_and_a_report_without_sentences_is_refused(ready:
     assert len(judged(ready, edited(wrong)).sections) == 5
     answer = edited()
     answer["sections"] = [{"heading": "Who", "blocks": [wrong]} for _ in range(6)]
+    assert judged(ready, answer).sections == []  # "In short" has its sentences
+    answer["in_short"] = [sentence("The ECB.", "s3")]
     with pytest.raises(check.Refused) as refused:
         judged(ready, answer)
     assert refused.value.reason == "conclusion_basis"
@@ -190,7 +192,7 @@ def test_the_glance_stands_in_the_plans_order_each_question_once(ready: Path) ->
     assert [line["answer"] for line in judged(ready, edited(glance=lines)).glance] == ["A fine", "The Bank"]
 
 
-@pytest.mark.parametrize("answer", [None, {}, {**edited(), "sections": []}, {**edited(), "in_short": [sentence()]}, "SECRET"])
+@pytest.mark.parametrize("answer", [None, {}, {**edited(), "sections": []}, {**edited(), "in_short": []}, "SECRET"])
 def test_an_answer_of_another_form_is_no_report(ready: Path, answer: Any) -> None:
     with pytest.raises(check.Refused) as refused:
         judged(ready, answer)
@@ -213,14 +215,14 @@ def test_from_the_folder_to_the_stored_report(ready: Path) -> None:
     stored = row(result(ready))
     assert (stored.status, stored.reason) == ("ok", None)
     body = stored.body
-    assert body is not None and set(body) == {"form", "mode", "language", "in_short", "glance", "sections", "evidence", "sources", "not_covered", "methods", "review", "record"}
+    assert body is not None and set(body) == {"form", "mode", "language", "in_short", "glance", "sections", "evidence", "sources", "partial", "not_covered", "methods", "review", "record"}
     assert (body["form"], body["language"], body["review"]) == (2, "en", [])
     assert body["in_short"][0]["cites"] == [1] and body["sources"] == [
         {"n": 1, "title": "Law on the National Bank", "publisher": "Official", "date": None, "address": "https://bank.gov.uz/1"}]
     assert body["evidence"] == {"s3": [{"source": 1, "article": None, "text": a.Q_LAW, "translation": None}],
                                 "s1": [{"source": 1, "article": "Article 15", "text": a.Q_FINE, "translation": None}]}
     titles = {q["id"]: q["title"] for q in rounds.the_plan(ready).questions}
-    assert body["not_covered"] == "Not covered: " + "; ".join(titles[q] for q in ("q2", "q7", "q8", "q14")) + f"; {NOBODY}."  # the main ones first
+    assert body["not_covered"] == "Not covered: " + "; ".join([*(titles[q] for q in ("q2", "q7", "q8")), *(f"{titles[q]} ({report.NOTHING_SHOWN})" for q in ("q3", "q4", "q5", "q6")), titles["q14"], NOBODY]) + "."  # the main ones first
     counts = body["record"]["counts"]
     assert (counts["questions"], counts["questions_answered"], counts["doubted"], counts["lost_to_doubts"], counts["corrected"]) == (18, 14, 1, 1, 0)
     assert counts["usd"] == pytest.approx(0.5 * len(rounds.answers(ready))) and counts["words"] > 50
@@ -248,7 +250,8 @@ def test_sources_are_numbered_as_a_reader_meets_them_and_never_a_raw_address(rea
     body = row(result(ready)).body
     assert body is not None and [(s["n"], s["address"], s["publisher"]) for s in body["sources"]] == [
         (1, "https://daily.example/4", "Press"), (2, "https://bank.gov.uz/1", "Official")]
-    assert body["in_short"][0]["cites"] == [1] and body["in_short"][1]["cites"] == [2] and body["not_covered"] == f"Not covered: {NOBODY}."
+    assert body["in_short"][0]["cites"] == [1] and body["in_short"][1]["cites"] == [2] and body["not_covered"] == "Not covered: " + "; ".join(
+        [*(f"Matter {n} ({report.NOTHING_SHOWN})" for n in (1, 2, 3, 4, 5, 7)), NOBODY]) + "."
 
 
 def shape(value: Any) -> Any:

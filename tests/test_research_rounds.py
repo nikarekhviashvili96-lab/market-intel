@@ -276,9 +276,9 @@ def test_a_silent_reading_gets_its_second_try_when_only_one_session_fits(folder:
     assert rounds.spent(folder) == pytest.approx(13.48)
     assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q1", "q2", "q3", "q4", "q5"]}
     assert [q["id"] for q in material(folder, "again-1")["questions"]] == ["q1", "q2", "q3", "q4", "q5"]
-    assert is_never_answered(folder)  # six of the eight main questions are open
+    assert rounds._final(folder)[0].main_states["open"] == 6
     write(folder, "again-1", said(statement("q2"), statement("q1")))
-    assert not is_never_answered(folder)
+    assert rounds._final(folder)[0].main_states["open"] == 4
 
 
 def test_a_silent_reading_lifts_no_ceiling(folder: Path) -> None:

@@ -385,15 +385,15 @@ def test_the_run_of_29_december_now_ends_in_a_report(tmp_path: Path, monkeypatch
 HALF, MORE = ("q2", "q3", "q6", "q8"), ("q2", "q3", "q4", "q6", "q8")  # of the eight main questions
 
 
-@pytest.mark.parametrize(("open_ones", "reason"), [(HALF, None), (MORE, "no_answer")])
-def test_exactly_half_open_is_shown_and_more_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, open_ones: tuple[str, ...], reason: str | None) -> None:
+@pytest.mark.parametrize("open_ones", [HALF, MORE])
+def test_half_open_is_shown_and_so_is_more(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, open_ones: tuple[str, ...]) -> None:
+    """More than half was refused until the owner's second order of 2026-12-30 (tests/test_research_partial.py)."""
     run = Run(tmp_path, monkeypatch)
     run.rounds((), silent_on=open_ones)
     code, row = run.end()
-    assert (code, row.status, row.reason) == ((0, "ok", None) if reason is None else (1, "refused", reason))
-    if row.body is not None:
-        titles = {q["id"]: q["title"] for q in rounds.the_plan(tmp_path).questions}
-        assert row.body["not_covered"].startswith("Not covered: " + "; ".join(titles[q] for q in open_ones) + "; ")
+    assert (code, row.status, row.reason) == (0, "ok", None) and row.body is not None
+    titles = {q["id"]: q["title"] for q in rounds.the_plan(tmp_path).questions}
+    assert row.body["not_covered"].startswith("Not covered: " + "; ".join(titles[q] for q in open_ones) + "; ")
 
 
 def test_every_reading_stopped_is_no_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -410,30 +410,33 @@ def test_the_machine_that_stores_counts_the_open_questions_itself(tmp_path: Path
     run.end()
     result = joined.join(tmp_path, REQUEST, "77")
     assert store.judge(result, REQUEST, "77").status == "ok"
-    result["answers"]["reading-4"]["statements"] = []  # q4 was the fifth
+    assert store.judge(result, REQUEST, "77").log[0].startswith("main questions 8: with their answer 4, ")
+    for name in roles.ROUNDS:
+        if name in result["answers"]:
+            result["answers"][name]["statements"] = []
     row = store.judge(result, REQUEST, "77")
-    assert (row.status, row.reason) == ("refused", "no_answer")
+    assert (row.status, row.reason) == ("refused", "no_answer") and row.log[1].startswith("main questions 8: with their answer 0, ")
 
 
 def test_a_doubt_that_takes_the_only_answer_counts(folder: Path) -> None:  # noqa: F811
-    """What the reviewers took out is no answer: with it, more than half of the main questions are open."""
+    """What the reviewers took out is no answer: with it, more than half of the main questions are open, and the report is partial."""
     answer_all(folder, but=HALF)
     found, _, _ = rounds._final(folder)
     [only] = [s["id"] for s in found.statements if s["question"] == "q4"]
     reviewed(folder)
     rounds.for_the_editor(folder)
     reviewed(folder, doubt(only))
-    with pytest.raises(findings.check.Refused, match="no_answer"):
-        rounds.for_the_editor(folder)
-    with pytest.raises(findings.check.Refused, match="no_answer"):  # and the machine that stores says the same by itself
-        report.judged({**rounds.answers(folder), roles.EDITOR: edited()}, rounds.given(folder), rounds.the_plan(folder), reader.checked(folder), REQUEST)
+    assert rounds.for_the_editor(folder)[2].main_states["open"] == 5
+    made = report.judged({**rounds.answers(folder), roles.EDITOR: edited()}, rounds.given(folder), rounds.the_plan(folder), reader.checked(folder), REQUEST, {})
+    assert made.found.main_states["open"] == 5 and report.standing(made).is_partial  # the machine that stores counts it by itself
 
 
-def test_a_statement_without_the_figure_that_was_asked_for_is_no_answer(folder: Path) -> None:  # noqa: F811
+def test_a_statement_without_the_figure_that_was_asked_for_refuses_no_report(folder: Path) -> None:  # noqa: F811
+    """The owner's words of 2026-12-30: refused only when more than half of the main questions have no answer. Until then such a
+    question counted as one of them; it is named under "Not covered" (tests/test_research_main_questions.py)."""
     answer_all(folder, but=HALF)
     rounds._final(folder)
     kept = rounds.the_plan(folder).kept()
     kept["questions"][3]["figure"] = "the size"  # q4: its statement holds no figure
     (folder / rounds.PLAN).write_text(json.dumps(kept), encoding="utf-8")
-    with pytest.raises(findings.check.Refused, match="no_answer"):
-        rounds._final(folder)
+    assert rounds._final(folder)[0].main_states == {"with their answer": 3, "with statements but no figure of today with its date": 1, "searched and not found": 0, "open": 4}

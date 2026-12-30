@@ -53,7 +53,7 @@ describe("the six steps", () => {
 
 const NOW = new Date("2026-12-28T12:00:00Z");
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
-const entry = (minutes: number, more: Partial<Entry> = {}): Entry => ({ request: { id: "r", createdAt: ago(minutes), country: "Meridia", topic: "Resolution" }, outcome: "none", reason: null, madeAt: null, href: null, point: null, ...more });
+const entry = (minutes: number, more: Partial<Entry> = {}): Entry => ({ request: { id: "r", createdAt: ago(minutes), country: "Meridia", topic: "Resolution" }, outcome: "none", reason: null, madeAt: null, href: null, point: null, isPartial: false, ...more });
 const run = (minutes: number, going = false, name = "research overview", lasted = 40): Run => ({ id: minutes, going, startedAt: NOW.getTime() - minutes * 60_000, endedAt: NOW.getTime() - (minutes - lasted) * 60_000, name });
 const kind = (e: Entry | null, runs: Run[] | null) => nowOf(e, runs, NOW).now;
 
