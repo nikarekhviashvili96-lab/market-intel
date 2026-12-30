@@ -64,6 +64,7 @@ def test_the_code_reads_the_tickers_from_githubs_file_and_from_no_setting() -> N
 def test_one_at_a_time_and_a_time_limit_on_each() -> None:
     assert "\nconcurrency:\n  group: companies\n  cancel-in-progress: false\n" in f"{HEAD}\n" and WORKFLOW.count("concurrency:") == 1
     assert "    timeout-minutes: 10\n" in JOB_HEAD["prove"] and "    timeout-minutes: 30\n" in JOB_HEAD["read"]
+    assert "        timeout-minutes: 7 " in ASK  # a slow SEC ends the step, not the job: what came is still kept
     for path in FOLDER.glob("*.yml"):
         if path.name != "companies.yml":  # no other job asks the SEC through this code, or waits in this group
             text = path.read_text(encoding="utf-8")
