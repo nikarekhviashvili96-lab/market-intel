@@ -19,6 +19,8 @@ type Draft = {
   back: Num | null;
   /** The other of the cost of debt and its spread is his, and the one set last counts: any number typed here is his, the suggestion too. */
   counts?: boolean;
+  /** It stands there and is not used: typed again, the same number is a change. */
+  unused?: boolean;
   onSet: (value: string | null) => void;
   /** One more after each "Return all": what is half typed goes too. */
   cleared: number;
@@ -27,7 +29,7 @@ type Draft = {
 };
 
 /** What is dragged or typed and not handed on yet, and the handing on. */
-export function useDraft({ field, own, now, back, counts = false, onSet, cleared, stands }: Draft) {
+export function useDraft({ field, own, now, back, counts = false, unused = false, onSet, cleared, stands }: Draft) {
   const [draft, setDraft] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
   const [seen, setSeen] = useState(cleared);
@@ -48,7 +50,7 @@ export function useDraft({ field, own, now, back, counts = false, onSet, cleared
     setDraft(null);
     if (!counts && (own === null ? sameNumber(field, draft, now) : back !== null && sameNumber(field, draft, back.text))) {
       if (own !== null) onSet(null);
-    } else if (value !== own) onSet(value);
+    } else if (value !== own || (counts && unused)) onSet(value);
   };
   const latest = useRef({ take, stands });
   useEffect(() => {
@@ -118,7 +120,7 @@ export default function ValuationField({ field, own, input, why, source, notes, 
   const { name, unit } = FIELD_NAMES[field];
   const { suggestion, used, origin } = input;
   const text = (one: Num | string | null) => (one === null || typeof one === "string" ? "" : one.text);
-  const draft = useDraft({ field, own, now: text(used), back: follows || typeof suggestion === "string" ? null : suggestion, counts, onSet, cleared, stands });
+  const draft = useDraft({ field, own, now: text(used), back: follows || typeof suggestion === "string" ? null : suggestion, counts, unused: origin === "not used", onSet, cleared, stands });
   const id = useId();
   const told = draft.bad ? SAY.typeNumber : refused;
   // the cost of capital set directly has no suggestion of its own: its reason says what stands in its place

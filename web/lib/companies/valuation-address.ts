@@ -66,6 +66,8 @@ export const changesOf = (mine: Mine): Change[] => {
 /** What stands in the address for a change, as it is written there. */
 const nameOf = ({ field, which }: Omit<Change, "value">): string => (isDriver(field) ? `${field}_${which}` : field);
 export const inAddress = (change: Change): string => `${nameOf(change)}=${change.value ?? ""}`;
+/** The same values, whatever order they were set in. */
+export const sameMine = (a: Mine, b: Mine): boolean => writeAddress("", a, "base") === writeAddress("", b, "base");
 export const nothingMine = (mine: Mine): boolean => Object.keys(mine).length === 0;
 
 /** The parts the cost of capital follows from. */

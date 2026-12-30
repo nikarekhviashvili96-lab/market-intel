@@ -58,8 +58,9 @@ export function reasonOf(field: Field, which: Case, { cases, cost, reasons }: Pi
   // while the other weight is his, this one is what that leaves, and not what the filing gives
   const origin = cases?.[which].inputs[field].origin;
   if (origin === "follows" && (field === "debt_weight" || field === "equity_weight")) return { why: "100% less the other weight, which you set.", source: "" };
-  // no spread, and none of his: there is no cost of debt for the same reason
-  const own = of(field) ?? (field === "cost_of_debt" && origin === "missing" ? of("debt_spread") : undefined);
+  // no cost of debt: the one of its two parts that is missing says why
+  const lacks: Field = cases?.[which].inputs.debt_spread.used === null ? "debt_spread" : "risk_free";
+  const own = of(field) ?? (field === "cost_of_debt" && origin === "missing" ? of(lacks) : undefined);
   // a filing the reason names already, with its day, is not said twice
   if (own) return { why: whole(own.why), source: [own.source, own.date].every((one) => one === null || own.why.includes(one)) ? "" : from(field) };
   const [rate, weight, parts] = [text("risk_free"), text("debt_weight"), cost.parts?.text];

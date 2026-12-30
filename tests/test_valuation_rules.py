@@ -723,7 +723,7 @@ def test_an_input_without_a_suggestion_says_the_rules_own_reason() -> None:
     assert reason(turned, "sales_to_capital").startswith("Sales to capital cannot be read from this company's history (")
     free = made(borrowings=D(0), interest_expense=None)
     assert free.of("debt_weight").value == 0
-    assert reason(free, "debt_spread") == "No borrowings stand in the balance sheet, so no cost of debt is needed."
+    assert reason(free, "debt_spread") == "No borrowings stand in the balance sheet, so no cost of debt is needed unless you set a weight of debt."
     short = made(years=years(STEADY[-3:]))
     assert reason(short, "growth") == "the history gives 2 yearly growth rates, and the rule needs three"
     assert reason(made(pension_deficit=None), "pension_deficit") == "Not counted: the line could not be read."
@@ -731,6 +731,8 @@ def test_an_input_without_a_suggestion_says_the_rules_own_reason() -> None:
     assert "no count of the whole company's shares at a stored close" in reason(unpriced, "debt_weight")
     assert "group" in reason(inputs(company(), dataclasses.replace(CONFIRMED, groups={})), "beta_unlevered")
     assert reason(made(risk_free=None, risk_free_day=None), "risk_free") == "the risk-free rate is not stored"
+    nothing_read = inputs(company(risk_free=None, risk_free_day=None), dataclasses.replace(CONFIRMED, groups={}))
+    assert {one.id: one.source for one in nothing_read.reasons} == {"risk_free": "", "beta_unlevered": "", "long_term_investments": "10-K of 2026-02-01", "share_count": "10-K of 2026-02-01"}
 
 
 def test_the_number_of_shares_says_its_count_day_and_ratio() -> None:

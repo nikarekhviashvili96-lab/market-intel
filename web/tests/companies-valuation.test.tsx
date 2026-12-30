@@ -502,7 +502,7 @@ describe("the block", () => {
     await type("growth", "12");
     gate = null;
     await type("wacc_direct", "9");
-    expect(asked.slice(1)).toEqual([{ base: { growth: "12" } }, { base: { growth: "12" }, shared: { wacc_direct: "9" } }, { base: { growth: "12" } }]);
+    expect(asked.slice(1)).toEqual([{ base: { growth: "12" } }, { base: { growth: "12" }, shared: { wacc_direct: "9" } }, { base: { growth: "12" } }, { shared: { wacc_direct: "9" } }]);
     for (const id of ["growth", "wacc_direct"] as const) expect(slider(id).getByTestId("valuation-refused").textContent).toMatch(/is not used\. The calculation has no result for these inputs\. The values are those from before\.$/);
   });
   /** The engine's words for a set of changes, in place of the sample's. */
@@ -534,6 +534,14 @@ describe("the block", () => {
     await two(["growth", "12"], ["wacc_direct", "9"]);
     expect(slider("wacc_direct").getByTestId("valuation-refused").textContent).toBe("Cost of capital of 9% is not used. First words. The values are those from before.");
     expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Revenue growth of 12% is not used. Second words. The values are those from before.");
+  });
+  it("when the second question is refused too, the other half is asked once before all is dropped (L3)", async () => {
+    answering((mine) => (mine.base ? [{ id: "share_count", case: "all three", sentence: "The number of shares must be above zero." }] : []));
+    await two(["growth", "12"], ["wacc_direct", "9"]);
+    expect(asked.slice(-3)).toEqual([{ base: { growth: "12" }, shared: { wacc_direct: "9" } }, { base: { growth: "12" } }, { shared: { wacc_direct: "9" } }]);
+    expect(slider("wacc_direct").queryByTestId("valuation-refused")).toBeNull();
+    expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Revenue growth of 12% is not used. The number of shares must be above zero. Your other changes are used.");
+    expect(window.location.search).toBe("?wacc_direct=9");
   });
   it("a number half typed when another change fails is not handed on (L2)", async () => {
     await open();
@@ -849,14 +857,33 @@ describe("the block", () => {
     expect(new URLSearchParams(window.location.search).get("cost_of_debt_from")).toBe("spread");
   });
 
+  it("a cost of debt of 6, a spread of 2, then the same 6 again: the 6 counts (K1)", async () => {
+    await open();
+    await press();
+    await put("cost_of_debt", "6");
+    await put("debt_spread", "2");
+    const again = async () => { fireEvent.change(input("cost_of_debt"), { target: { value: "" } }); await put("cost_of_debt", "6"); }; // emptied, then typed: a field that holds the same text sends nothing
+    await again();
+    const mine: Mine = { shared: { cost_of_debt: "6", debt_spread: "2", cost_of_debt_from: "cost" } };
+    expect(asked.at(-1)).toEqual(mine);
+    expect(shownValues()[1]).toBe(base({ shared: { cost_of_debt: "6" } }));
+    expect(row("debt_spread").textContent).toContain("changed by me, not used");
+    expect(new URLSearchParams(window.location.search).get("cost_of_debt_from")).toBe("cost");
+    const before = asked.length;
+    await again(); // in use already: nothing to ask
+    expect(asked).toHaveLength(before);
+  });
+
   it("without a suggestion the row says the rules' own reason (C2)", () => {
     const why = (ticker: string, field: Field, which: (typeof CASES)[number] = "base") => reasonOf(field, which, read(ticker)).why;
     const losses = "This company's own margins are from loss years and give no Bear or Bull; set the margin to see them.";
     expect([why("ZZLOSS", "margin", "bear"), why("ZZLOSS", "margin", "bull")]).toEqual([losses, losses]);
     expect(why("ZZLOSS", "margin")).toMatch(/^This company's own margins give no target; this is the operating margin of /);
-    const none = "No borrowings stand in the balance sheet, so no cost of debt is needed.";
+    const none = "No borrowings stand in the balance sheet, so no cost of debt is needed unless you set a weight of debt.";
     expect([why("NODEBT", "debt_spread"), why("NODEBT", "cost_of_debt")]).toEqual([none, none]);
     expect(reasonOf("cost_of_debt", "base", read("NODEBT", { shared: { debt_spread: "2" } })).why).toBe("The risk-free rate plus the spread.");
+    expect(why("NORATE", "cost_of_debt")).toBe("The risk-free rate is not stored.");
+    expect(why("NORATE", "debt_spread")).toMatch(/^Interest cover of /);
     expect(why("TURNS", "sales_to_capital")).toBe("Sales to capital cannot be read from this company's history (14.55).");
     expect(why("NOGROUP", "beta_unlevered")).toMatch(/^No industry group is named for NOGROUP/);
     expect(why("ZZMILL", "pension_deficit")).toBe("Not counted: the line could not be read.");

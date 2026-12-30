@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { buttonClass } from "@/app/portfolio/ui";
 import { askValuation, CASES, type Case, type Field, type Line, type Mine, type Valuation } from "@/lib/companies/valuation";
-import { causeOf, changesOf, inAddress, mineOf, nothingMine, readAddress, sameField, SLIDERS, withAll, writeAddress, type Change } from "@/lib/companies/valuation-address";
+import { causeOf, changesOf, inAddress, mineOf, nothingMine, readAddress, sameField, sameMine, SLIDERS, withAll, writeAddress, type Change } from "@/lib/companies/valuation-address";
 import { places } from "@/lib/companies/valuation-picture";
 import { CASE_NAMES, dollars, FIELD_NAMES, lastYear, missingLines, noValue, SAY, warningLines } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
@@ -53,7 +53,7 @@ function useValuation(company: string) {
     now.stop?.abort();
     const stop = (now.stop = new AbortController());
     const { accepted } = now;
-    const changes = now.pending.filter((one) => (mineOf(accepted, one.field, one.which) ?? null) !== one.value);
+    const changes = now.pending.filter((one) => !sameMine(withAll(accepted, [one]), accepted)); // the mark of the cost in use is a difference too
     const target = withAll(accepted, changes);
     setState((s) => ({ ...s, phase: "asking", mine: target, refused: [] }));
     /** null: a newer change took over, or it failed and the page says so with no number left on it. */
@@ -96,6 +96,11 @@ function useValuation(company: string) {
       if (!second) return;
       const again = fresh(second);
       if (nothingMine(mine) || !again.length) return settle(mine, second, refuse(out, said, target, true));
+      // and the other half by itself, before all of them are dropped
+      const other = withAll(accepted, out);
+      const third = await get(other);
+      if (!third) return;
+      if (nothingMine(other) || !fresh(third).length) return settle(other, third, refuse(kept, again, mine, true));
       return settle(accepted, before, [...refuse(kept, again, mine, false), ...refuse(out, said, target, false)]);
     }
     settle(accepted, before, refuse(changes, said, target, false));

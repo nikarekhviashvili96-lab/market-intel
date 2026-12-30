@@ -421,8 +421,9 @@ class _Work:
     def lack(self, name: str, because: str = "") -> None:
         self.missing.append(f"{name} is missing{': ' + because if because else ''}")
 
-    def reason(self, id_: str, why: str, case: str = ALL) -> None:
-        self.reasons.append(Reason(id_, why, self.filing, case))
+    def reason(self, id_: str, why: str, case: str = ALL, source: str | None = None) -> None:
+        """`source`: "" for a reason no filing gives."""
+        self.reasons.append(Reason(id_, why, self.filing if source is None else source, case))
 
     def suggest(self, id_: str, value: Decimal, why: str, source: str = "", date: str = "", case: str = ALL) -> None:
         self.suggestions.append(Suggestion(id_, value, why, source or self.filing, date or self.day, case))
@@ -605,7 +606,7 @@ class _Work:
         risk_free = stored.risk_free
         if risk_free is None:
             self.missing.append(RISK_FREE_MISSING)
-            self.reason("risk_free", "the risk-free rate is not stored")
+            self.reason("risk_free", "the risk-free rate is not stored", source="")
         else:
             day = stored.risk_free_day
             self.suggest("risk_free", risk_free, f"The yield of the 10-year US Treasury note on {in_words(day)}: what lending to the US government for ten years pays.",
@@ -621,7 +622,7 @@ class _Work:
         if group is None:
             why = getattr(self, "group_refused", "") + ": no Base beta until the owner confirms a group or sets a beta"
             self.lack("the beta without debt", why)
-            self.reason("beta_unlevered", why)
+            self.reason("beta_unlevered", why, source="")
         else:
             row, source = settings.betas[group], settings.betas_source
             beta_unlevered = row.value
@@ -660,7 +661,7 @@ class _Work:
         if debt is None:
             self.reason("debt_spread", "the amount of the borrowings is not stored")
         if debt is not None and debt == 0:
-            self.reason("debt_spread", "No borrowings stand in the balance sheet, so no cost of debt is needed.")
+            self.reason("debt_spread", "No borrowings stand in the balance sheet, so no cost of debt is needed unless you set a weight of debt.")
             spread_from = "no borrowings: a cost of debt is not needed"
         elif debt is not None and income is not None:
             if income > 0 and interest is not None and interest > 0:

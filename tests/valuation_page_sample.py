@@ -39,7 +39,7 @@ ASSUMPTIONS: tuple[dict[str, str], ...] = (
     {"return_new_capital": "1"}, {"return_new_capital": "12"}, {"timing": "end"}, {"debt": "400"}, {"debt": "12000"}, {"cash": "-5"}, {"share_count": "0"},
     {"share_count": "110"}, {"wacc_direct": "9", "risk_free": "2.5"}, {"wacc_direct": "2", "beta_unlevered": "1.1"}, {"wacc_direct": "2", "beta_unlevered": "1.1", "debt": "400"},
     {"beta_unlevered": "1.1", "debt": "400"}, {"debt_spread": "2"}, {"debt_spread": "0.4", "cost_of_debt": "6", "cost_of_debt_from": "spread"},
-    {"debt_spread": "0.4", "cost_of_debt": "6", "cost_of_debt_from": "cost"}, {"relever_debt_weight": "100"}, {"relever_debt_weight": "100", "debt_weight": "30"},
+    {"debt_spread": "0.4", "cost_of_debt": "6", "cost_of_debt_from": "cost"}, {"debt_spread": "2", "cost_of_debt": "6", "cost_of_debt_from": "cost"}, {"relever_debt_weight": "100"}, {"relever_debt_weight": "100", "debt_weight": "30"},
     {"debt": "400", "debt_weight": "30"}, {"risk_free": "5"}, {"growth_forever": "2", "beta_unlevered": "1.1", "debt": "400"},
 )
 
@@ -98,6 +98,7 @@ def companies() -> dict[str, tuple[rules.Stored, list[dict[str, Any]]]]:
         "LEAPT": (_stored("LEAPT", "1000 1080 1190 1260 1390 3900", "11.2 12.0 10.4 13.1 12.7 12.2", "2.4"), []),
         "FADES": (_stored("FADES", **{**steady, "margins": "4.1 4.4 3.9 4.2 4.0 4.3"}, ), []),
         "NODEBT": (_stored("NODEBT", **steady, borrowings=D(0), borrowings_opening=D(0), interest_expense=None), [{"shared": {"debt_spread": "2"}}]),
+        "NORATE": (_stored("NORATE", **steady), []),
         # more than ten dollars of revenue for each dollar of capital: outside what the rule takes
         "TURNS": (_stored("TURNS", **{**steady, "turnover": "14"}), []),
         "ONECLASS": (_stored("ONECLASS", **steady, cover_refused=True), []),
@@ -114,11 +115,16 @@ def held(found: Any = settings) -> Any:
     return dataclasses.replace(found.load(), groups=dict.fromkeys((ticker for ticker in companies() if ticker != "NOGROUP"), group))
 
 
+def _rate(stored: rules.Stored) -> dict[str, Any]:
+    day = None if stored.ticker == "NORATE" else (stored.price_day or dt.date(2026, 2, 27)).isoformat()
+    return {"risk_free": day and "4.31", "risk_free_day": day}
+
+
 def asked_of(stored: rules.Stored) -> dict[str, Any]:
     """What the site's server sends for a company: the stored document, the close, and the rate on or before its day, as text."""
     close, day = stored.price, stored.price_day
     return {"document": to_document(stored), "market": {"close": None if close is None else str(close), "close_day": None if day is None else day.isoformat(),
-                                                        "risk_free": "4.31", "risk_free_day": (day or dt.date(2026, 2, 27)).isoformat(), "today": TODAY.isoformat()}}
+                                                        **_rate(stored), "today": TODAY.isoformat()}}
 
 
 def request(asked: dict[str, Any], mine: dict[str, Any]) -> dict[str, Any]:
