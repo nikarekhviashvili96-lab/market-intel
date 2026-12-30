@@ -264,6 +264,10 @@ describe("the block", () => {
     expect(shownValues()[1]).toBe(`$${read("ZZFORG", { base: { growth: "12" } }).cases!.base.value!.text}`);
     expect(window.location.search).toBe("?growth_base=12");
     expect(block().textContent).toContain(SAY.mine);
+    // Base now stands above Bull: said, without the engine's pointer to a forecast that this page does not show before T6
+    expect(read("ZZFORG", { base: { growth: "12" } }).order).toContain("the forecast under Assumptions");
+    expect(screen.getByTestId("valuation-order").textContent).toBe(SAY.order);
+    expect(block().textContent).not.toContain("forecast under Assumptions");
     fireEvent.click(screen.getByRole("button", { name: `${SAY.back}: Revenue growth` }));
     await settle();
     expect(shownValues()).toEqual(before);

@@ -242,7 +242,7 @@ function Values({ valuation, old }: { valuation: Valuation; old: boolean }) {
                       {dollars(value)}
                     </span>
                   ) : (
-                    <span className="type-body text-ink-2">{SAY.none}</span>
+                    <span className="type-body font-sans text-ink-2">{SAY.none}</span>
                   )}
                 </td>
                 <td className="type-body w-px py-0 pr-3 text-right whitespace-nowrap sm:pr-6">{difference ? <span data-difference={difference.text}>{difference.text}%</span> : null}</td>
@@ -265,7 +265,7 @@ function Values({ valuation, old }: { valuation: Valuation; old: boolean }) {
       ))}
       {order ? (
         <p className="type-body max-w-3xl text-ink-2" data-testid="valuation-order">
-          {order.replace(/\.?$/, ".")}
+          {SAY.order}
         </p>
       ) : null}
     </div>
@@ -297,7 +297,7 @@ function Sliders({ v, cases }: { v: ReturnType<typeof useValuation>; cases: NonN
         </span>
         <div className="flex rounded-ctl bg-[var(--seg-track)] p-1">
           {CASES.map((name) => (
-            <label key={name} className="type-body relative inline-flex min-h-11 min-w-16 cursor-pointer items-center justify-center rounded-ctl px-3 has-checked:bg-[var(--seg-on)] has-checked:font-semibold has-checked:shadow-[var(--seg-shadow)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+            <label key={name} className="type-body relative inline-flex min-h-11 min-w-16 cursor-pointer items-center justify-center rounded-ctl px-3 has-checked:bg-[var(--seg-on)] has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
               <input type="radio" name={group} value={name} checked={which === name} onChange={() => v.choose(name)} className="absolute inset-0 cursor-pointer appearance-none rounded-ctl outline-none" />
               {CASE_NAMES[name]}
             </label>

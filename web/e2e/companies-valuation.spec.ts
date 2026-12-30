@@ -43,7 +43,7 @@ async function look(page: Page, name: string, width: number) {
     const axe = await new AxeBuilder({ page }).include("[data-testid=valuation]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), `${name}, ${theme}`).toEqual([]);
     if (process.env.CI) continue;
-    await page.locator('section[aria-label="Valuation"]').screenshot({ path: `test-results/screens/valuation-${name}-${theme}-${width}.png`, style: 'nav[aria-label="Sections"] { visibility: hidden !important; }', animations: "disabled" });
+    await page.locator('section[aria-label="Valuation"]').screenshot({ path: `test-results/screens/valuation-${name}-${theme}-${width}.png`, style: 'nav[aria-label="Sections"], body header.sticky { visibility: hidden !important; }', animations: "disabled" });
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
 }
@@ -71,6 +71,8 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/_next/image?*", (route) => route.abort()); // an invented ticker has no logo: nothing is asked outside
   await logIn(page);
 });
+// the reset leaves the role as it is: a viewer left behind would be the reader of the next file's tests
+test.afterEach(() => fetch(`${FAKE_URL}/__fake/today?role=owner&quiet=1`, { method: "POST" }));
 test.afterAll(async () => {
   await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
 });
@@ -149,7 +151,7 @@ test("a slider: one calculation when it is let go, the old values marked while i
   await page.reload();
   await ready(page);
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", both));
-  expect(new URL(page.url()).search).toBe("?growth_base=12&wacc_direct=9");
+  expect([...new URL(page.url()).searchParams].sort()).toEqual([["growth_base", "12"], ["wacc_direct", "9"]]);
   await look(page, "changed", 375);
   await page.getByTestId("valuation-return-all").click();
   await expect(shown(page, "base")).toHaveText(value("ZZFORG"));

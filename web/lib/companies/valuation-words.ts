@@ -113,10 +113,12 @@ export const SAY = {
   title: "Valuation",
   recommended: "Recommended",
   before: "Before you read the values",
-  value: "Value under these assumptions, a share",
+  value: "Value of one share under these assumptions",
   difference: "Difference from the price",
   close: (price: Num, day: string | null) => `Dashed line: the stored close, ${dollars(price)}${day ? `, ${day}` : ""}. The percent is each value's difference from it.`,
   noClose: "No stored price, so no difference is shown. The values are of the balance-sheet day.",
+  /** The engine's own sentence points to the yearly forecast under "Assumptions"; it takes this one's place when that is shown (T6). */
+  order: "The values follow the assumptions, so they need not stand in the order Bear, Base, Bull.",
   belowZero: "A value below zero means that these assumptions leave nothing for the shareholders.",
   none: "No value",
   asking: "Calculating\u2026",
