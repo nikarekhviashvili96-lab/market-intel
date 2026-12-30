@@ -25,9 +25,12 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
     };
   });
 
-/** The newest stored yield, in percent. A stored yield has two decimals, and the shortest text of such a number is the number itself. */
+/** The newest stored yield, in percent: the calculation takes any number for a percent, so a series whose registry row names another unit
+ *  gives none, and so does a value that is no finite number. A stored yield has two decimals, and the shortest text of such a number is
+ *  the number itself. */
 async function newestRate(supabase: SupabaseClient): Promise<{ value: string; day: string } | null> {
   const loaded = await cachedMany(supabase, [{ ids: [DGS10.id], since: iso(Date.now() - 366 * DAY_MS) }]);
-  const newest = loaded.kind === "readable" ? loaded.series.get(DGS10.id)?.points.at(-1) : undefined;
-  return newest ? { value: String(newest.value), day: newest.date } : null;
+  const series = loaded.kind === "readable" ? loaded.series.get(DGS10.id) : undefined;
+  const newest = series?.row.units === DGS10.units ? series.points.at(-1) : undefined;
+  return newest && Number.isFinite(newest.value) ? { value: String(newest.value), day: newest.date } : null;
 }

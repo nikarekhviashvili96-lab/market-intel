@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ role: { data: "owner" as string | null, error: null as object | null }, tables: {} as Record<string, object[] | null>, rate: [] as object[], kept: 0, asked: [] as string[] }));
+const db = vi.hoisted(() => ({ role: { data: "owner" as string | null, error: null as object | null }, tables: {} as Record<string, object[] | null>, rate: [] as object[], units: "Percent", kept: 0, asked: [] as string[] }));
 vi.mock("@/lib/role", () => ({ roleAnswer: async () => db.role }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -33,7 +33,7 @@ vi.mock("next/cache", () => ({ revalidateTag: () => {}, unstable_cache: (fn: () 
 // the site's reader of series has tests of its own; `ownerOnly` is the real one
 vi.mock("@/lib/cached", async (original) => ({
   ...(await original<object>()),
-  cachedMany: async (_: unknown, windows: { ids: string[] }[]) => (db.asked.push(`series: ${windows.flatMap((w) => w.ids)}`), { kind: "readable", series: new Map([["DGS10", { points: db.rate }]]) }),
+  cachedMany: async (_: unknown, windows: { ids: string[] }[]) => (db.asked.push(`series: ${windows.flatMap((w) => w.ids)}`), { kind: "readable", series: new Map([["DGS10", { row: { units: db.units }, points: db.rate }]]) }),
 }));
 
 import * as route from "@/app/api/companies/valuation/route";
@@ -56,7 +56,7 @@ let answer: (body: { values?: Record<string, Record<string, string>> }) => Respo
 const whole = (ticker: string, mine: object = {}) => SAMPLE[ticker].answers.find((one) => JSON.stringify(one.mine) === JSON.stringify(mine))!.answer as { answer: object };
 beforeEach(() => {
   Object.assign(db, {
-    role: { data: "owner", error: null }, kept: 0, asked: [], rate: [{ date: "2026-02-26", value: 4.25 }, { date: "2026-02-27", value: 4.31 }],
+    role: { data: "owner", error: null }, kept: 0, asked: [], units: "Percent", rate: [{ date: "2026-02-26", value: 4.25 }, { date: "2026-02-27", value: 4.31 }],
     tables: {
       valuation_inputs_current: [{ company_id: COMPANY, document: SAMPLE.ZZFORG.request.document }, { company_id: "another", document: {} }],
       measures_current: [
@@ -165,6 +165,24 @@ describe("the request and its answer", () => {
     db.rate = [];
     await press();
     expect(JSON.parse(sent[0].body).market).toEqual({ close: null, close_day: null, risk_free: null, risk_free_day: null, today: new Date().toISOString().slice(0, 10) });
+  });
+  // the calculation takes any number for a percent: a rate sent as a part of one (0.0431) would nearly double a value without a word
+  it("the yield is sent as the series' own percent figure, digit for digit", async () => {
+    for (const [value, text] of [[4.31, "4.31"], [5.07, "5.07"], [5, "5"], [0.52, "0.52"]] as const) {
+      db.rate = [{ date: "2026-02-27", value }];
+      await press();
+      expect(JSON.parse(sent.at(-1)!.body).market).toMatchObject({ risk_free: text, risk_free_day: "2026-02-27" });
+    }
+  });
+  it.each<[string, () => unknown]>([
+    ["no number", () => (db.rate = [{ date: "2026-02-27", value: NaN }])],
+    ["not finite", () => (db.rate = [{ date: "2026-02-27", value: Infinity }])],
+    ["missing", () => (db.rate = [{ date: "2026-02-27", value: undefined }])],
+    ["of a series that is not in percent", () => (db.units = "Decimal")],
+  ])("a yield that is %s is sent as null, with no day", async (_, make) => {
+    make();
+    await press();
+    expect(JSON.parse(sent[0].body).market).toMatchObject({ risk_free: null, risk_free_day: null, close: "195.20" });
   });
   it("a document the calculation cannot read: its words, no value", async () => {
     const said = "The document of the inputs is of shape 7; this code reads shape 1 only.";
