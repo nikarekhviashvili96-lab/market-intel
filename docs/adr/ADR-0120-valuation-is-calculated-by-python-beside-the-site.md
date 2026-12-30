@@ -56,8 +56,9 @@ numbers, two sets of formulas would have to stay equal for ever, and the page co
    the engine's text.
 4. **Nothing of a result is stored.** The owner's changed assumptions live in the page's address, or in a case he
    saves by name: inputs only, never a result ([[SPEC-0027-companies-stage-2-valuation]] §4m, REQ-2729). The site's
-   server reads a saved case, as it reads the stored figures, and sends its inputs with the request; the engine still
-   reads no database.
+   server reads a saved case as it reads the stored figures — only through `ownerOnly()` ([[REVIEW]]), never kept
+   between requests — and sends its inputs with the request; the engine still reads no database. A saved case holds
+   no number the engine calculated by a rule.
 5. **Proved before it is built on.** The first task of [[PLAN-0018-companies-stage-2-valuation]] puts a ten-line
    Python calculation beside the site on a preview and measures it. If it cannot be done on the present plan, or a warm
    answer takes longer than a second, this record is not followed and the owner is asked to choose the alternative
@@ -101,5 +102,5 @@ The owner chose this way on 2026-12-30, as his answer 1 to the questions of
 - An access test: a viewer and a reader who is not signed in get no number from the page; a request sent straight
   to the service with no signature, with a wrong signature, with a right signature over another body, or with one
   older than 60 seconds gets no number.
-- A test that the stored inputs are read only through `ownerOnly()` and that no answer of the service is kept
-  between requests.
+- A test that the stored inputs and a saved case are read only through `ownerOnly()` and that neither they nor any
+  answer of the service is kept between requests.
