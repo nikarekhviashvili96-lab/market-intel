@@ -229,19 +229,39 @@ def _same_unit(wanted: str, there: str) -> bool:
 
 # ── the heading of a cell ──────────────────────────────────────────────────────────────────────────────────────────
 @functools.lru_cache(maxsize=4)
-def _lines(folded: str) -> tuple[list[int], list[int], list[int]]:
-    """Of every line of a text, read once: where it begins, how many cells it has, and the first line of the run of lines as
-    wide as it that it stands in (a table, with its headings on top)."""
+def _lines(folded: str) -> tuple[list[int], list[int], list[int], list[str]]:
+    """Of every line of a text, read once: where it begins, how many cells it has, the first line of the run of lines as
+    wide as it that it stands in (a table, with its headings on top), and what its sheet says stands above its table
+    (sheets.py: "Sheet: Banks. Columns: … . Above the table: million tenge")."""
     begins: list[int] = []
     widths: list[int] = []
     tops: list[int] = []
-    at = 0
+    overs: list[str] = []
+    at, over = 0, ""
     for n, line in enumerate(folded.split("\n")):
         begins.append(at)
         widths.append(line.count(" | ") + 1)
         tops.append(tops[n - 1] if n and widths[n - 1] == widths[n] else n)
+        if line[:7].casefold() == "sheet: " and not _COUNT.search(line):
+            said = _ABOVE.search(line)
+            over = said[1] if said else ""
+        overs.append(over)
         at += len(line) + 1
-    return begins, widths, tops
+    return begins, widths, tops, overs
+
+
+_COUNT = re.compile(r", rows counted by code: (?=\d)", re.IGNORECASE)
+_ABOVE = re.compile(r"\. columns: .*\. above the table: (.{1,120})$", re.IGNORECASE)
+
+
+def _counts_rows(folded: str, x: Amount, things: Sequence[str]) -> bool:
+    """The number is the count of a sheet's rows that code wrote, and the sheet's name or one of its columns names every one of
+    these things: "3,000 companies" where a column is "Company"."""
+    begins = _lines(folded)[0]
+    n = bisect.bisect_right(begins, x.number_start) - 1
+    line = folded[begins[n]:begins[n + 1] - 1 if n + 1 < len(begins) else len(folded)]
+    marked = _COUNT.search(line)
+    return bool(marked) and marked.end() == x.number_start - begins[n] and {*things} <= {_stem(word) for word in _WORD.findall(line)}
 
 
 @functools.lru_cache(maxsize=8192)
@@ -249,7 +269,7 @@ def _headings(folded: str, at: int, end: int) -> tuple[str, ...]:
     """What stands over the bare number [at, end) of a table: the words before it in its own cell; or, where its cell has
     none, its column's heading, its row's, and the line above the table. None where the number has other words after it, or
     is no table's. A cell with a heading of its own never takes that of a neighbour or of the row above."""
-    begins, widths, tops = _lines(folded)
+    begins, widths, tops, overs = _lines(folded)
     n = bisect.bisect_right(begins, at) - 1
     if widths[n] < 2:
         return ()
@@ -261,7 +281,7 @@ def _headings(folded: str, at: int, end: int) -> tuple[str, ...]:
     if line[place + end - at:begin + len(cells[column])].strip(" *)"):
         return ()
     if (own := line[begin:place]).strip(" (-"):
-        return (own,)
+        return (own, overs[n]) if overs[n] else (own,)
     top = tops[n]
     over = folded[begins[top]:begins[top + 1] - 1].split(" | ")[column] if top < n else ""
     above = folded[begins[top - 1]:begins[top] - 1] if top else ""
@@ -391,7 +411,7 @@ def stands(value: str, folded: str, start: int, end: int) -> bool:
         if follows and follows[0] in _TIMES and follows[0] not in things:
             return False  # "in 12 months the companies ..."
         if follows:
-            return _is_counted(after, things)
+            return _is_counted(after, things) or _counts_rows(folded, x, things)
         return bool({*things} & {*_things(before), *(word for heading in headings for word in _things(heading))})
 
     return all(any(holds(w, x) for x in there) for w in wanted)

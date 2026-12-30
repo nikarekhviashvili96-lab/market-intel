@@ -69,8 +69,8 @@ def lines(data: bytes, kind: str = "xlsx", charset: str | None = None) -> list[s
 def test_a_row_says_what_it_is_and_the_rows_are_counted_by_code() -> None:
     said_ = lines(REGISTER)
     assert said_[0] == "Sheet: Register" and said_[1] == "Sheet: Register. Columns: No | Company | Licence | Granted | Share"
-    assert said_[2] == 'Sheet: Register, rows counted by code: 38 filled rows under the heading "No"'
-    assert said_[3] == "No: 1 | Company: Firm 1 | Licence: L-101 | Granted: 2025-01-02 | Share: 12.5%"
+    assert said_[2] == 'Sheet: Register, rows counted by code: 38 filled rows under the headings "No", "Company", "Licence", "Granted", "Share"'
+    assert said_[3] == "No: 1 | Company: Firm 1 | Licence: L-101 | Granted: 2025-01-02 | Share: 12.50%"
     assert said_.count(said_[1]) == 2, "the headings stand again every 25 rows"
 
 
@@ -90,7 +90,7 @@ def test_a_statement_may_rest_on_a_row_of_it_and_hold_its_figure(folder: Path) -
     number = web.open("https://bank.example/register.xlsx", session="reading-1")["document"]
     tools = web.reader("reading-1")
     tools.read(number, 0)
-    row = "Sheet: Register, rows counted by code: 38 filled rows under the heading"
+    row = "Sheet: Register, rows counted by code: 38 filled rows under the headings"
     counted = statement("q1", "The register lists 38 rows of companies.", number, row, figure={"value": "38 filled rows", "date": None, "applies": "now"})
     write(folder, "reading-1", said(counted, statement("q1", "The register lists 39 rows of companies.", number, row)))
     got = rounds.found_so_far(folder)
@@ -116,7 +116,7 @@ def test_what_the_file_hides_is_left_out_and_said() -> None:
 def test_a_heading_over_two_rows_and_a_second_table() -> None:
     data = book(("Capital", rows(["Bank", "2025", None], [None, "Assets, million", "Ratio"], ["One", 500, (0.18, 2)]) + rows(["City", "Offices"], ["North", 4], first=6)), after='<mergeCells count="1"><mergeCell ref="B1:C1"/></mergeCells>')
     said_ = lines(data)
-    assert "Bank: One | 2025, Assets, million: 500 | 2025, Ratio: 18%" in said_ and "City: North | Offices: 4" in said_
+    assert "Bank: One | 2025, Assets, million: 500 | 2025, Ratio: 18.00%" in said_ and "City: North | Offices: 4" in said_
 
 
 @pytest.mark.parametrize(("text", "line"), [
@@ -135,7 +135,7 @@ REAL = Path(__file__).parent / "fixtures" / "georgia" / "geostat_labour_force.xl
 
 def test_a_real_table_of_a_statistics_office() -> None:
     said_ = lines(REAL.read_bytes())
-    assert "Thousand persons" in said_ and any(x.startswith("Labour force | 1998: 1972.77406103 | 1999: 1939.29240082") for x in said_)
+    assert "Thousand persons" in said_ and any(x.startswith("Labour force | 1998: 1972.8 | 1999: 1939.3") for x in said_)
 
 
 def test_a_damaged_file_says_that_it_is_damaged() -> None:
@@ -219,3 +219,97 @@ def test_a_spreadsheet_is_read_in_a_process_of_its_own_within_its_time(monkeypat
 def test_the_sites_rules_hold_for_a_spreadsheet_as_for_a_page(folder: Path) -> None:  # noqa: F811
     web = Web(folder, {"bank.example/robots.txt": page("User-agent: *\nDisallow: /"), "bank.example/a.xlsx": httpx.Response(200, content=REGISTER, headers={"Content-Type": XLSX})})
     assert "kind" not in web.open("https://bank.example/a.xlsx", session="reading-1")
+
+
+# ── the repairs of the two reviews of 2026-12-30 ───────────────────────────────────────────────────────────────────
+def forms(*codes: str) -> dict[str, bytes]:
+    """Styles 1, 2, ... with these forms of a number; style 0 has none."""
+    made = "".join(f'<numFmt numFmtId="{200 + n}" formatCode="{code.replace("&", "&amp;").replace(chr(34), "&quot;")}"/>' for n, code in enumerate(codes))
+    styles = "".join(f'<xf numFmtId="{200 + n}"/>' for n in range(len(codes)))
+    return {"xl/styles.xml": f'<styleSheet {MAIN}><numFmts>{made}</numFmts><cellXfs><xf numFmtId="0"/>{styles}</cellXfs></styleSheet>'.encode()}
+
+
+@pytest.mark.parametrize(("code", "stored", "shown"), [
+    ("#,##0,", 1500000, "1500"), ("#,##0,,", 2500000000, "2500"), ("0.0,,", 2540000, "2.5"), ("0.0%", 0.12345, "12.3%"), ("0%", 0.12, "12%"), ("0.00", 1.5, "1.50"), ("#,##0.0#", 1.5, "1.5"),
+    ("[$€-2] #,##0", 1500, "€ 1500"), ('0.0" bn"', 2.5, "2.5 bn"), ('"$"#,##0', 90, "$90"), ("#,##0;(#,##0)", -300, "(300)"), ("#,##0;[Red]#,##0", -300, "-300"), ("#,##0_);[Red](#,##0)", 300, "300"),
+    ("General", 0.30000000000000004, "0.3"), ("0", 2.5, "3"), ("#,##0 \\k\\g", 40, "40 kg"),
+    ("0.00E+00", 123456, "unreadable (the form of this number could not be read)"), ("# ?/?", 0.5, "unreadable (the form of this number could not be read)"),
+    ("[>100]0;0.0", 5, "unreadable (the form of this number could not be read)"),
+])
+def test_a_number_is_what_the_sheet_shows(code: str, stored: float, shown: str) -> None:
+    said_ = lines(book(("F", rows(["Item", "Value"], ["x", (stored, 1)])), more=forms(code)))
+    assert f"Item: x | Value: {shown}" in said_
+
+
+def test_a_cell_the_form_hides_and_rows_without_height_are_left_out_and_said() -> None:
+    data = book(("H", rows(["Bank", "Assets", "Note"], ["One", 5, (777, 1)], ["Two", 6, 8]) + '<row r="4" ht="0">' + cell("A4", "SECRET") + "</row>"), more=forms(";;;"))
+    text = "\n".join(lines(data))
+    assert "777" not in text and "SECRET" not in text and "1 row and 1 cell" in text and "Bank: One | Assets: 5" in text
+    closed = book(("Z", rows(["Bank", "Assets"], ["SECRET", 5])), columns='<sheetFormatPr zeroHeight="1"/>')
+    assert "SECRET" not in "\n".join(lines(closed)) and "2 rows" in "\n".join(lines(closed))
+
+
+def test_a_late_date_costs_its_cell_and_not_the_file() -> None:
+    data, made = book(("D", rows(["Bank", "Day"], ["One", (2958400, 1)], ["Two", (45658, 1)]))), io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as old, zipfile.ZipFile(made, "w") as new:
+        for name in old.namelist():
+            new.writestr(name, old.read(name).replace(b"<workbookPr/>", b'<workbookPr date1904="1"/>'))
+    said_ = lines(made.getvalue())
+    assert "Bank: One | Day: unreadable (a date outside the calendar)" in said_ and "Bank: Two | Day: 2029-01-02" in said_
+
+
+def test_the_count_leaves_out_totals_sources_and_a_row_of_column_numbers() -> None:
+    said_ = lines(book(("T", rows(["No", "Name", "Capital, EUR"], [1, 2, 3], [1, "Alpha", 1500], [2, "Beta", 2000], ["Total", None, 3500], ["Source: the central bank"], ["Note: as of 1 May"]))))
+    assert 'Sheet: T, rows counted by code: 2 filled rows under the headings "No", "Name", "Capital, EUR" (not counted: 1 row of column numbers, 1 row of a total, 2 rows of a source or a note)' in said_
+
+
+def test_a_title_of_two_cells_is_no_heading_and_a_name_joined_down_is_repeated() -> None:
+    said_ = lines(book(("Register", rows(["Register of providers", (45658, 1)], ["Name", "Licence", "City", "Since"], ["A", "L1", "X", "2020"], ["B", "L2", "Y", "2021"]))))
+    assert "Sheet: Register. Columns: Name | Licence | City | Since" in said_ and "Name: A | Licence: L1 | City: X | Since: 2020" in said_
+    joined = lines(book(("M", rows(["Bank", "Year", "Capital"], ["One", 2024, 5], [None, 2025, 7], ["Two", 2024, 9])), after='<mergeCells><mergeCell ref="A2:A3"/></mergeCells>'))
+    assert "Bank: One | Year: 2025 | Capital: 7" in joined
+
+
+def test_the_unit_line_above_a_table_stands_with_its_columns_and_a_cut_heading_keeps_its_unit() -> None:
+    long = "Own funds of the credit institution at the end of the reporting period, thousand euros"
+    said_ = lines(book(("Banks", rows(["Balance sheet of the banking sector"], ["million tenge"], ["Bank", "Assets", long], ["Alpha", 500, 300], ["Beta", 90, 40]))))
+    assert "Sheet: Banks. Columns: Bank | Assets | " + long + ". Above the table: million tenge" in said_
+    [row] = [x for x in said_ if x.startswith("Bank: Alpha")]
+    assert row.endswith(", thousand euros: 300") and len(row) < 110
+    from ingest.research import figures
+    from ingest.research import text as t
+    folded = t.fold("\n".join(said_))
+    at = t.flat(folded).index(t.flat(t.fold(row)))
+    assert figures.stands("KZT 500 million", folded, at, at + len(t.flat(t.fold(row)))) and figures.stands("EUR 300 thousand", folded, at, at + len(t.flat(t.fold(row))))
+    assert not figures.stands("KZT 300 million", folded, at, at + len(t.flat(t.fold(row))))
+
+
+def test_a_count_of_rows_may_be_said_of_what_the_sheet_or_a_column_names() -> None:
+    from ingest.research import figures
+    from ingest.research import text as t
+    said_ = lines(book(("Reg", rows(["No", "Company", "Licence"], *([n, f"Firm {n}", f"L-{n}"] for n in range(1, 3001)))))) 
+    [count] = [x for x in said_ if "counted by code" in x]
+    folded = t.fold("\n".join(said_))
+    at, size = t.flat(folded).index(t.flat(t.fold(count))), len(t.flat(t.fold(count)))
+    assert figures.stands("3,000 companies", folded, at, at + size) and figures.stands("3000 filled rows", folded, at, at + size)
+    assert not figures.stands("3,000 firms", folded, at, at + size) and not figures.stands("3,000 banks", folded, at, at + size)
+
+
+def test_a_csv_file_with_an_open_quotation_mark_is_refused() -> None:
+    found = extract.take_apart(('Bank,Note\nA,5\nB,"open\n' + "".join(f"C{n},{n}\n" for n in range(2000))).encode(), "csv", None)
+    assert found.get("reason") == sheets.BROKEN
+
+
+def test_a_cut_in_a_cell_cuts_no_number_and_is_said() -> None:
+    found = extract.take_apart(("Bank,Note\nA,5\nB," + "w " * 998 + "ab 1 000 000 tenge\n").encode(), "csv", None)
+    [row] = [x for x in found["text"].split("\n") if x.startswith("Bank: B")]
+    assert found["is_cut"] and row.endswith("w ab [cut here]") and "1 0" not in row
+    wide = extract.take_apart((",".join(f"h{n}" for n in range(sheets.MAX_COLUMN + 5)) + "\n" + ",".join("1" for _ in range(sheets.MAX_COLUMN + 5)) + "\n").encode(), "csv", None)
+    assert wide["is_cut"]
+
+
+def test_many_headings_cost_no_time() -> None:
+    import time
+    began = time.perf_counter()
+    made = "".join(rows(["City", "Offices"], ["North", 4], first=3 * n + 1) for n in range(6000))
+    assert len([x for x in lines(book(("Many", made))) if "counted by code" in x]) == 6000 and time.perf_counter() - began < 20

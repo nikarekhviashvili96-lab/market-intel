@@ -7,8 +7,12 @@ path: it imports the standard library only). A register or a table of statistics
   figure read in the middle still says what it is. The sheet's name and its headings stand again every REPEAT rows.
 - Under a heading code counts the filled rows and says so ("rows counted by code: 38"): a session need not read a register of
   thousands to say how many it lists.
-- A formula counts by the value stored in the file, never calculated; a date is written as a date, a per cent as one.
-- Hidden sheets, rows and columns are left out, and the text says how many.
+- A formula counts by the value stored in the file, never calculated; a date is written as a date. A number is written as the
+  sheet shows it: divided by a thousand for every comma behind its last digit place, times a hundred with "%", with the unit
+  its form carries ("€", " bn") and the decimals shown. A form that cannot be read makes the cell "unreadable", said.
+- Hidden sheets, rows, columns and cells are left out, and the text says how many. A cell that is cut says so, and never
+  inside a number.
+- The rows are counted without those of a total, a source or a note and a row of column numbers, and the count says so.
 - Before anything is unpacked the number of parts and the size they say of themselves are limited, and what is really
   unpacked is counted against the same limit. Only parts under "xl/" are opened. A document type or an entity in the XML, a
   macro, a password and an old .xls are refused, each with its own reason (reader.WHY).
@@ -27,7 +31,8 @@ import zipfile
 import zlib
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from bisect import bisect_right
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 from xml.parsers import expat
 
@@ -62,6 +67,8 @@ class Sheet:
     joined: list[tuple[int, int, int, int]] = field(default_factory=list)  # first row, last row, first column, last column
     hidden_rows: int = 0
     hidden_columns: int = 0
+    hidden_cells: int = 0
+    is_cut: bool = False  # a cell or a row was longer than is read
 
 
 # ── the zip file ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -125,16 +132,23 @@ def _nothing(*_: Any) -> None:
 # ── what a cell shows ──────────────────────────────────────────────────────────────────────────────────────────────
 _NO_FORM = re.compile(r'"[^"]*"|\\.|_.|\*.|\[[^\]]*\]')  # words, spaces and colours in a number's form
 _DAYS, _TIMES = {*range(14, 18), 22, *range(27, 37), *range(50, 59)}, {*range(18, 22), 45, 46, 47}
+# The forms a file names by number only. Those with the currency of the reader's own country (5 to 8, 42, 44) show the
+# number without it: which currency it would be the file does not say.
+_BUILT_IN = {0: "General", 1: "0", 2: "0.00", 3: "#,##0", 4: "#,##0.00", 5: "#,##0;(#,##0)", 6: "#,##0;(#,##0)", 7: "#,##0.00;(#,##0.00)", 8: "#,##0.00;(#,##0.00)", 9: "0%", 10: "0.00%",
+             11: "0.00E+00", 12: "# ?/?", 13: "# ??/??", 37: "#,##0;(#,##0)", 38: "#,##0;(#,##0)", 39: "#,##0.00;(#,##0.00)", 40: "#,##0.00;(#,##0.00)", 41: "#,##0;(#,##0)", 42: "#,##0;(#,##0)",
+             43: "#,##0.00;(#,##0.00)", 44: "#,##0.00;(#,##0.00)", 48: "##0.0E+0", 49: "General"}
+UNREADABLE, NO_DAY, CUT = "unreadable (the form of this number could not be read)", "unreadable (a date outside the calendar)", " [cut here]"
+_COLOURS = re.compile(r"black|blue|cyan|green|magenta|red|white|yellow|color\s?\d+", re.IGNORECASE)
 
 
 def _kind_of(number: int, code: str) -> str:
-    """"date", "time", "percent" or "" for a number's form."""
+    """"date", "time" or "" for a number's form."""
     said = _NO_FORM.sub("", code.split(";")[0]).lower()
     if number in _DAYS or re.search(r"[yd]", said) or re.fullmatch(r"m{3,5}", said.strip()):
         return "date"
     if number in _TIMES or re.search(r"[hs]", said):
         return "time"
-    return "percent" if number in (9, 10) or "%" in said else ""
+    return ""
 
 
 def _amount(value: Decimal) -> str:
@@ -146,8 +160,81 @@ def _amount(value: Decimal) -> str:
     return said.rstrip("0").rstrip(".") if "." in said else said
 
 
-def _shown(stored: str, kind: str, is_1904: bool) -> tuple[str, bool]:
+def _parts_of(code: str) -> list[str]:
+    """The parts of a form, between the ";" that stand in no word and no bracket."""
+    parts = [""]
+    for piece in re.finditer(r'"[^"]*"|\\.|\[[^\]]*\]|;|.', code, re.DOTALL):
+        if piece[0] == ";":
+            parts.append("")
+        else:
+            parts[-1] += piece[0]
+    return parts
+
+
+def _hides(code: str) -> bool:
+    return len(parts := _parts_of(code)) >= 3 and not any(part.strip() for part in parts)
+
+
+def _formed(value: Decimal, code: str) -> str | None:
+    """A number as its form shows it, without the marks between thousands; None for a form that cannot be read."""
+    parts = _parts_of(code)
+    part, is_second = parts[0], False
+    if len(parts) > 1 and value < 0:
+        part, value, is_second = parts[1], -value, True
+    elif len(parts) > 2 and value == 0:
+        part = parts[2]
+    if part.strip().lower() in ("general", ""):
+        return _amount(-value if is_second else value) if part.strip() or len(parts) == 1 else None
+    before, digits, after, at = "", "", "", 0
+    while at < len(part):
+        c = part[at]
+        said, step = "", 1
+        if c == '"':
+            end = part.find('"', at + 1)
+            if end < 0:
+                return None
+            said, step = part[at + 1:end], end - at + 1
+        elif c == "\\":
+            said, step = part[at + 1:at + 2], 2
+        elif c in "_*":
+            step = 2
+        elif c == "[":
+            end = part.find("]", at)
+            inner = part[at + 1:end] if end > 0 else ""
+            if end < 0 or not (inner.startswith("$") or _COLOURS.fullmatch(inner.strip())):
+                return None  # a condition ("[>100]") chooses a part by rules of its own
+            said, step = inner[1:].split("-")[0] if inner.startswith("$") else "", end - at + 1
+        elif c in "0#?.,":
+            if after:
+                return None  # digits in two places
+            digits += c
+        elif c in "% -+()$:" or not c.isascii() and not c.isalnum():
+            said = c
+        else:
+            return None  # "E+00", "?/?", "@", letters without quotation marks
+        if digits and c not in "0#?.,":
+            after += said
+        else:
+            before += said
+        at += step
+    if not re.search(r"[0#?]", digits) or digits.count(".") > 1:
+        return None
+    thousands = len(digits) - len(digits.rstrip(","))
+    whole, _, decimals = digits.rstrip(",").partition(".")
+    value = value * 100 ** (before + after).count("%") / 1000 ** thousands
+    places, forced = len(re.sub(r"[^0#?]", "", decimals)), len(re.sub(r"[^0#?]", "", decimals).rstrip("#?"))
+    said = format(value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP), "f")
+    if places > forced:
+        said = said[:len(said) - places + forced] + said[len(said) - places + forced:].rstrip("0")
+    said = said.rstrip(".")
+    if is_second and not re.search(r"[-(]", before):
+        said = "-" + said  # red alone is no sign a text can show
+    return (before + said + after).strip()
+
+
+def _shown(stored: str, form: tuple[str, str], is_1904: bool) -> tuple[str, bool]:
     """A stored number as a reader of the sheet sees it, and whether it is an amount."""
+    kind, code = form
     try:
         value = Decimal(stored)
         if not value.is_finite() or abs(value.adjusted()) > 30:
@@ -161,10 +248,26 @@ def _shown(stored: str, kind: str, is_1904: bool) -> tuple[str, bool]:
         if kind == "time" and days == 0:
             return clock, False
         start = dt.date(1904, 1, 1) if is_1904 else dt.date(1899, 12, 30) if days >= 60 else dt.date(1899, 12, 31)  # Excel has a 29 February 1900
-        return (start + dt.timedelta(days)).isoformat() + (f" {clock}" if moment else ""), False
-    if kind == "percent":
-        return f"{_amount(value * 100)}%", True
-    return _amount(value), True
+        try:
+            return (start + dt.timedelta(days)).isoformat() + (f" {clock}" if moment else ""), False
+        except OverflowError:
+            return NO_DAY, False  # the last days of the year 9999, counted from 1904
+    try:
+        said = _formed(value, code)
+    except (InvalidOperation, ArithmeticError):
+        said = None
+    return (UNREADABLE, False) if said is None else (said, True)
+
+
+def _cut(said: str) -> tuple[str, bool]:
+    """A cell within its limit. Where it is cut it says so, and a number that stands at the cut goes whole: its other digits
+    may stand behind it."""
+    if len(said) <= MAX_CELL:
+        return said, False
+    kept = said[:MAX_CELL]
+    if not said[MAX_CELL].isspace() and not kept[-1].isspace():
+        kept = re.sub(r"\S+$", "", kept)
+    return re.sub(r"(?:[-+(]?\d[\d.,']*\s*)+$", "", kept.rstrip()).rstrip() + CUT, True
 
 
 def _column(place: str) -> int:
@@ -201,7 +304,7 @@ class _Texts:
     def end(self, tag: str) -> None:
         self._aside -= tag == "rPh"
         if tag == "si":
-            self.found.append("".join(self._pieces)[:MAX_CELL])
+            self.found.append("".join(self._pieces)[:MAX_CELL + 1])  # one more: the cell that uses it says that it is cut
             self._pieces = []
         self._is_text = False
 
@@ -213,8 +316,9 @@ class _Texts:
 class _Rows:
     """One sheet's rows, read as they come."""
 
-    def __init__(self, sheet: Sheet, texts: Sequence[str], forms: Sequence[str], is_1904: bool, room: int) -> None:
+    def __init__(self, sheet: Sheet, texts: Sequence[str], forms: Sequence[tuple[str, str]], is_1904: bool, room: int) -> None:
         self.sheet, self._texts, self._forms, self._is_1904, self.room = sheet, texts, forms, is_1904, room
+        self._is_closed = False  # the sheet shows no row that does not say its own height
         self._hidden: list[tuple[int, int]] = []
         self._met: set[tuple[int, int]] = set()  # the hidden columns that hold something
         self._row = self._at = 0
@@ -227,10 +331,12 @@ class _Rows:
     def start(self, tag: str, given: dict[str, str]) -> None:
         if tag == "col" and (_is_on(given.get("hidden")) or _is_zero(given.get("width"))):
             self._hidden.append((_whole(given.get("min"), MAX_ROW), _whole(given.get("max"), MAX_ROW)))
+        elif tag == "sheetFormatPr":
+            self._is_closed = _is_on(given.get("zeroHeight"))
         elif tag == "row":
             self._row = _whole(given["r"], MAX_ROW) if "r" in given else self._row + 1
             self._at = 0
-            is_hidden = _is_on(given.get("hidden")) or _is_zero(given.get("ht"))
+            is_hidden = _is_on(given.get("hidden")) or _is_zero(given.get("ht")) or self._is_closed and "ht" not in given
             self.sheet.hidden_rows += is_hidden
             self._cells = None if is_hidden else {}
         elif tag == "c":
@@ -270,7 +376,11 @@ class _Rows:
         self.room -= 1
         if self.room < 0:
             raise NotRead(LARGE)
-        kind = self._given.get("t", "n")
+        kind, style = self._given.get("t", "n"), _whole(self._given.get("s", "0"), 100_000_000)
+        form = self._forms[style] if style < len(self._forms) else ("", "General")
+        if _hides(form[1]):  # ";;;": the cell shows nothing
+            self.sheet.hidden_cells += 1
+            return
         if kind == "s":
             at = _whole(stored.strip(), 100_000_000)
             if at >= len(self._texts):
@@ -279,12 +389,13 @@ class _Rows:
         elif kind == "b":
             shown = ("TRUE" if stored.strip() == "1" else "FALSE"), False
         elif kind == "n":
-            style = _whole(self._given.get("s", "0"), 100_000_000)
-            shown = _shown(stored.strip(), self._forms[style] if style < len(self._forms) else "", self._is_1904)
+            shown = _shown(stored.strip(), form, self._is_1904)
         else:  # a formula's text, a text in its cell, an error, a date in letters
-            shown = stored[:MAX_CELL], False
-        if shown[0].strip():
-            self._cells[self._at] = shown
+            shown = stored, False
+        said, is_cut = _cut(shown[0])
+        self.sheet.is_cut |= is_cut
+        if said.strip():
+            self._cells[self._at] = said, shown[1] and not is_cut
 
 
 def _is_on(said: str | None) -> bool:
@@ -332,8 +443,8 @@ def workbook(data: bytes) -> tuple[list[Sheet], int]:
     return sheets, hidden
 
 
-def _forms(parts: _Parts) -> list[str]:
-    """What kind of number each style of a cell shows."""
+def _forms(parts: _Parts) -> list[tuple[str, str]]:
+    """What each style of a cell shows a number as: "date", "time" or "", and the form itself."""
     codes: dict[int, str] = {}
     styles: list[int] = []
     inside = [False]
@@ -351,7 +462,7 @@ def _forms(parts: _Parts) -> list[str]:
             inside[0] = False
 
     parts.read("xl/styles.xml", start, end, _nothing)
-    return [_kind_of(n, codes.get(n, "")) for n in styles]
+    return [(_kind_of(n, codes.get(n, "")), codes.get(n) or _BUILT_IN.get(n, "General")) for n in styles]
 
 
 # ── a CSV file ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -366,9 +477,15 @@ def table(text: str) -> Sheet:
     csv.field_size_limit(1_000_000)
     sheet, room = Sheet("Table"), MAX_CELLS
     try:
-        for n, given in enumerate(csv.reader(io.StringIO(text, newline=""), delimiter=mark), 1):
-            cells = {at: (said[:MAX_CELL], bool(_AN_AMOUNT.fullmatch(said.strip())) and not _A_DAY.fullmatch(said.strip()))
-                     for at, said in enumerate(given[:MAX_COLUMN], 1) if said.strip()}
+        # strict: a quotation mark that is never closed would take every row behind it into one cell
+        for n, given in enumerate(csv.reader(io.StringIO(text, newline=""), delimiter=mark, strict=True), 1):
+            cells = {}
+            for at, said in enumerate(given[:MAX_COLUMN], 1):
+                if said.strip():
+                    kept, is_cut = _cut(said)
+                    sheet.is_cut |= is_cut
+                    cells[at] = kept, not is_cut and bool(_AN_AMOUNT.fullmatch(said.strip())) and not _A_DAY.fullmatch(said.strip())
+            sheet.is_cut |= len(given) > MAX_COLUMN
             room -= len(cells)
             if room < 0:
                 raise NotRead(LARGE)
@@ -406,32 +523,85 @@ def _headings(sheet: Sheet, at: int) -> tuple[dict[int, str], int]:
     return {column: ", ".join(dict.fromkeys(said)) for column, said in found.items()}, depth if top.cells else 1
 
 
+# A total is a cell of that word alone ("Total", "Итого:"): "Sum Bank" is a bank. A source or a note begins with its word and ":"
+_TOTAL = re.compile(r"(?:(?:sub|grand\s+)?totals?|sum|in\s+total|итого|всего|барлығы|jami|жами|სულ|ჯამი)\s*:?\s*", re.IGNORECASE)
+_NOTE = re.compile(r"\*|(?:sources?|notes?|footnotes?|источники?|примечани[ея]|дереккөз|manba|წყარო|შენიშვნა)\s*(?::|$)", re.IGNORECASE)
+_LISTED = 40  # headings a count names
+
+
+def _short(heading: str) -> str:
+    """A heading before a value, within MAX_HEADING; where it is cut, the unit at its end stays ("…, thousand euros")."""
+    if len(heading) <= MAX_HEADING:
+        return heading
+    unit = found[0] if (found := re.search(r"[,(][^,(]{1,30}$", heading)) else ""
+    return heading[:MAX_HEADING - len(unit) - 1].rstrip(" ,(") + "…" + unit
+
+
+def _not_counted(rows: Sequence[Row], width: int) -> list[tuple[int, str]]:
+    """The rows under a heading that are none of the list: the numbers of its columns, a total, a source or a note."""
+    found = {"row{s} of column numbers": 0, "row{s} of a total": 0, "row{s} of a source or a note": 0}
+    for n, row in enumerate(rows):
+        said = [value.strip() for _, (value, _) in sorted(row.cells.items())]
+        if n == 0 and width >= 3 and len(said) == width and said == [str(i) for i in range(1, width + 1)]:
+            found["row{s} of column numbers"] += 1
+        elif _TOTAL.fullmatch(said[0]):
+            found["row{s} of a total"] += 1
+        elif _NOTE.match(said[0]) and len(said) <= 2:
+            found["row{s} of a source or a note"] += 1
+    return [(n, what.format(s="s" if n > 1 else "")) for what, n in found.items() if n]
+
+
+def _joined_down(sheet: Sheet) -> dict[int, dict[int, tuple[str, bool]]]:
+    """Row → column → the cell that the file joins down into it: a name that stands once for several rows."""
+    at = {row.number: row for row in sheet.rows}
+    found: dict[int, dict[int, tuple[str, bool]]] = {}
+    room = 200_000
+    for first, last, column, _ in sheet.joined:
+        if last > first and first in at and column in at[first].cells:
+            for number in range(first + 1, min(last, first + room) + 1):
+                room -= 1
+                if number in at:
+                    found.setdefault(number, {})[column] = at[first].cells[column]
+    return found
+
+
 def lines(sheets: Sequence[Sheet], hidden: int, tidy: Callable[[str], str]) -> Iterator[tuple[str, bool]]:
     """The text, line by line, and whether a line begins a sheet. `tidy` takes hidden characters and line ends out."""
     if hidden:
         yield f"Left out because the file hides them: {hidden} sheet{'s' if hidden > 1 else ''}.", False
     for sheet in sheets:
         name = tidy(sheet.name) or "without a name"
-        left = [f"{n} {word}{'s' if n > 1 else ''}" for n, word in ((sheet.hidden_rows, "row"), (sheet.hidden_columns, "column")) if n]
+        left = [f"{n} {word}{'s' if n > 1 else ''}" for n, word in ((sheet.hidden_rows, "row"), (sheet.hidden_columns, "column"), (sheet.hidden_cells, "cell")) if n]
         yield f"Sheet: {name}" + (f" (left out because the file hides them: {' and '.join(left)})" if left else ""), True
-        starts = _starts(sheet)
+        starts, down = sorted(_starts(sheet)), _joined_down(sheet)
+        begins = set(starts)
         headings: dict[int, str] = {}
+        short: dict[int, str] = {}
         since, again, skip = 0, "", 0
         for at, row in enumerate(sheet.rows):
-            if at in starts:
+            if at in begins:
                 found, skip = _headings(sheet, at)
                 headings = {column: tidy(said) for column, said in found.items()}
-                again, since = f"Sheet: {name}. Columns: {' | '.join(headings[c] for c in sorted(headings))}", 0
+                short = {column: _short(said) for column, said in headings.items()}
+                over = sheet.rows[at - 1] if at and len(sheet.rows[at - 1].cells) == 1 and row.number - sheet.rows[at - 1].number <= 2 else None
+                above = tidy(next(iter(over.cells.values()))[0]) if over else ""
+                again, since = f"Sheet: {name}. Columns: {' | '.join(headings[c] for c in sorted(headings))}" + (f". Above the table: {above}" if above and len(above) <= 120 else ""), 0
                 yield again, False
-                following = next((n for n in sorted(starts) if n > at), len(sheet.rows))
-                yield f"Sheet: {name}, rows counted by code: {following - at - skip} filled rows under the heading \"{next(iter(headings[c] for c in sorted(headings)))}\"", False
+                place = bisect_right(starts, at)
+                following = starts[place] if place < len(starts) else len(sheet.rows)
+                out = _not_counted(sheet.rows[at + skip:following], len(headings))
+                named = [f'"{headings[c]}"' for c in sorted(headings)]
+                yield (f"Sheet: {name}, rows counted by code: {following - at - skip - sum(n for n, _ in out)} filled rows under the heading{'s' if len(named) > 1 else ''} "
+                       + ", ".join(named[:_LISTED]) + (f" and {len(named) - _LISTED} more" if len(named) > _LISTED else "")
+                       + (f" (not counted: {', '.join(f'{n} {what}' for n, what in out)})" if out else "")), False
             if skip:
                 skip -= 1
                 continue
             if again and since and since % REPEAT == 0:
                 yield again, False
             since += 1
-            said = [(headings.get(column, "")[:MAX_HEADING].rstrip(), tidy(value)) for column, (value, _) in sorted(row.cells.items())]
+            cells = {**down.get(row.number, {}), **row.cells} if headings else row.cells
+            said = [(short.get(column, "") if headings else "", tidy(value)) for column, (value, _) in sorted(cells.items())]
             yield " | ".join(f"{heading}: {value}" if heading else value for heading, value in said if value), False
 
 
@@ -441,7 +611,10 @@ def _starts(sheet: Sheet) -> set[int]:
     for n, row in enumerate(rows):
         below = rows[n + 1:n + 21]
         if not found:
-            if n < _SEARCHED and _reads_as_heading(row, below):
+            # a title of two cells over a wider row of headings is no heading, unless the file joins its cells over them
+            is_title = n + 1 < len(rows) and len(rows[n + 1].cells) > len(row.cells) and _reads_as_heading(rows[n + 1], rows[n + 2:n + 22]) \
+                and not any(a == row.number and d > c for a, _, c, d in sheet.joined)
+            if n < _SEARCHED and _reads_as_heading(row, below) and not is_title:
                 found.add(n)
                 last = n
         elif row.number > rows[n - 1].number + 1 and n > last + 1 and _reads_as_heading(row, below[:3]) and any(is_amount for other in below[:3] for _, is_amount in other.cells.values()):

@@ -717,7 +717,7 @@ def _sheets(data: bytes, kind: str, charset: str | None) -> dict[str, Any]:
     except sheets.NotRead as exc:
         raise NoText(str(exc)) from None
     text = "\n".join(lines)
-    return _document(text, outline, is_cut=is_cut)
+    return _document(text, outline, is_cut=is_cut or any(sheet.is_cut for sheet in found))
 
 
 # ── the process ────────────────────────────────────────────────────────────────────────────────────────────────────
