@@ -4,6 +4,8 @@ question of the plan, not a part of a fixed form.
 
 - A statement may name only a question its own session was given; code looks that up (security review of 2026-12-28, U2).
 - An answer that is missing, that has another form or that holds nothing of a session that read nothing costs its session, not the report: its questions are open and go out again.
+  Of an answer of another form the entries that hold the form are checked like all others, so that nothing found is thrown
+  away (the owner's order of 2026-12-30, evening); an entry that does not is a statement left out.
 - Statements get their ids here, session after session in the order they run, so that a later round adds and never
   renumbers.
 - What a session says of a document (its title in English, its date and version, which text it read) is kept only where it
@@ -124,13 +126,44 @@ def _source(said: Mapping[str, Any], read: check._Read, found: Found) -> dict[st
     return {**kept, "read": said["read"]}
 
 
+def _readable(answer: Any, found: Found) -> dict[str, Any] | None:
+    """Of an answer that has not the agreed form: the entries that have it, each by the same schema. A statement without it is
+    counted as left out; what stands beyond the form's own number of entries too. None when there is nothing to read."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("statements"), list):
+        return None
+
+    def well_formed(name: str) -> list[Any]:
+        wanted, given = SCHEMA["properties"][name], answer.get(name)
+        return [x for x in given[:wanted["maxItems"]] if not form.shape_problems(x, wanted["items"])] if isinstance(given, list) else []
+
+    kept = {name: well_formed(name) for name in ("statements", "sources", "not_found")}
+    lost = len(answer["statements"]) - len(kept["statements"])
+    found.total, found.failed = found.total + lost, found.failed + lost
+    if lost:
+        found.rules[check.ANSWER_SHAPE] += lost
+    return {**kept, "open": []}
+
+
+def _holds(s: dict[str, Any], read: check._Read, found: Found, questions: Sequence[str]) -> bool:
+    """`statement_holds`, where a fault of the check itself costs the one statement it met: what was not checked to the end does
+    not stand."""
+    given = copy.deepcopy(s)
+    try:
+        return statement_holds(s, read, found, questions)
+    except check.FAULTS:
+        given["row"] = given.pop("grade_row", None)
+        found.fail(given, [check.CHECK_STOPPED])
+        return False
+
+
 def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]]) -> Found:
     """The answers of the sessions that ran, checked: `given` names each of them with the questions it had. The limit on how
-    many statements may fall is not asked here but by who ends the rounds (`check.Report.hold_the_limit`)."""
+    many statements may fall is no limit any more, but a line on the page (report.why)."""
     found = Found(check.Request("overview"), [])
     for session in (name for name in roles.ROUNDS if name in given):
         answer = answers.get(session)
-        if answer is None or form.shape_problems(answer, SCHEMA):
+        is_whole = answer is not None and not form.shape_problems(answer, SCHEMA)
+        if not is_whole and (answer := _readable(answer, found)) is None:
             found.named[session] = None
             continue
         read = check._Read(record, session)
@@ -140,13 +173,13 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
         for s in copy.deepcopy(answer["statements"]):
             found.total += 1
             s = {"id": f"s{found.total}", "session": session, **s}
-            if statement_holds(s, read, found, given[session]):
+            if _holds(s, read, found, given[session]):
                 found.statements.append(s)
         for said in answer["sources"]:
             source = _source(said, read, found)
             if source and not (found.sources.get(said["document"]) or {}).get("title"):
                 found.sources[said["document"]] = source
-        found.named[session] = answer["open"]
+        found.named[session] = answer["open"] if is_whole else None  # its questions go out again, as those of any lost session
         for line in answer["not_found"]:
             if broken := check.line_rules(line):
                 found.lines += 1
@@ -172,10 +205,10 @@ def count_the_main_questions(statements: Sequence[Mapping[str, Any]], questions:
 
 def final(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]], questions: Sequence[Mapping[str, Any]],
           queries: Mapping[str, Sequence[str]], country: str) -> Found:
-    """What the rounds found together, or no report: more than half of the statements left out, or none that stands.
-    A session that ended without an answer costs no more than its own questions."""
+    """What the rounds found together, or no report when no statement stands. How many were left out refuses nothing: with more
+    than half of them the others are shown and the report says so (report.why; the owner's order of 2026-12-30, evening). A
+    session that ended without an answer costs no more than its own questions."""
     found = check_answers(answers, record, given)
     count_the_main_questions(found.statements, questions, found, given, queries, country)
-    found.hold_the_limit()
     hold_a_statement(found.statements, found)
     return found

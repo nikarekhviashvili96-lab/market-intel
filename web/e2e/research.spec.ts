@@ -625,6 +625,32 @@ test("a viewer's start and delete are not found, and nothing is read or deleted"
   await expect(page.getByTestId("research-failed"), "still stored").toContainText("Sampleland");
 });
 
+// The files are what the real code stores for made-up runs that did not go to their end (tests/test_research_keep_everything.py)
+for (const [way, says] of [["left-out", "7 of the 13 statements found"], ["not-reviewed", "had no second look by a reviewer"], ["no-text", "No text was written"], ["one-language", "There is no Georgian text"]]) {
+  test(`a run that did not go to its end is shown as a partial report: ${way}`, async ({ page }) => {
+    const body = JSON.parse(readFileSync(path.resolve(__dirname, `../tests/fixtures/research-kept-${way}.json`), "utf-8")) as object;
+    const { id } = await store(asked("Sampleland", 30), { body });
+    await logIn(page);
+    await site(page);
+    await page.goto(LIST);
+    await expect(page.getByTestId("issue-card")).toContainText("Partial report");
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${LIST}/${id}`);
+      await expect(page.getByTestId("research-partial")).toContainText(says);
+      if (way === "not-reviewed") await expect(page.getByTestId("research-not-reviewed").first()).toBeVisible();
+      if (way === "no-text") {
+        await expect(page.getByTestId("research-statement").first().getByRole("link")).toHaveAttribute("href", /^https:/);
+        await page.getByTestId("research-statement").first().getByRole("button").click();
+        await expect(page.getByTestId("research-source-panel")).toBeVisible();
+        await page.keyboard.press("Escape");
+      }
+      await scan(page, `${way} at ${width}`);
+      await pictures(page, `kept-${way}`, width, true);
+    }
+  });
+}
+
 test("before the tables exist everything fails closed: an empty list, not found, and a form that starts nothing", async ({ page, context }) => {
   await store(asked("Sampleland", 20), { body: BODY });
   await post("/__fake/research?missing=1");

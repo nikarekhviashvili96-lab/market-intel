@@ -27,7 +27,9 @@ REVIEWING = (*REVIEWERS, REVIEWER_AGAIN)  # they read and open nothing
 READING_ALL = (*LATER, *REVIEWING, CORRECT)  # they may read every document of the run by its number
 SEARCHING = (LEAD, *ROUNDS, CORRECT)  # the sessions that have WebSearch
 ALL = (LEAD, *READING, LEAD_SECOND, *AGAIN, THIRD, *REVIEWERS, CORRECT, REVIEWER_AGAIN, EDITOR)
-NEEDED = (LEAD, *REVIEWERS, EDITOR)  # without an answer of one of them there is no report
+# Their steps in the workflow have no `continue-on-error`: a step that fails ends the job, and what was found until then is
+# sealed (joined.py) and shown (report.why). Only without the lead researcher's plan there is nothing to show.
+NEEDED = (LEAD, *REVIEWERS, EDITOR)
 
 _READER = ("read_request", "open", "outline", "find", "read")
 TOOLS: dict[str, tuple[str, ...]] = {
@@ -46,7 +48,7 @@ MOST_A_PIECE = 20_000
 # Measured so far (runs 52379827666 and 52463320639, and the Overview of 2026-12-29): lead 0.18 to 0.23, readings 1.12 to
 # 2.23, lead-second 0.25 and 0.26, the second round 0.93 to 1.05, a reviewer 0.38 to 0.39 (0.55 for reading 33 pieces, without
 # an answer), correct 0.66 for 10 statements, without an answer, editor 0.65, measure 0.07.
-# Without the lead researcher, a reviewer or the editor there is no report (NEEDED): their caps leave room above that.
+# Without a reviewer or the editor a report is a partial one (NEEDED): their caps leave room above that.
 # Since the owner's order of 2026-12-30 a reading has 2.60. The run's 20.00 hold in the worst case: 0.35 for the plan, 5 x 2.60
 # for the readings, 0.30 for the lead researcher again, 1.10 for one session of the second round and 4.45 for all that
 # follows the rounds are 19.20. The client stops a session a little above its cap (a reading at most 0.14, measured), and five

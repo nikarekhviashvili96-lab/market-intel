@@ -1,5 +1,6 @@
 // One stored Research report as a reader gets it (the owner's orders of 2026-12-28, points 2 and 3, and 2026-12-29, point 6;
-// PLAN-0016, deviations): the title and the date, on a partial report how many main questions are answered and which are not, "In short" as one paragraph, "At a glance", the sections, the sources, and
+// PLAN-0016, deviations): the title and the date, on a partial report what is missing and why, how many main questions are answered and which are not, "In short" as one paragraph, "At a glance", the sections, on some partial
+// reports the statements that stand in no text (the owner's order of 2026-12-30), the sources, and
 // at the very end what is not covered. Nothing about how it was made. It is one sheet with the text in a column of a
 // comfortable width; on a wide screen the list of its sections stands beside it, on a narrow one it is a button on top
 // (SectionList.tsx). It has the newsletter's paper (`data-issue` in globals.css); the paper prints a source's title without
@@ -11,8 +12,9 @@ import Link from "next/link";
 import { Title } from "@/app/components/issues/IssueView";
 import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import ScrollHint from "@/app/components/ScrollHint";
+import { Badge } from "@/components/ui/badge";
 import { keepCase } from "@/lib/keep-case";
-import { dayOf, PARTIAL, partialLine, requestTitle, RESEARCH_PATH, type Block, type Cite, type Report, type Sentence } from "@/lib/research";
+import { dayOf, PARTIAL, partialLine, requestTitle, RESEARCH_PATH, type Block, type Cite, type Found, type Partial, type Report, type Sentence, type Source } from "@/lib/research";
 import Cites, { EvidenceFrame } from "./Cites";
 import SectionList from "./SectionList";
 
@@ -88,13 +90,73 @@ function Table({ label, columns, rows }: { label: string; columns: string[]; row
 const BlockView = ({ block, heading }: { block: Block; heading: string }) =>
   block.kind === "table" ? <Table label={heading} columns={block.columns} rows={block.rows} /> : <Paragraph sentences={block.sentences} />;
 
+/** One plain line for each thing that is missing, then how many main questions are answered and the names of the others. */
+function PartialNote({ partial }: { partial: Partial }) {
+  const count = `${partialLine(partial)}${partial.open.length ? " Not answered:" : ""}`;
+  const [first, ...more] = [...partial.why, count];
+  return (
+    <div className="mt-2 flex max-w-[620px] flex-col gap-1.5 rounded-ctl border bg-soft px-4 py-3 text-sm leading-snug" data-testid="research-partial">
+      <p>
+        <strong>{PARTIAL}:</strong> {first}
+      </p>
+      {more.map((line, i) => (
+        <p key={i}>{line}</p>
+      ))}
+      {partial.open.length ? (
+        <ul className="flex list-disc flex-col gap-0.5 pl-5">
+          {partial.open.map((name, i) => (
+            <li key={i} className="break-words">
+              {name}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** Statements without a text around them: by question, each with its own sources under it, and "Not reviewed" at each that no
+ *  reviewer looked at. */
+function PlainList({ groups, sources }: { groups: Found[]; sources: Source[] }) {
+  return groups.map((group, g) => (
+    <div key={g} className="flex flex-col gap-3" data-testid="research-found-question">
+      <h3 className={`max-w-[620px] text-base leading-snug font-semibold break-words ${keepCase(group.question)}`}>{group.question}</h3>
+      <ul className="flex max-w-[620px] flex-col divide-y border-y">
+        {group.statements.map((s, i) => (
+          <li key={i} className="flex flex-col gap-1.5 py-3" data-testid="research-statement">
+            {s.notReviewed ? (
+              <Badge variant="warn" data-testid="research-not-reviewed">
+                Not reviewed
+              </Badge>
+            ) : null}
+            <p className="text-base leading-relaxed break-words">
+              <Said sentence={s} />
+            </p>
+            {s.cites.map((cite) => {
+              const source = sources.find((x) => x.number === cite.source);
+              return source ? (
+                <p key={cite.source} className="text-xs leading-snug break-words text-muted-foreground">
+                  {source.number} <Title title={source.title} href={source.href} /> · {[source.publisher, source.date].filter((x) => x !== null).join(" · ")}
+                </p>
+              ) : null;
+            })}
+          </li>
+        ))}
+      </ul>
+    </div>
+  ));
+}
+
 export default function ReportView({ report, children }: { report: Report; children?: React.ReactNode }) {
   const { body, request } = report;
   const day = dayOf(report.createdAt);
+  const hasText = body.inShort.length > 0 || body.sections.length > 0;
+  const plainHeading = hasText ? "Found, but not reviewed" : "What was found";
   const parts = [
     ...(body.inShort.length ? [{ id: "in-short", label: "In short" }] : []),
     ...(body.glance.length ? [{ id: "at-a-glance", label: "At a glance" }] : []),
     ...body.sections.map((section, i) => ({ id: `section-${i + 1}`, label: section.heading })),
+    ...(body.plain.length ? [{ id: "found", label: plainHeading }] : []),
     { id: "sources", label: "Sources" },
   ];
   return (
@@ -121,20 +183,7 @@ export default function ReportView({ report, children }: { report: Report; child
                 {day}
               </p>
             ) : null}
-            {body.partial ? (
-              <div className="mt-2 flex max-w-[620px] flex-col gap-1 rounded-ctl border bg-soft px-4 py-3 text-sm leading-snug" data-testid="research-partial">
-                <p>
-                  <strong>{PARTIAL}:</strong> {partialLine(body.partial)} Not answered:
-                </p>
-                <ul className="flex list-disc flex-col gap-0.5 pl-5">
-                  {body.partial.open.map((name, i) => (
-                    <li key={i} className="break-words">
-                      {name}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+            {body.partial ? <PartialNote partial={body.partial} /> : null}
           </header>
           {body.inShort.length ? (
             <section id="in-short" className={PART} data-testid="research-in-short">
@@ -156,6 +205,12 @@ export default function ReportView({ report, children }: { report: Report; child
               ))}
             </section>
           ))}
+          {body.plain.length ? (
+            <section id="found" className={PART} data-testid="research-found">
+              <h2 className={TITLE}>{plainHeading}</h2>
+              <PlainList groups={body.plain} sources={body.sources} />
+            </section>
+          ) : null}
           <section id="sources" className={PART} data-testid="research-sources">
             <h2 className={TITLE}>Sources</h2>
             <ul className="flex flex-col gap-3 text-sm leading-snug print:gap-0">

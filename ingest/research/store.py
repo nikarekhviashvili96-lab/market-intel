@@ -43,6 +43,7 @@ MAX_BODY = 3_000_000
 # the record, and each of its statements is shorter than its quotations: four times the characters again.
 MAX_PLANNED_DOCUMENTS = sum(roles.LIMITS[name].documents for name in (*roles.ROUNDS, roles.CORRECT))
 MAX_PLANNED_BODY = 4 * sum(roles.LIMITS[name].characters for name in (*roles.ROUNDS, roles.CORRECT))
+MAX_MODEL = 100  # characters the table takes (supabase/migrations/20261226002100_spec0025_research.sql)
 MAX_SEARCHES = 500  # of a whole run; the sessions' own caps allow under 250
 SQL_INSERT = (
     "insert into markets.research_reports (request_id, status, reason, model, body, documents)"
@@ -191,15 +192,23 @@ def _planned(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
         raise ValueError("not the answers of such a run")
     if result["methods"] != joined.methods_of(answers):
         raise check.Refused("method_differs")
-    model = _text(result["model"], 200)
-    if not model:
-        raise ValueError("no model")
+    model = _text(result["model"], 1_000)[:MAX_MODEL] or "not stated"  # what no session's file told costs no report
     made = plan.read(result["plan"])
     given, queries, usage = _given(result["given"], made), _queries(result["queries"], answers), _usage(result["usage"], answers)
     record = _record(result, MAX_PLANNED_DOCUMENTS)
-    judged = report.judged(answers, given, made, record, request, queries)
+    if type(result["at_limit"]) is not bool:
+        raise ValueError("at the limit or not")
+    try:
+        judged = report.judged(answers, given, made, record, request, queries, result["at_limit"])
+    except check.Refused as exc:  # no statement stands: at the usage limit that is why
+        raise check.Refused("plan_limit", exc.detail, exc.report) if result["at_limit"] and exc.reason == "no_answer" else exc from None
     body = {**report.body(judged, record, made, given, queries, usage, request["country"]), "methods": result["methods"], "review": []}
-    body["record"]["measure"] = measure.checked(result["measure"])
+    try:
+        body["record"]["measure"] = measure.checked(result["measure"])
+    except (LookupError, TypeError, ValueError):
+        pass  # the measure is no part of the report and costs it nothing: then it was not measured
+    if len(json.dumps(body, ensure_ascii=False)) > MAX_PLANNED_BODY:  # what no page shows goes first
+        body["record"] |= {"statements": [], "left_out": [], "doubts": []}
     if len(json.dumps(body, ensure_ascii=False)) > MAX_PLANNED_BODY:
         raise ValueError("a body larger than a run can write")
     counts = body["record"]["counts"]

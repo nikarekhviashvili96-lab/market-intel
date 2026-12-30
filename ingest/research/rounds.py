@@ -307,7 +307,7 @@ def for_the_second_look(folder: Path) -> list[dict[str, Any]]:
 
 
 def for_the_editor(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]], findings.Found, doubts.Settled]:
-    """What the editor gets: a head and the statements that stand; and what was counted, for the log."""
+    """What the editor gets: a head and the statements that stand and were reviewed; and what was counted, for the log."""
     found, record, asked = _final(folder)
     settled = doubts.settle(found.statements, list(asked), answers(folder), record)
     findings.count_the_main_questions(settled.statements, the_plan(folder).questions, found, given(folder), _queries(folder), _country(folder))

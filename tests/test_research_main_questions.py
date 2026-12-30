@@ -104,7 +104,7 @@ def test_the_log_says_it_when_the_report_goes_on_and_after_the_doubts_again(fold
 
 
 @pytest.mark.usefixtures("outputs")
-@pytest.mark.parametrize(("wrong", "reason"), [(0, "no_answer"), (40, "too_many_failed")])
+@pytest.mark.parametrize(("wrong", "reason"), [(0, "no_answer"), (40, "no_answer")])
 def test_the_log_says_it_when_the_check_refuses(folder: Path, capsys: pytest.CaptureFixture[str], wrong: int, reason: str) -> None:  # noqa: F811
     answers(folder, {**{f"q{n}": [] for n in range(1, 19)}, "q9": [statement("q9", "The Bank supervises 4321 banks.")] * wrong}, ("q3",))
     code, said_ = log(folder, "reviewers", capsys)

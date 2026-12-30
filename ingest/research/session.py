@@ -204,17 +204,22 @@ def keep(session: str, folder: str, execution_file: str) -> int:
     found = joined.read_execution(Path(execution_file))
     if session in roles.TOOLS:
         found["usage"] = joined.usage(Path(execution_file))
-    if found["answer"] is not None and not own_tools_only(_messages(Path(execution_file)), session):
+    messages = _messages(Path(execution_file))
+    # without an answer too, of a session after which a report may still be made (roles.NEEDED)
+    if (found["answer"] is not None or session in roles.NEEDED and _started(messages) is not None) and not own_tools_only(messages, session):
         joined.keep_answer(Path(folder), session, {**found, "answer": None})
+        if session in roles.ALL:
+            joined.keep_refusal(Path(folder), "no_answer")  # whatever it could do beside its own tools: nothing of this run is shown
         print(f"research: {session}: the session did not start with its own tools only; no answer is kept")
         return 1
     found = joined.keep_answer(Path(folder), session, found)
     if found["answer"] is None:
         print(f"research: {session}: ended without an answer" + (" (the plan's usage limit was reached)" if found["limit"] else ""))
-        # what a reading session left open goes out again, what is not corrected is left out; the others nobody can replace
+        # what a reading session left open goes out again, what is not corrected is left out, what is not reviewed or not put
+        # into a text is shown as that; the plan nobody can replace, and at the limit no other session could start
         if session == roles.MEASURE:
             return 0  # the report is written
-        return 0 if session in roles.ALL and session not in roles.NEEDED and not found["limit"] else 1
+        return 0 if session in roles.ALL and session != roles.LEAD and not found["limit"] else 1
     print(f"research: {session}: an answer was kept")
     return 0
 
@@ -372,6 +377,9 @@ def _editor_draft(folder: Path) -> int:
         return _no_draft(folder, exc)
     for line in (*check.counted(found), f"doubted {len(settled.doubts)}, lost to doubts {settled.lost()}, operations ignored {settled.ignored}"):
         print(f"research: {line}")
+    if not statements:  # then no session goes out: `seal` hands on what stands, and the page shows it as a list
+        print("research: nothing that stands was reviewed; no text is written")
+        return 1
     _hand_on(folder, roles.EDITOR, _pieces(head, statements))
     return 0
 
@@ -414,7 +422,11 @@ def seal(folder_name: str, out: str) -> int:
     result = joined.join(folder, request, os.environ["GITHUB_RUN_ID"])
     Path(out).write_bytes(sealed.seal_result(json.dumps(result, ensure_ascii=False).encode()))
     print("research: the result is sealed")
-    row = store.judge(result, request, os.environ["GITHUB_RUN_ID"])  # `store` judges again and decides; this is for the log only
+    try:
+        row = store.judge(result, request, os.environ["GITHUB_RUN_ID"])  # `store` judges again and decides; this is for the log only
+    except Exception as exc:  # noqa: BLE001 — a fault here must not keep the sealed result from being handed on
+        print(f"research: the check on this machine stopped: {prepare.why(exc)}")
+        return 0
     print(f"research: the check on this machine: {row.status}" + (f" ({row.reason})" if row.reason else ""))
     for line in row.log:
         print(f"research: {line}")

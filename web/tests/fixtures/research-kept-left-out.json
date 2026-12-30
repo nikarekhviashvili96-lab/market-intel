@@ -1,0 +1,137 @@
+{
+ "form": 2,
+ "mode": "overview",
+ "language": "en",
+ "in_short": [
+  {
+   "text": "The Bank supervises commercial banks.",
+   "rests_on": [
+    "s1"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "text": "The Bank may withdraw a licence when a bank breaches the capital requirement.",
+   "rests_on": [
+    "s2"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "text": "A breach is punished with a fine of up to 1,500 lari a day.",
+   "rests_on": [
+    "s3"
+   ],
+   "cites": [
+    1
+   ]
+  }
+ ],
+ "glance": [
+  {
+   "question": "Matter 1",
+   "answer": "Up to 1,500 lari a day",
+   "rests_on": [
+    "s3"
+   ],
+   "cites": [
+    1
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "heading": "What the law says",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Bank supervises commercial banks.",
+       "rests_on": [
+        "s1"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "The Bank may withdraw a licence when a bank breaches the capital requirement.",
+       "rests_on": [
+        "s2"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "A breach is punished with a fine of up to 1,500 lari a day.",
+       "rests_on": [
+        "s3"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "evidence": {
+  "s1": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s2": [
+   {
+    "source": 1,
+    "article": "Article 15",
+    "text": "The Bank may withdraw the licence of a commercial bank when the bank breaches the capital requirement",
+    "translation": null
+   }
+  ],
+  "s3": [
+   {
+    "source": 1,
+    "article": "Article 15",
+    "text": "A breach of this article is punished with a fine of up to 1,500 lari for each day of the breach.",
+    "translation": null
+   }
+  ]
+ },
+ "sources": [
+  {
+   "n": 1,
+   "title": "Law on the National Bank",
+   "publisher": "Official",
+   "date": null,
+   "address": "https://bank.gov.uz/1"
+  }
+ ],
+ "partial": {
+  "answered": 2,
+  "main": 8,
+  "without_figure": 0,
+  "open": [
+   "Matter 2",
+   "Matter 3",
+   "Matter 4",
+   "Matter 5",
+   "Matter 6",
+   "Matter 7"
+  ],
+  "why": [
+   "7 of the 13 statements found did not pass the check and were left out. What is shown here passed it."
+  ]
+ },
+ "not_covered": "Not covered: Matter 5; Matter 6; Matter 7; Matter 2 (something was found, but nothing of it is in this report); Matter 3 (something was found, but nothing of it is in this report); Matter 4 (something was found, but nothing of it is in this report); Matter 8; Matter 9; Matter 10; Matter 11; Matter 12; Matter 13; Matter 14; Matter 15; Matter 16; Matter 17; what the IMF, the World Bank and the FSB found."
+}

@@ -184,8 +184,8 @@ def test_a_doubt_that_takes_the_last_statement_leaves_no_report(folder: Path, ca
 WRONG = statement("q9", "The Bank supervises 4321 banks.")
 
 
-@pytest.mark.parametrize(("wrong", "right", "reason"), [(0, 0, "no_answer"), (3, 0, "too_many_failed"), (2, 1, "too_many_failed"), (1, 1, None)])
-def test_no_statement_and_the_limit_on_statements_refuse_as_before(folder: Path, wrong: int, right: int, reason: str | None) -> None:  # noqa: F811
+@pytest.mark.parametrize(("wrong", "right", "reason"), [(0, 0, "no_answer"), (3, 0, "no_answer"), (2, 1, None), (1, 1, None)])
+def test_only_no_statement_that_stands_refuses(folder: Path, wrong: int, right: int, reason: str | None) -> None:  # noqa: F811
     silent(folder, *(f"q{n}" for n in range(1, 19)), given={"q9": [WRONG] * wrong + [statement("q9")] * right})
     if reason is None:
         assert len(rounds._final(folder)[0].statements) == 1
@@ -194,7 +194,7 @@ def test_no_statement_and_the_limit_on_statements_refuse_as_before(folder: Path,
             rounds._final(folder)
 
 
-def test_no_sentence_left_refuses_and_one_anywhere_does_not(folder: Path) -> None:  # noqa: F811
+def test_no_sentence_left_is_the_plain_list_and_one_anywhere_does_not(folder: Path) -> None:  # noqa: F811
     silent(folder, *(f"q{n}" for n in range(2, 19)))
     [s] = ids_of(folder, "q1")
     fallen, stands = sentence("The ECB.", s), sentence("The Bank supervises commercial banks.", s)
@@ -202,7 +202,8 @@ def test_no_sentence_left_refuses_and_one_anywhere_does_not(folder: Path) -> Non
     table = {"heading": "Who", "blocks": [{"kind": "table", "sentences": [], "columns": ["Who", "Whom"], "rows": [{"cells": ["The Bank", "banks"], "rests_on": [s]}]}]}
     line = [{"question": "q1", "answer": "The Bank", "rests_on": [s]}]
     nothing = stored(folder, text([s], in_short=[fallen], sections=[section, table], glance=line))
-    assert (nothing.status, nothing.reason) == ("refused", "conclusion_basis")
+    assert nothing.body is not None and nothing.body["in_short"] == nothing.body["glance"] == nothing.body["sections"] == []
+    assert [x["rests_on"] for q in nothing.body["plain"] for x in q["statements"]] == [[s]]
     alone = stored(folder, text([s], in_short=[stands], sections=[section]))
     assert alone.body is not None and alone.body["sections"] == [] and len(alone.body["in_short"]) == 1 and alone.body["partial"]["answered"] == 1
     assert stored(folder, text([s], in_short=[fallen])).status == "ok"  # it stands in a section
@@ -210,16 +211,6 @@ def test_no_sentence_left_refuses_and_one_anywhere_does_not(folder: Path) -> Non
     [s] = ids_of(folder, "q1")
     theirs = [{"by": "the IMF", "text": "The IMF assessed the Bank.", "rests_on": [s]}]
     assert stored(folder, text([s], in_short=[sentence("The ECB.", s)], sections=[{"heading": "Who", "blocks": [text_block(sentence("The ECB.", s))]}], international=theirs)).status == "ok"
-
-
-@pytest.mark.parametrize("name", ["reviewer-1", roles.EDITOR])
-def test_a_part_that_ended_without_an_answer_refuses_as_before(folder: Path, name: str) -> None:  # noqa: F811
-    """What nobody reviewed, or nobody wrote, is no partial report."""
-    silent(folder, "q1")
-    reviewed(folder)
-    write(folder, roles.EDITOR, text(ids_of(folder, "q2")))
-    write(folder, name, None)
-    assert store.judge(joined.join(folder, REQUEST, "77"), REQUEST, "77").reason == "no_answer"
 
 
 def test_the_machine_that_stores_takes_no_word_of_the_run_for_it(folder: Path) -> None:  # noqa: F811

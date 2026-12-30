@@ -47,15 +47,20 @@ export type Source = { number: number; title: string; publisher: string; date: s
 export type Cite = { source: number; passages: number[] };
 export type Sentence = { text: string; cites: Cite[] };
 export type Block = { kind: "text"; sentences: Sentence[] } | { kind: "table"; columns: string[]; rows: { cells: string[]; cites: Cite[] }[] };
-/** What stands on top when more than half of the main questions are open (ingest/research/report.py `standing`): how many are
- *  answered, how many of those without the figure of today they ask for, and the names of the open ones. */
-export type Partial = { answered: number; main: number; withoutFigure: number; open: string[] };
+/** What stands on top when more than half of the main questions are open, or a part of the work is missing (ingest/research/
+ *  report.py `standing`): how many are answered, how many of those without the figure of today they ask for, the names of the
+ *  open ones, and in one plain line each what is missing and why. */
+export type Partial = { answered: number; main: number; withoutFigure: number; open: string[]; why: string[] };
+/** The statements that passed the check and stand in no text, by question. */
+export type Found = { question: string; statements: (Sentence & { notReviewed: boolean })[] };
 export type ReportBody = {
   /** null: a whole report, and every report stored before 2026-12-30. */
   partial: Partial | null;
   inShort: Sentence[];
   glance: { question: string; answer: string; cites: Cite[] }[];
   sections: { heading: string; blocks: Block[] }[];
+  /** Empty in a report whose text holds everything. */
+  plain: Found[];
   /** Each quotation once, however many sentences rest on it. */
   passages: Passage[];
   sources: Source[];
@@ -108,9 +113,10 @@ function readPartial(raw: unknown): Partial | null {
   insist(isRecord(raw));
   const { answered, main, without_figure: withoutFigure } = raw;
   for (const n of [answered, main, withoutFigure]) insist(Number.isSafeInteger(n) && (n as number) >= 0);
-  const open = strings(raw.open, 1, 50, 200);
-  const found = { answered: answered as number, main: main as number, withoutFigure: withoutFigure as number, open };
-  insist(found.answered + open.length === found.main && 2 * open.length > found.main && found.withoutFigure <= found.answered);
+  const open = strings(raw.open, 0, 50, 200);
+  const why = raw.why === undefined ? [] : strings(raw.why, 1, 10, 400);
+  const found = { answered: answered as number, main: main as number, withoutFigure: withoutFigure as number, open, why };
+  insist(found.answered + open.length === found.main && (2 * open.length > found.main || why.length > 0) && found.withoutFigure <= found.answered);
   return found;
 }
 
@@ -171,11 +177,19 @@ function readBody(raw: Record<string, unknown>): ReportBody {
         return { kind: "table", columns, rows: each(block.rows, 30, (row) => ({ cells: strings(row.cells, columns.length, columns.length, 400), cites: citesOf(row) }), 1) };
       }, 1),
     })),
+    plain: each(raw.plain ?? [], 50, (group): Found => ({
+      question: said(group.question, 200),
+      statements: each(group.statements, 700, (s) => {
+        insist(typeof s.not_reviewed === "boolean");
+        return { text: said(s.text, 1600), cites: citesOf(s), notReviewed: s.not_reviewed };
+      }, 1),
+    })),
     passages,
     sources,
     notCovered: maybe(raw.not_covered, 6000),
   };
-  insist(found.inShort.length > 0 || found.sections.length > 0); // a page with nothing to read is no report
+  insist(found.inShort.length > 0 || found.sections.length > 0 || found.plain.length > 0); // a page with nothing to read is no report
+  insist(found.plain.length === 0 || (found.partial !== null && found.partial.why.length > 0)); // a list without a text says why it is one
   return found;
 }
 
@@ -215,12 +229,12 @@ export function entryOf(request: Request, stored: Record<string, unknown> | unde
   const id = parseIssueId(String(stored.id));
   const body = parseReportBody(stored);
   if (!body || id === null) return { ...nothing, outcome: "failed", reason: NOT_SHOWABLE };
-  return { ...nothing, outcome: "finished", madeAt: time(stored.created_at), href: `${RESEARCH_PATH}/${id}`, point: body.inShort.at(0)?.text ?? null, isPartial: body.partial !== null };
+  return { ...nothing, outcome: "finished", madeAt: time(stored.created_at), href: `${RESEARCH_PATH}/${id}`, point: (body.inShort.at(0) ?? body.plain.at(0)?.statements.at(0))?.text ?? null, isPartial: body.partial !== null };
 }
 
 const REQUEST_COLUMNS = "id, created_at, country, topic, own_topic";
 /** The parts of a stored body that a page may show. Everything else of it stays in the database. */
-const PAGE_PARTS = ["form", "in_short", "glance", "sections", "evidence", "sources", "partial", "not_covered"];
+const PAGE_PARTS = ["form", "in_short", "glance", "sections", "plain", "evidence", "sources", "partial", "not_covered"];
 export const REPORT_COLUMNS = ["id", "request_id", "created_at", "status", "reason", ...PAGE_PARTS.map((part) => `${part}:body->${part}`)].join(", ");
 /** The newest requests a list shows; at two runs a day this is more than a month. */
 export const LIST_LIMIT = 100;

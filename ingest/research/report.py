@@ -3,7 +3,10 @@ sentence by sentence, and the stored body.
 
 - The editor writes only from statements that stand. Each sentence, each row of a table and each line of "At a glance"
   names the statements it rests on; code looks up its numbers, its names, its grades and what it says does not exist. One
-  that fails is left out and counted, never the report; a report without any sentence is refused.
+  that fails is left out and counted, never the report.
+- Nothing that was found is thrown away (the owner's order of 2026-12-30, evening). When the editor gave no text that can be
+  used, the statements that passed stand as a plain list, by question, each with its source (`plain`); so do those no
+  reviewer looked at, each marked "not reviewed". `why` says in plain lines what is missing: then the report is a partial one.
 - `judged` goes from the sessions' answers to the checked report. The machine that reads the web runs it for the next
   session's draft, `store` runs it again on the sealed result and is the one that decides.
 - The owner's order of 2026-12-29: what the IMF, the World Bank and the FSB found and what changed stand in sections of their
@@ -73,6 +76,9 @@ _ASKS_CHANGES = re.compile(r"^\W*(?:what|which)\s+(?:(?:has|have|was|were|is|are
                            r"(?:chang(?:es|ed)|amend(?:ed|ments)|reform(?:s|ed))\b", re.IGNORECASE)
 _A_RANK_COLUMN = re.compile(r"rank(?:ing)?|order|priority|place|position|step|class|no\.?|number|#|№", re.IGNORECASE)
 NOT_STATED = "not stated"
+# Why the editor's text is not there, by the reason its check ended with (`written`)
+NO_TEXT = {"no_answer": "No text was written", "shape": "The written text came back in a form that cannot be used",
+           "conclusion_basis": "No sentence of the written text could be proved", "check_fault": "The written text could not be checked"}
 NOTHING_SHOWN = "something was found, but nothing of it is in this report"
 FIGURE_NOT_SHOWN = "its figure of today was found, but is not in this report"
 _KINDS_OF_BODY = frozenset("national state central public fund agency authority commission committee council board bureau corporation facility office bank service company".split())
@@ -229,6 +235,22 @@ class Report:
     international: tuple[str, ...] = ()  # the institutions whose findings stand in the report
     headings: int = 0  # headings that failed and were replaced
     rules: Counter[str] = field(default_factory=Counter)
+    plain: list[dict[str, Any]] = field(default_factory=list)  # {question, statements}: what stands and is in no text
+    no_text: str | None = None  # why there is no text: one of NO_TEXT
+    at_limit: bool = False  # the plan's usage limit ended the run early
+    language: str = "en"  # the one that was asked for
+
+    def why(self) -> dict[str, str]:
+        """What is missing and why, one plain line each, the owner's own first: a report with one of them is a partial one."""
+        unread = sum(bool(s.get("not_reviewed")) for s in self.settled.statements)
+        lines = {
+            "left out": f"{self.found.failed} of the {self.found.total} statements found did not pass the check and were left out. What is shown here passed it."
+            if self.found.failed * 2 > self.found.total else "",
+            "usage limit": "The plan's usage limit was reached before the work was finished, so a part of it was not done." if self.at_limit else "",
+            "not reviewed": f"{unread} of the {len(self.settled.statements)} statements that passed the check had no second look by a reviewer. Each of them is marked \"not reviewed\"." if unread else "",
+            "no text": f"{NO_TEXT[self.no_text]}, so what was found stands here as a list, by question, each statement with its source." if self.no_text else "",
+            "language": "This report was asked for in Georgian. There is no Georgian text, so it stands here in English." if self.language != "en" else ""}
+        return {name: line for name, line in lines.items() if line}
 
     def open_main(self) -> list[dict[str, Any]]:
         """The main questions of which a reader finds nothing: no sentence, line or row of the report rests on a statement of theirs."""
@@ -267,6 +289,7 @@ class Standing:
     main: int
     without_figure: int  # of those answered, how many have no figure of today although they ask for one
     open: tuple[str, ...]  # the others, by their names, in the plan's order
+    why: Mapping[str, str] = field(default_factory=dict)  # Report.why
 
     @property
     def answered(self) -> int:
@@ -274,16 +297,19 @@ class Standing:
 
     @property
     def is_partial(self) -> bool:
-        """More than half are open: exactly half is a whole report (the owner's second order of 2026-12-30)."""
-        return 2 * len(self.open) > self.main
+        """More than half are open: exactly half is a whole report (the owner's second order of 2026-12-30). Or a part of the
+        work is missing (his order of the same evening)."""
+        return 2 * len(self.open) > self.main or bool(self.why)
 
     def stored(self) -> dict[str, Any] | None:
         """What the page gets on top of a partial report; None for a whole one."""
-        return {"answered": self.answered, "main": self.main, "without_figure": self.without_figure, "open": list(self.open)} if self.is_partial else None
+        if not self.is_partial:
+            return None
+        return {"answered": self.answered, "main": self.main, "without_figure": self.without_figure, "open": list(self.open), **({"why": list(self.why.values())} if self.why else {})}
 
     def counted(self) -> str:
         return (f"partial report {'yes' if self.is_partial else 'no'}, main questions answered {self.answered} of {self.main},"
-                f" of them without a figure of today {self.without_figure}")
+                f" of them without a figure of today {self.without_figure}" + (f", because of: {', '.join(self.why)}" if self.why else ""))
 
 
 def standing(report: Report) -> Standing:
@@ -292,7 +318,7 @@ def standing(report: Report) -> Standing:
     left = [q["id"] for q in report.open_main()]
     main = [q for q in report.questions if q["main"]]
     no_figure = {q["id"] for q in report.unanswered()} - set(left) | report.without_its_figure()
-    return Standing(len(main), sum(q["id"] in no_figure for q in main), tuple(_in_latin(q["title"]) for q in main if q["id"] in left))
+    return Standing(len(main), sum(q["id"] in no_figure for q in main), tuple(_in_latin(q["title"]) for q in main if q["id"] in left), report.why())
 
 
 def _in_latin(name: str) -> str:
@@ -303,8 +329,9 @@ def _in_latin(name: str) -> str:
 # ── the editor's draft and answer ──────────────────────────────────────────────────────────────────────────────────
 def editor_draft(found: findings.Found, settled: doubts.Settled, questions: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """What the editor gets: the questions that have an answer and the statements that stand. Nothing of a doubt, of what was
-    left out or of what is not covered."""
-    there, done = {s["question"] for s in settled.statements}, gaps.answered(settled.statements, questions)
+    left out, of what nobody reviewed or of what is not covered."""
+    stand = settled.reviewed()
+    there, done = {s["question"] for s in stand}, gaps.answered(stand, questions)
 
     def source(n: int) -> dict[str, Any]:
         said = found.sources.get(n) or {}
@@ -315,10 +342,10 @@ def editor_draft(found: findings.Found, settled: doubts.Settled, questions: Sequ
 
     return ({"questions": [{**{name: q[name] for name in ("id", "question", "title", "main", "figure")}, "has_its_answer": q["id"] in done}
                            for q in questions if q["id"] in there],
-             "sources": [source(n) for n in sorted({n for s in settled.statements for n in s["documents"]})]},
+             "sources": [source(n) for n in sorted({n for s in stand for n in s["documents"]})]},
             [{**{name: s[name] for name in ("id", "question", "text", "level", "article", "press")}, "figure": dated(s), "grade": s["row"],
               "sources": list(s["documents"]),
-              "passages": [q["translation"] or q["text"] for q in s["quotes"]]} for s in settled.statements])
+              "passages": [q["translation"] or q["text"] for q in s["quotes"]]} for s in stand])
 
 
 def _kept(report: Report, basis: Basis, texts: Sequence[str], rests_on: Sequence[str], is_table: bool = False, extra: Sequence[str] = ()) -> bool:
@@ -427,6 +454,42 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
         raise Refused("conclusion_basis", report=report.found)
     report.bodies = answer["bodies"]
     return _in_latin_letters(report)
+
+
+# ── what stands without a text ────────────────────────────────────────────────────────────────────────────────────
+def written(report: Report, answer: Any, basis: Basis) -> Report:
+    """The report with the editor's text; without one that can be used, all that stands as the plain list. A sentence of a text
+    that did not hold is never shown, nor is any other part of that text. A fault of the check itself costs the text alone."""
+    try:
+        report = edited(report, answer, basis)
+    except Refused as exc:
+        report.no_text = exc.reason
+    except check.FAULTS:
+        report.no_text = "check_fault"
+    if report.no_text:
+        report.in_short, report.glance, report.sections, report.bodies, report.international = [], [], [], [], ()
+    report.plain = listed(report, [s for s in report.settled.statements if report.no_text or s.get("not_reviewed")])
+    return report
+
+
+def listed(report: Report, statements: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """These statements by question, in the plan's order, in the words that passed the check. Letters that are not Latin are
+    written in Latin ones where that can be done; a statement whose letters cannot be is shown as it is, not thrown away."""
+    def entry(s: Mapping[str, Any]) -> dict[str, Any]:
+        text = latin.shown(_with_its_fields(s, report.found.sources)) or s["text"]
+        return {"text": text, "rests_on": [s["id"]], "not_reviewed": bool(s.get("not_reviewed"))}
+
+    return [{"question": _in_latin(q["title"]), "statements": found} for q in report.questions if (found := [entry(s) for s in statements if s["question"] == q["id"]])]
+
+
+def _with_its_fields(s: Mapping[str, Any], sources: Mapping[int, Mapping[str, Any]]) -> str:
+    """The statement with its checked figure and its checked grade where its own words do not give them."""
+    more = []
+    if s["figure"] and not {*t.numbers(s["figure"]["value"])} <= {*t.numbers(s["text"])}:
+        more.append(", ".join(["the figure: " + s["figure"]["value"], *([date] if (date := findings.figure_date(s, sources)) else [])]))
+    if s["row"] and s["row"]["grade"].casefold() not in s["text"].casefold():
+        more.append(f"the official grade for principle {t.principle_number(s['row']['principle'])}: {s['row']['grade']}, {s['row']['date']}")
+    return s["text"] + (f" ({'; '.join(more)})" if more else "")
 
 
 # ── figures ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -643,18 +706,18 @@ def basis_of(found: findings.Found, settled: doubts.Settled, made: plan.Plan, re
     asked = [request["country"], *(request.get(name) or "" for name in ("topic", "own_topic", "focus")), made.official_language,
              f"{request['country']}n"]  # Georgia and Georgian; where it fits no country it is no word
     # The plan's own words are not here: the model that wrote it had seen outside text (security review of 2026-12-28, S5)
-    return Basis({s["id"]: s for s in settled.statements}, found.sources, record.documents, _words(asked))
+    return Basis({s["id"]: s for s in settled.reviewed()}, found.sources, record.documents, _words(asked))
 
 
 def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made: plan.Plan, record: check.Record, request: Mapping[str, Any],
-           queries: Mapping[str, Sequence[str]]) -> Report:
+           queries: Mapping[str, Sequence[str]], at_limit: bool = False) -> Report:
     """The whole way: the check of the statements, the review with its corrections, the editor's text."""
     found = findings.final(answers, record, given, made.questions, queries, request["country"])
     settled = doubts.settle(found.statements, [q["id"] for q in made.questions], answers, record)
     findings.count_the_main_questions(settled.statements, made.questions, found, given, queries, request["country"])
     findings.hold_a_statement(settled.statements, found)  # a doubt may have taken the last one
     asked = frozenset(q for ids in given.values() for q in ids)
-    return edited(Report(found, settled, made.questions, asked=asked), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
+    return written(Report(found, settled, made.questions, asked=asked, at_limit=at_limit, language=request["language"]), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
 
 
 # ── the stored body ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -681,7 +744,8 @@ def _date(said: str | None) -> str | None:
 
 def _all_entries(report: Report) -> list[dict[str, Any]]:
     """Every sentence, line and row in the order a reader meets it."""
-    return [*report.in_short, *report.glance, *(entry for section in report.sections for b in section["blocks"] for entry in b.get("sentences") or b["rows"])]
+    return [*report.in_short, *report.glance, *(entry for section in report.sections for b in section["blocks"] for entry in b.get("sentences") or b["rows"]),
+            *(entry for q in report.plain for entry in q["statements"])]
 
 
 def words(report: Report) -> int:
@@ -703,6 +767,7 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
     sections = [{"heading": section["heading"], "blocks": [
         {**b, **({"sentences": [cited(s) for s in b["sentences"]]} if b["kind"] == "text" else {"rows": [cited(r) for r in b["rows"]]})}
         for b in section["blocks"]]} for section in report.sections]
+    plain = [{**q, "statements": [cited(s) for s in q["statements"]]} for q in report.plain]
     used = dict.fromkeys(i for entry in _all_entries(report) for i in entry["rests_on"])
     evidence = {i: [{"source": numbers[q["document"]], "article": known[i]["article"] if q["in_article"] else None, "text": q["text"], "translation": q["translation"]}
                     for q in known[i]["quotes"]] for i in used}
@@ -713,7 +778,7 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
     left = gaps.after(made.questions, report.found.statements, [gaps.Session(ids, report.found.named[session], queries.get(session, ()))
                                                                 for session, ids in given.items()], country)
     return {
-        "form": 2, "mode": "overview", "language": "en", "in_short": in_short, "glance": glance, "sections": sections, "evidence": evidence,
+        "form": 2, "mode": "overview", "language": "en", "in_short": in_short, "glance": glance, "sections": sections, **({"plain": plain} if plain else {}), "evidence": evidence,
         "sources": sources, "partial": standing(report).stored(), "not_covered": not_covered(report, record),
         "record": {
             "counts": counts(report, record, given, queries, usage, [gap.question for gap in left]), "plan": made.kept(),
@@ -749,7 +814,7 @@ def counts(report: Report, record: check.Record, given: Mapping[str, Sequence[st
         "questions_open_without_three_searches": len(still_open),
         "statements": report.found.total, "statements_left_out": report.found.failed, "fields_not_established": report.found.fields,
         "sessions_without_an_answer": sum(named is None for named in report.found.named.values()),
-        "doubted": len(report.settled.doubts), "corrected": outcomes[doubts.CORRECTED], "lost_to_doubts": report.settled.lost(),
+        "not_reviewed": sum(bool(s.get("not_reviewed")) for s in report.settled.statements), "doubted": len(report.settled.doubts), "corrected": outcomes[doubts.CORRECTED], "lost_to_doubts": report.settled.lost(),
         "operations_ignored": report.settled.ignored, "sentences": report.given, "sentences_left_out": report.out, "headings_replaced": report.headings,
         "words": words(report), "seconds": round(sum(s["ms"] or 0 for s in each) / 1000), "usd": round(sum(s["usd"] or 0 for s in each), 2),
         "sessions_without_a_price": sum(s["usd"] is None for s in each),

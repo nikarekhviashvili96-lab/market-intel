@@ -265,20 +265,32 @@ def test_an_operation_on_a_statement_of_another_reviewer_does_nothing(ready: Pat
 
 
 @pytest.mark.parametrize("silent", roles.REVIEWERS)
-def test_a_report_is_never_unreviewed(ready: Path, silent: str) -> None:
+def test_what_was_not_reviewed_stands_as_that_and_the_editor_is_not_given_it(ready: Path, silent: str) -> None:
+    """Until the owner's order of 2026-12-30, evening, a reviewer without an answer ended the report."""
     reviewed(ready, silent=silent)
-    with pytest.raises(check.Refused) as refused:
-        settled(ready)
-    assert refused.value.reason == "no_answer"
+    found, _, asked = rounds._final(ready)
+    his = doubts.shares(found.statements, list(asked))[silent]
+    stands = settled(ready)
+    assert his and sorted(s["id"] for s in stands.statements if s.get("not_reviewed")) == sorted(his) and len(stands.statements) == len(found.statements)
+    assert {s["id"] for s in rounds.for_the_editor(ready)[1]} == {s["id"] for s in found.statements} - set(his)
 
 
 @pytest.mark.parametrize("answer", [{"doubts": [doubt("s1", "missing_topic")]}, {"doubts": [{"id": "s1", "op": "remove"}]}, {"operations": []}, "SECRET"])
-def test_a_reviewer_can_only_doubt(ready: Path, answer: Any, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_reviewer_can_only_doubt(ready: Path, answer: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     reviewed(ready)
     write(ready, "reviewer-1", answer)
-    assert session.main(["draft", "correct", str(ready)]) == 1
+    monkeypatch.setenv("GITHUB_OUTPUT", str(ready / "output"))
+    assert session.main(["draft", "correct", str(ready)]) == 0
     out = capsys.readouterr().out
-    assert "(review_answer)" in out and "SECRET" not in out and "s1" not in out
+    assert "SECRET" not in out and "s1" not in out and settled(ready).doubts == []
+    assert {s["id"] for s in settled(ready).statements if s.get("not_reviewed")} >= {"s1"}
+
+
+def test_a_doubt_in_an_answer_of_another_form_still_counts(ready: Path) -> None:
+    reviewed(ready)
+    write(ready, "reviewer-1", {"doubts": [doubt("s1"), {"id": "s2"}], "more": 1})
+    stands = settled(ready)
+    assert "s1" not in [s["id"] for s in stands.statements] and [d["id"] for d in stands.doubts] == ["s1"] and any(s.get("not_reviewed") for s in stands.statements)
 
 
 # ── the correction ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -362,22 +374,22 @@ def test_nothing_doubted_is_no_correction(ready: Path, monkeypatch: pytest.Monke
 
 
 # ── what ends the rounds ───────────────────────────────────────────────────────────────────────────────────────────
-def test_the_rounds_end_with_the_limits_of_a_report(ready: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_rounds_end_without_a_statement_that_stands(ready: Path, capsys: pytest.CaptureFixture[str]) -> None:
     wrong = statement("q1", "The Bank supervises 4321 banks.")
-    write(ready, "reading-1", said(*[wrong] * 15, *[statement("q1")] * 2))
-    with pytest.raises(check.Refused, match="too_many_failed|no_answer"):
+    write(ready, "reading-1", said(*[wrong] * 15))
+    with pytest.raises(check.Refused, match="no_answer"):
         for name in roles.READING[1:]:
             write(ready, name, said())
         rounds.for_the_review(ready)
     assert session.main(["draft", "reviewers", str(ready)]) == 1
-    assert "(too_many_failed)" in capsys.readouterr().out
-    assert json.loads((ready / joined.REFUSAL_FILE).read_text(encoding="utf-8")) == {"reason": "too_many_failed"}
+    assert "(no_answer)" in capsys.readouterr().out
+    assert json.loads((ready / joined.REFUSAL_FILE).read_text(encoding="utf-8")) == {"reason": "no_answer"}
     write(ready, "reading-1", None)
     with pytest.raises(check.Refused, match="no_answer"):
         rounds.for_the_review(ready)
 
 
-@pytest.mark.parametrize(("name", "code"), [("reviewer-1", 1), ("correct", 0), ("reviewer-again", 0), ("editor", 1)])
+@pytest.mark.parametrize(("name", "code"), [("lead", 1), ("reviewer-1", 0), ("correct", 0), ("reviewer-again", 0), ("editor", 0)])
 def test_who_must_answer(tmp_path: Path, name: str, code: int) -> None:
     assert session.main(["keep", name, str(tmp_path), str(tmp_path / "none.json")]) == code
 

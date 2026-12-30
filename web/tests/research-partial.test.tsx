@@ -56,7 +56,7 @@ describe("a partial report", () => {
   });
 
   it("the count in words", () => {
-    const line = (answered: number, withoutFigure = 0) => partialLine({ answered, main: 9, withoutFigure, open: [] });
+    const line = (answered: number, withoutFigure = 0) => partialLine({ answered, main: 9, withoutFigure, open: [], why: [] });
     expect([line(0), line(1), line(1, 1), line(3), line(3, 1)]).toEqual([
       "None of the 9 main questions is answered.", "1 of 9 main questions is answered.", "1 of 9 main questions is answered, but its figure of today is not in this report.",
       "3 of 9 main questions are answered.", "3 of 9 main questions are answered, for 1 of them the figure of today is not in this report.",

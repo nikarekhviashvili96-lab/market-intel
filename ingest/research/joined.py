@@ -134,16 +134,19 @@ def join(folder: Path, request: Mapping[str, Any], run: str) -> dict[str, Any]:
 
 def _planned(folder: Path) -> dict[str, Any]:
     """The same of a run with a research plan: only the sessions that ran, with the plan, who was given which questions,
-    the words of the searches and the use. `store` holds the check of what is missing."""
+    the words of the searches and the use. `store` holds the check of what is missing.
+
+    Whatever ended the run early — the plan's usage limit, a session or a step that failed — what was found until then is handed
+    on (the owner's order of 2026-12-30, evening): only without a plan is there nothing. A reason that was kept is one of no
+    statement at all, or of a session that did not start with its own tools only."""
     kept = {session: json.loads(file.read_text(encoding="utf-8")) for session in roles.ALL if (file := folder / f"answer-{session}.json").exists()}
-    if any(k["limit"] for k in kept.values()):
-        return {"reason": "plan_limit"}
+    at_limit = any(k["limit"] for k in kept.values())
     if (refusal := folder / REFUSAL_FILE).exists():
-        return {"reason": json.loads(refusal.read_text(encoding="utf-8"))["reason"]}
-    if not (folder / rounds.PLAN).exists() or kept.get(roles.EDITOR, {}).get("answer") is None:
-        return {"reason": "no_answer"}
+        return {"reason": "plan_limit" if at_limit else json.loads(refusal.read_text(encoding="utf-8"))["reason"]}
+    if not (folder / rounds.PLAN).exists():
+        return {"reason": "plan_limit" if at_limit else "no_answer"}
     return {
-        "reason": None, **_answered(kept), "methods": methods_of(kept), "plan": rounds.the_plan(folder).kept(), "given": rounds.given(folder),
+        "reason": None, "at_limit": at_limit, **_answered(kept), "methods": methods_of(kept), "plan": rounds.the_plan(folder).kept(), "given": rounds.given(folder),
         "queries": {session: shown.queries(folder, session) for session in kept if session in roles.SEARCHING},
         "usage": {session: k["usage"] for session, k in kept.items()},
         "measure": json.loads(measured.read_text(encoding="utf-8")) if (measured := folder / MEASURE_FILE).exists() else None, **_what_was_read(folder)}

@@ -9,8 +9,10 @@ statement with the whole article or paragraph around each of its quotations, may
   says so (the owner's order of 2026-12-29, point 3). It goes the same way. Without a correction it is not lost, for nobody
   showed it to be wrong: it stands with the words "The reports read mention: ..." before it.
 - What is lost to doubts is counted apart from what the check left out, and is no part of its limit.
-- An operation that names no statement its reviewer was given does nothing and is counted. A reviewer without an answer
-  ends the report: a report is never stored unreviewed. A second look without one costs the corrected statements only.
+- An operation that names no statement its reviewer was given does nothing and is counted. A reviewer without an answer,
+  or with one of another form, costs no statement (the owner's order of 2026-12-30, evening): each of his that nobody doubted
+  is marked `not_reviewed`, the editor is not given it, and the page shows it as not reviewed. The doubts in such an answer
+  that have the agreed form still count. A second look without an answer costs the corrected statements only.
 """
 
 from __future__ import annotations
@@ -24,7 +26,6 @@ from pathlib import Path
 from typing import Any
 
 from ingest.research import check, claims, findings, form, gaps, kept, roles
-from ingest.research.check import Refused
 from ingest.research.roles import MOST_A_PIECE
 
 REASONS = tuple(r for r in form.REVIEW_REASONS if r not in ("missing_topic", "not_reviewed"))
@@ -48,6 +49,10 @@ class Settled:
 
     def lost(self) -> int:
         return sum(d["outcome"] not in (CORRECTED, MARKED) for d in self.doubts)
+
+    def reviewed(self) -> list[dict[str, Any]]:
+        """What the editor may write from."""
+        return [s for s in self.statements if not s.get("not_reviewed")]
 
 
 # ── who reviews what ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -135,13 +140,15 @@ def _piece(entries: Sequence[_Entry], texts: Mapping[int, kept.Text]) -> dict[st
 
 # ── the answers ────────────────────────────────────────────────────────────────────────────────────────────────────
 def _operations(session: str, answer: Any, ids: Sequence[str]) -> tuple[dict[str, dict[str, Any]], int]:
-    """The doubts of one reviewer by statement, the first of each, and how many named none of its statements."""
-    problems = form.shape_problems(answer, SCHEMA)
-    if problems:
-        raise Refused("review_answer", "; ".join(problems[:5]))
+    """The doubts of one reviewer by statement, the first of each, and how many named none of its statements. Of an answer of
+    another form only the doubts that have it."""
+    given = answer.get("doubts") if isinstance(answer, dict) else None
     found: dict[str, dict[str, Any]] = {}
     ignored = 0
-    for op in answer["doubts"]:
+    for op in given if isinstance(given, list) else ():
+        if form.shape_problems(op, SCHEMA["properties"]["doubts"]["items"]):
+            ignored += 1
+            continue
         if op["id"] not in ids:
             ignored += 1
             continue
@@ -154,15 +161,18 @@ def doubted(statements: Sequence[Mapping[str, Any]], questions: Sequence[str], a
     found: dict[str, dict[str, Any]] = {}
     ignored = 0
     for session, ids in shares(statements, questions).items():
-        if answers.get(session) is None:
-            raise Refused("no_answer", session)
-        more, wrong = _operations(session, answers[session], ids)
+        more, wrong = _operations(session, answers.get(session), ids)
         found |= more
         ignored += wrong
     for s in statements:
         if s["id"] not in found and _is_exclusive(s):
             found[s["id"]] = {"id": s["id"], "reason": "exclusive_wording", "other": None, "session": BY_CODE}
     return found, ignored
+
+
+def not_reviewed(statements: Sequence[Mapping[str, Any]], questions: Sequence[str], answers: Mapping[str, Any]) -> set[str]:
+    """The statements of the reviewers that gave no answer, or none of the agreed form."""
+    return {i for session, ids in shares(statements, questions).items() if form.shape_problems(answers.get(session), SCHEMA) for i in ids}
 
 
 def _is_exclusive(s: Mapping[str, Any]) -> bool:
@@ -222,6 +232,8 @@ def settle(statements: Sequence[Mapping[str, Any]], questions: Sequence[str], an
               if s["id"] in doubts and doubts[s["id"]]["session"] == BY_CODE and outcomes[s["id"]] != CORRECTED}
     outcomes |= dict.fromkeys(marked, MARKED)
     stand = [marked.get(s["id"]) or held.get(s["id"], s) for s in statements if s["id"] not in doubts or outcomes[s["id"]] in (CORRECTED, MARKED)]
+    unread = {i for i in not_reviewed(statements, questions, answers) if outcomes.get(i) != CORRECTED}  # a correction had its second look
+    stand = [{**s, "not_reviewed": True} if s["id"] in unread else s for s in stand]
     order = {q: n for n, q in enumerate(questions)}
     stand.sort(key=lambda s: order[s["question"]])  # stable: within a question the order they were given in
     return Settled([copy.deepcopy(dict(s)) for s in stand], [{**doubts[i], "outcome": outcomes[i]} for i in doubts], ignored)

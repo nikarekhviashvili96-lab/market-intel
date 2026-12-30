@@ -164,16 +164,15 @@ def test_a_heading_that_does_not_hold_becomes_the_questions_title(ready: Path) -
     assert found.sections[0]["heading"] == title and found.headings == 1
 
 
-def test_an_empty_section_falls_and_a_report_without_sentences_is_refused(ready: Path) -> None:
+def test_an_empty_section_falls_and_a_text_without_sentences_is_none(ready: Path) -> None:
     wrong = text_block(sentence("The ECB.", "s3"))
     assert len(judged(ready, edited(wrong)).sections) == 5
     answer = edited()
     answer["sections"] = [{"heading": "Who", "blocks": [wrong]} for _ in range(6)]
     assert judged(ready, answer).sections == []  # "In short" has its sentences
     answer["in_short"] = [sentence("The ECB.", "s3")]
-    with pytest.raises(check.Refused) as refused:
-        judged(ready, answer)
-    assert refused.value.reason == "conclusion_basis"
+    found = judged(ready, answer)
+    assert found.no_text == "conclusion_basis" and not (found.in_short or found.glance or found.sections) and "ECB" not in str(found.plain)
 
 
 @pytest.mark.parametrize("line", [
@@ -193,10 +192,10 @@ def test_the_glance_stands_in_the_plans_order_each_question_once(ready: Path) ->
 
 
 @pytest.mark.parametrize("answer", [None, {}, {**edited(), "sections": []}, {**edited(), "in_short": []}, "SECRET"])
-def test_an_answer_of_another_form_is_no_report(ready: Path, answer: Any) -> None:
-    with pytest.raises(check.Refused) as refused:
-        judged(ready, answer)
-    assert refused.value.reason == ("no_answer" if answer is None else "shape") and "SECRET" not in str(refused.value)
+def test_an_answer_of_another_form_is_no_text(ready: Path, answer: Any) -> None:
+    found = judged(ready, answer)
+    assert found.no_text == ("no_answer" if answer is None else "shape") and not (found.in_short or found.glance or found.sections)
+    assert sum(len(q["statements"]) for q in found.plain) == len(found.settled.statements) and "SECRET" not in str(found.plain)
 
 
 # ── the stored body, through the join and `store` ──────────────────────────────────────────────────────────────────
@@ -309,9 +308,9 @@ def test_a_source_without_a_readable_title_gets_its_publisher() -> None:
 
 def test_which_reasons_a_run_ends_with(ready: Path) -> None:
     write(ready, roles.EDITOR, None)
+    assert result(ready)["reason"] is None and result(ready)["at_limit"] is False
+    joined.keep_refusal(ready, "no_answer")
     assert result(ready) == {"request": "x", "run": "77", "reason": "no_answer"}
-    joined.keep_refusal(ready, "too_many_failed")
-    assert result(ready)["reason"] == "too_many_failed"
     joined.keep_answer(ready, "again-1", {"answer": None, "model": None, "limit": True, "usage": {"usd": None, "turns": None, "ms": None}})
     assert result(ready)["reason"] == "plan_limit"
 
@@ -335,7 +334,7 @@ def changed(found: dict[str, Any], *path: Any, to: Any) -> dict[str, Any]:
     (("given", "again-1"), ["q99"]), (("given", "again-1"), ["q1", "q1"]), (("given", "law"), ["q1"]), (("given",), {}),
     (("queries",), {"reading-1": ["x" * 401]}), (("queries",), {"reading-1": ["x"] * 501}), (("queries",), {"editor": ["x"]}), (("queries",), []),
     (("usage", "reading-1", "usd"), "SECRET"), (("usage", "reading-1", "usd"), float("nan")), (("usage", "reading-1", "turns"), True), (("usage",), {}),
-    (("answers", "law"), {}), (("model",), ""), (("unreadable",), ["https://bank.gov.uz/x"] * 251),
+    (("answers", "law"), {}), (("model",), None), (("at_limit",), None), (("at_limit",), 1), (("unreadable",), ["https://bank.gov.uz/x"] * 251),
 ])
 def test_a_result_that_is_not_as_a_run_makes_it_is_refused(ready: Path, path: tuple[Any, ...], to: Any) -> None:
     good = result(ready)

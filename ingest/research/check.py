@@ -41,6 +41,9 @@ EXCLUSIVE, NO_FIGURE, NO_LAW = "exclusive wording", "no figure", "no passage of 
 RANK, NOT_LATIN, NOT_SERVED = "a word for a rank", "not in Latin letters", "serves no question"
 OTHER_QUESTION = "question of another session"  # of a statement that follows a research plan (findings.py)
 OTHER_NAME, PRESS_NOT_SAID, TABLE_SHAPE = "names", "press not said", "table shape"  # of the editor's text (report.py)
+ANSWER_SHAPE, CHECK_STOPPED = "shape of an answer", "check stopped"  # of one statement: its own form, or a fault of ours
+# What a fault of our own code raises when it meets something nobody thought of: what it was checking is not accepted
+FAULTS = (LookupError, TypeError, ValueError, AttributeError, ArithmeticError, RecursionError, StopIteration)
 BASIS, LENGTH, NOT_GEORGIAN = "basis of a conclusion", "length of the conclusions", "not Georgian"
 # Refused addresses a report names; the rest are counted. A refusal by terms or by robots rules already read costs no
 # request, so no limit of the reader bounds their number; and the page shows 100 sentences of a part.
