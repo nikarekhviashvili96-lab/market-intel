@@ -52,6 +52,7 @@ const CURRENT = "aria-[current=page]:bg-accent aria-[current=page]:text-accent-o
  *  In the header 38 px high; in the bar 44 px high, in smaller type so that the longest name stays whole: of equal widths while
  *  every name fits its share, else (the owner's six on a phone) a longer name takes what the short ones leave; below 375 px
  *  the type is 11 px and the names share the room left over, so that six stand whole and apart at 320 px too.
+ *  geometricPrecision: a letter keeps its true width on every system; rounded up to whole pixels, six names ran past the edge.
  *  Their colours change at once, with no fade (no `transition-colors`): half-way between the plain look and the filled
  *  one the name is unreadable, and the accessibility scan caught it there (PLAN-0005 T6; e2e/menu.spec.ts). */
 export const SECTION_LOOK: Record<MenuPlace, PlaceLook> = {
@@ -65,7 +66,7 @@ export const SECTION_LOOK: Record<MenuPlace, PlaceLook> = {
     nav: "fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[var(--safe-bottom)] sm:hidden print:hidden",
     list: "grid h-14 auto-cols-[minmax(max-content,1fr)] grid-flow-col items-center gap-0.5 px-1.5 max-[375px]:auto-cols-auto max-[375px]:gap-0 max-[375px]:px-px",
     item: "flex min-w-0",
-    button: `inline-flex h-11 min-w-11 flex-1 items-center justify-center rounded-[8px] px-[3px] text-xs max-[375px]:px-[2.5px] max-[375px]:text-[11px] font-medium whitespace-nowrap text-foreground hover:bg-hover ${CURRENT}`,
+    button: `inline-flex h-11 min-w-11 flex-1 items-center justify-center rounded-[8px] px-[3px] text-xs [text-rendering:geometricPrecision] max-[375px]:px-[2.5px] max-[375px]:text-[11px] font-medium whitespace-nowrap text-foreground hover:bg-hover ${CURRENT}`,
   },
 };
 
