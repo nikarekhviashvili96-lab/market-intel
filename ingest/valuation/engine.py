@@ -6,7 +6,7 @@ specification's fixed sentence, and an input that is missing is named, never fil
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -28,7 +28,11 @@ from .model import (
     EconomicProfit,
     Figures,
     InputAnswer,
+    History,
     InputValue,
+    Note,
+    Peer,
+    PeerFigures,
     Operating,
     Refusal,
     Request,
@@ -46,6 +50,7 @@ from .sentences import (
     COST_ABOVE_ZERO,
     DIRECT_LINE,
     DIRECT_LINE_NO_PARTS,
+    HAND_EXAMPLE_RETURN,
     DILUTED_BELOW_BASIC,
     FINANCIAL,
     GROWTH_FOREVER,
@@ -68,6 +73,9 @@ from .sentences import (
     PRICE_WITHOUT_DAY,
     RELEVER,
     RETURN_BELOW_GROWTH,
+    RETURN_MEDIAN_ONE_YEAR,
+    RETURN_MEDIAN_YEARS,
+    RETURN_TWICE_MEDIAN,
     RETURN_ZERO,
     REVENUE_FALL,
     SALES_TO_CAPITAL,
@@ -125,6 +133,10 @@ class _Facts:
     price_day: date | None
     leases: Decimal | None
     last_growth: Decimal | None = None
+    roic_median: Decimal | None = None
+    roic_median_years: int | None = None
+    roic_note: str = ""
+    noted: tuple[str, ...] = ()  # the ids the caller's own notes speak of
     cover: Decimal | None = None
     averages: bool = False  # both the diluted and the basic number of the report are there
     cover_day: str = ""
@@ -157,10 +169,92 @@ class _State:
 def value(request: Request) -> Answer:
     """The whole valuation of one request. Never raises."""
     with exact():
+        made: list[Any] = []  # the finished forecast's own tools, for the one line of "Why they differ"
         try:
-            return _value(request)
+            answer = _value(request, made)
         except ArithmeticError:
-            return Answer(refusals=(Refusal("calculation", ALL_THREE, NO_RESULT),), warnings=(), cases={})
+            answer = Answer(refusals=(Refusal("calculation", ALL_THREE, NO_RESULT),), warnings=(), cases={})
+        financial = isinstance(request, Request) and isinstance(request.figures, Figures) \
+            and request.figures.financial is not False  # §4a, REQ-2704: refused like the headline, no check at all
+        if isinstance(request, Request) and request.peers is not None and not financial:
+            from .peers import check  # §4i: beside the headline, after it, and with no way into it (identity 9)
+
+            answer = replace(answer, peer_multiples=check(request.peers, made[0].growth_at if made else None))
+        return answer
+
+
+# What a request that arrives as a document may say. `return_new_capital`, `years` and `growth_years` are not among
+# the settings: they are the hand examples' own, and only code that builds a `Settings` itself can set them
+# (reviews of 2026-12-30). A valuation asked for by a document has ten years, five of them of growth.
+SETTINGS_OF_A_DOCUMENT = ("money_digits", "implied_driver", "searches")
+
+
+def request_from_document(plain: Any) -> tuple[Request | None, tuple[Refusal, ...]]:
+    """A request that arrives as plain data (JSON): `figures` (with `shares`), `values` (a list of
+    {id, value, whose, case, year, source, date}), and optionally `document` (§4m's own), `settings` and `peers`
+    (with a list `peers`). A key this function does not know is refused, never dropped; with a refusal there is no
+    request. The numbers themselves are judged by `value`."""
+    refused: list[Refusal] = []
+
+    def built(kind: Any, content: Any, where: str, allowed: tuple[str, ...] | None = None) -> Any:
+        names = allowed if allowed is not None else tuple(f.name for f in fields(kind))
+        if not isinstance(content, dict):
+            refused.append(Refusal(where, ALL_THREE, NOT_AN_INPUT.format(id=where)))
+            return None
+        for key in content:
+            if key not in names:
+                refused.append(Refusal(str(key), ALL_THREE, NOT_AN_INPUT.format(id=key)))
+        try:
+            return kind(**{key: worth for key, worth in content.items() if key in names})
+        except TypeError:  # a part without what it cannot be without: a value with no id, a peer with no name
+            refused.append(Refusal(where, ALL_THREE, NOT_AN_INPUT.format(id=where)))
+            return None
+
+    if not isinstance(plain, dict):
+        return None, (Refusal("request", ALL_THREE, NOT_AN_INPUT.format(id="request")),)
+    for key in plain:
+        if key not in ("figures", "values", "document", "settings", "peers", "history", "notes"):
+            refused.append(Refusal(str(key), ALL_THREE, NOT_AN_INPUT.format(id=key)))
+    raw = plain.get("figures")
+    figures = built(Figures, raw, "figures")
+    if figures is not None and raw.get("shares") is not None:
+        figures = replace(figures, shares=built(Shares, raw["shares"], "shares"))
+    values = plain.get("values")
+    if not isinstance(values, (list, tuple)):
+        refused.append(Refusal("values", ALL_THREE, NOT_AN_INPUT.format(id="values")))
+        values = ()
+    rows = tuple(built(InputValue, row, "values") for row in values)
+    if any(isinstance(row, InputValue) and not isinstance(row.id, str) for row in rows):
+        refused.append(Refusal("values", ALL_THREE, NOT_AN_INPUT.format(id="values")))
+    settings = Settings()
+    if plain.get("settings") is not None:
+        settings = built(Settings, plain["settings"], "settings", SETTINGS_OF_A_DOCUMENT)
+    peers = None
+    if plain.get("peers") is not None:
+        peers = built(PeerFigures, plain["peers"], "peers")
+        listed = plain["peers"].get("peers", ()) if isinstance(plain["peers"], dict) else ()
+        if peers is not None:
+            if not isinstance(listed, (list, tuple)):
+                refused.append(Refusal("peers", ALL_THREE, NOT_AN_INPUT.format(id="peers")))
+                listed = ()
+            peers = replace(peers, peers=tuple(built(Peer, one, "peers") for one in listed))
+    history = None if plain.get("history") is None else built(History, plain["history"], "history")
+    notes = () if plain.get("notes") is None else plain["notes"]
+    if not isinstance(notes, (list, tuple)):
+        refused.append(Refusal("notes", ALL_THREE, NOT_AN_INPUT.format(id="notes")))
+        notes = ()
+    notes = tuple(built(Note, one, "notes") for one in notes)
+    if refused:
+        return None, tuple(refused)
+    return Request(figures, rows, settings, plain.get("document"), peers, history, notes), ()
+
+
+def value_of_document(plain: Any) -> Answer:
+    """`value` for a request that arrives as plain data. Never raises."""
+    request, refused = request_from_document(plain)
+    if request is None:
+        return Answer(refusals=refused, warnings=(), cases={})
+    return value(request)
 
 
 def values_from_document(document: Any) -> tuple[tuple[InputValue, ...], tuple[Refusal, ...]]:
@@ -311,7 +405,7 @@ def _book(values: Any, years: int) -> _Book:
     return book
 
 
-def _value(request: Request) -> Answer:
+def _value(request: Request, made: list[Any]) -> Answer:
     general: list[Refusal] = []
 
     def refuse(rid: str, sentence: str) -> None:
@@ -341,14 +435,38 @@ def _value(request: Request) -> Answer:
             refuse("return_new_capital", NOT_AN_INPUT.format(id="return_new_capital"))
         if not isinstance(settings.implied_driver, str) or settings.implied_driver not in ("growth", "margin"):
             refuse("implied_driver", NOT_AN_INPUT.format(id="implied_driver"))
+        if settings.searches is not True and settings.searches is not False:
+            refuse("searches", NOT_AN_INPUT.format(id="searches"))
     if general:
         return Answer(refusals=tuple(general), warnings=(), cases=blank)
     if figures.financial is not False:
         # §4a, REQ-2704: refused in the engine itself, whatever is asked; anything but a plain "no" counts as yes
         return Answer(refusals=(Refusal("method", ALL_THREE, FINANCIAL),), warnings=(), cases={})
     facts = _facts(figures, refuse)
+    history = History() if request.history is None else request.history
+    median = median_years = None
+    note = ""
+    if not isinstance(history, History):
+        refuse("history", NOT_AN_INPUT.format(id="history"))
+    else:
+        median = to_decimal(history.return_on_capital_median)
+        if history.return_on_capital_median is not None and median is None:
+            refuse("return_on_capital_median", NOT_AN_INPUT.format(id="return_on_capital_median"))
+        median_years = _whole(history.return_on_capital_years, 0, MOST_YEARS)
+        if history.return_on_capital_years is not None and median_years is None:
+            refuse("return_on_capital_years", NOT_AN_INPUT.format(id="return_on_capital_years"))
+        note = history.return_on_capital_note or ""
+        if not isinstance(note, str):
+            refuse("return_on_capital_note", NOT_AN_INPUT.format(id="return_on_capital_note"))
+    notes = request.notes if isinstance(request.notes, (list, tuple)) else None
+    if notes is None or not all(isinstance(n, Note) and isinstance(n.id, str) and isinstance(n.text, str)
+                                for n in notes):
+        refuse("notes", NOT_AN_INPUT.format(id="notes"))
+        notes = ()
     if general or facts is None:
-        return Answer(refusals=tuple(general), warnings=(), cases=blank)
+        return Answer(refusals=tuple(general), warnings=(), cases=blank, notes=tuple(notes))
+    facts.roic_median, facts.roic_median_years, facts.roic_note = median, median_years, note
+    facts.noted = tuple(n.id for n in notes if n.text.strip())  # a note that says nothing stands for nothing
     mine, refused = ((), ()) if request.document is None else values_from_document(request.document)
     book = _book([*values, *mine], years)
     book.refusals.extend(refused)  # the refusals of the document's own shape arrive with the answer
@@ -362,16 +480,27 @@ def _value(request: Request) -> Answer:
             one.state = None
         if name == "base":
             base = one
-    refusals: list[Refusal] = []
-    warnings: list[Warning] = []
-    for case in cases.values():
-        refusals.extend(r for r in case.refusals if r not in refusals)
-        warnings.extend(w for w in case.warnings if w not in warnings)
+    def once(lines: list[Any], kind: Any) -> tuple[Any, ...]:
+        """The general list: what all three cases say in the same words stands once, for all three."""
+        out: list[Any] = []
+        for line in lines:
+            alike = [one for one in lines if (one.id, one.sentence) == (line.id, line.sentence)]
+            shared = kind(line.id, ALL_THREE, line.sentence)
+            if {one.case for one in alike} >= set(CASES):
+                line = shared
+            if line not in out:
+                out.append(line)
+        return tuple(out)
+
+    refusals = once([r for case in cases.values() for r in case.refusals], Refusal)
+    warnings = once([w for case in cases.values() for w in case.warnings], Warning)
     price = None if facts.price is None else num(facts.price, PER_SHARE_DIGITS)
     from .around import Around  # here, not above: around.py builds on this file
 
     around = Around(book, facts, years, growth_years, money, fixed_return, cases, base, settings.implied_driver)
-    return Answer(refusals=tuple(refusals), warnings=tuple(warnings), cases=cases, price=price,
+    around.searches = settings.searches
+    made.append(around)
+    return Answer(refusals=refusals, warnings=warnings, cases=cases, price=price, notes=tuple(notes),
                   effects=around.effects(), as_if=around.as_if(), implied=around.implied(),
                   sensitivity=around.sensitivity(), order=around.order())
 
@@ -591,7 +720,7 @@ class _Case:
                 self.missing(rid)
         for rid in ("long_term_investments", "pension_deficit"):
             worth = self.plain(rid, absent="not counted")
-            if worth is None:
+            if worth is None and rid not in f.noted:  # the caller's own note says it, with its reason
                 self.warn(rid, NOT_COUNTED[rid])
             amounts[rid] = worth if worth is not None else Decimal(0)
         if f.cover is None:
@@ -624,6 +753,8 @@ class _Case:
             self.warn("margin_year_0", MARGIN_BELOW_ZERO.format(margin=text(f.margin, 1)))
         if cost - forever < 1:
             self.warn("growth_forever", NEAR_COST.format(g=text(forever, 2), w=text(cost, 2)))
+        if self.fixed_return is not None:
+            self.warn("settings", HAND_EXAMPLE_RETURN.format(r=text(self.fixed_return, 2)))
 
         self.state = _State(sliders=sliders, tax_start=tax_start, tax_end=tax_end, cost=cost, forever=forever,
                             new_return=new_return, amounts=amounts, count=count, carry_rate=carry_rate,
@@ -683,6 +814,12 @@ class _Case:
         return_last = None if last.capital_opening == 0 else num(
             last.ebit * (1 - last.tax_rate) / last.capital_opening * HUNDRED, 1)
 
+        if return_last is not None and f.roic_median is not None and f.roic_median > 0 \
+                and return_last.exact > 2 * f.roic_median:
+            years_said = "" if not f.roic_median_years else (
+                RETURN_MEDIAN_ONE_YEAR if f.roic_median_years == 1 else RETURN_MEDIAN_YEARS.format(n=f.roic_median_years))
+            sentence = RETURN_TWICE_MEDIAN.format(x=return_last.text, m=text(f.roic_median, 1), years=years_said)
+            self.warn("return_on_capital", sentence + (" " + f.roic_note if f.roic_note else ""))
         if direct is not None:
             form = DIRECT_LINE if parts is not None else DIRECT_LINE_NO_PARTS
             line = form.format(x=text(direct, 2), y=text(parts, 2) if parts is not None else "")
@@ -765,6 +902,8 @@ class _Case:
             if rid in ("debt_weight", "equity_weight") and row.origin in ("mine", "follows") and row.used.exact < 0:
                 self.warn(rid, WEIGHT_BELOW_ZERO.format(which="debt" if rid == "debt_weight" else "equity",
                                                         value=text(row.used.exact, 1)))
+            if rid == "debt_weight" and row.origin == "follows":
+                outside(rid, rid, row.used.exact, *RANGES[rid])  # the equity weight of mine set it
             if row.origin != "mine" or not isinstance(row.used, Num):
                 continue
             worth = row.used.exact
@@ -784,8 +923,8 @@ class _Case:
                 outside(rid, rid, worth, cost, 2 * cost)
             elif rid in BRIDGE_IDS and worth < 0:
                 self.warn(rid, LINE_BELOW_ZERO.format(name=NAMES[rid], value=text(worth, self.money)))
-            elif rid in BRIDGE_IDS and suggestion is not None and suggestion > 0:
-                outside(rid, rid, worth, suggestion / 2, 2 * suggestion)
+            elif rid in BRIDGE_IDS and suggestion is not None:
+                outside(rid, rid, worth, *sorted((suggestion / 2, 2 * suggestion)))  # a suggestion of 0: 0 to 0
             elif rid == "share_count" and suggestion is not None:
                 outside(rid, rid, worth, suggestion * 8 / 10, suggestion * 12 / 10)
             elif rid in RANGES:

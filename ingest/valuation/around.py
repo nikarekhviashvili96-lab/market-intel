@@ -36,6 +36,7 @@ from .sentences import (
     COST_ABOVE_ZERO,
     EFFECTS_LINE,
     GROWTH_FOREVER,
+    IMPLIED_MANY,
     IMPLIED_NONE,
     IMPLIED_ONE,
     IMPLIED_SEVERAL,
@@ -44,6 +45,7 @@ from .sentences import (
     ORDER_LOSS,
     ORDER_NEITHER,
     ORDER_RETURN,
+    RETURN_ZERO,
     REVENUE_FALL,
 )
 
@@ -55,6 +57,7 @@ STEPS_A_POINT = 10
 HALF_A_CENT = Decimal(5) / 1000
 HALF_A_POINT = Decimal(5) / 10
 FINE = Decimal(1) / 1000
+NOT_ASKED = "not asked"
 NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
 
@@ -99,6 +102,8 @@ def shown_value(case: CaseAnswer | None) -> Decimal | None:
 
 
 class Around:
+    searches: Any = True  # Settings.searches: False leaves the implied driver and "Why they differ" unsearched
+
     def __init__(self, book: _Book, facts: _Facts, years: int, growth_years: int, money: int,
                  fixed_return: Decimal | None, cases: dict[str, CaseAnswer], base: _Case,
                  implied_driver: str) -> None:
@@ -121,7 +126,7 @@ class Around:
             before = at_suggestions[on]
             if worth is None or before is None:
                 return Effect(rid, scope, on, None if worth is None else num(worth, PER_SHARE_DIGITS), None, None)
-            percent = None if before == 0 else num((worth - before) / before * HUNDRED, 1, signed=True)
+            percent = None if before <= 0 else num((worth - before) / before * HUNDRED, 1, signed=True)
             return Effect(rid, scope, on, num(worth, PER_SHARE_DIGITS),
                           num(worth - before, PER_SHARE_DIGITS, signed=True), percent)
 
@@ -262,9 +267,12 @@ class Around:
         base = None if used is None else num(used, 1)
         price = self.facts.price
         if price is None or not state.priced:
-            outcome = "no stored price" if price is None else "no day of the price"
+            outcome = "no stored price" if price is None else (
+                "no day of the price" if self.facts.price_day is None else "no value at the day of the price")
             return Implied(driver, outcome, (), base, num(low, 1), num(high, 1), None, None, None,
                            NO_PRICE if price is None else None)
+        if not self.searches:
+            return Implied(driver, NOT_ASKED, (), base, num(low, 1), num(high, 1), None, None, None, None)
 
         def gap(x: Decimal) -> Decimal | None:
             worth = self.again(**{driver: x})
@@ -287,14 +295,31 @@ class Around:
                 count = len(found)
                 word = NUMBER_WORDS[count - 1].capitalize() if count <= len(NUMBER_WORDS) else str(count)
                 rates = [text(x, 1) + "%" for x in found]
-                sentence = IMPLIED_SEVERAL.format(count=word, list=", ".join(rates[:-1]) + " and " + rates[-1],
-                                                  side=between)
+                form = IMPLIED_SEVERAL if count == 2 else IMPLIED_MANY
+                sentence = form.format(count=word, list=", ".join(rates[:-1]) + " and " + rates[-1], side=between)
         return Implied(
             driver=driver, outcome={0: "none", 1: "one"}.get(len(found), "several"),
             solutions=tuple(num(x, 1) for x in found), base=base, low=num(low, 1), high=num(high, 1),
             value_at_low=None if ends[0] is None else num(ends[0], PER_SHARE_DIGITS),
             value_at_high=None if ends[1] is None else num(ends[1], PER_SHARE_DIGITS), between=between,
             sentence=sentence)
+
+    def growth_at(self, price: Decimal) -> tuple[list[Decimal] | None, Decimal | None, int]:
+        """§4i, "Why they differ": the growth rates at which Base's value at the day of the price is `price` (None
+        when there is no value at that day; "not asked" when the searches are left out), Base's own rate, the years."""
+        state = self.base.state
+        if state is None or not state.priced or state.sliders["growth"] is None:
+            return None, None, self.base.years
+        if not self.searches:
+            return NOT_ASKED, None, self.base.years
+        low, high = IMPLIED_RANGE["growth"]
+
+        def gap(x: Decimal) -> Decimal | None:
+            worth = self.again(growth=x)
+            return None if worth is None else worth - price
+
+        found = solve(gap, low, high, int(high - low) * STEPS_A_POINT, HALF_A_CENT)
+        return found, state.sliders["growth"], self.base.years
 
     def sensitivity(self) -> Sensitivity | None:
         state = self.base.state
@@ -312,6 +337,8 @@ class Around:
                     line.append((None, GROWTH_FOREVER.format(g=text(forever, 2), w=text(cost, 2))))
                 elif forever <= -HUNDRED:
                     line.append((None, REVENUE_FALL))
+                elif state.new_return == 0 and forever != 0:
+                    line.append((None, RETURN_ZERO))
                 else:
                     worth = self.again(cost=cost, forever=forever)
                     line.append((worth, None if worth is not None else NO_RESULT))
@@ -345,9 +372,9 @@ class Around:
         if any(year.margin.exact < 0 for year in case.years[:self.base.growth_years]):
             return Order("loss", more, ORDER_LOSS)
         used = case.inputs
-        if all(used[rid].used is not None for rid in ("sales_to_capital", "margin", "tax_start")):
-            earned = (used["sales_to_capital"].used.exact * used["margin"].used.exact
-                      * (1 - used["tax_start"].used.exact / HUNDRED))
+        if used["sales_to_capital"].used is not None and used["margin"].used is not None:
+            tax = case.years[self.base.growth_years - 1].tax_rate.exact  # of the last growth year
+            earned = used["sales_to_capital"].used.exact * used["margin"].used.exact * (1 - tax / HUNDRED)
             cost = case.cost_of_capital.wacc.exact
             if earned < cost:
                 return Order("return", more, ORDER_RETURN.format(x=text(earned, 1), y=text(cost, 1)))

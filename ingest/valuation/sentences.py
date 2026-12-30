@@ -100,6 +100,45 @@ NO_DILUTION = ("The diluted and basic numbers of shares could not both be read: 
                "without the effect of options and awards.")
 DILUTED_BELOW_BASIC = "The diluted number of shares, {diluted}, is below the basic number, {basic}: the count is made smaller by it."
 
+# §4g with more than two solutions: the specification's form says "between them", which is true of two only
+IMPLIED_MANY = ("{count} growth rates give today's price with the other assumptions at Base: {list}. Between the "
+                "first two our value is {side} the price")
+# an answer made with the hand examples' own setting of the return on new capital says so (review, 2026-12-30)
+HAND_EXAMPLE_RETURN = ("The suggested return on new capital is held at {r}% by the setting of the hand examples, not "
+                       "by the rule.")
+# §4j: "the return on invested capital of year 10 more than twice the company's five-year median"
+RETURN_TWICE_MEDIAN = ("The return on invested capital of the last forecast year, {x}%, is more than twice the "
+                       "company's own median of {m}%{years}.")
+RETURN_MEDIAN_YEARS = " over {n} years"
+RETURN_MEDIAN_ONE_YEAR = " of one year"
+
+# §4i, peer multiples. The first two are the specification's words (AC-2718, §4i); the others are the builder's.
+PEERS_FEWER = "fewer than three peers"
+# §4i, "Why they differ", against peer multiples; the number of forecast years is filled in, ten in a real valuation
+PEERS_WHY = ("The peers' multiple values this year's profit; the DCF values {n} years of forecast. At the peers' "
+             "median multiple the price of this company would imply revenue growth of {x}% (Base: {y}%).")
+PEERS_PREFERRED_MISSING = "the amount of the preferred shares is missing"
+PEERS_NOT_ABOVE_ZERO = "The company's own {name} is not above zero: a multiple of it gives no value."
+PEERS_NOTE = ("Independent of the forecast. From enterprise value to one share this check takes off the lines the "
+              "enterprise value was built with (net debt, non-controlling and redeemable interests, preferred "
+              "shares) and divides by the newest number of shares at the stored close; the forecast's value has "
+              "its own bridge, counts dilution and is carried to the day of the price.")
+# how the two quartiles and the median are read (the builder's rule, confirmed 2026-12-30)
+PEERS_QUARTILES = ("The peers' multiples are put in order; the median and the two quartiles are read at the "
+                   "half and the two quarters of the way from the lowest to the highest, on a straight line between "
+                   "the two neighbouring multiples.")
+# why a confirmed peer is not in a multiple's median
+PEER_LEFT_NOT_ABOVE_ZERO = "multiple at or below zero"
+PEER_LEFT_NONE_STORED = "no multiple stored"
+# why a shown multiple has no sentence of "Why they differ"
+PEERS_WHY_NO_FORECAST = "the forecast gives no value at the day of the price to compare with"
+PEERS_WHY_NONE = "no growth rate between {low}% and {high}% gives the peers' value with the other assumptions at Base"
+PEERS_WHY_SEVERAL = "more than one growth rate gives the peers' value with the other assumptions at Base"
+PEERS_WHY_NOT_ASKED = "the searches were not asked for"
+PEER_NAMES = {"ebitda": "EBITDA", "revenue": "revenue", "net_income": "net income", "net_debt": "net debt",
+              "non_controlling_interests": "the amount of the non-controlling interests",
+              "redeemable_interests": "the amount of the redeemable interests", "share_count": "the number of shares"}
+
 # The name of each input inside a sentence of part two (§4m's table, "Name on the page", shortened).
 NAMES = {
     "growth": "Revenue growth", "margin": "The operating margin reached", "sales_to_capital": "Sales to capital",
