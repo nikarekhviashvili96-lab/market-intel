@@ -68,6 +68,10 @@ def _whole(report: Report, tag: str, day: dt.date, how: AtADay) -> tuple[Decimal
         return None
     if how.same_members_as and how.same_members_as != tag and set(given) != set(_by_member(report, how.same_members_as, day)):
         return None  # a class may be missing from the sum: the other name stands for other members
+    if how.members:  # only the members named are added: another member of the axis may be a subtotal, and would be counted twice
+        given = {members: value for members, value in given.items() if next(iter(members))[1] in {STANDARD + member for member in how.members}}
+        if not given:
+            return None
     return sum(given.values(), Decimal(0)), True
 
 

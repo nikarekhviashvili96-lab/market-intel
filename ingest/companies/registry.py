@@ -305,6 +305,7 @@ class AtADay:
 
     axis: str  # the one axis over whose members the amount may be added
     same_members_as: str = ""  # a name of the line that must stand for the same members at that day: else a member may be missing from the sum
+    members: tuple[str, ...] = ()  # where given: the only members that are added; any other member of the axis is passed over (it may be a subtotal)
 
 
 @dataclass(frozen=True)
@@ -368,10 +369,11 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
 
 def _at_a_day(rows: Any, path: Path) -> dict[str, AtADay]:
     try:
-        found = {line: AtADay(**row) for line, row in rows.items()}
+        found = {line: AtADay(**{**row, "members": tuple(row.get("members", ()))}) for line, row in rows.items()}
     except (TypeError, AttributeError):
         raise RegistryError(f"{path.name}: what is read at a day from the report's own file is not whole") from None
-    if not all(_TAG.fullmatch(how.axis) and (not how.same_members_as or _TAG.fullmatch(how.same_members_as)) for how in found.values()):
+    if not all(_TAG.fullmatch(how.axis) and (not how.same_members_as or _TAG.fullmatch(how.same_members_as))
+               and all(isinstance(member, str) and _TAG.fullmatch(member) for member in how.members) for how in found.values()):
         raise RegistryError(f"{path.name}: what is read at a day from the report's own file is not whole")
     return found
 

@@ -148,8 +148,11 @@ names them in a warning until the owner decides:
 | `pension_deficit_current` | `PensionAndOtherPostretirementDefinedBenefitPlansCurrentLiabilities` | Procter & Gamble 130 = 85 + 45, 119 (2025); Boeing 442 = 136 + 306, 452 (2024) | 85 and 136 (the pension parts) equal; 130 equal; Boeing's 306 for retirees not at hand |
 
 Procter & Gamble: 6,205 − 130 − 2,940 = 3,135 against the printed net asset of 3,136 (rounding in the report).
-**Not verified:** that the kinds of plan under that axis never overlap in another company's file (a subtotal filed as one more
-member would be added twice).
+**Only two members are added** (second review of 2026-12-30): `PensionPlansDefinedBenefitMember` and
+`OtherPostretirementBenefitPlansDefinedBenefitMember`, named in the mapping; any other member under that axis is passed over,
+because it may be a subtotal and would be counted twice. With the real files of Boeing and Procter & Gamble the amounts above are
+the same before and after (run of 2026-12-30). **Not verified:** a company that files its plans under other members only: it
+then gets no figure, which is an empty cell, not a nought.
 
 ## 4. Preferred shares, read from the annual report's own data file
 

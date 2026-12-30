@@ -549,3 +549,16 @@ def test_what_one_reading_found_in_the_files_is_gone_before_the_next_company_or_
     assert one.run(False, ()) == 0 and {figure.line for figure in one.own} == {PREFERRED, INSIDE}
     assert one.run(True, ()) == 0 and one.own == []
 
+
+
+def test_over_the_kinds_of_plan_only_pension_and_other_retirement_plans_are_added_never_another_member() -> None:
+    """The second review of 2026-12-30: a file may give one more member under the axis of plans (a subtotal, the plans of one country).
+    Added too, it would be counted twice. Only the two members named in the mapping are added; with neither of them there is no figure."""
+    other = ("us-gaap:RetirementPlanTypeAxis", "us-gaap:ForeignPlanMember")
+    both = [day_fact(1992 * 10**6, PLANS, tag=SURPLUS), day_fact(4213 * 10**6, RETIREES, tag=SURPLUS)]
+    assert [value for _, _, value, *_ in from_file(*both, day_fact(999 * 10**6, other, tag=SURPLUS))] == [6205]
+    assert from_file(day_fact(999 * 10**6, other, tag=SURPLUS)) == []
+    assert [value for _, _, value, *_ in from_file(both[0], day_fact(999 * 10**6, other, tag=SURPLUS))] == [1992]
+    assert NAMES.at_a_day["pension_surplus"].members == NAMES.at_a_day["pension_deficit_current"].members == (
+        "PensionPlansDefinedBenefitMember", "OtherPostretirementBenefitPlansDefinedBenefitMember")
+    assert NAMES.at_a_day[PREFERRED].members == ()  # the classes of shares are the company's own names: every one of them is added
