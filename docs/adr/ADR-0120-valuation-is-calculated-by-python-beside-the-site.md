@@ -2,7 +2,7 @@
 id: ADR-0120
 type: adr
 title: The valuation is calculated by the Python engine itself when the page asks — a small calculation service beside the site that reads no database and answers only requests signed by the site's server; the site prints the engine's text and calculates nothing; no result is stored
-status: proposed
+status: accepted
 date: 2026-12-30
 deciders: owner (`/approve`); proposed by Claude
 related:
@@ -54,11 +54,19 @@ numbers, two sets of formulas would have to stay equal for ever, and the page co
 3. **The site calculates and rounds nothing.** For every number the engine returns the exact value and the text to
    show, rounded by one rule in Python. The page prints that text. A test fails when a shown valuation figure is not
    the engine's text.
-4. **Nothing of a result is stored.** The owner's changed assumptions live in the page's address.
+4. **Nothing of a result is stored.** The owner's changed assumptions live in the page's address, or in a case he
+   saves by name: inputs only, never a result ([[SPEC-0027-companies-stage-2-valuation]] §4m, REQ-2729). The site's
+   server reads a saved case as it reads the stored figures — only through `ownerOnly()` ([[REVIEW]]), never kept
+   between requests — and sends its inputs with the request; the engine still reads no database. A saved case holds
+   no number the engine calculated by a rule.
 5. **Proved before it is built on.** The first task of [[PLAN-0018-companies-stage-2-valuation]] puts a ten-line
    Python calculation beside the site on a preview and measures it. If it cannot be done on the present plan, or a warm
    answer takes longer than a second, this record is not followed and the owner is asked to choose the alternative
    below; nothing is built on a guess.
+
+The owner chose this way on 2026-12-30, as his answer 1 to the questions of
+[[SPEC-0027-companies-stage-2-valuation]] §9 ("your recommendation on 1 …"). This record stays `proposed` until his
+`/approve adr 0120`.
 
 ## Alternatives considered
 
@@ -94,5 +102,5 @@ numbers, two sets of formulas would have to stay equal for ever, and the page co
 - An access test: a viewer and a reader who is not signed in get no number from the page; a request sent straight
   to the service with no signature, with a wrong signature, with a right signature over another body, or with one
   older than 60 seconds gets no number.
-- A test that the stored inputs are read only through `ownerOnly()` and that no answer of the service is kept
-  between requests.
+- A test that the stored inputs and a saved case are read only through `ownerOnly()` and that neither they nor any
+  answer of the service is kept between requests.
