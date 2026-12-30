@@ -1,4 +1,4 @@
-// Companies, /companies (SPEC-0026 REQ-2601, REQ-2625; PLAN-0017 T5, T9): the owner's companies on one list, and the box to add one. Not in the menu. Owner only,
+// Companies, /companies (SPEC-0026 REQ-2601, REQ-2625; PLAN-0017 T5, T9): the owner's companies on one list, and the box to add one. The first tab of its section. Owner only,
 // decided on the server as Research is: the role is asked first, and anyone else gets "not found" before a row is read. Read on
 // every request under the owner's own session; opening it starts no run and asks no outside service; only a press on "Add" does (app/api/companies/add).
 import { notFound } from "next/navigation";

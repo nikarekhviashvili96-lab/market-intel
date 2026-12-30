@@ -650,7 +650,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         const shown = page.locator('nav[aria-label="Sections"]:visible');
         await expect(shown, `${address}: one menu of sections on screen`).toHaveCount(1);
-        await expect(shown.getByRole("link"), `${address}: the five sections`).toHaveText(["News", "Markets", "Economy", "Regulatory", "Portfolio"]); // the owner's order of 2026-12-26
+        await expect(shown.getByRole("link"), `${address}: the six sections`).toHaveText(["News", "Markets", "Economy", "Regulatory", "Portfolio", "Companies"]); // the owner's orders of 2026-12-26 and 2026-12-30
         await expect(shown.locator('[aria-current="page"]'), `${address}: the current section`).toHaveText(["Regulatory"]);
         // the row of tabs: one joined segmented control (a track with its segments inside), "Newsletter" raised
         await expect(tabs(page), `${address}: one row of tabs`).toHaveCount(1);

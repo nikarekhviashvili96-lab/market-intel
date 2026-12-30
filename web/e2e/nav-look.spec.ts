@@ -122,8 +122,8 @@ for (const scheme of ["light", "dark"] as const) {
       }, label);
       expect([...targets.sections, ...targets.tabs].filter((t) => t.height < 44), `${path}: navigation targets under 44 px high`).toEqual([]);
       expect(targets.tabs.length, `${path}: the section's row is on screen`).toBeGreaterThan(1);
-      // the sections are the bar at the bottom (SPEC-0018 REQ-1816): five, none in the header, the open one filled
-      expect(targets.sections.map((t) => [t.name, t.inHeader]), `${path}: the bar's sections`).toEqual(["News", "Markets", "Economy", "Regulatory", "Portfolio"].map((n) => [n, false]));
+      // the sections are the bar at the bottom (SPEC-0018 REQ-1816): six, none in the header, the open one filled
+      expect(targets.sections.map((t) => [t.name, t.inHeader]), `${path}: the bar's sections`).toEqual(["News", "Markets", "Economy", "Regulatory", "Portfolio", "Companies"].map((n) => [n, false]));
       const accent = await token(page, "--accent");
       const on = await look(page, 'nav[aria-label="Sections"]:visible a[aria-current="page"]');
       const off = await look(page, 'nav[aria-label="Sections"]:visible a:not([aria-current])');

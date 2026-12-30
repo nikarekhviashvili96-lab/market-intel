@@ -13,7 +13,9 @@ const be = (role: "owner" | "viewer" | "none") => fetch(`${FAKE_URL}/__fake/toda
 /** The five countries of Economy's third tab have figures (made up; e2e/fake-supabase.ts): without them the tab's address
  *  is "not found", which e2e/economy-group.spec.ts checks. */
 const emerging = (on: 0 | 1) => fetch(`${FAKE_URL}/__fake/economy?emerging=${on}`, { method: "POST" });
-test.beforeEach(async () => {
+test.beforeEach(async ({ page }) => {
+  // an invented company has no logo, and no test may ask an outside service for it (as in e2e/companies.spec.ts)
+  await page.route("**/_next/image?*", (route) => route.abort());
   await emerging(1);
 });
 
@@ -170,8 +172,8 @@ test("an address that names no region of the News is not found", async ({ page }
 
 // ---- PLAN-0005 T4a–T5: the menu itself (AC-1817, AC-1819, AC-1821) ----
 
-// the owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "Order: News, Markets, Economy, Regulatory, Portfolio"
-const FIVE = ["News", "Markets", "Economy", "Regulatory", "Portfolio"];
+// the owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "Order: News, Markets, Economy, Regulatory, Portfolio"; of 2026-12-30: "Companies" is the last
+const SIX = ["News", "Markets", "Economy", "Regulatory", "Portfolio", "Companies"];
 const sections = (page: Page) => page.getByRole("navigation", { name: "Sections" });
 const sectionNames = (page: Page) => sections(page).getByRole("link").allInnerTexts();
 const currentSection = (page: Page) => sections(page).locator('[aria-current="page"]').allInnerTexts();
@@ -183,9 +185,8 @@ const TABS: Record<string, [string, string][]> = {
   News: [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
   Regulatory: [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"], ["/regulatory/research", "Research"]], // Research: the owner's order of 2026-12-28
   Portfolio: [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]],
+  Companies: [["/companies", "Companies"], ["/companies/compare", "Compare"]],
 };
-/** Entries whose pages do not exist yet. */
-const NOT_YET = ["Companies"]; // (the Euro area, the United Kingdom and Japan have their pages since PLAN-0015 T2)
 /** A section's tab row is a navigation landmark with the section's name. */
 const tabRow = (page: Page, section: string) => page.getByRole("navigation", { name: section, exact: true });
 
@@ -199,14 +200,14 @@ async function settled(page: Page, address: string) {
 /** What a page's raw answer says of the sections a viewer does not see: their names as a text or a value of their own,
  *  and addresses of theirs. Both in the HTML and in the data React reads from it (where a quote is written \"). */
 const hiddenIn = (text: string) => [
-  ...(text.match(/[">](?:News|Regulatory|Portfolio|Digest|Weekly|Radar|Newsletter|Research|Watchlist|Portfolios|Analytics)(?=[\\"<])/g) ?? []),
-  ...(text.match(/"\/(?:news|regulatory|portfolio|company|markets\/digest|markets\/weekly)(?=[/"\\?])/g) ?? []),
+  ...(text.match(/[">](?:News|Regulatory|Portfolio|Digest|Weekly|Radar|Newsletter|Research|Watchlist|Portfolios|Analytics|Companies)(?=[\\"<])/g) ?? []),
+  ...(text.match(/"\/(?:news|regulatory|portfolio|company|companies|markets\/digest|markets\/weekly)(?=[/"\\?])/g) ?? []),
 ];
 
 test.describe("the menu at 1440 px", () => {
   test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
 
-  test("five sections, the logo is home", async ({ page }) => {
+  test("six sections, the logo is home", async ({ page }) => {
     test.setTimeout(180_000);
     await logIn(page);
     for (const [address, section] of [
@@ -218,10 +219,11 @@ test.describe("the menu at 1440 px", () => {
       ["/regulatory/radar", "Regulatory"],
       ["/portfolio", "Portfolio"],
       ["/company/MSFT", "Portfolio"],
+      ["/companies/ZZTOOL", "Companies"],
       ["/account/password", null],
     ] as const) {
       await settled(page, address);
-      await expect.poll(() => sectionNames(page), `${address}: the sections in order`).toEqual(FIVE);
+      await expect.poll(() => sectionNames(page), `${address}: the sections in order`).toEqual(SIX);
       expect(await currentSection(page), `${address}: the current section`).toEqual(section === null ? [] : [section]);
       const header = page.locator("body > header");
       await expect(header.getByRole("link", { name: "Today", exact: true }), `${address}: no item "Today"`).toHaveCount(0);
@@ -241,10 +243,6 @@ test.describe("the menu at 1440 px", () => {
         const others = Object.keys(TABS).filter((s) => s !== section);
         for (const other of others) await expect(tabRow(page, other), `${address}: no row of ${other}`).toHaveCount(0);
         await expect(page.getByRole("navigation", { name: "Region" }), `${address}: no second row of regions`).toHaveCount(0);
-        for (const nav of [sections(page), row]) {
-          const text = (await nav.allInnerTexts()).join(" ");
-          for (const word of NOT_YET) expect(text, `${address}: no "${word}" in a menu`).not.toContain(word);
-        }
       }
     }
     await page.goto("/regulatory/radar");
@@ -255,7 +253,7 @@ test.describe("the menu at 1440 px", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Today", exact: true })).toBeVisible();
     await expect(page.getByTestId("today-date")).toBeVisible();
     // each button opens its section's first tab in one step
-    for (const [name, address] of [["News", "/news/global"], ["Regulatory", "/regulatory/radar"], ["Economy", "/economy/georgia"], ["Portfolio", "/portfolio"], ["Markets", "/markets"]] as const) {
+    for (const [name, address] of [["News", "/news/global"], ["Regulatory", "/regulatory/radar"], ["Economy", "/economy/georgia"], ["Portfolio", "/portfolio"], ["Companies", "/companies"], ["Markets", "/markets"]] as const) {
       await sections(page).getByRole("link", { name, exact: true }).click();
       await page.waitForURL((u) => u.pathname === address);
       await expect.poll(() => currentSection(page), `after a click on ${name}`).toEqual([name]);
@@ -282,6 +280,14 @@ test.describe("the menu at 1440 px", () => {
     for (const [address, section] of [["/news/global", "News"], ["/markets/digest", "Markets"], ["/portfolio", "Portfolio"]] as const) {
       await settled(page, address);
       await expect(tabRow(page, section), `a viewer on ${address}`).toHaveCount(0);
+    }
+    // Companies answers a viewer "not found", on each of its addresses and with no word of the section around it
+    for (const address of ["/companies", "/companies/ZZTOOL", "/companies/compare"]) {
+      await settled(page, address);
+      await expect(page.getByText("could not be found"), `a viewer on ${address}`).toBeVisible();
+      expect(await sectionNames(page), `a viewer on ${address}`).toEqual(["Markets", "Economy"]);
+      await expect(tabRow(page, "Companies"), `a viewer on ${address}: no row`).toHaveCount(0);
+      expect((await (await api.get(address)).text()).match(/[">](?:Companies|Compare)(?=[\\"<])/g) ?? [], `${address}: the raw answer`).toEqual([]);
     }
     // the answer as it left the server, the parts before and after the role arrived alike
     for (const address of ["/account/password", "/markets", "/series/DGS10", "/"]) {
@@ -317,12 +323,12 @@ test.describe("the menu at 1440 px", () => {
       await expect(sections(page), `no role, ${address}`).toHaveCount(0);
     }
 
-    // the owner has all five, and the search above does find them in the owner's answer
+    // the owner has all six, and the search above does find them in the owner's answer
     await be("owner");
     await settled(page, "/account/password");
-    expect(await sectionNames(page), "the owner").toEqual(FIVE);
+    expect(await sectionNames(page), "the owner").toEqual(SIX);
     const found = hiddenIn(await (await api.get("/account/password")).text()).join(" ");
-    for (const word of [">News", ">Regulatory", ">Portfolio", '"/news', '"/regulatory', '"/portfolio']) expect(found, `the search finds ${word}`).toContain(word);
+    for (const word of [">News", ">Regulatory", ">Portfolio", ">Companies", '"/companies', '"/news', '"/regulatory', '"/portfolio']) expect(found, `the search finds ${word}`).toContain(word);
   });
 });
 
@@ -351,7 +357,7 @@ const menuOnScreen = (page: Page) =>
         text.selectNodeContents(a);
         const t = box(text);
         const b = box(a);
-        return { name: a.textContent ?? "", ...b, whole: t.left >= b.left - 0.5 && t.right <= b.right + 0.5 && a.scrollWidth <= a.clientWidth, current: a.getAttribute("aria-current") };
+        return { name: a.textContent ?? "", ...b, text: { left: t.left, right: t.right }, whole: t.left >= b.left - 0.5 && t.right <= b.right + 0.5 && a.scrollWidth <= a.clientWidth, current: a.getAttribute("aria-current") };
       }),
     };
   });
@@ -374,8 +380,11 @@ test.describe("the menu at 375 px", () => {
       expect(b.left >= 0 && b.right <= m.width && b.top >= 0, `${where}: ${b.name} is inside the screen — ${seen}`).toBe(true);
       expect(b.bottom, `${where}: ${b.name} lies above the phone's own area — ${seen}`).toBeLessThanOrEqual(m.height - inset);
       expect(b.whole, `${where}: the name ${b.name} is not cut — ${seen}`).toBe(true);
-      expect(Math.abs(b.width - m.buttons[0].width), `${where}: equal widths — ${seen}`).toBeLessThanOrEqual(1);
+      expect(Math.min(b.text.left - b.left, b.right - b.text.right), `${where}: the name ${b.name} keeps clear of its button's edge — ${seen}`).toBeGreaterThanOrEqual(2);
+      // equal widths while every name fits its share; with six names on a phone the longer ones take what the short ones leave
+      if (names.length < 6) expect(Math.abs(b.width - m.buttons[0].width), `${where}: equal widths — ${seen}`).toBeLessThanOrEqual(1);
     }
+    m.buttons.slice(1).forEach((b, i) => expect(b.text.left - m.buttons[i].text.right, `${where}: ${m.buttons[i].name} and ${b.name} stand apart — ${seen}`).toBeGreaterThanOrEqual(4.5));
     expect(m.sideways, `${where}: the page scrolls sideways by, px`).toBeLessThanOrEqual(0);
     return m;
   }
@@ -408,10 +417,11 @@ test.describe("the menu at 375 px", () => {
       ["/regulatory/radar", "Regulatory"],
       ["/portfolio", "Portfolio"],
       ["/company/MSFT", "Portfolio"],
+      ["/companies/ZZTOOL", "Companies"],
       ["/account/password", null],
     ] as const) {
       await settled(page, address);
-      const m = await bar(page, address, FIVE);
+      const m = await bar(page, address, SIX);
       expect(m.buttons.filter((b) => b.current === "page").map((b) => b.name), `${address}: the current one`).toEqual(section === null ? [] : [section]);
       if (section !== null && TABS[section].length > 1 && TABS[section].some(([a]) => a === address)) {
         const row = (await tabRow(page, section).boundingBox())!;
@@ -430,7 +440,7 @@ test.describe("the menu at 375 px", () => {
       }
       // with the phone's own area below it: the buttons lie above that area, and the last line still clears the bar
       await page.evaluate(() => document.documentElement.style.setProperty("--safe-bottom", "34px"));
-      await bar(page, `${address}, 34 px inset`, FIVE, 34);
+      await bar(page, `${address}, 34 px inset`, SIX, 34);
       await endIsClear(page, `${address}, 34 px inset`);
     }
     // the bar leads: a tap opens the section
@@ -440,6 +450,31 @@ test.describe("the menu at 375 px", () => {
 
     // the browser is told to give the page the whole screen, or the inset would always be 0
     expect(await page.locator('meta[name="viewport"]').getAttribute("content")).toContain("viewport-fit=cover");
+  });
+
+  test("the owner's six stand whole on the narrowest phone, 320 px, and Companies is open on its pages", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await logIn(page);
+    for (const [address, tab] of [["/companies", "Companies"], ["/companies/ZZTOOL", "Companies"], ["/companies/compare", "Compare"]] as const) {
+      for (const width of [320, 360, 375]) {
+        await page.setViewportSize({ width, height: 640 });
+        await settled(page, address);
+        const m = await bar(page, `${address} at ${width} px`, SIX);
+        expect(m.buttons.filter((b) => b.current === "page").map((b) => b.name), address).toEqual(["Companies"]);
+        const size = await sections(page).getByRole("link").first().evaluate((a) => parseFloat(getComputedStyle(a).fontSize));
+        expect(size, `${width} px: the names' size`).toBeGreaterThanOrEqual(width < 375 ? 11 : 12);
+        const row = tabRow(page, "Companies");
+        expect(await row.getByRole("link").allInnerTexts(), address).toEqual(["Companies", "Compare"]);
+        expect(await row.locator('[aria-current="page"]').allInnerTexts(), address).toEqual([tab]);
+        for (const box of await row.getByRole("link").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(box, `${address}: a tab is a 44 px target`).toBeGreaterThanOrEqual(44);
+        for (const scheme of ["light", "dark"] as const) {
+          await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
+          await page.screenshot({ path: `${SCREENS}/menu-six${address.replaceAll("/", "-")}-${width}-${scheme}.png` });
+        }
+      }
+      await endIsClear(page, address);
+    }
   });
 
   test("a viewer's bar holds the two sections they see; no role, no bar", async ({ page }) => {
@@ -457,8 +492,8 @@ test.describe("the menu at 375 px", () => {
   });
 });
 
-for (const width of [640, 768, 1440]) {
-  test(`from 640 px up the five names stand whole in the header and there is no bar: ${width} px`, async ({ browser }) => {
+for (const width of [640, 700, 768, 1024, 1440]) {
+  test(`from 640 px up the six names stand whole in the header and there is no bar: ${width} px`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
     await logIn(page);
@@ -466,7 +501,7 @@ for (const width of [640, 768, 1440]) {
     const m = await menuOnScreen(page);
     const seen = JSON.stringify(m);
     expect(m.navs.map((n) => [n.fixed, n.inHeader]), `one menu, in the header — ${seen}`).toEqual([[false, true]]);
-    expect(m.buttons.map((b) => b.name)).toEqual(FIVE);
+    expect(m.buttons.map((b) => b.name)).toEqual(SIX);
     for (const b of m.buttons) expect(b.whole && b.left >= m.navs[0].left - 0.5 && b.right <= m.navs[0].right + 0.5, `${b.name} is whole in its row — ${seen}`).toBe(true);
     expect(m.sideways).toBeLessThanOrEqual(0);
     await page.screenshot({ path: `${SCREENS}/menu-header-${width}.png`, clip: { x: 0, y: 0, width, height: 200 } });
