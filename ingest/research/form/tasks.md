@@ -111,7 +111,8 @@ and whether it is open, and the statements themselves. Answer with:
   still missing. An empty list when nothing is. An open question goes out again by itself: do not repeat it.
 - `thin`: the ids of at most 6 answered questions whose answer lacks what makes it useful, the number, the condition,
   the date. They go out again as they are.
-- `bodies`: at most 9 bodies and tools of this country that the statements name and the report will speak of, the most
+- `bodies`: an empty list, unless the request's own topic or focus asks who created, owns or watches over a body. Then at most
+  9 bodies and tools of this country that the statements name and the report will speak of, the most
   important first; not its parliament, government or courts, and none of another country. `name` as an English text writes
   it, `local` its name in the official language or null. `creates`, `owns` and `supervises` hold the ids of the statements
   that say by what law or decision it was created and by whom, whose it is, and who watches over it; an empty list when no
@@ -134,12 +135,14 @@ How to work:
 - A question with a `figure` is answered by the figure itself, with its unit and its date, and by nothing else: that there is a
   limit, how it is set or that a target is far away is no answer. Look for the latest figure in force. Look also for a change
   that is already adopted and applies from a later date: it is part of the answer, as a statement of its own.
-- Of a body or a tool you write about, find out who creates it, who owns it and who supervises it.
 - What an international institution found stands first in its own report. When its site refuses, look for the same findings on
   the country's own authority's pages: its news, its annual report, its answer to the assessment. Never go around a refusal.
 - An answer is not whole while a condition, a number, a date or an exception is missing: read on.
 - When a question stays without an answer, make at least three different searches for it, one of them in the official
   language, and name them in `open` letter for letter as you searched. Code compares them with its own record.
+- A question whose `figure` you did not find is open too, whatever else you can say about it. Before that it was searched in
+  English, in the official language, and at the supervisor's own site ("site:" and its address, with the words of the
+  figure), where numbers often stand in a list, a register or a spreadsheet. Name these searches in `open` as well.
 - Do not stop early. Open questions beside an unspent reading budget are a fault.
 - When a tool or a search says that you must write your answer now, write it at once: every statement you can quote so far, and in
   `open` each open question you searched for. What you did not come to goes to another session. A session that goes on until
@@ -215,7 +218,8 @@ and up to five in one turn. Write in English for a reader who knows finance and 
   its date, and by the change that is already adopted, with the date it applies from; write no line where `has_its_answer` is false.
 - `sections`: 6 to 9, fewer when few questions have an answer. `heading` says something about its content. `blocks` are paragraphs (`kind` "text", with `sentences`;
   `columns` and `rows` empty) and tables (`kind` "table", with 2 to 5 `columns` and `rows` of as many `cells`; `sentences`
-  empty). A paragraph is one thought in 3 to 6 sentences that follow from each other. A table only where numbers or
+  empty). No sentence points to another part of the text ("as the table below shows", "the following"): code may cut that
+  part. A heading names only what stands under it. A paragraph is one thought in 3 to 6 sentences that follow from each other. A table only where numbers or
   instruments are compared. A rank or a number in a table is written as such in every row, "1", "2", "3", never "Next" or "then".
 - `international`: what the IMF, the World Bank and the FSB found on this topic, one finding in each entry: `by` which of them,
   `text` one or two sentences that name it and the date. An empty list when no statement holds a finding of theirs. This is
@@ -224,7 +228,7 @@ and up to five in one turn. Write in English for a reader who knows finance and 
   answer to a main question: `question` is the id of that question. Leave out every other change, however new; write no section on changes.
 - `standard_ideas`: the ideas of an international standard your text uses, each with `idea` in the words of your text and
   `standard` its name. Do not write that the law has such an idea unless a statement of the law says so in its passage.
-- `bodies`: every body and tool of this country that your text names, under the name your text uses, with the ids of the statements of your text that say who
+- `bodies`: an empty list, unless the request asks who created, owns or watches over a body. Then every body and tool of this country that your text names, under the name your text uses, with the ids of the statements of your text that say who
   creates it (`creates`), whose it is (`owns`) and who watches over it (`supervises`); an empty list where none says it. The
   text itself tells what they say.
 

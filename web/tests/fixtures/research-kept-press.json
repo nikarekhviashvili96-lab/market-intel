@@ -1876,5 +1876,20 @@
   }
  ],
  "partial": null,
- "not_covered": "Not covered: Matter 8; Matter 9; Matter 10; Matter 11; Matter 12; Matter 13; Matter 14; Matter 15; Matter 16; Matter 17; what the IMF, the World Bank and the FSB found."
+ "not_covered": {
+  "lines": [],
+  "more": [
+   "Matter 8",
+   "Matter 9",
+   "Matter 10",
+   "Matter 11",
+   "Matter 12",
+   "Matter 13",
+   "Matter 14",
+   "Matter 15",
+   "Matter 16",
+   "Matter 17",
+   "What the IMF, the World Bank and the FSB found"
+  ]
+ }
 }

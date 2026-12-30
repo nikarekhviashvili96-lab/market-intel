@@ -23,7 +23,7 @@ FINE = "A breach costs up to 1,500 lari a day under Article 15."
 
 
 LISTS: dict[str, Any] = {"international": [], "changes": [], "standard_ideas": [], "bodies": []}  # empty ones hold
-NOBODY = "what the IMF, the World Bank and the FSB found"  # what "Not covered" says when no finding of theirs is there
+NOBODY = "What the IMF, the World Bank and the FSB found"  # what "Not covered" says when no finding of theirs is there
 
 
 def sentence(text: str = PLAIN, *rests_on: str) -> dict[str, Any]:
@@ -220,7 +220,8 @@ def test_from_the_folder_to_the_stored_report(ready: Path) -> None:
     assert {i: body["evidence"][i] for i in ("s1", "s3")} == {"s3": [{"source": 1, "article": None, "text": a.Q_LAW, "translation": None}],
                                 "s1": [{"source": 1, "article": "Article 15", "text": a.Q_FINE, "translation": None}]}
     titles = {q["id"]: q["title"] for q in rounds.the_plan(ready).questions}
-    assert body["not_covered"] == "Not covered: " + "; ".join([*(titles[q] for q in ("q2", "q7", "q8")), *(f"{titles[q]} ({report.NOTHING_SHOWN})" for q in ("q3", "q4", "q5", "q6")), titles["q14"], NOBODY]) + "."  # the main ones first
+    main = [*(titles[q] for q in ("q2", "q7", "q8")), *(f"{titles[q]} ({report.NOTHING_SHOWN})" for q in ("q3", "q4", "q5", "q6"))]
+    assert body["not_covered"] == {"lines": main[:6], "more": [main[6], titles["q14"], NOBODY]}  # the main ones first
     counts = body["record"]["counts"]
     assert (counts["questions"], counts["questions_answered"], counts["doubted"], counts["lost_to_doubts"]) == (18, 14, 1, 1)
     assert counts["usd"] == pytest.approx(0.5 * len(rounds.answers(ready))) and counts["words"] > 50
@@ -248,8 +249,8 @@ def test_sources_are_numbered_as_a_reader_meets_them_and_never_a_raw_address(rea
     body = row(result(ready)).body
     assert body is not None and [(s["n"], s["address"], s["publisher"]) for s in body["sources"]] == [
         (1, "https://daily.example/4", "Press"), (2, "https://bank.gov.uz/1", "Official")]
-    assert body["in_short"][0]["cites"] == [1] and body["in_short"][1]["cites"] == [2] and body["not_covered"] == "Not covered: " + "; ".join(
-        [*(f"Matter {n} ({report.NOTHING_SHOWN})" for n in (1, 2, 3, 4, 5, 7)), NOBODY]) + "."
+    assert body["in_short"][0]["cites"] == [1] and body["in_short"][1]["cites"] == [2] and a.missing(body) == (
+        [*(f"Matter {n} ({report.NOTHING_SHOWN})" for n in (1, 2, 3, 4, 5, 7)), NOBODY])
 
 
 def shape(value: Any) -> Any:

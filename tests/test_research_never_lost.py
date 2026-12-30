@@ -362,7 +362,7 @@ def test_one_two_or_three_sessions_at_their_limit_and_the_report_is_shown(tmp_pa
     asked = {q for name, ids in rounds.given(tmp_path).items() if name not in stopped for q in ids}
     titles = {q["id"]: q["title"] for q in rounds.the_plan(tmp_path).questions}
     for q, title in titles.items():  # what found no place in the later rounds is named, and nothing else is
-        assert (f"{title};" in row.body["not_covered"]) == (q not in asked), q
+        assert (title in a.missing(row.body)) == (q not in asked), q
 
 
 def test_the_run_of_29_december_now_ends_in_a_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -378,7 +378,7 @@ def test_the_run_of_29_december_now_ends_in_a_report(tmp_path: Path, monkeypatch
     counts = row.body["record"]["counts"]
     assert (counts["main_questions"], counts["main_questions_answered"], counts["sessions_without_an_answer"]) == (9, 7, 3)
     titles = {q["id"]: q["title"] for q in rounds.the_plan(tmp_path).questions}
-    assert row.body["not_covered"].startswith(f"Not covered: {titles['q5']}; {titles['q8']}; ")
+    assert a.missing(row.body)[:2] == [titles["q5"], titles["q8"]]
     assert not {"q5", "q8"} & {line["question"] for line in row.body["glance"]} and titles["q5"] not in json.dumps([row.body["glance"], row.body["sections"]])
 
 
@@ -393,7 +393,7 @@ def test_half_open_is_shown_and_so_is_more(tmp_path: Path, monkeypatch: pytest.M
     code, row = run.end()
     assert (code, row.status, row.reason) == (0, "ok", None) and row.body is not None
     titles = {q["id"]: q["title"] for q in rounds.the_plan(tmp_path).questions}
-    assert row.body["not_covered"].startswith("Not covered: " + "; ".join(titles[q] for q in open_ones) + "; ")
+    assert a.missing(row.body)[:len(open_ones)] == [titles[q] for q in open_ones]
 
 
 def test_every_reading_stopped_is_no_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -40,6 +40,16 @@ _NOTE = re.compile(rf"(?:{MOVED}|{THERE_ALREADY}): \d{{1,2}}")
 WHERE = ("law", "regulation", "authority page", "international report", "statistics", "news")
 
 
+_WHO = re.compile(r"\b(?:own(?:s|ers?|ership|ed\s+by)|shareholders?|founde(?:rs?|d)|founding|creat(?:es|ed|ion|or)|established\s+by|who\s+(?:supervises|oversees|watches))\b"
+                  r"|მფლობელ|მესაკუთრ|დამფუძნებ|აქციონერ|ვინ\s+(?:შექმნა|ქმნის|ფლობს)", re.IGNORECASE)
+
+
+def asks_who(request: Mapping[str, Any]) -> bool:
+    """The owner's own words ask who created, owns or watches over a body: only then code asks for it and names it as missing
+    (his order of 2026-12-30, point 6)."""
+    return any(_WHO.search(request.get(name) or "") for name in ("own_topic", "focus"))
+
+
 class PlanError(Exception):
     """A plan that is not as agreed: nothing is researched by it."""
 

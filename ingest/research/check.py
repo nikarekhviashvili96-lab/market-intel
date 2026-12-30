@@ -38,7 +38,7 @@ TABLE_QUOTE = "quote from a table that could not be read"  # the rule's fixed wo
 # The other rules by which a whole statement is left out; form.RULES holds each in plain words for the page.
 QUOTE_NOT_READ, DOCUMENT_NOT_READ, PLAIN_TEXT = "quotation not read", "document not read", "plain text"
 EXCLUSIVE, NO_FIGURE, NO_LAW = "exclusive wording", "no figure", "no passage of the law"  # the owner's order of 2026-12-29
-RANK, NOT_LATIN, NOT_SERVED = "a word for a rank", "not in Latin letters", "serves no question"
+RANK, NOT_LATIN, NOT_SERVED, POINTS = "a word for a rank", "not in Latin letters", "serves no question", "points to what was cut"
 OTHER_QUESTION = "question of another session"  # of a statement that follows a research plan (findings.py)
 OTHER_NAME, PRESS_NOT_SAID, TABLE_SHAPE = "names", "press not said", "table shape"  # of the editor's text (report.py)
 ANSWER_SHAPE, CHECK_STOPPED = "shape of an answer", "check stopped"  # of one statement: its own form, or a fault of ours

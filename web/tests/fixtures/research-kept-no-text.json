@@ -175,7 +175,7 @@
  "partial": {
   "answered": 5,
   "main": 8,
-  "without_figure": 0,
+  "partly": [],
   "open": [
    "Matter 5",
    "Matter 6",
@@ -185,5 +185,24 @@
    "No text was written, so what was found stands here as a list, by question, each statement with its source."
   ]
  },
- "not_covered": "Not covered: Matter 5; Matter 6; Matter 7; Matter 8; Matter 9; Matter 10; Matter 11; Matter 12; Matter 13; Matter 14; Matter 15; Matter 16; Matter 17; what the World Bank and the FSB found."
+ "not_covered": {
+  "lines": [
+   "Matter 5",
+   "Matter 6",
+   "Matter 7"
+  ],
+  "more": [
+   "Matter 8",
+   "Matter 9",
+   "Matter 10",
+   "Matter 11",
+   "Matter 12",
+   "Matter 13",
+   "Matter 14",
+   "Matter 15",
+   "Matter 16",
+   "Matter 17",
+   "What the World Bank and the FSB found"
+  ]
+ }
 }

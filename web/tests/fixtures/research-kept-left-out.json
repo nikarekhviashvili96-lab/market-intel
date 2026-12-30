@@ -212,11 +212,12 @@
  "partial": {
   "answered": 2,
   "main": 8,
-  "without_figure": 0,
-  "open": [
+  "partly": [
    "Matter 2",
    "Matter 3",
-   "Matter 4",
+   "Matter 4"
+  ],
+  "open": [
    "Matter 5",
    "Matter 6",
    "Matter 7"
@@ -225,5 +226,27 @@
    "7 of the 13 statements found did not pass the check and were left out. What is shown here passed it."
   ]
  },
- "not_covered": "Not covered: Matter 5; Matter 6; Matter 7; Matter 2 (what was found stands under \"Also found\"); Matter 3 (what was found stands under \"Also found\"); Matter 4 (what was found stands under \"Also found\"); Matter 8; Matter 9; Matter 10; Matter 11; Matter 12; Matter 13; Matter 14; Matter 15; Matter 16; Matter 17; what the World Bank and the FSB found."
+ "not_covered": {
+  "lines": [
+   "Matter 5",
+   "Matter 6",
+   "Matter 7",
+   "Matter 2 (what was found stands under \"Also found\")",
+   "Matter 3 (what was found stands under \"Also found\")",
+   "Matter 4 (what was found stands under \"Also found\")"
+  ],
+  "more": [
+   "Matter 8",
+   "Matter 9",
+   "Matter 10",
+   "Matter 11",
+   "Matter 12",
+   "Matter 13",
+   "Matter 14",
+   "Matter 15",
+   "Matter 16",
+   "Matter 17",
+   "What the World Bank and the FSB found"
+  ]
+ }
 }

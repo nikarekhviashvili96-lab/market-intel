@@ -150,7 +150,7 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
             made = plan.more(made, {"questions": answer["questions"]})
         except plan.PlanError:
             pass
-        bodies = _bodies(answer["bodies"], found)
+        bodies = _bodies(answer["bodies"], found) if plan.asks_who(_read(folder / REQUEST)) else []
     added = len(made.questions)
     made = plan.about_findings(plan.about_bodies(made, bodies), refused_institutions(folder, found))
     _write(folder / PLAN, made.kept())

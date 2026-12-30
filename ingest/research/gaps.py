@@ -4,7 +4,8 @@ and from the searches the hook saw, never from a session's word.
 A question is answered when a statement that passed the check names it; one that asks for a figure only when such a statement
 holds the figure of today with its date (the owner's order of 2026-12-29, point 1). It is searched honestly when at least SEARCHES
 different searches stand behind it, one of them in the country's official language: the session names them in `open`, and
-only those count that stand in its own record (shown.queries). Every other question is open. All functions are pure.
+only those count that stand in its own record (shown.queries). One that asks for a figure must have been searched in English, in
+the official language and at a site named with "site:" (the owner's order of 2026-12-30, point 3). Every other question is open. All functions are pure.
 
 What it does not prove: that an answer is whole, or that a search was a good one. The language of a search is told by its
 script where the country's language has one of its own, else by its words, and a short search can be judged wrongly.
@@ -101,8 +102,24 @@ def behind(named: Iterable[Mapping[str, Any]], record: Sequence[str], questions:
     return found
 
 
-def is_searched(searches: Sequence[str], country: str) -> bool:
-    return len(searches) >= SEARCHES and (not needs_local_search(country) or any(is_local(search, country) for search in searches))
+_AT_A_SITE = re.compile(r"(?<![\w:])site:\s?(?:https?://)?[\w-]+(?:\.[\w-]+)+", re.IGNORECASE)
+IN_ENGLISH, IN_THE_LANGUAGE, AT_THE_SITE = "in English", "in the official language", "at an authority's own site"
+
+
+def ways_left(searches: Sequence[str], country: str) -> tuple[str, ...]:
+    """The ways a figure was not searched for yet. A search with the site's address alone is of no language."""
+    def is_english(search: str) -> bool:
+        words = [w for piece in search.split() if not _NO_WORD.search(piece) for w in re.findall(r"[^\W\d_]{2,}", piece)]
+        return bool(words) and not (needs_local_search(country) and is_local(search, country))
+
+    return tuple(way for way, is_done in (
+        (IN_ENGLISH, any(map(is_english, searches))),
+        (IN_THE_LANGUAGE, not needs_local_search(country) or any(is_local(search, country) for search in searches)),
+        (AT_THE_SITE, any(_AT_A_SITE.search(search) for search in searches))) if not is_done)
+
+
+def is_searched(searches: Sequence[str], country: str, asks_a_figure: bool = False) -> bool:
+    return len(searches) >= SEARCHES and not (ways := ways_left(searches, country)) or not asks_a_figure and len(searches) >= SEARCHES and IN_THE_LANGUAGE not in ways
 
 
 # ── after a round ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -139,9 +156,8 @@ def answered(statements: Iterable[Mapping[str, Any]], questions: Iterable[Mappin
     return frozenset(s["question"] for s in found if s["question"] not in asked or is_there(s))
 
 
-def after(questions: Sequence[Mapping[str, Any]], statements: Iterable[Mapping[str, Any]], sessions: Iterable[Session], country: str) -> list[Gap]:
-    """The open questions after the sessions of one or more rounds, in the plan's order (the most important first). The
-    searches of every session that had a question count together, each once. A question no session was given is open."""
+def searches_behind(questions: Sequence[Mapping[str, Any]], statements: Iterable[Mapping[str, Any]], sessions: Iterable[Session]) -> dict[str, list[str]]:
+    """Question without its answer → the searches that count for it: those of every session that had it together, each once."""
     done = answered(statements, questions)
     found: dict[str, dict[frozenset[str], str]] = {q["id"]: {} for q in questions if q["id"] not in done}
     for session in sessions:
@@ -149,10 +165,17 @@ def after(questions: Sequence[Mapping[str, Any]], statements: Iterable[Mapping[s
         for question, searches in mine.items():
             for search in searches:
                 found[question].setdefault(_key(search), search)
+    return {question: list(searches.values()) for question, searches in found.items()}
+
+
+def after(questions: Sequence[Mapping[str, Any]], statements: Iterable[Mapping[str, Any]], sessions: Iterable[Session], country: str) -> list[Gap]:
+    """The open questions after the sessions of one or more rounds, in the plan's order (the most important first). A question
+    no session was given is open."""
+    found = searches_behind(questions, statements, sessions)
     gaps = []
     for q in questions:
-        searches = list(found.get(q["id"], {}).values())
-        if q["id"] in found and not is_searched(searches, country):
+        searches = found.get(q["id"], [])
+        if q["id"] in found and not is_searched(searches, country, bool(q.get("figure"))):
             gaps.append(Gap(q["id"], q["main"], len(searches), not needs_local_search(country) or any(is_local(s, country) for s in searches)))
     return gaps
 

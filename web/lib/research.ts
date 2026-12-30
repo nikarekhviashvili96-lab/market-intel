@@ -52,7 +52,7 @@ export type Row = { cells: string[]; cites: Cite[]; pressOnly: boolean };
 /** What stands on top when more than half of the main questions are open, or a part of the work is missing (ingest/research/
  *  report.py `standing`): how many are answered, how many of those without the figure of today they ask for, the names of the
  *  open ones, and in one plain line each what is missing and why. */
-export type Partial = { answered: number; main: number; withoutFigure: number; open: string[]; why: string[] };
+export type Partial = { answered: number; main: number; withoutFigure: number; partly: string[]; open: string[]; why: string[] };
 /** The statements that passed the check and on which no part of the text rests, by question. */
 export type Found = { question: string; statements: (Sentence & { notReviewed: boolean })[] };
 export type ReportBody = {
@@ -66,8 +66,10 @@ export type ReportBody = {
   /** Each quotation once, however many sentences rest on it. */
   passages: Passage[];
   sources: Source[];
-  notCovered: string | null;
+  notCovered: NotCovered | null;
 };
+/** `lines` stand open, `more` behind "More". A report stored before 2026-12-30's order has one line, `line`. */
+export type NotCovered = { line: string | null; lines: string[]; more: string[] };
 export type Request = { id: string; createdAt: string | null; country: string; topic: string };
 export type Report = { id: number; createdAt: string | null; request: Request; body: ReportBody };
 /** What became of a request. "none": it has no report, good or refused; it may still be on its way. */
@@ -78,11 +80,11 @@ export type Entry = { request: Request; outcome: Outcome; reason: string | null;
 export const PARTIAL = "Partial report";
 /** At what rests on the press alone without saying so: the words of ingest/research/form/form.json, "press_only". */
 export const PRESS_ONLY = "Press report";
-/** "2 of 9 main questions are answered, for 1 of them the figure of today is not in this report." */
-export function partialLine({ answered, main, withoutFigure }: Partial): string {
-  const count = answered ? `${answered} of ${main} main questions ${answered === 1 ? "is" : "are"} answered` : `None of the ${main} main questions is answered`;
+/** "2 of 9 main questions are answered, and 3 in part." An older report says instead how many lack their figure of today. */
+export function partialLine({ answered, main, withoutFigure, partly }: Partial): string {
+  const count = answered ? `${answered} of ${main} main questions ${answered === 1 ? "is" : "are"} answered` : `None of the ${main} main questions is answered${partly.length ? " in full" : ""}`;
   const figure = answered === 1 ? "but its figure of today is not in this report" : `for ${withoutFigure} of them the figure of today is not in this report`;
-  return `${count}${withoutFigure ? `, ${figure}` : ""}.`;
+  return `${count}${partly.length ? `, and ${partly.length} in part` : ""}${withoutFigure ? `, ${figure}` : ""}.`;
 }
 
 const time = (v: unknown): string | null => (typeof v === "string" && Number.isFinite(Date.parse(v)) ? v : null);
@@ -111,16 +113,29 @@ function strings(v: unknown, least: number, most: number, length: number): strin
 }
 const PUBLISHERS = ["Official", "International body", "Press"];
 
+/** A list of short lines, or the one line of an older report. */
+function readNotCovered(raw: unknown): NotCovered | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === "string") return { line: said(raw, 6000), lines: [], more: [] };
+  insist(isRecord(raw));
+  const [lines, more] = [strings(raw.lines, 0, 6, 300), strings(raw.more, 0, 60, 300)];
+  insist(lines.length + more.length > 0);
+  return { line: null, lines, more };
+}
+
 /** Its numbers must agree with each other and with the names: a count nobody can follow is no report. */
 function readPartial(raw: unknown): Partial | null {
   if (raw === null || raw === undefined) return null;
   insist(isRecord(raw));
-  const { answered, main, without_figure: withoutFigure } = raw;
+  const { answered, main } = raw;
+  const withoutFigure = raw.without_figure ?? 0; // of an older report
   for (const n of [answered, main, withoutFigure]) insist(Number.isSafeInteger(n) && (n as number) >= 0);
   const open = strings(raw.open, 0, 50, 200);
+  const partly = raw.partly === undefined ? [] : strings(raw.partly, 0, 50, 200);
   const why = raw.why === undefined ? [] : strings(raw.why, 1, 10, 400);
-  const found = { answered: answered as number, main: main as number, withoutFigure: withoutFigure as number, open, why };
-  insist(found.answered + open.length === found.main && (2 * open.length > found.main || why.length > 0) && found.withoutFigure <= found.answered);
+  const found = { answered: answered as number, main: main as number, withoutFigure: withoutFigure as number, partly, open, why };
+  const left = open.length + partly.length;
+  insist(found.answered + left === found.main && (2 * left > found.main || why.length > 0) && found.withoutFigure <= found.answered);
   return found;
 }
 
@@ -195,7 +210,7 @@ function readBody(raw: Record<string, unknown>): ReportBody {
     })),
     passages,
     sources,
-    notCovered: maybe(raw.not_covered, 6000),
+    notCovered: readNotCovered(raw.not_covered),
   };
   insist(found.inShort.length > 0 || found.sections.length > 0 || found.plain.length > 0); // a page with nothing to read is no report
   // a list in the text's place, and one nobody reviewed, says on top why it is one; "Also found" needs no word

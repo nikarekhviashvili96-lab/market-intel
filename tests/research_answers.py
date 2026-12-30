@@ -103,3 +103,10 @@ def comparison(**changed: dict[str, Any]) -> dict[str, Any]:
 
 
 COMPARISON_RECORD = record(("comparison-1", "comparison-2", "comparison-3"))
+
+
+def missing(body: dict[str, Any]) -> list[str]:
+    """Every line of "Not covered", those that stand open and those behind "More"."""
+    said = body["not_covered"] or {"lines": [], "more": []}
+    assert len(said["lines"]) <= 6
+    return [*said["lines"], *said["more"]]

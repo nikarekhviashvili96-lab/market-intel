@@ -14,7 +14,7 @@ import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import ScrollHint from "@/app/components/ScrollHint";
 import { Badge } from "@/components/ui/badge";
 import { keepCase } from "@/lib/keep-case";
-import { dayOf, PARTIAL, partialLine, PRESS_ONLY, requestTitle, RESEARCH_PATH, type Block, type Found, type Partial, type Report, type Row, type Sentence, type Source } from "@/lib/research";
+import { dayOf, PARTIAL, partialLine, PRESS_ONLY, requestTitle, RESEARCH_PATH, type Block, type Found, type NotCovered, type Partial, type Report, type Row, type Sentence, type Source } from "@/lib/research";
 import Cites, { EvidenceFrame } from "./Cites";
 import SectionList from "./SectionList";
 
@@ -99,10 +99,25 @@ function Table({ label, columns, rows }: { label: string; columns: string[]; row
 const BlockView = ({ block, heading }: { block: Block; heading: string }) =>
   block.kind === "table" ? <Table label={heading} columns={block.columns} rows={block.rows} /> : <Paragraph sentences={block.sentences} />;
 
+/** Names under a word of their own. */
+function Names({ label, names }: { label: string; names: string[] }) {
+  return names.length ? (
+    <div>
+      <span>{label}</span>
+      <ul className="flex list-disc flex-col gap-0.5 pt-0.5 pl-5">
+        {names.map((name, i) => (
+          <li key={i} className="break-words">
+            {name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  ) : null;
+}
+
 /** One plain line for each thing that is missing, then how many main questions are answered and the names of the others. */
 function PartialNote({ partial }: { partial: Partial }) {
-  const count = `${partialLine(partial)}${partial.open.length ? " Not answered:" : ""}`;
-  const [first, ...more] = [...partial.why, count];
+  const [first, ...more] = [...partial.why, partialLine(partial)];
   return (
     <div className="mt-2 flex max-w-[620px] flex-col gap-1.5 rounded-ctl border bg-soft px-4 py-3 text-sm leading-snug" data-testid="research-partial">
       <p>
@@ -111,16 +126,41 @@ function PartialNote({ partial }: { partial: Partial }) {
       {more.map((line, i) => (
         <p key={i}>{line}</p>
       ))}
-      {partial.open.length ? (
-        <ul className="flex list-disc flex-col gap-0.5 pl-5">
-          {partial.open.map((name, i) => (
-            <li key={i} className="break-words">
-              {name}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <Names label="Not answered:" names={partial.open} />
+      <Names label="Partly answered:" names={partial.partly} />
     </div>
+  );
+}
+
+const Lines = ({ lines }: { lines: string[] }) => (
+  <ul className="flex list-disc flex-col gap-1 pl-5">
+    {lines.map((line, i) => (
+      <li key={i} className="break-words">
+        {line}
+      </li>
+    ))}
+  </ul>
+);
+
+/** At most six lines on main questions, the rest closed behind "More". An older report keeps its one line. */
+function NotCoveredNote({ notCovered: { line, lines, more } }: { notCovered: NotCovered }) {
+  if (line !== null)
+    return (
+      <p className="max-w-[620px] text-sm break-words text-ink-2" data-testid="research-not-covered">
+        {line}
+      </p>
+    );
+  return (
+    <section className="flex max-w-[620px] flex-col gap-2 text-sm leading-snug text-ink-2" data-testid="research-not-covered">
+      <h2 className="font-semibold">Not covered</h2>
+      {lines.length ? <Lines lines={lines} /> : null}
+      {more.length ? (
+        <details>
+          <summary className="flex min-h-11 w-fit cursor-pointer items-center underline underline-offset-2 hover:text-primary">More ({more.length})</summary>
+          <Lines lines={more} />
+        </details>
+      ) : null}
+    </section>
   );
 }
 
@@ -261,11 +301,7 @@ export default function ReportView({ report, children }: { report: Report; child
               ))}
             </ul>
           </section>
-          {body.notCovered ? (
-            <p className="max-w-[620px] text-sm break-words text-ink-2" data-testid="research-not-covered">
-              {body.notCovered}
-            </p>
-          ) : null}
+          {body.notCovered ? <NotCoveredNote notCovered={body.notCovered} /> : null}
         </article>
         {children ? <div className="lg:col-start-1 print:hidden">{children}</div> : null}
       </div>

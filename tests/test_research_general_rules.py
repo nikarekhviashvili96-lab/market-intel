@@ -90,7 +90,7 @@ def test_not_covered_says_which_figure_was_sought_and_no_line_goes_around_it(rea
     assert vague.glance == [] and vague.rules == {check.NO_FIGURE: 1}
     assert judged(ready, edited()).glance == []  # a figure that no statement marks as the one sought would read as if it were
     body = row(result(ready)).body
-    assert body is not None and body["not_covered"].startswith(f"Not covered: Matter 0 (no figure of today with its date was confirmed: the assets today; {report.NOTHING_SHOWN}); ")
+    assert body is not None and any(x.startswith("Matter 0 (no figure of today was found: the assets today; not searched ") for x in a.missing(body))
 
 
 def test_the_line_holds_the_figure_itself_and_the_change_adopted_for_later(ready: Path) -> None:  # noqa: F811
@@ -145,12 +145,12 @@ def test_a_figure_of_the_law_in_force_needs_no_date_of_its_own(ready: Path) -> N
     reviewed(ready)
     write(ready, roles.EDITOR, edited(glance=[{"question": "q1", "answer": "Up to 1,500 lari", "rests_on": ["s1"]}]))
     body = row(result(ready)).body
-    assert body is not None and body["glance"][0]["answer"] == "Up to 1,500 lari, in the version read" and "Matter 0" not in body["not_covered"]
+    assert body is not None and body["glance"][0]["answer"] == "Up to 1,500 lari, in the version read" and not any("Matter 0" in x for x in a.missing(body))
     law = rounds.found_so_far(ready).statements[0]
     assert findings.figure_date(law, {1: {"version": "as of 3 March 2024"}}) == "in the version read (3 March 2024)"
     write(ready, "reading-1", said(statement("q1", "A fine is up to 1,500 lari.", quoted=a.Q_FINE, figure=fine), statement("q7"), statement("q13")))
     body = row(result(ready)).body  # no law: without a date it is not told as today's, and its date is said to be missing
-    assert body is not None and body["glance"] == [] and f"Matter 0 (the date of the figure found; {report.NOTHING_SHOWN}" in body["not_covered"]
+    assert body is not None and body["glance"] == [] and "Matter 0 (the date of its figure was not found)" in a.missing(body)
 
 
 # ── 2. who creates, owns and supervises ────────────────────────────────────────────────────────────────────────────
@@ -163,7 +163,8 @@ def seen(*bodies: dict[str, Any]) -> dict[str, Any]:
     return {"questions": [], "thin": [], "bodies": [{**b, "local": "ბანკი"} for b in bodies]}
 
 
-def test_code_asks_what_nobody_said_of_a_body(folder: Path) -> None:  # noqa: F811
+def test_code_asks_what_nobody_said_of_a_body(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    monkeypatch.setattr(plan, "asks_who", lambda _: True)
     answer_all(folder)
     write(folder, roles.LEAD_SECOND, seen(
         body_said(supervises=["s1"], owns=["s99"]), body_said("The Reserve", creates=["s1"]), body_said("Commercial Bank", **{what: ["s1"] for what in plan.TELLS}), body_said("<b>")))
@@ -185,25 +186,30 @@ def test_the_questions_of_code_keep_to_the_plans_room_and_to_what_is_not_there(f
     assert plan.about_bodies(once, bodies[:1]) == once and once.main() == plan.first(plan_answer()).main()
 
 
-def test_what_is_not_known_of_a_named_body_stands_under_not_covered(ready: Path) -> None:  # noqa: F811
+def test_what_is_not_known_of_a_named_body_stands_under_not_covered(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    monkeypatch.setattr(plan, "asks_who", lambda _: True)
     write(ready, roles.EDITOR, edited(bodies=[body_said("Bank", supervises=["s3"], owns=["s99"]), body_said("Never Named Fund")]))
     body = row(result(ready)).body
-    assert body is not None and body["not_covered"].endswith("; Bank: who creates it, who owns it (no question of its own was asked).") and "Never" not in body["not_covered"]
+    assert body is not None and body["not_covered"]["more"][-1] == "Bank: who creates it, who owns it (no question of its own was asked)" and "Never" not in str(body["not_covered"])
+    monkeypatch.setattr(plan, "asks_who", lambda _: False)
+    assert "who" not in str(row(result(ready)).body["not_covered"])  # type: ignore[index]
+    monkeypatch.setattr(plan, "asks_who", lambda _: True)
     write(ready, roles.EDITOR, edited(bodies=[body_said("Bank", **{what: ["s3"] for what in plan.TELLS})]))
     body = row(result(ready)).body
-    assert body is not None and "who" not in body["not_covered"]
+    assert body is not None and "who" not in str(body["not_covered"])
 
 
-def test_a_body_stands_there_only_when_somebody_listed_it_as_the_countrys(ready: Path) -> None:  # noqa: F811
+def test_a_body_stands_there_only_when_somebody_listed_it_as_the_countrys(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     """Review of #352, C9: a foreign bank or a "Supervisory Board" in the text is no body to explain."""
+    monkeypatch.setattr(plan, "asks_who", lambda _: True)
     text = text_block(sentence("The law is the Law on the National Bank."), sentence())
     write(ready, roles.EDITOR, edited(text))
     body = row(result(ready)).body
-    assert body is not None and "who" not in body["not_covered"]
+    assert body is not None and "who" not in str(body["not_covered"])
     kept = plan.about_bodies(rounds.the_plan(ready), [{"name": "The National Bank (NB)", "local": None, "missing": ["owns"]}])
     (ready / rounds.PLAN).write_text(json.dumps(kept.kept()), encoding="utf-8")
     body = row(result(ready)).body
-    assert body is not None and body["not_covered"].endswith("; National Bank: who owns it (no question of its own was asked).")
+    assert body is not None and body["not_covered"]["more"][-1] == "National Bank: who owns it (no question of its own was asked)"
 
 
 def test_a_body_is_known_without_its_bracket_and_by_its_abbreviation() -> None:
@@ -220,8 +226,9 @@ def test_a_body_is_known_without_its_bracket_and_by_its_abbreviation() -> None:
     assert behind("Another fund pays.", listed) == behind("The IMF pays.", body_said("IMF")) == {}
 
 
-def test_a_session_of_the_second_round_gets_what_it_can_work_through(folder: Path) -> None:  # noqa: F811
+def test_a_session_of_the_second_round_gets_what_it_can_work_through(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     """Review of #352, C5: open main questions, missing figures, thin ones, new ones, bodies; the rest is told as not asked."""
+    monkeypatch.setattr(plan, "asks_who", lambda _: True)
     answer_all(folder, but=("q3", "q10"))
     marked(folder, "q17")
     write(folder, roles.LEAD_SECOND, {**seen(*(body_said(f"{name} Fund") for name in "Red Blue Green White Black Brown Grey Pink".split())),
@@ -243,8 +250,8 @@ def test_what_nobody_was_asked_is_never_told_as_looked_for(ready: Path) -> None:
     (ready / rounds.PLAN).write_text(json.dumps(made.kept()), encoding="utf-8")
     refusing(ready)
     body = row(result(ready)).body
-    assert body is not None and "Matter 40 (not asked)" in body["not_covered"]
-    assert "the site of the IMF could not be read, and the country's own authorities' pages were not asked for it" in body["not_covered"]
+    assert body is not None and "Matter 40 (not asked)" in a.missing(body)
+    assert "the site of the IMF could not be read, and the country's own authorities' pages were not asked for it" in str(body["not_covered"])
 
 
 # ── 3. only, never, the first, no other ────────────────────────────────────────────────────────────────────────────
@@ -410,7 +417,7 @@ def test_their_findings_have_a_place_of_their_own(ready: Path) -> None:  # noqa:
     body = row(result(ready)).body
     assert body is not None and body["sections"][-1]["heading"] == "What the IMF found"
     assert [s["text"] for s in body["sections"][-1]["blocks"][0]["sentences"]] == [given[0]["text"], "The IMF: It counted 250 billion."]
-    assert body["not_covered"].endswith("what the World Bank and the FSB found.")
+    assert body["not_covered"]["more"][-1] == "What the World Bank and the FSB found"
 
 
 @pytest.mark.parametrize(("address", "name", "stands"), [
@@ -443,7 +450,7 @@ def test_when_a_site_refuses_code_asks_for_the_findings_on_the_authoritys_own_pa
 def test_not_covered_says_whose_site_refused(ready: Path) -> None:  # noqa: F811
     refusing(ready)
     body = row(result(ready)).body
-    assert body is not None and "what the IMF, the World Bank and the FSB found (the site of the IMF could not be read, and the country's own authorities' pages were not asked for it)" in body["not_covered"]
+    assert body is not None and "What the IMF, the World Bank and the FSB found (the site of the IMF could not be read, and the country's own authorities' pages were not asked for it)" in a.missing(body)
 
 
 # ── 7. Latin letters, and a rank is a rank ─────────────────────────────────────────────────────────────────────────
@@ -466,7 +473,7 @@ def test_a_reader_meets_latin_letters_only(ready: Path) -> None:  # noqa: F811
     write(ready, roles.EDITOR, edited(text_block(sentence("The law is the Закон о банках.", "s4"), sentence())))
     body = row(result(ready)).body
     assert body is not None and body["sections"][0]["blocks"][0]["sentences"][0]["text"] == "The law is the Zakon o bankakh."
-    assert "Vklady" in body["not_covered"]
+    assert any("Vklady" in x for x in a.missing(body))
     assert "Zakon o bankakh" in [s["title"] for s in body["sources"]]
     page_ = {name: body[name] for name in ("in_short", "glance", "sections", "sources", "not_covered")}
     assert latin.is_latin(json.dumps(page_, ensure_ascii=False)) and any("Минимальный" in q["text"] for quotes in body["evidence"].values() for q in quotes)

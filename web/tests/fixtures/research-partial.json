@@ -326,7 +326,7 @@
  "partial": {
   "answered": 2,
   "main": 9,
-  "without_figure": 0,
+  "partly": [],
   "open": [
    "Matter 0",
    "Matter 2",
@@ -337,5 +337,18 @@
    "Matter 8"
   ]
  },
- "not_covered": "Not covered: Matter 0; Matter 2; Matter 3; Matter 5; Matter 6; Matter 7; Matter 8; what the IMF, the World Bank and the FSB found."
+ "not_covered": {
+  "lines": [
+   "Matter 0",
+   "Matter 2",
+   "Matter 3",
+   "Matter 5",
+   "Matter 6",
+   "Matter 7"
+  ],
+  "more": [
+   "Matter 8",
+   "What the IMF, the World Bank and the FSB found"
+  ]
+ }
 }
