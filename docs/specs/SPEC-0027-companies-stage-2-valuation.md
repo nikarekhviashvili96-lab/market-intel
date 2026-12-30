@@ -32,8 +32,8 @@ the 3rd or 4th. Give me your open questions with a recommendation each." Nothing
 
 How to read it: §4 is the list of requirements; §4a to §4j are the finance, one formula at a time, each with its
 definition, unit, sign, timing, the source and date of every input and what happens when an input is missing or makes
-no sense; §9 holds the eleven questions that are the owner's to decide, each with a recommendation. Wherever §4a to §4j
-say "Base", "rule" or a number of years, the value is an assumption of this draft that the owner can change in §9.
+no sense; §9 holds the owner's answers of 2026-12-30 to the eleven questions, and below them the questions as they
+were put. Where a line of §4 still says "question N", it means the owner's answer N of §9.
 
 ## 1. Problem and goal
 
@@ -106,7 +106,7 @@ One user: the owner, signed in, on a laptop or a phone.
 | REQ-2705 | **The headline comes from the chosen method alone.** Bear, Base and Bull are the output of the one method that is chosen (the recommended one until the owner chooses another). Other methods stand beside it under their own name, each marked "independent" or "shares inputs with …", and are never averaged, weighted or blended into the headline. Where two methods differ, a fixed sentence says from what the difference comes (§4i). | G20 | must |
 | REQ-2706 | **The forecast** rests on four drivers the owner knows: revenue growth, operating margin, sales to capital, cost of capital (§4b). Each driver's Base value is made from the company's own stored history by a written rule and is shown with that rule, the years it used and their values. Where the history gives no usable value, the page says so and names what stands in its place (§4b); no value comes from an AI model. | G20, G15 | must |
 | REQ-2707 | **The cost of capital** is built from the risk-free rate, the equity risk premium, beta, the cost of debt, the tax rate and the weights exactly as §4c defines them, and the page shows each of the six with its source, the date of the figure and the date we read it. A source whose terms are not recorded in `docs/domain/` is not used. | G20, G16 | must |
-| REQ-2708 | **The terminal value** follows §4d, with its two limits enforced in the engine: growth for ever is never above the risk-free rate, and the reinvestment it needs follows from the return on new capital. The share of the firm's value that the terminal value makes up is shown beside the value, always. | G20 | must |
+| REQ-2708 | **The terminal value** follows §4d, with its two limits enforced in the engine: growth for ever starts at the lower of the risk-free rate and 3% (owner, 2026-12-30) and is never above the risk-free rate, and the reinvestment it needs follows from the return on new capital, which starts at the cost of capital. The share of the firm's value that the terminal value makes up is shown beside the value, always. | G20 | must |
 | REQ-2709 | **The bridge** from the value of the firm to the value of one share follows §4f and is shown line by line with each amount's source and date: non-operating assets added; borrowings with finance leases, preferred shares and non-controlling interests taken off; operating leases counted once; the diluted number of shares with its date; several classes of shares named. The lines add up to the cent. | G20, G16 | must |
 | REQ-2710 | **Bear, Base and Bull** follow the rule of §4e: each driver's Bear and Bull value comes from the company's own history by a rule that is shown and can be changed with the sliders. No probability is shown or used, no expected value is made, and the three are shown under their own names whatever order their values come out in (Bull below Base, Bear above Base, any other), with one line of reason chosen by code (§4e). | G20 | must |
 | REQ-2711 | **The price and what it implies.** Beside the three values stand the latest stored close with its date and source, and for each value the difference in percent (§4g). One sentence in a fixed form says which value of one driver, the others held at Base, makes our value equal the price; the owner can choose which driver. Where no value of that driver gives the price, the page says so and shows the values at both ends of the range. | G20 | must |
@@ -118,6 +118,7 @@ One user: the owner, signed in, on a laptop or a phone.
 | REQ-2717 | **No advice, and no word of a model as a fact.** The block never says cheap, expensive, undervalued, overvalued, buy, sell, hold, upside or target (stage 1's check in code, applied here), every assumption is labelled as an assumption with its rule, and a value is always named "value under these assumptions", never "fair value" or "worth". | G20 | must |
 | REQ-2718 | **Peer multiples beside the headline** (§4i): the company's value per share at the median multiple of its confirmed peers, as a check that is independent of the forecast, with the peers and the multiple named. The owner can choose it as the headline; then Bear, Base and Bull are the lower quartile, the median and the upper quartile of the peers' multiple. | G20 | should |
 | REQ-2719 | **Block 1's number line and Compare.** Block 1 shows "our value beside the price" as the Base value of the recommended method at the rule's values, calculated on opening; Compare gains the angle "our value against the price" for up to four companies. Both use the same engine and store nothing. | G20, G17 | could |
+| REQ-2720 | **A last year far outside the company's own history** (owner, 2026-12-30). When the last fiscal year's revenue growth or operating margin lies far outside what the rule takes from the company's own years — "far outside" exactly as §4l defines it — one fixed sentence above the values says that the rule brings it back to its history and what the value per share would be if the last year held, calculated by the engine as §4l defines "held". The sentence says in words that this is an "as if" figure and not a forecast; the figure is never a scenario and never the headline. | G20, G15 | must |
 
 ### 4a. The kind of company and the method
 
@@ -181,7 +182,7 @@ The page says which row was used, with the years and their values.
   Bull all stand at the same limit, one warning says that the three scenarios do not differ in growth.
 - **Operating margin, m.** The series: the yearly operating margins. The target is the Base of the table; the margin
   moves in equal steps from m(0) to the target in year 5 and stays there. If the Base is zero or below, the company's
-  own history gives no target, and what happens is the owner's choice (question 10). Recommended: the operating
+  own history gives no target. Decided by the owner (2026-12-30, answer 10): the operating
   margin before tax of its industry group, from the page of [[companies-sources]] §8, stands in, with its group,
   number of firms and date and the warning "The margin target is not from this company's own history". That page gives
   a reference, "not a level" (§8): it is the whole group added up. Which of the page's columns is the operating margin
@@ -191,7 +192,7 @@ The page says which row was used, with the years and their values.
 - **Sales to capital, S.** The series: revenue ÷ the average of opening and closing invested capital of the year
   (net operating assets, plain, as in the table above). It says how many dollars of new revenue one dollar of new
   capital brings. If the Base is zero or below, or above 10 (invested capital near zero or negative, as where customers
-  pay in advance), it has no meaning for a forecast, and what happens is again question 10. Recommended: no value is
+  pay in advance), it has no meaning for a forecast. Decided by the owner (answer 10): no value is
   shown on opening, the page says "Sales to capital cannot be read from this company's history (N)", and the owner sets
   the slider; a stand-in from an industry table is not used, because no such table has been read. The return on
   invested capital this implies in year 10, EBIT(10) × (1 − τ(10)) ÷ IC(9), is shown beside the forecast so that an S
@@ -202,6 +203,18 @@ The page says which row was used, with the years and their values.
 slider, a number field or the address has its own, wider range: growth −20% to +60%; target margin −30% to +70%;
 sales to capital 0.2 to 20; cost of capital 3% to 20%; terminal growth and the return on new capital within the
 limits of §4d. A value outside its range is refused with the range named, never moved to the edge.
+
+**Gains outside the business** (Alphabet and Amazon in 2026: income before tax far above operating income, from
+unrealised gains on shares of private companies; the comparison with print of 2026-12-30). Checked driver by driver,
+so that a gain that will not repeat is never valued as profit: (1) the margin is on operating income as reported,
+which holds none of it; (2) invested capital and sales to capital leave the investments themselves out, and the
+bridge adds them once, at the amount on the balance sheet (§4f, step 3) — where that line is not proven they stay in
+capital and are not added, with the warning of step 3; (3) the tax rate is the one driver they could reach, because
+the year's effective rate is tax on all profit ÷ all profit: so when income before tax differs from operating income
+by more than a quarter of operating income, either way, τ(1) is the US statutory rate and the page says "Tax rate:
+the statutory 21%, because this year's income before tax holds N of gains (or losses) outside the business"; (4) of
+the checks beside the headline, price to earnings is on net income and does hold them: under the same condition its
+line says so with the amount, and the two enterprise-value multiples are not touched.
 
 **Stated limits, shown under "More detail":** research and development stays an expense; losses carried forward at
 the start are taken as zero because no stored line gives them, and the 80% limit of US law on their use is not
@@ -214,11 +227,11 @@ dollars.
 
 | Input | Definition | Source, with its terms | When missing or meaningless |
 |---|---|---|---|
-| Risk-free rate, r_f | The yield of the 10-year US Treasury note at constant maturity, the latest stored value on or before the day of the price | **Question 6.** Recommended: the series the site already stores, `DGS10`, read through the registry ([[fred]]). **What D-703 means here:** FRED's terms forbid storing its content, and the owner has ordered "no new FRED series" and a plan to read the original publishers ([[fred-replacement]]). The valuation adds no FRED series and asks FRED for nothing, but it is a **new use** of a row whose storing those terms put in doubt, so it is the owner's word, not an assumption. When the owner moves that series to the Federal Reserve Board's own file ([[fred-replacement]] §7), the valuation follows with no change. The page carries the credit the stored series requires. | Older than seven days: a warning with its date. No stored value: no valuation, "the risk-free rate is missing"; the owner may type one, marked "typed by you" |
-| Equity risk premium, ERP | The implied premium of US shares over the Treasury rate | **Not in `docs/domain/` before this draft: question 7.** Recommended: Aswath Damodaran's implied premium ("Trailing 12 month, with adjusted payout"), printed on his home page; on 2026-12-30 it read "Implied ERP on December 1, 2026 = 4.62 %", solved "with the US treasury rate of 4.96% used as the riskfree rate". A premium is only meaningful with the rate it was solved against, so the versioned file of REQ-2703 keeps five things: the premium, **its day** (1 December), **the rate it was solved against** (4.96%), **which of the source's two bases** it is (the Treasury rate as it stands, 4.62% over 4.96%; or his rate net of the US default spread, 4.84% over 4.74% — we use the first, because our risk-free rate is the Treasury yield as it stands), and the address and day read. Both add up to the same implied return on shares, 9.58%. The page shows the premium with its day and its rate beside today's risk-free rate. His terms ([[companies-sources]] §8 and §9): an open site, the source named, not sold. Changed by a pull request, at most monthly | Today's risk-free rate differs from the premium's own rate by more than 0.50 percentage point: a warning with both rates and with the cost of equity as it would be if the implied return of 9.58% were held instead. Older than 45 days: a warning. Absent: no valuation |
-| Beta, β | β = β_u × (1 + (1 − τ_m) × D ÷ E), where β_u is the unlevered beta of the company's industry group | **Question 8.** Recommended: "Betas by Sector (US)", column "Unlevered beta corrected for cash", data "as of January 2026" ([[companies-sources]] §9), by the one group the owner has confirmed for the company. Code proposes the group that `ingest/companies/industries.json` names for the company's industry code; PLAN-0018 T0 records a proposal for each of the ten, which the owner confirms or changes | No group, or several groups, named for the company's code and none confirmed: no Base beta and no valuation until the owner picks one on the page or types a beta (marked "typed by you"). Two playbooks: the confirmed group of the first, with a warning |
+| Risk-free rate, r_f | The yield of the 10-year US Treasury note at constant maturity, the latest stored value on or before the day of the price | **Decided by the owner, 2026-12-30 (answer 6):** "Move this one series, the 10-year yield, to the Board's own file now. This is my word on D-703 for this series only." The source is the Federal Reserve Board's own file of its H.15 release ([[fred-replacement]] §7: the Board's terms allow copying with the Board cited; the yields themselves are the U.S. Treasury's). The stored series keeps its id, `DGS10`, so the valuation reads it through the registry as before and asks FRED for nothing. The move itself is a task of its own (branch `ten-year-yield-board`), not of this specification; the valuation is not shown with this rate before the stored row's source is the Board. The page credits "Source: U.S. Treasury via Federal Reserve H.15" | Older than seven days: a warning with its date. No stored value: no valuation, "the risk-free rate is missing"; the owner may type one, marked "typed by you" |
+| Equity risk premium, ERP | The implied premium of US shares over the Treasury rate | **Decided by the owner, 2026-12-30 (answer 7).** Aswath Damodaran's implied premium ("Trailing 12 month, with adjusted payout"), printed on his home page; on 2026-12-30 it read "Implied ERP on December 1, 2026 = 4.62 %", solved "with the US treasury rate of 4.96% used as the riskfree rate". A premium is only meaningful with the rate it was solved against, so the versioned file of REQ-2703 keeps five things: the premium, **its day** (1 December), **the rate it was solved against** (4.96%), **which of the source's two bases** it is (the Treasury rate as it stands, 4.62% over 4.96%; or his rate net of the US default spread, 4.84% over 4.74% — we use the first, because our risk-free rate is the Treasury yield as it stands), and the address and day read. Both add up to the same implied return on shares, 9.58%. The page shows the premium with its day and its rate beside today's risk-free rate. His terms ([[companies-sources]] §8 and §9): an open site, the source named, not sold. Changed by a pull request, at most monthly | Today's risk-free rate differs from the premium's own rate by more than 0.50 percentage point: a warning with both rates and with the cost of equity as it would be if the implied return of 9.58% were held instead. Older than 45 days: a warning. Absent: no valuation |
+| Beta, β | β = β_u × (1 + (1 − τ_m) × D ÷ E), where β_u is the unlevered beta of the company's industry group | **Decided by the owner (answer 8):** "Betas by Sector (US)", column "Unlevered beta corrected for cash", data "as of January 2026" ([[companies-sources]] §9), by the one group the owner has confirmed for the company. Code proposes the group that `ingest/companies/industries.json` names for the company's industry code; PLAN-0018 T0 records a proposal for each of the ten, which the owner confirms or changes | No group, or several groups, named for the company's code and none confirmed: no Base beta and no valuation until the owner picks one on the page or types a beta (marked "typed by you"). Two playbooks: the confirmed group of the first, with a warning |
 | Cost of equity, kₑ | kₑ = r_f + β × ERP | from the three above | — |
-| Cost of debt before tax, k_d | k_d = r_f + the default spread of the synthetic rating that the table gives for the company's interest cover (operating income ÷ interest expense of year 0, stage 1's `cover`) | **Question 8.** Recommended: the table "Ratings, Interest Coverage Ratios and Default Spread", part "For large non-financial service firms", data "as of January 2026" ([[companies-sources]] §9); for example a cover above 8.5 gives Aaa/AAA and 0.40%. Where "large" ends the page does not say (**not verified**); the page names which part was used | Operating income zero or below: the table would say "D" for a company that is merely in a bad year, so it is not used. The stand-in is the **higher** of (a) the effective rate, interest expense ÷ average borrowings of year 0, and (b) the risk-free rate plus the table's spread for Baa2/BBB (1.11% in January 2026): old cheap debt can make (a) fall below the risk-free rate, and no company borrows below it. The page says which of the two was used. Borrowings but no stored interest line: (b), with a warning. No borrowings: D = 0 and k_d is not needed |
+| Cost of debt before tax, k_d | k_d = r_f + the default spread of the synthetic rating that the table gives for the company's interest cover (operating income ÷ interest expense of year 0, stage 1's `cover`) | **Decided by the owner (answer 8):** the table "Ratings, Interest Coverage Ratios and Default Spread", part "For large non-financial service firms", data "as of January 2026" ([[companies-sources]] §9); for example a cover above 8.5 gives Aaa/AAA and 0.40%. Where "large" ends the page does not say (**not verified**); the page names which part was used | Operating income zero or below: the table would say "D" for a company that is merely in a bad year, so it is not used. The stand-in is the **higher** of (a) the effective rate, interest expense ÷ average borrowings of year 0, and (b) the risk-free rate plus the table's spread for Baa2/BBB (1.11% in January 2026): old cheap debt can make (a) fall below the risk-free rate, and no company borrows below it. The page says which of the two was used. Borrowings but no stored interest line: (b), with a warning. No borrowings: D = 0 and k_d is not needed |
 | Tax rate for the interest shield, τ_m | The US statutory rate, 21% | [[companies-sources]] §7, read 2026-12-29; federal only, state taxes are not in it | — |
 | E | The market value of the shares: stage 1's `market_value` (the stored close × the count of shares, with stage 1's rule against one class passing for the whole company) | Closes: the site's stored closes ([[yahoo-company-data]]: an unofficial service, personal use; the page is the owner's alone). Shares: the filing's cover | Empty market value: the diluted weighted average shares of the latest report × the close stands in, with the warning of §4f |
 | D | Borrowings with finance leases at the end of year 0, at book value (stage 1's `borrowings`) | the stored line, with its filing | Book value stands for market value: a stated limit. Operating lease liabilities are **not** in D (§4f) |
@@ -242,11 +255,17 @@ new capital:
 - FCFF(11) = NOPAT(11) × (1 − g_T ÷ R)
 - TV(10) = FCFF(11) ÷ (WACC − g_T), in dollars at the end of year 10.
 
-**Base (question 11):** g_T = the risk-free rate of §4c; R = WACC, which says that new investment after year 10
-earns exactly its cost. Then the formula becomes exactly TV(10) = EBIT(10) × (1 + g_T) × (1 − τ_T) ÷ WACC: growth
+**Base (the owner, 2026-12-30: "growth for ever is the lower of the risk-free rate and 3%, not the risk-free rate
+itself; new investment earns the cost of capital"):** g_T = the lower of the risk-free rate of §4c and 3.00%; R =
+WACC, which says that new investment after year 10 earns exactly its cost. By hand: a risk-free rate of 4.96% gives
+g_T = 3.00%; one of 2.40% gives g_T = 2.40%, and then one line under the terminal value says "Growth for ever is held
+at the risk-free rate, 2.40%, which is below 3%". The same g_T is where the growth of years 6 to 10 steps to (§4b),
+where the slider under "More detail" stands until the owner moves it, and the highest column of the sensitivity table
+(§4g). Then the formula becomes exactly TV(10) = EBIT(10) × (1 + g_T) × (1 − τ_T) ÷ WACC: growth
 after year 11 adds and destroys nothing. The Base value still moves a little with g_T, in two ways that are not
 value from growth: year 11's profit is (1 + g_T) times year 10's, and the growth of years 6 to 10 steps toward g_T.
-**Limits in the engine:** g_T is never above the risk-free rate and never below −2%; R is never
+**Limits in the engine:** g_T is never above the risk-free rate (the Base is the lower of that rate and 3%; the
+owner may raise it by hand as far as the risk-free rate, §9a) and never below −2%; R is never
 below g_T (the firm cannot reinvest more than it earns); WACC − g_T is at least one percentage point. A request outside
 a limit is refused with the limit named, not silently moved.
 
@@ -299,7 +318,7 @@ All amounts at the balance-sheet day of year 0, in dollars; each line shows its 
 | 4 | Borrowings with finance leases | − | stage 1's `borrowings`, at book value |
 | 5 | Operating lease liabilities | **not taken off** | Under US rules the whole operating lease cost is inside operating expenses, so the cash flows of §4b have already paid the leases; taking the liability off as debt too would count it twice. The line is shown with its amount and these words. This is the "plain" basis of the owner's rule of 2026-12-29 ("Never mix the two"): operating income after the full lease cost, lease liabilities out of invested capital, out of D and out of the bridge. Finance leases are debt in all three places (question 4) |
 | 6 | Pension and other retirement deficits | − | **a new line** (§4h), at the amount on the balance sheet, no tax effect taken. Not proven: not taken off, with a warning |
-| 7 | Preferred shares | − | at their liquidation preference where the filing gives it, else at their carrying amount; where the filing shows there are preferred shares and the structured data give no amount, what happens is **question 5**. This is Boeing's case: it owes the holders 5,750 million, printed in its report, and the SEC's data carry only the dividends ([[companies-first-comparison]], "Preferred shares": empty against 5,750). Recommended: the amount is typed from the printed report into the versioned file of REQ-2703, with the report, its page and the day read, shown on the bridge as "typed from print"; the liquidation preference is taken off, and a conversion into common shares is not modelled (a stated limit). Without the owner's yes to that: no value per share, "the amount of the preferred shares is missing" (stage 1's rule for enterprise value) |
+| 7 | Preferred shares | − | at their liquidation preference where the filing gives it, else at their carrying amount; preferred shares that stand **inside** the equity are taken off as well (Alphabet's convertible preferred shares of 18,023 million at 30 September 2026, Procter & Gamble's 756: the comparison with print of 2026-12-30); a conversion into common shares is not modelled (a stated limit). **Where the SEC's service gives no amount** — Boeing's case: it owes the holders 5,750 million and the service carries only the dividends — the amount is read, in this order (owner, 2026-12-30, answer 5): (1) from the annual report's own data file, which carries Boeing's 5,750 under the standard name `PreferredStockLiquidationPreferenceValue` ([[companies-first-comparison]], "The proof of 2026-12-30"; the reader is `ingest/companies/segments.py`), shown with that file as its source like any figure; (2) only if that file has no such amount, typed from the printed report into the versioned file of REQ-2703 with the report, its page and the day read, shown as "typed from print"; (3) neither: no value per share, "the amount of the preferred shares is missing" (stage 1's rule for enterprise value) |
 | 8 | Non-controlling interests, redeemable ones too | − | at book value, because their market value is not known: a stated limit |
 | 9 | **Value of the equity of the common shareholders, at the balance-sheet day** | = | the lines above add up to the cent |
 | 10 | Diluted shares **of the balance-sheet day** | ÷ | The count of shares outstanding on the cover of the annual report of year 0 — the count nearest the balance-sheet day, by stage 1's rule against one class passing for all — × (diluted weighted average ÷ basic weighted average of that same report). **Not the newest count:** the equity of step 9 is the equity of that day, and shares bought back since were paid for with cash that step 2 still holds, so dividing by a later, smaller count would count the buyback twice (equity 1,000 and 100 shares; 5 shares bought later at 10 for 50: the right value is 950 ÷ 95 = 10.00 = 1,000 ÷ 100, and 1,000 ÷ 95 = 10.53 is wrong; identity 11 of §4k). **Two new lines** (§4h): today's line takes the basic average first. This takes the company's own count of the effect of options and share awards; share-based pay stays a cost in the margin for awards still to come, and is never added back, so existing awards (through the count) and future awards (through the cost) are each counted once. In a year of loss a company reports no dilution: a warning. The date of the count is shown |
@@ -330,9 +349,11 @@ Neither company has been loaded yet: **not verified** ([[companies-first-compari
   Base: 3.1% and 41.0%. Between them our value is above (or below) the price", every solution named, lowest first,
   none preferred.
 - **The sensitivity table:** the Base value per share for WACC at −1, −0.5, 0, +0.5 and +1 percentage point against
-  terminal growth at the Base and four steps of half a point below it (growth is never above the risk-free rate); the
+  terminal growth at the Base (the lower of the risk-free rate and 3%) and four steps of half a point below it — with a
+  risk-free rate of 4.96%: 3.0%, 2.5%, 2.0%, 1.5%, 1.0%; with one of 2.40%: 2.4%, 1.9%, 1.4%, 0.9%, 0.4% — so that no
+  column is above the Base; the
   return on new capital is held at the **Base WACC** in every column, so that growth matters in the columns beside it.
-  Base growth stands at the edge of the table, not in its middle, because growth may not go above the risk-free rate:
+  Base growth stands at the edge of the table, not in its middle, because the table shows no growth above the Base:
   the cell at Base WACC and Base growth is the Base value. A cell that breaks a limit of §4d is empty with its reason.
 
 ### 4h. Inputs that stage 1 does not yet store
@@ -361,9 +382,9 @@ is opened, from stored figures and measures; they are not new stored measures.
   × net income ÷ that same count. The test: a company valued at its own multiple gets its own stored price back to the
   cent (identity 12). Shown: the value per share, the peers used, their multiples, and one line that this check and
   the DCF count the bridge differently and why. Fewer than three peers with the multiple: not shown, with the reason.
-  A multiple of a negative figure: not shown. **An amount typed from print** (Boeing's preferred shares, question 5)
-  feeds this check too, as the preferred shares taken off enterprise value, marked "typed from print" in the same
-  way; it does not change stage 1's stored enterprise value. Without it (the owner's answer (b), or a company in the
+  A multiple of a negative figure: not shown. **An amount read from the report's own data file, or typed from print as the fallback** (Boeing's preferred
+  shares, §4f step 7) feeds this check too, as the preferred shares taken off enterprise value, with the same source
+  or the same mark; it does not change stage 1's stored enterprise value. Without it (the owner's answer (b), or a company in the
   same case): the two enterprise-value multiples give no value per share, "the amount of the preferred shares is
   missing", and such a company is also left out of its peers' medians for those two multiples, because its own
   enterprise value is empty by stage 1's rule; price to earnings needs no enterprise value and is shown where net
@@ -389,6 +410,55 @@ deficits not counted · the share count is a period's average, or the year was a
 preferred shares above 5% of the capital · the last annual report is more than 14 months old · the price, the
 risk-free rate or the equity risk premium older than its limit · the company has two playbooks. A warning never
 removes a value; only a missing input with no stand-in does.
+
+### 4l. A last year far outside the company's own history (owner, 2026-12-30)
+
+"When growth or margin of the last year lies far outside the company's own five years, as with Nvidia, the page says
+in one sentence that the rule brings it back to its history and what the value would be if the last year held."
+
+**"Far outside", exactly.** For each of the two series (yearly revenue growth; yearly operating margin), take the
+value of the last fiscal year, L, and the Bear and Bull values **as the rule uses them**, after its limits (§4b). L
+is far outside when it is more than 5 percentage points above that Bull or more than 5 below that Bear. By the number
+of values: with five, Bear and Bull are the second lowest and second highest, so a last year that is the highest or
+lowest of the five can be far outside; with three or four, Bear and Bull are the lowest and highest and contain the
+last year, so it can be far outside only where the limit of −5% or +25% cut them; with two or fewer there is no rule
+value and no sentence. Nvidia, with the five growth rates given to this draft (65.5%, 114.2%, 125.9%, 0.2%, 61.4%):
+sorted 0.2, 61.4, 65.5, 114.2, 125.9; Bear, Base and Bull are 61.4, 65.5 and 114.2 and the limit makes all three
+25.0%; the last year is 65.5% or 61.4%, whichever end of the list is the newest, and either is more than 5 points
+above 25.0%: far above. Its margins (60.4, 62.4, 54.1, 15.7, 37.3): Bear 37.3, Base 54.1, Bull 60.4; a last year of
+60.4% or 37.3% is not beyond them: not far outside. So for Nvidia the sentence speaks of growth only.
+
+**"If the last year held", exactly.** One more run of the engine at Base, with one driver replaced and nothing else
+changed:
+
+- *growth:* years 1 to 5 grow at L; years 6 to 10 step from L to g_T as in §4b;
+- *margin:* the margin is L in every year from 1 to 10 and in the terminal year (it already is L in year 0);
+- *both far outside:* three runs — growth alone, margin alone, both together.
+
+It is an "as if" value, not a value made by the rule, so the limits of −5% and +25% do not bind it; it has its own
+range, growth −50% to +150% and margin −50% to +90%, and outside that no "as if" value is made and the sentence ends
+"… is too far from any history to carry forward". It is shown only in this sentence: it is not a fourth scenario, has
+no slider mark, and is never the headline.
+
+**The fixed sentence, with its slots** (driver · L · above/below · the Base the rule uses · why, when a limit cut
+it · the "as if" value · the Base value):
+
+- *one driver:* "Last year's **revenue growth** of **65.5%** is far **above** the **25.0%** the rule takes from this
+  company's own five years (**the rule's upper limit**), so the rule brings it back; if **65.5%** held for five more
+  years, every other assumption unchanged, the value would be **412.30** dollars a share instead of **131.20** — an
+  "as if" figure, not a forecast." For the margin: "… if **37.3%** held in every year from now on …". "Below" in place of "above" where
+  L is below the Bear; the "as if" value is then usually the lower one, and the sentence is the same.
+- *both:* "Last year's revenue growth of **X%** and operating margin of **Y%** are both far from what the rule takes
+  from this company's own five years (**A%** and **B%**), so the rule brings them back; if both held, the value would
+  be **V** dollars a share instead of **W** (growth alone **V₁**, margin alone **V₂**) — "as if" figures, not a
+  forecast." One may be above and the other below; the sentence names each with its own figures and does not say
+  "above" or "below" for the pair.
+
+The dollar figures in the first sentence are invented, to show the form. **By hand**, on the second example of §4k
+(three forecast years; Base growth 10%, margin 20%, value 20.56 a share at the balance-sheet day): if a last year's
+growth of 40% held for the three years, revenue is 1,400, 1,960, 2,744, free cash flow 10.0, 14.0, 19.6, the terminal
+value 5,299.350, the value of the operating assets 4,128.163 at year end and 4,309.929 mid-year, and the value
+**39.60** a share; if a margin of 30% held, **33.31**; if both held, **64.92**.
 
 ### 4k. The checks of the engine
 
@@ -467,10 +537,9 @@ valuation step by step from the stored figures of one named fiscal year and one 
 its filing, every line of §4b to §4f as arithmetic a reader can follow with a calculator. It is made by a builder who
 did not write the engine, from this specification alone; a test holds its inputs and expects the engine's value per
 share to agree to the cent. The owner checks it. Boeing is there on purpose: losses, negative book equity, a pension
-deficit, new shares sold late in 2024, preferred shares whose amount stands only in print. It can be the third
-control company only with the owner's yes to question 5; with a no, Boeing shows "no value: the amount of the
-preferred shares is missing" (that too is tested), and the third control company is another loss-making company of
-the owner's choice.
+deficit, new shares sold late in 2024, preferred shares whose amount the SEC's service does not carry. By the owner's
+answer 5 the amount is read from the report's own data file (§4f, step 7), so Boeing is the third control company;
+the case "no amount anywhere: no value per share" is tested on an invented company.
 
 ## 5. Acceptance criteria
 
@@ -483,7 +552,7 @@ the owner's choice.
 | AC-2705 | Given a company with peers / When the peers or their multiples change / Then Bear, Base and Bull of the DCF headline do not change by a cent, and no shown number is an average of methods | You see the peer-multiple value beside the headline under its own name, marked "independent of the forecast" | engine test (identity 9) |
 | AC-2706 | Given the stored years of the three control companies, and invented series of five, four, three and two values / When the Base, Bear and Bull drivers are made / Then each equals the row of §4b's table for its number of values (four growth rates: lowest, mean of the two middle, highest), worked by hand in the control document for the real ones; each is shown with the row used and the years; a rule value outside −5% to +25% is held at the limit with its warning, three values at one limit give the warning that the scenarios do not differ in growth, and a value set by the owner inside the wider range is not held; where the rule gives no value the page names the stand-in or shows no value, as question 10 is answered | Under "More detail" you see, for each driver, the rule, the five years' values and the Base | engine tests on recorded figures; control document |
 | AC-2707 | Given the invented inputs of §4c / When the cost of capital is calculated / Then β 1.0778, kₑ 9.46%, WACC 8.42%; each of the six inputs is shown with source, date of the figure and date read; the premium is shown with its day and the rate it was solved against, and a risk-free rate 0.51 point away from that rate gives the warning with both; a loss-making company with an effective rate below the risk-free rate gets the risk-free rate plus the Baa2/BBB spread, named; a company with several beta groups and none confirmed gets no value; with no risk-free rate, or one input from an unrecorded source, no value is shown | You see the six inputs with their sources and dates | engine test; page test; a test that every source of the versioned file is named in `docs/domain/` |
-| AC-2708 | Given the worked example of §4k / When the engine runs it / Then 2,304.319 (year end), 2,405.780 (mid-year), terminal share 86.1%; the third example gives 1,338.969 and 1,404.323 with tax of 0, 0, 4.104, 35.521 and 60.249 and a terminal share of 108.3%; terminal growth above the risk-free rate, a return on new capital below growth, or WACC within one point of growth is refused with the limit named | You see "Terminal value: N% of the value" beside the value | engine tests, limits included |
+| AC-2708 | Given the worked example of §4k / When the engine runs it / Then 2,304.319 (year end), 2,405.780 (mid-year), terminal share 86.1%; the Base growth for ever is 3.00% at a risk-free rate of 4.96% and 2.40% at one of 2.40%, with the line "held at the risk-free rate" only in the second case, and the table's growth columns are 3.0 to 1.0 and 2.4 to 0.4; the third example gives 1,338.969 and 1,404.323 with tax of 0, 0, 4.104, 35.521 and 60.249 and a terminal share of 108.3%; terminal growth above the risk-free rate, a return on new capital below growth, or WACC within one point of growth is refused with the limit named | You see "Terminal value: N% of the value" beside the value | engine tests, limits included |
 | AC-2709 | Given the worked example's bridge and an invented company with every bridge line / When the bridge runs / Then 20.56 and 21.21 a share; the lines add up to the cent; operating lease liabilities are shown and not taken off; the share count is that of the balance-sheet day (equity 1,000, 100 shares then and 95 on the newest cover: 10.00, not 10.53); a newest count more than 1.2 times the old one or less than the old one ÷ 1.2 (150 against 100, a 3-for-2 split) gives no value per share and names both counts, and any change above 5% gives the warning with both counts; preferred shares with no amount in the data give no value per share, or the amount "typed from print" with its page, as question 5 is answered | You see the bridge line by line, with the line on operating leases and its reason | engine tests (identity 4); page test |
 | AC-2710 | Given five years of history / When Bear, Base and Bull are made / Then growth and margin follow the table of §4b, the other drivers are equal in all three, no probability or weighted value exists in the answer, and values in any other order than Bear, Base, Bull (a Bull below Base; a Bear above Base) are returned unsorted, each with the reason its test chose: a loss in the growth years, a return on new capital below its cost, or neither | You see three values with their assumptions under each, and no percentage of likelihood anywhere | engine tests (identity 10) |
 | AC-2711 | Given a Base valuation and a price / When the implied growth is solved and put back / Then the value equals the price to half a cent; where no solution exists the second fixed sentence says so with both end values; where two exist the third names both, lowest first; the search covers −20% to +60% whatever the rule's limits; the difference is (value ÷ price − 1) with one decimal | You read one sentence on what the price implies, and can switch it from growth to margin | engine tests (identity 7, a no-solution case, a two-solutions case) |
@@ -495,6 +564,7 @@ the owner's choice.
 | AC-2717 | Given every fixed sentence form and label of the block / When the check of banned words runs / Then none of cheap, expensive, undervalued, overvalued, buy, sell, hold, upside, target, fair value, worth appears, and each assumption carries the word "assumption" | You read the block and find no advice | the banned-words test of stage 1, extended |
 | AC-2718 | Given a company with four confirmed peers, and one with two / When the peer-multiple check is made / Then the first shows a value per share at the peers' median for each multiple with the peers named, the second says "fewer than three peers"; a multiple of a negative figure is not shown; a company valued at its own multiple gets its own stored price back to the cent, by the lines and the share count of stage 1's enterprise value, with no carrying forward | You see the check beside the headline | engine tests |
 | AC-2719 | Given block 1 and Compare / When they are opened / Then their value is the engine's Base value of the recommended method at the rule's values, equal to the block's own to the cent, and nothing was stored | You see "our value beside the price" on top of the page and in Compare | page tests |
+| AC-2720 | Given the five growth rates 0.2%, 61.4%, 65.5%, 114.2%, 125.9% and the five margins 15.7%, 37.3%, 54.1%, 60.4%, 62.4%, with a last year of 65.5% and 60.4%; the second hand example with a last year's growth of 40%, of 14%, a margin of 30%, and both; a series of four values; a last year 6 points below the Bear; a last year's growth of 160% / When the engine looks for a last year far outside / Then: growth is far above (65.5% against a rule value of 25.0%) and the margin is not (60.4% is the Bull); the "as if" values are 39.60 (growth 40%), 33.31 (margin 30%) and 64.92 (both) against 20.56; 14% against a Bull of 10% gives no sentence (4 points); the four-value series gives a sentence only where the limit cut the rule's value; the case below gives the same sentence with "below"; 160% gives the sentence that ends "too far from any history to carry forward" and no figure; the sentence always holds the words "not a forecast"; the "as if" value is in no scenario, no slider mark and no headline | On Nvidia you read one sentence above the values, with the rule's 25.0%, last year's growth and the value if it held | engine tests with these numbers; page test of the three sentence forms |
 
 ## 6. Success measures and evals
 
@@ -537,13 +607,48 @@ No AI model writes anything in this specification, so it has no eval set of its 
 | The share count of a company with several classes | value per share wrong by a class | stage 1's refusal rule; the stand-in and its warning; Alphabet and Meta checked by hand in the pilot |
 | Lease-adjusted EBITDA may count some lease amortisation twice ([[companies-first-comparison]], "Not verified") | the peer-multiple check on EV to EBITDA | the check uses the plain EBITDA, never the lease-adjusted one |
 | The time: nine days beside other work, the last week on a smaller plan | not everything fits | the order of PLAN-0018: checks first, scope last; REQ-2719, then parts of REQ-2718 and REQ-2713 fall first |
-| The owner's answers to §9 arrive after 2 January | the engine waits | every question says what is built if the owner says nothing |
+| The 10-year yield is not yet read from the Board's file when the page is built | no risk-free rate the valuation may show | the move is a task of its own, started 2026-12-30; until it is merged the engine's tests use a typed rate and the page shows no value |
+| Gains outside the business (Alphabet, Amazon: income before tax far above operating income) leak into a driver | profit that will not repeat valued as if it would | §4b, "Gains outside the business": no driver takes them in; a test with an invented company whose other income is ten times its operating income |
 
-## 9. Open questions
+## 9. Decided by the owner on 2026-12-30
 
-Eleven, the most important first. Each can be read by itself: what it is about, the options, the recommendation,
-and what is built if nothing is said. **[Changes the building]** marks a question whose other answer changes what is
-built or how long it takes; the others change one line of a settings file.
+"THE VALUATION, my answers to the eleven questions: your recommendation on 1, 2, 3, 4, 5, 7, 8, 9 and 10, with these
+two changes: 6: (b). Move this one series, the 10-year yield, to the Board's own file now. This is my word on D-703
+for this series only. 11: growth for ever is the lower of the risk-free rate and 3%, not the risk-free rate itself;
+new investment earns the cost of capital, as you say. And: when growth or margin of the last year lies far outside
+the company's own five years, as with Nvidia, the page says in one sentence that the rule brings it back to its
+history and what the value would be if the last year held." — **owner**, 2026-12-30. So, one line each:
+
+- **1 — where the value is calculated:** the Python engine answers the page (ADR-0120). Decided.
+- **2 — the methods:** DCF as the headline, peer multiples as the check that can be chosen, the economic-profit
+  reading; residual income on equity, dividend discount and the sum of the parts are named "not in this stage".
+  Decided.
+- **3 — the base year and the timing:** the last fiscal year, cash from the middle of each year, the value carried to
+  the day of the price at the cost of equity; year-end timing is a setting. Decided.
+- **4 — leases and pensions:** the plain basis throughout; a pension deficit is taken off where the line is read.
+  Decided.
+- **5 — Boeing's preferred shares:** the amount is taken off. The owner accepted (a), "typed from print"; the same
+  day a better source was proved and the owner, told of it, accepted that instead: the annual report's own data file
+  carries the 5,750 under a standard name ([[companies-first-comparison]], "Segments"). It is read from that file;
+  typed from print stays only as the marked fallback (§4f, step 7). Decided.
+- **6 — the risk-free rate:** **(b), changed from the recommendation.** The 10-year yield is read from the Federal
+  Reserve Board's own file; the stored series keeps its id (§4c). This is the owner's word on D-703 for this one
+  series. Decided.
+- **7 — the equity risk premium:** Damodaran's implied premium, held, with today's rate added; its own day and rate
+  shown, the warning at half a point. Decided.
+- **8 — beta and the cost of debt:** the industry's beta adjusted for the company's debt, the group confirmed by the
+  owner; the synthetic rating's spread with the floor for a company with losses. Decided.
+- **9 — the rules for Base, Bear and Bull:** as §4b and §4e. Decided.
+- **10 — when history gives no usable value:** the industry's operating margin stands in, marked; sales to capital
+  has no stand-in and the owner sets it. Decided.
+- **11 — growth for ever:** **changed from the recommendation.** The lower of the risk-free rate and 3%; new
+  investment after year 10 earns the cost of capital (§4d). Decided.
+- **Added by the owner:** the sentence on a last year far outside the company's own history, with the value "if the
+  last year held" (REQ-2720, §4l).
+
+### The questions as they were put (kept as the record of the options; the answers are above)
+
+**[Changes the building]** marked a question whose other answer changes what is built or how long it takes.
 
 1. **Where the new value is calculated when you move a slider. [Changes the building]** Moving a slider must give
    a new value at once, and something has to calculate it. It can be the one Python engine that also passes all the
@@ -654,6 +759,15 @@ built or how long it takes; the others change one line of a settings file.
     *Recommendation:* (a).
     *If nothing is said:* (a).
 
+## 9a. Open questions
+
+- **The upper limit of growth for ever.** The owner set the Base: the lower of the risk-free rate and 3%. This draft
+  keeps the risk-free rate as the highest value the owner himself may set under "More detail", as before. If 3% is
+  meant as that limit too, it is one line of the settings file. *If nothing is said:* as written.
+
+Nothing else is open. What is **not verified** is named where it stands (§4b, §4c, §4f, ADR-0120) and is proved by
+PLAN-0018 T0 and T2 before anything is built on it.
+
 ## 10. What the engine hands to the agents (built after this, in their own small task)
 
 The owner's order of 2026-12-30 names "the agents in the smallest form that is useful (one analyst, one skeptic, one
@@ -679,3 +793,8 @@ their first form, and their text is never needed for the block to work.
   values with a reason chosen by code; the stand-ins as the owner's choice (question 10); a floor under the cost of
   debt; τ_T and a third hand example; the peer check by stage 1's own lines; three sentences for the implied
   assumption and the ranges; the risk-free rate as a question (6); the questions rewritten to be read one by one.
+- 2026-12-30 — the owner's answers to the eleven questions (§9): the recommendations on 1 to 5 and 7 to 10; 5 from
+  the report's own data file; 6 the Board's own file; 11 the lower of the risk-free rate and 3% (§4d, §4g, AC-2708).
+  New: REQ-2720, §4l and AC-2720, a last year far outside the company's history and the value "if the last year
+  held"; preferred shares inside equity (Alphabet, Procter & Gamble); gains outside the business, driver by driver
+  (§4b), with the statutory tax rate when they are large. One small question left (§9a).

@@ -60,6 +60,10 @@ numbers, two sets of formulas would have to stay equal for ever, and the page co
    answer takes longer than a second, this record is not followed and the owner is asked to choose the alternative
    below; nothing is built on a guess.
 
+The owner chose this way on 2026-12-30, as his answer 1 to the questions of
+[[SPEC-0027-companies-stage-2-valuation]] §9 ("your recommendation on 1 …"). This record stays `proposed` until his
+`/approve adr 0120`.
+
 ## Alternatives considered
 
 - **The formulas written a second time in the browser's language, held equal by a test.** Python stays the reference;
