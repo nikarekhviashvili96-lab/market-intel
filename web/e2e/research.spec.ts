@@ -412,6 +412,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       expect(at.sent).toEqual([]);
       await country.fill("Georgia");
       await expect(form.getByRole("alert"), "an answered complaint goes").toHaveCount(0);
+      await page.keyboard.press("Enter"); // takes the country and closes its list (e2e/research-country.spec.ts)
+      await expect(form.getByRole("option")).toHaveCount(0);
 
       // the topic: an example fills it and starts nothing; the list by keyboard and by touch; anything can be typed
       await form.getByRole("button", { name: "Open banking" }).click();
@@ -541,8 +543,9 @@ test("a site that cannot start says so at the button, and its own routes agree",
   await expect(page.getByRole("button", { name: "Start research" })).toBeDisabled();
   const direct = async (data: object) => { const r = await page.context().request.post(START, { data }); return [r.status(), await r.json()]; };
   expect(await direct({ country: "", topic: "aml" })).toEqual([400, { error: "Name a country." }]);
-  expect(await direct({ country: "Sampleland", topic: "aml", mode: "probe" })).toEqual([400, { error: "The request could not be read." }]);
-  expect(await direct({ country: "Sampleland", topic: "aml" })).toEqual([503, { error: "Start is not set up on this site." }]);
+  expect(await direct({ country: "Georgia", topic: "aml", mode: "probe" })).toEqual([400, { error: "The request could not be read." }]);
+  expect(await direct({ country: "Sampleland", topic: "aml" }), "not in the list").toEqual([400, { error: "No country found. Check the spelling." }]);
+  expect(await direct({ country: "Georgia", topic: "aml" })).toEqual([503, { error: "Start is not set up on this site." }]);
   await page.reload();
   await expect(page.getByTestId("research-empty"), "nothing was stored").toHaveText("Your reports will appear here.");
 });

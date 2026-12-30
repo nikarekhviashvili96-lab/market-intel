@@ -13,6 +13,7 @@
 // list says that nothing could be read, a report is "not found".
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isRecord, parseIssueId, present, safeLink, text } from "./issues";
+import { countryMeant } from "./research-countries";
 import { isTopic, TOPICS } from "./research-request";
 
 export const RESEARCH_PATH = "/regulatory/research";
@@ -218,7 +219,8 @@ export function parseRequest(raw: unknown): Request | null {
   if (!isRecord(raw)) return null;
   const [id, country, own] = [text(raw.id), text(raw.country), text(raw.own_topic)];
   const topic = isTopic(raw.topic) ? TOPICS[raw.topic] : own;
-  return id && country && topic ? { id, createdAt: time(raw.created_at), country, topic } : null;
+  // a stored name is never changed; it is shown as the list writes it
+  return id && country && topic ? { id, createdAt: time(raw.created_at), country: countryMeant(country)?.name ?? country, topic } : null;
 }
 
 export const requestTitle = (r: Request) => `${r.country} — ${r.topic}`;

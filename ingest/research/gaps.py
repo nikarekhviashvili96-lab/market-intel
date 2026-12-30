@@ -46,7 +46,9 @@ _ENGLISH_SPEAKING = frozenset((
     "united kingdom", "uk", "great britain", "britain", "england", "scotland", "wales", "united states", "united states of america", "usa", "us",
     "ireland", "australia", "new zealand", "canada", "singapore", "malta", "hong kong", "india", "pakistan", "philippines", "nigeria", "ghana",
     "kenya", "uganda", "tanzania", "south africa", "zambia", "zimbabwe", "botswana", "namibia", "malawi", "mauritius", "jamaica", "bahamas",
-    "barbados", "trinidad and tobago", "bermuda", "cayman islands", "gibraltar", "jersey", "guernsey", "isle of man"))
+    "barbados", "trinidad and tobago", "bermuda", "cayman islands", "gibraltar", "jersey", "guernsey", "isle of man",
+    # no countries, but the form's list has both: they have no one language, and their law and their bodies' papers stand in English
+    "euro area", "european union"))
 # Words of an English search that text.is_english does not know: a search has few of the small words that function counts
 _ENGLISH = re.compile(
     r"law|laws|legislation|regulations?|regulatory|authority|authorities|banks|banking|resolution|insurance|deposits?|depositors?|recovery|planning"
@@ -56,7 +58,7 @@ _NO_WORD = re.compile(r"[^:]:[^:]|.\.[^\W\d_]")  # in "site:nbg.gov.ge" and in a
 
 
 def _country(name: str) -> str:
-    said = " ".join(t.fold(re.sub(r"\([^)]*\)", " ", name)).casefold().split())
+    said = " ".join(t.fold(re.sub(r"\([^)]*\)", " ", name)).casefold().replace("&", " and ").split())  # the form's list writes "&"
     return said.removeprefix("the ").removeprefix("republic of ")
 
 

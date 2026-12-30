@@ -337,10 +337,10 @@ describe("the list", () => {
 });
 
 describe("what the form may ask (AC-2502)", () => {
-  const good = { country: " Sampleland ", topic: "aml", focus: "" };
+  const good = { country: " Georgia ", topic: "aml", focus: "" };
 
   it("one topic field: a name of the list in any case is stored by its code, anything else in the owner's own words", () => {
-    expect(readRequest(good)).toEqual({ mode: "overview", language: "en", country: "Sampleland", topic: "aml", own_topic: null, focus: null, standards: [] });
+    expect(readRequest(good)).toEqual({ mode: "overview", language: "en", country: "Georgia", topic: "aml", own_topic: null, focus: null, standards: [] });
     for (const [code, name] of Object.entries(TOPICS)) for (const typed of [name, name.toUpperCase(), ` ${name.toLowerCase()} `]) expect(readRequest({ ...good, topic: typed })).toMatchObject({ topic: code, own_topic: null });
     for (const own of ["Shadow banks", "Crypto custody", "deposit-insurance", "constructor"]) expect(readRequest({ ...good, topic: ` ${own} ` })).toMatchObject({ topic: null, own_topic: own });
     expect(Object.keys(TOPICS)).toEqual(["resolution", "supervision", "deposit-insurance", "emergency-liquidity", "crypto", "payments", "aml"]);
