@@ -356,8 +356,17 @@ def event(tmp_path: Any, inputs: Any) -> str:
 @pytest.mark.parametrize("given, taken", [
     ("TWO", ["TWO"]), ("TWO,THREE", ["TWO", "THREE"]), (" TWO  THREE,\nBRK.B ,", ["TWO", "THREE", "BRK.B"]), ("TWO, TWO BRK.B BRK-B", ["TWO", "BRK.B"]),
     ("", []), (" , ", []), (None, []), (" ".join(f"T{number}" for number in range(10)), [f"T{number}" for number in range(10)])], ids=str)
-def test_the_tickers_given_by_hand_are_read_from_githubs_file(tmp_path: Any, given: str | None, taken: list[str]) -> None:
+def test_the_tickers_given_by_hand_are_read_from_githubs_file(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, given: str | None, taken: list[str]) -> None:
+    monkeypatch.setattr(job, "NAMED", ("TWO", "THREE", "BRK.B", *(f"T{number}" for number in range(10))))
     assert job.by_hand(event(tmp_path, {"mode": "read", "tickers": given, "refresh": False})) == taken
+
+
+def test_by_hand_only_the_ten_companies_the_owner_named_are_taken(tmp_path: Any) -> None:
+    assert job.by_hand(event(tmp_path, {"tickers": "MSFT WMT BA AAPL GOOGL AMZN META NVDA TSLA PG"})) == list(job.NAMED) and len(job.NAMED) == 10
+    for given in ("IBM", "MSFT, IBM"):
+        with pytest.raises(job.Stop, match=job.NOT_NAMED):
+            job.by_hand(event(tmp_path, {"tickers": given}))
+    assert "IBM" not in job.NOT_NAMED
 
 
 def test_without_githubs_file_or_without_the_input_nothing_is_given_by_hand(tmp_path: Any) -> None:
@@ -396,9 +405,9 @@ def test_the_start_hands_the_tickers_of_githubs_file_to_the_run(tmp_path: Any, m
     asked: list[Any] = []
     monkeypatch.setattr(job, "connect", lambda url: contextlib.nullcontext(url))
     monkeypatch.setattr(job.Job, "run", lambda self, refresh, hand=(): asked.append((refresh, hand)) or 0)
-    start(monkeypatch, SEC_CONTACT=CONTACT, INGEST_DATABASE_URL=ADDRESS, GITHUB_EVENT_PATH=event(tmp_path, {"tickers": "TWO, THREE"}))
-    monkeypatch.setenv("COMPANIES_TICKERS", "NOPE")  # no setting is read for them
-    assert job.main() == 0 and asked == [(False, ["TWO", "THREE"])]
+    start(monkeypatch, SEC_CONTACT=CONTACT, INGEST_DATABASE_URL=ADDRESS, GITHUB_EVENT_PATH=event(tmp_path, {"tickers": "MSFT, WMT"}))
+    monkeypatch.setenv("COMPANIES_TICKERS", "BA")  # no setting is read for them
+    assert job.main() == 0 and asked == [(False, ["MSFT", "WMT"])]
 
 
 def test_a_company_given_by_hand_is_stored_whole_without_a_wish_and_the_wishes_are_read_too(world: World, capsys: pytest.CaptureFixture[str]) -> None:
@@ -476,6 +485,7 @@ def test_the_days_ten_hold_for_the_wishes_and_the_tickers_by_hand_together(world
     assert world.run(refresh=True, hand=hand[-2:]) == 0  # a new reading of the ten does not count, and none of the three is added
     assert len(world.db.tables["companies"]) == 10 and world.db.ends()[10:] == [("day limit reached", job.ENOUGH_TODAY)] + [("stored", None)] * 10
     world.now = NOW.replace(hour=20, minute=1)  # after midnight in Tbilisi
+    assert world.run(refresh=True) == 0  # ten new readings on the new day hold nobody back
     assert world.run(hand=hand[-2:]) == 0
     assert [row["addition_id"] is None for row in world.db.tables["companies"]] == [False] * 5 + [True] * 5 + [False] + [True] * 2
 

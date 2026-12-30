@@ -195,7 +195,8 @@ def test_a_company_given_by_hand_is_stored_with_the_jobs_rights_under_no_wish_an
     assert run(s, sec, hand=[f"T{number}" for number in range(25, 30)], now=NOW + dt.timedelta(hours=1)) == 0
     assert counts(s)["companies"] == 10
     assert run(s, sec, refresh=True, hand=["T29", "T30"], now=NOW + dt.timedelta(hours=2)) == 0 and counts(s)["companies"] == 10  # a new reading counts for nothing
-    assert run(s, sec, hand=["T29", "T30"], now=NOW + dt.timedelta(days=1)) == 0 and counts(s)["companies"] == 12
+    assert run(s, sec, refresh=True, now=NOW + dt.timedelta(days=1)) == 0  # ten new readings on another day hold nobody back
+    assert run(s, sec, hand=["T29", "T30"], now=NOW + dt.timedelta(days=1, hours=1)) == 0 and counts(s)["companies"] == 12
     s.admin()
     assert s.rows("select count(*) from companies.companies where addition_id is null") == [(7,)]
     assert s.rows("select count(*) from companies.additions") == [(5,)] and s.rows("select count(*) from companies.peers") == [(0,)]

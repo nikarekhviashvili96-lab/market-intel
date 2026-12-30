@@ -1,6 +1,7 @@
 # Companies (SPEC-0026; PLAN-0017 T0, T4). Started by hand only (Actions → companies → Run workflow); no schedule, no AI
 # model. Two modes, a job each:
-#   prove — the proof of the SEC's data on Microsoft, Walmart and Boeing; no database, the answers are a file to download
+#   prove — the proof of the SEC's data on the first ten companies the owner named (ingest/companies/prove.py); no
+#           database, the answers are a file to download
 #   read  — reads the companies the owner asked for on the site and stores their figures, checks and measures; with
 #           `tickers` filled in, those companies too (at most ten in one start); with `refresh` ticked, the companies
 #           already on the site too. No company is named in this file or in the log.
@@ -9,10 +10,11 @@
 # run's name, not a setting of a step (GitHub prints those in the log), not a script. The code reads it from the file
 # GitHub writes on the runner for every run (its name stands in GITHUB_EVENT_PATH, which GitHub sets by itself), checks
 # each ticker by the rule of the site's own table before the SEC is asked, and stops the run when one does not pass or
-# there are more than ten. A company added this way has no wish behind it; one already on the site is read again only
+# there are more than ten or one is not among the ten companies the owner named (NAMED in the code): any other
+# company needs his press on the site. A company added this way has no wish behind it; one already on the site is read again only
 # with `refresh`; an unknown ticker is only counted. The ten new companies of a Tbilisi day hold for the site's wishes
-# and these tickers together. The run writes with the same rights as before: it cannot add a wish, a peer or a choice
-# of the owner. NOT VERIFIED on GitHub itself: that its pages and its API show the inputs of a run to nobody but those
+# and these tickers together. The run writes with the same rights as before: it cannot add a wish or a
+# choice of the owner (an industry, a peer), and this code proposes no peer. NOT VERIFIED on GitHub itself: that its pages and its API show the inputs of a run to nobody but those
 # who may start one; its documents were not read for this.
 #
 # Both hold SEC_CONTACT, the line that tells the SEC who is asking, which its pages ask every script to send; "read" also
@@ -36,7 +38,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: prove asks the SEC about three companies and stores nothing on the site; read stores the companies asked for on the site
+        description: prove asks the SEC about the first ten companies and stores nothing on the site; read stores the companies asked for on the site
         type: choice
         options: [prove, read]
         default: prove

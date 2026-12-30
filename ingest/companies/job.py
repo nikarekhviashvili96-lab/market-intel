@@ -38,6 +38,9 @@ from ingest.companies.store import Asked, Row, Store
 
 MOST_A_DAY = 10  # companies added (REQ-2602), asked for on the site and given by hand together; a new reading of one that is there does not count
 MOST_BY_HAND = 10  # tickers in one start
+# The only companies a start by hand may add: the first ten, named by the owner (PLAN-0017 T10; his order of 2026-12-29). Any other
+# company needs his press on the site, so whoever else could start the run cannot choose what is stored.
+NAMED = ("MSFT", "WMT", "BA", "AAPL", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "PG")
 MOST_CHECKS = 5_000  # of one reading: eight kinds over at most four periods of some 30 reports are about 1,000
 HISTORY = dt.timedelta(days=7 * 366)  # reports filed longer ago are not read: five years, and the years their growth needs
 TBILISI = ZoneInfo("Asia/Tbilisi")
@@ -80,6 +83,7 @@ NO_INPUTS = "what the run was started with could not be read"
 NOT_TICKERS = ("the tickers given by hand are not all written as the site takes them: capital letters and digits, a point or a hyphen inside,"
                " at most 15 signs, separated by commas or spaces")
 TOO_MANY = f"more than {MOST_BY_HAND} tickers were given by hand"
+NOT_NAMED = "a ticker given by hand is not one of the ten companies the owner named; any other is added on the site"
 
 
 class Stop(Exception):
@@ -93,7 +97,8 @@ def financial_kind(industry_code: str) -> str | None:
 
 def by_hand(path: str | None) -> list[str]:
     """The tickers the run was started with, each once, in their order. They are checked by the rule of the table of wishes; what is
-    not a ticker, or more than ten, stops the run before anything is asked. The sentences name no ticker: the log is public."""
+    not a ticker, or more than ten, or none of the companies the owner named, stops the run before anything is asked. The sentences
+    name no ticker: the log is public."""
     if not path:
         return []  # not started by GitHub
     try:
@@ -112,6 +117,8 @@ def by_hand(path: str | None) -> list[str]:
     once = list({ticker.replace(".", "-"): ticker for ticker in reversed(tickers)}.values())[::-1]  # the first of each stays
     if len(once) > MOST_BY_HAND:
         raise Stop(TOO_MANY)
+    if any(ticker not in NAMED for ticker in once):
+        raise Stop(NOT_NAMED)
     return once
 
 

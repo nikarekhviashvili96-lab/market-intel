@@ -535,3 +535,8 @@ night: "If a run started by hand may take tickers without loosening who may writ
   count and the kind of end only. A fault of our own still makes the run red.
 - 2026-12-30 — replaces the T4 line "ten a day" in one point: the ten are the companies whose first stored reading ended since midnight in
   Tbilisi, so the wishes and the tickers by hand count together (before, only wishes were counted).
+- 2026-12-30 — after the security review (one medium, two low; no hole found): **by hand only the ten companies the owner named are taken** (`NAMED` in
+  `ingest/companies/job.py`). The key with which the site starts workflows could otherwise have chosen any company; now that key adds nothing the owner did
+  not name, and every other company needs his press on the site. So nobody more than before decides what is stored.
+- 2026-12-30 — T10, the agent's decision: **the proof asks about all ten named companies**, not three. Stored rows cannot be deleted, so the figures of the
+  other seven are looked at in the proof's file before the mode "read" stores them. The same source, the same pace, no database.

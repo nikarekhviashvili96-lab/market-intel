@@ -1,4 +1,4 @@
-"""The proof of the SEC's data on three real companies (PLAN-0017 T0): python -m ingest.companies.prove <folder>
+"""The proof of the SEC's data on real companies (PLAN-0017 T0, T10): python -m ingest.companies.prove <folder>
 
 It asks the SEC for the ticker list, for each company's record and figures, and for the pages quoted in
 docs/domain/companies-sources.md, and answers T0's questions as lines that begin with PROOF or NOTE: fixed words, counts
@@ -22,7 +22,8 @@ from typing import Any
 
 from ingest.companies import sec
 
-COMPANIES = ("MSFT", "WMT", "BA")
+# The three of T0, and the rest of the first ten the owner named: their answers are looked at before a figure of them is stored.
+COMPANIES = ("MSFT", "WMT", "BA", "AAPL", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "PG")
 STILL_USED = dt.timedelta(days=400)  # a tag's last filing is at most this much older than the company's last one
 
 # our words for a line → the tags whose names say it. Patterns, not a list from memory: the proof shows what is there.
