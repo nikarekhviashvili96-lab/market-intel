@@ -1,7 +1,7 @@
 ---
 id: ADR-0120
 type: adr
-title: The valuation is calculated by the Python engine itself when the page asks — a small calculation service beside the site that holds no secret and reads no database; the site prints the engine's text and calculates nothing; no result is stored
+title: The valuation is calculated by the Python engine itself when the page asks — a small calculation service beside the site that reads no database and answers only requests signed by the site's server; the site prints the engine's text and calculates nothing; no result is stored
 status: proposed
 date: 2026-12-30
 deciders: owner (`/approve`); proposed by Claude
@@ -34,9 +34,20 @@ numbers, two sets of formulas would have to stay equal for ever, and the page co
    calculations and the page all use this one code.
 2. **It answers the page directly.** The engine is deployed beside the site as a calculation service of the hosting
    platform. It is given numbers (the stored inputs and the owner's changed assumptions) and returns the whole
-   valuation. It reads no database, holds no secret and makes no outside call. The site's server, which has already
-   checked that the reader is the owner, reads the stored inputs and passes them on; a request that does not come
-   through the site's server is refused.
+   valuation. It reads no database and no figure of a company, and makes no outside call. The site's server, which
+   has already checked that the reader is the owner, reads the stored inputs through `ownerOnly()` ([[REVIEW]]) and
+   passes them on; the answer is not kept between requests.
+   **How a request that did not come through the site's server is refused.** The service has a public address like
+   every part of the site, so it must be able to tell the site's server from anyone else, and that needs one value
+   only the two of them know. The site's server signs each request — its body and the time — with a key (HMAC-SHA256);
+   the service checks the signature and refuses a request with none, with a wrong one, or with a time more than 60
+   seconds old. It gives no number and no reason beyond "refused". The key is derived, by a fixed label, from a
+   server-only value the project **already holds** in the hosting account for both to read, so the owner types no new
+   secret; T0 names which value, from the list of names only, never reading a value. If the proof shows that the two
+   cannot read one common value, the owner adds one: a random line made in his own window and pasted into the hosting
+   account's settings, told click by click, never shown to an agent and never in the repository. So the service does
+   hold one secret, the signing key, and nothing else: no data, no database key, no token of a person.
+   What the refusal protects is the plan's monthly allowance, not data: the service knows nothing it was not sent.
 3. **The site calculates and rounds nothing.** For every number the engine returns the exact value and the text to
    show, rounded by one rule in Python. The page prints that text. A test fails when a shown valuation figure is not
    the engine's text.
@@ -77,4 +88,8 @@ numbers, two sets of formulas would have to stay equal for ever, and the page co
 - A test that the service's answer for recorded inputs equals the engine called directly.
 - The web test that every shown valuation figure is the engine's text, and that the valuation's components import no
   number formatter.
-- An access test: a request that is not the owner's gets no number.
+- An access test: a viewer and a reader who is not signed in get no number from the page; a request sent straight
+  to the service with no signature, with a wrong signature, with a right signature over another body, or with one
+  older than 60 seconds gets no number.
+- A test that the stored inputs are read only through `ownerOnly()` and that no answer of the service is kept
+  between requests.
