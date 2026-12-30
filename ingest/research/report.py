@@ -241,10 +241,16 @@ class Report:
         return {q["id"] for q in self.open_main()} & {s["question"] for s in self.settled.statements}
 
     def without_its_figure(self) -> set[str]:
-        """The main questions that ask for a figure, stand in the report, and whose figure of today was found but is in no
-        entry shown: the reader would not know it exists."""
-        used = {i for entry in _all_entries(self) for i in entry["rests_on"]}
-        told = gaps.answered((s for s in self.settled.statements if s["id"] in used), self.questions)
+        """The main questions that ask for a figure, stand in the report, and whose figure of today was found but is said in no
+        entry shown: the reader would not know it exists. What an entry says counts, not the statement it rests on: another
+        statement of the question may give the amount in words only, and a sentence on the figure's own may leave it out."""
+        asks_for = {s["id"]: s["question"] for s in self.settled.statements}
+        told = set()
+        for s in self.settled.statements:
+            if s["figure"] and gaps.answered([s], self.questions):
+                amount = {*t.numbers(s["figure"]["value"])}
+                told |= {s["question"] for entry in _all_entries(self) if s["question"] in {asks_for.get(i) for i in entry["rests_on"]}
+                         and amount <= {n for x in _said_in(entry) for n in t.numbers(x)}}
         left = {q["id"] for q in [*self.open_main(), *self.unanswered()]}
         return {q["id"] for q in self.questions if q["main"] and q["figure"] and q["id"] not in left | told}
 

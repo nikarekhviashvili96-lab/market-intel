@@ -121,6 +121,22 @@ def test_a_figure_that_was_found_and_is_shown_nowhere_is_told(folder: Path) -> N
     assert shown.body is not None and report.FIGURE_NOT_SHOWN not in (shown.body["not_covered"] or "")
 
 
+def test_the_figure_counts_as_shown_by_what_the_text_says(folder: Path) -> None:  # noqa: F811
+    """Not by the statement a sentence rests on (review, C5): the amount may stand in a sentence on words of the same question,
+    and a sentence on the figure's own statement may not say it."""
+    amount, words = "Total assets were 250 billion lari.", "Total assets were large."
+    marked(folder, "q1")
+    silent(folder, given={"q1": [figure(), statement("q1", "Total assets of the banks were 250 billion lari.", 3, a.Q_FIGURE)]})
+    with_field, without = (next(s["id"] for s in rounds.found_so_far(folder).statements if s["question"] == "q1" and bool(s["figure"]) is given) for given in (True, False))
+    others = ids_of(folder, *(f"q{n}" for n in range(2, 7)))
+    for said, rests_on, is_told in ((amount, without, False), (words, with_field, True)):
+        answer = text(others)
+        answer["in_short"].append(sentence(said, rests_on))
+        row = stored(folder, answer)
+        assert row.body is not None and said in [x["text"] for x in row.body["in_short"]]
+        assert (report.FIGURE_NOT_SHOWN in (row.body["not_covered"] or "")) is is_told, said
+
+
 def test_the_log_says_when_the_text_is_shorter_than_the_task_asks_for(folder: Path) -> None:  # noqa: F811
     silent(folder)
     row = stored(folder, text(ids_of(folder, *MAIN[:8])[:1]))
