@@ -7,10 +7,17 @@ import path from "node:path";
 
 type Table = { columns: string[]; rows: unknown[][] };
 
-export function companiesTables(): Record<string, Record<string, unknown>[]> {
-  const file = path.resolve(__dirname, "../tests/fixtures/companies-sample.json");
+export function companiesTables(name = "companies-sample.json"): Record<string, Record<string, unknown>[]> {
+  const file = path.resolve(__dirname, "../tests/fixtures", name);
   const tables = JSON.parse(readFileSync(file, "utf8")) as Record<string, Table>;
   return Object.fromEntries(Object.entries(tables).map(([name, { columns, rows }]) => [name, rows.map((row) => Object.fromEntries(columns.map((column, i) => [column, row[i]])))]));
+}
+
+/** `tables` with three more INVENTED ordinary companies for Compare (PLAN-0017 T8), as the job made them
+ *  (tests/fixtures/companies-compare-sample.json, written by the same Python command): ZZFORG, ZZMILL and ZZLOSS. */
+export function withCompared(tables: ReturnType<typeof companiesTables>): ReturnType<typeof companiesTables> {
+  const more = companiesTables("companies-compare-sample.json");
+  return Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, [...rows, ...(more[name] ?? [])]]));
 }
 
 type Values = Record<"revenue_growth" | "operating_margin" | "return_on_operating_assets" | "net_debt_to_ebitda" | "free_cash_flow_margin", number | string>;

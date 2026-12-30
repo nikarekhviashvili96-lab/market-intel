@@ -50,6 +50,7 @@ const OWNER_PAGES = [
   "/company/BGEO.L",
   "/companies",
   "/companies/ZZTOOL",
+  "/companies/compare?companies=ZZTOOL,ZZBANK&angle=profitability",
   "/portfolio",
   "/portfolio/portfolios",
   "/portfolio/portfolios?lots=MSFT",

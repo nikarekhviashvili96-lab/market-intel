@@ -6,8 +6,8 @@ import { best, FEWEST_PEERS, PEER_ROWS } from "./peer-rules";
 import { buildPage, NET_CASH, NO_DIVISOR, NO_MEANING, type Detail, type Page, type Report } from "./view";
 import { NOT_CALCULATED, upper } from "./words";
 
-/** Turned on by the task that builds /companies/compare (PLAN-0017 T8); until then no link leads there. */
-export const COMPARE_PAGE: boolean = false;
+/** Whether /companies/compare exists (PLAN-0017 T8 built it): its address is `compareHref`, which lib/companies/compare.ts `parseChoice` reads. */
+export const COMPARE_PAGE: boolean = true;
 
 export type PeerColumn = { id: string; /** The ticker, or the name of a company without one. */ short: string; name: string; href: string; end: string };
 export type PeerCell = { text: string; value: number | null; reason: string | null; best: boolean; detail: Detail };
