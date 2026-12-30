@@ -419,7 +419,8 @@ word on D-703 for this series only." Every other FRED series stays as it is. In 
 **What moved.** The daily job takes DGS10 from `RIFLGFCY10_N.B` in the H.15 file (§7.2, §7.3) and no longer asks FRED for it.
 The request is the one the job already made each day for the federal funds rate (`FRBFEDFUNDS`): one file, one request, both
 series. A new value carries the source `frbh15`; the id, the registry row and every stored value stay. The window is the
-last 30 days, as before. A failure is a note in the log and a failed run record; the stored value stays, and the page's
+last 30 days, as before. A failure ends the run red, as at FRED, so the
+backup run asks again; the stored value stays, and the page's
 "stale" mark follows its date.
 
 **What was compared.**

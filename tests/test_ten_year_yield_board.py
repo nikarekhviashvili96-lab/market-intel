@@ -128,7 +128,7 @@ def test_a_day_after_today_is_never_stored(monkeypatch: pytest.MonkeyPatch) -> N
     assert max(stored(db)["DGS10"]) == "2026-12-24"
 
 
-# ── a failure is a note, and what is stored stays ─────────────────────────────────────────────────────────────────────
+# ── a failure ends the run red, so the backup run asks again; what is stored stays ────────────────────────────────────
 @pytest.mark.parametrize(("change", "why"), [
     (lambda s: s.replace("Percent:_Per_Year", "Index"), "another unit"),
     (lambda s: s.replace("RIFLGFCY10_N.B", "RIFLGFCY10_N.C"), "lacks the series of DGS10"),
@@ -139,12 +139,28 @@ def test_a_day_after_today_is_never_stored(monkeypatch: pytest.MonkeyPatch) -> N
 def test_a_changed_layout_stores_nothing(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
                                          change: Callable[[str], str], why: str) -> None:
     db = registry()
-    assert run_job(monkeypatch, db, board_gives(file_with(WEEK, change)))[0] == 0, "a note, not a red run"
+    assert run_job(monkeypatch, db, board_gives(file_with(WEEK, change)))[0] == 1, "red, as it was at FRED"
     assert ten_year(db) == HISTORY
     result, added, error = board_record(db)
     assert (result, added) == ("failed", 0) and why in error
-    assert "Federal Reserve Board, H.15 (10-year yield): 1 of 1 series not stored: Board" in capsys.readouterr().out
-    assert {"DGS2", "NBKKZTUSD"} <= stored(db).keys(), "nothing else is lost"
+    out = capsys.readouterr().out
+    assert "1 failed: DGS10" in out and "economy sources: 2 ok, 0 unreachable" in out, "never counted among the good ones"
+    assert {"DGS2", "NBKKZTUSD", "FRBFEDFUNDS"} <= stored(db).keys(), "nothing else is lost"
+
+
+@pytest.mark.parametrize("code", ["RIFLGFCY07_N.B", "RIFSPFF_N.D"], ids=["a maturity nobody reads here", "the funds rate"])
+@pytest.mark.parametrize("what", ["gone", "another unit"])
+def test_a_fault_in_another_series_of_the_file_costs_the_yield_nothing(monkeypatch: pytest.MonkeyPatch, code: str, what: str) -> None:
+    text = file_with(WEEK)
+    at = text.index(f'SERIES_NAME="{code}"')
+    old, new = (code, "OTHER") if what == "gone" else ("Percent:_Per_Year", "Index")
+    text = text[:at] + text[at:].replace(old, new, 1)
+    with pytest.raises(board.BoardParseError):
+        board.parse_zip(zip_of("H15", text), "H15")  # the whole release is still refused
+    db = registry()
+    assert run_job(monkeypatch, db, board_gives(text))[0] == 0
+    assert stored(db)["DGS10"]["2026-12-24"] == "5.04"
+    assert ("FRBFEDFUNDS" in stored(db)) == (code != "RIFSPFF_N.D"), "the funds rate is a note, as before"
 
 
 @pytest.mark.parametrize("fault", ["no answer in time", "HTTP 503", "moved", "too large"])
@@ -162,9 +178,9 @@ def test_a_file_that_does_not_come(monkeypatch: pytest.MonkeyPatch, capsys: pyte
         monkeypatch.setattr(board, "MAX_ZIP_BYTES", 100)
     db = registry()
     code, asked = run_job(monkeypatch, db, handler)
-    assert code == 0 and ten_year(db) == HISTORY and board_record(db)[0] == "failed"
+    assert code == 1 and ten_year(db) == HISTORY and board_record(db)[0] == "failed"
     assert asked.count("www.federalreserve.gov") == 1 and "example.com" not in asked, "asked once, followed nowhere"
-    assert "Board H15:" in capsys.readouterr().out and {"DGS2", "NBKKZTUSD"} <= stored(db).keys()
+    assert "DGS10 error: Board H15:" in capsys.readouterr().err and {"DGS2", "NBKKZTUSD"} <= stored(db).keys()
 
 
 def test_before_the_migration_the_series_is_read_as_before(

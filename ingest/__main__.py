@@ -104,7 +104,7 @@ ECB_SOURCES = ("ecb",)  # the euro reference rates: the FX fallback for a curren
 PRICE_SOURCES = ("yahoo", "fmp")
 # A series read from another source than its registry row names: FRED is not asked for it any more, and the row, the id
 # and what is stored stay as they are (the owner's word of 2026-12-30 on D-703, for this one series; docs/domain/
-# fred-replacement.md §8). The source's own row is in the migration 20261230120000.
+# fred-replacement.md §8). Its failure still makes the job exit 1. The source's own row: migration 20261230120000.
 READ_FROM = {economy.BOARD_TEN_YEAR: "frbh15"}
 PRIVATE = "a private ticker"
 
@@ -436,7 +436,9 @@ def main(argv: list[str] | None = None) -> int:
                 error = result.error or ""
                 # a reader's own fault is named per economy source; any other soft source's would be a plain failure
                 ours = is_reader_error(error) and source_id not in economy.SOURCES
-                if source_id in SOFT_SOURCES and not is_database_error(error) and not ours:
+                # a series that moved is no soft one: it ends the run red as it did at FRED, so the backup run asks again
+                if (source_id in SOFT_SOURCES and series_id not in READ_FROM and not is_database_error(error)
+                        and not ours):
                     soft_errors.setdefault(source_id, []).append(error)
                     if not is_reader_error(error):
                         notes.append(name)
@@ -451,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     failed.append(name)
 
-        for line in soft_lines([source_id for _, source_id in rows], soft_errors):
+        for line in soft_lines([source_id for sid, source_id in rows if sid not in READ_FROM], soft_errors):
             print(line)
         for line in count_lines(with_basis, owner_only):
             print(line)

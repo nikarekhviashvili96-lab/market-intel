@@ -16,7 +16,7 @@ of it.
 Rules:
 - one request per file, never repeated, never redirected; the answer and the unpacked file are capped in size;
 - a row whose status is "ND", "NA" or "NC" (its value is the mark -9999) is a missing day: skipped, never a number;
-- anything unexpected — a series absent or twice, another unit or frequency, a value that is no number, a date out
+- anything unexpected in a series asked for — absent or twice, another unit or frequency, a value that is no number, a date out
   of order, a document type declaration — refuses the whole file with a fixed message. No text of the file is ever
   printed or put into a message.
 
@@ -142,11 +142,12 @@ SERIES: dict[str, Wanted] = {
 class _Reader:
     """The expat handlers of one file: collects the wanted series, refuses anything unexpected."""
 
-    def __init__(self, release: str) -> None:
+    def __init__(self, release: str, only: frozenset[str] | None = None) -> None:
         spec = RELEASES[release]
         self.release, self.spec = release, spec
         self.series_tag, self.obs_tag = f"{spec.namespace} Series", f"{FRB_COMMON} Obs"
-        self.by_code = {w.code: site_id for site_id, w in SERIES.items() if w.release == release}
+        self.by_code = {w.code: site_id for site_id, w in SERIES.items()
+                        if w.release == release and (only is None or site_id in only)}
         self.rows: dict[str, list[Observation]] = {}
         self.missing: dict[str, list[dt.date]] = {}
         self.current: str | None = None  # the site id of the wanted series being read
@@ -221,9 +222,10 @@ def _plain(value: Decimal) -> Decimal:
     return Decimal(format(value.normalize(), "f"))
 
 
-def parse_data(source: BinaryIO, release: str) -> dict[str, ParsedSeries]:
-    """The Board's data file of `release` ("H15" or "H10") → the site's series of that release, oldest day first."""
-    reader = _Reader(release)
+def parse_data(source: BinaryIO, release: str, only: frozenset[str] | None = None) -> dict[str, ParsedSeries]:
+    """The Board's data file of `release` ("H15" or "H10") → the site's series of that release, oldest day first.
+    `only`: these series alone — what is wrong with another one of the file is then not looked at."""
+    reader = _Reader(release, only)
     parser = expat.ParserCreate("utf-8", " ")  # read as UTF-8 whatever the file's first line names
     parser.StartElementHandler = reader.start
     parser.EndElementHandler = reader.end
@@ -240,7 +242,7 @@ def parse_data(source: BinaryIO, release: str) -> dict[str, ParsedSeries]:
     return reader.result()
 
 
-def parse_zip(data: bytes, release: str) -> dict[str, ParsedSeries]:
+def parse_zip(data: bytes, release: str, only: frozenset[str] | None = None) -> dict[str, ParsedSeries]:
     """The archive as the Board serves it → its series. Read in memory: nothing is unpacked to the disk."""
     spec = RELEASES[release]
     try:
@@ -254,7 +256,7 @@ def parse_zip(data: bytes, release: str) -> dict[str, ParsedSeries]:
             if info.file_size > MAX_XML_BYTES:
                 raise BoardParseError(f"Board {release}: the data file is larger than the limit")
             with archive.open(info) as member:  # reads at most the size the archive states, checked above
-                return parse_data(member, release)  # type: ignore[arg-type]
+                return parse_data(member, release, only)  # type: ignore[arg-type]
     except BoardParseError:
         raise
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OSError, ValueError):

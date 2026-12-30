@@ -35,6 +35,13 @@ PAIR_XML = (FIXTURES / "imf_cpi_gbr_jpn.xml").read_bytes()
 UNEMPLOYMENT_CSV = (FIXTURES / "ecb_unemployment.csv").read_text(encoding="utf-8")
 
 
+def registry(sources: dict[str, str] = SERIES) -> Registry:
+    """The stand-in as production is after the migration of 2026-12-30: DGS10 is read from the Board's file too."""
+    db = Registry(sources)
+    db.known_sources = {"frbh15"}
+    return db
+
+
 def values(series: ParsedSeries) -> dict[str, str]:
     return {o.date.isoformat(): str(o.value) for o in series.observations}
 
@@ -147,7 +154,7 @@ def test_every_figure_is_stored_with_one_request_an_answer_and_a_second_run_adds
         return answers(request)
 
     monkeypatch.setattr("tests.test_ingest_main.NOW", dt.datetime(2026, 12, 28, 22, 30, tzinfo=dt.timezone.utc))
-    db = Registry(SERIES)
+    db = registry()
     code, _ = run_job(monkeypatch, db, handler)
     out = capsys.readouterr().out
     assert code == 0 and "ECB Data Portal: ok" in out and "frbdata" not in out
@@ -175,7 +182,7 @@ def test_a_fault_in_an_answer_for_the_four_leaves_everything_older_stored(
             return httpx.Response(500)
         return httpx.Response(200, content=b"<html/>" if fault == "garbage" else BODY[kind].replace(b"USA", b"XXX"))
 
-    db = Registry(SERIES)
+    db = registry()
     assert run_job(monkeypatch, db, handler)[0] == 0, "a soft source: a note, not a red run"
     assert set(BEFORE) <= set(stored(db)), sorted(set(BEFORE) - set(stored(db)))
 
@@ -192,19 +199,27 @@ def board_fault(fault: str) -> Callable[[httpx.Request], httpx.Response]:
 
 
 @pytest.mark.parametrize("fault", ["no answer in time", "HTTP 503", "garbage"])
-def test_a_fault_at_the_board_is_a_note_and_costs_nothing_else(
+def test_a_fault_at_the_board_costs_its_two_series_only_and_ends_the_run_red(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fault: str
 ) -> None:
+    db = registry()
+    assert run_job(monkeypatch, db, board_fault(fault))[0] == 1, "the 10-year yield: the backup run asks again"
+    log = capsys.readouterr()
+    assert "Federal Reserve Board data: 1 of 1 series not stored: Board H15:" in log.out, "the funds rate is a note"
+    assert "1 failed: DGS10" in log.out and "DGS10 error: Board H15:" in log.err
+    assert set(SERIES) - set(stored(db)) == {"FRBFEDFUNDS", "DGS10"}
+
+
+def test_before_the_migration_a_fault_at_the_board_is_a_note(monkeypatch: pytest.MonkeyPatch) -> None:
     db = Registry(SERIES)
-    assert run_job(monkeypatch, db, board_fault(fault))[0] == 0
-    assert "Federal Reserve Board data: 1 of 1 series not stored: Board H15:" in capsys.readouterr().out
-    assert set(SERIES) - {"FRBFEDFUNDS"} - set(stored(db)) == set()
+    assert run_job(monkeypatch, db, board_fault("HTTP 503"))[0] == 0
+    assert set(SERIES) - set(stored(db)) == {"FRBFEDFUNDS"}, "the 10-year yield is still FRED's"
 
 
 def test_the_board_holds_the_run_a_short_time_only(monkeypatch: pytest.MonkeyPatch) -> None:
     assert economy.BOARD_SECONDS <= 60
     monkeypatch.setattr(economy, "BOARD_SECONDS", 0.2)
-    monkeypatch.setattr(board, "read_release", lambda *_: time.sleep(3))
+    monkeypatch.setattr(board, "fetch_zip", lambda *_: time.sleep(3))
     with httpx.Client() as client, pytest.raises(SourceError, match="Board H15: no answer within"):
         economy.Economy(client).fetch_for("FRBFEDFUNDS")(dt.date(2026, 1, 1), dt.date(2026, 12, 28))
 
@@ -218,7 +233,7 @@ def test_a_deposit_rate_that_hangs_leaves_the_euro_areas_unemployment_stored(mon
             time.sleep(3)
         return answers(request)
 
-    db = Registry(SERIES)
+    db = registry()
     assert run_job(monkeypatch, db, hangs)[0] == 0
     assert "ECBUNEMPEA" in stored(db) and "ECBDEPOSITRATE" not in stored(db)
 
@@ -230,10 +245,10 @@ def test_the_new_figures_are_asked_after_everything_older(monkeypatch: pytest.Mo
         order.append(kind_of(request))
         return answers(request)
 
-    assert run_job(monkeypatch, Registry({**SERIES, **POLICY}), handler)[0] == 0
+    assert run_job(monkeypatch, registry({**SERIES, **POLICY}), handler)[0] == 0
     new = [n for n, kind in enumerate(order) if kind]
-    assert len(new) == 6 and new == list(range(len(order) - 6, len(order))), order
-    assert order[-1] == "BOARD", "the largest file is the very last"
+    assert order[0] == "BOARD", "the 10-year yield first: the digest and the weekly letter read it"
+    assert len(new) == 6 and new[1:] == list(range(len(order) - 5, len(order))), order
     assert set(M.SOFT_SOURCES) >= {"imf", "wbdata", "ecbdata", "frbdata"}
 
 

@@ -413,7 +413,7 @@ class Economy:
         and the Data Portal's series share one deadline, so what came later is asked later. 0: the five countries and
         the euro area's unemployment; 1: the pair's inflation; 2: the four large economies and the ECB's rate; 3: the
         Board's file, the largest. Before them all, -1: the 10-year yield, which the digest and the letter read; it
-        brings the Board's file with it, and that holds the run BOARD_SECONDS at most."""
+        brings the Board's file with it, and that holds the run twice BOARD_SECONDS at most."""
         if series_id == BOARD_TEN_YEAR:
             return -1
         if series_id == BOARD_FUNDS_RATE:
@@ -438,7 +438,7 @@ class Economy:
                     except DeadlinePassed:
                         raise SourceError(f"refused: the page was not read within {READ_SECONDS:.0f} s") from None
                 if series_id in BOARD:
-                    return self._once("board-h15", self._board)[BOARD[series_id]]
+                    return self._board(BOARD[series_id])
                 if four is not None:
                     kind, iso = (part for part in four.groups() if part)
                     return self._four(kind, iso, start, end)
@@ -479,10 +479,12 @@ class Economy:
         params = {"format": "json", "per_page": "1000", "date": f"{start.year}:{end.year}"}
         return self._once(f"{code}-four", lambda: parse_world_bank(self._ask("GET", url, params), code, of))[iso]
 
-    def _board(self) -> dict[str, ParsedSeries]:
-        """The Board's release H.15, one request, at most BOARD_SECONDS in all."""
+    def _board(self, wanted: str) -> ParsedSeries:
+        """One series of the Board's release H.15. One request a run; each series is read from the file by itself, so a
+        fault in another one costs it nothing. The request and each reading take at most BOARD_SECONDS."""
         try:
-            return within(BOARD_SECONDS, lambda: board.read_release(self.client, "H15"))
+            packed = self._once("board-h15", lambda: within(BOARD_SECONDS, lambda: board.fetch_zip(self.client, "H15")))
+            return within(BOARD_SECONDS, lambda: board.parse_zip(packed, "H15", frozenset({wanted})))[wanted]
         except DeadlinePassed:
             raise SourceError(f"Board H15: no answer within {BOARD_SECONDS:.0f} s") from None
         except board.BoardFetchError as exc:  # its message is fixed text
