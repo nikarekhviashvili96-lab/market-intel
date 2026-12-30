@@ -23,7 +23,7 @@ const WIDTH = ["", "", "max-sm:w-[27%]", "max-sm:w-[22%]", "max-sm:w-[19.5%]"];
 
 function Figure({ cell, row, column }: { cell: CompareCell; row: CompareRow; column: Column }) {
   return (
-    <FigureButton label={`${row.label}, ${column.short}`} words={row.words} details={[cell.detail]} period={cell.detail.period} shown={`${cell.best ? "best " : ""}${cell.text}${cell.note ? ` ${cell.note}` : ""}`} className="inline-flex min-h-11 min-w-11 flex-col items-end justify-center gap-0.5 text-right hover:underline hover:decoration-ctl-border hover:underline-offset-4 sm:min-h-9 sm:flex-row sm:items-center sm:gap-1.5">
+    <FigureButton label={`${row.label}, ${column.short}`} words={row.words} details={[cell.detail]} period={cell.detail.period} shown={`${cell.best ? "best " : ""}${cell.text}${cell.note ? ` ${cell.note}` : ""}`} className="inline-flex min-h-11 max-w-full min-w-11 flex-col items-end justify-center gap-0.5 text-right hover:underline hover:decoration-ctl-border hover:underline-offset-4 sm:min-h-9 sm:flex-row sm:flex-wrap sm:content-center sm:items-center sm:justify-end sm:gap-x-1.5 sm:gap-y-0.5">
       {cell.best ? <span className="type-meta rounded-ctl border px-1 font-sans leading-tight font-semibold text-foreground" data-best="">best</span> : null}
       {cell.best ? " " : null}
       {cell.value !== null ? (
