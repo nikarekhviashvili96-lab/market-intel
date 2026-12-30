@@ -880,3 +880,29 @@ nothing stored, no page, no migration, no new permission in the workflow, no new
   seven files were not held and no request was made from the laptop; their shapes in the tests are invented. The run answers it.
 - 2026-12-30 — tests: 142 in `tests/test_companies_segments.py` and `tests/test_companies_prove.py`; 26 rules broken on purpose one at a time, each caught.
   **Not run on the ten yet:** the owner starts the mode "prove".
+- 2026-12-30 — **run on the ten** (52716164538, 86 seconds, all 30 files read; the third of Meta through the folder's list). The misses were looked at
+  offline on the saved files, number by number, and five rules were added, test first, each from the file and none for one company:
+  1. **A line the file names.** A year whose sum is not the total passes when the file gives, as a line of the company under ONE other name, the
+     missing amount to the dollar and with its sign, in every such year of the file and in at least two. It stands as its own row under its own
+     name. Walmart's revenue: other income of 36, 52, 44 and 34 (printed as "Membership and other income" of the corporate part); Alphabet's:
+     hedging gains of -127, 211, 236, 1,960 and 149. One year, a name that fits one year and not the next, or the other sign prove nothing
+     (Walmart's file also holds a cash-flow line of -34 in one year).
+  2. **The company's revenue under another of its names is the total** (Alphabet's segments stand under the contract-revenue name, its total under `Revenues`).
+  3. **The company's own sum of its segments under an item's name is not added** (Nvidia's newest file gives 139,297 once as "operating segments" and once on the corporate member).
+  4. **Only the rounding the file itself states:** each amount carries how far it is rounded (`decimals`); the sum may lie from the total by half a unit
+     for each amount added, no more, and the verdict says "exact to the rounding the file states". P&G's revenue of 2024 to 2026: six amounts and the
+     total, each to the million, 1 million apart. A difference inside the rounding is never laid on a named line. Without `decimals`, no tolerance.
+  5. **Where only the older report names the lines that close a year, the older report stands for that year** (same segments, same amounts): Nvidia's
+     operating income of fiscal 2025 and 2024.
+  And: earnings before tax by segment are known by the company's own total under the list's name (P&G), and said to be that, never operating income.
+- 2026-12-30 — the ten after these rules, years shown of the years joined: revenue: all years of all ten (Microsoft and Walmart 4, the others 5).
+  Operating income: Microsoft 4 of 4, Walmart 4 of 4, Alphabet, Amazon, Meta 5 of 5, Apple 4 of 5, Nvidia 4 of 5, Boeing 0 of 5; Tesla gross profit 5 of
+  5; P&G earnings before tax 5 of 5. **Not shown, each because the segments are the company's own sum of them but several lines under other names lie
+  between that sum and the total:** Boeing's operating income (all years), Apple's of fiscal 2022, Nvidia's of fiscal 2026. The proposal's third rule
+  (the part outside the segments worked out as the total less the company's own sum) would show them; it is not applied: the owner's check asks for named lines.
+- 2026-12-30 — **the third report rightly left out:** Microsoft's report of 2024 gives fiscal 2024 with other amounts for the same three segments (the
+  cut of August 2024), so its segments are comparable since the year to June 2023; Walmart's report of 2024 gives net sales where the later ones give total
+  revenues, under another name of Sam's Club, so comparable since the year to January 2023.
+- 2026-12-30 — against print: the three companies of [[companies-control-numbers]] as before (Walmart's 36 and 52 are printed there as the corporate
+  part's line). For the seven, the company totals of both lines in the last two years equal the printed ones (26 of 26 held; Tesla's gross profit is not in
+  the notes held). **No segment row of the seven is held against print yet:** the printed segment tables were not read.

@@ -25,7 +25,7 @@ YEAR = ("2025-01-01", "2025-12-31")
 
 
 def fact(value: object, *members: tuple[str, str], tag: str = REVENUE, period: tuple[str, ...] = YEAR, cik: int = CIK, unit: str = "usd",
-         more: str = 'decimals="-6"') -> str:
+         more: str = 'decimals="INF"') -> str:
     """A figure with its own context, which stands after it: the order in a file is free."""
     fact.count += 1  # type: ignore[attr-defined]
     name = f"c{fact.count}"  # type: ignore[attr-defined]
@@ -215,7 +215,7 @@ def wide(*facts: str) -> dict[str, list[segments.Table]]:
 
 
 @pytest.mark.parametrize("corporate", [(SEG, CORPORATE), (SEG, "us-gaap:CorporateAndOtherMember"), (SEG, "inv:UnallocatedCorporateCostsMember"),
-                                       (SEG, "inv:CorporateMember"), (ITEM, "inv:AnythingMember")])
+                                       (SEG, "inv:CorporateMember"), (SEG, "inv:CorporateAndSupportMember"), (ITEM, "inv:AnythingMember")])
 def test_a_corporate_line_is_an_item_on_whichever_axis_it_stands(corporate: tuple[str, str]) -> None:
     found = table(fact(8, tag=INCOME), fact(7, ONE, tag=INCOME), fact(4, TWO, tag=INCOME), fact(-3, corporate, tag=INCOME), tag=INCOME)
     assert set(found.segments) == {"own:OneMember", "own:TwoMember"} and list(found.items.values()) == [-3] and found.verdict == "exact"
@@ -353,3 +353,109 @@ def test_a_report_without_a_year_in_common_or_without_the_same_lines_is_left_out
     only_revenue = (fact(80, period=OLD), fact(50, ONE, period=OLD), fact(30, TWO, period=OLD))
     assert joined(NEWEST, only_revenue).left_out == ["report 2: it does not give the same lines by segment"]
     assert joined((fact(1),)).years == {} and joined().joined == 0
+
+
+# ── what the run on the ten real companies showed (2026-12-30): each rule from the file, none for one company ───────
+OTHER, HEDGING = "inv:OtherCorporateIncome", "inv:HedgingGains"
+MILLIONS = 'decimals="-6"'
+
+
+def two_years(*more: str, first: int = 103, second: int = 85) -> list[segments.Table]:
+    """Two years whose segments are 3 and 5 short of the company's revenue."""
+    return wide(fact(first), fact(60, ONE), fact(40, TWO), fact(second, period=OLD), fact(50, ONE, period=OLD), fact(30, TWO, period=OLD), *more)[REVENUE]
+
+
+@pytest.mark.parametrize("where", [((ITEM, CORPORATE),), ()])
+def test_a_line_the_file_names_for_the_company_closes_the_sum_and_stands_as_its_own_row(where: tuple[tuple[str, str], ...]) -> None:
+    newest, older = two_years(fact(3, *where, tag=OTHER), fact(5, *where, tag=OTHER, period=OLD))
+    assert newest.verdict == older.verdict == "exact with a line the file gives under another name" and newest.shown
+    assert newest.named == {"own:OtherCorporateIncome": 3} and older.named == {"own:OtherCorporateIncome": 5} and newest.difference == 0
+    assert newest.rows() == [("own:OneMember", "segment", 60), ("own:TwoMember", "segment", 40), ("own:OtherCorporateIncome", "line", 3)]
+
+
+@pytest.mark.parametrize("lines", [
+    (fact(3, tag=OTHER),),  # one year proves nothing: some amount of a file is always the difference by chance
+    (fact(3, tag=OTHER), fact(5, tag=HEDGING, period=OLD)),  # one name this year, another the next
+    (fact(-3, tag=OTHER), fact(-5, tag=OTHER, period=OLD)),  # the other sign: a cost, or a cash flow, is no line that adds up
+    (fact(3, (PRODUCT, "inv:ThingMember"), tag=OTHER), fact(5, (PRODUCT, "inv:ThingMember"), tag=OTHER, period=OLD)),  # a part of something, no line of the company
+    (fact(3, ONE, tag=OTHER), fact(5, ONE, tag=OTHER, period=OLD)),  # a segment's amount
+    (fact(3, (ITEM, OPERATING), tag=OTHER), fact(5, (ITEM, OPERATING), tag=OTHER, period=OLD)),  # a sum of segments
+    (fact(3, tag=OTHER), fact(6, tag=OTHER, period=OLD)),  # a dollar off in one year
+])
+def test_a_difference_no_single_name_of_the_file_explains_in_every_year_stays_not_shown(lines: tuple[str, ...]) -> None:
+    assert [table.verdict for table in two_years(*lines)] == ["not shown: the segments and the other items are not the company's total"] * 2
+
+
+def test_a_year_that_adds_up_needs_no_line_and_the_line_of_the_others_is_not_laid_on_it() -> None:
+    newest, older, oldest = two_years(fact(3, tag=OTHER), fact(5, tag=OTHER, period=OLD), fact(70, period=OLDER), fact(70, ONE, period=OLDER), fact(9, tag=OTHER, period=OLDER))
+    assert (newest.verdict, oldest.verdict, oldest.named) == ("exact with a line the file gives under another name", "exact", {})
+
+
+def test_the_companys_revenue_under_another_of_its_names_is_the_total_and_no_line() -> None:
+    contract = "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"
+    rows = [fact(value, member, tag=contract, period=period) for period, pair in ((YEAR, (60, 40)), (OLD, (50, 30))) for value, member in zip(pair, (ONE, TWO), strict=True)]
+    newest, older = wide(*rows, fact(98), fact(81, period=OLD), fact(-2, tag=HEDGING), fact(1, tag=HEDGING, period=OLD))[contract]
+    assert (newest.total, newest.total_under, newest.named) == (98, REVENUE, {"own:HedgingGains": -2}) and older.named == {"own:HedgingGains": 1} and older.shown
+    alone = wide(*rows, fact(100), fact(80, period=OLD), fact(100, tag="us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax"))[contract]
+    assert [table.verdict for table in alone] == ["exact", "exact"]  # the first of its names
+    gross = "us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax"
+    short = wide(*rows, fact(130), fact(105, period=OLD), fact(30, tag=gross), fact(25, tag=gross, period=OLD))[contract]
+    assert [table.verdict.startswith("not shown") for table in short] == [True, True]  # revenue under another of its names is never the missing line
+
+
+def test_the_companys_own_sum_under_an_items_name_is_not_added() -> None:
+    """Seen in a real file: the sum of the segments stood once on "operating segments" and once on the corporate member."""
+    parts = (fact(60, ONE, (ITEM, OPERATING), tag=INCOME), fact(40, TWO, (ITEM, OPERATING), tag=INCOME), fact(100, (ITEM, OPERATING), tag=INCOME))
+    found = table(fact(91, tag=INCOME), *parts, fact(100, (ITEM, CORPORATE), tag=INCOME), tag=INCOME)
+    assert not found.items and found.difference == -9 and found.verdict.startswith("not shown: the segments are the company's own sum of them")
+    kept = table(fact(200, tag=INCOME), *parts[:2], fact(100, (ITEM, CORPORATE), tag=INCOME), tag=INCOME)
+    assert kept.items == {CORPORATE: 100} and kept.verdict == "exact"  # without the company's own sum beside it, an item is an item
+
+
+def rounded(total: int, *more: str, digits: str = MILLIONS) -> segments.Table:
+    return table(fact(total * 10**6, more=digits), fact(60 * 10**6, ONE, more=digits), fact(40 * 10**6, TWO, more=digits), *more)
+
+
+def test_only_the_rounding_the_file_itself_states_is_allowed_and_it_is_said() -> None:
+    """Three amounts each given to the million may lie 1.5 million apart; a dollar more is a difference."""
+    assert rounded(101).verdict == "exact to the rounding the file states" and rounded(101).rounding == 1_500_000 and rounded(101).difference == 10**6
+    assert rounded(102).verdict.startswith("not shown") and rounded(98).verdict.startswith("not shown") and rounded(100).verdict == "exact"
+    assert rounded(101, digits='decimals="INF"').verdict.startswith("not shown") and rounded(101, digits="").verdict.startswith("not shown")
+    assert rounded(101, digits='decimals="0"').verdict.startswith("not shown") and rounded(101, digits='decimals="-3"').verdict.startswith("not shown")
+
+
+def test_a_difference_inside_the_rounding_is_never_laid_on_a_line_that_happens_to_be_it() -> None:
+    def year(period: tuple[str, str]) -> tuple[str, ...]:
+        return (fact(101 * 10**6, more=MILLIONS, period=period), fact(60 * 10**6, ONE, more=MILLIONS, period=period), fact(40 * 10**6, TWO, more=MILLIONS, period=period),
+                fact(10**6, tag="inv:TaxOnSomethingElse", more=MILLIONS, period=period))
+
+    assert [(found.verdict, found.named) for found in wide(*year(YEAR), *year(OLD))[REVENUE]] == [("exact to the rounding the file states", {})] * 2
+
+
+WITH_OUTSIDERS = "us-gaap:IncomeLossIncludingPortionAttributableToNoncontrollingInterest"
+
+
+def test_earnings_before_tax_by_segment_are_known_by_the_companys_own_total_and_called_that() -> None:
+    def given(company: int) -> segments.Names:
+        return wide(fact(100), fact(100, ONE), fact(company, tag=BEFORE_TAX), fact(20, tag=WITH_OUTSIDERS), fact(25, ONE, tag=WITH_OUTSIDERS),
+                    fact(-5, (ITEM, CORPORATE), tag=WITH_OUTSIDERS), fact(15, tag="us-gaap:ProfitLoss"), fact(15, ONE, tag="us-gaap:ProfitLoss"))
+
+    found = given(20)
+    assert segments.chosen(found)["operating income"] == (WITH_OUTSIDERS, "another measure's name") and segments.kind(WITH_OUTSIDERS, found) == "earnings before tax"
+    assert "operating income" not in segments.chosen(given(21))  # another total: the name alone says nothing, and net income is never taken
+    assert segments.kind(INCOME, found) == "operating income" and segments.kind("us-gaap:GrossProfit", found) == "gross profit"
+    assert segments.kind("own:SegmentProfit", found) == "a profit of the segment"
+
+
+def test_where_only_the_older_report_names_the_lines_that_close_a_year_the_older_one_stands() -> None:
+    """Seen in a real file: the newest report gave the corporate part of earlier years under other names, the report before under this one."""
+    def year(period: tuple[str, str], one: int, two: int, corporate: int | None, first: tuple[str, str] = ONE) -> tuple[str, ...]:
+        rows = [fact(one + two, period=period), fact(one, first, period=period), fact(two, TWO, period=period), fact(one + two - 10 + (corporate or -3), period=period, tag=INCOME),
+                fact(one - 5, first, period=period, tag=INCOME), fact(two - 5, TWO, period=period, tag=INCOME)]
+        return (*rows, *([] if corporate is None else [fact(corporate, (ITEM, CORPORATE), period=period, tag=INCOME)]))
+
+    found = joined((*year(YEAR, 60, 40, None), *year(OLD, 50, 30, None)), (*year(OLD, 50, 30, -3, A), *year(OLDER, 45, 25, -3, A)))
+    assert [(table.end.year, table.shown) for table in found.years["operating income"]] == [(2025, False), (2024, True), (2023, True)]
+    assert found.years["operating income"][1].items == {CORPORATE: -3} and set(found.years["operating income"][1].segments) == {"own:OneMember", "own:TwoMember"}
+    assert [table.report for table in found.years["operating income"]] == [1, 2, 2] and [table.report for table in found.years["revenue"]] == [1, 1, 2]
+    assert found.since == dt.date(2023, 1, 1) and found.kinds == {"revenue": "revenue", "operating income": "operating income"} and segments.Series().since is None

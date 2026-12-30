@@ -272,12 +272,14 @@ def kept_table(table: segments.Table, hints: list[str] | None = None) -> dict[st
     kept = {"name": table.tag, "from": str(table.start), "to": str(table.end), "currency": table.currency,
             "total": None if table.total is None else str(table.total), "segments": text(table.segments), "other items": text(table.items),
             "sums the company gives": text(table.subtotals), "items inside the segments": text(table.inside),
+            "lines under other names": text(table.named), "total under": table.total_under or table.tag, "rounding the file states": str(table.rounding),
             "difference": None if table.difference is None else str(table.difference), "amounts with two values": table.unsure, "verdict": table.verdict}
     return kept | ({"the difference stands under": hints} if hints else {})
 
 
 def kept_series(joined: segments.Series) -> dict[str, Any]:
     return {"reports joined": joined.joined, "segments renamed": joined.renamed, "reports left out": joined.left_out,
+            "comparable since": None if joined.since is None else str(joined.since), "what each line is": joined.kinds,
             "lines": {line: {"names": joined.names[line], "years": [kept_table(table) for table in years]} for line, years in joined.years.items()}}
 
 

@@ -178,6 +178,8 @@ def test_the_segments_are_counted_in_the_log_and_named_in_the_file(run: Run, tmp
     assert revenue["segments"] == {"own:OneMember": "60", "own:TwoMember": "40"} and revenue["difference"] == "0" and revenue["verdict"] == "exact"
     assert income["other items"] == {CORPORATE: "-2"} and income["difference"] == "-1" and income["total"] == "9" and income["verdict"].startswith("not shown: ")
     joined = kept["MSFT"]["joined"]
+    assert joined["comparable since"] == "2023-01-01" and joined["what each line is"] == {"revenue": "revenue", "operating income": "operating income"}
+    assert revenue["lines under other names"] == {} and revenue["total under"] == "us-gaap:Revenues" and revenue["rounding the file states"] == "0"
     assert joined["reports joined"] == 2 and joined["reports left out"] == [] and joined["lines"]["revenue"]["names"] == ["us-gaap:Revenues"] * 2
     assert [year["to"] for year in joined["lines"]["operating income"]["years"]] == ["2025-12-31", "2024-12-31", "2023-12-31"]
     saved = {path.name for path in (tmp_path / "proof").iterdir() if path.name.startswith("segments-MSFT")}
