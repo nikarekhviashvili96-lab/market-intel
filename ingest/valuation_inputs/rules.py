@@ -44,6 +44,7 @@ KIND_SENTENCES = {
 # The specification's words
 GAIN_INSIDE = "Operating income of {year} holds a {what} of {amount} on disposals; the valuation uses {x} without it."
 MARGIN_NOT_OWN = "The margin target is not from this company's own history"
+MARGIN_NO_BEAR_BULL = "This company's own margins are from loss years and give no Bear or Bull; set the margin to see them."
 NO_SALES_TO_CAPITAL = "Sales to capital cannot be read from this company's history ({n})"
 INVESTMENTS_NOT_COUNTED = "long-term investments are not counted"
 AVERAGE_COUNT = "the share count is an average of the period, not the count of a day"
@@ -250,10 +251,14 @@ class Inputs:
         return [w.sentence for w in self.warnings if w.id == id_]
 
     def request(self) -> dict[str, Any]:
-        """What the engine takes: its `Figures`, and one `InputValue` for each suggestion."""
+        """What the engine takes: its `Figures`, one `InputValue` for each suggestion, and the history its warnings compare with."""
+        years = self.year0.get("return_on_capital_years")
+        note = f"The median return on invested capital is of {years} year{'' if years == 1 else 's'}, fewer than five." if years is not None and years < 5 else ""
         return {"figures": self.figures,
                 "values": [{"id": s.id, "value": s.value, "whose": "suggestion", "case": s.case, "source": s.source, "date": s.date}
-                           for s in self.suggestions]}
+                           for s in self.suggestions],
+                # for §4j's warning of a return in year 10 above twice this median: the engine's side makes the sentence
+                "history": {"return_on_capital_median": self.year0.get("return_on_capital_median"), "return_on_capital_years": years, "return_on_capital_note": note}}
 
 
 # ------------------------------------------------------------------------------------------- the rules
@@ -495,23 +500,25 @@ class _Work:
         if driver.n < 3:
             self.lack("the operating margin reached", f"the history gives {driver.n} yearly margin{'' if driver.n == 1 else 's'}, and the rule needs three: set the slider")
             return driver
-        for case in ("bear", "bull"):
-            self.suggest("margin", driver.used[case], f"The {driver.names[case]} of this company's own {driver.n} yearly operating margins ({self.listed(driver)}).", case=case)
         base = driver.used["base"]
         if base > 0:
-            self.suggest("margin", base, f"The {driver.names['base']} of this company's own {driver.n} yearly operating margins ({self.listed(driver)}).", case="base")
+            for case in CASES:
+                self.suggest("margin", driver.used[case], f"The {driver.names[case]} of this company's own {driver.n} yearly operating margins ({self.listed(driver)}).", case=case)
             return driver
+        # Its own margins give no usable target, and that holds for all three (decided for the owner, 2026-12-30): a Bear and a Bull from
+        # loss years beside a Base from the industry would put the Bull below the Base. They get no suggestion until the owner sets one.
+        self.warn("margin_no_bear_bull", MARGIN_NO_BEAR_BULL)
         row = self.settings.margins.get(group) if group else None
         if row is None:
             self.lack("the operating margin reached (Base)", f"this company's own margins give no target ({percent(base)}), and "
                       + (getattr(self, "group_refused", "") or f"the margin table held has no row for {group}") + ": set the slider")
-            return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, {**driver.used, "base": None}, driver.names)
+            return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES), driver.names)
         source = self.settings.margins_source
         self.warn("margin_not_own", f"{MARGIN_NOT_OWN}: its own Base would be {percent(base)}; the operating margin before tax of {row.group}, "
                                     f"{row.firms} companies, {source.data_as_of}, {percent(row.value, 2)}, stands in. It is the whole group added up: a reference, not a level.")
         self.suggest("margin", row.value, f"This company's own margins give no target; this is the operating margin of {row.group}, {row.firms} companies, {source.data_as_of}.",
                      source.words, source.data_as_of, case="base")
-        return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, {**driver.used, "base": row.value}, driver.names)
+        return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, {**dict.fromkeys(CASES), "base": row.value}, driver.names)
 
     def sales_to_capital(self) -> Driver:
         driver = self.driver("sales_to_capital", lambda at: sales_to_capital_of(self.stored, at), None)
@@ -530,7 +537,7 @@ class _Work:
 
     # ---- §4l
     def far_outside(self, growth: Driver, margin: Driver, year0: dict[str, Any]) -> tuple[FarOutside, ...]:
-        found = []
+        found = []  # a driver without its own Bear and Bull (a margin whose Base is a stand-in) has no history to be far from
         for driver, last in ((growth, year0["last_growth"]), (margin, year0["margin"])):
             bear, bull = driver.used["bear"], driver.used["bull"]
             if last is None or bear is None or bull is None:
@@ -539,7 +546,7 @@ class _Work:
             if direction:
                 low, high = AS_IF[driver.id]
                 found.append(FarOutside(driver.id, last, direction, bear, driver.used["base"], bull,
-                                        cut_by_limit=driver.used != driver.history, too_far=not low <= last <= high))
+                                        cut_by_limit=any(driver.used[case] != driver.history[case] for case in ("bear", "bull")), too_far=not low <= last <= high))
         return tuple(found)
 
     # ---- the tax rates (§4b)
@@ -595,7 +602,10 @@ class _Work:
         if debt is None:
             self.lack("the amount of the borrowings")
         weight = None
-        if equity is not None and debt is not None and debt + equity > 0:
+        if debt is not None and debt == 0:  # nought of anything: the weight does not wait for the market value (§4c, D = 0)
+            weight = Decimal(0)
+            self.suggest("debt_weight", weight, "No borrowings stand in the balance sheet: the cost of capital is the cost of equity.", self.filing, str(self.day))
+        elif equity is not None and debt is not None and debt + equity > 0:
             weight = debt / (debt + equity) * HUNDRED
             self.suggest("debt_weight", weight, f"Debt of {money(debt)} at book value and shares worth {money(equity)} at the close of {stored.price_day}.",
                          f"{self.filing}; the stored close", str(stored.price_day))
@@ -613,10 +623,12 @@ class _Work:
                 rating, spread, spread_from = found.rating, found.spread, f"the synthetic rating, part “{settings.spreads_part}”"
                 self.suggest("debt_spread", spread, f"Interest cover of {shown(cover, 2)} gives a rating of {rating} in the table of {source.data_as_of}.", f"{source.words}; part “{settings.spreads_part}”", source.data_as_of)
             elif interest is None or interest <= 0:
-                spread, spread_from = floor.spread, f"the spread of {floor.rating}, because no interest expense is stored"
-                self.warn("debt_stand_in", f"The cost of debt is set by a stand-in: the company has borrowings of {money(debt)} and no stored interest expense, so the "
+                has = "no stored interest expense" if interest is None else f"an interest expense of {money(interest)} is stored, which gives no cover"
+                spread, spread_from = floor.spread, f"the spread of {floor.rating}, because " + ("no interest expense is stored" if interest is None else f"the stored interest expense is {money(interest)}")
+                self.warn("debt_stand_in", f"The cost of debt is set by a stand-in: the company has borrowings of {money(debt)} and {has}, so the "
                                            f"risk-free rate plus the spread of {floor.rating}, {percent(floor.spread, 2)}, is used.")
-                self.suggest("debt_spread", spread, f"No interest expense is stored; this is the spread of {floor.rating} in the table of {source.data_as_of}.", source.words, source.data_as_of)
+                why = "No interest expense is stored" if interest is None else f"An interest expense of {money(interest)} is stored, which gives no cover"
+                self.suggest("debt_spread", spread, f"{why}; this is the spread of {floor.rating} in the table of {source.data_as_of}.", source.words, source.data_as_of)
             elif risk_free is not None:
                 effective = None
                 if stored.borrowings_opening is not None and stored.borrowings_opening + debt > 0:
@@ -639,7 +651,7 @@ class _Work:
         # what the parts give (the engine calculates this again)
         beta = cost_of_equity = cost_of_debt = wacc = None
         if None not in (beta_unlevered, weight, risk_free):
-            beta = beta_unlevered * (1 + (1 - tax) * debt / equity)
+            beta = beta_unlevered if debt == 0 else beta_unlevered * (1 + (1 - tax) * debt / equity)
             cost_of_equity = risk_free + beta * premium.value
             if debt == 0:
                 wacc = cost_of_equity
@@ -696,18 +708,19 @@ class _Work:
             line(4, "debt", "-", stored.borrowings, f"Borrowings with finance leases in the balance sheet of {self.day} ({self.filing}).")
         lines.append(BridgeLine(5, "operating_lease_liabilities", "not taken off", stored.operating_lease_liabilities,
                                 "Operating lease liabilities are not taken off: the whole lease cost is inside operating expenses, so the cash flows have already paid the leases."))
-        if stored.pension_deficit is None:
+        later, current = stored.pension_deficit, stored.pension_deficit_current or None  # both are "the amount on the balance sheet" (§4f step 6)
+        if later is None and current is None:
             self.warn("pension_not_counted", "pension and other retirement deficits are not taken off: the filing names no such line.")
             line(6, "pension_deficit", "-", None, "Not counted: the line could not be read.")
         else:
-            line(6, "pension_deficit", "-", stored.pension_deficit, f"Pension and other retirement deficits in the balance sheet of {self.day} ({self.filing}), no tax effect taken.")
+            parts = (f": {money(later)} after a year and {money(current)} due within a year" if later is not None and current is not None
+                     else ": the part due within a year, the only one the filing names" if later is None else "")
+            line(6, "pension_deficit", "-", (later or Decimal(0)) + (current or Decimal(0)),
+                 f"Pension and other retirement deficits in the balance sheet of {self.day}{parts} ({self.filing}), no tax effect taken.")
             if stored.pension_deficit_note:
                 self.warn("pension_stand_in", stored.pension_deficit_note)
         if stored.pension_surplus:
-            current = f"; {money(stored.pension_deficit_current)} due within a year is not taken off either" if stored.pension_deficit_current else ""
-            self.warn("pension_surplus", f"Pension plans that hold more than they owe show a surplus of {money(stored.pension_surplus)}: it is named here and not added{current}.")
-        elif stored.pension_deficit_current:
-            self.warn("pension_current", f"Pension and retirement amounts of {money(stored.pension_deficit_current)} due within a year are not taken off.")
+            self.warn("pension_surplus", f"Pension plans that hold more than they owe show a surplus of {money(stored.pension_surplus)}: it is named here and not added.")
         if stored.preferred_missing and stored.preferred_shares is None:
             self.missing.append(PREFERRED_MISSING)
             line(7, "preferred_shares", "-", None, PREFERRED_MISSING)

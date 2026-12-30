@@ -214,7 +214,10 @@ def test_the_margin_target_follows_the_table_and_is_not_held_at_a_limit() -> Non
 
 def test_a_base_margin_of_zero_or_below_takes_the_industry_s_margin_marked() -> None:
     found = made(years=years(STEADY, ["-9", "-8", "-1", "-7", "3", "-2"]))
-    assert value(found, "margin", "base") == D("8.65") and value(found, "margin", "bear") == D(-7) and value(found, "margin", "bull") == D(-1)
+    assert value(found, "margin", "base") == D("8.65") and value(found, "margin", "bear") is None and value(found, "margin", "bull") is None
+    assert found.drivers["margin"].used == {"bear": None, "base": D("8.65"), "bull": None}  # its own would be -7 and -1: a Bull below the Base
+    assert found.warned("margin_no_bear_bull") == ["This company's own margins are from loss years and give no Bear or Bull; set the margin to see them."]
+    assert made().warned("margin_no_bear_bull") == []
     assert found.warned("margin_not_own")[0].startswith("The margin target is not from this company's own history: its own Base would be \u22122.0%; "
                                                         "the operating margin before tax of Aerospace/Defense, 79 companies, January 2026, 8.65%, stands in.")
     assert found.of("margin", "base").why == "This company's own margins give no target; this is the operating margin of Aerospace/Defense, 79 companies, January 2026."
@@ -223,7 +226,8 @@ def test_a_base_margin_of_zero_or_below_takes_the_industry_s_margin_marked() -> 
 
 def test_without_a_confirmed_group_a_margin_below_zero_has_no_base() -> None:
     found = inputs(company(years=years(STEADY, ["-9", "-8", "-1", "-7", "3", "-2"])), PROPOSED)
-    assert value(found, "margin", "base") is None and found.drivers["margin"].used["base"] is None
+    assert value(found, "margin", "base") is None and found.drivers["margin"].used == dict.fromkeys(("bear", "base", "bull"))
+    assert value(found, "margin", "bear") is None and value(found, "margin", "bull") is None and len(found.warned("margin_no_bear_bull")) == 1
     assert any(line.startswith("the operating margin reached (Base) is missing: this company's own margins give no target") for line in found.missing)
 
 
@@ -282,9 +286,18 @@ def test_every_part_has_its_source_the_date_of_the_figure_and_the_day_read() -> 
 
 
 def test_the_rows_of_the_spread_table() -> None:
-    for cover, rating in (("8.51", "Aaa/AAA"), ("8.5", "Aa2/AA"), ("2.75", "Baa2/BBB"), ("0.21", "C2/C"), ("0.2", "D2/D"), ("0.01", "D2/D")):
+    for cover, rating in (("8.51", "Aaa/AAA"), ("2.75", "Baa2/BBB"), ("0.21", "C2/C"), ("0.01", "D2/D"), ("-3", "D2/D")):
         assert HELD.spread_of(D(cover)).rating == rating, cover
     assert (HELD.floor.rating, HELD.floor.spread) == ("Baa2/BBB", D("1.11"))
+
+
+@pytest.mark.parametrize("bound, at, below", [
+    ("8.5", "Aaa/AAA", "Aa2/AA"), ("6.5", "Aa2/AA", "A1/A+"), ("5.5", "A1/A+", "A2/A"), ("4.25", "A2/A", "A3/A-"), ("3", "A3/A-", "Baa2/BBB"),
+    ("2.5", "Baa2/BBB", "Ba1/BB+"), ("2.25", "Ba1/BB+", "Ba2/BB"), ("2", "Ba2/BB", "B1/B+"), ("1.75", "B1/B+", "B2/B"), ("1.5", "B2/B", "B3/B-"),
+    ("1.25", "B3/B-", "Caa/CCC"), ("0.8", "Caa/CCC", "Ca2/CC"), ("0.65", "Ca2/CC", "C2/C"), ("0.2", "C2/C", "D2/D")])
+def test_a_cover_exactly_at_a_bound_takes_the_row_that_starts_there_as_the_source_table_ends_the_row_below_just_under_it(bound: str, at: str, below: str) -> None:
+    """The page prints each row from its lower bound to just under the next one (6.5 to 8.499999): the bound itself is the upper row's."""
+    assert HELD.spread_of(D(bound)).rating == at and HELD.spread_of(D(bound) - D("0.000001")).rating == below
 
 
 def test_a_proposed_group_is_refused_no_base_beta_without_the_owner_s_yes() -> None:
@@ -348,6 +361,25 @@ def test_borrowings_without_an_interest_line_and_no_borrowings_at_all() -> None:
     none = made(borrowings=D(0), borrowings_opening=D(0), interest_expense=None)
     assert value(none, "debt_weight") == D(0) and value(none, "debt_spread") is None and none.warned("debt_stand_in") == []
     assert none.cost_of_capital.wacc == none.cost_of_capital.cost_of_equity and none.cost_of_capital.spread_from.startswith("no borrowings")
+
+
+def test_a_company_without_borrowings_sends_a_debt_weight_of_nought_and_a_debt_of_nought_and_needs_no_spread() -> None:
+    none = made(borrowings=D(0), borrowings_opening=D(0), interest_expense=None)
+    sent = {row["id"]: row["value"] for row in none.request()["values"] if row["case"] == "all"}
+    assert sent["debt_weight"] == 0 and sent["debt"] == 0 and "debt_spread" not in sent
+    assert not any("spread" in line or "borrowings" in line for line in none.missing)
+    unpriced = made(borrowings=D(0), borrowings_opening=D(0), interest_expense=None, market_value=None, price=None, diluted_average=None)
+    assert value(unpriced, "debt_weight") == D(0)  # nought of anything is nought: the weight does not wait for the market value
+    assert "No borrowings" in unpriced.of("debt_weight").why and value(made(market_value=None, price=None, diluted_average=None), "debt_weight") is None
+
+
+def test_an_interest_expense_stored_as_nought_or_below_is_said_as_it_is() -> None:
+    nought, below, absent = made(interest_expense=D(0)), made(interest_expense=D(-5)), made(interest_expense=None)
+    assert "an interest expense of 0 is stored" in nought.warned("debt_stand_in")[0] and "no stored interest expense" not in nought.warned("debt_stand_in")[0]
+    assert "an interest expense of \u22125 is stored" in below.warned("debt_stand_in")[0]
+    assert "no stored interest expense" in absent.warned("debt_stand_in")[0]
+    assert nought.of("debt_spread").why.startswith("An interest expense of 0 is stored, which gives no cover;") and absent.of("debt_spread").why.startswith("No interest expense is stored;")
+    assert [value(found, "debt_spread") for found in (nought, below, absent)] == [D("1.11")] * 3
 
 
 def test_no_risk_free_rate_is_named_and_gives_no_cost_of_capital() -> None:
@@ -431,9 +463,12 @@ def test_a_line_taken_from_a_name_of_one_kind_says_so() -> None:
 
 def test_the_pension_deficit_is_taken_off_a_surplus_is_named_and_not_added() -> None:
     found = made(pension_deficit=D(2940), pension_surplus=D(6205), pension_deficit_current=D(130))  # Procter & Gamble's printed amounts
-    assert value(found, "pension_deficit") == D(2940)
-    assert found.warned("pension_surplus") == ["Pension plans that hold more than they owe show a surplus of 6,205: it is named here and not added; "
-                                               "130 due within a year is not taken off either."]
+    assert value(found, "pension_deficit") == D(3070)  # the part due within a year is on the balance sheet too (SPEC-0027 §4f step 6)
+    assert "2,940 after a year and 130 due within a year" in found.of("pension_deficit").why
+    assert found.warned("pension_surplus") == ["Pension plans that hold more than they owe show a surplus of 6,205: it is named here and not added."]
+    assert found.warned("pension_current") == []
+    assert value(made(pension_deficit=None, pension_deficit_current=D(130)), "pension_deficit") == D(130)
+    assert made(pension_deficit=D(2940)).of("pension_deficit").why.startswith("Pension and other retirement deficits in the balance sheet of")
     assert not any(D(6205) == suggestion.value for suggestion in found.suggestions)
     none = made(pension_deficit=None)
     assert value(none, "pension_deficit") is None and none.warned("pension_not_counted")[0].startswith("pension and other retirement deficits are not taken off")
@@ -516,7 +551,10 @@ def test_a_warning_never_removes_a_value_only_a_missing_input_does() -> None:
 
 def test_the_request_carries_only_what_the_engine_takes() -> None:
     request = made().request()
-    assert set(request) == {"figures", "values"} and all(row["whose"] == "suggestion" for row in request["values"])
+    assert set(request) == {"figures", "values", "history"} and all(row["whose"] == "suggestion" for row in request["values"])
+    assert request["history"] == {"return_on_capital_median": made().year0["return_on_capital_median"], "return_on_capital_years": 5, "return_on_capital_note": ""}
+    short = made(years=years(STEADY[-4:])).request()["history"]
+    assert (short["return_on_capital_years"], short["return_on_capital_note"]) == (3, "The median return on invested capital is of 3 years, fewer than five.")
     assert set(request["figures"]) == {"revenue", "operating_margin", "invested_capital", "balance_day", "price", "price_day", "shares",
                                        "operating_lease_liabilities", "last_growth", "financial"}
     assert {row["id"] for row in request["values"]}.isdisjoint({"share_count", "growth_forever", "return_new_capital", "equity_weight", "relever_debt_weight", "cost_of_debt", "wacc_direct", "timing"})
@@ -640,3 +678,19 @@ def test_the_table_holds_the_inputs_and_no_value_per_share() -> None:
     assert "| MADE | steady | 1,611 (2025) | 20.0% | 10.0% / 10.0% / 10.0% | 20.0% / 20.0% / 20.0% | 2.10 / 2.10 / 2.10 | 25.0% |" in text
     assert "PRELIMINARY" in text and "| MADE | financial |" in text
     assert "per share" not in text.lower() and "a share" not in text.lower()
+
+
+def test_a_margin_whose_base_is_a_stand_in_gets_no_sentence_of_a_last_year_far_outside() -> None:
+    loss = made(years=years(STEADY, ["-9", "-8", "-1", "-7", "3", "-40"]))  # the last year is far below its own Bear of -9
+    assert value(loss, "margin", "base") == D("8.65") and [far.driver for far in loss.far_outside] == []
+
+
+def test_cut_by_the_limit_is_said_only_of_the_driver_s_own_bear_and_bull() -> None:
+    row = dict(years=(2021, 2022, 2023, 2024, 2025), values=(), n=5, row="", names={})
+    own = {"bear": D(10), "base": D(12), "bull": D(14)}
+    growth = rules.Driver("growth", history=own, used=own | {"base": D(13)}, **row)  # only the Base differs: no Bear or Bull was cut
+    cut = rules.Driver("growth", history=own | {"bull": D(30)}, used=own | {"bull": D(25)}, **row)
+    empty = rules.Driver("margin", history=dict.fromkeys(own), used=dict.fromkeys(own), **row)
+    far = rules._Work.far_outside(None, growth, empty, {"last_growth": D(40), "margin": None})
+    assert [(one.driver, one.cut_by_limit) for one in far] == [("growth", False)]
+    assert [one.cut_by_limit for one in rules._Work.far_outside(None, cut, empty, {"last_growth": D(40), "margin": None})] == [True]

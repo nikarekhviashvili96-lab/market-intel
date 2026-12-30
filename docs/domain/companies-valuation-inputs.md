@@ -169,8 +169,11 @@ round). An empty cell says that the filing names no such line; it is never a nou
 
 The approved rule takes a deficit off; it says nothing of a plan that holds more than it owes. Procter & Gamble's plans are
 together a net **asset** of 3,136 at June 2026, while `pension_deficit` shows 2,940. So two more lines are stored, read from the
-annual report's own data file (section 4's rule, added over the kinds of plan of `RetirementPlanTypeAxis` only), and the bridge
-names them in a warning until the owner decides:
+annual report's own data file (section 4's rule, added over the kinds of plan of `RetirementPlanTypeAxis` only). The owner
+decided on 2026-12-30: a surplus is never added to the value, it is shown as a warning with its amount, the same for every
+company. The part due within a year is a liability on the balance sheet like the rest (SPEC-0027 §4f step 6: "the amount on the
+balance sheet"), so step 6 takes off both and names both amounts (Boeing 6,378 + 442 = 6,820; Procter & Gamble 2,940 + 130 =
+3,070; third review of 2026-12-30):
 
 | Line | Name | From the real files | Print |
 |---|---|---|---|
@@ -292,8 +295,11 @@ reads. The code still refuses a group that is not confirmed: no Base beta, no ma
 (tested on an invented company). A table for our own eyes may be made with a proposed group; every result then carries the line
 "PRELIMINARY".
 
-**The rule on the spread table's edges.** The page gives each row as "greater than" a cover and "up to" the next; a cover of
-exactly 8.5 is therefore Aa2/AA, and one above it Aaa/AAA. Operating income at or below zero never reaches the table (SPEC-0027
+**The rule on the spread table's edges** (changed after the third review of 2026-12-30). The page's heading says "greater
+than" and "≤ to", and it prints each row from its lower bound to just under the next one (`6.5` to `8.499999`, `8.5` to
+`100000`; [[companies-sources]] §9). The two do not agree for a cover exactly at a bound; the printed upper bounds are the
+table's own numbers, so the bound belongs to the row that starts there: a cover of exactly 8.5 is Aaa/AAA and one of 8.499999
+is Aa2/AA, and so at each of the fourteen bounds (one test each). Operating income at or below zero never reaches the table (SPEC-0027
 §4c: the higher of the effective rate and the risk-free rate plus the spread of Baa2/BBB, 1.11%).
 
 **Not verified:** the same points as [[companies-sources]] §9 (where "large" ends, how the beta was corrected for cash, his raw
@@ -315,10 +321,31 @@ the run names them as missing.
   (a changed valuation allowance), each with stage 1's reason.
 - **Boeing 2025**: operating income 4,281 as reported, −5,391 without the gain of 9,672; margin of year 0 −6.0%; the kind is
   "losses or a turn-round" (below zero in five of the last five years without the gains inside: −3,147, −3,525, −775, −10,753,
-  −5,391). Its own Base margin would be −5.3%, so the group's 8.65% stands in, marked.
+  −5,391). Its own Base margin would be −5.3%, so the group's 8.65% stands in, marked. Its own Bear and Bull would be −6.0%
+  and −5.1%, a Bull below the Base. The specification is silent, so **decided for the owner until they say otherwise**
+  (coordinating session, 2026-12-30): where a company's own margins give no usable target, that holds for all three; Bear and
+  Bull get no margin suggestion and show no value until the owner sets one, with the warning "This company's own margins are
+  from loss years and give no Bear or Bull; set the margin to see them." No sentence of a last year far outside (§4l) is made
+  for such a margin.
 - **Sales to capital cannot be made for three of the ten**: Apple (the middle value is 39.13, above 10), Meta and
   Procter & Gamble (stage 1 gives no net operating assets at the end of fiscal 2022 and of fiscal 2024). The page then asks the
-  owner to set the slider. **Not verified:** why stage 1 has no net operating assets for those two year ends.
+  owner to set the slider. **The cause, found on 2026-12-30 and not repaired:** net operating assets are total assets − cash and
+  investments − (total liabilities − borrowings), and one piece of one line is not named in those filings. Meta, end of 2020,
+  2021 and 2022: `borrowings` is empty, because every way needs an amount of short-term debt (or of long-term debt due within a
+  year) and Meta names none; its first bonds are there (`LongTermDebtNoncurrent` 9,923 and finance leases 687 at the end of
+  2022). Procter & Gamble, end of fiscal 2021 and 2024: `cash_and_investments` is empty, because the piece "short-term
+  investments" is not named in those two years (its borrowings, 32,460, and both totals are stored). The cure would be to count
+  a piece that a filing does not name as none; that is a general rule of the mapping which moves figures of other companies and
+  years (a piece counted as none makes a stand-in today), so it was not made here. It is a mapping decision of stage 1.
+- **Procter & Gamble's convertible preferred shares are counted twice, by about 0.2%: a stated limit.** The diluted weighted
+  average already counts them as converted, and the factor diluted ÷ basic carries that into the share count, while the bridge
+  takes their 756 off as well. Nothing is changed: the specification's step 7 and step 10 are both followed as written.
+- **A company without borrowings** gets a debt weight of nought and a debt of nought, whether or not a price is stored, and no
+  spread: the engine then takes the cost of equity as the cost of capital. Run through the engine's files with an invented
+  company on 2026-12-30: valued in all three cases, the rows of the spread and the cost of debt shown as missing, no refusal.
+- **The request document** carries, beside the figures and the values, `history`: the median return on invested capital and its
+  number of years, for §4j's warning of a return in year 10 above twice the median (the engine's side makes the sentence), and
+  one sentence when the median is of fewer than five years. The engine's `Request` has no place for it yet.
 - **Nvidia**: the five growth rates are 61.4%, 0.2%, 125.9%, 114.2%, 65.5%; Bear, Base and Bull all stand at the limit of 25.0%,
   and the last year is far above it (SPEC-0027 §4l). Its margin is not far outside.
 - **The cover's count of shares** is not stored for Alphabet and Meta; the diluted weighted average stands in, with its warning.

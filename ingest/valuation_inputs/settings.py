@@ -111,8 +111,9 @@ class Settings:
         return found
 
     def spread_of(self, cover: Decimal) -> SpreadRow:
-        """The row of the synthetic rating: the first whose floor the cover is above."""
-        return next(row for row in self.spreads if row.above is None or cover > row.above)
+        """The row of the synthetic rating: the first whose lower bound the cover reaches. The page's heading says "greater than", and it
+        prints each row up to just under the next bound (6.5 to 8.499999), so the bound itself belongs to the row that starts there."""
+        return next(row for row in self.spreads if row.above is None or cover >= row.above)
 
     @property
     def floor(self) -> SpreadRow:

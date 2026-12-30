@@ -302,7 +302,11 @@ figures before the owner's answers to questions 5 to 7 of that specification; no
   above → rating, spread: 8.50 → Aaa/AAA 0.40%; 6.5 → Aa2/AA 0.55%; 5.5 → A1/A+ 0.70%; 4.25 → A2/A 0.78%; 3 → A3/A-
   0.89%; 2.5 → Baa2/BBB 1.11%; 2.25 → Ba1/BB+ 1.38%; 2 → Ba2/BB 1.84%; 1.75 → B1/B+ 2.75%; 1.5 → B2/B 3.21%; 1.25 →
   B3/B- 5.09%; 0.8 → Caa/CCC 8.85%; 0.65 → Ca2/CC 12.61%; 0.2 → C2/C 16.00%; below 0.2 → D2/D 19.00%. A second part
-  is "For financial service firms".
+  is "For financial service firms". The page's own bounds, read again from the saved copy on 2026-12-30: the columns
+  are headed "If interest coverage ratio is > … ≤ to", and the rows are printed as "-100000 0.199999 D2/D", "0.2 0.649999
+  C2/C", "0.65 0.799999 Ca2/CC" … "6.5 8.499999 Aa2/AA", "8.5 100000 Aaa/AAA": each row ends just under the next bound,
+  so the heading and the numbers disagree about a cover exactly at a bound. Our rule follows the numbers: the bound
+  itself belongs to the row that starts there.
 
 **Not verified:** how "large" is drawn (the page does not say; a table for smaller firms is not on it); which of the
 five premiums he himself uses in a valuation; how the unlevered beta was corrected for cash; that our industry groups
