@@ -216,6 +216,47 @@ Nothing beyond what the nightly job writes itself. The job stores every line und
 the merge the first run reads every stored report again under mapping 13 (lines version 7), which adds the new lines' figures to the reports
 already stored, and reads the data files again in the same run. No migration, no permission.
 
+## 8. The held sources of the cost of capital: one versioned file (second part of T2)
+
+`ingest/valuation_inputs/settings.json`, version 1, holds what SPEC-0027 §4c takes from outside and nothing else. The terms and
+the first reading are in [[companies-sources]] §7 to §9; this section says what was read again on **2026-12-30** for the file,
+each page once, by a plain request with a generic client name, saved outside the repository, its rows read by a script, and what
+the file holds of it. All four pages of the university answered; none refused automated reading. The tests are in
+`tests/test_valuation_rules.py` (every source of the file is named in `docs/domain/`; the rows below are the file's).
+
+| What | Address | Date of the data | Read |
+|---|---|---|---|
+| Equity risk premium: 4.62% on 1 December 2026 ("Trailing 12 month, with adjusted payout"), solved against a Treasury rate of 4.96%; the basis held is the Treasury rate as it stands (the other, 4.84% over 4.74%, is written beside it and not used); both add up to 9.58% | `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm` | 1 December 2026 | 2026-12-30 |
+| Beta without debt, column "Unlevered beta corrected for cash", table "Betas by Sector (US)" | `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/Betas.html` | "Data used is as of January 2026" | 2026-12-30 |
+| Operating margin before tax, column "Pre-tax Unadjusted Operating Margin" (the sixth column; beside it stand a margin before share-based pay, margins after tax and adjusted ones, none of which is used), table "Margins by Sector (US)" | `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html` | "Data used is as of January 2026" | 2026-12-30 |
+| Default spreads by interest cover, part "For large non-financial service firms", the fifteen rows of [[companies-sources]] §9; read again, every row equal | `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html` | "Data used is as of January 2026" | 2026-12-30 |
+| US statutory tax rate, 21% | `https://www.govinfo.gov/content/pkg/USCODE-2024-title26/html/USCODE-2024-title26-subtitleA-chap1-subchapA-partII-sec11.htm` | 2024 Edition | 2026-12-29 ([[companies-sources]] §7; not read again) |
+| Risk-free rate: not in the file; the stored series `DGS10`, credited "Source: U.S. Treasury via Federal Reserve H.15" | [[fred-replacement]] §7 | the stored day | — |
+
+The rows of the two tables that the file holds, as printed (the eight groups proposed for the ten companies):
+
+| Industry group | Number of firms | Unlevered beta corrected for cash | Pre-tax Unadjusted Operating Margin |
+|---|---|---|---|
+| Aerospace/Defense | 79 | 0.87 | 8.65% |
+| Auto & Truck | 33 | 1.31 | 2.32% |
+| Computers/Peripherals | 36 | 1.32 | 22.48% |
+| Household Products | 110 | 0.74 | 18.62% |
+| Retail (General) | 23 | 0.78 | 6.80% |
+| Semiconductor | 66 | 1.50 | 35.33% |
+| Software (Entertainment) | 77 | 1.02 | 33.85% |
+| Software (System & Application) | 309 | 1.25 | 32.98% |
+
+**The industry group of each of the ten is a proposal, not confirmed by the owner.** The file holds each with `"confirmed": false`,
+and the code refuses a group that is not confirmed: no Base beta, no margin stand-in, and the missing input is named. A table
+for our own eyes may be made with the proposed groups; every result then carries the line "PRELIMINARY".
+
+**The rule on the spread table's edges.** The page gives each row as "greater than" a cover and "up to" the next; a cover of
+exactly 8.5 is therefore Aa2/AA, and one above it Aaa/AAA. Operating income at or below zero never reaches the table (SPEC-0027
+§4c: the higher of the effective rate and the risk-free rate plus the spread of Baa2/BBB, 1.11%).
+
+**Not verified:** the same points as [[companies-sources]] §9 (where "large" ends, how the beta was corrected for cash, his raw
+data); that the margin column holds operating income as our lines do; no figure was compared with a second source.
+
 ## 7. For the reader of the printed reports
 
 Not at hand, each for the newest fiscal year and the one before:

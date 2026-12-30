@@ -1,0 +1,111 @@
+{
+ "version": 1,
+ "about": "The held sources of the valuation that are not ours (SPEC-0027 REQ-2703, §4c): the equity risk premium with its day, the rate it was solved against and its basis; the rows of the beta table and of the margin table for the industry groups in use; the table of default spreads by interest cover; the statutory tax rate. Every source has its address, the date of its data and the day we read it, and is named in docs/domain/ (a test holds that). Percentages are in percent. `groups`: the one industry group of each company; a group with \"confirmed\": false is a PROPOSAL and gives no Base beta and no margin stand-in until the owner has confirmed it. Changed by a pull request, with a new version.",
+ "equity_premium": {
+  "value": "4.62",
+  "day": "2026-12-01",
+  "solved_against": "4.96",
+  "basis": "the Treasury rate as it stands",
+  "other_basis": {"basis": "the Treasury rate net of the US default spread", "value": "4.84", "rate": "4.74"},
+  "implied_return": "9.58",
+  "kind": "Trailing 12 month, with adjusted payout",
+  "oldest_days": 45,
+  "apart_points": "0.50",
+  "source": "Aswath Damodaran, New York University, Stern School of Business: home page",
+  "address": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm",
+  "read": "2026-12-30",
+  "domain": "companies-sources"
+ },
+ "betas": {
+  "table": "Betas by Sector (US)",
+  "column": "Unlevered beta corrected for cash",
+  "data_as_of": "January 2026",
+  "source": "Aswath Damodaran, New York University, Stern School of Business",
+  "address": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/Betas.html",
+  "read": "2026-12-30",
+  "domain": "companies-sources",
+  "rows": [
+   {"group": "Aerospace/Defense", "firms": 79, "beta": "0.87"},
+   {"group": "Auto & Truck", "firms": 33, "beta": "1.31"},
+   {"group": "Computers/Peripherals", "firms": 36, "beta": "1.32"},
+   {"group": "Household Products", "firms": 110, "beta": "0.74"},
+   {"group": "Retail (General)", "firms": 23, "beta": "0.78"},
+   {"group": "Semiconductor", "firms": 66, "beta": "1.50"},
+   {"group": "Software (Entertainment)", "firms": 77, "beta": "1.02"},
+   {"group": "Software (System & Application)", "firms": 309, "beta": "1.25"}
+  ]
+ },
+ "margins": {
+  "table": "Margins by Sector (US)",
+  "column": "Pre-tax Unadjusted Operating Margin",
+  "data_as_of": "January 2026",
+  "source": "Aswath Damodaran, New York University, Stern School of Business",
+  "address": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+  "read": "2026-12-30",
+  "domain": "companies-sources",
+  "rows": [
+   {"group": "Aerospace/Defense", "firms": 79, "margin": "8.65"},
+   {"group": "Auto & Truck", "firms": 33, "margin": "2.32"},
+   {"group": "Computers/Peripherals", "firms": 36, "margin": "22.48"},
+   {"group": "Household Products", "firms": 110, "margin": "18.62"},
+   {"group": "Retail (General)", "firms": 23, "margin": "6.80"},
+   {"group": "Semiconductor", "firms": 66, "margin": "35.33"},
+   {"group": "Software (Entertainment)", "firms": 77, "margin": "33.85"},
+   {"group": "Software (System & Application)", "firms": 309, "margin": "32.98"}
+  ]
+ },
+ "spreads": {
+  "table": "Ratings, Interest Coverage Ratios and Default Spread",
+  "part": "For large non-financial service firms",
+  "data_as_of": "January 2026",
+  "source": "Aswath Damodaran, New York University, Stern School of Business",
+  "address": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html",
+  "read": "2026-12-30",
+  "domain": "companies-sources",
+  "floor_rating": "Baa2/BBB",
+  "rows": [
+   {"above": "8.5", "rating": "Aaa/AAA", "spread": "0.40"},
+   {"above": "6.5", "rating": "Aa2/AA", "spread": "0.55"},
+   {"above": "5.5", "rating": "A1/A+", "spread": "0.70"},
+   {"above": "4.25", "rating": "A2/A", "spread": "0.78"},
+   {"above": "3", "rating": "A3/A-", "spread": "0.89"},
+   {"above": "2.5", "rating": "Baa2/BBB", "spread": "1.11"},
+   {"above": "2.25", "rating": "Ba1/BB+", "spread": "1.38"},
+   {"above": "2", "rating": "Ba2/BB", "spread": "1.84"},
+   {"above": "1.75", "rating": "B1/B+", "spread": "2.75"},
+   {"above": "1.5", "rating": "B2/B", "spread": "3.21"},
+   {"above": "1.25", "rating": "B3/B-", "spread": "5.09"},
+   {"above": "0.8", "rating": "Caa/CCC", "spread": "8.85"},
+   {"above": "0.65", "rating": "Ca2/CC", "spread": "12.61"},
+   {"above": "0.2", "rating": "C2/C", "spread": "16.00"},
+   {"above": null, "rating": "D2/D", "spread": "19.00"}
+  ]
+ },
+ "statutory_tax": {
+  "value": "21",
+  "data_as_of": "United States Code, 2024 Edition, title 26, section 11(b)",
+  "source": "U.S. Government Publishing Office",
+  "address": "https://www.govinfo.gov/content/pkg/USCODE-2024-title26/html/USCODE-2024-title26-subtitleA-chap1-subchapA-partII-sec11.htm",
+  "read": "2026-12-29",
+  "domain": "companies-sources"
+ },
+ "risk_free": {
+  "series": "DGS10",
+  "credit": "Source: U.S. Treasury via Federal Reserve H.15",
+  "oldest_days": 7,
+  "domain": "fred-replacement"
+ },
+ "groups": {
+  "MSFT": {"group": "Software (System & Application)", "confirmed": false, "proposed": "2026-12-30"},
+  "WMT": {"group": "Retail (General)", "confirmed": false, "proposed": "2026-12-30"},
+  "BA": {"group": "Aerospace/Defense", "confirmed": false, "proposed": "2026-12-30"},
+  "AAPL": {"group": "Computers/Peripherals", "confirmed": false, "proposed": "2026-12-30"},
+  "GOOGL": {"group": "Software (Entertainment)", "confirmed": false, "proposed": "2026-12-30"},
+  "AMZN": {"group": "Retail (General)", "confirmed": false, "proposed": "2026-12-30"},
+  "META": {"group": "Software (Entertainment)", "confirmed": false, "proposed": "2026-12-30"},
+  "NVDA": {"group": "Semiconductor", "confirmed": false, "proposed": "2026-12-30"},
+  "TSLA": {"group": "Auto & Truck", "confirmed": false, "proposed": "2026-12-30"},
+  "PG": {"group": "Household Products", "confirmed": false, "proposed": "2026-12-30"}
+ },
+ "typed_from_print": []
+}
