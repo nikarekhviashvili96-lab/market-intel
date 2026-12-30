@@ -5,7 +5,7 @@ title: Companies — the figures of the first ten companies, for checking before
 status: living
 updated: 2026-12-30
 related:
-  - "[[PLAN-0017-companies-stage-1]]"
+  - "[[yahoo-company-data]]"
 ---
 
 # The figures of the first ten companies, before anything is stored
