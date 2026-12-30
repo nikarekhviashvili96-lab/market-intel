@@ -219,6 +219,29 @@ def test_the_migration_of_the_overview_only_adds() -> None:
     assert [form for form in OVERVIEW_ALLOWED if sum(bool(re.fullmatch(form, one)) for one in found) != 1] == []
 
 
+COMPARISON = re.sub(r"--[^\n]*", "", FILE.with_name("20261231000300_spec0026_comparison.sql").read_text(encoding="utf-8"))
+MARKS = r"companies\.list_marks"
+OWNER = r"\(select core\.app_role\(\)\) = 'owner'"
+COMPARISON_ALLOWED = (  # each exactly once
+    r"alter table companies\.additions add column for_comparison boolean not null default false",
+    r"grant insert \(for_comparison\) on companies\.additions to authenticated",
+    rf"create table {MARKS} \(.*\)", rf"alter table {MARKS} enable row level security",
+    rf"create trigger append_only before update or delete on {MARKS} for each row execute function core\.refuse_change\(\)",
+    rf"create trigger no_truncate before truncate on {MARKS} for each statement execute function core\.refuse_change\(\)",
+    rf"create policy read_owner on {MARKS} for select to authenticated using \({OWNER}\)",
+    rf"create policy insert_owner on {MARKS} for insert to authenticated with check \({OWNER} and created_by = \(select auth\.uid\(\)\)\)",
+    rf"revoke all on {MARKS} from {EVERYONE}", rf"grant select on {MARKS} to authenticated",
+    rf"grant insert \(company_id, created_by\) on {MARKS} to authenticated",
+    r"create or replace view companies\.company_list with \(security_invoker = true\) as select .*",
+)
+
+
+def test_the_migration_of_the_comparison_mark_only_adds() -> None:
+    found = statements(COMPARISON)
+    assert [one for one in found if not any(re.fullmatch(form, one) for form in COMPARISON_ALLOWED)] == []
+    assert [form for form in COMPARISON_ALLOWED if sum(bool(re.fullmatch(form, one)) for one in found) != 1] == []
+
+
 def test_what_is_typed_is_never_a_pattern() -> None:
     [body] = re.findall(r"create function .*?\$\$(.*?)\$\$", CODE, flags=re.S)
     assert "'[^A-Z0-9]+'" in body and not re.search(r"\b(i?like|similar|execute|format)\b|~", body, flags=re.I)

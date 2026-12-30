@@ -13,7 +13,7 @@
 # each ticker by the rule of the site's own table before the SEC is asked, and stops the run when one does not pass or
 # there are more than ten or one is not among the ten companies the owner named (NAMED in the code): any other
 # company needs his press on the site. A company added this way has no wish behind it; one already on the site is read again only
-# with `refresh`; an unknown ticker is only counted. The ten new companies of a Tbilisi day hold for the site's wishes
+# with `refresh`; an unknown ticker is only counted. The limit of new companies of a Tbilisi day (MOST_A_DAY in the code) holds for the site's wishes
 # and these tickers together. The run writes with the same rights as before: it cannot add a wish or a
 # choice of the owner (an industry, a peer), and this code proposes no peer. NOT VERIFIED on GitHub itself: that its pages and its API show the inputs of a run to nobody but those
 # who may start one; its documents were not read for this.

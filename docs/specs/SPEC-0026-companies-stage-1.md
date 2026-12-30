@@ -262,3 +262,6 @@ Research report.
   adjusted for leases, never mixed, and the tax rate (REQ-2607, AC-2608); enterprise value (§4a); the control numbers
   from the printed annual reports of Microsoft, Walmart and Boeing (REQ-2624, AC-2623, M-2601); the playbooks as
   drafts marked "draft" (REQ-2610, AC-2611); the contact line as a repository secret (Q11). Not re-reviewed.
+- 2026-12-31 — the owner's order of 2026-12-30, after the approval: Compare and peers are no longer held to the companies on the
+  site (REQ-2613, REQ-2614), one read for a comparison is kept off the list, and the day's limit is twenty (REQ-2602). The text above
+  stays as it was approved; what is built is told in PLAN-0017, "გადახრები".
