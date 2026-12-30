@@ -1,6 +1,6 @@
 // What the list of companies says of each (SPEC-0026 REQ-2602, REQ-2622, REQ-2625), from the stored rows.
 import { formatDate } from "@/lib/format";
-import { OPEN_MINUTES, OPEN_MS, type CompanyLink, type Said } from "./ask";
+import { DAY_FULL, OPEN_MINUTES, OPEN_MS, type CompanyLink, type Said } from "./ask";
 import { noIndustry, playbookOf } from "./playbooks";
 import { ALREADY, sameTicker, type CompanyRow, type Listed, type Reading } from "./load";
 
@@ -44,6 +44,16 @@ const leftOf = (asked: string, now: Date): number => Math.max(0, Date.parse(aske
 const openState = (asked: string, now: Date): { state: string; note: string | null } =>
   leftOf(asked, now) ? { state: "Waiting to be read", note: null } : { state: "No answer came", note: "The reading did not start, or it failed. Add it again." };
 
+/** How the reading of a company asked for stands where it is waited for: on its way (`left`), or why there is nothing. */
+export function waitingOf(asked: string, reading: Reading | null, now: Date): { text: string; left: number | null } {
+  if (reading) {
+    const { state, note } = wishState(reading);
+    return { text: `${state}.${note ? ` ${note}` : ""}`, left: null };
+  }
+  const left = leftOf(asked, now);
+  return left ? { text: "Reading, a few minutes. It shows here by itself.", left } : { text: `No answer came within ${OPEN_MINUTES} minutes: the reading did not start, or it failed.`, left: null };
+}
+
 /** So long after a press the line under the box still speaks of it. */
 const SAID_MS = 60 * 60_000;
 
@@ -69,7 +79,7 @@ export function saidOf({ companies, readings, wishes }: Listed, now: Date): Said
     return say(`${ticker} is on the site.`, false, link);
   }
   if (reading.outcome === "unknown ticker") return say(`The SEC’s list has no company with the ticker ${ticker}. Nothing was added.`, true);
-  if (reading.outcome === "day limit reached") return say(`${ticker} was not read: ten new companies a day is the limit, those added by hand included. Add it again after midnight in Tbilisi.`, true);
+  if (reading.outcome === "day limit reached") return say(`${ticker} was not read: ${DAY_FULL} Add it again after midnight in Tbilisi.`, true);
   return say(`${ticker} could not be read. The list says why.`, true);
 }
 

@@ -7,17 +7,17 @@
 // moment the server named.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { ask } from "@/app/components/GenerateNewsletter";
 import { TickerLogo } from "@/app/components/Logo";
 import PendingButton from "@/app/components/PendingButton";
 import SearchField, { type Taken } from "@/app/components/SearchField";
 import { buttonClass } from "@/app/portfolio/ui";
-import { BAD_TICKER, cleanTicker, sameListing, type CompanyLink, type CompanySuggestion, type Said } from "@/lib/companies/ask";
+import { BAD_TICKER, cleanTicker, MOST_A_DAY, sameListing, type CompanyLink, type CompanySuggestion, type Said } from "@/lib/companies/ask";
 import { cn } from "@/lib/utils";
+import { useLookAgain } from "./useLookAgain";
 
-const LOOK_AGAIN_MS = 15_000;
-const HINT = "A US company by its ticker or its name, at most ten new ones a day.";
+const HINT = `A US company by its ticker or its name, at most ${MOST_A_DAY} new ones a day.`;
 /** `waits`: true only until the company asked for has an answer, which then takes its place. */
 type Line = Omit<Said, "left"> & { waits?: boolean };
 
@@ -29,26 +29,11 @@ export default function AddCompany({ said }: { said: Said | null }) {
   const line = useId();
 
   const left = said?.left ?? null;
-  useEffect(() => {
-    if (left === null) return;
-    const end = Date.now() + left;
-    const look = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    const timer = setInterval(() => {
-      look();
-      if (Date.now() > end) clearInterval(timer); // the look after the last moment brings the sentence that says so
-    }, LOOK_AGAIN_MS);
-    document.addEventListener("visibilitychange", look);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", look);
-    };
-  }, [left, router]);
+  useLookAgain(left);
 
   /** Null: it is on its way, or its page opens; "keep": refused, so what was typed stays in the box. */
   async function add({ symbol, suggestion }: Taken<CompanySuggestion>): Promise<null | "keep"> {
-    if (suggestion?.site) {
+    if (suggestion?.site && !suggestion.site.comparison) {
       router.push(suggestion.site.href);
       return null;
     }
@@ -59,7 +44,7 @@ export default function AddCompany({ said }: { said: Said | null }) {
     }
     setAnswer(null);
     setSending(true); // the button answers at once and cannot be sent twice; the server holds a second press too
-    const { status, body } = await ask<{ unsure?: string }>("/api/companies/add", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticker: asked }) });
+    const { status, body } = await ask<{ unsure?: string; listed?: CompanyLink }>("/api/companies/add", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticker: asked }) });
     setSending(false);
     if (body.error !== undefined) {
       const { error, link = null, stored } = body as { error: string; link?: CompanyLink | null; stored?: boolean };
@@ -68,8 +53,10 @@ export default function AddCompany({ said }: { said: Said | null }) {
       return "keep";
     }
     if (status === 202 && body.unsure) setAnswer({ text: body.unsure, link: null, bad: false, waits: true });
+    // it was read for a comparison before: now it is on the list, and nothing is read again
+    if (body.listed) setAnswer({ text: `${asked} is on your list now.`, link: body.listed, bad: false });
     startReading(() => router.refresh());
-    return status === 202 ? null : "keep";
+    return status === 202 || body.listed ? null : "keep";
   }
 
   const answered = answer?.waits && !reading && said !== null && left === null;
@@ -100,7 +87,7 @@ export default function AddCompany({ said }: { said: Said | null }) {
               <span className="block truncate font-semibold">{found.name}</span>
               <span className="block text-xs text-muted-foreground">{[found.symbol, found.exchange].filter(Boolean).join(" · ")}</span>
             </span>
-            {found.site ? <span className="type-meta shrink-0 text-ink-2">On the site</span> : null}
+            {found.site ? <span className="type-meta shrink-0 text-ink-2">{found.site.comparison ? "Read for a comparison" : "On the site"}</span> : null}
           </>
         )}
         buttons={() => (

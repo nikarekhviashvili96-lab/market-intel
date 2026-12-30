@@ -14,6 +14,7 @@ import { buildPage } from "@/lib/companies/view";
 import { formatDate } from "@/lib/format";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
+import AddToList from "../AddToList";
 import CompanyView from "../CompanyView";
 
 type Params = Promise<{ company: string }>;
@@ -38,6 +39,7 @@ async function Company({ params }: { params: Params }) {
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <BackLink fallback="/companies" label="the list of companies" />
+      {found.is === "company" && found.stored.company.for_comparison ? <AddToList company={found.stored.company.id} /> : null}
       <Body found={found} />
     </main>
   );

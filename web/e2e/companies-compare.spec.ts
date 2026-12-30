@@ -116,7 +116,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       test.setTimeout(150_000);
       await logIn(page);
       await open(page, FOUR, "growth");
-      await expect(page.getByTestId("compare-companies").locator("a")).toHaveCount(4);
+      await expect(page.getByTestId("compare-companies").locator("a:not([aria-label])")).toHaveCount(4);
       await expect(page.getByTestId("compare-warning")).toHaveText(["Fiscal years end at different times: ZZTOOL June 2026, ZZFORG June 2026, ZZMILL December 2025, ZZLOSS September 2026."]);
       await expect(page.getByTestId("compare-failed")).toHaveText("An audit check failed, so the figures that rest on it are left empty here: ZZTOOL, ZZMILL (the balance sheet balances).");
       // all four small pictures are there; on a phone the one of the open angle is the chart under them
@@ -197,12 +197,16 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
 test("Compare: choose, copy the address and open it again; odd addresses; a bank; from the company's page", async ({ page, context }) => {
   test.setTimeout(90_000);
   await logIn(page);
-  // nothing chosen: the page asks for two and offers every company of the site
+  // nothing chosen: the page asks for two, and the search field offers the companies of the list before a letter is typed
   await page.goto("/companies/compare");
   await expect(page.getByTestId("compare-few")).toBeVisible();
-  const choose = page.getByTestId("compare-few");
-  for (const ticker of ["ZZTOOL", "ZZMILL", "ZZLOSS"]) await choose.getByLabel(new RegExp(`^${ticker},`)).check();
-  await choose.getByRole("button", { name: "Compare" }).click();
+  const field = page.getByRole("combobox", { name: "Company to compare" });
+  await expect(page.getByRole("button", { name: "Choose", exact: true })).toBeEnabled();
+  for (const ticker of ["ZZTOOL", "ZZMILL", "ZZLOSS"]) {
+    await field.click();
+    await page.locator(`[role="option"][data-symbol="${ticker}"]`).click();
+    await expect(page.locator(`[data-company="${ticker}"]`)).toBeVisible();
+  }
   await expect(page).toHaveURL(/\/companies\/compare\?companies=ZZTOOL,ZZMILL,ZZLOSS&angle=growth&period=year$/);
   await shown(page, "growth");
   await page.getByRole("navigation", { name: "Angle" }).getByRole("link", { name: "Debt" }).click();
@@ -224,7 +228,7 @@ test("Compare: choose, copy the address and open it again; odd addresses; a bank
   // a fifth company is refused with a sentence, after unknown and doubled names are dropped; a name that is none; an angle that does not exist
   await open(page, "/companies/compare?companies=ZZNOPE,ZZTOOL,zztool,ZZFORG,ZZMILL,ZZLOSS,ZZBANK", "growth");
   await expect(page.getByTestId("compare-note")).toHaveText(["ZZNOPE is not on the site, so it was left out.", "Compare shows at most four companies: ZZBANK was left out."]);
-  await expect(page.getByTestId("compare-companies").locator("a")).toHaveText([/ZZTOOL/, /ZZFORG/, /ZZMILL/, /ZZLOSS/]);
+  await expect(page.getByTestId("compare-companies").locator("a:not([aria-label])")).toHaveText([/ZZTOOL/, /ZZFORG/, /ZZMILL/, /ZZLOSS/]);
   await open(page, "/companies/compare?companies=ZZTOOL,ZZNOPE,%3Cb%3E,ZZFORG&angle=verdict&period=x", "growth");
   await expect(page.getByTestId("compare-note")).toHaveText([
     "One name in the address is not a company’s ticker and was left out.",
@@ -243,6 +247,89 @@ test("Compare: choose, copy the address and open it again; odd addresses; a bank
   await row(page, "operating_margin").locator("[data-reason]").click();
   await expect(page.getByTestId("explain")).toContainText("Does not fit this kind of company");
 });
+
+// the owner's order of 2026-12-30: a company that is not on the site is read for the comparison only. The press on "Choose" is answered here
+// and its wish put into the fake, as the route does (tests/companies-add.test.ts); what the job would store is put there too.
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`for a comparison only, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test(`Compare at ${width} px: one that is not on the site is read, shows by itself, stays off the list, and one press adds it`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const put = (body: object) => fetch(`${FAKE_URL}/__fake/companies`, { method: "POST", body: JSON.stringify(body) });
+      const picture = async (name: string, whole = true) => {
+        for (const theme of ["light", "dark"]) {
+          await dress(page, theme);
+          const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+          expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), `${name}, ${theme}`).toEqual([]);
+          expect(await sideways(page), `${name}, ${theme}: sideways`).toBeLessThanOrEqual(0);
+          if (phone && whole) {
+            await page.setViewportSize({ width: 320, height: 812 });
+            expect(await sideways(page), `${name}, ${theme}: sideways at 320 px`).toBeLessThanOrEqual(0);
+            await page.setViewportSize({ width, height: 812 });
+          }
+          if (!process.env.CI) await page.screenshot({ path: `test-results/screens/compare-${name}-${theme}-${width}.png`, fullPage: whole, animations: "disabled" });
+        }
+        await dress(page, "light");
+      };
+      await fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" }); // as it was before
+      await put({ hide: "ZZMILL", listings: [["ZZMILL", "INVENTED ROLLING MILLS", "NYSE", "990003"], ["ZZOTC", "INVENTED OVER THE COUNTER INC", null, "990502"]] });
+      await logIn(page);
+      await page.goto("/companies/compare?companies=ZZTOOL");
+      const field = page.getByRole("combobox", { name: "Company to compare" });
+      await expect(page.getByRole("button", { name: "Choose", exact: true })).toBeEnabled();
+      await field.fill("invented");
+      const options = page.getByRole("option");
+      await expect(options.filter({ hasText: "Is read first" })).toHaveCount(2);
+      await expect(options.first(), "his own come first").toContainText("On your list");
+      expect((await options.first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await picture("choice", false);
+      await page.route("**/api/companies/add", async (route) => {
+        expect(route.request().postDataJSON()).toEqual({ ticker: "ZZMILL", comparison: true });
+        await put({ wish: "ZZMILL", comparison: true });
+        await route.fulfill({ status: 202, json: { started: true } });
+      });
+      await field.fill("zzmill");
+      await expect(options).toHaveCount(1);
+      await field.press("Enter");
+      await expect(page).toHaveURL(/companies=ZZTOOL,ZZMILL&/);
+      const waits = page.locator('[data-waiting="ZZMILL"]');
+      await expect(waits).toContainText("Reading, a few minutes.");
+      await expect(page.getByTestId("compare-few")).toContainText("by itself");
+      await picture("waits");
+      await put({ revealed: true, reading: { outcome: "stored" } });
+      await expect(page.locator('[data-company="ZZMILL"]'), "without a touch").toBeVisible({ timeout: 25_000 });
+      await shown(page, "growth");
+      expect(await faults(page, phone)).toBe("");
+      await picture("read");
+
+      // it is in no list; its own page opens and one press puts it on the list
+      await page.goto("/companies");
+      await expect(page.locator('[data-company="ZZTOOL"]')).toBeVisible();
+      await expect(page.locator('[data-company="ZZMILL"]')).toHaveCount(0);
+      expect(await page.getByRole("main").textContent()).not.toContain("ZZMILL");
+      await page.goto("/companies/ZZMILL");
+      const only = page.getByTestId("comparison-only");
+      await expect(only).toContainText("Read for a comparison only");
+      await picture("own-page", false);
+      await only.getByRole("button", { name: "Add to my list" }).click();
+      await expect(only).toHaveCount(0);
+      await page.goto("/companies");
+      await expect(page.locator('[data-company="ZZMILL"]')).toBeVisible();
+
+      // a reading that failed says why, and one that never answered offers another try
+      await page.unroute("**/api/companies/add");
+      await put({ wish: "ZZOTC", comparison: true, minutes: 16 });
+      await page.goto("/companies/compare?companies=ZZTOOL,ZZOTC");
+      await expect(page.locator('[data-waiting="ZZOTC"]')).toContainText("No answer came within 15 minutes");
+      await page.getByRole("button", { name: "Try again: ZZOTC" }).click();
+      await expect(page.locator('[data-waiting="ZZOTC"]')).toContainText("not set up on this site");
+      await picture("late");
+      await page.getByRole("link", { name: /^Take INVENTED OVER/ }).click();
+      await expect(page.locator('[data-waiting="ZZOTC"]')).toHaveCount(0);
+      await expect(page).toHaveURL(/companies=ZZTOOL&/);
+    });
+  });
+}
 
 test("Compare is the owner's alone: a viewer and an account without a role get not found with no word of a company; nobody gets the login", async ({ page, playwright, baseURL }) => {
   await logIn(page);

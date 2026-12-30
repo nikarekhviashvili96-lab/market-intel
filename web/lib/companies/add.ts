@@ -7,35 +7,59 @@
 // generate.ts `github`: a redirect is refused, not followed) and is never returned or logged.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { github, listRuns } from "@/lib/newsletter-generate";
-import type { CompanyLink } from "./ask";
-import { linkOf } from "./list";
+import { MOST_A_DAY, OPEN_MS } from "./ask";
 import { every, sameTicker, schema, type CompanyRow } from "./load";
 
 const WORKFLOW = "companies.yml";
-/** New companies a day in Tbilisi, as the job counts them: those asked for here and those given by hand in GitHub, together. */
-export const MOST_A_DAY = 10;
 /** GitHub lists a new run some seconds after its start: for so long a second press is held by the stored wish. */
 export const PRESS_MS = 2 * 60_000;
 
 const table = (supabase: SupabaseClient, name: string) => schema(supabase).from(name);
 
 /** The company with this ticker that is on the site already, or null. Throws when it cannot be read. */
-export async function onTheSite(supabase: SupabaseClient, ticker: string): Promise<CompanyLink | null> {
-  const { data, error } = await table(supabase, "company_list").select("id, name, ticker").eq("ticker", sameTicker(ticker)).limit(1);
+export async function onTheSite(supabase: SupabaseClient, ticker: string): Promise<CompanyRow | null> {
+  const { data, error } = await table(supabase, "company_list").select("*").eq("ticker", sameTicker(ticker));
   if (error) throw new Error("the companies could not be read");
-  const [company] = data as Pick<CompanyRow, "id" | "name" | "ticker">[];
-  return company ? linkOf(company) : null;
+  // two can carry one ticker after a renaming: one on his list is the one meant
+  return (data as CompanyRow[]).sort((a, b) => Number(a.for_comparison ?? false) - Number(b.for_comparison ?? false))[0] ?? null;
+}
+
+/** Whether the SEC's list, as the job stored it, has this ticker. Throws when it cannot be read. */
+export async function isListed(supabase: SupabaseClient, ticker: string): Promise<boolean> {
+  const { data, error } = await table(supabase, "listings_current").select("ticker").eq("ticker", sameTicker(ticker)).limit(1);
+  if (error) throw new Error("the stored list could not be read");
+  return (data as unknown[]).length > 0;
+}
+
+/** Puts a company that was read for a comparison only on his list, under his own session: one mark, once. False: the database refused. */
+export async function putOnList(supabase: SupabaseClient, owner: string, company: string): Promise<boolean> {
+  const { error } = await table(supabase, "list_marks").insert({ company_id: company, created_by: owner });
+  return !error || error.code === "23505"; // it has its mark already
 }
 
 /** Whether the day's new companies are used up: those whose FIRST stored reading ended since midnight in Tbilisi, whether they were asked
- *  for here or given by hand; a new reading of a company that was there does not count. Throws when it cannot be read. */
-export async function dayIsFull(supabase: SupabaseClient, now: Date): Promise<boolean> {
+ *  for here or given by hand, and those still on their way; a new reading of a company that was there does not count. Two presses of the
+ *  same moment can both pass here: the job, of which one run goes at a time, counts again and decides. Throws when it cannot be read. */
+export async function dayIsFull(supabase: SupabaseClient, now: Date, ticker: string): Promise<boolean> {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tbilisi" }).format(now);
   const midnight = Date.parse(`${day}T00:00:00+04:00`); // Tbilisi is UTC+4 all year
-  const stored = await every<{ company_id: string; ended_at: string }>(schema(supabase), "readings", "company_id, ended_at", ["ended_at", "id"], (query) => query.eq("outcome", "stored"));
+  const [ended, wishes] = await Promise.all([
+    every<{ addition_id: string | null; company_id: string; ended_at: string; outcome: string }>(schema(supabase), "readings", "addition_id, company_id, ended_at, outcome", ["ended_at", "id"], (query) => query),
+    openWishes(supabase, now),
+  ]);
+  const stored = ended.filter((r) => r.outcome === "stored");
+  const answered = new Set(ended.map((r) => r.addition_id));
+  const open = new Set(wishes.filter((w) => !answered.has(w.id)).map((w) => sameTicker(w.ticker)));
+  open.delete(sameTicker(ticker)); // asked for again, it is still one
   const before = new Set(stored.filter((r) => Date.parse(r.ended_at) < midnight).map((r) => r.company_id));
-  return new Set(stored.map((r) => r.company_id).filter((company) => !before.has(company))).size >= MOST_A_DAY;
+  return new Set(stored.map((r) => r.company_id).filter((company) => !before.has(company))).size + open.size >= MOST_A_DAY;
 }
+
+const openWishes = async (supabase: SupabaseClient, now: Date): Promise<{ id: string; ticker: string }[]> => {
+  const { data, error } = await table(supabase, "additions").select("id, ticker").gte("created_at", new Date(now.getTime() - OPEN_MS).toISOString());
+  if (error) throw new Error("the wishes could not be read");
+  return data as { id: string; ticker: string }[];
+};
 
 type Wished = { id: string; created_at: string };
 const wishedSince = async (supabase: SupabaseClient, from: number): Promise<Wished[]> => {
@@ -49,6 +73,16 @@ export const askedJustNow = async (supabase: SupabaseClient): Promise<boolean> =
 
 /** Whether a run is going or waiting. Throws when GitHub does not say. */
 export const isReading = async (token: string): Promise<boolean> => (await listRuns(token, WORKFLOW)).some((run) => run.status !== "completed");
+
+/** Whether a run waits for its turn: it reads every wish stored before it begins. Throws when GitHub does not say. */
+export const isWaiting = async (token: string): Promise<boolean> => (await listRuns(token, WORKFLOW)).some((run) => run.status !== "completed" && run.status !== "in_progress");
+
+/** Stores a wish for a comparison only. While a run goes it is stored too: GitHub lets the next run wait for the one that goes
+ *  (companies.yml `concurrency`), so two to four companies can be chosen one after another. Throws when it could not be stored. */
+export async function storeForComparison(supabase: SupabaseClient, owner: string, ticker: string): Promise<void> {
+  const { error } = await table(supabase, "additions").insert({ ticker, created_by: owner, for_comparison: true });
+  if (error) throw new Error("the wish could not be stored");
+}
 
 /** Stores the wish under the owner's own session: the database's rule decides whether it may be. "joined": another press stored one at the
  *  same moment and starts the run, which reads this wish too. Throws when it could not be stored. */

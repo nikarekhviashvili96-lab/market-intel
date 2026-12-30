@@ -1,7 +1,7 @@
 // Compare, /companies/compare?companies=A,B&angle=…&period=… (SPEC-0026 REQ-2614, REQ-2615; PLAN-0017 T8). The second tab of Companies. Owner only,
 // decided on the server as every page of Companies is: the role is asked first, and anyone else gets "not found" before a row is read.
 // The address is checked before anything of it reaches a query, and it alone holds the view. Read on every request; only the database is
-// asked, and nothing is started.
+// asked, and nothing is started: a company is asked for by a press in the search field alone (app/api/companies/add).
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import BackLink from "@/app/components/BackLink";
@@ -57,12 +57,12 @@ async function Body({ asked, notes, loaded, supabase }: { asked: Choice; notes: 
     angle = "growth";
     if (compare.columns.length > 1) said.push("These companies do not share an industry playbook, so there is no angle “Industry”; the first angle is shown.");
   }
-  // the links of the page name the companies as they were found, in their order
-  const choice: Choice = { companies: compare.columns.map((column) => column.key), angle, period: asked.period };
+  // the links of the page name the companies as they were found or asked for, in their order
+  const choice: Choice = { companies: loaded.order, angle, period: asked.period };
   let price: Parameters<typeof CompareView>[0]["price"];
   if (angle === "price" && compare.columns.length > 1) {
     const tickers = compare.columns.flatMap((column) => column.ticker ?? []);
     price = await readCloses(supabase, tickers, monthsBefore(new Date().toISOString().slice(0, 10), 13)).then((closes) => priceLines(compare.columns, closes), () => "unread" as const);
   }
-  return <CompareView compare={compare} choice={choice} companies={loaded.companies} notes={said} price={price} />;
+  return <CompareView compare={compare} choice={choice} companies={loaded.companies} waiting={loaded.waiting} notes={said} price={price} />;
 }

@@ -53,7 +53,7 @@ afterEach(() => {
 describe("one press", () => {
   it("sends the ticker alone, empties the box and has the list read again", async () => {
     render(<AddCompany said={null} />);
-    expect(line().textContent).toContain("A US company by its ticker or its name, at most ten new ones a day.");
+    expect(line().textContent).toContain("A US company by its ticker or its name, at most 20 new ones a day.");
     await press(" msft ");
     expect(sent.map(([address, init]) => [address, init.method, init.body])).toEqual([["/api/companies/add", "POST", '{"ticker":"MSFT"}']]);
     expect(box().value).toBe("");
@@ -246,7 +246,7 @@ describe("the sentence of the company asked for last", () => {
     ["other accounting rules", { company_id: "c-1" }, { accounting_rules: "ifrs" }, "ZZNEW is on the list with its name only. Companies under other accounting rules come later.", LINK, false],
     ["there under another ticker", { company_id: "c-1", outcome: "already on the site" }, { ticker: "ZZOTHER" }, "ZZNEW is already on the site.", { ...LINK, href: "/companies/ZZOTHER" }, false],
     ["unknown", { outcome: "unknown ticker" }, {}, "The SEC’s list has no company with the ticker ZZNEW. Nothing was added.", null, true],
-    ["the day's limit", { outcome: "day limit reached" }, {}, "ZZNEW was not read: ten new companies a day is the limit, those added by hand included. Add it again after midnight in Tbilisi.", null, true],
+    ["the day's limit", { outcome: "day limit reached" }, {}, "ZZNEW was not read: 20 new companies a day is the limit, those for a comparison and those added by hand included. Add it again after midnight in Tbilisi.", null, true],
     ["failed", { outcome: "failed" }, {}, "ZZNEW could not be read. The list says why.", null, true],
     ["the SEC silent", { outcome: "could not be refreshed" }, {}, "ZZNEW could not be read. The list says why.", null, true],
   ])("%s", (_, reading, about, text, link, bad) => {
