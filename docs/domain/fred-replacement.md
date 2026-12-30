@@ -455,5 +455,10 @@ update core.series set
 where id = 'DGS10';
 ```
 
+**Answered, 2026-12-30.** The owner: "Yes, correct the credit line under the ten-year yield: the source is now the Federal
+Reserve Board's file. Change only that text, no figure." So the text alone changes (migration
+`20261230200000_ten_year_yield_credit_line.sql`); the link `source_url` above is not changed. It is merged after the log of
+the first run (30 December, 22:30 UTC) shows the Board's file read.
+
 The date in it is the first run's and must be checked against the log. `tests/db/test_access.py` holds the old line. The
 values retrieved from FRED before the move are still stored: D-703 is not settled for them.
