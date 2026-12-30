@@ -21,9 +21,6 @@ export type CaseAnswer = {
   day: "price" | "balance sheet" | null;
   difference: Num | null;
   inputs: Record<string, Input>;
-  wacc: Num | null;
-  /** What the parts of the cost of capital give: the suggestion of the fourth slider. */
-  waccParts: Num | null;
 };
 export type Far = { last: Num; direction: "above" | "below"; base: Num | null; value: Num | null; tooFar: boolean };
 export type Valuation = {
@@ -33,8 +30,13 @@ export type Valuation = {
   price: Num | null;
   /** The day of the close, in words. */
   priceDay: string | null;
-  /** null: no method of this stage fits the company, and `refusals` says why. */
+  /** null: no method of this stage fits the company, and `refusals` says why; or there is nothing to start from (`noFigures`). */
   cases: Record<Case, CaseAnswer> | null;
+  /** A figure the forecast starts from is not stored: there is no input to show or to set, and `missing` says what is missing. */
+  noFigures: boolean;
+  /** The cost of capital, one for all three cases, from the first case that has it: what its parts give (the suggestion of the fourth
+   *  slider), and the engine's sentence when it is set directly. */
+  cost: { parts: Num | null; line: string | null };
   refusals: Line[];
   warnings: Line[];
   order: string | null;
@@ -53,13 +55,27 @@ const yes = (raw: unknown, where: string): boolean => (typeof raw === "boolean" 
 /** A field that may be empty; one that is not there at all is a wrong shape. */
 const maybe = <T>(raw: unknown, where: string, read: (raw: unknown, where: string) => T): T | null => (raw === null ? null : raw === undefined ? wrong(where) : read(raw, where));
 
-const EXACT = /^-?\d+(\.\d+)?(E[+-]?\d+)?$/;
+const EXACT = /^-?\d+(\.\d+)?(E[+-]?\d{1,3})?$/;
 const TEXT = /^[+\u2212]?\d{1,3}(,\d{3})*(\.\d+)?$/;
+/** A number as whole digits and the count of those behind the point; a count below zero stands for noughts before it. */
+function digitsOf(text: string): { whole: bigint; behind: bigint } {
+  const [digits, power = "0"] = text.replace(/^\+|,/g, "").replace("\u2212", "-").split("E");
+  const [before, after = ""] = digits.split(".");
+  return { whole: BigInt(before + after), behind: BigInt(after.length) - BigInt(power) };
+}
+/** The text is the exact number rounded to the digits shown: no further from it than half of the last one. */
+function oneNumber(exact: string, text: string): boolean {
+  const [a, b] = [digitsOf(exact), digitsOf(text)];
+  const behind = a.behind > b.behind ? a.behind : b.behind;
+  const at = (whole: bigint, its: bigint) => whole * BigInt(10) ** (behind - its);
+  const far = at(a.whole, a.behind) - at(b.whole, b.behind);
+  return BigInt(2) * (far < 0 ? -far : far) <= at(BigInt(1), b.behind);
+}
 function num(raw: unknown, where: string): Num {
   const { exact, text } = rec(raw, where);
   if (typeof exact !== "string" || typeof text !== "string" || !EXACT.test(exact) || !TEXT.test(text)) return wrong(where);
   // the two must be one number: a minus on one side only, or a text of another number, is no answer
-  if (text.startsWith("\u2212") && !exact.startsWith("-")) return wrong(where);
+  if ((text.startsWith("\u2212") && !exact.startsWith("-")) || !oneNumber(exact, text)) return wrong(where);
   return { exact, text };
 }
 const worth = (raw: unknown, where: string): Num | string => (typeof raw === "string" ? raw : num(raw, where));
@@ -81,9 +97,8 @@ const NEEDED = [...DRIVERS, "wacc_direct"];
 function oneCase(raw: unknown, name: Case, price: Num | null): CaseAnswer {
   const one = rec(raw, name);
   if (one.name !== name) wrong(`${name}.name`);
-  const inputs = one.inputs === null ? {} : Object.fromEntries(Object.entries(rec(one.inputs, `${name}.inputs`)).map(([id, row]) => [id, input(row, `${name}.${id}`)]));
+  const inputs = Object.fromEntries(Object.entries(rec(one.inputs, `${name}.inputs`)).map(([id, row]) => [id, input(row, `${name}.${id}`)]));
   if (NEEDED.some((id) => !(id in inputs))) wrong(`${name}.inputs`);
-  const cost = maybe(one.cost_of_capital, `${name}.cost_of_capital`, rec);
   const onPriceDay = maybe(one.per_share_price_day, `${name}.per_share_price_day`, num);
   const onBalanceDay = maybe(one.per_share_balance_day, `${name}.per_share_balance_day`, num);
   const difference = maybe(one.difference, `${name}.difference`, num);
@@ -93,9 +108,19 @@ function oneCase(raw: unknown, name: Case, price: Num | null): CaseAnswer {
     day: onPriceDay ? "price" : onBalanceDay ? "balance sheet" : null,
     difference,
     inputs,
-    wacc: cost && maybe(cost.wacc, `${name}.wacc`, num),
-    waccParts: cost && maybe(cost.wacc_parts, `${name}.wacc_parts`, num),
   };
+}
+
+/** One case of a company with nothing to start from: no inputs, so no value either. */
+const isBare = (raw: unknown, name: Case): boolean => {
+  const one = rec(raw, name);
+  return one.name === name && one.inputs === null && one.per_share_price_day === null && one.per_share_balance_day === null;
+};
+
+function costOf(cases: Rec): Valuation["cost"] {
+  const all = CASES.map((name) => maybe(rec(cases[name], name).cost_of_capital, `${name}.cost_of_capital`, rec)).filter((one) => one !== null);
+  const first = <T>(key: string, read: (raw: unknown, where: string) => T) => all.map((one) => maybe(one[key], `cost_of_capital.${key}`, read)).find((one) => one !== null) ?? null;
+  return { parts: first("wacc_parts", num), line: first("line", str) };
 }
 
 function far(raw: unknown, where: string): Far {
@@ -123,6 +148,7 @@ export function readValuation(raw: unknown): Valuation {
   const refusals = arr(answer.refusals, "refusals").map((one) => line(one, "refusals"));
   const none = Object.keys(named).length === 0;
   if (none ? !refusals.length : Object.keys(named).sort().join() !== [...CASES].sort().join()) wrong("cases");
+  const noFigures = !none && refusals.length > 0 && CASES.every((name) => isBare(named[name], name));
   const notes = arr(answer.notes, "notes").map((note) => {
     const { id, text } = rec(note, "notes");
     return { id: str(id, "notes"), case: "all three", sentence: str(text, "notes") };
@@ -134,7 +160,9 @@ export function readValuation(raw: unknown): Valuation {
     missing: arr(all.missing, "missing").map((one) => str(one, "missing")),
     price,
     priceDay: maybe(all.price_day, "price_day", str),
-    cases: none ? null : { bear: oneCase(named.bear, "bear", price), base: oneCase(named.base, "base", price), bull: oneCase(named.bull, "bull", price) },
+    cases: none || noFigures ? null : { bear: oneCase(named.bear, "bear", price), base: oneCase(named.base, "base", price), bull: oneCase(named.bull, "bull", price) },
+    noFigures,
+    cost: none ? { parts: null, line: null } : costOf(named),
     refusals,
     warnings: [...notes, ...arr(answer.warnings, "warnings").map((one) => line(one, "warnings"))],
     order: order && str(order.line, "order"),

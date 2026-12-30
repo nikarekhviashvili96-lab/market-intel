@@ -39,12 +39,48 @@ describe("the strict reading of an answer", () => {
     ["no cases and no reason", (a) => put(a.answer, "cases", {})],
     ["warnings that are not a list", (a) => put(a.answer, "warnings", "none")],
     ["no kind", (a) => delete a.kind],
+    ["a text of another number", (a) => put(a.answer, "price", { exact: "195.20", text: "195.21" })],
+    ["a text that is a tenth of its number", (a) => put(a.answer, "price", { exact: "195.20", text: "19.52" })],
+    ["a text rounded the wrong way", (a) => put(a.answer, "price", { exact: "195.2051", text: "195.20" })],
+    ["a text without the minus of its number", (a) => put(a.answer, "price", { exact: "-195.20", text: "195.20" })],
+    ["one case alone without inputs", (a) => put(base(a), "inputs", null)],
   ])("refuses %s", (_, spoil) => {
     const answer = sampleAnswer("ZZFORG");
     spoil(answer as Loose);
     expect(() => readValuation(answer)).toThrow();
   });
   it.each([[null], [[]], ["text"], [4], [{}]])("refuses %j", (raw) => expect(() => readValuation(raw)).toThrow());
+});
+
+describe("a text and its exact number are one number (C9)", () => {
+  const price = (exact: string, text: string) => {
+    const answer = sampleAnswer("ZZFORG") as { answer: { price: unknown } };
+    answer.answer.price = { exact, text };
+    return readValuation(answer).price;
+  };
+  it.each([["195.205", "195.21"], ["195.195", "195.20"], ["-0.004", "0.00"], ["-14.25", "\u221214.3"], ["1234567.4", "1,234,567"], ["1E+2", "100"], ["1.5E-3", "0.00"], ["0E-10", "0.0"], ["0.87", "0.8700"], ["8.25", "+8.3"]])("%s is shown as %s", (exact, text) => {
+    expect(price(exact, text)).toEqual({ exact, text });
+  });
+});
+
+describe("a company with nothing to start from (C1)", () => {
+  it.each(["NOCAPITAL", "NOREVENUE", "NOYEARS"])("%s: read as an answer without cases, with what is missing", (ticker) => {
+    const v = read(ticker);
+    expect(v.cases).toBeNull();
+    expect(v.noFigures).toBe(true);
+    expect(v.missing.length).toBeGreaterThan(0);
+  });
+  it("without a refusal, or with a value that has no inputs, it is no answer", () => {
+    const spoil = (change: (answer: { refusals: object[]; cases: Record<string, Record<string, unknown>> }) => void) => {
+      const all = sampleAnswer("NOCAPITAL") as { answer: Parameters<typeof change>[0] };
+      change(all.answer);
+      return () => readValuation(all);
+    };
+    expect(spoil(() => {})).not.toThrow();
+    expect(spoil((a) => (a.refusals = []))).toThrow();
+    expect(spoil((a) => (a.cases.bull.per_share_balance_day = { exact: "1", text: "1.00" }))).toThrow();
+    expect(spoil((a) => (a.cases.bull.name = "bear"))).toThrow();
+  });
 });
 
 describe("the one function that asks", () => {
@@ -135,7 +171,7 @@ describe("the words", () => {
     const one = { exact: "1", text: "1" };
     const own = [
       ...Object.values(SAY).filter((said) => typeof said === "string"),
-      SAY.close(one, "a day"), SAY.failed("why"), SAY.refused("Growth", "1", "%"), SAY.address(["one"]), SAY.behind("base"), SAY.more(2),
+      SAY.close(one, "a day"), SAY.failed("why"), SAY.refused("Growth", "1", "%"), SAY.notBack("Growth"), SAY.address(["one"]), SAY.behind("base"), SAY.more(2),
       ...OTHER_METHODS.flatMap(({ name, why }) => [name, why]), ...INPUT_NAMES.map(({ name }) => name), ...Object.values(SLIDER_NAMES).flatMap((said) => Object.values(said)),
       ...Object.keys(SAMPLE).flatMap((ticker) => [lastYear(read(ticker)) ?? "", ...noValue(read(ticker)).flatMap(({ why, todo }) => [why, todo])]),
     ];
@@ -144,7 +180,7 @@ describe("the words", () => {
     expect(BANNED.test("It is cheap.")).toBe(true);
   });
   it("of the sentences that come with an answer, one of the rules' own holds a banned word, and it is known", () => {
-    const said = Object.entries(SAMPLE).flatMap(([ticker, { answers }]) => answers.flatMap(({ mine }) => { const v = read(ticker, mine); return [v.kind.sentence, v.order ?? "", ...v.refusals.map((r) => r.sentence), ...v.warnings.map((w) => w.sentence)]; }));
+    const said = Object.entries(SAMPLE).flatMap(([ticker, { answers }]) => answers.flatMap(({ mine }) => { const v = read(ticker, mine); return [v.kind.sentence, v.order ?? "", v.cost.line ?? "", ...v.missing, ...v.refusals.map((r) => r.sentence), ...v.warnings.map((w) => w.sentence)]; }));
     // "The margin target is not from this company's own history": SPEC-0027 §4j fixes this sentence word for word.
     expect([...new Set(said.filter((text) => BANNED.test(text)))].map((text) => text.split(":")[0])).toEqual(["The margin target is not from this company's own history"]);
   });
@@ -376,8 +412,177 @@ describe("the block", () => {
   it("a value in the address that the engine refuses is said, and the suggestions are shown", async () => {
     await open("ZZFORG", "?wacc_direct=2");
     expect(asked).toEqual([{ shared: { wacc_direct: "2" } }, {}]);
-    expect(screen.getByTestId("valuation-refused").textContent).toMatch(/^Not used from the address: Growth for ever of 3\.00% is at or above/);
+    expect(screen.getByTestId("valuation-address").textContent).toMatch(/^Not used from the address: wacc_direct=2: Growth for ever of 3\.00% is at or above/);
     expect(shownValues()).toHaveLength(3);
+    expect(window.location.search).toBe(""); // the address says what the page shows
+  });
+  it("an address of which one value is refused: the good one is used, the refused one named, and the address follows (C4)", async () => {
+    await open("ZZFORG", "?growth_base=12&wacc_direct=2&margin_bull=no&open=peers");
+    expect(asked).toEqual([{ base: { growth: "12" }, shared: { wacc_direct: "2" } }, {}, { base: { growth: "12" } }]);
+    expect(shownValues()[1]).toBe(`$${read("ZZFORG", { base: { growth: "12" } }).cases!.base.value!.text}`);
+    expect(field("growth").value).toBe("12");
+    const said = screen.getByTestId("valuation-address").textContent!;
+    expect(said).toMatch(/^Not used from the address: wacc_direct=2: Growth for ever of 3\.00% .*; margin_bull=no is not a number\.$/);
+    expect(said).not.toContain("growth_base");
+    expect(block().textContent!.match(/Not used from the address/g)).toHaveLength(1);
+    expect(window.location.search).toBe("?open=peers&growth_base=12");
+  });
+  it("after a failure \"Try again\" keeps what was accepted, and a refused slider is not said to stand in the address (C4)", async () => {
+    await open("ZZFORG", "?growth_base=12");
+    down = true;
+    await type("wacc_direct", "2");
+    expect(screen.getByTestId("valuation-failed")).toBeTruthy();
+    expect(window.location.search).toBe("?growth_base=12");
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: SAY.again }));
+    await settle();
+    expect(shownValues()[1]).toBe(`$${read("ZZFORG", { base: { growth: "12" } }).cases!.base.value!.text}`);
+    expect(slider("wacc_direct").getByTestId("valuation-refused").textContent).toContain("Cost of capital of 2% is not used.");
+    expect(screen.queryByTestId("valuation-address")).toBeNull();
+    expect(window.location.search).toBe("?growth_base=12");
+  });
+  it("two different sliders in flight: both are used (C3)", async () => {
+    await open();
+    let free = () => {};
+    gate = new Promise((done) => (free = done));
+    await type("growth", "12");
+    await type("wacc_direct", "9");
+    gate = null;
+    free();
+    await settle();
+    const both = { base: { growth: "12" }, shared: { wacc_direct: "9" } };
+    expect(asked.at(-1)).toEqual(both);
+    expect(shownValues()[1]).toBe(`$${read("ZZFORG", both).cases!.base.value!.text}`);
+    expect(window.location.search).toBe("?wacc_direct=9&growth_base=12");
+  });
+  it.each<["growth" | "wacc_direct", string, "growth" | "wacc_direct", string]>([["growth", "12", "wacc_direct", "2"], ["wacc_direct", "2", "growth", "12"], ["wacc_direct", "9", "growth", "-100"]])("%s %s and %s %s in flight, one refused: the valid one is kept, the refused one named (C3)", async (one, first, two, second) => {
+    await open();
+    gate = new Promise(() => {}); // the first answer never comes
+    await type(one, first);
+    gate = null;
+    await type(two, second);
+    const [bad, good] = [first, second].includes("12") ? (["wacc_direct", "growth"] as const) : (["growth", "wacc_direct"] as const);
+    expect(asked).toHaveLength(4); // the opening, the first alone, the pair, and one more question
+    expect(slider(bad).getByTestId("valuation-refused").textContent).toMatch(/is not used\. .*Your other changes are used\.$/);
+    expect(slider(good).queryByTestId("valuation-refused")).toBeNull();
+    expect(slider(good).getByText(/changed by me/)).toBeTruthy();
+    expect(window.location.search).toBe(good === "growth" ? "?growth_base=12" : "?wacc_direct=9");
+    expect(shownValues()[1]).toBe(`$${read("ZZFORG", asked.at(-1)!).cases!.base.value!.text}`);
+  });
+  it("two in flight and both refused: both are named, the values are those from before (C3)", async () => {
+    await open();
+    const before = shownValues();
+    gate = new Promise(() => {});
+    await type("growth", "-100");
+    gate = null;
+    await type("wacc_direct", "2");
+    expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Revenue growth of \u2212100% is not used. Revenue cannot fall by 100% or more in a year. The values are those from before.");
+    expect(slider("wacc_direct").getByTestId("valuation-refused").textContent).toContain("Cost of capital of 2% is not used. Growth for ever");
+    expect(shownValues()).toEqual(before);
+    expect(window.location.search).toBe("");
+  });
+  it("a refusal that names no slider: the newest change is tried without, and when that is refused too every dropped change is named (C3)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => {
+      const { mine } = JSON.parse(init.body as string) as { mine: Mine };
+      asked.push(mine);
+      if (gate) await gate;
+      const all = sampleAnswer("ZZFORG") as { answer: { refusals: object[] } };
+      if (Object.keys(mine).length) all.answer.refusals.push({ id: "margin", case: "bull", sentence: "The calculation has no result for these inputs." });
+      return Response.json(all);
+    }));
+    await open();
+    gate = new Promise(() => {});
+    await type("growth", "12");
+    gate = null;
+    await type("wacc_direct", "9");
+    expect(asked.slice(1)).toEqual([{ base: { growth: "12" } }, { base: { growth: "12" }, shared: { wacc_direct: "9" } }, { base: { growth: "12" } }]);
+    for (const id of ["growth", "wacc_direct"] as const) expect(slider(id).getByTestId("valuation-refused").textContent).toMatch(/is not used\. The calculation has no result for these inputs\. The values are those from before\.$/);
+  });
+  it("a refusal the company's own suggestions have is not the change's, whichever case it names (C10)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => {
+      const { mine } = JSON.parse(init.body as string) as { mine: Mine };
+      const all = sampleAnswer("ZZFORG", mine) as { answer: { refusals: object[] } };
+      all.answer.refusals.push({ id: "result", case: Object.keys(mine).length ? "bull" : "all three", sentence: "The calculation has no result for these inputs." });
+      return Response.json(all);
+    }));
+    await open();
+    await type("growth", "12");
+    expect(screen.queryByTestId("valuation-refused")).toBeNull();
+    expect(window.location.search).toBe("?growth_base=12");
+  });
+
+  it("the cost of capital stands for all three cases: Bear without a value shows its suggestion too (C5)", async () => {
+    await open("ZZLOSS");
+    fireEvent.click(screen.getByRole("radio", { name: "Bear" }));
+    expect(field("wacc_direct").value).toBe("8.10");
+    expect(slider("wacc_direct").getByText("Suggested 8.10%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: SAY.assumptions }));
+    expect(screen.getByTestId("valuation-behind").querySelector("[data-input=wacc_parts]")!.textContent).toContain("8.10%");
+    await type("wacc_direct", "9");
+    expect(asked.at(-1)).toEqual({ shared: { wacc_direct: "9" } });
+    expect(screen.getByTestId("valuation-cost-line").textContent).toBe(read("ZZLOSS", { shared: { wacc_direct: "9" } }).cost.line);
+  });
+  it("a cost of capital set directly: the engine's own sentence above the parts (C6)", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: SAY.assumptions }));
+    expect(screen.queryByTestId("valuation-cost-line")).toBeNull();
+    await type("wacc_direct", "9");
+    const line = screen.getByTestId("valuation-cost-line");
+    expect(line.textContent).toMatch(/^The cost of capital is set directly at 9\.00%\. The parts below are not used; they would give 8\.27%\./);
+    expect(line.compareDocumentPosition(screen.getByTestId("valuation-behind").querySelector("dl")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  const drag = async (id: keyof typeof SLIDER_NAMES, to: string, wait = 300) => {
+    const bar = slider(id).getByRole("slider");
+    fireEvent.input(bar, { target: { value: to } });
+    act(() => void bar.dispatchEvent(new Event("change", { bubbles: true })));
+    if (wait) await settle(wait);
+  };
+  it("a slider brought back to the suggestion's shown value is the suggestion (C7)", async () => {
+    await open();
+    await drag("growth", "12");
+    await drag("growth", "8.2");
+    expect(asked).toEqual([{}, { base: { growth: "12" } }, {}]);
+    expect(window.location.search).toBe("");
+    expect(block().textContent).not.toContain(SAY.mine);
+  });
+  it("and so is the 8.1 of a slider whose suggestion is shown as 8.10 (C7)", async () => {
+    await open("ZZLOSS");
+    await drag("wacc_direct", "9");
+    await drag("wacc_direct", "8.1");
+    expect(asked).toEqual([{}, { shared: { wacc_direct: "9" } }, {}]);
+    expect(field("wacc_direct").value).toBe("8.10");
+  });
+  it.each(["a slider let go", "a number typed"])("%s just before the switch changes the case: the change is handed on, to its own case (C8)", async (how) => {
+    await open();
+    if (how === "a number typed") fireEvent.change(field("growth"), { target: { value: "12" } });
+    else await drag("growth", "12", 0);
+    fireEvent.click(screen.getByRole("radio", { name: "Bull" }));
+    await settle(300);
+    expect(asked).toEqual([{}, { base: { growth: "12" } }]);
+    expect(new URLSearchParams(window.location.search)).toEqual(new URLSearchParams("case=bull&growth_base=12"));
+    expect(shownValues()[1]).toBe(`$${read("ZZFORG", { base: { growth: "12" } }).cases!.base.value!.text}`);
+  });
+  it("a refusal of a change of another case than the chosen one is said, with the case's name", async () => {
+    await open();
+    fireEvent.change(field("growth"), { target: { value: "-100" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Bull" }));
+    await settle();
+    expect(screen.getByTestId("valuation-refused").textContent).toMatch(/^Base: Revenue growth of \u2212100% is not used\. Revenue cannot fall/);
+  });
+  it("a page that is left asks nothing more", async () => {
+    await open();
+    fireEvent.change(field("growth"), { target: { value: "12" } });
+    cleanup();
+    await settle(300);
+    expect(asked).toEqual([{}]);
+  });
+  it.each(["NOCAPITAL", "NOREVENUE", "NOYEARS"])("%s: what is missing in words, no slider, and no \"Try again\" (C1)", async (of) => {
+    await open(of, "?growth_base=12");
+    const said = [...screen.getByTestId("valuation-missing").querySelectorAll("li")].map((el) => el.textContent!.toLowerCase());
+    expect(said).toEqual(read(of).missing.map((one) => `${one.toLowerCase().replace(": set the slider", "")}.`)); // there is none to set
+    expect(block().textContent).not.toMatch(/slider|_|Try again/);
+    expect(block().querySelectorAll("input, button")).toHaveLength(0);
   });
 
   it("before \"Assumptions\" only the switch and the four sliders change a value; after it stand the rest and the other methods", async () => {

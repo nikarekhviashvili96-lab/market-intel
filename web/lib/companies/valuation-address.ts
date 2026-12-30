@@ -14,6 +14,11 @@ export const RANGE: Record<Slider, { min: number; max: number; step: number }> =
 };
 
 const NUMBER = /^-?\d{1,4}(\.\d{1,4})?$/;
+/** The same number, however many noughts end it: 8.1 and 8.10. */
+export const sameNumber = (a: string, b: string): boolean => {
+  const [one, other] = [a, b].map((text) => typed(text)?.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
+  return one !== undefined && one === other;
+};
 /** A number as a person types it, a comma or a true minus sign too; null: it is none. */
 export function typed(text: string): string | null {
   const plain = text.trim().replace(/\s*[%\u00d7]$/, "").replace("\u2212", "-").replace(/^\+/, "").replace(/^(-?\d{1,4}),(\d{1,4})$/, "$1.$2");
@@ -32,6 +37,13 @@ export function withMine(mine: Mine, slider: Slider, which: Case, value: string 
   if (!Object.keys(now).length) delete next[part];
   return next;
 }
+/** One change of one assumption; null: back to the suggestion. */
+export type Change = { slider: Slider; which: Case; value: string | null };
+export const withAll = (mine: Mine, changes: Change[]): Mine => changes.reduce((now, { slider, which, value }) => withMine(now, slider, which, value), mine);
+/** Every value of `mine`, one by one. */
+export const changesOf = (mine: Mine): Change[] => [...NAMES.values()].flatMap(([slider, which]) => mineOf(mine, slider, which) === undefined ? [] : [{ slider, which, value: mineOf(mine, slider, which)! }]);
+/** What stands in the address for a change, as it is written there. */
+export const inAddress = ({ slider, which, value }: Change): string => `${slider === "wacc_direct" ? slider : `${slider}_${which}`}=${value ?? ""}`;
 export const nothingMine = (mine: Mine): boolean => Object.keys(mine).length === 0;
 
 /** Every other input of the table of §4m: an address may name one, and this page cannot set it yet, so it says so. */

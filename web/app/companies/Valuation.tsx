@@ -6,10 +6,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { buttonClass } from "@/app/portfolio/ui";
-import { askValuation, CASES, type Case, type Mine, type Valuation } from "@/lib/companies/valuation";
-import { mineOf, nothingMine, readAddress, SLIDERS, withMine, writeAddress, type Slider } from "@/lib/companies/valuation-address";
+import { askValuation, CASES, type Case, type Line, type Mine, type Valuation } from "@/lib/companies/valuation";
+import { changesOf, inAddress, mineOf, nothingMine, readAddress, SLIDERS, withAll, writeAddress, type Change, type Slider } from "@/lib/companies/valuation-address";
 import { places } from "@/lib/companies/valuation-picture";
-import { CASE_NAMES, dollars, lastYear, noValue, SAY, SLIDER_NAMES, warningLines } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, dollars, lastYear, missingLines, noValue, SAY, SLIDER_NAMES, warningLines } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import ValuationBehind from "./ValuationBehind";
 import ValuationSlider from "./ValuationSlider";
@@ -17,19 +17,23 @@ import ValuationSlider from "./ValuationSlider";
 const TEXT = "type-body max-w-3xl max-sm:px-3";
 const MOST_WARNINGS = 3;
 
-/** The refusals that say "no" to a value, not those that name what is missing: "case: sentence". */
-const hard = ({ refusals }: Valuation): string[] => refusals.filter(({ sentence }) => !/ is missing$/.test(sentence)).map((one) => `${one.case}: ${one.sentence}`);
-type Change = { slider: Slider; which: Case; value: string };
-/** `change` null: the refused value stands in the address. */
-type Refused = { change: Change | null; sentences: string[] };
+/** The refusals that say "no" to a value, not those that name what is missing. */
+const hard = ({ refusals }: Valuation): Line[] => refusals.filter(({ sentence }) => !/ is missing$/.test(sentence));
+/** A change not accepted yet; `address`: it came with the address, not from a slider. */
+type Pending = Change & { address?: true };
+const sameSlider = (a: Change, b: Change) => a.slider === b.slider && (a.slider === "wacc_direct" || a.which === b.which);
+/** Does this refusal speak of this change? A driver's names it and its case; every other one ("Growth for ever is at or above the cost of
+ *  capital") can come from the fourth slider alone. */
+const isOf = ({ id, case: of }: Line, { slider, which }: Change) => (slider === "wacc_direct" ? !SLIDERS.some((one) => one === id && one !== slider) : id === slider && (of === which || of === "all three"));
+type Refused = { change: Pending; sentences: string[]; /** Other changes made with it are used. */ rest: boolean };
 type State = {
   phase: "asking" | "ready" | "failed";
   why: string;
-  /** The values asked for last. */
+  /** The values asked for last, or the accepted ones. */
   mine: Mine;
   /** The last accepted answer; the first state of a page has none. */
   shown: Valuation | null;
-  refused: Refused | null;
+  refused: Refused[];
 };
 
 function write(mine: Mine, which: Case) {
@@ -39,16 +43,22 @@ function write(mine: Mine, which: Case) {
 }
 
 function useValuation(company: string) {
-  const [state, setState] = useState<State>({ phase: "asking", why: "", mine: {}, shown: null, refused: null });
+  const [state, setState] = useState<State>({ phase: "asking", why: "", mine: {}, shown: null, refused: [] });
   const [which, setWhich] = useState<Case>("base");
   const [wrong, setWrong] = useState<string[]>([]);
-  const last = useRef<{ stop: AbortController | null; accepted: Mine; shown: Valuation | null; which: Case }>({ stop: null, accepted: {}, shown: null, which: "base" });
+  /** `accepted`: the values the address holds and the last shown answer is of. `pending`: what was changed since and is not judged yet; a
+   *  failure keeps both, so that "Try again" asks for the same. */
+  const last = useRef<{ stop: AbortController | null; here: boolean; accepted: Mine; pending: Pending[]; shown: Valuation | null; which: Case }>({ stop: null, here: true, accepted: {}, pending: [], shown: null, which: "base" });
 
-  const ask = useCallback(async (mine: Mine, change: Change | null) => {
+  const ask = useCallback(async () => {
     const now = last.current;
+    if (!now.here) return; // the page was left
     now.stop?.abort();
     const stop = (now.stop = new AbortController());
-    setState((s) => ({ ...s, phase: "asking", mine, refused: null }));
+    const { accepted } = now;
+    const changes = now.pending.filter((one) => (mineOf(accepted, one.slider, one.which) ?? null) !== one.value);
+    const target = withAll(accepted, changes);
+    setState((s) => ({ ...s, phase: "asking", mine: target, refused: [] }));
     /** null: a newer change took over, or it failed and the page says so with no number left on it. */
     const get = async (values: Mine): Promise<Valuation | null> => {
       const answer = await askValuation(company, values, stop.signal);
@@ -58,39 +68,60 @@ function useValuation(company: string) {
       setState((s) => ({ ...s, phase: "failed", why: answer.why, shown: null }));
       return null;
     };
-    const got = await get(mine);
+    const settle = (mine: Mine, shown: Valuation, refused: Refused[] = []) => {
+      Object.assign(now, { accepted: mine, pending: [], shown });
+      write(mine, now.which);
+      setState({ phase: "ready", why: "", mine, shown, refused });
+    };
+    const got = await get(target);
     if (!got) return;
-    if (!nothingMine(mine) && hard(got).length) {
-      // held against what stood before; values that came with the address, against the company's own suggestions
-      const first = now.shown === null;
-      const before = now.shown ?? (await get({}));
-      if (!before) return;
-      const known = hard(before);
-      const fresh = hard(got).filter((one) => !known.includes(one));
-      if (fresh.length) {
-        if (first) now.accepted = {};
-        now.shown = before;
-        setState({ phase: "ready", why: "", mine: now.accepted, shown: before, refused: { change, sentences: [...new Set(fresh.map((one) => one.slice(one.indexOf(": ") + 2)))] } });
-        return;
-      }
+    // the company's own suggestions are never refused, and neither is what was accepted before
+    if (nothingMine(target) || !changes.length || !hard(got).length) return settle(target, got);
+    const before = now.shown ?? (await get(accepted));
+    if (!before) return;
+    // held against what stood before, by the sentence alone: the engine may say one matter of all three cases, or of each
+    const known = new Set(hard(before).map((one) => one.sentence));
+    const fresh = (one: Valuation) => hard(one).filter(({ sentence }) => !known.has(sentence));
+    const said = fresh(got);
+    if (!said.length) return settle(target, got);
+    const refuse = (out: Pending[], rest: boolean): Refused[] =>
+      out.map((change) => {
+        const its = said.filter((one) => isOf(one, change));
+        return { change, sentences: [...new Set((its.length ? its : said).map((one) => one.sentence))], rest };
+      });
+    // one more question, so that a valid change is kept: without those the refusals speak of, or else without the newest
+    const named = changes.filter((change) => said.some((one) => isOf(one, change)));
+    const out = named.length ? named : changes.slice(-1);
+    const kept = changes.filter((change) => !out.includes(change));
+    if (kept.length) {
+      const mine = withAll(accepted, kept);
+      const second = await get(mine);
+      if (!second) return;
+      if (nothingMine(mine) || !fresh(second).length) return settle(mine, second, refuse(out, true));
     }
-    now.shown = got;
-    now.accepted = mine;
-    write(mine, now.which);
-    setState({ phase: "ready", why: "", mine, shown: got, refused: null });
+    settle(accepted, before, refuse(changes, false));
   }, [company]);
 
   useEffect(() => {
     const now = last.current;
     const from = readAddress(window.location.search);
-    now.which = from.which;
+    Object.assign(now, { here: true, which: from.which, accepted: {}, pending: changesOf(from.mine).map((one) => ({ ...one, address: true })) });
     // the address is the browser's own: it is known only once the page stands there
     setWhich(from.which); // eslint-disable-line react-hooks/set-state-in-effect
     setWrong(from.wrong);
-    void ask(from.mine, null);
-    return () => now.stop?.abort();
+    void ask();
+    return () => {
+      now.here = false;
+      now.stop?.abort();
+    };
   }, [ask]);
 
+  const change = (...changes: Change[]) => {
+    const now = last.current;
+    now.pending = [...now.pending.filter((one) => !changes.some((newer) => sameSlider(one, newer))), ...changes];
+    setWrong([]);
+    void ask();
+  };
   return {
     ...state,
     which,
@@ -100,13 +131,16 @@ function useValuation(company: string) {
       setWhich(of);
       write(last.current.accepted, of);
     },
-    change: (slider: Slider, value: string | null) => {
-      setWrong([]);
-      void ask(withMine(state.mine, slider, which, value), { slider, which, value: value ?? "" });
-    },
-    returnAll: () => void ask({}, null),
-    again: () => void ask(state.mine, null),
+    change,
+    returnAll: () => change(...changesOf(withAll(last.current.accepted, last.current.pending)).map((one) => ({ ...one, value: null }))),
+    again: () => void ask(),
   };
+}
+
+/** A refused change at its slider, or, with its case's name, above the sliders of another case. */
+function refusedLine({ change: { slider, value }, sentences, rest }: Refused): string {
+  const { name, unit } = SLIDER_NAMES[slider];
+  return [value === null ? SAY.notBack(name) : SAY.refused(name, value.replace("-", "\u2212"), unit), ...sentences, rest ? SAY.restKept : SAY.kept].join(" ");
 }
 
 export default function ValuationBlock({ company }: { company: string }) {
@@ -115,20 +149,16 @@ export default function ValuationBlock({ company }: { company: string }) {
   const panel = useId();
   const { shown, phase, which } = v;
   const waiting = phase === "asking";
+  const fromAddress = v.refused.filter((one) => one.change.address).map(({ change, sentences }) => `${inAddress(change)}: ${sentences.join(" ").replace(/\.$/, "")}`);
   return (
     <SectionCard label={SAY.title} title={SAY.title}>
       <div className="flex flex-col gap-5" data-testid="valuation" data-phase={phase} aria-busy={waiting}>
-        {v.wrong.length ? (
+        {v.wrong.length || fromAddress.length ? (
           <p className={cn(TEXT, "text-down-text")} role="alert" data-testid="valuation-address">
-            {SAY.address(v.wrong)}
+            {SAY.address(v.wrong, fromAddress)}
           </p>
         ) : null}
-        {v.refused && !v.refused.change ? (
-          <p role="alert" className={cn(TEXT, "text-down-text")} data-testid="valuation-refused">
-            {SAY.address(v.refused.sentences.map((one) => one.replace(/\.$/, "")))}
-          </p>
-        ) : null}
-        {shown ? <Method valuation={shown} /> : null}
+        {shown ? shown.noFigures ? <Missing valuation={shown} /> : <Method valuation={shown} /> : null}
         {shown?.cases ? <Weak valuation={shown} /> : null}
         {shown?.cases ? <Values valuation={shown} old={waiting} /> : null}
         <p role="status" className={cn("type-body text-ink-2 max-sm:px-3", !waiting && "sr-only")} data-testid="valuation-status">
@@ -144,19 +174,35 @@ export default function ValuationBlock({ company }: { company: string }) {
         ) : null}
         {shown?.cases ? (
           <>
-            <Sliders v={v} cases={shown.cases} />
+            <Sliders v={v} cases={shown.cases} cost={shown.cost} />
             <div className="flex flex-col gap-4 border-t pt-4">
               <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)} className={buttonClass("outline", "self-start max-sm:mx-3")} data-testid="valuation-assumptions">
                 {SAY.assumptions}
               </button>
               <div id={panel} hidden={!open}>
-                {open ? <ValuationBehind which={which} answer={shown.cases[which]} warnings={shown.warnings} /> : null}
+                {open ? <ValuationBehind which={which} answer={shown.cases[which]} cost={shown.cost} warnings={shown.warnings} /> : null}
               </div>
             </div>
           </>
         ) : null}
       </div>
     </SectionCard>
+  );
+}
+
+/** A company with nothing to start from: what is missing, and nothing to set. */
+function Missing({ valuation }: { valuation: Valuation }) {
+  return (
+    <div className={TEXT} data-testid="valuation-missing">
+      <p>{SAY.noFigures}</p>
+      <ul className="mt-1.5 flex list-disc flex-col gap-1.5 pl-4">
+        {missingLines(valuation).map((one) => (
+          <li key={one} className="break-words">
+            {one}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -289,11 +335,13 @@ function Track({ value, close, old, base }: { value: number | null; close: numbe
   );
 }
 
-function Sliders({ v, cases }: { v: ReturnType<typeof useValuation>; cases: NonNullable<Valuation["cases"]> }) {
+function Sliders({ v, cases, cost }: { v: ReturnType<typeof useValuation>; cases: NonNullable<Valuation["cases"]>; cost: Valuation["cost"] }) {
   const { which, mine } = v;
   const group = useId();
   const its = cases[which];
-  const told = v.refused?.change ? { ...v.refused.change, sentences: v.refused.sentences } : null;
+  const refused = v.refused.filter((one) => !one.change.address);
+  const isHere = ({ change }: Refused, slider: Slider) => sameSlider(change, { slider, which, value: null });
+  const elsewhere = refused.filter((one) => !SLIDERS.some((slider) => isHere(one, slider)));
   return (
     <div className="flex flex-col gap-4 border-t pt-4 max-sm:px-3" data-testid="valuation-sliders">
       <div role="radiogroup" aria-labelledby={`${group}name`} className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -309,18 +357,23 @@ function Sliders({ v, cases }: { v: ReturnType<typeof useValuation>; cases: NonN
           ))}
         </div>
       </div>
+      {elsewhere.map((one) => (
+        <p key={inAddress(one.change)} role="alert" className="type-body max-w-3xl text-down-text" data-testid="valuation-refused">
+          {CASE_NAMES[one.change.which]}: {refusedLine(one)}
+        </p>
+      ))}
       <div className="grid gap-x-10 gap-y-4 lg:grid-cols-2">
         {SLIDERS.map((slider) => {
-          const suggestion = slider === "wacc_direct" ? its.waccParts : its.inputs[slider].suggestion;
-          const here = told && told.slider === slider && (slider === "wacc_direct" || told.which === which);
+          const suggestion = slider === "wacc_direct" ? cost.parts : its.inputs[slider].suggestion;
+          const here = refused.find((one) => isHere(one, slider));
           return (
             <ValuationSlider
               key={`${slider} ${slider === "wacc_direct" ? "" : which}`}
               slider={slider}
               own={mineOf(mine, slider, which) ?? null}
               suggestion={typeof suggestion === "string" ? null : suggestion}
-              refused={here ? [SAY.refused(SLIDER_NAMES[slider].name, told.value.replace("-", "\u2212"), SLIDER_NAMES[slider].unit), ...told.sentences, SAY.kept].join(" ") : null}
-              onSet={(value) => v.change(slider, value)}
+              refused={here ? refusedLine(here) : null}
+              onSet={(value) => v.change({ slider, which, value })}
             />
           );
         })}

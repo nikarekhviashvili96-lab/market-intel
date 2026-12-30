@@ -9,19 +9,19 @@ import { logIn } from "./session";
 import { sampleAnswer } from "./valuation-sample";
 
 const IDS: Record<string, string> = { "00000000-0000-4000-8000-0000d0000001": "ZZFORG", "00000000-0000-4000-8000-0000d0000008": "ZZMILL", "00000000-0000-4000-8000-0000d000000e": "ZZLOSS" };
-type Service = { asked: object[]; wait: number; down: boolean };
+type Service = { asked: object[]; wait: number; down: boolean; /** Another company of the sample answers in this page's place. */ as: string | null };
 type Num = { text: string };
 const value = (ticker: string, mine = {}, name = "base") => `$${(sampleAnswer(ticker, mine) as { answer: { cases: Record<string, { per_share_price_day: Num }> } }).answer.cases[name].per_share_price_day.text}`;
 
 /** The calculation's place: it answers from the sample, slowly or not at all when a test says so. */
 async function service(page: Page): Promise<Service> {
-  const it: Service = { asked: [], wait: 0, down: false };
+  const it: Service = { asked: [], wait: 0, down: false, as: null };
   await page.route("**/api/companies/valuation", async (route) => {
     const { company, mine } = route.request().postDataJSON() as { company: string; mine: Record<string, Record<string, string>> };
     it.asked.push(mine);
     if (it.wait) await new Promise((done) => setTimeout(done, it.wait));
     if (it.down) return route.fulfill({ status: 502, json: { error: "the calculation did not answer" } }).catch(() => {});
-    return route.fulfill({ json: sampleAnswer(IDS[company], mine) }).catch(() => {}); // a newer change may have stopped this one
+    return route.fulfill({ json: sampleAnswer(it.as ?? IDS[company], mine) }).catch(() => {}); // a newer change may have stopped this one
   });
   return it;
 }
@@ -109,6 +109,29 @@ for (const width of [375, 1440]) {
       expect(await page.getByTestId("valuation-warning").count()).toBeGreaterThan(5);
       await look(page, "warnings-all", width);
     });
+
+    test(`what the review changed at ${width} px: nothing to start from, a part of an address refused, the cost of capital set directly`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const its = await service(page);
+      its.as = "NOCAPITAL";
+      await open(page, "ZZFORG");
+      await expect(page.getByTestId("valuation-missing").locator("li").first()).toContainText("Invested capital of year 0 is missing");
+      await expect(block(page).locator("input, button")).toHaveCount(0);
+      await look(page, "missing-figure", width);
+      its.as = null;
+
+      await open(page, "ZZFORG", "?growth_base=12&wacc_direct=2");
+      await expect(page.getByTestId("valuation-address")).toContainText("Not used from the address: wacc_direct=2: Growth for ever of 3.00%");
+      await expect(shown(page, "base")).toHaveText(value("ZZFORG", { base: { growth: "12" } }));
+      expect(new URL(page.url()).search).toBe("?growth_base=12");
+      await look(page, "address-part-refused", width);
+
+      await open(page, "ZZLOSS", "?case=bear&wacc_direct=9");
+      await expect(slider(page, "wacc_direct")).toContainText("Suggested 8.10%, changed by me");
+      await page.getByTestId("valuation-assumptions").click();
+      await expect(page.getByTestId("valuation-cost-line")).toContainText("The parts below are not used; they would give 8.10%.");
+      await look(page, "cost-set-directly", width);
+    });
   });
 }
 
@@ -178,6 +201,26 @@ test("a calculation that fails, a value that is refused, a wrong address: words,
   its.down = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { wacc_direct: "9" } }));
+});
+
+test("two sliders set quickly, one of them refused: the other is used, and the refused one named", async ({ page }) => {
+  const its = await service(page);
+  await open(page, "ZZFORG");
+  its.wait = 500;
+  const [growth, cost] = ["growth", "wacc_direct"].map((id) => slider(page, id).getByRole("textbox"));
+  await growth.fill("12");
+  await growth.press("Enter");
+  await cost.fill("2");
+  await cost.press("Enter");
+  await expect(slider(page, "wacc_direct").getByTestId("valuation-refused")).toContainText("Your other changes are used.");
+  await expect(shown(page, "base")).toHaveText(value("ZZFORG", { base: { growth: "12" } }));
+  await expect(slider(page, "growth")).toContainText("changed by me");
+  expect(new URL(page.url()).search).toBe("?growth_base=12");
+  // a number typed and the switch pressed at once: the change goes to its own case
+  await growth.fill("8.3");
+  await block(page).getByRole("radio", { name: "Bull" }).click();
+  await expect(shown(page, "base")).toHaveText(value("ZZFORG", { base: { growth: "8.3" } }));
+  expect(new URL(page.url()).searchParams.get("growth_base")).toBe("8.3");
 });
 
 test("switched on for no other company, and nothing for a viewer (AC-2701)", async ({ page }) => {

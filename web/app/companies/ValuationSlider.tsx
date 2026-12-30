@@ -6,7 +6,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { inputClass } from "@/app/portfolio/ui";
 import type { Num } from "@/lib/companies/valuation";
-import { RANGE, typed, type Slider } from "@/lib/companies/valuation-address";
+import { RANGE, sameNumber, typed, type Slider } from "@/lib/companies/valuation-address";
 import { onSlider } from "@/lib/companies/valuation-picture";
 import { SAY, SLIDER_NAMES } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
@@ -23,9 +23,23 @@ export default function ValuationSlider({ slider, own, suggestion, refused, onSe
   const [draft, setDraft] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
   const bar = useRef<HTMLInputElement | null>(null);
-  const hand = useRef(onSet);
+
+  const text = draft ?? own?.replace("-", "\u2212") ?? suggestion?.text ?? "";
+  const place = (draft === null ? (own ?? suggestion?.exact) : typed(draft)) ?? String(range.min);
+  /** Hands on what waits: once, and the suggestion's shown value, set by hand or by typing, as the suggestion. */
+  const take = () => {
+    if (draft === null) return;
+    const value = typed(draft);
+    setBad(value === null);
+    if (value === null) return;
+    setDraft(null);
+    if (suggestion && sameNumber(draft, suggestion.text)) {
+      if (own !== null) onSet(null);
+    } else if (value !== own) onSet(value);
+  };
+  const latest = useRef(take);
   useEffect(() => {
-    hand.current = onSet;
+    latest.current = take;
   });
 
   // the browser's own "change": once when a drag ends, once for each key (React's onChange is every step of the drag)
@@ -35,30 +49,16 @@ export default function ValuationSlider({ slider, own, suggestion, refused, onSe
     let wait: ReturnType<typeof setTimeout> | undefined;
     const done = () => {
       clearTimeout(wait);
-      wait = setTimeout(() => {
-        hand.current(element.value);
-        setDraft(null);
-      }, PAUSE_MS);
+      wait = setTimeout(() => latest.current(), PAUSE_MS);
     };
     element.addEventListener("change", done);
     return () => {
       clearTimeout(wait);
       element.removeEventListener("change", done);
+      latest.current(); // the switch took this slider away: what waits belongs to its own case and is not lost
     };
   }, []);
 
-  const text = draft ?? own?.replace("-", "\u2212") ?? suggestion?.text ?? "";
-  const place = (draft === null ? (own ?? suggestion?.exact) : typed(draft)) ?? String(range.min);
-  const take = () => {
-    if (draft === null) return;
-    const value = typed(draft);
-    setBad(value === null);
-    if (value === null) return;
-    setDraft(null);
-    if (draft === suggestion?.text) {
-      if (own !== null) onSet(null); // the suggestion typed again is the suggestion
-    } else if (value !== own) onSet(value);
-  };
   const told = bad ? SAY.typeNumber : refused;
   return (
     <div className="flex min-w-0 flex-col" data-testid="valuation-slider" data-slider={slider}>

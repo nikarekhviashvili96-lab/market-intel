@@ -81,6 +81,11 @@ export function noValue({ cases, refusals, missing }: Pick<Valuation, "cases" | 
   });
 }
 
+/** What a company with nothing to start from lacks: the rules' own reasons. They end with "set the slider" where a
+ *  slider can stand in; there is none here, so that part is left away. Without a reason, the engine's refusals. */
+export const missingLines = ({ missing, refusals }: Pick<Valuation, "missing" | "refusals">): string[] =>
+  [...new Set((missing.length ? missing : refusals.map((one) => one.sentence.replaceAll("_", " "))).map((one) => whole(one.replace(/: set the slider$/, ""))))];
+
 /** §4a: the methods that stand beside the recommended one, and why none of them can be chosen here. */
 export const OTHER_METHODS: { name: string; why: string }[] = [
   { name: "Peer multiples", why: "A check that does not share this forecast. It comes in a later step." },
@@ -130,8 +135,12 @@ export const SAY = {
   failed: (why: string) => `Could not calculate: ${why}. No value is shown.`,
   again: "Try again",
   refused: (name: string, value: string, of: string) => `${name} of ${value}${of} is not used.`,
+  notBack: (name: string) => `${name} cannot go back to the suggestion beside the other values.`,
   kept: "The values are those from before.",
-  address: (wrong: string[]) => `Not used from the address: ${wrong.slice(0, MOST_WRONG).join("; ")}${wrong.length > MOST_WRONG ? `; and ${wrong.length - MOST_WRONG} more` : ""}.`,
+  restKept: "Your other changes are used.",
+  /** `refused`: the values the engine refused, each named; `wrong`: what could not be read, at most five. */
+  address: (wrong: string[], refused: string[] = []) => `Not used from the address: ${[...refused, ...wrong.slice(0, MOST_WRONG)].join("; ")}${wrong.length > MOST_WRONG ? `; and ${wrong.length - MOST_WRONG} more` : ""}.`,
+  noFigures: "No value can be calculated from the stored figures of this company. What is missing:",
   whose: "Assumptions of",
   suggested: "Suggested",
   noSuggestion: "No suggestion",

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ role: { data: "owner" as string | null, error: null as object | null }, tables: {} as Record<string, object[] | null>, rate: [] as object[], units: "Percent", kept: 0, asked: [] as string[] }));
+const db = vi.hoisted(() => ({ role: { data: "owner" as string | null, error: null as object | null }, tables: {} as Record<string, object[] | null>, rate: [] as object[], units: "Percent", kept: 0, since: "", asked: [] as string[] }));
 vi.mock("@/lib/role", () => ({ roleAnswer: async () => db.role }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -33,7 +33,7 @@ vi.mock("next/cache", () => ({ revalidateTag: () => {}, unstable_cache: (fn: () 
 // the site's reader of series has tests of its own; `ownerOnly` is the real one
 vi.mock("@/lib/cached", async (original) => ({
   ...(await original<object>()),
-  cachedMany: async (_: unknown, windows: { ids: string[] }[]) => (db.asked.push(`series: ${windows.flatMap((w) => w.ids)}`), { kind: "readable", series: new Map([["DGS10", { row: { units: db.units }, points: db.rate }]]) }),
+  cachedMany: async (_: unknown, windows: { ids: string[]; since: string }[]) => (db.asked.push(`series: ${windows.flatMap((w) => w.ids)}`), (db.since = windows[0].since), { kind: "readable", series: new Map([["DGS10", { row: { units: db.units }, points: db.rate }]]) }),
 }));
 
 import * as route from "@/app/api/companies/valuation/route";
@@ -165,6 +165,23 @@ describe("the request and its answer", () => {
     db.rate = [];
     await press();
     expect(JSON.parse(sent[0].body).market).toEqual({ close: null, close_day: null, risk_free: null, risk_free_day: null, today: new Date().toISOString().slice(0, 10) });
+  });
+  it("the yield is the latest on or before the day of the close, never one of a later day (SPEC-0027 §4c)", async () => {
+    const market = async () => { await press(); return JSON.parse(sent.at(-1)!.body).market; };
+    const { close, close_day } = SAMPLE.ZZMILL.request.market;
+    db.tables.measures_current = [{ company_id: COMPANY, close_day, close_price: close }];
+    db.rate = [{ date: "2026-02-11", value: 4.2 }, { date: "2026-02-13", value: 4.29 }, { date: "2026-02-27", value: 4.31 }];
+    expect(await market()).toMatchObject({ close_day: "2026-02-12", risk_free: "4.2", risk_free_day: "2026-02-11" });
+    expect(db.since < "2026-02-11").toBe(true); // what is asked for reaches back from the close, not from today
+    db.rate = [{ date: "2026-02-12", value: 4.25 }, { date: "2026-02-13", value: 4.29 }];
+    expect(await market()).toMatchObject({ risk_free: "4.25", risk_free_day: "2026-02-12" });
+    db.rate = [{ date: "2026-02-13", value: 4.29 }];
+    expect(await market()).toMatchObject({ close: "48.20", risk_free: null, risk_free_day: null });
+  });
+  it("without a close the yield is the latest up to today", async () => {
+    db.tables.measures_current = [];
+    await press();
+    expect(JSON.parse(sent[0].body).market).toMatchObject({ close: null, risk_free: "4.31", risk_free_day: "2026-02-27" });
   });
   // the calculation takes any number for a percent: a rate sent as a part of one (0.0431) would nearly double a value without a word
   it("the yield is sent as the series' own percent figure, digit for digit", async () => {

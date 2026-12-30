@@ -1,8 +1,9 @@
 """The INVENTED companies of the valuation block's tests and pictures (PLAN-0018 T4, T5): python -m tests.valuation_page_sample
 
 Every answer is made by the one function the service calls (ingest/valuation_inputs/document.py, `answer`: the real rules and the
-real engine) and written to web/tests/fixtures/valuation-sample.json with what was asked; no figure in it is typed. No company in it is a real one: the tickers are those of
-the site's other invented companies (tests/companies_site_sample.py), so that the block stands on a page that exists.
+real engine) and written to web/tests/fixtures/valuation-sample.json with what was asked; no figure in it is typed. No company in it
+is a real one: the tickers are those of the site's other invented companies (tests/companies_site_sample.py), so that the block
+stands on a page that exists.
 ZZFORG is healthy; ZZLOSS is made like Boeing (losses, so Bear and Bull have no margin); ZZMILL has many warnings and a last
 year far outside its history; the others are one state each. Run it again after a change of the rules or the engine:
 tests/test_valuation_page_sample.py is red until then.
@@ -60,16 +61,22 @@ def companies() -> dict[str, tuple[rules.Stored, list[dict[str, Any]]]]:
     return {
         "ZZFORG": (_stored("ZZFORG", **steady), [
             {"base": {"growth": "12"}}, {"base": {"growth": "12"}, "shared": {"wacc_direct": "9"}}, {"shared": {"wacc_direct": "9"}},
-            {"shared": {"wacc_direct": "2"}}, {"bull": {"margin": "25"}}, {"base": {"growth": "-100"}}, {"base": {"growth": "75"}}, {"base": {"growth": "8.3"}}]),
+            {"shared": {"wacc_direct": "2"}}, {"bull": {"margin": "25"}}, {"base": {"growth": "-100"}}, {"base": {"growth": "75"}}, {"base": {"growth": "8.3"}},
+            {"base": {"growth": "12"}, "shared": {"wacc_direct": "2"}}, {"base": {"growth": "-100"}, "shared": {"wacc_direct": "9"}},
+            {"base": {"growth": "-100"}, "shared": {"wacc_direct": "2"}}]),
         "ZZLOSS": (_stored("ZZLOSS", "7200 5900 6100 6600 7800 6500", "1.2 -9.8 -2.1 -4.6 -1.3 -14.2", "3.2", borrowings=D(3100), borrowings_opening=D(2900),
                            preferred_shares=D(480), preferred_source="10-K filed Feb 10, 2026", interest_expense=D(170), price=D("61.80")), [
-            {"bear": {"margin": "5"}}, {"bear": {"margin": "5"}, "bull": {"margin": "12"}}]),
+            {"bear": {"margin": "5"}}, {"bear": {"margin": "5"}, "bull": {"margin": "12"}}, {"shared": {"wacc_direct": "9"}}]),
         "ZZMILL": (_stored("ZZMILL", **risen, last={"disposal_gain": D(75), "disposal_gains_inside": D(75)}, playbooks=("industrials-and-aerospace", "retail"),
                            price=D("48.20"), price_day=dt.date(2026, 2, 12), pension_deficit=None, pension_surplus=D(35),
                            failed_checks=(("the balance sheet balances", dt.date(2024, 12, 31)),)), []),
         "BANK": (_stored("BANK", **steady, financial=True), []),
         "UNPRICED": (_stored("UNPRICED", **steady, price=None, price_day=None), [{"shared": {"wacc_direct": "9"}}]),
         "NOGROUP": (_stored("NOGROUP", **steady), [{"shared": {"wacc_direct": "9"}}]),
+        # nothing to start from: the engine gives three cases without inputs
+        "NOCAPITAL": (_stored("NOCAPITAL", **steady, last={"net_operating_assets": None}), [{"base": {"growth": "12"}}]),
+        "NOREVENUE": (_stored("NOREVENUE", **steady, last={"revenue": None}), [{"base": {"growth": "12"}}]),
+        "NOYEARS": (dataclasses.replace(_stored("NOYEARS", **steady), years=()), [{"base": {"growth": "12"}}]),
         "GREW": (_stored("GREW", "1000 1080 1190 1260 1390 2100", "11.2 12.0 10.4 13.1 12.7 12.2", "2.4"), []),
         "FELL": (_stored("FELL", "1000 1080 1190 1260 1390 1430", "11.2 12.0 10.4 13.1 12.7 3.1", "2.4"), []),
         "LEAPT": (_stored("LEAPT", "1000 1080 1190 1260 1390 3900", "11.2 12.0 10.4 13.1 12.7 12.2", "2.4"), []),
@@ -85,10 +92,10 @@ def held(found: Any = settings) -> Any:
 
 
 def asked_of(stored: rules.Stored) -> dict[str, Any]:
-    """What the site's server sends for a company: the stored document, and the day's close and rate as text."""
+    """What the site's server sends for a company: the stored document, the close, and the rate on or before its day, as text."""
     close, day = stored.price, stored.price_day
     return {"document": to_document(stored), "market": {"close": None if close is None else str(close), "close_day": None if day is None else day.isoformat(),
-                                                        "risk_free": "4.31", "risk_free_day": "2026-02-27", "today": TODAY.isoformat()}}
+                                                        "risk_free": "4.31", "risk_free_day": (day or dt.date(2026, 2, 27)).isoformat(), "today": TODAY.isoformat()}}
 
 
 def request(asked: dict[str, Any], mine: dict[str, Any]) -> dict[str, Any]:
