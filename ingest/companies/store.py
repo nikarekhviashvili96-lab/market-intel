@@ -138,10 +138,12 @@ class Store:
         return found
 
     # ── the inputs of the valuation (SPEC-0027; supabase/migrations/20261230130000_spec0027_valuation_inputs.sql) ──
-    def inputs_print(self, company: uuid.UUID) -> str | None:
-        """The fingerprint of the newest stored document of a company's inputs, in the order of the view valuation_inputs_current."""
-        return next((print_ for print_, in self._read(
-            "select fingerprint from companies.valuation_inputs where company_id = %s order by made_at desc, id desc limit 1", company)), None)
+    def inputs_newest(self, company: uuid.UUID) -> tuple[str, int] | None:
+        """The fingerprint of the newest stored document of a company's inputs and the mapping it was read under, in the order of the
+        view valuation_inputs_current."""
+        return next(((print_, mapping) for print_, mapping in self._read(
+            "select fingerprint, mapping_version from companies.valuation_inputs where company_id = %s order by made_at desc, id desc limit 1",
+            company)), None)
 
     def add_inputs(self, company: uuid.UUID, shape: int, mapping: int, print_: str, document: dict[str, Any]) -> None:
         self.add("valuation_inputs", [{"company_id": company, "shape_version": shape, "mapping_version": mapping, "fingerprint": print_,
