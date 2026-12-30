@@ -10,6 +10,7 @@ import { noIndustry, NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
 import type { Peers } from "@/lib/companies/peers";
 import { PICTURE, type Page, type Tile } from "@/lib/companies/view";
 import { lower, upper } from "@/lib/companies/words";
+import { SOURCE_LINK } from "@/lib/issue-look";
 import { cn } from "@/lib/utils";
 import { ExplainFrame, FigureButton, ReportLine } from "./Explain";
 import { Draft, IndustryBlock, IndustryNotes, PlaybookText } from "./Industry";
@@ -115,6 +116,20 @@ export default function CompanyView({ page, note, peers = null }: { page: Page; 
           <div className="grid grid-cols-2 gap-[var(--card-gap)] lg:grid-cols-4" data-testid="tiles">
             {page.tiles.map((tile) => (
               <Figure key={tile.row.id} tile={tile} />
+            ))}
+          </div>
+        ) : null}
+
+        {page.notTheBusiness.length ? (
+          <div className={cn(CARD, "type-body flex flex-col gap-3 py-3 sm:py-3")} data-testid="not-the-business">
+            {page.notTheBusiness.map(({ sentence, sources }, i) => (
+              <div key={sentence} className="flex flex-col gap-1" data-testid="not-the-business-period">
+                <p className="max-w-3xl">
+                  {i ? null : <span className="font-semibold">Read the profit with care. </span>}
+                  {sentence}
+                </p>
+                {sources.map(({ text, href }) => (href ? <a key={text} href={href} {...SOURCE_LINK} className="type-meta inline-flex min-h-11 items-center self-start text-primary underline underline-offset-2 sm:min-h-6">{text}</a> : <span key={text} className="type-meta text-ink-2">{text}</span>))}
+              </div>
             ))}
           </div>
         ) : null}

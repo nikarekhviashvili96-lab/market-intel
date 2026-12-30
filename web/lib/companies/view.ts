@@ -3,6 +3,7 @@
 import { safeLink } from "@/lib/issues";
 import { formatDate, formatAxisDate } from "@/lib/format";
 import type { CheckRow, Definition, DocumentRow, FigureRow, LineRow, MeasureRow, Stored } from "./load";
+import { findIn, isLarge, noteOf, REASONS, sentenceOf, startNote, type Found, type Reason } from "./not-the-business";
 import { calculated, isDraft, playbookOf, referenceOf, sentence, type Playbook, type PlaybookMeasure } from "./playbooks";
 import { summarySentences, writeSummary, type Point } from "./summary";
 import { long, longMoney, NOT_CALCULATED, percent, plainDays, short, SHORT_REASONS, upper, type Unit } from "./words";
@@ -14,7 +15,8 @@ export const MEASURE_ORDER = [
   "ebitda_leases", "ebitda_margin", "ebitda_margin_leases", "net_margin", "cash_against_profit", "free_cash_flow", "free_cash_flow_margin", "share_based_pay_share",
   "tax_rate_used", "net_operating_assets", "net_operating_assets_leases", "return_on_operating_assets", "lease_interest", "return_on_operating_assets_leases",
   "return_without_goodwill", "net_debt", "net_debt_leases", "net_debt_to_ebitda", "net_debt_to_ebitda_leases", "cover", "one_off_restructuring", "one_off_goodwill",
-  "one_off_impairment", "one_off_disposals", "one_off_business_sale", "one_off_litigation", "cash_from_business", "cash_to_investment", "cash_from_debt", "cash_to_debt",
+  "one_off_impairment", "one_off_disposals", "one_off_business_sale", "one_off_litigation", "operating_income_shown",
+  "outside_business", "outside_business_after_interest", "operating_income_without_disposals", "cash_from_business", "cash_to_investment", "cash_from_debt", "cash_to_debt",
   "cash_short_term_debt", "cash_to_dividends", "cash_to_buybacks", "cash_everything_else", "cash_change", "market_value", "enterprise_value", "ev_to_ebitda", "ev_to_revenue",
   "price_to_earnings", "free_cash_flow_yield", "rule_of_40", "rule_of_40_after_share_pay", "research_share", "inventory_share", "inventory_against_revenue",
   "operating_lease_cost_share", "capital_expenditure_share", "capital_expenditure_to_depreciation", "customer_advances_share", "advertising_share", "dividends_to_free_cash_flow",
@@ -24,7 +26,7 @@ export const LINE_ORDER = [
   "depreciation_amortisation", "share_based_pay", "research_development", "advertising", "operating_lease_cost", "restructuring", "goodwill_impairment", "asset_impairment",
   "all_impairments", "disposal_gain", "business_gain", "litigation", "tax_law_change", "tax_allowance_change", "tax_settlement", "cash", "restricted_cash",
   "cash_and_investments", "inventory", "current_assets", "non_current_assets", "goodwill", "total_assets", "current_liabilities", "customer_advances", "non_current_liabilities",
-  "total_liabilities", "borrowings", "operating_lease_liabilities", "lease_discount_rate", "redeemable_interests", "non_controlling_interests", "preferred_shares", "equity",
+  "total_liabilities", "borrowings", "operating_lease_liabilities", "lease_discount_rate", "temporary_equity", "redeemable_interests", "non_controlling_interests", "preferred_shares", "equity",
   "equity_all", "liabilities_and_equity", "cash_held_for_sale", "weighted_shares", "shares_outstanding", "operating_cash_flow", "investing_cash_flow", "financing_cash_flow",
   "exchange_rate_effect", "change_in_cash", "cash_flow_cash", "capital_expenditure", "debt_raised", "debt_repaid", "net_short_term_borrowing", "dividends", "buybacks",
 ];
@@ -79,6 +81,8 @@ export type Page = {
   /** The day the newest report was filed. */
   filed: string | null;
   tiles: Tile[];
+  /** Large gains or losses outside the business in the last twelve months and the last fiscal year, one text each, or two when one sale brought a gain and another a loss. */
+  notTheBusiness: { sentence: string; sources: { text: string; href: string | null }[] }[];
   /** What the charts draw, each row over the fiscal years; a row without a figure in any year is not here. */
   charts: { revenue: Row | null; growth: Row | null; margins: Row[]; cashFlow: Row | null; profit: Row | null };
   /** Quality and debt on the main view: the last year and the one before. */
@@ -125,7 +129,7 @@ const STAND_INS = [
  *  filing does not name, which counts only where there is nothing better for that day. */
 const standIn = ({ note }: FigureRow): number => (note?.includes("not named in this filing") ? 2 : STAND_INS.some((text) => note?.includes(text)) ? 1 : 0);
 
-export function buildPage(stored: Stored): Page {
+export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS): Page {
   // ── the reports, the newest first; everything else names one by its place here
   const documents = [...stored.documents].sort((a, b) => newest(b, a));
   const placeOf = new Map(documents.map((d, i) => [d.id, i]));
@@ -154,6 +158,28 @@ export function buildPage(stored: Stored): Page {
   const definitions = new Map(stored.definitions.map((d) => [`${d.id} ${d.version}`, d]));
   const cellOf = new Map(stored.measures.map((m) => [`${m.measure_id}|${m.segment ?? ""}|${m.basis === "fiscal year" ? m.fiscal_year : "twelve"}`, m]));
   const figures = new Map(stored.figures.map((f) => [f.id, f]));
+  // what each period's profit holds that is not the business itself; a figure that rests on such a period says so
+  const said = (p: Period): string => (p.year === null ? `the twelve months to ${formatDate(p.end)}` : `fiscal ${p.year}`);
+  const foundIn = new Map(all.map((p): [Period, Found[]] => [p, findIn((id) => cellOf.get(`${id}||${p.year ?? "twelve"}`)?.value ?? null, { ticker: stored.company.ticker, period: p.year === null ? "last twelve months" : "fiscal year", end: p.end }, reasons)]));
+  const notesOn = (line: string, p: Period): string[] => (line === "net_income" || line === "operating_income" ? (foundIn.get(p) ?? []).flatMap((found) => noteOf(found, line, { said: said(p) }) ?? []) : []);
+  const notesBehind = (m: MeasureRow, period: Period, used: FigureRow[]): string[] =>
+    // the last twelve months are put together from three periods, and only their own total counts; a growth rests on the year before too
+    m.segment !== null ? [] : [...new Set(used.flatMap((f) => {
+      const of = period.year === null ? period : years.find((p) => p.start === f.period_start && p.end === f.period_end);
+      return of ? notesOn(f.line_id, of) : [];
+    }).concat(period.year === null ? notesBefore(used) : []))];
+  /** What the twelve months one year before held, for a growth that starts from them: the one measure that uses the operating income of an earlier fiscal year. */
+  const notesBefore = (used: FigureRow[]): string[] => {
+    const operating = used.filter((f) => f.line_id === "operating_income");
+    const earlier = years.find((p) => last && p.end < last.start! && operating.some((f) => f.period_start === p.start && f.period_end === p.end));
+    if (!last || !earlier) return [];
+    const ofYear = (foundIn.get(earlier) ?? []).filter(({ kind }) => kind === "disposals").map(({ amount }) => startNote(amount, { year: said(earlier) }));
+    const part = operating.find((f) => f.period_start === last.start && f.period_end < last.end);
+    // the newest report's figure; of a sale named twice with one sign, the larger
+    const amounts = part ? ["disposal_gain", "business_gain"].flatMap((line) => stored.figures.filter((f) => f.line_id === line && f.segment === null && f.period_start === part.period_start && f.period_end === part.period_end).sort(byAge).at(-1)?.value ?? []) : [];
+    const told = amounts.length === 2 && amounts[0] * amounts[1] >= 0 ? [Math.abs(amounts[0]) >= Math.abs(amounts[1]) ? amounts[0] : amounts[1]] : amounts;
+    return [...told.filter((amount) => isLarge(amount, part!.value)).map((amount) => startNote(amount, { dates: `from ${formatDate(part!.period_start!)} to ${formatDate(part!.period_end)}` })), ...ofYear];
+  };
   const lines = new Map([...stored.lines].sort((a, b) => a.version - b.version).map((l) => [l.id, l]));
   const lineName = (id: string): string => lines.get(id)?.name ?? id;
 
@@ -181,6 +207,7 @@ export function buildPage(stored: Stored): Page {
       notes: [
         ...(m.restated ? ["Restated: a later report gave another figure; the first one stands under “More detail”."] : []),
         ...m.failed_checks.map((name) => `Audit check failed: ${name}.`),
+        ...(m.value === null ? [] : notesBehind(m, period, used)),
         ...m.notes.map((note) => `${upper(plainDays(note))}.`),
         ...(m.close_day && m.close_price !== null ? [`Uses the stored close of ${formatDate(m.close_day)}.`] : []),
       ],
@@ -324,7 +351,7 @@ export function buildPage(stored: Stored): Page {
       details: found.map((same, i): Detail => {
         const f = same?.at(-1);
         if (!same || !f) return { period: years[i].name, text: upper(missing(years[i])), empty: true, from: [], reports: [], notes: [] };
-        const notes = [...(same[0].value !== f.value ? [`Restated: first reported as ${long(same[0].value, f.unit, f.currency)} in the report filed ${reports[reportOf(same[0])]?.filed}.`] : []), ...marksOf(same, f).map((name) => `Audit check failed: ${name}.`), ...(f.note ? [`${upper(plainDays(f.note))}.`] : [])];
+        const notes = [...(same[0].value !== f.value ? [`Restated: first reported as ${long(same[0].value, f.unit, f.currency)} in the report filed ${reports[reportOf(same[0])]?.filed}.`] : []), ...marksOf(same, f).map((name) => `Audit check failed: ${name}.`), ...notesOn(line.id, years[i]), ...(f.note ? [`${upper(plainDays(f.note))}.`] : [])];
         return { period: years[i].name, text: long(f.value, f.unit, f.currency), empty: false, from: [], reports: [reportOf(f)].filter((n) => n >= 0), notes };
       }).reverse(),
     };
@@ -370,6 +397,10 @@ export function buildPage(stored: Stored): Page {
     ticker: stored.company.ticker,
     filed: stored.company.latest_filed ? formatDate(stored.company.latest_filed) : null,
     tiles,
+    notTheBusiness: [twelve, last].flatMap((p) => (p ? (foundIn.get(p) ?? []).filter((found, _, [first]) => found.kind === first.kind).map((found) => ({
+      sentence: sentenceOf(found, { said: said(p) }),
+      sources: (found.reason?.sources ?? []).map((s) => ({ text: `${s.name}${s.page === null ? "" : `, page ${s.page}`}, read on ${formatDate(s.read)}`, href: safeLink(s.link) })),
+    })) : [])),
     charts: { revenue: over("revenue_shown"), growth: over("revenue_growth"), margins: MARGINS.flatMap((id) => over(id) ?? []), cashFlow: over("cash_from_business"), profit },
     main: MAIN_ROWS.flatMap((id) => (hasFigure(id) ? qualityRows.find((row) => row.id === id) ?? [] : [])),
     years, twelve, reports,

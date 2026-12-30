@@ -88,5 +88,16 @@
  "capital_expenditure_to_depreciation@1": "c39b8b31d10a",
  "customer_advances_share@1": "a46d0b5ee70f",
  "advertising_share@1": "80b49c04b1d4",
- "dividends_to_free_cash_flow@1": "7d6a0840a44f"
+ "dividends_to_free_cash_flow@1": "7d6a0840a44f",
+ "net_debt@2": "c210b02bb1a8",
+ "net_debt_leases@2": "29ee4a7c9f21",
+ "net_debt_to_ebitda@2": "c9c1867db87c",
+ "net_debt_to_ebitda_leases@2": "8903fe8ba8cc",
+ "enterprise_value@5": "78c7cca64319",
+ "ev_to_ebitda@5": "77a9d413970b",
+ "ev_to_revenue@5": "f2de8c374414",
+ "operating_income_shown@1": "9cef869cf28a",
+ "outside_business@1": "0bec626154cb",
+ "outside_business_after_interest@1": "f764e6fc359b",
+ "operating_income_without_disposals@1": "d2d605a9a916"
 }

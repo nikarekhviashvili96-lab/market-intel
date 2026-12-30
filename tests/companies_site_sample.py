@@ -1,7 +1,7 @@
 """The INVENTED companies of the site's browser tests (PLAN-0017 T5): python -m tests.companies_site_sample
 
 Runs the real job (ingest/companies/job.py) on an invented SEC and writes what the tables would then hold to
-web/tests/fixtures/companies-sample.json, so that the pages are tested on rows as the job makes them. No company, number or filing
+web/tests/fixtures/companies-sample.json (and three more companies for Compare to companies-compare-sample.json), so that the pages are tested on rows as the job makes them. No company, number or filing
 in it is a real one. Run this one command again after a change of the lines, the measures, the checks or the job:
 tests/test_companies_site_sample.py is red until then. The file is read by web/e2e/fake-supabase.ts and by the site's unit tests.
 """
@@ -23,6 +23,7 @@ from tests.companies_made_up import REGISTRY
 from tests.companies_stand_ins import NAMES, Facts, Memory, Sec, put
 
 OUT = Path(__file__).parent.parent / "web" / "tests" / "fixtures" / "companies-sample.json"
+BESIDE = OUT.with_name("companies-compare-sample.json")
 NOW = dt.datetime(2026, 12, 28, 9, tzinfo=dt.UTC)
 YEARS = range(2021, 2027)
 COLUMNS = {
@@ -114,32 +115,69 @@ def in_order(*asked: Any) -> Figures:
                    sorted(found.gaps, key=lambda g: (g.document.id, g.line, g.start or g.end, g.end)))
 
 
-def made() -> str:
-    """The text of the file, the same every time for the same code."""
-    sec, db = Sec(), Memory()
-    sec.company(990001, "ZZTOOL", tools(), name="Invented Tools Company", sic="3490", fiscalYearEnd="0630")
-    sec.company(990002, "ZZBANK", name="Invented Savings Bank", sic="6022")
-    db.closes["ZZTOOL"] = Close(dt.date(2026, 12, 24), Decimal("61.40"))
-    db.ask("ZZTOOL", "ZZBANK", "ZZNONE")
-    with patch.object(job, "from_sec", in_order):
-        assert job.Job(db, sec.reader(), REGISTRY, NAMES, lambda: NOW).run(False) == 0
-    db.ask("ZZWAIT")
+def beside(cik: int, scale: int, month: int, day: int, last: int, change: Any = None) -> Facts:
+    """A company to stand beside the tools company in Compare (PLAN-0017 T8): the same invented years, `scale` times as large, its fiscal
+    year ending on another day and the last one in `last`; annual reports only, so it has no "last twelve months" of its own.
+    `change` alters the flows and the balance sheet of a year, keeping the statements whole."""
+    facts: Facts = {"cik": cik, "entityName": "Invented", "facts": {}}
+    for year in range(2021, last + 1):
+        ends = {of: dt.date(of, month, day) for of in range(year - 3, year + 1)}
+        about = (f"{cik:010d}-{year - 2000}-000010", (ends[year] + dt.timedelta(days=45)).isoformat(), "10-K")
+        for of in range(max(year - 2, 2021), year + 1):
+            flows, held = year_of(of)
+            if change:
+                change(flows, held, of)
+            flows, held = ({name: value * scale if isinstance(value, int) else value for name, value in one.items()} for one in (flows, held))
+            put(facts, flows, (ends[of - 1] + dt.timedelta(days=1)).isoformat(), ends[of].isoformat(), *about)
+            if of >= year - 1:
+                put(facts, held, "", ends[of].isoformat(), *about)
+        put(facts, {"shares_outstanding": (410 - 4 * (year - 2021)) * scale}, "", (ends[year] + dt.timedelta(days=32)).isoformat(), *about)
+    return facts
 
+
+def balanced(held: dict[str, Any]) -> None:
+    """Without the tools company's failed check of 2025: assets equal liabilities and equity in every year."""
+    held["equity"] = held["total_assets"] - held["total_liabilities"]
+
+
+def richer(flows: dict[str, Any], held: dict[str, Any], of: int) -> None:
+    """A wider margin and hardly any debt: more cash than debt. Every check passes."""
+    balanced(held)
+    more = round(flows["revenue"] * 0.06)
+    flows |= {"cost_of_revenue": flows["cost_of_revenue"] - more, "gross_profit": flows["gross_profit"] + more, "operating_income": flows["operating_income"] + more,
+              "pretax_income": flows["pretax_income"] + more, "income_tax": flows["income_tax"] + more}
+    held["borrowings"] = 400
+
+
+def losing(flows: dict[str, Any], held: dict[str, Any], of: int) -> None:
+    """An operating loss larger than depreciation: EBITDA below zero; a revenue that grows more slowly. Every check passes."""
+    balanced(held)
+    less = 400 * (of - 2021)
+    flows |= {"revenue": flows["revenue"] - less, "cost_of_revenue": flows["cost_of_revenue"] - less}
+    loss = -flows["depreciation_amortisation"] - 150
+    flows |= {"operating_income": loss, "pretax_income": loss - flows["interest_expense"], "income_tax": 0, "net_income": loss - flows["interest_expense"]}
+
+
+def written(db: Memory, wanted: dict[str, tuple[str, ...]], first: int = 0xC0000000, after: int = 0) -> str:
+    """The text of one file, the same every time for the same code. `first` and `after` keep the ids of a second file apart from the
+    first one's: both are put into one database by the browser tests."""
     numbers: dict[uuid.UUID, str] = {}
 
-    def plain(value: Any) -> Any:
+    def plain(value: Any, column: str = "") -> Any:
         if isinstance(value, uuid.UUID):  # the same file every time
-            return numbers.setdefault(value, f"00000000-0000-4000-8000-{0xC0000000 + len(numbers):012x}")
+            return numbers.setdefault(value, f"00000000-0000-4000-8000-{first + len(numbers):012x}")
         if isinstance(value, Decimal):
             return int(value) if value == value.to_integral_value() else float(round(value, 10))
+        if after and column in ("id", "measure_id", "figure_id") and isinstance(value, int) and not isinstance(value, bool):
+            return value + after
         return value.isoformat() if isinstance(value, dt.date) else value
 
     asked = {row["id"]: row for row in db.tables["additions"]}
     for n, row in enumerate(asked.values()):
         row["created_at"] = NOW - dt.timedelta(hours=1) + dt.timedelta(minutes=n)
     tables = {name.removesuffix("_current"): rows for name, rows in db.tables.items()}
-    out: dict[str, Any] = {name: {"columns": columns, "rows": [[plain(row.get(one)) for one in columns] for row in tables[name.removesuffix("_current")]]}
-                           for name, columns in COLUMNS.items()}
+    out: dict[str, Any] = {name: {"columns": columns, "rows": [[plain(row.get(one), one) for one in columns] for row in tables[name.removesuffix("_current")]]}
+                           for name, columns in wanted.items()}
     listed = []
     for company in db.tables["companies"]:
         [details] = [row for row in db.tables["company_details"] if row["company_id"] == company["id"]]
@@ -151,10 +189,43 @@ def made() -> str:
     return "{\n" + text + "\n}\n"
 
 
+def run(db: Memory, sec: Sec) -> None:
+    with patch.object(job, "from_sec", in_order):
+        assert job.Job(db, sec.reader(), REGISTRY, NAMES, lambda: NOW).run(False) == 0
+
+
+def made() -> str:
+    """The text of the file, the same every time for the same code."""
+    sec, db = Sec(), Memory()
+    sec.company(990001, "ZZTOOL", tools(), name="Invented Tools Company", sic="3490", fiscalYearEnd="0630")
+    sec.company(990002, "ZZBANK", name="Invented Savings Bank", sic="6022")
+    db.closes["ZZTOOL"] = Close(dt.date(2026, 12, 24), Decimal("61.40"))
+    db.ask("ZZTOOL", "ZZBANK", "ZZNONE")
+    run(db, sec)
+    db.ask("ZZWAIT")
+    return written(db, COLUMNS)
+
+
+def made_beside() -> str:
+    """Three more ordinary companies for Compare (PLAN-0017 T8), in a file of their own so that the list and Peers keep their three:
+    ZZFORG (the tools company's industry and year end; more cash than debt; no failed check), ZZMILL (the same industry; its year ends in
+    December and its latest is 2025, the year of the failed check; its close is of another day) and ZZLOSS (another industry, a year to
+    September, an EBITDA below zero, no failed check and no stored close)."""
+    sec, db = Sec(), Memory()
+    sec.company(990011, "ZZFORG", beside(990011, 3, 6, 30, 2026, richer), name="Invented Forge Works", sic="3490", fiscalYearEnd="0630")
+    sec.company(990012, "ZZMILL", beside(990012, 2, 12, 31, 2025), name="Invented Rolling Mills", sic="3490", fiscalYearEnd="1231")
+    sec.company(990013, "ZZLOSS", beside(990013, 1, 9, 30, 2026, losing), name="Invented Outlet Stores", sic="5311", fiscalYearEnd="0930")
+    db.closes["ZZFORG"] = Close(dt.date(2026, 12, 24), Decimal("148.20"))
+    db.closes["ZZMILL"] = Close(dt.date(2026, 12, 23), Decimal("37.90"))
+    db.ask("ZZFORG", "ZZMILL", "ZZLOSS")
+    run(db, sec)
+    return written(db, {name: columns for name, columns in COLUMNS.items() if name not in ("measure_definitions", "lines")}, 0xD0000000, 500_000)
+
+
 def main() -> None:
-    text = made()
-    OUT.write_text(text, encoding="utf-8", newline="\n")
-    print({name: len(table["rows"]) for name, table in json.loads(text).items()}, len(text))
+    for out, text in ((OUT, made()), (BESIDE, made_beside())):
+        out.write_text(text, encoding="utf-8", newline="\n")
+        print(out.name, {name: len(table["rows"]) for name, table in json.loads(text).items()}, len(text))
 
 
 if __name__ == "__main__":

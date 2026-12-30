@@ -8,7 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
-import { companiesTables, withPeers } from "./companies-sample";
+import { companiesTables, withCompared, withOneOffGains, withPeers } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1395,6 +1395,7 @@ function resetTables() {
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
   TABLES["portfolio.weekly_returns"] = [];
   putCompanies(companiesTables());
+  TABLES["markets.observations_latest"] = TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ"));
   for (const table of ["issues", "issue_requests", "issue_sources", "research_requests", "research_reports"]) TABLES[`markets.${table}`] = [];
   for (const [table, rows] of Object.entries(companiesTables())) TABLES[`companies.${table}`] = rows;
   issueSeq = 0;
@@ -1794,6 +1795,23 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // PLAN-0017 T7: ?n= invented companies of ZZTOOL's industry and one of another; /__fake/reset takes them away
   if (req.method === "POST" && url.pathname === "/__fake/peers") {
     putCompanies(withPeers(companiesTables(), Number(url.searchParams.get("n") ?? 6)));
+    return send(req, res, 204);
+  }
+  // PLAN-0017 T8: three more invented companies for Compare, and a year of invented closes for three of the four ordinary ones
+  // (ZZLOSS has no stored price); /__fake/reset takes them away
+  if (req.method === "POST" && url.pathname === "/__fake/compare") {
+    putCompanies(withCompared(companiesTables()));
+    // the last number: how many of the newest closes are missing (ZZMILL's stopped six weeks ago, so its line ends early)
+    const closes = [["ZZTOOL", 60, 0.12, 71, 0], ["ZZFORG", 140, 0.3, 72, 0], ["ZZMILL", 40, -0.1, 73, 30]] as const;
+    TABLES["markets.observations_latest"] = [
+      ...TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ")),
+      ...closes.flatMap(([ticker, start, drift, seed, cut]) => demoCloses(start, drift, seed).slice(-400).slice(0, 400 - cut).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" }))),
+    ];
+    return send(req, res, 204);
+  }
+  // the owner's order of 2026-12-30: ZZTOOL with invented one-off gains; /__fake/reset takes them away
+  if (req.method === "POST" && url.pathname === "/__fake/one-off-gains") {
+    putCompanies(withOneOffGains(companiesTables()));
     return send(req, res, 204);
   }
   if (req.method === "POST" && url.pathname === "/__fake/reset") {

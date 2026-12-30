@@ -1,0 +1,38 @@
+{
+  "about": "Why a company's profit of one period holds much that is not its normal business, in our words after its own report (the owner's order of 2026-12-30). One entry holds for exactly one company, one period and one kind, and is shown only when the rule of ./not-the-business.ts finds that amount; a new period gets no old reason. kind: outside (below operating income) or disposals. inside_operating_income: whether the report counts it there. why: the words after the colon. page: of the PDF file, or null for a web page.",
+  "reasons": [
+    {
+      "ticker": "GOOGL", "period": "last twelve months", "end": "2026-09-30", "kind": "outside", "inside_operating_income": false,
+      "why": "in the first nine months of 2026 it came mainly from unrealized gains on shares that were not publicly traded, largely those of a private company, which the report does not name, and of SpaceX before its stock market listing",
+      "sources": [{ "name": "Alphabet, quarterly report to Sep 30, 2026", "link": "https://s206.q4cdn.com/479360582/files/doc_financials/2026/q3/GOOG-10-Q-Q3-2026.pdf", "page": 54, "read": "2026-12-30" }]
+    },
+    {
+      "ticker": "GOOGL", "period": "fiscal year", "end": "2025-12-31", "kind": "outside", "inside_operating_income": false,
+      "why": "it came mainly from unrealized gains on shares that are not publicly traded",
+      "sources": [{ "name": "Alphabet, annual report 2025", "link": "https://s206.q4cdn.com/479360582/files/doc_financials/2025/q4/GOOG-10-K-2025.pdf", "page": 34, "read": "2026-12-30" }]
+    },
+    {
+      "ticker": "AMZN", "period": "last twelve months", "end": "2026-09-30", "kind": "outside", "inside_operating_income": false,
+      "why": "in the first half of 2026 it came primarily from gains on the company's investments in Anthropic",
+      "sources": [
+        { "name": "Amazon, results of the first quarter of 2026", "link": "https://s2.q4cdn.com/299287126/files/doc_earnings/2026/q1/earnings-result/AMZN-Q1-2026-Earnings-Release.pdf", "page": 1, "read": "2026-12-30" },
+        { "name": "Amazon, results of the second quarter of 2026", "link": "https://s2.q4cdn.com/299287126/files/doc_earnings/2026/q2/earnings-result/AMZN-Q2-2026-Earnings-Release.pdf", "page": 1, "read": "2026-12-30" }
+      ]
+    },
+    {
+      "ticker": "AMZN", "period": "fiscal year", "end": "2025-12-31", "kind": "outside", "inside_operating_income": false,
+      "why": "it came primarily from gains on the company's investments in Anthropic",
+      "sources": [{ "name": "Amazon, annual report 2025", "link": "https://s2.q4cdn.com/299287126/files/doc_financials/2026/ar/Amazon-2025-Annual-Report.pdf", "page": 38, "read": "2026-12-30" }]
+    },
+    {
+      "ticker": "BA", "period": "last twelve months", "end": "2026-09-30", "kind": "disposals", "inside_operating_income": true,
+      "why": "it came mainly from the sale of Digital Aviation Solutions in the last three months of 2025",
+      "sources": [{ "name": "Boeing, results of the fourth quarter of 2025", "link": "https://boeing.mediaroom.com/2026-01-27-Boeing-Reports-Fourth-Quarter-Results", "page": null, "read": "2026-12-30" }]
+    },
+    {
+      "ticker": "BA", "period": "fiscal year", "end": "2025-12-31", "kind": "disposals", "inside_operating_income": true,
+      "why": "it came mainly from the sale of Digital Aviation Solutions",
+      "sources": [{ "name": "Boeing, results of the fourth quarter of 2025", "link": "https://boeing.mediaroom.com/2026-01-27-Boeing-Reports-Fourth-Quarter-Results", "page": null, "read": "2026-12-30" }]
+    }
+  ]
+}

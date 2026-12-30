@@ -34,6 +34,8 @@ STATUTORY = "us_statutory_tax_rate"
 HIGHEST_RATE = Decimal("0.35")  # above it the year's own rate is not used (intent §7 question 2)
 MOVED_BY = Decimal("0.05")  # more than five percentage points
 MOST_COMPARED = 4
+# The only multiples whose value below zero may be the best of a row (the owner, 2026-12-30; the one adjusted for leases: PLAN-0017, a choice): see best()
+NET_CASH_MAY_BE_BEST = ("net_debt_to_ebitda", "net_debt_to_ebitda_leases")
 _DAY = dt.timedelta(days=1)
 
 
@@ -344,10 +346,17 @@ def business(registry: Registry, company: Company) -> Business:
 
 def best(measure: Measure, results: Sequence[Result]) -> list[int]:
     """The places of the best value in a row, more than one when they are equal; none without a better direction. Of multiples the
-    lowest is the best, but a negative one never is (the owner, 2026-12-29)."""
-    values = [result.value for result in results if result.value is not None and not (measure.unit == "times" and result.value < 0)]
+    lowest is the best, but a negative one never is (the owner, 2026-12-29). The one exception (the owner, 2026-12-30): net debt to
+    EBITDA, plain and adjusted for leases. It has a value only when what it is divided by is above zero (a division by zero or by a
+    loss gives the reason NO_MEANING and no value), so below zero it says that cash is larger than the debt, and that may be the best.
+    Among companies with net cash none is the better one: 100 of net cash on an EBITDA of 10 is -10, on one of 1,000 it is -0.1, and
+    the first is not a hundred times as good. So for these two measures every value below zero is the best, and all of them are marked."""
+    net_cash = measure.id in NET_CASH_MAY_BE_BEST
+    values = [result.value for result in results if result.value is not None and not (measure.unit == "times" and result.value < 0 and not net_cash)]
     if measure.better == "none" or len(values) < 2:
         return []
+    if net_cash and min(values) < 0:
+        return [n for n, result in enumerate(results) if result.value is not None and result.value < 0]
     top = max(values) if measure.better == "high" else min(values)
     return [n for n, result in enumerate(results) if result.value == top]
 

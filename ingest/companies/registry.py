@@ -266,6 +266,11 @@ class Part:
     not_beside: tuple[str, ...] = ()  # lines that may hold it unnamed, beside which the sums prove nothing
     unless: tuple[str, ...] = ()  # tags that show the piece is there under another name
     note: str = ""  # what must be said beside a figure it is a piece of
+    stand_in: bool = False  # its ways give the piece under a wider or a less sure name: said by its note, never taken where a filing gives the figure itself, and not at all beside a tag of `unless`
+    within: tuple[str, ...] = ()  # the subtotals that must equal their lines plus this piece, to the dollar, before a way of it is taken
+    could_hold: tuple[str, ...] = ()  # with `within`: amounts the name of the way could also hold; optional lines left out of the sum that add to no more than them leave nothing proven
+    not_below: tuple[str, ...] = ()  # names of its own pieces: an amount smaller than one of them is not what the name of the way says, and is not read
+    if_unnamed: str = ""  # said beside a figure made without it, where no name of it stands and nothing proves there is none; empty: no such figure
 
 
 @dataclass(frozen=True)
@@ -290,7 +295,7 @@ class Mapping:
     def beside(self) -> set[str]:
         """The tags that make no figure, and only say something about one."""
         return {tag for total, one in self.sums.items() for tag in (total, *one.perhaps, *(name for names in one.lines for name in names))} | {
-            tag for part in self.parts.values() for tag in (*part.unless, *part.not_beside)} | {tag for _, tags in self.shown_by.values() for tag in tags}
+            tag for part in self.parts.values() for tag in (*part.unless, *part.not_beside, *part.not_below, *part.could_hold)} | {tag for _, tags in self.shown_by.values() for tag in tags}
 
     def tags(self, ways: tuple[Way, ...]) -> set[str]:
         """Every tag the ways can lead to."""
@@ -306,11 +311,13 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
     sums = {total: Sum(tuple(tuple(names.split(" | ")) for names in row["lines"]), tuple(row["perhaps"])) for total, row in found.get("sums", {}).items()}
     parts: dict[str, Part] = {}
     for part, row in found.get("parts", {}).items():
-        if set(row) - {"name", "ways", "adds_up", "not_beside", "unless", "note"} or not row.get("name") or not _ID.fullmatch(part):
+        if set(row) - {"name", "ways", "adds_up", "not_beside", "unless", "note", "if_unnamed", "stand_in", "within", "not_below", "could_hold"} or not row.get("name") or not _ID.fullmatch(part):
             raise RegistryError(f"{path.name}: the part {part!r} is not whole")
         parts[part] = Part(row["name"], _ways(row.get("ways"), part, parts), tuple(row.get("adds_up", ())), tuple(row.get("not_beside", ())),
-                           tuple(row.get("unless", ())), row.get("note", ""))
-        if unknown := set(parts[part].adds_up) - set(sums):
+                           tuple(row.get("unless", ())), row.get("note", ""), row.get("stand_in", False), tuple(row.get("within", ())), tuple(row.get("could_hold", ())), tuple(row.get("not_below", ())), row.get("if_unnamed", ""))
+        if parts[part].stand_in is not True and "stand_in" in row or parts[part].stand_in and not parts[part].note:
+            raise RegistryError(f"{path.name}: the part {part!r} is a stand-in only with `true` and with a note that says so")
+        if unknown := {*parts[part].adds_up, *parts[part].within} - set(sums):
             raise RegistryError(f"{path.name}: {part!r} names an unknown subtotal: {', '.join(sorted(unknown))}")
     ways = {line: _ways(texts, line, parts) for line, texts in found["lines"].items()}
     shown_by = {line: (row["missing"], tuple(row["tags"])) for line, row in found.get("shown_by", {}).items()}

@@ -18,15 +18,16 @@ export type Compared = {
   missing: string[];
 };
 
-export function compareLines(funds: readonly { id: string; points: readonly Point[] }[], period: Period): Compared {
+export function compareLines(funds: readonly { id: string; points: readonly Point[] }[], period: Period, /** Which line is left out while no day is shared by all: the one with the fewest closes (the page Today), or the one whose closes end earliest (Companies' Compare, where a line that stopped must not push out a live one). */ leave: "fewest" | "earliest" = "fewest"): Compared {
   const newest = funds.map((f) => f.points.at(-1)?.date ?? "").reduce((a, b) => (b > a ? b : a), "");
   const from = newest ? monthsBefore(newest, MONTHS[period]) : "";
   let drawn = funds.map((f) => ({ id: f.id, points: f.points.filter((p) => p.date >= from) })).filter((f) => f.points.length > 0);
   let start: string | undefined;
   // the first day all have; should there be none, the fund with the fewest closes is left out and it is asked again
   while (drawn.length && !(start = drawn[0].points.find((p) => drawn.every((f) => f.points.some((q) => q.date === p.date)))?.date)) {
-    const fewest = drawn.reduce((a, b) => (b.points.length < a.points.length ? b : a));
-    drawn = drawn.filter((f) => f !== fewest);
+    const ends = (f: (typeof drawn)[number]): string => f.points.at(-1)!.date;
+    const out = leave === "fewest" ? drawn.reduce((a, b) => (b.points.length < a.points.length ? b : a)) : drawn.reduce((a, b) => (ends(b) < ends(a) || (ends(b) === ends(a) && b.points.length < a.points.length) ? b : a));
+    drawn = drawn.filter((f) => f !== out);
   }
   const rows = new Map<string, Compared["rows"][number]>();
   const last: Record<string, number> = {};

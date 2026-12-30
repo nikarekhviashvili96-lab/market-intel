@@ -13,10 +13,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 
-from ingest.companies.figures import Document, Figure, Figures
+from ingest.companies.figures import SMALLER, Document, Figure, Figures, Gap
 from ingest.companies.registry import Line
 
-RULES_VERSION = 2  # raised when a check itself changes: every report is then checked again (companies.checks.rules_version)
+RULES_VERSION = 3  # raised when a check itself changes: every report is then checked again (companies.checks.rules_version)
 HELD_FOR_SALE = "cash_held_for_sale"
 PASSED, FAILED, NOT_CHECKED = "passed", "failed", "not checked"
 BALANCE = "the balance sheet balances"
@@ -59,10 +59,13 @@ class _Missing(Exception):
 class _Statements:
     """The figures of one document."""
 
-    def __init__(self, document: Document, figures: list[Figure], lines: dict[str, Line]) -> None:
+    def __init__(self, document: Document, figures: list[Figure], lines: dict[str, Line], gaps: Iterable[Gap] = ()) -> None:
         self.document, self.lines = document, lines
+        # an amount the document files under the line's name and that is proven not to be the line: the check says why it cannot run
+        self.refused = {(gap.line, gap.start, gap.end): "; ".join(gap.missing) for gap in gaps if gap.document == document and any(SMALLER in name for name in gap.missing)}
         self.said: dict[tuple[str, dt.date | None, dt.date], str] = {}  # what a check that passed has to say
-        self.by = {(figure.line, figure.start, figure.end): figure for figure in figures}
+        # a stand-in is worked out from other names of the document (a total less a part, a wider name): a check on it would prove nothing
+        self.by = {(figure.line, figure.start, figure.end): figure for figure in figures if not figure.stand_in}
         flows = [figure for figure in figures if figure.start]
         self.end = max((figure.end for figure in flows or figures))
         self.start = min((figure.start for figure in flows if figure.start and figure.end == self.end), default=None)
@@ -75,7 +78,8 @@ class _Statements:
     def figure(self, line: str, start: dt.date | None, end: dt.date, day: str = "") -> Decimal:
         found = self.by.get((line, start, end))
         if found is None:
-            raise _Missing(f"{self.lines[line].name}{day} is not in this document")
+            why = f": {self.refused[(line, start, end)]}" if (line, start, end) in self.refused else ""
+            raise _Missing(f"{self.lines[line].name}{day} is not in this document{why}")
         return found.value
 
     def check(self, name: str, start: dt.date | None, end: dt.date) -> Check:
@@ -114,7 +118,8 @@ class _Statements:
             return [assets - both], [assets, both]
         whole = self.by.get(("equity_all", None, end))
         equity = [whole.value] if whole else [self.figure("equity", None, end), *self._if_there("non_controlling_interests", end)]
-        parts = [liabilities.value, *equity, *self._if_there("redeemable_interests", end)]
+        # what stands between liabilities and equity is in neither: the outside owners' redeemable shares, and the company's own temporary equity
+        parts = [liabilities.value, *equity, *self._if_there("redeemable_interests", end), *self._if_there("temporary_equity", end)]
         return [assets - sum(parts, Decimal(0))], [assets, *parts]
 
     def _if_there(self, line: str, end: dt.date) -> list[Decimal]:
@@ -159,7 +164,7 @@ def run(figures: Figures, lines: dict[str, Line]) -> list[Check]:
             of.setdefault(figure.document, []).append(figure)
     checks = []
     for document in sorted(of, key=_order):
-        statements = _Statements(document, of[document], lines)
+        statements = _Statements(document, of[document], lines, figures.gaps)
         checks += [statements.check(BALANCE, *period) for period in statements.periods("total_assets")]
         for name in (CASH_FLOWS, CASH_HELD):
             checks += [statements.check(name, *period) for period in statements.periods("operating_cash_flow")]
