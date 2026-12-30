@@ -23,7 +23,7 @@ export default function HowItWorks({ title, children }: { title: string; childre
             aria-expanded={open}
             aria-controls={open ? id : undefined}
             onClick={() => setOpen(!open)}
-            className="-my-2 -ml-3 inline-flex size-11 shrink-0 items-center justify-center rounded-ctl text-muted-foreground hover:text-primary aria-expanded:text-primary"
+            className="-my-2 -ml-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-ctl text-muted-foreground hover:text-primary aria-expanded:text-primary"
           >
             <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
               <circle cx="10" cy="10" r="8.25" />

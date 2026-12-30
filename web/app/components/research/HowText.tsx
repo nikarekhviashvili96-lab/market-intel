@@ -14,12 +14,12 @@ const numbered = (key: string) => (many[key] > 2 ? ` 1 to ${many[key]}` : many[k
 export const AGENTS: Record<string, { name: string; task: string; gives: string }> = {
   lead: {
     name: "Lead researcher",
-    task: `Turns your topic into ${facts.questions.join(" to ")} questions, ${facts.main_questions.join(" to ")} main.`,
+    task: `Turns your topic into ${facts.questions.join(" to ")} questions, ${facts.main_questions.join(" to ")} of them main.`,
     gives: "the questions",
   },
   reading: { name: `Readers${numbered("reading")}`, task: `Each searches the web and reads for up to ${facts.questions_a_reader} questions.`, gives: "statements, each with a quotation" },
   "lead-second": { name: "Lead researcher again", task: "Looks for what is still missing.", gives: `up to ${facts.added_questions} new questions` },
-  again: { name: `Second-round readers${numbered("again")}`, task: "Search for what is open, thin or new.", gives: "more statements" },
+  again: { name: `Second-round readers${numbered("again")}`, task: "Search for what is open, weak or new.", gives: "more statements" },
   third: { name: "Last reader", task: `Tries up to ${facts.last_questions} open main questions, if time and budget allow.`, gives: "more statements" },
   reviewer: { name: `Reviewers${numbered("reviewer")}`, task: "Compare each statement with its source.", gives: "their doubts" },
   editor: { name: "Editor", task: "Writes the text from statements that passed.", gives: "the text" },
@@ -120,7 +120,7 @@ export default function HowText({ day, usual }: { day: string; usual: number }) 
           ]}
         />
         <Terms
-          heading="What you get"
+          heading="Result"
           lines={[
             ["Full report", "At least half of the main questions fully answered, at least half of the statements passed by our program, all those reviewed, the text written, the AI usage limit not reached."],
             [PARTIAL, "One of these is missing; the report says which."],
