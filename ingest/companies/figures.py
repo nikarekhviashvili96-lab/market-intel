@@ -35,7 +35,7 @@ SHARES_NEAR = (Decimal("0.75"), Decimal("1.25"))
 # three quarterly reports a year are about 29, with amendments some 40; each gives our 36 lines over a period for at most four periods
 # and our 23 lines at a day for three days, about 200 figures, so about 6,000 in all; a sum of dollars has at most 13 digits.
 MOST_REPORTS = 100
-MOST_FIGURES = 30_000
+MOST_FIGURES = 32_000  # 73 lines since the review of PLAN-0018 T2: seven years of quarterly reports of a company that files every line come to 30,276
 MOST_DIGITS = 15  # before the point: less than a thousand million million
 MOST_DECIMALS = 12  # after it: only rates have any
 _NUMBER = re.compile(r"[0-9]{10}-[0-9]{2}-[0-9]{6}")  # the SEC's number of a filing; it becomes a part of the link
