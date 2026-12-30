@@ -358,7 +358,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 40
-            --max-budget-usd 0.40
+            --max-budget-usd 0.35
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -636,7 +636,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 90
-            --max-budget-usd 1.60
+            --max-budget-usd 1.10
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -674,7 +674,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 90
-            --max-budget-usd 1.60
+            --max-budget-usd 1.10
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -961,7 +961,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 20
-            --max-budget-usd 1.10
+            --max-budget-usd 1.00
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -1003,7 +1003,7 @@ jobs:
           claude_args: >-
             --model sonnet
             --max-turns 6
-            --max-budget-usd 0.15
+            --max-budget-usd 0.10
             --permission-mode default
             --setting-sources user
             --strict-mcp-config

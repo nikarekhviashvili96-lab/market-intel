@@ -3,7 +3,7 @@ and their check. Every rule for one statement is the one of check.py; what diffe
 question of the plan, not a part of a fixed form.
 
 - A statement may name only a question its own session was given; code looks that up (security review of 2026-12-28, U2).
-- An answer that is missing or has another form costs its session, not the report: its questions are open and go out again.
+- An answer that is missing, that has another form or that holds nothing of a session that read nothing costs its session, not the report: its questions are open and go out again.
 - Statements get their ids here, session after session in the order they run, so that a later round adds and never
   renumbers.
 - What a session says of a document (its title in English, its date and version, which text it read) is kept only where it
@@ -134,6 +134,9 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
             found.named[session] = None
             continue
         read = check._Read(record, session)
+        if not answer["statements"] and not read.runs:  # it read nothing at all, so it answered nothing: its questions go out again
+            found.named[session] = None
+            continue
         for s in copy.deepcopy(answer["statements"]):
             found.total += 1
             s = {"id": f"s{found.total}", "session": session, **s}

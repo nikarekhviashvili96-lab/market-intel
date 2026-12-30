@@ -117,7 +117,7 @@ def test_the_lead_researcher_opens_no_page_and_its_second_look_searches_nothing(
     assert session.allowed_tools(roles.LEAD_SECOND) == {"mcp__reader__read_draft"}
     assert session.allowed_tools("again-1") == session.allowed_tools("reading-1") == session.allowed_tools("law")
     assert {*roles.ALL, roles.MEASURE} == set(roles.TOOLS) == set(roles.MOST_USD) == set(roles.TURNS) == set(roles.MINUTES) and not set(roles.ALL) & set(server.TOOLS)
-    assert roles.AFTER_THE_ROUNDS_USD == pytest.approx(4.60)
+    assert roles.AFTER_THE_ROUNDS_USD == pytest.approx(4.45)
 
 
 def test_a_plan_that_is_not_as_agreed_ends_the_run(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -203,7 +203,7 @@ def test_an_answer_that_is_missing_or_of_another_form_leaves_its_questions_open(
     assert got.named["reading-1"] is None
     assert [gap.question for gap in rounds.still_open(folder, got, "Georgia")] == ["q1", "q7", "q13"]
     assert not is_never_answered(folder)  # the owner's order of 2026-12-30: q1 and q7 are two of the eight main questions
-    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q1", "q7"], "again-2": ["q13"]}
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q1", "q13"], "again-2": ["q7"]}
 
 
 # ── the second round ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -218,10 +218,10 @@ def test_what_was_searched_honestly_does_not_go_out_again(folder: Path) -> None:
 def test_the_second_round_open_questions_first_then_the_thin_ones_then_the_new(folder: Path) -> None:
     answer_all(folder, but=("q2", "q9"))
     write(folder, roles.LEAD_SECOND, {"questions": [question(40, main=False), question(0)], "thin": ["q5", "q2", "q77"], "bodies": []})
-    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2", "q9"], "again-2": ["q5", "q19"]}
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2", "q5"], "again-2": ["q9", "q19"]}
     assert rounds.the_plan(folder).questions[-1]["question"] == question(40)["question"]  # the one that was there is not added again
-    given = material(folder, "again-2")
-    assert [q["id"] for q in given["questions"]] == ["q5", "q19"] and given["questions"][0]["statements_there"] == [
+    given = material(folder, "again-1")
+    assert [q["id"] for q in given["questions"]] == ["q2", "q5"] and given["questions"][1]["statements_there"] == [
         {"id": "s13", "text": "The Bank supervises commercial banks.", "figure": None}]
     assert given["documents"][0] == {"document": 1, "title": "Title 1"} and len(given["documents"]) == 4
 
@@ -252,9 +252,10 @@ def test_when_there_is_time_for_two_sessions_two_go_out(folder: Path) -> None:
     assert rounds.second(folder, "Georgia", NOW + dt.timedelta(minutes=roles.latest_start(*roles.AGAIN))) == {"again-1": ["q2"], "again-2": ["q9"]}
 
 
-@pytest.mark.parametrize(("usd", "starts"), [(2.2, True), (2.3, True), (None, True), (2.31, False), (2.6, False)])
+@pytest.mark.parametrize(("usd", "starts"), [(2.3, True), (2.4, True), (None, True), (2.41, False), (2.7, False)])
 def test_a_second_round_that_would_cost_the_report_its_money_does_not_start(folder: Path, usd: float | None, starts: bool) -> None:
-    """S3: it asked for time only. At every session's cap it still fits; a session may end a little above its cap."""
+    """S3: it asked for time only. Here the plan costs as much as a reading. At every session's cap, and with five readings
+    a little above theirs, it still fits (tests/test_research_never_lost.py)."""
     answer_all(folder, but=("q2",))
     for name in (roles.LEAD, *roles.READING):
         kept_ = json.loads((folder / f"answer-{name}.json").read_text(encoding="utf-8"))
@@ -268,29 +269,28 @@ def priced(folder: Path, lead: float, second: float, reading: float) -> None:
 
 
 def test_a_silent_reading_gets_its_second_try_when_only_one_session_fits(folder: Path) -> None:
-    """Review of #340, C1: 12.98 spent, reading-2 (q2, q8, q14) silent. Two sessions do not fit, one does, and it has fewer
-    questions than the silent one."""
+    """Review of #340, C1: 13.48 spent, reading-2 (q2, q8, q14) silent. Two sessions do not fit, one does. It gets the
+    open main questions in their order, as many as it can work through; q8 finds no place."""
     answer_all(folder, but=("q1", "q3", "q4", "q5"), silent=("reading-2",))
-    priced(folder, 0.23, 0.25, 2.50)
-    assert rounds.spent(folder) == pytest.approx(12.98)
-    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2", "q8"]}
-    assert [q["id"] for q in material(folder, "again-1")["questions"]] == ["q2", "q8"]
-    write(folder, "again-1", said(statement("q2")))
-    assert is_never_answered(folder)  # five of the eight main questions are open
-    write(folder, "again-1", said(statement("q2"), statement("q8")))
+    priced(folder, 0.23, 0.25, 2.60)
+    assert rounds.spent(folder) == pytest.approx(13.48)
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q1", "q2", "q3", "q4", "q5"]}
+    assert [q["id"] for q in material(folder, "again-1")["questions"]] == ["q1", "q2", "q3", "q4", "q5"]
+    assert is_never_answered(folder)  # six of the eight main questions are open
+    write(folder, "again-1", said(statement("q2"), statement("q1")))
     assert not is_never_answered(folder)
 
 
 def test_a_silent_reading_lifts_no_ceiling(folder: Path) -> None:
     answer_all(folder, silent=("reading-2",))
-    priced(folder, 0.23, 0.25, 2.67)  # 13.83: with one session, the review and the text it would be 20.03
+    priced(folder, 0.23, 0.25, 2.80)  # 14.48: with one session, the review and the text it would be 20.03; no cap lets readings cost so much
     assert rounds.second(folder, "Georgia", NOW) == {}
     assert set(rounds.given(folder)) == set(roles.READING)
 
 
 def test_a_round_of_two_that_does_not_fit_is_a_round_of_one(folder: Path) -> None:
     answer_all(folder, but=("q2", "q9"))
-    priced(folder, 0.23, 0.25, 2.50)
+    priced(folder, 0.23, 0.25, 2.60)
     assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2", "q9"]}
 
 

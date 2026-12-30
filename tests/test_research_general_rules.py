@@ -227,14 +227,15 @@ def test_a_session_of_the_second_round_gets_what_it_can_work_through(folder: Pat
     write(folder, roles.LEAD_SECOND, {**seen(*(body_said(f"{name} Fund") for name in "Red Blue Green White Black Brown Grey Pink".split())),
                                       "questions": [question(n, main=False) for n in range(40, 48)], "thin": ["q5", "q6"]})
     shares = rounds.second(folder, "Georgia", NOW)
-    assert [*shares["again-1"], *shares["again-2"]] == ["q3", "q17", "q10", "q5", "q6", *(f"q{n}" for n in range(19, 32))]
+    order = ["q3", "q17", "q10", "q5", "q6", *(f"q{n}" for n in range(19, 32))]
+    assert shares == {"again-1": order[::2], "again-2": order[1::2]}  # dealt out one by one
     assert [len(ids) for ids in shares.values()] == [rounds.MOST_AGAIN] * 2 and len(rounds.the_plan(folder).questions) == 34
 
 
-def test_the_questions_of_a_silent_session_go_before_all_others(folder: Path) -> None:  # noqa: F811
+def test_open_main_questions_go_first_then_those_of_a_silent_session(folder: Path) -> None:  # noqa: F811
     answer_all(folder, but=("q1", "q3", "q4"), silent=("reading-5",))  # it had q5, q11, q17 and q18, the first of them a main one
     write(folder, roles.LEAD_SECOND, {**seen(), "questions": [question(n, main=False) for n in range(40, 48)], "thin": ["q7"]})
-    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q5", "q11", "q17"], "again-2": ["q18", "q1", "q3"]}
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q1", "q4", "q11", "q18", "q19"], "again-2": ["q3", "q5", "q17", "q7", "q20"]}
 
 
 def test_what_nobody_was_asked_is_never_told_as_looked_for(ready: Path) -> None:  # noqa: F811
@@ -507,8 +508,8 @@ def test_next_is_never_a_rank(ready: Path, cells: list[str], kept: list[str]) ->
 
 # ── 8. the caps, and what the methods say ──────────────────────────────────────────────────────────────────────────
 def test_the_session_that_corrects_has_more_money_and_the_sum_holds() -> None:
-    assert roles.MOST_USD[roles.CORRECT] == 1.00 and round(roles.AFTER_THE_ROUNDS_USD, 2) == 4.60  # the whole sum: tests/test_research_never_lost.py
-    used = {roles.LEAD: 0.23, roles.LEAD_SECOND: 0.26, "again-1": 1.05, "reviewer-1": 0.55, roles.EDITOR: 0.66, roles.MEASURE: 0.07}  # the most of any run so far
+    assert roles.MOST_USD[roles.CORRECT] == 1.00 and round(roles.AFTER_THE_ROUNDS_USD, 2) == 4.45  # the whole sum: tests/test_research_never_lost.py
+    used = {roles.LEAD: 0.25, roles.LEAD_SECOND: 0.26, "again-1": 1.05, "reviewer-1": 0.55, roles.EDITOR: 0.66, roles.MEASURE: 0.08}  # the most of any run so far
     assert all(roles.MOST_USD[name] > usd for name, usd in used.items())
     # Review of #352, C6: a session without which there is no report has a quarter above the most it ever took
     assert all(roles.MOST_USD[name] >= 1.25 * used[name] for name in used if name in roles.NEEDED)

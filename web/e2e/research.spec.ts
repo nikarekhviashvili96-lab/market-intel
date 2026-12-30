@@ -499,7 +499,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await store(asked("Uzbekistan", 20), { status: "refused", reason: "plan_limit" });
       const { request } = await store(asked("Georgia", 21, { topic: "resolution" }), { status: "refused", reason: "no_answer" });
       await logIn(page);
-      const failed = { now: { kind: "failed", request, title: "Georgia — Resolution", reason: "One part of the work stopped before it was finished, so there was no complete report to show." } };
+      const failed = { now: { kind: "failed", request, title: "Georgia — Resolution", reason: "Most of the main questions stayed open, or a part of the work stopped early, so there is no report." } };
       const at = await site(page, failed);
       await page.goto(LIST);
       const card = page.getByTestId("research-failed");

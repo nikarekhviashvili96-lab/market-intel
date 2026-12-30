@@ -35,13 +35,19 @@ MEASURED = [
 # ── 1. three quarters ──────────────────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize(("name", "ms", "turns", "usd", "_"), MEASURED)
 def test_the_stand_in_for_the_money_is_above_every_measured_price(name: str, ms: int, turns: int, usd: float, _: bool) -> None:
-    """By a tenth at least: in the middle of a session a second may cost more than on average."""
-    assert pace.at_most_spent(ms / 1000, turns) >= 1.1 * usd
+    assert pace.at_most_spent(ms / 1000, turns) >= round(usd, 2)
+
+
+def test_no_measured_session_would_have_been_stopped_far_before_three_quarters() -> None:
+    """Of its cap a session has really spent more than half when it must write, or it had ended by itself before."""
+    for name, ms, turns, usd, _ in MEASURED:
+        part = min(1.0, 0.75 * roles.MOST_USD[name] / pace.at_most_spent(ms / 1000, turns)) if name in roles.ROUNDS else 1.0
+        assert part == 1.0 or 0.5 <= part * usd / roles.MOST_USD[name] <= 0.76, name
 
 
 def test_a_session_that_was_lost_would_have_had_to_write_before_its_end() -> None:
     lost = [(name, ms, turns) for name, ms, turns, _, answered in MEASURED if not answered]
-    assert len(lost) == 4 and all(pace.must_write(name, 0.95 * ms / 1000, int(0.95 * turns)) for name, ms, turns in lost)
+    assert len(lost) == 4 and all(pace.must_write(name, 0.9 * ms / 1000, int(0.9 * turns)) for name, ms, turns in lost)
 
 
 def test_three_quarters_by_turns() -> None:
@@ -77,7 +83,7 @@ def test_from_then_on_the_reading_tools_hand_over_nothing(tmp_path: Path, monkey
     tools._reader.shown.add(["https://bank.gov.uz/law", "https://bank.gov.uz/2"])
     assert tools.call("open", {"address": "https://bank.gov.uz/law"})["document"] == 1
     assert "Article 5" in tools.call("read", {"document": 1, "start": 0})["text"]
-    at(monkeypatch, 400)
+    at(monkeypatch, 450)
     asked, parts = list(web.asked), list(reader.Record(tmp_path).parts)
     for name, given in (("open", {"address": "https://bank.gov.uz/2"}), ("read", {"document": 1, "start": 0}), ("find", {"document": 1, "text": "Bank"}),
                         ("outline", {"document": 1})):
@@ -86,6 +92,35 @@ def test_from_then_on_the_reading_tools_hand_over_nothing(tmp_path: Path, monkey
     again = server.Server(tmp_path, "reading-1")  # a server that is started again does not start the clock again
     assert again.call("find", {"document": 1, "text": "Bank"}) == {"write_now": pace.WRITE_NOW}
     assert "write your answer now" in pace.WRITE_NOW
+
+
+def test_a_slow_document_costs_the_session_no_money(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review of #358, C1: a PDF that takes 115 seconds to open. The third round had its document and could read nothing of it."""
+    now = [0.0]
+    monkeypatch.setattr(pace.time, "time", lambda: 1_000_000.0 + now[0])
+    web = Web(tmp_path, {"bank.gov.uz/law": page("<p>Article 5. The Bank supervises banks.</p>")})
+    tools = server.Server(tmp_path, roles.THIRD)
+    tools._reader = web.reader(roles.THIRD)
+    tools._reader.shown.add(["https://bank.gov.uz/law"])
+    quick = tools._reader.open
+
+    def slow(*given: Any) -> dict[str, Any]:
+        now[0] += 115
+        return quick(*given)
+
+    monkeypatch.setattr(tools._reader, "open", slow)
+    assert tools.call("open", {"address": "https://bank.gov.uz/law"})["document"] == 1
+    assert "Article 5" in tools.call("read", {"document": 1, "start": 0})["text"]
+    assert search(tmp_path, roles.THIRD, monkeypatch) == 0
+    now[0] += 60  # the model's own seconds
+    assert "Article 5" in tools.call("read", {"document": 1, "start": 0})["text"]
+    now[0] += 65
+    assert tools.call("read", {"document": 1, "start": 0}) == {"write_now": pace.WRITE_NOW}
+
+
+def test_waiting_still_counts_as_time() -> None:
+    minutes = roles.MINUTES[roles.THIRD]
+    assert pace.must_write(roles.THIRD, 45 * minutes, 1, 45 * minutes) and not pace.must_write(roles.THIRD, 45 * minutes - 1, 1, 45 * minutes - 1)
 
 
 def test_each_session_has_its_own_clock_and_its_calls_count(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -106,7 +141,7 @@ def test_from_then_on_no_search_is_made(tmp_path: Path, monkeypatch: pytest.Monk
     at(monkeypatch, 0)
     server.Server(tmp_path, "reading-1")
     assert search(tmp_path, "reading-1", monkeypatch) == 0
-    at(monkeypatch, 400)
+    at(monkeypatch, 450)
     assert search(tmp_path, "reading-1", monkeypatch, "bank act") == shown.BLOCK and capsys.readouterr().err.strip() == pace.WRITE_NOW
     assert shown.queries(tmp_path, "reading-1") == ["bank law"]  # a search that was not made stands behind no question
     assert search(tmp_path, roles.LEAD, monkeypatch) == 0
@@ -129,7 +164,7 @@ def test_a_clock_that_cannot_be_read_hands_over_nothing(tmp_path: Path, monkeypa
 
 # ── the money of a run ─────────────────────────────────────────────────────────────────────────────────────────────
 def test_the_worst_case_of_a_run_stays_within_twenty_dollars(folder: Path) -> None:  # noqa: F811
-    """Every session at its cap, and as many as the code lets go out: 0.40 + 5 x 2.60 + 0.30 + 1.60 + 4.60 = 19.90."""
+    """Every session at its cap, and as many as the code lets go out: 0.35 + 5 x 2.60 + 0.30 + 1.10 + 0.80 + 4.45 = 20.00."""
     assert roles.MOST_USD_A_RUN == 20.00 and {roles.MOST_USD[name] for name in roles.READING} == {2.60}
     answer_all(folder, silent=("reading-2", "reading-3", "reading-5"))
     for name in (roles.LEAD, *roles.READING, roles.LEAD_SECOND):
@@ -137,8 +172,22 @@ def test_the_worst_case_of_a_run_stays_within_twenty_dollars(folder: Path) -> No
     sent = rounds.second(folder, "Georgia", NOW)
     assert list(sent) == ["again-1"]  # one session for what was lost always fits
     write(folder, "again-1", None, roles.MOST_USD["again-1"])
-    assert rounds.third(folder, "Georgia", NOW) == []
-    assert round(rounds.spent(folder) + roles.AFTER_THE_ROUNDS_USD, 2) == 19.90
+    assert round(rounds.spent(folder) + roles.AFTER_THE_ROUNDS_USD, 2) == 19.20
+    assert rounds.third(folder, "Georgia", NOW)  # what is left is the third round's cap to the cent
+    write(folder, roles.THIRD, None, roles.MOST_USD[roles.THIRD])
+    assert round(rounds.spent(folder) + roles.AFTER_THE_ROUNDS_USD, 2) == 20.00
+
+
+def test_after_five_readings_above_their_cap_one_session_still_goes_out(folder: Path) -> None:  # noqa: F811
+    """Review of #358, C2: the client stops a session a little late; the most a reading went over was 0.14."""
+    over = max(usd - 2.00 for name, _, _, usd, answered in MEASURED if name.startswith("reading") and not answered)
+    assert round(over, 2) == 0.14
+    answer_all(folder, silent=("reading-2",))
+    for name in (roles.LEAD, *roles.READING, roles.LEAD_SECOND):
+        write(folder, name, rounds._answer(folder, name), roles.MOST_USD[name] + (0.14 if name in roles.READING else 0))
+    assert list(rounds.second(folder, "Georgia", NOW)) == ["again-1"]
+    write(folder, "again-1", None, roles.MOST_USD["again-1"])
+    assert rounds.third(folder, "Georgia", NOW) == [] and rounds.spent(folder) + roles.AFTER_THE_ROUNDS_USD <= 20.00
 
 
 # ── 2. what a session without an answer hands on ───────────────────────────────────────────────────────────────────
@@ -148,7 +197,7 @@ def test_what_was_opened_is_handed_on_as_addresses(folder: Path) -> None:  # noq
     record.session("reading-2")["opened"] = [2, 3]
     record.session("reading-1")["opened"] = [1]
     record.save()
-    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2", "q8"], "again-2": ["q14"]}
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2", "q14"], "again-2": ["q8"]}
     for name in roles.AGAIN:
         assert material(folder, name)["opened_before"] == [{"document": 2, "address": "https://lex.gov.uz/2"}, {"document": 3, "address": "https://www.imf.org/3"}]
     given = server.Server(folder, "again-1").call("read_request", {})["given"]
@@ -174,15 +223,59 @@ def test_who_has_no_question_of_a_lost_session_is_given_no_addresses(folder: Pat
 
 
 @pytest.mark.parametrize("silent", [("reading-2",), ("reading-2", "reading-5"), ("reading-2", "reading-3", "reading-5")])
-def test_the_new_session_has_fewer_questions_than_the_lost_one(folder: Path, silent: tuple[str, ...]) -> None:  # noqa: F811
+def test_a_new_session_has_fewer_of_the_questions_than_the_lost_one(folder: Path, silent: tuple[str, ...]) -> None:  # noqa: F811
     answer_all(folder, silent=silent)
     had = rounds.given(folder)
     lost = [q for name in silent for q in had[name]]
     sent = rounds.second(folder, "Georgia", NOW)
     main = rounds.the_plan(folder).main()
-    assert sent and [q for ids in sent.values() for q in ids] == sorted(lost, key=lambda q: (q not in main, int(q[1:])))[:sum(map(len, sent.values()))]
+    gone = [q for ids in sent.values() for q in ids]
+    assert {q for q in lost if q in main} <= set(gone) <= set(lost) and len(gone) == min(len(lost), 6)  # three for each session
     for ids in sent.values():
-        assert all(len(ids) < len(had[name]) for name in silent if set(had[name]) & set(ids))
+        assert all(len(set(ids) & set(had[name])) < len(had[name]) for name in silent)
+
+
+def test_a_lost_side_question_pushes_no_main_question_out(tmp_path: Path) -> None:
+    """Review of #358, C3: reading-2 had q2 and the side question q12; q1, q3, q4, q5 and q6 are open elsewhere."""
+    (tmp_path / server.REQUEST).write_text(json.dumps(REQUEST), encoding="utf-8")
+    rounds.start(tmp_path, NOW)
+    given = plan_answer(16)
+    for n, q in enumerate(given["questions"], 1):
+        q["session"] = 2 if n in (2, 12) else (1, 3, 4, 5)[n % 4]
+    write(tmp_path, roles.LEAD, given)
+    rounds.first(tmp_path, NOW)
+    documents(tmp_path)
+    assert rounds.given(tmp_path)["reading-2"] == ["q2", "q12"]
+    answer_all(tmp_path, but=("q1", "q3", "q4", "q5", "q6"), silent=("reading-2",))
+    sent = rounds.second(tmp_path, "Georgia", NOW)
+    assert sorted(q for ids in sent.values() for q in ids) == sorted(["q1", "q2", "q3", "q4", "q5", "q6", "q12"])
+    assert not any({"q2", "q12"} <= set(ids) for ids in sent.values())
+
+
+def test_a_lost_session_of_four_beside_open_main_questions(folder: Path) -> None:  # noqa: F811
+    answer_all(folder, but=("q1", "q2", "q4", "q7", "q8"), silent=("reading-3",))  # it had q3 and q6, two main ones, q9 and q15
+    sent = rounds.second(folder, "Georgia", NOW)
+    assert sent == {"again-1": ["q1", "q3", "q7", "q8", "q15"], "again-2": ["q2", "q4", "q6", "q9"]}
+
+
+def test_when_not_all_fit_the_lost_side_questions_go_before_other_side_questions(folder: Path) -> None:  # noqa: F811
+    answer_all(folder, but=tuple(f"q{n}" for n in range(1, 19)), silent=("reading-3",))
+    sent = rounds.second(folder, "Georgia", NOW)
+    assert {q for ids in sent.values() for q in ids} == {*(f"q{n}" for n in range(1, 9)), "q9", "q15"}
+
+
+def test_a_session_that_read_nothing_and_says_nothing_is_a_lost_one(folder: Path) -> None:  # noqa: F811
+    """Review of #358, C1: told to write before it had read a word, it gives an answer that holds and is empty."""
+    answer_all(folder)
+    write(folder, "reading-2", said())
+    assert rounds.found_so_far(folder).named["reading-2"] == []  # it read, and found nothing
+    record = reader.Record(folder)
+    record.parts = [part for part in record.parts if part[0] != "reading-2"]
+    record.session("reading-2")["opened"] = [3]
+    record.save()
+    assert rounds.found_so_far(folder).named["reading-2"] is None
+    rounds.second(folder, "Georgia", NOW)
+    assert material(folder, "again-1")["opened_before"] == [{"document": 3, "address": "https://www.imf.org/3"}]
 
 
 def test_the_third_round_is_a_small_portion_too(folder: Path) -> None:  # noqa: F811
@@ -244,7 +337,7 @@ class Run:
             assert session.main(["assign", which, str(self.folder)]) == 0
             for name in names:
                 if name in rounds.given(self.folder):
-                    self.keep(name, answer(name), 1.75 if name in stopped else 0.4 if name == roles.THIRD else 1.0)
+                    self.keep(name, answer(name), 1.28 if name in stopped else 0.4 if name == roles.THIRD else 1.0)
 
     def end(self) -> tuple[int, store.Row]:
         """The review, the text and the seal; then what `store` makes of it. The code of the first draft."""

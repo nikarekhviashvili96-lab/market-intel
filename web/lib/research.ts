@@ -20,7 +20,7 @@ export const RESEARCH_PATH = "/regulatory/research";
 /** Why there is no report, for a reader: one plain sentence for each code of ingest/research/form/form.json "refusals"
  *  (tests/research.test.tsx holds the two lists of codes together). */
 export const REFUSALS: Record<string, string> = {
-  no_answer: "One part of the work stopped before it was finished, so there was no complete report to show.",
+  no_answer: "Most of the main questions stayed open, or a part of the work stopped early, so there is no report.",
   shape: "One part of the work came back incomplete, so there was no report to show.",
   plain_text: "The draft held something other than plain text, so it was not accepted.",
   document_not_read: "The draft named a document that had not been read, so it was not accepted.",

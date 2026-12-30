@@ -9,7 +9,7 @@ questions, what goes out again, and whether there is a third round.
 - Code asks two things itself in that round: who creates, owns and supervises each body or tool the findings name, as far as
   no statement says it (point 2), and what an international body found when its own site refused (point 6).
 - A session that ended without an answer ends no run (the owner's order of 2026-12-30, point 2). Its questions go out again to a
-  session with fewer questions than it had, with the addresses it had opened, so that nothing is looked for twice.
+  session with fewer of them than it had, with the addresses it had opened, so that nothing is looked for twice.
 - A third round there is only for main questions that are still open, and only while the job's time and the run's money
   allow what must follow it.
 - Nothing is printed here; `session.py` prints counts.
@@ -29,6 +29,7 @@ TBILISI = dt.timezone(dt.timedelta(hours=4))
 PLAN, STATE = "plan.json", "rounds.json"
 MOST_THIN = 6  # answered questions the lead researcher may send out again
 MOST_AGAIN = 9  # questions of a session of the second round: with more, none gets its three searches
+LOST_WEIGHS = 3  # a question of a lost session is read for from the start: it cost about 0.40 US dollars, one of a second round 0.10
 MOST_THIRD = 3  # of the third round: with 3 it answered for 0.42 US dollars in the run 52595013846
 _IDS = form.list_of(form.text_of(5), 4)
 LEAD_SECOND_SCHEMA = form.object_of(
@@ -157,12 +158,12 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
     done, still = gaps.answered(found.statements, made.questions), {gap.question for gap in still_open(folder, found, country)}
     old, by_code = made.questions[:before], made.questions[added:]
     no_figure = [q["id"] for q in old if q["figure"] and q["id"] not in done]
-    ids = list(dict.fromkeys([*(q["id"] for q in old if q["main"] and q["id"] in lost), *(q["id"] for q in old if q["id"] in lost),
-                              *(q["id"] for q in old if q["main"] and q["id"] in still), *no_figure, *(q["id"] for q in old if q["id"] in still), *thin,
+    ids = list(dict.fromkeys([*(q["id"] for q in old if q["main"] and q["id"] in {*still, *lost, *no_figure}),  # every open main question first
+                              *(q["id"] for q in old if q["id"] in lost), *no_figure, *(q["id"] for q in old if q["id"] in still), *thin,
                               *(q["id"] for q in made.questions[before:added]), *(q["id"] for q in by_code if q["body"] is None), *(q["id"] for q in by_code)]))
-    shares = dict(zip(roles.AGAIN, _shares(folder, found, ids, len(roles.AGAIN), MOST_AGAIN)))
+    shares = dict(zip(roles.AGAIN, _shares(folder, found, ids, len(roles.AGAIN), MOST_AGAIN, LOST_WEIGHS)))
     if not _has_room(folder, now, *shares):  # one session, when one fits
-        shares = dict(zip(roles.AGAIN[:1], _shares(folder, found, ids, 1, MOST_AGAIN))) if _has_room(folder, now, roles.AGAIN[0]) else {}
+        shares = dict(zip(roles.AGAIN[:1], _shares(folder, found, ids, 1, MOST_AGAIN, LOST_WEIGHS))) if _has_room(folder, now, roles.AGAIN[0]) else {}
     _send(folder, shares, {session: _material(folder, made, found, country, share, now) for session, share in shares.items()})
     return shares
 
@@ -172,19 +173,23 @@ def _silent(folder: Path, found: findings.Found) -> dict[str, list[str]]:
     return {session: ids for session, ids in given(folder).items() if found.named[session] is None}
 
 
-def _shares(folder: Path, found: findings.Found, ids: Sequence[str], sessions: int, most: int) -> list[list[str]]:
-    """The first of the questions, as many as so many sessions can work through: at most `most` each and, where one has a
-    question of a session that ended without an answer, fewer in all than that session had. What finds no place stands under
-    "Not covered" (report.not_covered)."""
+def _shares(folder: Path, found: findings.Found, ids: Sequence[str], sessions: int, most: int, lost_weighs: int = 1) -> list[list[str]]:
+    """The questions dealt out in their order, each to the session with the least so far: at most `most` each, where one of a
+    session that ended without an answer weighs `lost_weighs`, and of such a session's questions fewer than it had. What
+    finds no place is passed over and stands under "Not covered" (report.not_covered)."""
     silent = _silent(folder, found).values()
+    shares: list[list[str]] = [[] for _ in range(sessions)]
+
+    def weight(share: Sequence[str]) -> int:
+        return sum(lost_weighs if any(q in had for had in silent) else 1 for q in share)
 
     def fits(share: Sequence[str]) -> bool:
-        return len(share) <= max(1, min([most, *(len(had) - 1 for had in silent if set(had) & set(share))]))
+        return weight(share) <= most and all(len(set(had) & set(share)) <= max(1, len(had) - 1) for had in silent)
 
-    chosen = list(ids)
-    while not all(map(fits, shares := gaps.split(chosen, sessions))):
-        chosen.pop()
-    return shares
+    for q in ids:
+        if free := [share for share in shares if fits([*share, q])]:
+            min(free, key=weight).append(q)
+    return [share for share in shares if share]
 
 
 def _opened_before(folder: Path, found: findings.Found, ids: Sequence[str]) -> list[dict[str, Any]]:

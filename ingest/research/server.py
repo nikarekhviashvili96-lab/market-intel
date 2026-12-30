@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, TextIO
@@ -116,7 +117,12 @@ class Server:
         try:
             if not reader.has_ended(self._folder, self._session) and pace.is_over(self._folder, self._session) and name in READS:
                 return {"write_now": pace.WRITE_NOW}
-            return tools[str(name)](known)
+            began = time.time()
+            try:
+                return tools[str(name)](known)
+            finally:
+                if not reader.has_ended(self._folder, self._session):
+                    pace.waited(self._folder, self._session, time.time() - began)
         except Exception:  # noqa: BLE001 — a fault's text may hold an address or a page's words
             return {"not_read": FAULT}
 

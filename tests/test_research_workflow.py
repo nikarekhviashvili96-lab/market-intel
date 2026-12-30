@@ -410,7 +410,7 @@ def test_caps() -> None:
         assert f"        timeout-minutes: {roles.MINUTES[said]}\n" in step, name
     # what always runs, one session of the second round and all that follows; the code starts no other when it does not fit
     always = [name for name in SESSIONS if name not in ("again_2", "third")]
-    assert sum(float(number(MODEL[name], "--max-budget-usd")) for name in always) == pytest.approx(19.90) and roles.MOST_USD_A_RUN == 20.00
+    assert sum(float(number(MODEL[name], "--max-budget-usd")) for name in always) == pytest.approx(19.20) and roles.MOST_USD_A_RUN == 20.00
     # the client's cap and our own hook's cap are one number in each session that can search
     for name, (_, cap) in SEARCHING.items():
         settings = settings_of(MODEL[name])

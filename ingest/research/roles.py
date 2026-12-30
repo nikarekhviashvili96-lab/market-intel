@@ -47,12 +47,13 @@ MOST_A_PIECE = 20_000
 # 2.23, lead-second 0.25 and 0.26, the second round 0.93 to 1.05, a reviewer 0.38 to 0.39 (0.55 for reading 33 pieces, without
 # an answer), correct 0.66 for 10 statements, without an answer, editor 0.65, measure 0.07.
 # Without the lead researcher, a reviewer or the editor there is no report (NEEDED): their caps leave room above that.
-# Since the owner's order of 2026-12-30 a reading has 2.60. The run's 20.00 hold in the worst case: 0.40 for the plan, 5 x 2.60
-# for the readings, 0.30 for the lead researcher again, 1.60 for one session of the second round and 4.60 for all that
-# follows the rounds are 19.90. The other session of the second round and the third round start only when what is left of the
-# 20.00 allows it (rounds._has_room): the caps of all sessions together are more than a run may cost.
-MOST_USD = {LEAD: 0.40, **dict.fromkeys(READING, 2.60), LEAD_SECOND: 0.30, **dict.fromkeys(AGAIN, 1.60), THIRD: 0.80,
-            **dict.fromkeys(REVIEWERS, 0.70), CORRECT: 1.00, REVIEWER_AGAIN: 0.25, EDITOR: 1.10, MEASURE: 0.15}
+# Since the owner's order of 2026-12-30 a reading has 2.60. The run's 20.00 hold in the worst case: 0.35 for the plan, 5 x 2.60
+# for the readings, 0.30 for the lead researcher again, 1.10 for one session of the second round and 4.45 for all that
+# follows the rounds are 19.20. The client stops a session a little above its cap (a reading at most 0.14, measured), and five
+# readings that do so leave that one session its room. The other session of the second round and the third round start only
+# when what is left of the 20.00 allows it (rounds._has_room): all caps together are more than a run may cost.
+MOST_USD = {LEAD: 0.35, **dict.fromkeys(READING, 2.60), LEAD_SECOND: 0.30, **dict.fromkeys(AGAIN, 1.10), THIRD: 0.80,
+            **dict.fromkeys(REVIEWERS, 0.70), CORRECT: 1.00, REVIEWER_AGAIN: 0.25, EDITOR: 1.00, MEASURE: 0.10}
 MOST_USD_A_RUN = 20.00
 AFTER_THE_ROUNDS_USD = sum(MOST_USD[name] for name in (*REVIEWING, CORRECT, EDITOR, MEASURE))
 SONNET = (*REVIEWING, MEASURE)  # every other session runs on Opus
