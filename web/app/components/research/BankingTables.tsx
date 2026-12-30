@@ -10,7 +10,7 @@ import Cites from "./Cites";
 export const BANKING_PARTS = [
   { id: "key-figures", label: "Key figures" },
   { id: "largest-banks", label: "The largest banks" },
-  { id: "soundness", label: "Soundness" },
+  { id: "soundness", label: "Soundness, year by year" },
 ];
 
 const SMALL = "text-xs leading-snug font-normal text-muted-foreground";
@@ -47,8 +47,8 @@ function Value({ cell, isPlain = false }: { cell: FigureCell; isPlain?: boolean 
   return (
     <>
       {cell.shown !== null ? (
-        <span className="tabular-nums">{isPlain ? cell.shown : <Figure shown={cell.shown} cites={cell.cites} />}</span>
-      ) : (
+        <span>{isPlain ? cell.shown : <Figure shown={cell.shown} cites={cell.cites} />}</span>
+      ) : cell.reason ? null : (
         <span className="text-muted-foreground">{cell.state === "refused" ? "The site refused us" : "Not found"}</span>
       )}
       {cell.pressOnly ? <span className={`block ${SMALL}`}>({PRESS_ONLY})</span> : null}
@@ -57,7 +57,7 @@ function Value({ cell, isPlain = false }: { cell: FigureCell; isPlain?: boolean 
       {cell.reason ? <span className={`block ${SMALL}`}>{cell.reason.replace(/^n/, "N")}</span> : null}
       {cell.formula ? (
         <details className="group" data-testid="research-calculated">
-          <summary className={`relative flex min-h-6 w-fit cursor-pointer items-center underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] hover:text-primary print:no-underline ${SMALL}`}>Calculated</summary>
+          <summary className={`relative flex min-h-6 w-fit cursor-pointer items-center underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] hover:text-primary print:text-xs! print:no-underline ${SMALL}`}>Calculated</summary>
           <div className={`flex flex-col gap-1 pt-1 ${SMALL}`}>
             <p>{cell.formula[0].toUpperCase() + cell.formula.slice(1)}:</p>
             <ul className="flex flex-col gap-1">
@@ -94,7 +94,7 @@ function KeyFigures({ rows, sources }: { rows: Labelled[]; sources: Source[] }) 
           ))}
         </tr>
       </thead>
-      <tbody role="rowgroup" className="block leading-snug sm:table-row-group">
+      <tbody role="rowgroup" className="block leading-snug sm:table-row-group normal-nums">
         {rows.map(({ label, cell }) => {
           const from = cell.cites.flatMap((cite) => sources.find((s) => s.number === cite.source)?.title ?? []).join("; ");
           const scope = cell.shown === null ? null : scopeSaid(cell.scope);
@@ -136,7 +136,7 @@ function LargestBanks({ banks }: { banks: Banking["banks"] }) {
           ))}
         </tr>
       </thead>
-      <tbody role="rowgroup" className="block leading-snug sm:table-row-group">
+      <tbody role="rowgroup" className="block leading-snug sm:table-row-group normal-nums">
         {banks.rows.map((row) => (
           <tr key={row.bank} role="row" className={`grid grid-cols-2 gap-x-3 gap-y-2 ${ROW}`} data-testid="research-bank">
             <th role="rowheader" scope="row" className={`${CELL} col-span-2 font-semibold sm:w-[24%]`}>
@@ -177,7 +177,7 @@ function Years({ label, years, rows }: { label: string; years: string[]; rows: S
           ))}
         </tr>
       </thead>
-      <tbody role="rowgroup" className="block leading-snug sm:table-row-group">
+      <tbody role="rowgroup" className="block leading-snug sm:table-row-group normal-nums">
         {rows.map((row, r) => {
           const isMissing = row.cells.every((c) => c.shown === null);
           const refused = row.cells.find((c) => c.state === "refused");
@@ -203,7 +203,7 @@ function Years({ label, years, rows }: { label: string; years: string[]; rows: S
                   <td key={years[i]} role="cell" className={`${CELL} max-sm:flex max-sm:flex-col`}>
                     <Before>{years[i]}</Before>
                     {cell.shown !== null ? (
-                      <span className="tabular-nums">{cell.shown}</span>
+                      <span>{cell.shown}</span>
                     ) : (
                       <span className="text-muted-foreground">
                         <span aria-hidden="true">–</span>

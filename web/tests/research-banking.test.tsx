@@ -32,7 +32,7 @@ describe("the page of a banking sector overview", () => {
   it("opens with At a glance, then the three tables, then the text; the list of sections says the same", () => {
     show();
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings.slice(0, 5)).toEqual(["At a glance", "Key figures", "The largest banks", "Soundness", "In short"]);
+    expect(headings.slice(0, 5)).toEqual(["At a glance", "Key figures", "The largest banks", "Soundness, year by year", "In short"]);
     expect(headings).toContain("What changes next");
     for (const id of ["key-figures", "largest-banks", "soundness"]) expect(document.getElementById(id)).not.toBeNull();
     expect(screen.getByTestId("research-report").textContent).toContain("The World Bank's own site was not read");
@@ -70,7 +70,7 @@ describe("the page of a banking sector overview", () => {
     const banks = screen.getAllByTestId("research-bank");
     expect(banks).toHaveLength(7);
     expect(banks[0].textContent).toMatch(/Freedonia Savings Bank.*1,450,200 million pesos.*28\.3%.*Calculated.*Ministry of Finance of Freedonia.*Yes/);
-    expect(banks.at(-1)!.textContent).toMatch(/Teasdale Bank.*June 2025/);
+    expect(banks.at(-1)!.textContent).toMatch(/Teasdale Bank.*June 2025.*Share\s*Not calculated: the bank/);
   });
 
   it("soundness: one source a row, an empty year is a dash that is explained, another source stands apart", () => {
