@@ -1,0 +1,269 @@
+"""What goes into the engine and what comes out (SPEC-0027 §4m, "The engine's interface").
+
+IN — one `Request`:
+  * `figures`: the figures of year 0, which are not inputs and cannot be changed (§4m, "Words");
+  * `values`: every input as `InputValue(id, value, whose, case, year)`. `whose` is "suggestion" (made by the rules
+    from stored figures and held sources: the caller's part, PLAN-0018 T2) or "mine" (set by the owner). `case` is
+    "all" (for all three) or one of "bear", "base", "bull". `year` is a typed year of one of the three drivers.
+    The specification's document of the owner's values (`shared` / `bear` / `base` / `bull`) is read into the same
+    list by `values_from_document`;
+  * `settings`: the number of forecast years and the digits of an amount.
+
+Percentages are given in percent (10 is 10%), money in millions of dollars, shares in millions, days as
+"YYYY-MM-DD". A number is an int, a Decimal or a string of digits; a float is refused.
+
+OUT — one `Answer`: the three cases under their own names, each with every input of the table (its suggestion, the
+value used, where that came from), the working, its warnings and its refusals. A refusal is a value with its fixed
+sentence; the engine raises nothing.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, fields, is_dataclass
+from decimal import Decimal
+from typing import Any
+
+from .numbers import Num
+
+CASES = ("bear", "base", "bull")
+ALL = "all"
+ALL_THREE = "all three"
+DRIVERS = ("growth", "margin", "sales_to_capital")
+
+# id -> (kind of number, the words used when it is missing with no stand-in). The order is the table's of §4m.
+INPUTS: dict[str, tuple[str, str]] = {
+    "growth": ("percent", "revenue growth"),
+    "margin": ("percent", "the operating margin reached"),
+    "sales_to_capital": ("times", "sales to capital"),
+    "wacc_direct": ("rate", "the cost of capital"),
+    "risk_free": ("rate", "the risk-free rate"),
+    "beta_unlevered": ("number", "the beta without debt"),
+    "relever_debt_weight": ("percent", "the debt weight for beta"),
+    "equity_premium": ("rate", "the equity risk premium"),
+    "debt_spread": ("rate", "the spread of the cost of debt"),
+    "cost_of_debt": ("rate", "the cost of debt"),
+    "tax_capital": ("percent", "the tax rate in the cost of capital"),
+    "debt_weight": ("percent", "the weight of debt"),
+    "equity_weight": ("percent", "the weight of equity"),
+    "tax_start": ("percent", "the tax rate on operating profit of year 1"),
+    "tax_end": ("percent", "the tax rate on operating profit of the last year"),
+    "growth_forever": ("rate", "growth for ever"),
+    "return_new_capital": ("rate", "the return on new capital"),
+    "cash": ("money", "cash and short-term investments"),
+    "long_term_investments": ("money", "long-term investments"),
+    "debt": ("money", "the amount of the borrowings"),
+    "pension_deficit": ("money", "pension and other retirement deficits"),
+    "preferred_shares": ("money", "the amount of the preferred shares"),
+    "minority_interests": ("money", "the amount of the non-controlling interests"),
+    "share_count": ("shares", "the number of shares"),
+    "timing": ("word", "the timing"),
+}
+# Not an input of the table but a mark of the document of the owner's values (§4m rule 5).
+COST_OF_DEBT_FROM = "cost_of_debt_from"
+WORDS = {"timing": ("middle", "end"), COST_OF_DEBT_FROM: ("spread", "cost")}
+# Inputs whose suggestion the engine makes itself, so a suggestion sent for one is refused: §4m's table says
+# "none", "follows", or names a rule on other inputs of the same request.
+NO_SUGGESTION_FROM_OUTSIDE = ("wacc_direct", "relever_debt_weight", "cost_of_debt", "equity_weight", "share_count",
+                              "timing", COST_OF_DEBT_FROM)
+
+
+@dataclass(frozen=True)
+class InputValue:
+    id: str
+    value: Any
+    whose: str = "suggestion"
+    case: str = ALL
+    year: Any = None
+    source: str | None = None
+    date: str | None = None
+
+
+@dataclass(frozen=True)
+class Shares:
+    """§4f step 10. `cover`: the count on the cover of the annual report of year 0; the two averages are of that
+    same report. `newest_cover`: the newest cover count, for the test of a split after the balance-sheet day."""
+
+    cover: Any = None
+    cover_day: Any = None
+    diluted_average: Any = None
+    basic_average: Any = None
+    newest_cover: Any = None
+    newest_cover_day: Any = None
+
+
+@dataclass(frozen=True)
+class Figures:
+    revenue: Any = None
+    operating_margin: Any = None  # of year 0, in percent, on operating income as the valuation uses it (§4b)
+    invested_capital: Any = None
+    balance_day: Any = None
+    price: Any = None
+    price_day: Any = None
+    shares: Any = None
+    operating_lease_liabilities: Any = None  # shown in the bridge, never taken off (§4f step 5)
+    financial: Any = False
+
+
+@dataclass(frozen=True)
+class Settings:
+    years: Any = 10  # forecast years; the hand examples of §4k use 3 and 5
+    growth_years: Any = 5  # growth is held and the margin target is reached in this year
+    money_digits: Any = 0  # digits of an amount in millions; the hand examples show 3
+
+
+@dataclass(frozen=True)
+class Request:
+    figures: Any
+    values: Any
+    settings: Any = Settings()
+
+
+# ------------------------------------------------------------------------------------------------ the answer
+@dataclass(frozen=True)
+class Refusal:
+    id: str
+    case: str
+    sentence: str
+
+
+@dataclass(frozen=True)
+class Warning:  # noqa: A001 - the specification's word
+    id: str
+    case: str
+    sentence: str
+
+
+@dataclass(frozen=True)
+class InputAnswer:
+    id: str
+    suggestion: Num | str | None
+    used: Num | str | None
+    origin: str  # suggestion | mine | follows | not used | not counted | missing
+    scope: str | None  # for a value of mine: "all three" or the case it belongs to
+    mine: Num | str | None
+    source: str | None
+    date: str | None
+
+
+@dataclass(frozen=True)
+class CostOfCapital:
+    beta: Num | None
+    cost_of_equity: Num | None
+    cost_of_debt: Num | None
+    wacc_parts: Num | None  # what the parts give, also when they are not used
+    wacc: Num  # the cost of capital in use
+    direct: bool
+    carried_at: Num | None  # the rate of §4f step 12
+    line: str | None  # the line of §4m rule 2
+
+
+@dataclass(frozen=True)
+class YearLine:
+    year: int
+    growth: Num
+    growth_origin: str
+    revenue: Num
+    margin: Num
+    margin_origin: str
+    ebit: Num
+    loss_carried_opening: Num
+    taxed_profit: Num
+    tax_rate: Num
+    tax: Num
+    nopat: Num
+    sales_to_capital: Num
+    sales_to_capital_origin: str
+    reinvestment: Num
+    fcff: Num
+    invested_capital: Num
+    economic_profit: Num
+    factor_year_end: Num
+    factor_mid_year: Num
+    present_value_year_end: Num
+    present_value_mid_year: Num
+
+
+@dataclass(frozen=True)
+class TerminalAnswer:
+    nopat: Num
+    reinvestment: Num
+    fcff: Num
+    value: Num
+    present_value_year_end: Num
+    present_value_mid_year: Num
+    share: Num  # PV(TV) / the value of the operating assets, in percent
+    losses_left: Num
+
+
+@dataclass(frozen=True)
+class Operating:
+    year_end: Num
+    mid_year: Num
+    used: Num  # the one of the two that `timing` chose
+
+
+@dataclass(frozen=True)
+class EconomicProfit:
+    """§4i, with year-end timing: the same value, read as capital in place and returns above its cost."""
+
+    capital_invested: Num
+    returns_above_cost: Num
+    total: Num
+
+
+@dataclass(frozen=True)
+class BridgeLine:
+    step: int
+    id: str
+    sign: str  # "+", "-" or "not taken off"
+    amount: Num | None
+    origin: str
+
+
+@dataclass(frozen=True)
+class CaseAnswer:
+    name: str
+    refusals: tuple[Refusal, ...] = ()
+    warnings: tuple[Warning, ...] = ()
+    inputs: Any = None  # {id: InputAnswer}, every id of the table
+    cost_of_capital: CostOfCapital | None = None
+    years: tuple[YearLine, ...] = ()
+    terminal: TerminalAnswer | None = None
+    operating: Operating | None = None
+    economic_profit: EconomicProfit | None = None
+    return_on_capital_last_year: Num | None = None
+    bridge: tuple[BridgeLine, ...] = ()
+    equity: Num | None = None
+    shares: Num | None = None
+    per_share_balance_day: Num | None = None
+    days_carried: int | None = None
+    per_share_price_day: Num | None = None
+    difference: Num | None = None  # (value per share / price - 1) x 100
+
+
+@dataclass(frozen=True)
+class Answer:
+    refusals: tuple[Refusal, ...]
+    warnings: tuple[Warning, ...]
+    cases: Any  # {"bear": CaseAnswer, "base": ..., "bull": ...} in this order, never sorted by value
+    price: Num | None = None
+    # The places of the next spells of PLAN-0018 T1. They are Base's (§4m rule 8) and stay None until built.
+    implied: Any = None  # §4g, the implied driver's search
+    sensitivity: Any = None  # §4g, the table
+    as_if: Any = None  # §4l, "if the last year held"
+    effects: Any = None  # §4m, what each change did
+    peer_multiples: Any = None  # §4i
+
+
+def to_plain(node: Any) -> Any:
+    """The answer as plain dicts, lists and strings, ready for JSON: a number is {"exact": "...", "text": "..."}."""
+    if isinstance(node, Num):
+        return {"exact": str(node.exact), "text": node.text}
+    if isinstance(node, Decimal):
+        return str(node)
+    if is_dataclass(node) and not isinstance(node, type):
+        return {f.name: to_plain(getattr(node, f.name)) for f in fields(node)}
+    if isinstance(node, dict):
+        return {str(k): to_plain(v) for k, v in node.items()}
+    if isinstance(node, (list, tuple)):
+        return [to_plain(v) for v in node]
+    return node
