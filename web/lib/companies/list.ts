@@ -1,5 +1,7 @@
 // What the list of companies says of each (SPEC-0026 REQ-2602, REQ-2622, REQ-2625), from the stored rows.
 import { formatDate } from "@/lib/format";
+import { OPEN_MINUTES, OPEN_MS, type CompanyLink, type Said } from "./ask";
+import { noIndustry, playbookOf } from "./playbooks";
 import { ALREADY, sameTicker, type CompanyRow, type Listed, type Reading } from "./load";
 
 export type ListRow = { id: string; href: string | null; name: string; facts: string[]; state: string; note: string | null };
@@ -33,15 +35,54 @@ const STATES: Record<string, string> = {
 export const wishState = (reading: Reading | null): { state: string; note: string | null } =>
   reading ? { state: STATES[reading.outcome] ?? "Asked for", note: reading.detail } : { state: "Waiting to be read", note: null };
 
-export function listRows({ companies, readings, wishes, industries }: Listed): ListRow[] {
-  const industry = new Map(industries.map((one) => [one.company_id, one.playbook.replaceAll(/[-_]/g, " ")]));
+export const linkOf = (company: Pick<CompanyRow, "id" | "name" | "ticker">): CompanyLink => ({ href: `/companies/${encodeURIComponent(company.ticker ?? company.id)}`, name: company.name });
+
+/** The milliseconds a wish without an answer still counts as on its way; 0 when it has taken too long. */
+const leftOf = (asked: string, now: Date): number => Math.max(0, Date.parse(asked) + OPEN_MS - now.getTime());
+
+/** In the list, of a wish without an answer. That no answer came is all the site knows: it does not ask GitHub. */
+const openState = (asked: string, now: Date): { state: string; note: string | null } =>
+  leftOf(asked, now) ? { state: "Waiting to be read", note: null } : { state: "No answer came", note: "The reading did not start, or it failed. Add it again." };
+
+/** So long after a press the line under the box still speaks of it. */
+const SAID_MS = 60 * 60_000;
+
+/** The line under the box (REQ-2625): how the company asked for last stands. Null when none was asked for within the last hour. */
+export function saidOf({ companies, readings, wishes }: Listed, now: Date): Said | null {
+  const wish = wishes[0]; // the newest one
+  if (!wish || now.getTime() - Date.parse(wish.created_at) >= SAID_MS) return null;
+  const { ticker } = wish;
+  const say = (text: string, bad = false, link: CompanyLink | null = null): Said => ({ text, link, bad, left: null });
+  const reading = readings.find((r) => r.addition_id === wish.id);
+  if (!reading) {
+    const left = leftOf(wish.created_at, now);
+    return left
+      ? { ...say(`${ticker} waits to be read. The list updates by itself for ${OPEN_MINUTES} minutes.`), left }
+      : say(`No answer about ${ticker} came within ${OPEN_MINUTES} minutes. Add it again to start a new reading.`, true);
+  }
+  const company = companies.find((c) => c.id === reading.company_id);
+  const link = company ? linkOf(company) : null;
+  if (reading.outcome === ALREADY) return say(`${ticker} is already on the site.`, false, link);
+  if (reading.outcome === "stored") {
+    if (company?.kind === "financial") return say(`${ticker} is on the list with its name only. Banks and other financial companies come later.`, false, link);
+    if (company && company.accounting_rules !== "us_gaap") return say(`${ticker} is on the list with its name only. Companies under other accounting rules come later.`, false, link);
+    return say(`${ticker} is on the site.`, false, link);
+  }
+  if (reading.outcome === "unknown ticker") return say(`The SEC’s list has no company with the ticker ${ticker}. Nothing was added.`, true);
+  if (reading.outcome === "day limit reached") return say(`${ticker} was not read: ten new companies a day is the limit, those added by hand included. Add it again after midnight in Tbilisi.`, true);
+  return say(`${ticker} could not be read. The list says why.`, true);
+}
+
+/** `wishes` and `readings` come newest first. */
+export function listRows({ companies, readings, wishes, industries }: Listed, now: Date): ListRow[] {
+  const industry = new Map(industries.map((one) => [one.company_id, playbookOf(one.playbook)?.title ?? noIndustry(one.playbook)]));
   const there = new Set(companies.flatMap((c) => c.ticker ?? []));
   // the readings come newest first, so the first one found is the newest
   const rows = companies.map((c): ListRow => ({
     id: c.id,
-    href: `/companies/${encodeURIComponent(c.ticker ?? c.id)}`,
+    href: linkOf(c).href,
     name: c.name,
-    facts: [...(c.ticker ? [c.ticker] : []), industry.get(c.id) ?? (c.kind === "ordinary" ? "industry not set yet" : c.financial_kind === "other" ? "financial company" : c.financial_kind ?? "financial company")],
+    facts: [...(c.ticker ? [c.ticker] : []), industry.get(c.id) ?? (c.kind === "ordinary" ? noIndustry(null) : c.financial_kind === "other" ? "financial company" : c.financial_kind ?? "financial company")],
     state: c.latest_filed ? `Latest report filed ${formatDate(c.latest_filed)}` : c.kind === "financial" ? "Comes with the banks’ method" : "Not covered yet",
     note: readingNote(newestOf(readings, c.id)),
   }));
@@ -53,7 +94,7 @@ export function listRows({ companies, readings, wishes, industries }: Listed): L
     if (told.has(ticker) || there.has(ticker)) continue;
     told.add(ticker);
     if (reading?.outcome === "stored" || reading?.outcome === ALREADY) continue;
-    rows.push({ id: wish.id, href: null, name: wish.ticker, facts: [`Asked for on ${formatDate(wish.created_at.slice(0, 10))}`], ...wishState(reading) });
+    rows.push({ id: wish.id, href: null, name: wish.ticker, facts: [`Asked for on ${formatDate(wish.created_at.slice(0, 10))}`], ...(reading ? wishState(reading) : openState(wish.created_at, now)) });
   }
   return rows;
 }

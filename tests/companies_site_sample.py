@@ -32,7 +32,7 @@ COLUMNS = {
     "measures_current": ("id", "company_id", "measure_id", "measure_version", "unit", "segment", "basis", "fiscal_year", "period_start", "period_end",
                          "value", "currency", "reason", "detail", "notes", "restated", "failed_checks", "close_day", "close_price"),
     "measure_figures": ("measure_id", "figure_id", "company_id"),
-    "measure_definitions": ("id", "version", "label", "words", "unit", "places", "source"),
+    "measure_definitions": ("id", "version", "label", "words", "unit", "places", "better", "source"),
     "lines": ("id", "version", "name", "meaning", "unit", "statement", "period"),
     "readings": ("id", "addition_id", "company_id", "started_at", "ended_at", "outcome", "detail"),
     "additions": ("id", "created_at", "ticker"),
