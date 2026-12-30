@@ -315,6 +315,7 @@ class Reader:
         refusal = next((r for r in self._record.refusals if r["asked"] == asked), None)
         again = self._is_due(self._record.tries.get(asked, []))
         if not again and (kept_one := refusal or self._refusal_at(asked)):
+            self._refused_too(kept_one)
             return self._refusal(kept_one)
         if asked in self._record.not_read and not again:
             raise fetch.NotRead(self._record.not_read[asked])
@@ -338,6 +339,7 @@ class Reader:
                     refusal = {"number": len(self._record.refusals) + 1, "asked": asked}
                     self._record.refusals.append(refusal)
                 refusal.update(address=str(exc.url), why=exc.why, status=exc.status)
+                self._refused_too(refusal)
                 self._record.not_read.pop(asked, None)
                 return self._refusal(refusal)
             self._record.not_read[asked] = exc.why
@@ -346,6 +348,11 @@ class Reader:
             self._note_try(asked)
             self._record.not_read.pop(asked, None)
         return self._opened(document, instead_of)
+
+    def _refused_too(self, refusal: dict[str, Any]) -> None:
+        """Which sessions met it: a table says for its own figures that a site refused (banking.refused)."""
+        if self._session not in (met := refusal.setdefault("sessions", [])):
+            met.append(self._session)
 
     def _refusal_at(self, address: str) -> dict[str, Any] | None:
         """The refusal of an address that was tried, by whatever address it was reached."""
@@ -586,8 +593,13 @@ def checked(folder: Path) -> check.Record:
     # at most check.MAX_REFUSED of them, the first ones; the rest are counted
     opened = {address for d in record.documents for address in (d["asked"], d["address"], *d["also"])}
     refused = tuple(dict.fromkeys(r["address"] for r in record.refusals if not {r["asked"], r["address"]} & opened))
+    refused_by: dict[str, list[str]] = {}
+    for r in record.refusals:
+        for session in r.get("sessions", ()):
+            if r["address"] in refused[:check.MAX_REFUSED] and r["address"] not in refused_by.setdefault(session, []):
+                refused_by[session].append(r["address"])
     return check.Record(documents, parts, tuple(d["address"] for d in record.documents if d["unreadable"]),
-                        refused[:check.MAX_REFUSED], max(0, len(refused) - check.MAX_REFUSED))
+                        refused[:check.MAX_REFUSED], max(0, len(refused) - check.MAX_REFUSED), refused_by)
 
 
 def _is_known_body(address: str) -> bool:

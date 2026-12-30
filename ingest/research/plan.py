@@ -7,6 +7,8 @@ with them; nobody writes a list of questions for a topic by hand.
   sessions together may get is refused.
 - `more` adds the questions of a later round. It can only add: a question of the plan is never changed or taken away.
 - `read` checks a kept plan again where it comes back from another machine.
+- `fixed`: the questions code itself writes for one topic (banking.py). They stand first, in their order, main and in their own
+  words, whatever the lead researcher wrote; it gives them search words and adds up to MOST_OWN of its own.
 - A plan that is not as agreed is refused whole. `PlanError` names places and rules, never a word of a plan: it follows
   from the request, and the log is public.
 - The plan is data in every later session. That a question is good, neutral and states no answer, no code can prove.
@@ -36,7 +38,10 @@ MOST_BODIES = 9  # bodies and tools code asks about after the first round
 FINDINGS = "Findings of "  # how the title of code's question about an international body's findings begins
 TELLS = ("creates", "owns", "supervises")  # what a reader must know of each
 MOVED, THERE_ALREADY = "questions moved to another session", "questions of a later round already in the plan"
-_NOTE = re.compile(rf"(?:{MOVED}|{THERE_ALREADY}): \d{{1,2}}")
+PUT_BACK, TOO_MANY = "fixed questions put back by code", "questions beyond those that may be added"
+MOST_OWN = 6  # beside fixed questions
+_NOTE = re.compile(rf"(?:{MOVED}|{THERE_ALREADY}|{PUT_BACK}|{TOO_MANY}): \d{{1,2}}")
+_FIXED = ("question", "title", "main", "figure", "where", "session")  # of a fixed question no word is the lead researcher's
 WHERE = ("law", "regulation", "authority page", "international report", "statistics", "news")
 
 
@@ -164,17 +169,37 @@ def _shared_out(sessions: Sequence[int]) -> list[int]:
 
 
 # ── the lead researcher's answers ──────────────────────────────────────────────────────────────────────────────────
-def first(answer: Any) -> Plan:
+def first(answer: Any, fixed: Sequence[Mapping[str, Any]] = ()) -> Plan:
     """The plan of the first round."""
     _hold(form.shape_problems(answer, SCHEMA))
     questions = [_with_searches(q) for q in answer["questions"]]
     _hold([*([] if _is_line(answer["official_language"]) else ["official_language: not plain text on one line"]),
-           *_problems(questions), *_main_problems(questions)])
+           *_problems(questions), *([] if fixed else _main_problems(questions))])
+    if fixed:
+        return _around(fixed, answer["official_language"], questions)
     before = [q["session"] for q in questions]
     after = _shared_out(before)
     moved = sum(a != b for a, b in zip(before, after, strict=True))
     return Plan(answer["official_language"], tuple({"id": f"q{n}", **_with_figure(q), "session": s, "body": None} for n, (q, s) in enumerate(zip(questions, after, strict=True), 1)),
                 (f"{MOVED}: {moved}",) if moved else ())
+
+
+def _around(fixed: Sequence[Mapping[str, Any]], official_language: str, given: Sequence[Mapping[str, Any]]) -> Plan:
+    """The fixed questions with the search words the lead researcher gave them, then its own, each to the session that has the least.
+    A fixed one is known by its title or its words; one that is not there is put back with code's own searches."""
+    names = [{_same(f["title"]), _same(f["question"])} for f in fixed]
+    said = [next((q for q in given if {_same(q["title"]), _same(q["question"])} & own), None) for own in names]
+    whole = [{**f, "search_en": list(q["search_en"] if q else f["search_en"]), "search_local": list(q["search_local"] if q else f["search_en"][:3])} for f, q in zip(fixed, said, strict=True)]
+    known = set().union(*names)
+    own = [q for q in given if not {_same(q["title"]), _same(q["question"])} & known]
+    count = Counter(f["session"] for f in fixed)
+    for q in own[:MOST_OWN]:
+        session = min(range(1, SESSIONS + 1), key=lambda n: (count[n], n))
+        count[session] += 1
+        whole.append({**q, "main": False, "session": session})
+    counts = ((PUT_BACK, sum(q is None for q in said)), (TOO_MANY, len(own[MOST_OWN:])))
+    return Plan(official_language, tuple({"id": f"q{n}", **(q if n <= len(fixed) else _with_figure(q)), "body": None} for n, q in enumerate(whole, 1)),
+                tuple(f"{note}: {n}" for note, n in counts if n))
 
 
 def more(plan: Plan, answer: Any) -> Plan:
@@ -235,9 +260,10 @@ def about_findings(plan: Plan, bodies: Sequence[str]) -> Plan:
         "search_en": [f"{body} assessment recommendations" for body in bodies][:3], "search_local": []}] if bodies else [])
 
 
-def read(found: Any) -> Plan:
+def read(found: Any, fixed: Sequence[Mapping[str, Any]] = ()) -> Plan:
     """A kept plan, checked as if nobody had checked it before: it may come out of a run's result."""
-    _hold(form.shape_problems(found, _KEPT))
+    least, most = (len(fixed), len(fixed) + MOST_OWN) if fixed else FIRST
+    _hold(form.shape_problems(found, {**_KEPT, "properties": {**_KEPT["properties"], "questions": {**_KEPT["properties"]["questions"], "minItems": least}}}))
     questions = found["questions"]
     problems = [] if _is_line(found["official_language"]) else ["official_language: not plain text on one line"]
     if not all(map(_NOTE.fullmatch, found["notes"])):
@@ -248,9 +274,11 @@ def read(found: Any) -> Plan:
     planned = [q for q in questions if q["session"] is not None]
     if any(q["body"] is not None or not q["search_local"] or len(q["title"]) > 80 for q in planned):
         problems.append("a question of the first round of another form")
-    if questions[:len(planned)] != planned or not FIRST[0] <= len(planned) <= FIRST[1]:
+    if questions[:len(planned)] != planned or not least <= len(planned) <= most:
         problems.append("not a first round and what was added to it")
     problems += _main_problems(planned)
+    if fixed and ([{name: q[name] for name in _FIXED} for q in planned[:len(fixed)]] != [{name: f[name] for name in _FIXED} for f in fixed] or any(q["main"] for q in planned[len(fixed):])):
+        problems.append("not the fixed questions of its topic")
     count = Counter(q["session"] for q in planned)
     if any(not 1 <= count[n] <= MOST_OF_A_SESSION for n in range(1, SESSIONS + 1)):
         problems.append(f"not every session has 1 to {MOST_OF_A_SESSION} questions")

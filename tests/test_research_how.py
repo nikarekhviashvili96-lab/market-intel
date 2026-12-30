@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ingest.research import findings, how, pace, plan, prepare, report, roles, rounds
+from ingest.research import bank_tables, banking, findings, how, pace, plan, prepare, report, roles, rounds
 
 ROOT = Path(__file__).resolve().parents[1]
 KEPT = json.loads((ROOT / "web/lib/research-how.json").read_text(encoding="utf-8"))
@@ -25,6 +25,14 @@ def test_the_agents_are_the_sessions_the_workflow_starts_in_its_order():
     started = list(dict.fromkeys(re.findall(r"ingest\.research\.session compose ([\w-]+) ", WORKFLOW)))
     assert started == [session for agent in how.AGENTS.values() for session in agent] == list(roles.ALL)
     assert [(a["key"], a["count"]) for a in KEPT["agents"]] == [(key, len(sessions)) for key, sessions in how.AGENTS.items()]
+
+
+def test_what_is_calculated_is_what_the_tables_calculate():
+    """The sentence "Calculated" of the page names each kind of figure code works out, and no other (it said "none" until 2026-12-31)."""
+    whole = json.loads((ROOT / "tests/fixtures/research_banking_freedonia.json").read_text(encoding="utf-8"))
+    made = {c["what"] for c in bank_tables.tables(whole["checked"]["fields"])["calculated"]}
+    assert made == {*how.CALCULATED}
+    assert (KEPT["calculated_in"], KEPT["calculated"]) == (banking.TOPIC, list(dict.fromkeys(how.CALCULATED.values())))
 
 
 def test_the_longest_time_is_that_of_the_job():

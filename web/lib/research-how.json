@@ -52,5 +52,11 @@
   "closed_until": {
     "day": 3,
     "hour": 16
-  }
+  },
+  "calculated_in": "Banking Sector Overview",
+  "calculated": [
+    "ratios",
+    "shares",
+    "US dollars"
+  ]
 }

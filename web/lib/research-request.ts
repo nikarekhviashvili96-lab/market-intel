@@ -14,6 +14,9 @@ export const TOPICS = {
   payments: "Payments",
   aml: "AML",
 } as const;
+/** The first topic of the list (the owner's order of 2026-12-30, Part 2). It is stored in words, not by a code, and the run knows it
+ *  by this exact name in any case of its letters (ingest/research/banking.py TOPIC; tests/test_research_banking.py holds the two equal). */
+export const BANKING = "Banking Sector Overview";
 export type Topic = keyof typeof TOPICS;
 /** A code of the list. Its own names only: "constructor" is a word every object carries. */
 export const isTopic = (v: unknown): v is Topic => typeof v === "string" && Object.hasOwn(TOPICS, v);
