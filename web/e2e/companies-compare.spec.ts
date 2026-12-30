@@ -200,7 +200,7 @@ test("Compare: choose, copy the address and open it again; odd addresses; a bank
   // nothing chosen: the page asks for two and offers every company of the site
   await page.goto("/companies/compare");
   await expect(page.getByTestId("compare-few")).toBeVisible();
-  const choose = page.getByTestId("compare-choose");
+  const choose = page.getByTestId("compare-few");
   for (const ticker of ["ZZTOOL", "ZZMILL", "ZZLOSS"]) await choose.getByLabel(new RegExp(`^${ticker},`)).check();
   await choose.getByRole("button", { name: "Compare" }).click();
   await expect(page).toHaveURL(/\/companies\/compare\?companies=ZZTOOL,ZZMILL,ZZLOSS&angle=growth&period=year$/);

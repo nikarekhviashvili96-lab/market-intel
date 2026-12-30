@@ -53,6 +53,15 @@
         { "href": "/portfolio/portfolios", "name": "Portfolios", "sees": "owner", "why": "page", "sources": ["yahoo", "fmp", "nbg", "ecb"] },
         { "href": "/portfolio/analytics", "name": "Analytics", "sees": "owner", "why": "page", "sources": ["yahoo", "fmp", "nbg", "ecb"] }
       ]
+    },
+    {
+      "name": "Companies",
+      "href": "/companies",
+      "owns": ["/companies"],
+      "tabs": [
+        { "href": "/companies", "name": "Companies", "owns": ["/companies"], "sees": "owner", "why": "page", "sources": [] },
+        { "href": "/companies/compare", "name": "Compare", "sees": "owner", "why": "page", "sources": [] }
+      ]
     }
   ]
 }

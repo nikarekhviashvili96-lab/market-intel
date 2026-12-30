@@ -120,30 +120,47 @@ function Table({ title, rows, columns, periods }: { title: string; rows: Compare
 }
 
 /** The companies he may choose from: a plain form, so that the choice goes into the address and nowhere else. */
-function Choose({ companies, choice, open }: { companies: CompanyRow[]; choice: Choice; open: boolean }) {
+function ChooseForm({ companies, choice, className, children }: { companies: CompanyRow[]; choice: Choice; className?: string; /** What the choice is called. */ children: React.ReactNode }) {
   return (
-    <details open={open} className="min-w-0" data-testid="compare-choose">
-      <summary className={buttonClass("outline", "cursor-pointer transition-none")}>Change companies</summary>
-      <form method="get" action="/companies/compare" className={cn(CARD, "mt-2 flex flex-col gap-2")}>
-        <input type="hidden" name="angle" value={choice.angle} />
-        <input type="hidden" name="period" value={choice.period} />
-        <fieldset className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
-          <legend className="type-meta pb-1 text-ink-2">Two to four companies</legend>
-          {companies.map((company) => {
-            const key = company.ticker ?? company.id;
-            return (
-              <label key={company.id} className="type-body flex min-h-11 items-center gap-2">
-                <input type="checkbox" name="companies" value={key} defaultChecked={choice.companies.includes(key)} className="size-5 shrink-0 accent-[var(--accent)]" />
-                <span className="min-w-0 break-words">{company.ticker ? `${company.ticker}, ${company.name}` : company.name}</span>
-              </label>
-            );
-          })}
-        </fieldset>
-        <button type="submit" className={buttonClass("primary", "self-start")}>
-          Compare
-        </button>
-      </form>
-    </details>
+    <form method="get" action="/companies/compare" className={cn("flex flex-col gap-2", className)}>
+      <input type="hidden" name="angle" value={choice.angle} />
+      <input type="hidden" name="period" value={choice.period} />
+      <fieldset className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+        {children}
+        {companies.map((company) => {
+          const key = company.ticker ?? company.id;
+          return (
+            <label key={company.id} className="type-body flex min-h-11 items-center gap-2">
+              <input type="checkbox" name="companies" value={key} defaultChecked={choice.companies.includes(key)} className="size-5 shrink-0 accent-[var(--accent)]" />
+              <span className="min-w-0 break-words">{company.ticker ? `${company.ticker}, ${company.name}` : company.name}</span>
+            </label>
+          );
+        })}
+      </fieldset>
+      <button type="submit" className={buttonClass("primary", "self-start")}>
+        Compare
+      </button>
+    </form>
+  );
+}
+
+/** Nothing to compare yet: the choice is the page itself. With fewer than two companies on the list there is none to make. */
+function Few({ companies, choice }: { companies: CompanyRow[]; choice: Choice }) {
+  return (
+    <section aria-label="Choose companies" className={cn(CARD, "flex flex-col gap-3")} data-testid="compare-few">
+      {companies.length < FEWEST ? (
+        <p className="type-body">
+          Compare needs two companies, and your list has {companies.length ? "one company so far" : "no company yet"}.{" "}
+          <Link href="/companies" className="inline-flex min-h-11 items-center text-primary underline underline-offset-2 sm:min-h-6">
+            Add one on the list
+          </Link>
+        </p>
+      ) : (
+        <ChooseForm companies={companies} choice={choice}>
+          <legend className="type-body pb-2">Choose two to four companies from your list, then press Compare.</legend>
+        </ChooseForm>
+      )}
+    </section>
   );
 }
 
@@ -173,16 +190,23 @@ export default function CompareView({ compare, choice, companies, notes, price }
           ))}
         </ul>
       ) : null}
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <nav aria-label="Period" className="flex gap-1">
-          {PERIODS.map(({ id, title }) => (
-            <Link key={id} href={to({ period: id })} aria-current={id === choice.period ? "page" : undefined} className={PILL}>
-              {title}
-            </Link>
-          ))}
-        </nav>
-        <Choose companies={companies} choice={choice} open={few} />
-      </div>
+      {few ? null : (
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <nav aria-label="Period" className="flex gap-1">
+            {PERIODS.map(({ id, title }) => (
+              <Link key={id} href={to({ period: id })} aria-current={id === choice.period ? "page" : undefined} className={PILL}>
+                {title}
+              </Link>
+            ))}
+          </nav>
+          <details className="min-w-0" data-testid="compare-choose">
+            <summary className={buttonClass("outline", "cursor-pointer transition-none")}>Change companies</summary>
+            <ChooseForm companies={companies} choice={choice} className={cn(CARD, "mt-2")}>
+              <legend className="type-meta pb-1 text-ink-2">Two to four companies</legend>
+            </ChooseForm>
+          </details>
+        </div>
+      )}
       <CompareNotes
         lines={[
           ...notes.map((text) => ({ text, testid: "compare-note" })),
@@ -191,9 +215,7 @@ export default function CompareView({ compare, choice, companies, notes, price }
         ]}
       />
       {few ? (
-        <p className="type-body px-1" data-testid="compare-few">
-          Choose at least two companies to compare.
-        </p>
+        <Few companies={companies} choice={choice} />
       ) : (
         <>
           {compare.glance.length ? (

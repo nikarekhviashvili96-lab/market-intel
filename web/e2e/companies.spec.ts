@@ -98,13 +98,16 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(rows.nth(0)).toContainText("Latest report filed Nov 5, 2026");
       await expect(rows.nth(2)).toContainText("The SEC's list has no company with this ticker.");
       await expect(rows.nth(3), "asked for longer ago than 15 minutes").toContainText("No answer came");
-      await expect(page.locator('nav a[href^="/companies"]'), "nothing of Companies is in the menu").toHaveCount(0);
+      const tab = page.getByRole("navigation", { name: "Companies", exact: true });
+      await expect(tab.getByRole("link")).toHaveText(["Companies", "Compare"]);
+      await expect(tab.locator('[aria-current="page"]')).toHaveText(["Companies"]);
       expect(await faults(page, phone)).toBe("");
       await look(page, "list", width, { scan: phone ? BOTH : [] });
 
       await rows.nth(0).getByRole("link").click();
       await page.waitForURL((u) => u.pathname === PAGE);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invented Tools Company");
+      await expect(tab.locator('[aria-current="page"]'), "a company's page is under the tab Companies").toHaveText(["Companies"]);
       await expect(page.getByTestId("summary")).toContainText("Revenue grew 11.5% to $10.24 billion in fiscal 2026");
       await look(page, "page-top", width, { whole: false });
       await look(page, "page", width, { scan: phone ? BOTH : [] });

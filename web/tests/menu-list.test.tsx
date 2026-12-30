@@ -176,15 +176,16 @@ const names = (menu: readonly { name: string }[]) => menu.map((s) => s.name);
 const tabsOf = (menu: ReturnType<typeof menuOf>) => Object.fromEntries(menu.map((s) => [s.name, s.tabs.map(([, name]) => name)]));
 
 describe("the shipped list", () => {
-  it("has exactly five sections, in order, with the tabs of step A", () => {
-    // the owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "Order: News, Markets, Economy, Regulatory, Portfolio"
-    expect(names(MENU)).toEqual(["News", "Markets", "Economy", "Regulatory", "Portfolio"]);
+  it("has exactly six sections, in order, with their tabs", () => {
+    // the owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "Order: News, Markets, Economy, Regulatory, Portfolio"; of 2026-12-30: "Companies" is the last
+    expect(names(MENU)).toEqual(["News", "Markets", "Economy", "Regulatory", "Portfolio", "Companies"]);
     expect(menuOf("owner").map((s) => [s.name, s.href, s.tabs])).toEqual([
       ["News", "/news", [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]]],
       ["Markets", "/markets", [["/markets", "Overview"], ["/markets/digest", "Digest"], ["/markets/weekly", "Weekly"]]],
       ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/euro-area", "Euro area"], ["/economy/united-kingdom", "United Kingdom"], ["/economy/japan", "Japan"], ["/economy/emerging-markets", "Emerging Markets", ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"]]]],
       ["Regulatory", "/regulatory", [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"], ["/regulatory/research", "Research"]]],
       ["Portfolio", "/portfolio", [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]]],
+      ["Companies", "/companies", [["/companies", "Companies", ["/companies"]], ["/companies/compare", "Compare"]]],
     ]);
   });
 
@@ -398,15 +399,14 @@ describe("the shipped list", () => {
     expect(sources("/regulatory/radar")).toEqual([...RADAR_IDS].sort());
   });
 
-  it("a search of app and lib finds no way to Companies outside its own two folders, and none in the menu", () => {
+  it("a search of app and lib finds no way to Companies outside its own two folders but the menu", () => {
     expect(CODE.length).toBeGreaterThan(100);
-    // PLAN-0017 T5 builds the section's pages "not in the menu": its own files name it, no other file links to it
+    // the menu, whose list stays on the server, is the one way in: a page every reader opens never names the section
     const own = (name: string) => /^(app|lib)\/companies\//.test(name);
     expect(CODE.filter((f) => own(f.name)).length).toBeGreaterThan(0);
     // the News topic "Companies" (lib/news-category.ts, and lib/news-topic.ts since D-739) is a category of headlines, not a section of the site
     const found = CODE.filter((f) => !own(f.name)).filter((f) => /["'`]\/companies\b/.test(f.text) || (!["lib/news-category.ts", "lib/news-topic.ts"].includes(f.name) && /["'`>]Companies["'`<]/.test(f.text)));
-    expect(found.map((f) => f.name)).toEqual([]);
-    expect(names(MENU)).not.toContain("Companies");
+    expect(found.map((f) => f.name)).toEqual(["lib/menu.json"]);
   });
 });
 
@@ -422,7 +422,7 @@ describe("a section is an entry", () => {
   };
   const COPY: readonly MenuSection[] = [...MENU, SIXTH];
 
-  it("the sixth section and its tabs come out of every function with no code change", () => {
+  it("one more section and its tabs come out of every function with no code change", () => {
     const owner = menuOf("owner", COPY);
     expect(names(owner)).toEqual([...names(MENU), "Testland"]);
     expect(owner.at(-1)).toEqual({ name: "Testland", href: "/testland", owns: ["/testland", "/test-item"], tabs: [["/testland/private", "Private"], ["/testland/open", "Open"]] });
@@ -502,6 +502,20 @@ describe("who sees what of the menu", () => {
     expect(firstTab("/markets", "viewer")).toBe("/markets");
     expect(firstTab("/economy", "viewer")).toBe("/economy/georgia");
     expect(["/news", "/regulatory", "/economy"].map((s) => firstTab(s, "owner"))).toEqual(["/news/global", "/regulatory/radar", "/economy/georgia"]);
+  });
+
+  // the owner's order of 2026-12-30: a section of its own, the last one, with two tabs, for him alone (PLAN-0017, deviations)
+  it("Companies is the owner's alone; a company's own page is under the tab Companies, the older company page under Portfolio", () => {
+    const owner = menuOf("owner");
+    const at = (address: string) => sectionAt(address, owner)?.name ?? null;
+    expect(["/companies", "/companies/MSFT", "/companies/BRK-B", "/companies/compare"].map(at)).toEqual(["Companies", "Companies", "Companies", "Companies"]);
+    expect(["/company/MSFT", "/portfolio"].map(at)).toEqual(["Portfolio", "Portfolio"]);
+    const row = tabRow(owner.at(-1)!);
+    expect(["/companies", "/companies/MSFT", "/companies/compare", "/companiesx", "/company/MSFT"].map((a) => currentTab(a, row))).toEqual(["/companies", "/companies", "/companies/compare", null, null]);
+    expect(MENU.at(-1)!.tabs.map((t) => [t.sees, t.why])).toEqual([["owner", "page"], ["owner", "page"]]);
+    // a viewer, an account without a role and the part every page holds before the role is known: no word of it
+    for (const seen of [menuOf("viewer"), menuOf(null), menuOf("someone"), [...SHARED_MENU]]) expect(JSON.stringify(seen)).not.toMatch(/compan|compare/i);
+    for (const href of ["/companies", "/companies/compare"]) expect(["owner", "viewer", null].map((role) => seesTab(href, role)), href).toEqual([true, false, false]);
   });
 
   it("before the role is known: only what both roles see", () => {

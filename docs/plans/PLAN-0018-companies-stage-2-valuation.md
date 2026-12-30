@@ -183,7 +183,7 @@ after the security review.
   registry, read by the nightly job; if a row must be added to a live table, that one step is the owner's yes, asked
   then. (REQ-2706, REQ-2707, REQ-2709, REQ-2714; AC-2706, AC-2707, AC-2714) — verify:
   `python -m pytest tests/test_valuation_inputs.py tests/test_companies_registry.py`
-- [ ] T3 — **The control calculations: Microsoft, Walmart, Boeing.** A builder who did not write T1 writes
+- [x] T3 — **The control calculations: Microsoft, Walmart, Boeing.** A builder who did not write T1 writes
   `docs/domain/companies-valuation-control.md` from the specification alone: for each company one fiscal year and one
   day's close, every input with its filing, every step as arithmetic. A test holds those inputs and expects the
   engine's value per share to the cent. Boeing is worked by hand with the gain of 9,672 taken out of
@@ -352,4 +352,8 @@ site, on a laptop and on his phone.
 - 2026-12-30 — T2 is done in #373 (83cf784) and #378 (960f885). What stage 1's tax rate gives for Alphabet (16.78%) and Amazon (19.61%) stands in `docs/domain/companies-valuation-inputs.md`, not in the control document, which treats Microsoft, Walmart and Boeing only.
 - 2026-12-30 — Boeing gets Base alone: its five margins are all negative and the specification says nothing of a Bear or Bull without a margin. Chosen for the owner until they decide (D-755).
 - 2026-12-30 — T3 is written and merged (#379, d9aa161): the engine and our inputs give the control's value in all seven cases. The box stays open until the owner has read the document.
+- 2026-12-30 — A piece the plan did not name: the site must read the inputs from somewhere. The Companies job now stores one document of inputs per company in `companies.valuation_inputs` (#382, b6fd3b2; the migration only adds), and one function, `ingest/valuation_inputs/document.py` `answer`, takes it with the day's close and rate. ADR-0120 point 2 speaks of "the stored inputs"; this is where they are.
+- 2026-12-30 — The trial of T0 (a) also loads the real calculation, from `ingest/` and from a copy under `web/api/_engine`, because the host's packing decides where the code must lie.
+- 2026-12-30 — The owner has read and accepted the control calculations ("The rules stay; do not tune them to the price"), so T3 is closed; Boeing stays Base alone, and the page says why.
+- 2026-12-30 — Two additions by the owner's order (D-756, point 3), beyond SPEC-0027: a line under the three values with what Base would be if new capital after year 10 went on earning what it earns in year 10 (Microsoft 390.15), and, when Base is more than 25% from the price, the two or three assumptions that explain most of the gap; and the sentence of §4l also for sales to capital, when the last year is the lowest or highest of the five and more than a quarter from the median (Microsoft 0.8745 against 1.2060: 321.73 instead of 340.76). The specification stays as approved; this line is the record.
 - 2026-12-30 — T0 (b) waits for the owner's six steps on the hosting service; T4 and T5 are built on the branch `valuation-page` with sample data and are not merged before it (the owner's order D-755, point 3).
