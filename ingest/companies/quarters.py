@@ -1,4 +1,4 @@
-"""The quarters of a company (SPEC-0026 REQ-2626; the owner's order of 2026-12-31, "periods never mix"): pure functions over the
+"""The quarters of a company (SPEC-0026, D-761 point 2; the owner's order of 2026-12-31, "periods never mix"): pure functions over the
 stored figures, which already hold every period a quarterly report gives.
 
 A quarter of the income statement is the three months as reported, never a six- or nine-month figure. Where no report gives the three

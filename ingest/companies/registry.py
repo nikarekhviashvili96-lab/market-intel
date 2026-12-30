@@ -23,7 +23,7 @@ LINE_UNITS = ("money", "shares", "rate")
 ONE_OFFS = ("charge", "gain", "tax")
 # the words an expression may use → how many arguments each takes
 FUNCTIONS = {"opening": 1, "average": 1, "prior": 1, "average_growth": 2, "if_filed": 1, "tax_rate": 0, "latest": 1, "close": 0}
-# What a measure is calculated over when a quarter is asked for (SPEC-0026 REQ-2626): see Registry.over_a_quarter
+# What a measure is calculated over when a quarter is asked for (SPEC-0026, D-761 point 2): see Registry.over_a_quarter
 QUARTER, TWELVE_MONTHS, AT_END = "quarter", "last twelve months", "at the quarter's end"
 _ID = re.compile(r"[a-z][a-z0-9_]*")
 _TAG = re.compile(r"(?:dei:)?[A-Z][A-Za-z0-9]*")

@@ -1,4 +1,4 @@
-"""SPEC-0026 REQ-2626 (the owner's order of 2026-12-31, "periods never mix"): the quarters of the invented company of
+"""SPEC-0026, D-761 point 2 (the owner's order of 2026-12-31, "periods never mix"): the quarters of the invented company of
 companies_quarters_made_up.py. Every expected value is worked by hand in the comment beside it, in millions."""
 
 from __future__ import annotations
@@ -205,7 +205,28 @@ def test_one_quarter_is_matched_to_one_quarter_only() -> None:
     # both lie within 45 days of the end of June (41 before, 41 after), and the second is 51 days from the end of September
     assert Q.match(YEAR, [day("2025-05-20"), day("2025-08-10")]) == [None, day("2025-05-20"), None, None]
     assert Q.match([day("2025-06-30")], [day("2025-07-10"), day("2025-06-25")]) == [day("2025-06-25")]
+    # 45 days after the end of March and 44 before a quarter that ends on 28 June: it stands beside the nearer one alone
+    assert Q.match([day("2025-03-31"), day("2025-06-28")], [day("2025-05-15")]) == [None, day("2025-05-15")]
 
 
 def test_the_days_apart_are_given_with_both_dates() -> None:
     assert Q.apart(day("2025-09-30"), day("2025-10-31")) == 31 and Q.MOST_APART == dt.timedelta(days=45)
+
+
+# ── the table that is laid beside the printed reports ──
+def test_the_table_for_the_comparison_marks_what_was_calculated_on_a_cut_of_a_real_answer() -> None:
+    import json
+    from pathlib import Path
+
+    from ingest.companies import quarters_table
+    from ingest.companies.figures import from_sec
+
+    names = registry.mapping(LINES)
+    facts = json.loads((Path(__file__).parent / "fixtures" / "companies_sec_wmt.json").read_text(encoding="utf-8"))
+    found = from_sec(facts, 104169, LINES, names)
+    fourth = next(one for one in Q.quarters(found) if one.number == 4)
+    year, nine = found.get("revenue", fourth.year_start, fourth.end), found.get("revenue", fourth.year_start, fourth.start - dt.timedelta(days=1))
+    assert year and nine and (fourth.start.month, fourth.end.month) == (11, 1)  # a fiscal year that ends in January
+    text = quarters_table.table(facts, 104169, REGISTRY, names)
+    assert f"{(year.last.value - nine.last.value) / MILLION:,.0f} (c)" in text and f"Q4 FY{fourth.fiscal_year}" in text
+    assert "(last twelve months)" in text and quarters_table.main([]) == 2

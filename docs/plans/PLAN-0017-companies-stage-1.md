@@ -980,3 +980,14 @@ The list as an overview, and Compare's search (the owner's orders of 2026-12-30)
 - 2026-12-31 — **the country** is that of the business address in the SEC's record; another country of registration is said beside it. The codes of `ingest/companies/sec.py` `country_of`
   are from memory: a foreign one counts only when the record's own words name the same country, else the page says "not known yet". Not verified against a real record. A company that was
   there before gets its country with its next reading (`refresh`). A flag stands only where the site has one.
+- 2026-12-31 — **the quarters, the figures only** (the owner's order of that day, D-761 point 2; branch `companies-periods`, no page yet). The stored figures already held every
+  period of every quarterly report; new is what is made of them (`ingest/companies/quarters.py`) and a table for it, `companies.quarters` with the view `quarters_current`
+  (migration 20261231000400, only adds, waits for its review). A quarter of the income statement is the three months as reported; the fourth quarter (the year less nine months) and a
+  quarter's cash flow (from the year to date) say "calculated", and are empty with the reason when either amount was restated later, the two are read in different ways, or the reported
+  quarters miss the year to date by more than two units of rounding; a count of shares is never subtracted. Choices made for the owner: (1) which measures use the last twelve months
+  is decided by the definition, not a list: every measure that sets an amount over a period against one at a day, or holds a yearly rate (`Registry.over_a_quarter`) — so also the market
+  multiples and inventory against revenue, beside the returns and debt against profit; interest cover and cash against profit, being period against period, are of the quarter; (2) strict
+  on restatements: both amounts restated together still leave the quarter empty, because the figures cannot prove they are of one version; (3) Compare matches each other company to the
+  FIRST company's quarter ends (nearest, at most 45 days, one to one), so two of the others may be further apart from each other; (4) only the newest closing price is stored, so a
+  measure with a price stands at the newest quarter alone; (5) no quarters by segment. Not verified: anything on real companies' printed reports
+  ([[companies-quarters-comparison]] says how it is to be done); the database tests, which run on GitHub only. SPEC-0026 has no requirement number for this yet.

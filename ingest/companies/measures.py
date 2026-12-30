@@ -19,7 +19,7 @@ from ingest.companies import quarters
 from ingest.companies.audit import Check
 from ingest.companies.figures import Column, Document, Figures, Reported
 from ingest.companies.quarters import Quarter
-from ingest.companies.registry import TWELVE_MONTHS, Line, Measure, Registry
+from ingest.companies.registry import AT_END, QUARTER, TWELVE_MONTHS, Line, Measure, Registry
 
 NOT_REPORTED = "not reported by the company"
 NOT_PUBLISHED = "not published by the company"
@@ -123,6 +123,21 @@ def calculate(registry: Registry, company: Company, measure_id: str, column: Col
               for check in company.failed.get((document.id, used.last.end), ())}
     return Result(measure.id, measure.version, column, value, reason, detail, tuple(dict.fromkeys(working.notes)), tuple(working.used.values()),
                   tuple(checks.values()), basis, tuple(dict.fromkeys(working.calculated)), over if column else None)
+
+
+def line_of_quarter(registry: Registry, company: Company, line_id: str, quarter: Quarter) -> Result:
+    """One line of the registry in one quarter, in the shape of a measure's result: the three months as reported or made from the
+    year-to-date figures (`calculated` says how), what stands at a day at the quarter's end, or the reason why there is none."""
+    line, working = registry.lines[line_id], _Working(registry, company, None)
+    value, reason, detail = None, "", ""
+    try:
+        value = working.line(line, quarter)
+    except _Empty as empty:
+        reason, detail = empty.reason, empty.detail
+    checks = {id(check): check for used in working.used.values() for document in used.documents
+              for check in company.failed.get((document.id, used.last.end), ())}
+    return Result(line.id, registry.version[0], quarter, value, reason, detail, tuple(dict.fromkeys(working.notes)), tuple(working.used.values()),
+                  tuple(checks.values()), QUARTER if line.period == "flow" else AT_END, tuple(dict.fromkeys(working.calculated)), quarter)
 
 
 class _Working:
