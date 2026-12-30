@@ -1,40 +1,51 @@
 ---
 id: companies-ten-figures
 type: domain
-title: Companies — the figures of the first ten companies, for checking before anything is stored, 2026-12-30
+title: Companies — the figures of the first ten companies, compared with print, 2026-12-30
 status: living
 updated: 2026-12-30
 related:
   - "[[yahoo-company-data]]"
+  - "[[companies-first-comparison]]"
 ---
 
-# The figures of the first ten companies, before anything is stored
+# The figures of the first ten companies, compared with print
 
-Source: the SEC's own data (data.sec.gov, company facts), asked on 30 December 2026 at 08:54 Tbilisi time, GitHub run 52682456863. Every figure and measure below was made by the site's own code. **Nothing is stored yet.** Millions of US dollars, by each company's fiscal year. "12 months" is the last twelve months: the last year plus this year to date minus the same part of last year; its balance-sheet figures are those of the newest report.
+Source: the SEC's own data (data.sec.gov, company facts), asked on 30 December 2026 at 08:54 Tbilisi time, GitHub run 52682456863. Every figure and measure below was made by the site's own code, in its state of 12:30 on that day. Millions of US dollars, by each company's fiscal year. "12 months" is the last twelve months: the last year plus this year to date minus the same part of last year; its balance-sheet figures are those of the newest report.
 
-"—" means we have no figure. "ʳ" means a later report changed the figure; the newest one is shown. "\*" has its note under the table. Compared with the printed reports so far: Microsoft, Walmart and Boeing only (189 of 193 figures equal, the other four explained). The other seven are not yet compared with print.
+"—" means we have no figure. "ʳ" means a later report changed the figure; the newest one is shown. "\*" has its note under the table; a 12-month figure rests on the same notes as its years, though the table does not mark it.
 
-## What is missing, and why
+## Compared with the printed reports
 
-These companies do publish the figures, under names our code does not know yet. This is being repaired now.
+All ten were compared with print for their last two fiscal years: revenue, operating income, net income, operating cash flow, capital expenditure, cash, borrowings, equity and more. For seven of them an independent reader took the printed figures first and saw ours only afterwards. Everything agrees except:
 
-1. **Meta, Nvidia, Tesla, P&G: no borrowings**, so no net debt and no return on operating assets.
-2. **Alphabet (all years) and Tesla (from 2022): no depreciation and amortisation**, so no EBITDA.
-3. **P&G: no cash and no shareholders' equity.** The filing gives cash only together with restricted cash, and equity only together with the minority owners.
-4. **Nvidia: no cash and short-term investments since January 2026**; the company changed the name of the line.
-5. **Boeing: no amount of its preferred shares.** The SEC's data has only their dividends; the printed report says 5,750.
-6. **Apple: no interest expense since 2024 and no discount rate of its leases.** Not in the SEC's data under any name we found.
+| Company | Figure | Ours | Print | Why |
+|---|---|---:|---:|---|
+| P&G | Borrowings, June 2025 | 34,507 | 34,508 | rounding: the parts in the note add up to 34,507 |
+| Tesla | Depreciation and amortisation, 2025 | 5,030 | 6,148 | the SEC's data names only the depreciation; the printed line also holds amortisation and impairment |
+| Tesla | the same, 2024 | 4,120 | 5,368 | the same |
+| Microsoft | Depreciation, 2026 | 39,000 | 38,534 | ours adds rounded amounts from the notes; the printed line is slightly wider |
 
-## What looks unusual, and what I make of it
+Three more small differences of Microsoft, Walmart and Boeing are explained in [[companies-first-comparison]]. The columns of the last twelve months were compared only where something looked unusual (Alphabet, Amazon, Nvidia's dividends: they agree). Not compared with print: Meta's shares bought back in the last twelve months (0 in the SEC's data, after 26,248 in 2025) and Alphabet's (5,899, after 45,709).
 
-1. **Alphabet, last 12 months:** income before tax (287,637) is far above operating income (156,976), so about 130 billion comes from outside the business; the net margin of 50 % is not a normal one. Total assets rose from 595 to 1,003 billion in nine months. The filing says so; the reason has still to be read in the report.
-2. **Amazon, last 12 months:** the same pattern, smaller; total assets from 818 to 1,243 billion, borrowings from 81 to 195 billion, free cash flow −46,892.
-3. **Boeing 2025:** operating income of 4,281 holds a one-off gain of 9,672 from a sale. Without it the year is a loss.
-4. **Tesla 2023:** net income (14,997) is above income before tax (9,973), because of a tax credit of 5,001.
+## Still empty, and why
+
+1. **Boeing's preferred shares** (5,750 in print): the SEC's data has only their dividends. They come with the segments, from the annual report's own data file.
+2. **Apple: no interest expense since 2024**; its printed report has none either. No discount rate of its leases.
+3. **Meta: no borrowings for 2021 and 2022 and for the last twelve months**; the filings do not name the finance leases, so the sum would not be complete.
+4. **P&G: no cash for June 2024.** **Tesla: no return on operating assets for 2021**; the debt at the end of 2020 cannot be proven from the filing.
+5. **Amazon: no amount of shares bought back**; the report says in words that there were none.
+
+## What looks unusual, with the reason from the reports
+
+1. **Alphabet, last 12 months:** income before tax (287,637) is far above operating income (156,976): mainly gains on shares not yet sold, largely of a private company the report does not name, and of SpaceX. The page says so beside the profit. Total assets rose from 595 to 1,003 billion in nine months: data centres and equipment, and shares it holds, paid for with new debt and new shares.
+2. **Amazon, last 12 months:** the same pattern: primarily gains on its investments in Anthropic. Borrowings rose from 81 to 195 billion, free cash flow is −46,892.
+3. **Boeing 2025:** operating income of 4,281 holds a gain of 9,672, mainly from the sale of Digital Aviation Solutions. Without it the year is an operating loss of 5,391. The page says so.
+4. **Tesla 2023:** net income (14,997) is above income before tax (9,973), because of a tax credit of 5,001. **Tesla's EBITDA** is too low by the missing amortisation, so its −3.80 is too large in size; the page says that amortisation is missing.
 5. **Meta 2025:** income tax is 29.6 % of income; our rule uses 21 % for the measures after tax when the rate is unusual.
-6. **Microsoft:** depreciation (39,000) is made of rounded amounts from the notes; the cash flow statement prints 38,534 for a slightly wider line.
+6. **Nvidia, last 12 months:** dividends of 12,558 against 974 in the year: it raised its quarterly dividend from 1 to 25 cents.
 7. **Apple's cash** (56,722) leaves out its long-term securities, so its net debt looks higher than many websites show.
-8. **Failed checks:** Tesla 8 (the balance sheets of 2020 differ by 44 to 60 million) and P&G 4 (the parts of total liabilities in 2019 and 2020). All are before the five years shown, except as opening balances. I think our reading is the cause, not the companies; being examined.
+8. **Failed checks: none any more.** Tesla's balance sheets of 2020 balance once an amount that stands between liabilities and equity is counted; the amount P&G files as non-current liabilities in 2019 and 2020 is smaller than its own long-term debt, so it is not read as such.
 
 ## All ten in one table
 
@@ -44,12 +55,12 @@ These companies do publish the figures, under names our code does not know yet. 
 | Walmart Inc. (WMT) | 2026-01-31 | 713,163 | 4.2% | 14,923 | 0.93 | 307 / 0 / 372 |
 | BOEING CO (BA) | 2025-12-31 | 89,463 | 4.8% | −1,877 | 3.96 | 371 / 0 / 247 |
 | Apple Inc. (AAPL) | 2026-09-26 | 478,834 | 33.0% | 136,056 | 0.14 | 271 / 0 / 178 |
-| Alphabet Inc. (GOOGL) | 2025-12-31 | 402,836 | 32.0% | 73,266 | — | 155 / 0 / 223 |
+| Alphabet Inc. (GOOGL) | 2025-12-31 | 402,836 | 32.0% | 73,266 | −0.50 | 155 / 0 / 223 |
 | AMAZON COM INC (AMZN) | 2025-12-31 | 716,924 | 11.2% | 7,695 | −0.29 | 189 / 0 / 343 |
-| Meta Platforms, Inc. (META) | 2025-12-31 | 200,966 | 41.4% | 46,109 | — | 129 / 0 / 249 |
-| NVIDIA CORP (NVDA) | 2026-01-25 | 215,938 | 60.4% | 96,676 | — | 181 / 0 / 268 |
-| Tesla, Inc. (TSLA) | 2025-12-31 | 94,827 | 4.6% | 6,220 | — | 349 / 8 / 275 |
-| PROCTER & GAMBLE Co (PG) | 2026-06-30 | 87,032 | 22.7% | 15,147 | — | 208 / 4 / 373 |
+| Meta Platforms, Inc. (META) | 2025-12-31 | 200,966 | 41.4% | 46,109 | −0.21 | 129 / 0 / 249 |
+| NVIDIA CORP (NVDA) | 2026-01-25 | 215,938 | 60.4% | 96,676 | −0.41 | 181 / 0 / 268 |
+| Tesla, Inc. (TSLA) | 2025-12-31 | 94,827 | 4.6% | 6,220 | −3.80 | 357 / 0 / 275 |
+| PROCTER & GAMBLE Co (PG) | 2026-06-30 | 87,032 | 22.7% | 15,147 | 1.06 | 208 / 0 / 377 |
 
 ## MICROSOFT CORP (MSFT)
 
@@ -251,6 +262,7 @@ SEC industry code 7370; financial: no. Checks: 155 passed, 0 failed, 223 could n
 | Income before tax | 90,734 | 71,328 | 85,717 | 119,815 | 158,826 | 287,637 |
 | Income tax | 14,701 | 11,356 | 11,922 | 19,697 | 26,656 | 51,943 |
 | Net income | 76,033 | 59,972 | 73,795 | 100,118 | 132,170 | 235,694 |
+| Depreciation and amortisation | 10,273* | 13,475* | 11,946* | 15,311* | 21,136* | 28,540 |
 | Share-based pay | 15,376 | 19,362 | 22,460 | 22,785 | 24,953 | 30,409 |
 | Operating cash flow | 91,652 | 91,495 | 101,746 | 125,299 | 164,713 | 179,551 |
 | Capital expenditure | 24,640 | 31,485 | 32,251 | 52,535 | 91,447 | 159,804 |
@@ -261,26 +273,29 @@ SEC industry code 7370; financial: no. Checks: 155 passed, 0 failed, 223 could n
 | Borrowings | 17,526* | 17,454* | 14,536*ʳ | 15,859* | 51,043* | 129,823* |
 | Operating lease liabilities | 13,578 | 14,978 | 15,251 | 14,578 | 15,954 | 20,508 |
 | Total liabilities | 107,633 | 109,120 | 119,013 | 125,172 | 180,016 | 325,763 |
+| Preferred shares | 0* | 0* | 0* | 0* | 0* | 18,023* |
 | Shareholders' equity | 251,635 | 256,144 | 283,379 | 325,084 | 415,265 | 677,549 |
 | **Revenue growth over one year** | 41.2% | 9.8% | 8.7% | 13.9% | 15.1% | 22.2% |
 | **Gross margin** | 56.9% | 55.4% | 56.6% | 58.2% | 59.7% | 60.9% |
 | **Operating margin** | 30.6% | 26.5% | 27.4% | 32.1% | 32.0% | 33.3% |
 | **Net margin** | 29.5% | 21.2% | 24.0% | 28.6% | 32.8% | 50.0% |
-| **EBITDA** | — | — | — | — | — | — |
+| **EBITDA** | 88,987 | 88,317 | 96,239 | 127,701 | 150,175 | 185,516 |
 | **Free cash flow** | 67,012 | 60,010 | 69,495 | 72,764 | 73,266 | 19,747 |
 | **Free cash flow margin** | 26.0% | 21.2% | 22.6% | 20.8% | 18.2% | 4.2% |
 | **Operating cash flow against net income** | 1.21 | 1.53 | 1.38 | 1.25 | 1.25 | 0.76 |
 | **Return on operating assets, plain** | 56.9% | 43.5% | 41.8% | 43.4% | 36.7% | 29.9% |
 | **Return on operating assets, adjusted for leases** | 51.3% | 39.8% | 38.7% | 40.8% | 35.1% | 28.9% |
 | **Net debt** | −122,123 | −96,308 | −96,380 | −79,798 | −75,800 | −135,275 |
-| **Net debt to EBITDA** | — | — | — | — | — | — |
+| **Net debt to EBITDA** | −1.37 | −1.09 | −1.00 | −0.62 | −0.50 | −0.73 |
 | **Operating income to interest expense** | 227.50 | 209.64 | 273.68 | 419.37 | 175.32 | 51.03 |
 | **Share-based pay as a share of revenue** | 6.0% | 6.8% | 7.3% | 6.5% | 6.2% | 6.5% |
 | **Tax rate used** | 16.2% | 15.9% | 13.9% | 16.4% | 16.8% | 18.1% |
 
+\* only depreciation is named in this filing; amortisation is not in it.
 \* finance leases were added: the names of the filing's debt lines leave them out.
+\* preferred shares at their balance-sheet amount; the filing gives no liquidation preference.
 
-No figure in any year: Depreciation and amortisation, Non-controlling interests, Preferred shares.
+No figure in any year: Non-controlling interests.
 
 ## AMAZON COM INC (AMZN)
 
@@ -351,6 +366,7 @@ SEC industry code 7370; financial: no. Checks: 129 passed, 0 failed, 249 could n
 | Shares bought back | 44,537 | 27,956 | 19,774 | 30,125 | 26,248 | 0 |
 | Cash and short-term investments | 47,998 | 40,738 | 65,403 | 77,815 | 81,592 | 82,449 |
 | Total assets | 165,987 | 185,727 | 229,623 | 276,054 | 366,021 | 478,836 |
+| Borrowings | — | — | 18,385* | 29,535* | 59,928* | — |
 | Operating lease liabilities | 13,873 | 16,668 | 18,849 | 20,234 | 25,153 | 31,173 |
 | Total liabilities | 41,108 | 60,014 | 76,455 | 93,417 | 148,778 | 206,450 |
 | Shareholders' equity | 124,879 | 125,713 | 153,168 | 182,637 | 217,243 | 272,386 |
@@ -362,15 +378,18 @@ SEC industry code 7370; financial: no. Checks: 129 passed, 0 failed, 249 could n
 | **Free cash flow** | 38,993 | 19,289 | 44,068 | 54,072 | 46,109 | 28,649 |
 | **Free cash flow margin** | 33.1% | 16.5% | 32.7% | 32.9% | 22.9% | 11.9% |
 | **Operating cash flow against net income** | 1.47 | 2.18 | 1.82 | 1.46 | 1.92 | 1.77 |
-| **Return on operating assets, plain** | — | — | — | — | — | — |
-| **Return on operating assets, adjusted for leases** | — | — | — | — | — | — |
-| **Net debt** | — | — | — | — | — | — |
-| **Net debt to EBITDA** | — | — | — | — | — | — |
+| **Return on operating assets, plain** | — | — | — | 50.9% | 39.9% | — |
+| **Return on operating assets, adjusted for leases** | — | — | — | 44.3% | 35.5% | — |
+| **Net debt** | — | — | −47,018 | −48,280 | −21,664 | — |
+| **Net debt to EBITDA** | — | — | −0.81 | −0.57 | −0.21 | — |
 | **Operating income to interest expense** | 2032.74 | 156.45 | 104.82 | 97.03 | 71.48 | — |
 | **Share-based pay as a share of revenue** | 7.8% | 10.3% | 10.4% | 10.1% | 10.2% | 11.2% |
 | **Tax rate used** | 16.7% | 19.5% | 17.6% | 11.8% | 21.0% | 21.0% |
 
-No figure in any year: Borrowings, Non-controlling interests, Preferred shares.
+\* the filing names no short-term debt, and its balance sheet adds up without it: counted as none; finance leases are not named in this filing.
+\* the filing names no short-term debt, and its balance sheet adds up without it: counted as none; finance leases were added: the names of the filing's debt lines leave them out.
+
+No figure in any year: Non-controlling interests, Preferred shares.
 
 ## NVIDIA CORP (NVDA)
 
@@ -392,8 +411,9 @@ SEC industry code 3674; financial: no. Checks: 181 passed, 0 failed, 268 could n
 | Capital expenditure | 976 | 1,833 | 1,069 | 3,236 | 6,042 | 10,140 |
 | Dividends paid | 399 | 398 | 395 | 834 | 974 | 12,558 |
 | Shares bought back | 0 | 10,039 | 9,533 | 33,706 | 40,086 | 64,981 |
-| Cash and short-term investments | 21,208 | 13,296 | 25,984 | 43,210 | — | — |
+| Cash and short-term investments | 21,208 | 13,296 | 25,984 | 43,210 | 62,556* | 97,731* |
 | Total assets | 44,187 | 41,182 | 65,728 | 111,601 | 206,803 | 372,188 |
+| Borrowings | 10,946* | 10,953* | 9,709* | 8,463* | 8,468* | 32,371* |
 | Operating lease liabilities | 885 | 1,078 | 1,347 | 1,807 | 2,944 | 6,342 |
 | Total liabilities | 17,575 | 19,081 | 22,750 | 32,274 | 49,510 | 105,522 |
 | Preferred shares | 0* | 0* | 0* | 0* | 0* | 0* |
@@ -406,30 +426,24 @@ SEC industry code 3674; financial: no. Checks: 181 passed, 0 failed, 268 could n
 | **Free cash flow** | 8,132 | 3,808 | 27,021 | 60,853 | 96,676 | 148,723 |
 | **Free cash flow margin** | 30.2% | 14.1% | 44.4% | 46.6% | 44.8% | 41.1% |
 | **Operating cash flow against net income** | 0.93 | 1.29 | 0.94 | 0.88 | 0.86 | 0.70 |
-| **Return on operating assets, plain** | — | — | — | — | — | — |
-| **Return on operating assets, adjusted for leases** | — | — | — | — | — | — |
-| **Net debt** | — | — | — | — | — | — |
-| **Net debt to EBITDA** | — | — | — | — | — | — |
+| **Return on operating assets, plain** | 68.8% | 18.5% | 124.9% | 198.2% | 149.8% | 149.0% |
+| **Return on operating assets, adjusted for leases** | 65.2% | 17.7% | 118.9% | 190.0% | 145.2% | 144.5% |
+| **Net debt** | −10,262 | −2,343 | −16,275 | −34,747 | −54,088 | −65,360 |
+| **Net debt to EBITDA** | −0.92 | −0.41 | −0.47 | −0.42 | −0.41 | −0.27 |
 | **Operating income to interest expense** | 42.55 | 16.12 | 128.30 | 329.77 | 503.42 | 298.49 |
 | **Share-based pay as a share of revenue** | 7.4% | 10.0% | 5.8% | 3.6% | 3.0% | 2.1% |
 | **Tax rate used** | 1.9% | 21.0% | 12.0% | 13.3% | 15.1% | 16.5% |
 
+\* short-term investments are the current debt securities plus the equity securities at fair value, whose name does not say that all of them are current.
+\* finance leases are not named in this filing.
 \* preferred shares at their balance-sheet amount, which is often par value only; the filing gives no liquidation preference.
 
-No figure in any year: Borrowings, Non-controlling interests.
+No figure in any year: Non-controlling interests.
 
 ## Tesla, Inc. (TSLA)
 
-SEC industry code 3711; financial: no. Checks: 349 passed, 8 failed, 275 could not run. Segments in the data: 0.
+SEC industry code 3711; financial: no. Checks: 357 passed, 0 failed, 275 could not run. Segments in the data: 0.
 
-- FAILED: the balance sheet balances, 2020-03-31, difference 60m, quarterly filed 2020-04-30
-- FAILED: the balance sheet balances, 2020-06-30, difference 44m, quarterly filed 2020-07-28
-- FAILED: the balance sheet balances, 2020-09-30, difference 48m, quarterly filed 2020-10-26
-- FAILED: the balance sheet balances, 2020-12-31, difference 51m, annual filed 2021-02-08
-- FAILED: the balance sheet balances, 2020-12-31, difference 51m, quarterly filed 2021-04-28
-- FAILED: the balance sheet balances, 2020-12-31, difference 51m, quarterly filed 2021-07-27
-- FAILED: the balance sheet balances, 2020-12-31, difference 51m, quarterly filed 2021-10-25
-- FAILED: the balance sheet balances, 2020-12-31, difference 51m, annual filed 2022-02-07
 
 | Millions of dollars | 2021-12-31 | 2022-12-31 | 2023-12-31 | 2024-12-31 | 2025-12-31 | 2026-09-30 (12 months) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -440,12 +454,13 @@ SEC industry code 3711; financial: no. Checks: 349 passed, 8 failed, 275 could n
 | Income before tax | 6,343 | 13,719 | 9,973 | 8,990 | 5,278 | 4,214 |
 | Income tax | 699 | 1,132 | −5,001 | 1,837 | 1,423 | 935 |
 | Net income | 5,519 | 12,556 | 14,997 | 7,091 | 3,794 | 3,218 |
-| Depreciation and amortisation | 1,961* | — | — | — | — | — |
+| Depreciation and amortisation | 1,961* | 2,420* | 3,330* | 4,120* | 5,030* | 5,670 |
 | Share-based pay | 2,121 | 1,560 | 1,812 | 1,999 | 2,825 | 4,300 |
 | Operating cash flow | 11,497 | 14,724 | 13,256 | 14,923 | 14,747 | 18,710 |
 | Capital expenditure | 6,482 | 7,158 | 8,899ʳ | 11,342ʳ | 8,527 | 15,407 |
 | Cash and short-term investments | 17,707 | 22,185 | 29,094 | 36,563 | 44,059 | 45,447 |
 | Total assets | 62,131 | 82,338 | 106,618 | 122,070 | 137,806 | 157,517 |
+| Borrowings | 6,834* | 3,099* | 5,230* | 8,213* | 8,376* | 9,523* |
 | Operating lease liabilities | 2,039 | 2,649 | 4,343 | 5,410 | 6,343 | 6,922 |
 | Total liabilities | 30,548 | 36,440 | 43,009 | 48,390 | 54,941 | 67,628 |
 | Non-controlling interests | 826 | 785 | 733 | 704 | 670 | 546 |
@@ -455,31 +470,29 @@ SEC industry code 3711; financial: no. Checks: 349 passed, 8 failed, 275 could n
 | **Gross margin** | 25.3% | 25.6% | 18.2% | 17.9% | 18.0% | 19.3% |
 | **Operating margin** | 12.1% | 16.8% | 9.2% | 7.2% | 4.6% | 3.3% |
 | **Net margin** | 10.3% | 15.4% | 15.5% | 7.3% | 4.0% | 3.1% |
-| **EBITDA** | 8,484 | — | — | — | — | — |
+| **EBITDA** | 8,484 | 16,076 | 12,221 | 11,196 | 9,385 | 9,136 |
 | **Free cash flow** | 5,015 | 7,566 | 4,357 | 3,581 | 6,220 | 3,303 |
 | **Free cash flow margin** | 9.3% | 9.3% | 4.5% | 3.7% | 6.6% | 3.2% |
 | **Operating cash flow against net income** | 2.08 | 1.17 | 0.88 | 2.10 | 3.89 | 5.81 |
-| **Return on operating assets, plain** | — | — | — | — | — | — |
-| **Return on operating assets, adjusted for leases** | — | — | — | — | — | — |
-| **Net debt** | — | — | — | — | — | — |
-| **Net debt to EBITDA** | — | — | — | — | — | — |
+| **Return on operating assets, plain** | — | 45.4% | 21.1% | 13.2% | 7.4% | 5.4% |
+| **Return on operating assets, adjusted for leases** | — | 41.7% | 19.5% | 12.3% | 7.0% | — |
+| **Net debt** | −10,873 | −19,086 | −23,864 | −28,350 | −35,683 | −35,924 |
+| **Net debt to EBITDA** | −1.28 | −1.19 | −1.95 | −2.53 | −3.80 | −3.93 |
 | **Operating income to interest expense** | 17.58 | 71.50 | 56.99 | 20.22 | 12.88 | 9.96 |
 | **Share-based pay as a share of revenue** | 3.9% | 1.9% | 1.9% | 2.0% | 3.0% | 4.2% |
 | **Tax rate used** | 21.0% | 21.0% | 21.0% | 20.4% | 21.0% | 21.0% |
 
 \* the filing names no total of depreciation and amortisation; depreciation and the amortisation of intangible assets, often rounded in the notes, were added, and any other amortisation is not in it.
+\* only depreciation is named in this filing; amortisation is not in it.
+\* finance leases due within a year were added to the debt due within a year, whose name does not say whether it already holds them; if it does, they are counted twice; long-term debt is taken as the part due later than in a year: all liabilities equal the current ones plus it and the other later lines, to the dollar; finance leases due later than in a year were added: the name of the filing's line for long-term debt leaves them out.
 \* preferred shares at their balance-sheet amount, which is often par value only; the filing gives no liquidation preference.
 
-No figure in any year: Dividends paid, Shares bought back, Borrowings.
+No figure in any year: Dividends paid, Shares bought back.
 
 ## PROCTER & GAMBLE Co (PG)
 
-SEC industry code 2840; financial: no. Checks: 208 passed, 4 failed, 373 could not run. Segments in the data: 0.
+SEC industry code 2840; financial: no. Checks: 208 passed, 0 failed, 377 could not run. Segments in the data: 0.
 
-- FAILED: the parts of total liabilities add up, 2019-06-30, difference −36,829m, annual filed 2020-08-06
-- FAILED: the parts of total liabilities add up, 2020-06-30, difference −40,277m, annual filed 2020-08-06
-- FAILED: the parts of total liabilities add up, 2019-06-30, difference −36,829m, annual filed 2020-08-07
-- FAILED: the parts of total liabilities add up, 2020-06-30, difference −40,277m, annual filed 2020-08-07
 
 | Millions of dollars | 2022-06-30 | 2023-06-30 | 2024-06-30 | 2025-06-30 | 2026-06-30 | 2026-09-30 (12 months) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -496,11 +509,14 @@ SEC industry code 2840; financial: no. Checks: 208 passed, 4 failed, 373 could n
 | Capital expenditure | 3,156 | 3,062 | 3,322 | 3,773 | 4,409 | 4,575 |
 | Dividends paid | 8,770 | 8,999 | 9,312 | 9,872 | 10,232 | 10,286 |
 | Shares bought back | 10,003 | 7,353 | 5,006 | 6,500 | 5,028 | 5,028 |
+| Cash and short-term investments | 7,214* | 8,246* | — | 9,556* | 9,942* | 15,365* |
 | Total assets | 117,208 | 120,829 | 122,370 | 125,231 | 126,521 | 133,132 |
+| Borrowings | 31,493* | 34,607* | 32,460* | 34,507* | 34,138*ʳ | 38,925* |
 | Operating lease liabilities | 800 | 817 | 909 | 956 | 887 | — |
 | Total liabilities | 70,354 | 73,764 | 71,811 | 72,946 | 72,210 | 77,795 |
 | Non-controlling interests | 265 | 288 | 272 | 272 | 230 | 239 |
 | Preferred shares | 843* | 819* | 798* | 777* | 756* | 747* |
+| Shareholders' equity | 46,589* | 46,777* | 50,287* | 52,012* | 54,081* | 55,098* |
 | **Revenue growth over one year** | 5.3% | 2.3% | 2.5% | 0.3% | 3.3% | 3.5% |
 | **Gross margin** | 47.4% | 47.9% | 51.4% | 51.2% | 50.2% | 49.8% |
 | **Operating margin** | 22.2% | 22.1% | 22.1% | 24.3% | 22.7% | 22.6% |
@@ -509,14 +525,17 @@ SEC industry code 2840; financial: no. Checks: 208 passed, 4 failed, 373 could n
 | **Free cash flow** | 13,567 | 13,786 | 16,524 | 14,044 | 15,147 | 15,340 |
 | **Free cash flow margin** | 16.9% | 16.8% | 19.7% | 16.7% | 17.4% | 17.4% |
 | **Operating cash flow against net income** | 1.13 | 1.15 | 1.33 | 1.12 | 1.22 | 1.24 |
-| **Return on operating assets, plain** | — | — | — | — | — | — |
-| **Return on operating assets, adjusted for leases** | — | — | — | — | — | — |
-| **Net debt** | — | — | — | — | — | — |
-| **Net debt to EBITDA** | — | — | — | — | — | — |
+| **Return on operating assets, plain** | — | 20.1% | — | — | 20.1% | — |
+| **Return on operating assets, adjusted for leases** | — | 20.0% | — | — | 19.9% | — |
+| **Net debt** | 24,279 | 26,361 | — | 24,951 | 24,196 | 23,560 |
+| **Net debt to EBITDA** | 1.18 | 1.26 | — | 1.07 | 1.06 | 1.02 |
 | **Operating income to interest expense** | 40.58 | 23.99 | 20.05 | 22.55 | 22.52 | 21.96 |
 | **Share-based pay as a share of revenue** | 0.7% | 0.7% | 0.7% | 0.6% | 0.6% | 0.6% |
 | **Tax rate used** | 17.8% | 19.7% | 20.2% | 20.3% | 20.8% | — |
 
+\* cash is taken from a name that would also hold restricted cash; the filing names no restricted cash; the filing names no short-term investments, and its balance sheet adds up without it: counted as none.
+\* finance leases are not named in this filing.
 \* preferred shares at their balance-sheet amount, which is often par value only; the filing gives no liquidation preference.
+\* shareholders' equity is the total equity less the non-controlling interests; the filing names no line for it.
 
-No figure in any year: Cash and short-term investments, Borrowings, Shareholders' equity.
+No figure in any year: none.
