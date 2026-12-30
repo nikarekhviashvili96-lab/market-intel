@@ -9,11 +9,13 @@
 // Everything here came from storage, most of it from a model and from other sites: all of it is a text node, and the only
 // addresses are the ones safeLink let through. Every link to a source opens in a new tab (lib/issue-look.ts SOURCE_LINK).
 import Link from "next/link";
+import FlagMark from "@/app/components/FlagMark";
 import { Title } from "@/app/components/issues/IssueView";
 import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import ScrollHint from "@/app/components/ScrollHint";
 import { Badge } from "@/components/ui/badge";
 import { keepCase } from "@/lib/keep-case";
+import { countryNamed } from "@/lib/research-countries";
 import { dayOf, PARTIAL, partialLine, PRESS_ONLY, requestTitle, RESEARCH_PATH, type Block, type Found, type NotCovered, type Partial, type Report, type Row, type Sentence, type Source } from "@/lib/research";
 import Cites, { EvidenceFrame } from "./Cites";
 import SectionList from "./SectionList";
@@ -203,6 +205,7 @@ const only = (groups: Found[], notReviewed: boolean): Found[] =>
 export default function ReportView({ report, children }: { report: Report; children?: React.ReactNode }) {
   const { body, request } = report;
   const day = dayOf(report.createdAt);
+  const flag = countryNamed(request.country)?.flag;
   const hasText = body.inShort.length > 0 || body.sections.length > 0;
   const lists = hasText
     ? [
@@ -235,7 +238,15 @@ export default function ReportView({ report, children }: { report: Report; child
           lang="en"
         >
           <header className="flex flex-col gap-1.5">
-            <h1 className="type-page-title break-words">{requestTitle(request)}</h1>
+            <div className="flex min-w-0 items-start gap-3">
+              {flag ? (
+                // as high as the title's first line
+                <span className="flex h-[1.2em] shrink-0 items-center text-[28px]">
+                  <FlagMark flag={flag} height={22} />
+                </span>
+              ) : null}
+              <h1 className="type-page-title min-w-0 break-words">{requestTitle(request)}</h1>
+            </div>
             {day ? (
               <p className="text-xs text-muted-foreground" data-testid="research-date">
                 {day}

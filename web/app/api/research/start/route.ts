@@ -10,6 +10,7 @@ import { isRecord } from "@/lib/issues";
 import { dispatchToken } from "@/lib/regenerate";
 import { loadNewest } from "@/lib/research";
 import { heldState, NO_LIST, NOT_SET_UP } from "@/lib/research-live";
+import { countryMeant } from "@/lib/research-countries";
 import { isTopic, readRequest, TOPICS, type NewRequest } from "@/lib/research-request";
 import { deleteSaved, idIn, listRuns, startResearch, startState, storeOnce } from "@/lib/research-start";
 import { roleAnswer } from "@/lib/role";
@@ -31,7 +32,9 @@ async function askedOf(supabase: SupabaseClient, sent: unknown): Promise<NewRequ
     if (stored.error) return no(502, "The earlier request could not be read.");
     const row = stored.data.at(0);
     if (!row) return no(404, "This request is no longer stored.");
-    fields = { country: row.country, topic: isTopic(row.topic) ? TOPICS[row.topic] : row.own_topic, focus: row.focus };
+    const country = countryMeant(String(row.country)); // stored before the field knew the list, maybe with a mistake in it
+    if (!country) return no(400, "The country of this request is not in the list. Start the report from the form.");
+    fields = { country: country.name, topic: isTopic(row.topic) ? TOPICS[row.topic] : row.own_topic, focus: row.focus };
   }
   const asked = readRequest(fields);
   return "error" in asked ? no(400, asked.error) : asked;

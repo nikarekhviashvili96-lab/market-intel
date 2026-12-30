@@ -118,3 +118,7 @@ def test_whether_a_search_is_in_the_official_language(country: str, search: str,
 
 def test_where_english_is_the_official_language_no_other_is_asked_for() -> None:
     assert [gaps.needs_local_search(c) for c in ("the United Kingdom", "IRELAND", "Georgia", "Atlantis")] == [False, False, True, True]
+
+
+def test_the_names_of_the_forms_list_that_are_no_country_or_hold_a_sign() -> None:
+    assert [gaps.needs_local_search(c) for c in ("Euro area", "European Union", "Trinidad & Tobago", "Bosnia & Herzegovina")] == [False, False, False, True]

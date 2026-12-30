@@ -2,6 +2,8 @@
 // `markets.research_requests`, PLAN-0016 T3 and its deviation on the focus). The form's browser code and the route read this one file, so it holds
 // nothing of a report. Comparison and Georgian are not offered yet (PLAN-0016 T6): a request for either is refused here.
 
+import { countryNamed, searchCountries } from "./research-countries";
+
 /** The seven topics of the list, by the code that is stored. */
 export const TOPICS = {
   resolution: "Resolution",
@@ -29,7 +31,11 @@ const typed = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const listed = (words: string) => (Object.keys(TOPICS) as Topic[]).find((code) => TOPICS[code].toLowerCase() === words.toLowerCase()) ?? null;
 const FIELDS = ["country", "topic", "focus"];
 
-/** The request to store, or the plain sentence that says what is wrong with a field. The topic is one text: a name of the
+export const NO_COUNTRY = "No country found. Check the spelling.";
+export const CHOOSE_COUNTRY = "Choose the country from the list.";
+
+/** The request to store, or the plain sentence that says what is wrong with a field. The country is one of the list, by any of
+ *  its names, and is stored by the list's English one. The topic is one text: a name of the
  *  list, in any case of its letters, is stored by its code, anything else in the owner's own words. The mode and the
  *  language have one value each for now, so nobody is asked for them and a request that names one is refused. */
 export function readRequest(raw: unknown): NewRequest | { error: string } {
@@ -44,6 +50,8 @@ export function readRequest(raw: unknown): NewRequest | { error: string } {
   if (words.length > TOPIC_MAX) return { error: `The topic may have at most ${TOPIC_MAX} characters.` };
   if (focus.length > FOCUS_MAX) return { error: `"What interests me most" may have at most ${FOCUS_MAX} characters.` };
   if (CONTROL.test(country) || CONTROL.test(words) || CONTROL.test(focus)) return { error: "The text holds a character that cannot be stored. Write it on one line." };
+  const known = countryNamed(country);
+  if (!known) return { error: searchCountries(country).length ? CHOOSE_COUNTRY : NO_COUNTRY };
   const topic = listed(words);
-  return { mode: "overview", language: "en", country, topic, own_topic: topic ? null : words, focus: focus || null, standards: [] };
+  return { mode: "overview", language: "en", country: known.name, topic, own_topic: topic ? null : words, focus: focus || null, standards: [] };
 }
