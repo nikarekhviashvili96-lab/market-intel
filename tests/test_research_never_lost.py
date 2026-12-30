@@ -164,30 +164,30 @@ def test_a_clock_that_cannot_be_read_hands_over_nothing(tmp_path: Path, monkeypa
 
 # ── the money of a run ─────────────────────────────────────────────────────────────────────────────────────────────
 def test_the_worst_case_of_a_run_stays_within_twenty_dollars(folder: Path) -> None:  # noqa: F811
-    """Every session at its cap, and as many as the code lets go out: 0.35 + 5 x 2.60 + 0.30 + 1.10 + 0.80 + 4.45 = 20.00."""
+    """Every session at its cap: 0.35 + 5 x 2.60 + 0.30 + 2 x 1.10 + 0.80 + 3 x 0.70 + 1.00 = 19.75. What was taken out is given to no other."""
     assert roles.MOST_USD_A_RUN == 20.00 and {roles.MOST_USD[name] for name in roles.READING} == {2.60}
     answer_all(folder, silent=("reading-2", "reading-3", "reading-5"))
     for name in (roles.LEAD, *roles.READING, roles.LEAD_SECOND):
         write(folder, name, rounds._answer(folder, name), roles.MOST_USD[name])
-    sent = rounds.second(folder, "Georgia", NOW)
-    assert list(sent) == ["again-1"]  # one session for what was lost always fits
-    write(folder, "again-1", None, roles.MOST_USD["again-1"])
-    assert round(rounds.spent(folder) + roles.AFTER_THE_ROUNDS_USD, 2) == 19.20
-    assert rounds.third(folder, "Georgia", NOW)  # what is left is the third round's cap to the cent
+    assert list(rounds.second(folder, "Georgia", NOW)) == list(roles.AGAIN)
+    for name in roles.AGAIN:
+        write(folder, name, None, roles.MOST_USD[name])
+    assert rounds.third(folder, "Georgia", NOW)
     write(folder, roles.THIRD, None, roles.MOST_USD[roles.THIRD])
-    assert round(rounds.spent(folder) + roles.AFTER_THE_ROUNDS_USD, 2) == 20.00
+    assert round(rounds.spent(folder) + roles.AFTER_THE_ROUNDS_USD, 2) == 19.75
 
 
-def test_after_five_readings_above_their_cap_one_session_still_goes_out(folder: Path) -> None:  # noqa: F811
+def test_after_five_readings_above_their_cap_the_second_round_still_goes_out(folder: Path) -> None:  # noqa: F811
     """Review of #358, C2: the client stops a session a little late; the most a reading went over was 0.14."""
     over = max(usd - 2.00 for name, _, _, usd, answered in MEASURED if name.startswith("reading") and not answered)
     assert round(over, 2) == 0.14
     answer_all(folder, silent=("reading-2",))
     for name in (roles.LEAD, *roles.READING, roles.LEAD_SECOND):
         write(folder, name, rounds._answer(folder, name), roles.MOST_USD[name] + (0.14 if name in roles.READING else 0))
-    assert list(rounds.second(folder, "Georgia", NOW)) == ["again-1"]
-    write(folder, "again-1", None, roles.MOST_USD["again-1"])
-    assert rounds.third(folder, "Georgia", NOW) == [] and rounds.spent(folder) + roles.AFTER_THE_ROUNDS_USD <= 20.00
+    assert list(rounds.second(folder, "Georgia", NOW)) == list(roles.AGAIN)
+    for name in roles.AGAIN:
+        write(folder, name, None, roles.MOST_USD[name])
+    assert rounds.third(folder, "Georgia", NOW) == [] and round(rounds.spent(folder) + roles.AFTER_THE_ROUNDS_USD, 2) == 19.65
 
 
 # ── 2. what a session without an answer hands on ───────────────────────────────────────────────────────────────────
@@ -344,7 +344,7 @@ class Run:
         code = session.main(["draft", "reviewers", str(self.folder)])
         if code == 0:
             reviewed(self.folder)
-            assert session.main(["draft", "correct", str(self.folder)]) == session.main(["draft", "editor", str(self.folder)]) == 0
+            assert session.main(["draft", "editor", str(self.folder)]) == 0
             self.keep(roles.EDITOR, edited(), 0.65)
         assert session.main(["seal", str(self.folder), str(self.folder / "out")]) == 0
         return code, store.judge(json.loads((self.folder / "out").read_text(encoding="utf-8")), REQUEST, "77")

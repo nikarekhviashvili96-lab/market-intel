@@ -55,7 +55,7 @@ def test_two_of_nine_main_questions_answered_is_a_partial_report(tmp_path: Path,
     run.rounds((), silent_on=tuple(q for q in MAIN if q not in ("q2", "q5")))
     assert session.main(["draft", "reviewers", str(tmp_path)]) == 0  # it was refused here
     reviewed(tmp_path)
-    assert session.main(["draft", "correct", str(tmp_path)]) == session.main(["draft", "editor", str(tmp_path)]) == 0
+    assert session.main(["draft", "editor", str(tmp_path)]) == 0
     found = ids_of(tmp_path, "q2", "q5")
     run.keep(roles.EDITOR, text(found, glance=[{"question": "q2", "answer": "The Bank supervises them", "rests_on": found[:1]}]), 0.65)
     capsys.readouterr()

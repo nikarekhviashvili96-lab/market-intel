@@ -21,7 +21,8 @@
   ],
   "passage-reviewer": [
     {"version": 1, "sha256": "5b11b455b855bf5b437b0af5e368f7471d81d3f01daabe2850cc722642348550"},
-    {"version": 2, "sha256": "13e045383ddf3c4ccb78bb7b0fd079767313219de5b9d8fb3dbee9d05b6eac2c"}
+    {"version": 2, "sha256": "13e045383ddf3c4ccb78bb7b0fd079767313219de5b9d8fb3dbee9d05b6eac2c"},
+    {"version": 3, "sha256": "eab7476c8133d2b69d37c30166188d602425503a408243739c0a7ea3a3bfb7ae"}
   ],
   "report-editor": [
     {"version": 1, "sha256": "f7cade0b969a5c97717d31882e613363fc8f6456f3f7e48a7c864b06c3dff621"},

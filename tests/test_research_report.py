@@ -222,9 +222,9 @@ def test_from_the_folder_to_the_stored_report(ready: Path) -> None:
     titles = {q["id"]: q["title"] for q in rounds.the_plan(ready).questions}
     assert body["not_covered"] == "Not covered: " + "; ".join([*(titles[q] for q in ("q2", "q7", "q8")), *(f"{titles[q]} ({report.NOTHING_SHOWN})" for q in ("q3", "q4", "q5", "q6")), titles["q14"], NOBODY]) + "."  # the main ones first
     counts = body["record"]["counts"]
-    assert (counts["questions"], counts["questions_answered"], counts["doubted"], counts["lost_to_doubts"], counts["corrected"]) == (18, 14, 1, 1, 0)
+    assert (counts["questions"], counts["questions_answered"], counts["doubted"], counts["lost_to_doubts"]) == (18, 14, 1, 1)
     assert counts["usd"] == pytest.approx(0.5 * len(rounds.answers(ready))) and counts["words"] > 50
-    assert body["record"]["doubts"][0]["id"] == "s2" and body["record"]["measure"] is None
+    assert body["record"]["doubts"][0]["id"] == "s2" and "measure" not in body["record"]
     page = json.dumps({name: value for name, value in body.items() if name not in ("record", "methods")})
     assert not re.search(r"doubt|left_out|SECRET|ministry", page)  # what was lost stands under `record` only
     assert {m["name"] for m in body["methods"]} >= {"lead-researcher", "passage-reviewer", "report-editor"}
@@ -348,7 +348,7 @@ def test_methods_of_another_checkout_are_refused(ready: Path) -> None:
 
 
 def test_no_part_of_a_comparison_and_the_bounds(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert (store.MAX_PLANNED_DOCUMENTS, store.MAX_PLANNED_BODY) == (225, 4_920_000)
+    assert (store.MAX_PLANNED_DOCUMENTS, store.MAX_PLANNED_BODY) == (200, 4_680_000)
     good = result(ready)
     assert store.judge(good, {**REQUEST, "mode": "comparison"}, "77").reason == "check_fault"
     monkeypatch.setattr(store, "MAX_PLANNED_BODY", 100)

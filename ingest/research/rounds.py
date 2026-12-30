@@ -40,8 +40,8 @@ MOST_TITLE = 200
 
 
 def schema(session: str) -> dict[str, Any]:
-    return {roles.LEAD: plan.SCHEMA, roles.LEAD_SECOND: LEAD_SECOND_SCHEMA, **dict.fromkeys(roles.REVIEWING, doubts.SCHEMA),
-            roles.CORRECT: doubts.CORRECT_SCHEMA, roles.EDITOR: report.SCHEMA}.get(session, findings.SCHEMA)
+    return {roles.LEAD: plan.SCHEMA, roles.LEAD_SECOND: LEAD_SECOND_SCHEMA, **dict.fromkeys(roles.REVIEWERS, doubts.SCHEMA),
+            roles.EDITOR: report.SCHEMA}.get(session, findings.SCHEMA)
 
 
 # ── the files of a run ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -285,31 +285,10 @@ def main_questions(folder: Path) -> list[str]:
     return check.main_questions(_final(folder)[0])
 
 
-def for_the_corrections(folder: Path, now: dt.datetime) -> list[dict[str, Any]]:
-    """The doubted statements, each with its doubt, for the session that corrects."""
-    found, record, asked = _final(folder)
-    doubted, _ = doubts.doubted(found.statements, list(asked), answers(folder))
-    _write(material_file(folder, roles.CORRECT), {
-        "today": _today(now), "official_language": the_plan(folder).official_language,
-        "documents": [{"document": d.number, "title": _title(d, found)} for d in record.documents.values()]})
-    said = {s["id"]: s["text"] for s in found.statements}
-    why = {i: {**doubt, "other_statement": said.get(doubt["other"])} for i, doubt in doubted.items()}
-    return doubts.pieces(folder, record, [s for s in found.statements if s["id"] in doubted], asked, why, doubts.MOST_TO_CORRECT)
-
-
-def for_the_second_look(folder: Path) -> list[dict[str, Any]]:
-    """The corrections that passed the check. Of the first doubt the second reviewer is told nothing."""
-    found, record, asked = _final(folder)
-    given = answers(folder)
-    doubted, _ = doubts.doubted(found.statements, list(asked), given)
-    held, _ = doubts.corrected(found.statements, doubted, given.get(roles.CORRECT), record)
-    return doubts.pieces(folder, record, list(held.values()), asked)
-
-
 def for_the_editor(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]], findings.Found, doubts.Settled]:
     """What the editor gets: a head and the statements that stand and were reviewed; and what was counted, for the log."""
-    found, record, asked = _final(folder)
-    settled = doubts.settle(found.statements, list(asked), answers(folder), record)
+    found, _, asked = _final(folder)
+    settled = doubts.settle(found.statements, list(asked), answers(folder))
     findings.count_the_main_questions(settled.statements, the_plan(folder).questions, found, given(folder), _queries(folder), _country(folder))
     findings.hold_a_statement(settled.statements, found)
     return (*report.editor_draft(found, settled, the_plan(folder).questions), found, settled)

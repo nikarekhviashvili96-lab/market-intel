@@ -12,7 +12,7 @@ import pytest
 from ingest.research import check, claims, doubts, findings, form, gaps, latin, plan, reader, report, roles, rounds, skills, store
 from tests import research_answers as a
 from tests.research_web import Web, page
-from tests.test_research_doubts import corrected, reviewed, settled
+from tests.test_research_doubts import reviewed, settled
 from tests.test_research_plan import answer as plan_answer
 from tests.test_research_plan import question
 from tests.test_research_report import FINE, PLAIN, edited, judged, kept_texts, ready, result, row, sentence, table, text_block  # noqa: F401 — `ready` is a fixture
@@ -285,21 +285,11 @@ def test_the_same_word_about_another_thing_is_no_source() -> None:
 ONLY = "The Bank is the only supervisor of commercial banks."
 
 
-def test_code_sends_an_exclusive_statement_back_and_marks_what_nobody_corrects(ready: Path) -> None:  # noqa: F811
+def test_code_marks_an_exclusive_statement_nobody_doubted(ready: Path) -> None:  # noqa: F811
     write(ready, "reading-1", said(statement("q1", ONLY), statement("q7"), statement("q13")))
     reviewed(ready)
-    [piece] = rounds.for_the_corrections(ready, NOW)
-    assert [s["id"] for s in piece["statements"]] == ["s1"] and "the reports read mention" in piece["statements"][0]["doubt"]
     assert settled(ready).doubts == [{"id": "s1", "reason": "exclusive_wording", "other": None, "session": doubts.BY_CODE, "outcome": doubts.MARKED}]
     assert settled(ready).statements[0]["text"] == f"The reports read mention: {ONLY}" and settled(ready).lost() == 0
-    record = reader.Record(ready)
-    record.parts += [(roles.CORRECT, 1, 0, len(a.LAW))]
-    record.save()
-    write(ready, roles.REVIEWER_AGAIN, {"doubts": []})
-    write(ready, roles.CORRECT, corrected("s1", statement("q1", "Commercial banks are supervised by the Bank alone.")))
-    assert settled(ready).doubts[0]["outcome"] == doubts.MARKED and settled(ready).statements[0]["text"].endswith(ONLY)
-    write(ready, roles.CORRECT, corrected("s1", statement("q1", "The reports read mention the Bank as supervisor of commercial banks.")))
-    assert settled(ready).doubts[0]["outcome"] == doubts.CORRECTED and settled(ready).lost() == 0
 
 
 def test_a_sentence_of_the_report_with_such_a_word_and_no_source_is_marked(ready: Path) -> None:  # noqa: F811
@@ -507,20 +497,20 @@ def test_next_is_never_a_rank(ready: Path, cells: list[str], kept: list[str]) ->
 
 
 # ── 8. the caps, and what the methods say ──────────────────────────────────────────────────────────────────────────
-def test_the_session_that_corrects_has_more_money_and_the_sum_holds() -> None:
-    assert roles.MOST_USD[roles.CORRECT] == 1.00 and round(roles.AFTER_THE_ROUNDS_USD, 2) == 4.45  # the whole sum: tests/test_research_never_lost.py
-    used = {roles.LEAD: 0.25, roles.LEAD_SECOND: 0.26, "again-1": 1.05, "reviewer-1": 0.55, roles.EDITOR: 0.66, roles.MEASURE: 0.08}  # the most of any run so far
+def test_the_caps_leave_room_above_what_was_used() -> None:
+    assert round(roles.AFTER_THE_ROUNDS_USD, 2) == 3.10  # the whole sum: tests/test_research_never_lost.py
+    used = {roles.LEAD: 0.25, roles.LEAD_SECOND: 0.26, "again-1": 1.05, "reviewer-1": 0.55, roles.EDITOR: 0.66}  # the most of any run so far
     assert all(roles.MOST_USD[name] > usd for name, usd in used.items())
-    # Review of #352, C6: a session without which there is no report has a quarter above the most it ever took
-    assert all(roles.MOST_USD[name] >= 1.25 * used[name] for name in used if name in roles.NEEDED)
+    # Review of #352, C6: a session without which there is no whole report has a quarter above the most it ever took
+    assert all(roles.MOST_USD[name] >= 1.25 * used[name] for name in (roles.LEAD, "reviewer-1", roles.EDITOR))
 
 
 def test_no_method_names_the_country_or_the_things_the_rules_came_from() -> None:
     """The rules are general: the owner's examples explain them and stand nowhere in what a session is told."""
-    for name in (roles.LEAD, "reading-1", "again-1", "reviewer-1", roles.CORRECT, roles.EDITOR):
+    for name in (roles.LEAD, "reading-1", "again-1", "reviewer-1", roles.EDITOR):
         told = form.task(name).casefold()
         assert not [word for word in ("georgia", "resolution", "deposit") if word in told], name
-    assert all("reports read mention" in " ".join(skills.compose(name).split()) for name in ("reading-1", roles.CORRECT, roles.EDITOR))
+    assert all("reports read mention" in " ".join(skills.compose(name).split()) for name in ("reading-1", roles.EDITOR))
 
 
 def test_a_report_stored_before_these_rules_has_the_same_form() -> None:

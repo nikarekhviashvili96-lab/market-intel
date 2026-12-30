@@ -183,13 +183,10 @@ def test_the_measure_is_the_owners_list() -> None:
     assert all(set(q) == {"id", "title", "ask", "points"} and q["points"] for q in found["questions"])
 
 
-def test_no_part_of_a_run_but_the_measuring_step_can_know_the_measure() -> None:
+def test_no_part_of_a_run_can_know_the_measure() -> None:
     """The lead researcher never sees the owner's own questions: they measure whether it finds them by itself."""
     code = [f for f in (ROOT / "ingest").rglob("*") if f.is_file() and "__pycache__" not in f.parts]
     assert len(code) > 50
     assert [f.name for f in code if MEASURE.encode() in f.read_bytes() or b"bank-resolution" in f.read_bytes()] == []
     for file in (ROOT / ".github").rglob("*.y*ml"):
-        before, *steps = file.read_text(encoding="utf-8").split("\n      - ")
-        assert MEASURE not in before, file.name
-        for step in steps:
-            assert MEASURE not in step or step.startswith("name: Measure "), file.name
+        assert MEASURE not in file.read_text(encoding="utf-8"), file.name

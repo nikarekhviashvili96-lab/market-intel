@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from ingest.research import check, doubts, findings, form, joined, latin, measure, report, roles, rounds, session, store
+from ingest.research import check, claims, doubts, findings, form, joined, latin, report, roles, rounds, session, store
 from ingest.research import text as t
 from tests import research_answers as a
 from tests.test_research_doubts import doubt
@@ -66,7 +66,6 @@ class Kept(Run):
         found, _, asked = rounds._final(self.folder)
         for name, ids in doubts.shares(found.statements, list(asked)).items():
             self.keep(name, instead if name in silent else {"doubts": [d for d in given if d["id"] in ids]}, 0.4)
-        assert session.main(["draft", "correct", str(self.folder)]) == session.main(["draft", "reviewer-again", str(self.folder)]) == 0
 
     def write(self, answer: Any) -> None:
         assert session.main(["draft", "editor", str(self.folder)]) == 0
@@ -379,13 +378,6 @@ def test_a_fault_of_the_last_look_on_the_reading_machine_keeps_the_sealed_result
     assert judge(json.loads((run.folder / "out").read_text(encoding="utf-8")), REQUEST, "77").status == "ok"
 
 
-def test_a_measure_of_another_form_costs_the_measure_only(run: Kept) -> None:
-    run.read(FOUND)
-    (run.folder / measure.OUTCOME).write_text('{"questions": "SECRET"}', encoding="utf-8")
-    row = run.row()
-    assert row.body is not None and row.body["record"]["measure"] is None and "SECRET" not in shown(row)
-
-
 @pytest.mark.parametrize(("given", "stored"), [("", "not stated"), ("m" * 300, "m" * 100)])
 def test_the_name_of_the_model_costs_no_report(run: Kept, given: str, stored: str) -> None:
     """The table takes 1 to 100 characters: a longer one was a row that could not be stored."""
@@ -485,3 +477,124 @@ def test_a_latin_spelling_longer_than_the_page_takes_leaves_the_original(run: Ke
     run.write(None)
     assert BANK in [x for x, _ in listed(run.row())] and report.MOST_LISTED == 1_600
     assert t.date_in("") is None
+
+
+# ── the correctness review of the same evening ─────────────────────────────────────────────────────────────────────
+def failing_at(monkeypatch: pytest.MonkeyPatch, module: Any, name: str, words: str) -> None:
+    """A fault of our own code at the text that holds these words, and at no other."""
+    real = getattr(module, name)
+
+    def broken(given: Any, *rest: Any, **more: Any) -> Any:
+        if words in (given if isinstance(given, str) else given["text"]):
+            raise ValueError("SECRET")
+        return real(given, *rest, **more)
+
+    monkeypatch.setattr(module, name, broken)
+
+
+@pytest.mark.parametrize(("where", "name"), [("latin", "shown"), ("report", "_with_its_fields"), ("claims", "exclusive_without_source")])
+def test_a_fault_of_our_code_at_one_statement_costs_that_statement(run: Kept, monkeypatch: pytest.MonkeyPatch, where: str, name: str) -> None:
+    run.read(FOUND)
+    run.review()
+    run.write(None)
+    before = [x for x, _ in listed(run.row())]
+    failing_at(monkeypatch, {"latin": latin, "report": report, "claims": claims}[where], name, BANK)
+    row = run.row()
+    assert row.status == "ok" and [x for x, _ in listed(row)] == [x for x in before if x != BANK] and len(before) == 6 and "SECRET" not in shown(row)
+
+
+def test_a_fault_while_a_claim_is_put_into_words_costs_that_statement(run: Kept, monkeypatch: pytest.MonkeyPatch) -> None:
+    run.read({**FOUND, "q1": [statement("q1", ONLY_ONE), statement("q1", BANK)]})
+    run.review()
+    run.write(None)
+    assert any(ONLY_ONE in x for x, _ in listed(run.row()))
+    failing_at(monkeypatch, claims, "as_mentioned", ONLY_ONE)
+    row = run.row()
+    assert row.status == "ok" and not any(ONLY_ONE in x for x, _ in listed(row)) and BANK in [x for x, _ in listed(row)]
+
+
+def test_a_fault_in_the_list_of_what_is_missing_costs_the_list_and_the_report_says_so(run: Kept, monkeypatch: pytest.MonkeyPatch) -> None:
+    run.read(FOUND)
+    run.review()
+    run.write(None)
+    monkeypatch.setattr(report, "not_covered", lambda *_: {}["x"])
+    row = run.row()
+    assert row.status == "ok" and row.body is not None and "could not be made" in json.dumps(row.body["not_covered"]) and len(listed(row)) == 6
+
+
+ONLY_ONE = "The Bank is the only supervisor of commercial banks."
+
+
+def test_a_sentence_on_the_press_and_an_official_source_has_no_mark(run: Kept) -> None:
+    run.read(FOUND)
+    run.review()
+    [press], [law] = run.ids("q5"), run.ids("q2")
+    answer = text((FINE, law))
+    answer["in_short"].append({"text": NEWS, "rests_on": [press, law]})
+    run.write(answer)
+    [both] = [s for s in page(run.row())["in_short"] if s["text"] == NEWS]
+    assert "press_only" not in both and len(both["cites"]) == 2
+
+
+@pytest.mark.parametrize(("words", "is_marked"), [
+    ("A press release tells of a plan for 2027.", True), ("The press office told of a plan for 2027.", True), ("At a press conference a ministry told of 2027.", True),
+    ("Press reports tell of a plan for 2027.", False), ("The press release is known from the press, for 2027.", False)])
+def test_a_press_release_is_not_the_press(run: Kept, words: str, is_marked: bool) -> None:
+    run.read(FOUND)
+    run.review()
+    [i] = run.ids("q5")
+    run.write(text((words, i), (FINE, *run.ids("q2"))))
+    assert page(run.row())["in_short"][0].get("press_only", False) is is_marked
+
+
+def test_the_list_repeats_nothing_that_stands_only_in_a_row_or_a_line(run: Kept) -> None:
+    run.read(FOUND)
+    run.review()
+    [fine], [news], (first, _) = run.ids("q2"), run.ids("q5"), run.ids("q1")
+    answer = text((BANK, first), glance=[{"question": "q2", "answer": "Up to 1,500 lari a day", "rests_on": [fine]}])
+    answer["sections"][0]["blocks"].append({"kind": "table", "sentences": [], "columns": ["What", "When"], "rows": [{"cells": ["A new act", "2027"], "rests_on": [news]}]})
+    run.write(answer)
+    also = [i for q in page(run.row())["plain"] for s in q["statements"] for i in s["rests_on"]]
+    assert len(also) == 3 and not {first, fine, news} & set(also)
+
+
+def test_a_statement_that_only_a_note_of_code_rests_on_is_listed(run: Kept) -> None:
+    """Review, L1: the note says that the law does not use the words, and nothing of what the statement says."""
+    run.read({**FOUND, "q6": [statement("q6", "A bridge bank is an idea of a standard for the banking sector.", 3, a.Q_FIGURE)]})
+    run.review()
+    [i], [first, _] = run.ids("q6"), run.ids("q1")
+    note = {"text": "A note.", "rests_on": [i], "by_code": True}
+    real = report._name_what_the_law_does_not
+
+    def noted(made: report.Report, *rest: Any) -> None:
+        real(made, *rest)
+        made.sections[0]["blocks"].append({"kind": "text", "sentences": [dict(note)]})
+
+    run.write(text((BANK, first)))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(report, "_name_what_the_law_does_not", noted)
+        body = page(run.row())
+    assert body["sections"][0]["blocks"][-1]["sentences"][0]["text"] == "A note." and "by_code" not in json.dumps(body)
+    assert i in [x for q in body["plain"] for s in q["statements"] for x in s["rests_on"]]
+
+
+def test_one_statement_is_told_in_the_singular(run: Kept) -> None:
+    run.read({"q1": [statement("q1", BANK)]})
+    run.review(silent=roles.REVIEWERS)
+    assert why(run.row())[0] == 'The one statement that passed the check had no second look by a reviewer. It is marked "not reviewed".'
+    assert report._of_all(1, 3) == "1 of the 3 statements"
+
+
+def test_our_own_words_never_make_a_statement_too_long_for_the_page(run: Kept) -> None:
+    """Review, L4: 882 characters became 3,430, and the page refused the whole report."""
+    claims_ = " ".join(["Only the Bank acts."] * 44)
+    assert 850 < len(claims_) <= 900
+    run.read({**FOUND, "q6": [statement("q6", claims_)]})
+    run.review()
+    run.write(None)
+    [said_] = [x for x, _ in listed(run.row()) if "Only the Bank acts." in x]
+    assert said_ == claims.MENTION + claims_
+    s = {**statement("q1", BANK), "id": "s1", "row": None, "press": False}
+    basis = report.Basis({"s1": s}, {}, {1: check.Document(1, "https://bank.example/1", "A law", "official", 10)}, set())
+    long = " ".join(["Only the Bank acts."] * 35)
+    assert basis.marked(long, ["s1"])[0] == claims.MENTION + long and len(basis.marked("Only the Bank acts. " * 19, ["s1"], most=400)[0]) <= 400

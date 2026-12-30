@@ -24,7 +24,7 @@ from typing import Any
 
 import httpx
 
-from ingest.research import check, extract, fetch, form, hosts, joined, measure, plan, prepare, report, review, roles, sealed, shown
+from ingest.research import check, extract, fetch, form, hosts, joined, plan, prepare, report, review, roles, sealed, shown
 
 MAX_RESULT = 60_000_000  # bytes; a run hands its sessions at most some millions of characters
 # An Overview's three reading sessions open at most fetch.MAX_DOCUMENTS each (ADR-0116 §8): 36. The entries of the result's
@@ -38,11 +38,11 @@ MAX_TABLES = 20_000  # table stretches of one document: extract.MAX_ENTRIES
 # of what was read, and its statements are shorter than their quotes. In the list of what the check left out a quote may be
 # invented, so there it is cut (check.MAX_LEFT_OUT_QUOTE).
 MAX_BODY = 3_000_000
-# The same for a run with a research plan: what its eight reading sessions and the one that corrects may open and read
-# (roles.LIMITS), 225 documents and 1,230,000 characters. A quotation stands twice in that body, in the page's part and in
+# The same for a run with a research plan: what its eight reading sessions may open and read (roles.LIMITS), at
+# most 200 documents and 1,170,000 characters. A quotation stands twice in that body, in the page's part and in
 # the record, and each of its statements is shorter than its quotations: four times the characters again.
-MAX_PLANNED_DOCUMENTS = sum(roles.LIMITS[name].documents for name in (*roles.ROUNDS, roles.CORRECT))
-MAX_PLANNED_BODY = 4 * sum(roles.LIMITS[name].characters for name in (*roles.ROUNDS, roles.CORRECT))
+MAX_PLANNED_DOCUMENTS = sum(roles.LIMITS[name].documents for name in roles.ROUNDS)
+MAX_PLANNED_BODY = 4 * sum(roles.LIMITS[name].characters for name in roles.ROUNDS)
 MAX_MODEL = 100  # characters the table takes (supabase/migrations/20261226002100_spec0025_research.sql)
 MAX_SEARCHES = 500  # of a whole run; the sessions' own caps allow under 250
 SQL_INSERT = (
@@ -203,10 +203,6 @@ def _planned(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     except check.Refused as exc:  # no statement stands: at the usage limit that is why
         raise check.Refused("plan_limit", exc.detail, exc.report) if result["at_limit"] and exc.reason == "no_answer" else exc from None
     body = {**report.body(judged, record, made, given, queries, usage, request["country"]), "methods": result["methods"], "review": []}
-    try:
-        body["record"]["measure"] = measure.checked(result["measure"])
-    except (LookupError, TypeError, ValueError):
-        pass  # the measure is no part of the report and costs it nothing: then it was not measured
     if len(json.dumps(body, ensure_ascii=False)) > MAX_PLANNED_BODY:  # what no page shows goes first
         body["record"] |= {"statements": [], "left_out": [], "doubts": []}
     if len(json.dumps(body, ensure_ascii=False)) > MAX_PLANNED_BODY:

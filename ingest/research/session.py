@@ -7,8 +7,6 @@ and the probe's proofs.
     python -m ingest.research.session plan <folder>                              the lead researcher's plan, checked and shared out
     python -m ingest.research.session assign <second or third> <folder>          the next round: which session goes out, and with what
     python -m ingest.research.session draft <session> <folder>                   the check, then what `read_draft` hands over
-    python -m ingest.research.session measure-draft <folder> <the owner's questions>   and
-    python -m ingest.research.session measured <folder>                          how many of them the plan has (measure.py)
     python -m ingest.research.session seal <folder> <sealed result>              joins, checks once more, seals
     python -m ingest.research.session probe-start <folder> <instructions file> <marker file>…
     python -m ingest.research.session clean-room-start <new empty folder>        the clean room's settings (see CLEAN_ROOM_SETTINGS)
@@ -44,7 +42,7 @@ from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ingest.research import check, form, joined, measure, plan, prepare, reader, review, roles, rounds, sealed, server, shown, skills, store
+from ingest.research import check, form, joined, plan, prepare, reader, review, roles, rounds, sealed, server, shown, skills, store
 
 PROBE_FILE = "probe.json"
 PROBE_TEXT = b"research probe: a fixed text, sealed on the research machine and opened by store"
@@ -181,7 +179,7 @@ def compose(session: str, instructions: str) -> int:
     if session not in server.TOOLS and session not in roles.TOOLS:
         raise prepare.Stop("no session of this name")
     Path(instructions).write_text(skills.compose(session), encoding="utf-8", newline="\n")
-    _schema_out(measure.SCHEMA if session == roles.MEASURE else rounds.schema(session) if session in roles.ALL else form.schema(session))
+    _schema_out(rounds.schema(session) if session in roles.ALL else form.schema(session))
     print(f"research: {session}: the instructions are ready")
     return 0
 
@@ -215,10 +213,8 @@ def keep(session: str, folder: str, execution_file: str) -> int:
     found = joined.keep_answer(Path(folder), session, found)
     if found["answer"] is None:
         print(f"research: {session}: ended without an answer" + (" (the plan's usage limit was reached)" if found["limit"] else ""))
-        # what a reading session left open goes out again, what is not corrected is left out, what is not reviewed or not put
-        # into a text is shown as that; the plan nobody can replace, and at the limit no other session could start
-        if session == roles.MEASURE:
-            return 0  # the report is written
+        # what a reading session left open goes out again, what is not reviewed or not put into a text is shown as that; the
+        # plan nobody can replace, and at the limit no other session could start
         return 0 if session in roles.ALL and session != roles.LEAD and not found["limit"] else 1
     print(f"research: {session}: an answer was kept")
     return 0
@@ -313,8 +309,8 @@ def draft(session: str, folder_name: str) -> int:
         return 0
     if session == roles.EDITOR:
         return _editor_draft(folder)
-    if session in REVIEW_DRAFTS:
-        return _review_draft(session, folder)
+    if session == "reviewers":
+        return _review_drafts(folder)
     if request["mode"] != "overview" or session not in ("review", "conclusions"):
         raise prepare.Stop("no draft is made for this session")
     if session == "review":
@@ -347,26 +343,18 @@ def _no_draft(folder: Path, exc: check.Refused) -> int:
     return 1
 
 
-REVIEW_DRAFTS = {"reviewers": roles.REVIEWERS, roles.CORRECT: (roles.CORRECT,), roles.REVIEWER_AGAIN: (roles.REVIEWER_AGAIN,)}
-
-
-def _review_draft(which: str, folder: Path) -> int:
-    """The drafts of the review and its corrections; a session without a statement does not go out."""
+def _review_drafts(folder: Path) -> int:
+    """The drafts of the review; a reviewer without a statement does not go out."""
     try:
-        if which == roles.CORRECT:
-            drafts = {which: rounds.for_the_corrections(folder, prepare.now())}
-        elif which == roles.REVIEWER_AGAIN:
-            drafts = {which: rounds.for_the_second_look(folder)}
-        else:
-            drafts = rounds.for_the_review(folder)
-            for line in rounds.main_questions(folder):
-                print(f"research: {line}")
+        drafts = rounds.for_the_review(folder)
+        for line in rounds.main_questions(folder):
+            print(f"research: {line}")
     except check.Refused as exc:
         return _no_draft(folder, exc)
     sent = {session: pieces for session, pieces in drafts.items() if pieces[0]["statements"]}
     for session, pieces in sent.items():
         _hand_on(folder, session, pieces)
-    _who_goes_out(REVIEW_DRAFTS[which], sent)
+    _who_goes_out(roles.REVIEWERS, sent)
     return 0
 
 
@@ -387,28 +375,6 @@ def _editor_draft(folder: Path) -> int:
 def _hand_on(folder: Path, session: str, pieces: Sequence[Mapping[str, Any]]) -> None:
     server.draft_file(folder, session).write_text(json.dumps({"pieces": pieces}, ensure_ascii=False), encoding="utf-8", newline="\n")
     print(f"research: the draft for {session} is ready: {sum(len(p['statements']) for p in pieces)} statements in {len(pieces)} pieces")
-
-
-# ── the measure ────────────────────────────────────────────────────────────────────────────────────────────────────
-def measure_draft(folder_name: str, asked_file: str) -> int:
-    """The plan beside the owner's own questions, for the measuring session. The log says the same for every topic."""
-    measure.draft(Path(folder_name), Path(asked_file))
-    print("research: the draft for measure is ready")
-    return 0
-
-
-def measured(folder_name: str) -> int:
-    """Counts what was found. It is printed only when the probe's own request, a public text, is what was asked."""
-    folder = Path(folder_name)
-    outcome = measure.keep(folder)
-    if _mode() != "probe" or _request(folder) != prepare.PROBE_REQUEST:
-        print("research: the measure is done")
-    elif outcome is None:
-        print("NOTE measure: not measured")
-    else:
-        print(f"NOTE measure: questions found {outcome['questions_found']} of {outcome['questions']}, points found {outcome['points_found']} of {outcome['points']}")
-        print(f"NOTE measure: not found: {', '.join(outcome['missing']) or 'none'}")  # ids of a public file
-    return 0
 
 
 # ── the result ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -876,7 +842,7 @@ def probe_result(sealed_file: str) -> int:
     return 0 if passed else 1
 
 
-COMMANDS = {"measure-draft": measure_draft, "measured": measured, "request": open_request, "compose": compose, "keep": keep, "plan": make_plan, "assign": assign, "draft": draft, "seal": seal, "probe-start": probe_start,
+COMMANDS = {"request": open_request, "compose": compose, "keep": keep, "plan": make_plan, "assign": assign, "draft": draft, "seal": seal, "probe-start": probe_start,
             "clean-room-start": clean_room_start, "probe-check": probe_check, "probe-review-start": probe_review_start, "probe-review-check": probe_review_check,
             "probe-fail-start": probe_fail_start, "probe-fail-check": probe_fail_check, "probe-result": probe_result}
 

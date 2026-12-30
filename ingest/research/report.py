@@ -58,7 +58,8 @@ SCHEMA = form.object_of(
     bodies=form.list_of(form.object_of(name=form.text_of(100), **{what: form.list_of(form.text_of(5), 4) for what in plan.TELLS}), 25))
 INTERNATIONAL_HEADING, CHANGES_HEADING = "What {} found", "Recent changes"
 MOST_ANSWER, MOST_NOT_COVERED = 380, 5_800  # characters; the page takes 400 and 6,000 (web/lib/research.ts)
-MOST_LISTED = 1_600  # of a listed statement: as many as the page takes
+MOST_LISTED = 1_600  # of a listed statement: as many as the page takes; and so of a sentence, and of a cell or a line
+MOST_SENTENCE, MOST_CELL = 1_000, 400
 LEAST_ASKED = (5, 6)  # sentences "In short" and sections the task asks for; fewer refuses nothing, the log says it
 WORDS = (1_800, 3_500)  # what the task asks for; the record holds the count, nothing is refused for it
 GLANCE_WORDS = 30  # the task asks for 25
@@ -70,7 +71,8 @@ _FREE = frozenset("""
     article articles law laws act acts regulation regulations directive section chapter annex part paragraph principle""".split())
 _WORD = re.compile(r"[^\W\d_](?:[\w'’&-]*\w)?")
 _SENTENCE_START = re.compile(r"(?:^|[.!?:;]\s+|\n)[\"'(\[]*$")
-_SAYS_PRESS = re.compile(r"\bpress\b", re.IGNORECASE)  # "reported" alone may be the bank's own report
+_SAYS_PRESS = re.compile(r"\bpress\b(?!\s+(?:releases?|offices?|officers?|conferences?|services?|secretar\w+|statements?|cent(?:re|er)s?|briefings?|notes?|departments?)\b)",
+                         re.IGNORECASE)  # "reported" alone may be the bank's own report, and a press release is its own word
 # A heading about changes as such, and a question about them: "The latest assessment" and "Who may change the rate?" are neither
 _CHANGES = re.compile(r"(?:the\s+)?(?:(?:most|recent|latest|new|last|main|key|planned|coming|legal|legislative|regulatory|and)\s+)*(?:changes?|developments?|reforms?|amendments?|news|updates?)"
                       r"(?:\s+and\s+(?:changes|developments|reforms|amendments|plans|updates))?(?:\s+(?:to|in|of)\s+(?:the\s+)?(?:laws?|legislation|rules|regulations?))?"
@@ -79,6 +81,7 @@ _ASKS_CHANGES = re.compile(r"^\W*(?:what|which)\s+(?:(?:has|have|was|were|is|are
                            r"(?:chang(?:es|ed)|amend(?:ed|ments)|reform(?:s|ed))\b", re.IGNORECASE)
 _A_RANK_COLUMN = re.compile(r"rank(?:ing)?|order|priority|place|position|step|class|no\.?|number|#|№", re.IGNORECASE)
 NOT_STATED = "not stated"
+NO_LIST = "Not covered: the list of what is missing could not be made for this report."
 # Why the editor's text is not there, by the reason its check ended with (`written`)
 NO_TEXT = {"no_answer": "No text was written", "shape": "The written text came back in a form that cannot be used",
            "conclusion_basis": "No sentence of the written text could be proved", "check_fault": "The written text could not be checked"}
@@ -202,20 +205,24 @@ class Basis:
         law = self.of_the_law()
         return not law or any(claims.may_name_idea(" ".join([s["text"], *claims.passages([s])]), idea) for s in law)
 
-    def marked(self, text: str, rests_on: Sequence[str], is_cell: bool = False) -> tuple[str, list[str]]:
+    def marked(self, text: str, rests_on: Sequence[str], is_cell: bool = False, most: int = MOST_SENTENCE) -> tuple[str, list[str]]:
         """The text with a word before it where it says more than its statements' passages do, and the rules it was for."""
         basis, rules, more = [self.statements[i] for i in rests_on], [], text
-        said = claims.as_mentioned(text, claims.passages(basis), is_cell)
+        said = claims.as_mentioned(text, claims.passages(basis), is_cell, most)
         if said != text:
             rules.append(check.EXCLUSIVE)
             more = said
         if not self.of_the_law(rests_on) and any(claims.says_law_has(text, idea) for idea in self.outside_law):
             rules.append(check.NO_LAW)
             more = f"{more}{NOT_THE_LAW}" if is_cell else f"{BY_ANOTHER}{more}"
-        return more, rules
+        return next(x for x in (more, said, text) if len(x) <= most or x == text), rules  # what makes it too long for the page stays off
 
 
 BY_ANOTHER, NOT_THE_LAW = "As a document other than the law tells it: ", " (told by a document other than the law)"
+
+
+def _of_all(n: int, of: int) -> str:
+    return f"{n} of the {of} statements" if of > 1 else "The one statement"
 
 
 @dataclass
@@ -247,7 +254,7 @@ class Report:
             "left out": f"{self.found.failed} of the {self.found.total} statements found did not pass the check and were left out. What is shown here passed it."
             if self.found.failed * 2 > self.found.total else "",
             "usage limit": "The plan's usage limit was reached before the work was finished, so a part of it was not done." if self.at_limit else "",
-            "not reviewed": f"{unread} of the {len(self.settled.statements)} statements that passed the check had no second look by a reviewer. Each of them is marked \"not reviewed\"." if unread else "",
+            "not reviewed": f"{_of_all(unread, len(self.settled.statements))} that passed the check had no second look by a reviewer. {'Each of them' if unread > 1 else 'It'} is marked \"not reviewed\"." if unread else "",
             "no text": f"{NO_TEXT[self.no_text]}, so what was found stands here as a list, by question, each statement with its source." if self.no_text else "",
             "language": "This report was asked for in Georgian. There is no Georgian text, so it stands here in English." if self.language != "en" else ""}
         return {name: line for name, line in lines.items() if line}
@@ -255,7 +262,7 @@ class Report:
     def open_main(self) -> list[dict[str, Any]]:
         """The main questions the report does not answer: no sentence, line or row of its text rests on a statement of theirs, nor
         does one of a list that stands in the text's place or was not reviewed. "Also found" alone, which is closed, is no answer."""
-        used = {i for entry in _all_entries(self) if self.no_text or entry.get("not_reviewed", True) for i in entry["rests_on"]}
+        used = {i for entry in _all_entries(self) if not entry.get("by_code") and (self.no_text or entry.get("not_reviewed", True)) for i in entry["rests_on"]}
         shown = {s["question"] for s in self.settled.statements if s["id"] in used}
         return [q for q in self.questions if q["main"] and q["id"] not in shown]
 
@@ -364,8 +371,8 @@ def _sentences(report: Report, basis: Basis, given: Sequence[Mapping[str, Any]])
     return [{**s, "text": _marked(report, basis, s["text"], s["rests_on"])} for s in given if _kept(report, basis, [s["text"]], s["rests_on"])]
 
 
-def _marked(report: Report, basis: Basis, text: str, rests_on: Sequence[str], is_cell: bool = False) -> str:
-    said, rules = basis.marked(text, rests_on, is_cell)
+def _marked(report: Report, basis: Basis, text: str, rests_on: Sequence[str], is_cell: bool = False, most: int = MOST_SENTENCE) -> str:
+    said, rules = basis.marked(text, rests_on, is_cell, MOST_CELL if is_cell else most)
     report.rules.update(rules)
     return said
 
@@ -429,7 +436,7 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
             line = _with_figures(line, basis, report.questions)
         extra = [*([] if _gives_the_figure(line, basis, report.questions) else [check.NO_FIGURE]), *([] if about and is_main and line["question"] not in lines else [check.BASIS]), *([check.LENGTH] if length > GLANCE_WORDS else [])]
         if _kept(report, basis, [line["answer"]], line["rests_on"], extra):
-            lines[line["question"]] = {"question": titles[line["question"]], "answer": _marked(report, basis, line["answer"], line["rests_on"]), "rests_on": line["rests_on"]}
+            lines[line["question"]] = {"question": titles[line["question"]], "answer": _marked(report, basis, line["answer"], line["rests_on"], most=MOST_CELL), "rests_on": line["rests_on"]}
     report.glance = [lines[q["id"]] for q in report.questions if q["id"] in lines]
     for section in answer["sections"]:
         blocks_given = section["blocks"]
@@ -467,7 +474,7 @@ def written(report: Report, answer: Any, basis: Basis) -> Report:
         report.no_text = "check_fault"
     if report.no_text:
         report.in_short, report.glance, report.sections, report.bodies, report.international = [], [], [], [], ()
-    used = {i for entry in _all_entries(report) for i in entry["rests_on"]}
+    used = {i for entry in _all_entries(report) if not entry.get("by_code") for i in entry["rests_on"]}  # a note of code's own says nothing of it
     report.plain = listed(report, [s for s in report.settled.statements if s["id"] not in used])
     return report
 
@@ -475,13 +482,17 @@ def written(report: Report, answer: Any, basis: Basis) -> Report:
 def listed(report: Report, statements: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """These statements by question, in the plan's order, in the words that passed the check. Letters that are not Latin are
     written in Latin ones where that can be done; a statement whose letters cannot be is shown as it is, not thrown away."""
-    def entry(s: Mapping[str, Any]) -> dict[str, Any]:
-        whole = _with_its_fields(s, report.found.sources)
-        text = latin.shown(whole) or s["text"]
-        text = text if len(text) <= MOST_LISTED else whole  # a letter may become three
-        return {"text": text, "rests_on": [s["id"]], "not_reviewed": bool(s.get("not_reviewed"))}
+    def entry(s: Mapping[str, Any]) -> list[dict[str, Any]]:
+        try:
+            whole = _with_its_fields(s, report.found.sources)
+            tries = (latin.shown(whole), whole, latin.shown(s["text"]), s["text"])  # a letter may become three
+            text = next(x for x in tries if x and (len(x) <= MOST_LISTED or x == s["text"]))
+        except check.FAULTS:  # a fault of ours at one statement costs that statement
+            report.rules[check.CHECK_STOPPED] += 1
+            return []
+        return [{"text": text, "rests_on": [s["id"]], "not_reviewed": bool(s.get("not_reviewed"))}]
 
-    return [{"question": _in_latin(q["title"]), "statements": found} for q in report.questions if (found := [entry(s) for s in statements if s["question"] == q["id"]])]
+    return [{"question": _in_latin(q["title"]), "statements": found} for q in report.questions if (found := [e for s in statements if s["question"] == q["id"] for e in entry(s)])]
 
 
 def _with_its_fields(s: Mapping[str, Any], sources: Mapping[int, Mapping[str, Any]]) -> str:
@@ -561,7 +572,7 @@ def _name_what_the_law_does_not(report: Report, basis: Basis, ideas: Sequence[Ma
                    if any(claims.names_idea(text, idea["idea"]) for b in section["blocks"] for text in _texts_of(b))), None)
         if at is not None and not any(basis.of_the_law(e["rests_on"]) for e in _all_entries(report) if any(claims.names_idea(text, idea["idea"]) for text in _said_in(e))):
             notes.setdefault(at, []).append({"text": f'The passages quoted from the law do not use the words "{idea["idea"]}": it is an idea of {idea["standard"]}.',
-                                             "rests_on": list(idea["rests_on"])})
+                                             "rests_on": list(idea["rests_on"]), "by_code": True})
     for at, sentences in notes.items():
         report.sections[at]["blocks"].append({"kind": "text", "sentences": sentences})
 
@@ -622,8 +633,12 @@ def _international(report: Report, basis: Basis, given: Sequence[Mapping[str, An
 
 def _in_latin_letters(report: Report) -> Report:
     """What stays is written in Latin letters: a text whose letters cannot be was left out before."""
+    def fits(value: str, most: int) -> str:
+        return said if len(said := latin.shown(value)) <= most else value  # a letter may become three
+
     def entry(e: Mapping[str, Any]) -> dict[str, Any]:
-        return {name: latin.shown(value) if isinstance(value, str) else [latin.shown(cell) for cell in value] if name == "cells" else value for name, value in e.items()}
+        return {name: fits(value, MOST_SENTENCE if name == "text" else MOST_CELL) if isinstance(value, str) else [fits(cell, MOST_CELL) for cell in value] if name == "cells" else value
+                for name, value in e.items()}
 
     def block(b: Mapping[str, Any]) -> dict[str, Any]:
         if b["kind"] == "text":
@@ -703,6 +718,15 @@ def not_covered(report: Report, record: check.Record) -> str | None:
     return f"Not covered: {'; '.join(kept)}." if kept else None
 
 
+def _not_covered_or_so(report: Report, record: check.Record) -> str | None:
+    """The same; a fault of ours costs this list and not the report, which says so."""
+    try:
+        return not_covered(report, record)
+    except check.FAULTS:
+        report.rules[check.CHECK_STOPPED] += 1
+        return NO_LIST
+
+
 # ── from the answers to the report ─────────────────────────────────────────────────────────────────────────────────
 def basis_of(found: findings.Found, settled: doubts.Settled, made: plan.Plan, record: check.Record, request: Mapping[str, Any]) -> Basis:
     asked = [request["country"], *(request.get(name) or "" for name in ("topic", "own_topic", "focus")), made.official_language,
@@ -713,9 +737,9 @@ def basis_of(found: findings.Found, settled: doubts.Settled, made: plan.Plan, re
 
 def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made: plan.Plan, record: check.Record, request: Mapping[str, Any],
            queries: Mapping[str, Sequence[str]], at_limit: bool = False) -> Report:
-    """The whole way: the check of the statements, the review with its corrections, the editor's text."""
+    """The whole way: the check of the statements, the review, the editor's text."""
     found = findings.final(answers, record, given, made.questions, queries, request["country"])
-    settled = doubts.settle(found.statements, [q["id"] for q in made.questions], answers, record)
+    settled = doubts.settle(found.statements, [q["id"] for q in made.questions], answers)
     findings.count_the_main_questions(settled.statements, made.questions, found, given, queries, request["country"])
     findings.hold_a_statement(settled.statements, found)  # a doubt may have taken the last one
     asked = frozenset(q for ids in given.values() for q in ids)
@@ -773,6 +797,7 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
 
     def cited(entry: Mapping[str, Any]) -> dict[str, Any]:
         documents = dict.fromkeys(q["document"] for i in entry["rests_on"] for q in known[i]["quotes"])
+        entry = {name: value for name, value in entry.items() if name != "by_code"}
         return {**entry, "cites": sorted(numbers.setdefault(n, len(numbers) + 1) for n in documents), **({"press_only": True} if _is_unsaid_press(entry, known) else {})}
 
     in_short, glance = [cited(s) for s in report.in_short], [cited(line) for line in report.glance]
@@ -791,12 +816,12 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
                                                                 for session, ids in given.items()], country)
     return {
         "form": 2, "mode": "overview", "language": "en", "in_short": in_short, "glance": glance, "sections": sections, **({"plain": plain} if plain else {}), "evidence": evidence,
-        "sources": sources, "partial": standing(report).stored(), "not_covered": not_covered(report, record),
+        "sources": sources, "partial": standing(report).stored(), "not_covered": _not_covered_or_so(report, record),
         "record": {
             "counts": counts(report, record, given, queries, usage, [gap.question for gap in left]), "plan": made.kept(),
             "statements": report.settled.statements, "left_out": report.found.left_out, "doubts": report.settled.doubts,
             "refused": list(record.refused), "unreadable": list(record.unreadable), "not_found": report.found.not_found,
-            "sessions": sessions(record, given, queries, usage), "measure": None},
+            "sessions": sessions(record, given, queries, usage)},
     }
 
 
@@ -820,7 +845,6 @@ def counts(report: Report, record: check.Record, given: Mapping[str, Sequence[st
     each, unanswered = sessions(record, given, queries, usage), report.unanswered()
     known = {s["id"]: s for s in report.settled.statements}
     unsaid = Counter({PRESS: n} if (n := sum(_is_unsaid_press(e, known) for e in _text_entries(report))) else {})  # marked, not left out
-    outcomes = Counter(d["outcome"] for d in report.settled.doubts)
     return {
         "documents": len(record.documents), "characters": sum(s["characters"] for s in each), "searches": sum(s["searches"] for s in each),
         "questions": len(report.questions), "questions_answered": len(report.questions) - len(unanswered),
@@ -828,7 +852,7 @@ def counts(report: Report, record: check.Record, given: Mapping[str, Sequence[st
         "questions_open_without_three_searches": len(still_open),
         "statements": report.found.total, "statements_left_out": report.found.failed, "fields_not_established": report.found.fields,
         "sessions_without_an_answer": sum(named is None for named in report.found.named.values()),
-        "not_reviewed": sum(bool(s.get("not_reviewed")) for s in report.settled.statements), "doubted": len(report.settled.doubts), "corrected": outcomes[doubts.CORRECTED], "lost_to_doubts": report.settled.lost(),
+        "not_reviewed": sum(bool(s.get("not_reviewed")) for s in report.settled.statements), "doubted": len(report.settled.doubts), "lost_to_doubts": report.settled.lost(),
         "operations_ignored": report.settled.ignored, "sentences": report.given, "sentences_left_out": report.out, "headings_replaced": report.headings, "statements_listed": sum(len(q["statements"]) for q in report.plain),
         "words": words(report), "seconds": round(sum(s["ms"] or 0 for s in each) / 1000), "usd": round(sum(s["usd"] or 0 for s in each), 2),
         "sessions_without_a_price": sum(s["usd"] is None for s in each),

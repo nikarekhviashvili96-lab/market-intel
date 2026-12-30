@@ -1,5 +1,5 @@
 """The review of a report made by a research plan (the owner's order of 2026-12-28, point 6): the passage around every
-quotation, doubts only, one correction, one second look. The real check and the real passages; no model, no web."""
+quotation, and doubts only. The real check and the real passages; no model, no web."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from ingest.research import check, doubts, findings, form, joined, kept, prepare, reader, roles, rounds, server, session, skills
+from ingest.research import check, doubts, findings, form, joined, kept, reader, roles, rounds, server, session, skills
 from tests import research_answers as a
 from tests.research_web import Web, page
-from tests.test_research_rounds import NOW, answer_all, folder, material, said, statement, write  # noqa: F401 — `folder` is a fixture
+from tests.test_research_rounds import answer_all, folder, said, statement, write  # noqa: F401 — `folder` is a fixture
 
 POWER = "The Bank may withdraw the licence of a commercial bank."
 
@@ -29,12 +29,8 @@ def reviewed(folder: Path, *given: dict[str, Any], silent: str | None = None) ->
 
 
 def settled(folder: Path) -> doubts.Settled:
-    found, record, asked = rounds._final(folder)
-    return doubts.settle(found.statements, list(asked), rounds.answers(folder), record)
-
-
-def corrected(which: str, new: dict[str, Any] | None) -> dict[str, Any]:
-    return {"corrected": [{"id": which, "statement": new}]}
+    found, _, asked = rounds._final(folder)
+    return doubts.settle(found.statements, list(asked), rounds.answers(folder))
 
 
 @pytest.fixture
@@ -42,9 +38,6 @@ def ready(folder: Path) -> Path:  # noqa: F811
     """Every question has a statement: s1 (q1), s2 (q7), s3 (q13) of reading-1, s4 (q2) … of the others; s1 is about a power."""
     answer_all(folder)
     write(folder, "reading-1", said(statement("q1", POWER, quoted=a.Q_POWER, article="Article 15"), statement("q7"), statement("q13")))
-    record = reader.Record(folder)
-    record.parts += [(roles.CORRECT, n, 0, len(d[1])) for n, d in a.DOCUMENTS.items()]
-    record.save()
     return folder
 
 
@@ -165,17 +158,6 @@ def test_what_is_joined_is_a_piece_when_one_of_its_ends_is_cut(spans: list[tuple
     assert (found.start, found.end, found.is_cut) == merged
 
 
-def test_the_correcting_session_gets_less_of_a_long_article_for_it_reads_again(ready: Path) -> None:
-    [first] = long_law(ready, 1, 400)
-    write(ready, "reading-1", said(statement("q1", first, quoted=first)))
-    [s] = [s for s in rounds.found_so_far(ready).statements if s["text"] == first]
-    before = rounds.for_the_review(ready)["reviewer-1"][0]["passages"][0]
-    reviewed(ready, doubt(s["id"]))
-    [piece] = rounds.for_the_corrections(ready, NOW)
-    given = piece["passages"][0]
-    assert first in given["text"] and given["is_a_piece"] and len(given["text"]) <= doubts.MOST_TO_CORRECT < len(before["text"]) <= doubts.MOST_A_STATEMENT
-
-
 # ── an even share ──────────────────────────────────────────────────────────────────────────────────────────────────
 def uneven(folder: Path) -> None:
     """q1, q2 and q3 have nine statements each, every other question one."""
@@ -210,7 +192,7 @@ def test_the_machine_that_stores_deals_the_same_shares_without_the_texts(ready: 
         file.unlink()
     there = findings.final(result["answers"], record, result["given"], rounds.the_plan(ready).questions, {}, "Georgia")
     assert doubts.shares(there.statements, list(asked)) == before
-    assert doubts.settle(there.statements, list(asked), result["answers"], record) == here and len(here.doubts) == 3 and here.ignored == 0
+    assert doubts.settle(there.statements, list(asked), result["answers"]) == here and len(here.doubts) == 3 and here.ignored == 0
 
 
 def test_the_reviewers_drafts_go_through_the_fence_and_print_counts_only(ready: Path, monkeypatch: pytest.MonkeyPatch,
@@ -230,7 +212,7 @@ def test_the_reviewers_drafts_go_through_the_fence_and_print_counts_only(ready: 
 def test_a_reviewer_reads_every_document_and_opens_none(tmp_path: Path) -> None:
     web = Web(tmp_path, {"bank.gov.uz/law": page("<p>Article 5. The Bank supervises banks.</p>")})
     web.open("https://bank.gov.uz/law", session="reading-1")
-    for name in roles.REVIEWING:
+    for name in roles.REVIEWERS:
         assert "Article 5" in web.reader(name).read(1, 0)["text"]
         assert server.Server(tmp_path, name).call("open", {"address": "https://bank.gov.uz/law"}) == {"not_read": server.NO_TOOL}
         assert session.allowed_tools(name) == session.allowed_tools("review")
@@ -245,11 +227,11 @@ def test_without_a_doubt_everything_stands(ready: Path) -> None:
     assert [s["question"] for s in found.statements] == [f"q{n}" for n in range(1, 19)]
 
 
-def test_a_doubted_statement_that_is_not_corrected_is_left_out_and_counted_apart(ready: Path) -> None:
+def test_a_doubted_statement_is_left_out_and_counted_apart(ready: Path) -> None:
     reviewed(ready, doubt("s1"), doubt("s2", "contradicts", "s3"))
     found = settled(ready)
     assert {"s1", "s2"} & {s["id"] for s in found.statements} == set() and found.lost() == 2
-    assert [(d["id"], d["outcome"], d["other"]) for d in found.doubts] == [("s1", doubts.NOT_CORRECTED, None), ("s2", doubts.NOT_CORRECTED, None)]
+    assert [(d["id"], d["outcome"], d["other"]) for d in found.doubts] == [("s1", doubts.LEFT_OUT, None), ("s2", doubts.LEFT_OUT, None)]
 
 
 def test_all_may_be_doubted_and_the_limit_of_the_check_is_not_touched(ready: Path) -> None:
@@ -276,11 +258,10 @@ def test_what_was_not_reviewed_stands_as_that_and_the_editor_is_not_given_it(rea
 
 
 @pytest.mark.parametrize("answer", [{"doubts": [doubt("s1", "missing_topic")]}, {"doubts": [{"id": "s1", "op": "remove"}]}, {"operations": []}, "SECRET"])
-def test_a_reviewer_can_only_doubt(ready: Path, answer: Any, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_reviewer_can_only_doubt(ready: Path, answer: Any, capsys: pytest.CaptureFixture[str]) -> None:
     reviewed(ready)
     write(ready, "reviewer-1", answer)
-    monkeypatch.setenv("GITHUB_OUTPUT", str(ready / "output"))
-    assert session.main(["draft", "correct", str(ready)]) == 0
+    assert session.main(["draft", "editor", str(ready)]) == 0
     out = capsys.readouterr().out
     assert "SECRET" not in out and "s1" not in out and settled(ready).doubts == []
     assert {s["id"] for s in settled(ready).statements if s.get("not_reviewed")} >= {"s1"}
@@ -293,84 +274,15 @@ def test_a_doubt_in_an_answer_of_another_form_still_counts(ready: Path) -> None:
     assert "s1" not in [s["id"] for s in stands.statements] and [d["id"] for d in stands.doubts] == ["s1"] and any(s.get("not_reviewed") for s in stands.statements)
 
 
-# ── the correction ─────────────────────────────────────────────────────────────────────────────────────────────────
-BETTER = {"article": "Article 15", "quoted": a.Q_POWER}
-
-
-def test_a_correction_stands_after_the_check_and_the_second_look(ready: Path) -> None:
+# ── nothing is corrected ───────────────────────────────────────────────────────────────────────────────────────────
+def test_an_answer_that_corrects_is_read_by_nobody(ready: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The owner's order of 2026-12-30, point 9: what is doubted is left out, and no session puts it right."""
     reviewed(ready, doubt("s1"))
-    text = "The Bank may withdraw a licence when the bank breaches the capital requirement."
-    write(ready, roles.CORRECT, corrected("s1", statement("q1", text, **BETTER)))
-    [piece] = rounds.for_the_second_look(ready)
-    assert [s["text"] for s in piece["statements"]] == [text] and "doubt" not in piece["statements"][0]
-    write(ready, roles.REVIEWER_AGAIN, {"doubts": []})
-    found = settled(ready)
-    assert found.statements[0]["text"] == text and found.statements[0]["id"] == "s1" and found.lost() == 0
-    assert found.doubts == [{**doubt("s1"), "session": "reviewer-1", "outcome": doubts.CORRECTED}]
-    write(ready, roles.REVIEWER_AGAIN, {"doubts": [doubt("s1"), doubt("s2")]})  # s2 was not given to it
-    again = settled(ready)
-    assert again.doubts[0]["outcome"] == doubts.AGAIN and again.ignored == 1 and again.statements[0]["id"] != "s1"
-    write(ready, roles.REVIEWER_AGAIN, None)  # unseen, it does not stand
-    assert settled(ready).lost() == 1
-
-
-@pytest.mark.parametrize(("change", "outcome"), [
-    ({}, doubts.NOT_CORRECTED), ({"text": "The Bank may withdraw 4321 licences."}, doubts.FAILED), ({"question": "q7"}, doubts.FAILED),
-    ({"quotes": [a.quote(1, "The Bank must withdraw the licence of every bank in the country at once.")]}, doubts.FAILED),
-    ({"text": "The Bank may <b>withdraw</b> it."}, doubts.FAILED), (None, doubts.NOT_CORRECTED),
-])
-def test_a_correction_that_changes_nothing_or_does_not_hold_costs_the_statement(ready: Path, change: Any, outcome: str) -> None:
-    reviewed(ready, doubt("s1"))
-    new = None if change is None else {**statement("q1", POWER, **BETTER), **change}
-    write(ready, roles.CORRECT, corrected("s1", new))
-    write(ready, roles.REVIEWER_AGAIN, {"doubts": []})
-    assert settled(ready).doubts[0]["outcome"] == outcome
-
-
-def test_a_better_quotation_alone_is_a_correction(ready: Path) -> None:
-    reviewed(ready, doubt("s1", "quote_does_not_support"))
-    new = statement("q1", POWER, article="Article 15")
-    write(ready, roles.CORRECT, corrected("s1", {**new, "quotes": [a.quote(1, a.Q_POWER), a.quote(1, a.Q_FINE)]}))
-    write(ready, roles.REVIEWER_AGAIN, {"doubts": []})
-    assert settled(ready).doubts[0]["outcome"] == doubts.CORRECTED
-
-
-def test_a_statement_nobody_doubted_cannot_be_changed_by_the_correcting_session(ready: Path) -> None:
-    reviewed(ready, doubt("s1"))
-    write(ready, roles.CORRECT, corrected("s2", statement("q7", "Another sentence about banks.")))
-    assert "Another sentence" not in json.dumps(settled(ready).statements)
-
-
-def test_what_nobody_of_the_two_sessions_read_is_no_basis_of_a_correction(ready: Path) -> None:
-    record = reader.Record(ready)
-    record.parts = [p for p in record.parts if not (p[0] in ("reading-1", roles.CORRECT) and p[1] == 4)]
-    record.save()
-    reviewed(ready, doubt("s1"))
-    write(ready, roles.CORRECT, corrected("s1", statement("q1", "A ministry plans a new act.", 4, a.Q_PRESS)))
-    assert settled(ready).doubts[0]["outcome"] == doubts.FAILED
-
-
-def test_the_correcting_session_gets_the_doubt_in_words_the_date_and_the_documents(ready: Path, monkeypatch: pytest.MonkeyPatch,
-                                                                                  capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setenv("GITHUB_OUTPUT", str(ready / "output"))
-    monkeypatch.setattr(prepare, "now", lambda: NOW)
-    reviewed(ready, doubt("s1", "contradicts", "s4"))
-    assert session.main(["draft", "correct", str(ready)]) == 0 and session.main(["draft", "reviewer-again", str(ready)]) == 0
-    assert (ready / "output").read_text(encoding="utf-8") == "correct=yes\nreviewer_again=no\n"
-    assert POWER not in capsys.readouterr().out
-    tools = server.Server(ready, roles.CORRECT)
-    assert "2026-12-31" in tools.call("read_request", {})["given"] and len(material(ready, roles.CORRECT)["documents"]) == 4
-    words = tools.call("read_draft", {})["draft"]
-    [entry] = json.loads(server.draft_file(ready, roles.CORRECT).read_text(encoding="utf-8"))["pieces"][0]["statements"]
-    assert "another statement of the report says otherwise (s4)" == entry["doubt"] and entry["doubt"] in words
-    assert entry["other_statement"] == "The Bank supervises commercial banks."
-
-
-def test_nothing_doubted_is_no_correction(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GITHUB_OUTPUT", str(ready / "output"))
-    reviewed(ready)
-    assert session.main(["draft", "correct", str(ready)]) == session.main(["draft", "reviewer-again", str(ready)]) == 0
-    assert (ready / "output").read_text(encoding="utf-8") == "correct=no\nreviewer_again=no\n"
+    (ready / "answer-correct.json").write_text(json.dumps({"answer": {"corrected": [{"id": "s1", "statement": statement("q1", "SECRET")}]}}), encoding="utf-8")
+    assert settled(ready).lost() == 1 and "correct" not in rounds.answers(ready)
+    for wrong in (["keep", "correct", str(ready), "none"], ["compose", "correct", str(ready / "x.md")], ["draft", "correct", str(ready)]):
+        assert session.main(wrong) == 1
+    assert "SECRET" not in capsys.readouterr().out
 
 
 # ── what ends the rounds ───────────────────────────────────────────────────────────────────────────────────────────
@@ -389,7 +301,7 @@ def test_the_rounds_end_without_a_statement_that_stands(ready: Path, capsys: pyt
         rounds.for_the_review(ready)
 
 
-@pytest.mark.parametrize(("name", "code"), [("lead", 1), ("reviewer-1", 0), ("correct", 0), ("reviewer-again", 0), ("editor", 0)])
+@pytest.mark.parametrize(("name", "code"), [("lead", 1), ("reviewer-1", 0), ("editor", 0)])
 def test_who_must_answer(tmp_path: Path, name: str, code: int) -> None:
     assert session.main(["keep", name, str(tmp_path), str(tmp_path / "none.json")]) == code
 
@@ -403,14 +315,3 @@ def test_the_article_belongs_to_the_quotation_it_heads(ready: Path) -> None:
 
 def test_every_reason_has_its_words() -> None:
     assert all(form.REVIEW_REASONS[reason]["en"].format(other="s1") for reason in doubts.REASONS) and "missing_topic" not in doubts.REASONS
-
-
-def test_what_a_session_read_is_laid_together_once(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """S6: it was done again for every doubted statement."""
-    found, record, asked = rounds._final(ready)
-    laid: list[Any] = []
-    build = doubts._read_by
-    monkeypatch.setattr(doubts, "_read_by", lambda *given: laid.append(given[1]) or build(*given))
-    better = {"corrected": [{"id": s["id"], "statement": statement(s["question"], "The Bank supervises banks.")} for s in found.statements]}
-    held, _ = doubts.corrected(found.statements, {s["id"]: doubt(s["id"]) for s in found.statements}, better, record)
-    assert len(held) == len(found.statements) and len(laid) == len(set(laid)) == len({s["session"] for s in found.statements}) < len(held)

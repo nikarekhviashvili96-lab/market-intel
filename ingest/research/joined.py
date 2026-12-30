@@ -17,7 +17,6 @@ from typing import Any
 from ingest.research import form, reader, roles, rounds, shown, skills
 
 _LIMIT = re.compile(r"(?:claude (?:ai )?usage limit reached|you['’]ve (?:hit|reached) your (?:[\w-]+ ){0,2}limit)(?!\w)", re.IGNORECASE)
-MEASURE_FILE = "measure.json"  # measure.py: how many of the owner's own questions the plan has
 REFUSAL_FILE = "refused.json"  # why a draft was not made; its folder is the reader's, where no session can write
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
@@ -148,8 +147,7 @@ def _planned(folder: Path) -> dict[str, Any]:
     return {
         "reason": None, "at_limit": at_limit, **_answered(kept), "methods": methods_of(kept), "plan": rounds.the_plan(folder).kept(), "given": rounds.given(folder),
         "queries": {session: shown.queries(folder, session) for session in kept if session in roles.SEARCHING},
-        "usage": {session: k["usage"] for session, k in kept.items()},
-        "measure": json.loads(measured.read_text(encoding="utf-8")) if (measured := folder / MEASURE_FILE).exists() else None, **_what_was_read(folder)}
+        "usage": {session: k["usage"] for session, k in kept.items()}, **_what_was_read(folder)}
 
 
 def _answered(kept: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:

@@ -202,32 +202,6 @@ as `other`, otherwise null. At most one doubt for a statement, and none when not
 - A quotation that is shorter than the sentence is no reason to doubt when the passage supports the sentence.
 - You add nothing, reword nothing and name no missing topic. A doubt rests on the documents, never on your memory.
 
-## doubts-again
-
-These statements were doubted once and then corrected. Judge each as it stands now, as if you had never seen it.
-
-## correct
-
-You put right statements that a reviewer doubted. Call `read_request` for the date and the documents of the run, then
-`read_draft`, every piece, several at once and up to five in one turn: each statement stands with its quotations, a passage
-around each, which may be only a piece of its article, and the `doubt` in words.
-
-For each statement read the article again, in the version in force today, and what it refers to; search and open more where
-that is needed. Then answer with `corrected`, once for each `id`:
-
-- `statement`: the statement as it should be, in the same form and for the same `question`. Say less where it said too much,
-  add the condition that was missing, or keep the sentence and give a better quotation. Quote only what you read
-  yourself or what the statement already quoted.
-- `statement` null when nothing you find supports it. That is an honest answer; a statement returned unchanged counts as
-  not corrected.
-
-The rules for a statement are those of every reading session: one fact with its condition and exception, in English, in
-your own words; every number stands in a document it names; `quotes` are copied letter for letter, 40 characters or more, with
-`translation` when they are not in English; `documents` are numbers of documents; `article` is the one the quotation stands
-in, or null; `level` is "law", "regulation", "guidance" or null; `figure` as it was unless the doubt is about it; `grade_row` only for an official grade, otherwise null.
-Never state that something does not exist unless the passage says so itself. Where the doubt is about "only", "never", "the
-first" or the like, quote the passage that says exactly that, or write "the reports read mention ..." without that word.
-
 ## editor
 
 You write the report. `read_draft` gives you, in pieces, the questions that have an answer and the statements that hold,
@@ -267,12 +241,3 @@ stretch it and never say a thing twice to reach a number.
 - What only the press says is told as "according to press reports" or "the press reported". A plan stays a plan. An
   official grade stands with its assessment and its date.
 - Never write that something does not exist unless a statement says so.
-
-## measure
-
-You compare two lists of questions. `read_draft` gives you both: `plan`, the questions somebody asked, and `list`, the
-questions somebody else had in mind. Answer for every entry of `list`, once each and in its order, with its `id` and, as `by`, the id of the one question
-of `plan` that asks for the same thing, or null when none does. A question of `plan` asks for it when a full answer to that
-question would have to contain the answer to the entry; a question on the same subject that could be answered without it
-does not. One question of `plan` may stand for several entries. The two lists may be about different subjects; then most
-entries, or all, get null.
