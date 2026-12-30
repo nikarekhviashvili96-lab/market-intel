@@ -67,7 +67,7 @@ def markdown(all_found: Sequence[Inputs], title: str, notes: Sequence[str] = ())
             lines.append(f"- tax_start: {tax.why}")
         for far in found.far_outside:
             lines.append(f"- Last year far outside (§4l): {far.driver} of {percent(far.last)} is far {far.direction} the rule's {percent(far.rule_bear)} to {percent(far.rule_bull)}"
-                         f"{' (cut by the limit)' if far.cut_by_limit else ''}{'; too far from any history to carry forward' if far.too_far else ''}.")
+                         f"{' (' + ' and '.join(case.capitalize() for case in far.cut_cases) + ' cut by the limit)' if far.cut_by_limit else ''}{'; too far from any history to carry forward' if far.too_far else ''}.")
         if found.year0.get("return_on_capital_median") is not None:
             lines.append(f"- Median return on invested capital of {found.year0['return_on_capital_years']} years: {percent(found.year0['return_on_capital_median'])}.")
         lines += [f"- MISSING: {name}" for name in found.missing]

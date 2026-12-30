@@ -70,6 +70,10 @@ def from_company(registry: Registry, company: measures.Company, ticker: str, pla
         newest = figures.latest("shares_outstanding", close.day if close else today or dt.date.max)
         preferred = figures.get("preferred_shares", None, last.end)
         opening = figures.get("borrowings", None, last.start - dt.timedelta(days=1))
+        # every count at a day, and every day of a count not taken: what `document.with_market` redoes the market value from
+        days = sorted({figure.end for figure in figures.all if figure.line == "shares_outstanding" and figure.segment is None and figure.start is None})
+        counts = tuple((day, figures.get("shares_outstanding", None, day).last.value / MILLION) for day in days)
+        not_taken = tuple(sorted({gap.end for gap in figures.gaps if gap.line == "shares_outstanding" and gap.start is None}))
         return Stored(
             ticker=ticker, years=years, financial=False, playbooks=playbooks,
             filing=f"{report.form or 'annual report'} filed {report.filed}, {report.id}" if report else "",
@@ -91,4 +95,5 @@ def from_company(registry: Registry, company: measures.Company, ticker: str, pla
             diluted_average=_at(figures, "weighted_shares_diluted", last, True), basic_average=_at(figures, "weighted_shares_basic", last, True),
             newest_cover=None if newest is None else newest.last.value / MILLION, newest_cover_day=None if newest is None else newest.last.end,
             price=close.value if close else None, price_day=close.day if close else None, risk_free=risk_free, risk_free_day=risk_free_day,
-            failed_checks=tuple(sorted({(check.name, end) for (_, end), checks in company.failed.items() for check in checks})), today=today)
+            failed_checks=tuple(sorted({(check.name, end) for (_, end), checks in company.failed.items() for check in checks})), today=today,
+            counts=counts, counts_refused=not_taken)
