@@ -44,6 +44,7 @@ INCOME = "us-gaap:OperatingIncomeLoss"
 OWN_NAME, OTHER_NAME = "its own name", "another measure's name"
 BEFORE_TAX = re.compile(r"us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxes(?!Domestic|Foreign)\w*")  # the company's earnings before tax
 KINDS = ("a profit of the segment", "earnings before tax", "gross profit")  # what another measure is, by its rank
+WITH_ITEMS = "exact with the items the file gives segment by segment"
 NAMED_YEARS = 2  # a line under another name closes the sum only when one name does so in at least this many years of a file, and in every year that differs
 _PROFIT = re.compile("Profit|Income|Earnings")
 _NO_PROFIT = re.compile("Revenue|Expense|Cost|Interest|Nonoperating|OtherIncome|Comprehensive|EquityMethod|Investment|PerShare|NetIncome|Deferred|Payable|Paid")
@@ -94,6 +95,7 @@ class Table:
     total_under: str = ""  # the name of the total, when the file gives it under another of the names of revenue
     rounding: Decimal = Decimal(0)  # how far the sum may lie from the total by the rounding the file states for each amount
     report: int = 0  # which of a company's reports it is from, the newest being 1; set when reports are joined
+    filed_as: dict[str, str] = field(default_factory=dict)  # a row's name here → the name its own report gives it, where a newer name was carried back
 
     @property
     def added(self) -> Decimal:
@@ -115,7 +117,7 @@ class Table:
         if self.difference == 0:
             return "exact with a line the file gives under another name" if self.named else "exact"
         if self.inside and self.difference == sum(self.inside.values(), Decimal(0)):
-            return "exact with the items the file gives segment by segment"
+            return WITH_ITEMS
         if abs(self.difference) <= self.rounding:
             return "exact to the rounding the file states"
         if sum(self.segments.values(), Decimal(0)) in self.subtotals.values():
@@ -128,7 +130,9 @@ class Table:
 
     def rows(self) -> list[tuple[str, str, Decimal]]:
         """What a reader is shown, each under its own name: (name, "segment" | "item" | "line", amount). They add up to the total."""
-        return [*((name, "segment", value) for name, value in self.segments.items()), *((name, "item", value) for name, value in self.items.items()),
+        within = self.inside if self.verdict == WITH_ITEMS else {}  # only then are they a part of the sum
+        return [*((name, "segment", value) for name, value in self.segments.items()),
+                *((name, "item", value) for source in (self.items, within) for name, value in source.items()),
                 *((name, "line", value) for name, value in self.named.items())]
 
 
@@ -490,7 +494,9 @@ def series(reports: list[dict[str, list[Table]]]) -> Series:
             joined.kinds = {line: "revenue" if line == "revenue" else kind(tag, found) for line, (tag, _) in lines.items()}
             joined.joined = 1 if lines else 0
             continue
-        why = _join(joined, {line: found[tag] for line, (tag, _) in lines.items()})
+        other = any(tag != joined.names[line][0] and kind(tag, found) != joined.kinds[line] for line, (tag, _) in lines.items()
+                    if line != "revenue" and line in joined.names)
+        why = "it gives another measure by segment" if other else _join(joined, {line: found[tag] for line, (tag, _) in lines.items()})
         if why:
             joined.left_out.append(f"report {number}: {why}")
             joined.left_out += [f"report {later}: the report after it was left out" for later in range(number + 1, len(reports) + 1)]
@@ -526,23 +532,49 @@ def _join(joined: Series, older: dict[str, list[Table]]) -> str:
     def renamed(table: Table) -> dict[str, Decimal]:
         return {names.get(name, name): value for name, value in table.segments.items()}
 
+    def carried(line: str, table: Table) -> None:
+        """The older report's table under the newest names; what the report itself calls each row is kept beside it."""
+        table.filed_as |= {new: old for old in table.segments if (new := names.get(old, old)) != old}
+        table.segments = renamed(table)
+        for rows in (table.items, table.named, table.inside):
+            for old in [name for name in rows if (line, name) in outside]:
+                rows[outside[line, old]] = rows.pop(old)
+                table.filed_as[outside[line, old]] = old
+
     for _, newer, table in both:
         if newer.segments != renamed(table):
             same = set(newer.segments) == set(renamed(table))
             return "a year both hold has other amounts for the same segments (restated)" if same else "a year both hold has other segments (cut anew)"
+    outside = _outside_renamed(both)
     for line, newer, table in both:  # the same segments and amounts; where only the older report names the lines that close the sum, it stands
         if not newer.shown and table.shown:
-            table.segments = renamed(table)
+            carried(line, table)
             joined.years[line][joined.years[line].index(newer)] = table
     for line, new in joined.years.items():
         have = {(table.end, table.currency) for table in new}
         for table in older[line]:
             if (table.end, table.currency) not in have:
-                table.segments = renamed(table)
+                carried(line, table)
                 new.append(table)
         new.sort(key=lambda table: (table.end, table.start, table.currency), reverse=True)
     joined.renamed |= names
     return ""
+
+
+def _outside_renamed(both: list[tuple[str, Table, Table]]) -> dict[tuple[str, str], str]:
+    """(line, a name the older report gives a row outside the segments) → the name the newer report gives it: in every year both show, the
+    older name stands with an amount that exactly one row of the newer report has under a name the older report does not use. A name that
+    fits two, or that fits in one year and not in another, is carried nowhere."""
+    found: dict[tuple[str, str], set[str]] = {}
+    for line, newer, table in both:
+        if not (newer.shown and table.shown):
+            continue
+        new, old = [{**one.items, **one.named, **(one.inside if one.verdict == WITH_ITEMS else {})} for one in (newer, table)]
+        for name, value in old.items():
+            if name not in new:
+                fit = {other for other, amount in new.items() if amount == value and other not in old}
+                found[line, name] = found[line, name] & fit if (line, name) in found else fit
+    return {key: next(iter(fit)) for key, fit in found.items() if len(fit) == 1}
 
 
 # ── what is stored ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -581,8 +613,9 @@ def kept(joined: Series) -> list[Kept]:
         for table in years:
             if not table.shown or table.total is None:
                 continue
-            named = [(plain(name) if what == "segment" else OUTSIDE + plain(name), name if what == "line" else f"{table.tag} [{name}]", what, value)
-                     for name, what, value in table.rows()]
+            named = [(plain(name) if what == "segment" else OUTSIDE + plain(name),
+                      own if what == "line" else f"{table.tag} [{own}]", what, value)  # the place: as the report it is read from calls it
+                     for name, what, value in table.rows() for own in [table.filed_as.get(name, name)]]
             if len({name for name, *_ in named}) != len(named):
                 continue
             rows += [Kept(table.report, joined.kinds.get(line, line), name, table.start, table.end, table.currency, value, table.total, place,

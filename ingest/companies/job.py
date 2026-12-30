@@ -54,6 +54,7 @@ FISCAL_YEAR, TWELVE_MONTHS = "fiscal year", "last twelve months"
 # has no line of ours and is not stored. The measures are those of the block Business and the operating income itself, by fiscal year.
 SEGMENT_LINES = {"revenue": "revenue", "operating income": "operating_income", "earnings before tax": "pretax_income", "gross profit": "gross_profit"}
 SEGMENT_MEASURES = ("revenue_shown", "revenue_growth", "operating_income_shown", "operating_margin")
+NOT_NOW = "not in the segments as the company's newest annual reports give them"  # a segment's year of an older cut; the reason is NO_SEGMENTS
 READ, THERE, NOT_READ = "read from the reports' own files", "already stored for the newest annual report", "not read"
 
 
@@ -234,7 +235,7 @@ class Job:
         if not sec.is_about(facts, cik):
             raise Refused(NOT_ABOUT_IT)
         details, found, late = self.understood(record, facts, cik, ticker, one)
-        parts = self.segments(one.company, cik, about, found) if found else []  # before the transaction: it asks the SEC
+        parts = self.segments(one.company, cik, about, found) if found else None  # before the transaction: it asks the SEC
         with self.store.transaction():
             company = one.company
             if company is None:
@@ -300,16 +301,18 @@ class Job:
                         strict=True)), found, late
 
     # ── its segments ──
-    def segments(self, company: uuid.UUID | None, cik: int, about: Any, found: Figures) -> list[tuple[str, segments.Kept]]:
+    def segments(self, company: uuid.UUID | None, cik: int, about: Any, found: Figures) -> list[tuple[str, segments.Kept]] | None:
         """Revenue and the profit line by segment out of the own data files of the three newest annual reports: (the report's number, the
         amount) for every year that adds up to the company's total, in the file and in the figures read above. Nothing is asked when the
         newest annual report has its segments stored: a new file comes once a year. WHATEVER FAILS HERE COSTS THE COMPANY NOTHING ELSE: its
-        other figures are stored all the same, and the end is counted in the log."""
+        other figures are stored all the same, and the end is counted in the log.
+        A list is the series as the newest reports give it, and what is shown by segment follows it alone; None says that nothing was read
+        anew (stored already, or a failure), and then nothing that stands by segment changes."""
         try:
             wanted = annuals(about, {document.id: str(document.filed) for document in {figure.document for figure in found.all} if document.form == "10-K"})
             if company and wanted[0][0] in {row[1] for row in self.store.figures(company) if row[11] is not None}:
                 self.by_segment[THERE] += 1
-                return []
+                return None
             reports = [segments.by_name(segments.read(self.data_file(cik, number, document), cik, None)) for number, document in wanted]
             rows = []
             for row in segments.kept(segments.series(reports)):
@@ -324,7 +327,7 @@ class Job:
         except Exception as exc:  # noqa: BLE001 — its text could hold anything; the company's other figures are still stored
             self.by_segment[NOT_READ] += 1
             self.faults[type(exc).__name__] += 1
-        return []
+        return None
 
     def data_file(self, cik: int, number: str, document: str | None) -> bytes:
         """One annual report's own data file: under the name that follows from the record, or under the one the folder's list gives. Only
@@ -342,8 +345,11 @@ class Job:
         return body
 
     # ── its figures ──
-    def figures(self, company: uuid.UUID, found: Figures, print_: str, ticker: str | None, parts: Sequence[tuple[str, segments.Kept]] = ()) -> str | None:
-        """Stores what is new, then checks and calculates on the figures as they are stored. Gives back what the owner must know."""
+    def figures(self, company: uuid.UUID, found: Figures, print_: str, ticker: str | None,
+                parts: Sequence[tuple[str, segments.Kept]] | None = None) -> str | None:
+        """Stores what is new, then checks and calculates on the figures as they are stored. Gives back what the owner must know.
+        By segment the figures are append-only too, so the rows of an older cut of the segments stay; the measures are calculated only on
+        the rows of the series read now (`parts`), never across two cuts."""
         of: dict[Document, list[Figure]] = {}
         for figure in found.all:
             of.setdefault(figure.document, []).append(figure)
@@ -361,19 +367,23 @@ class Job:
             "company_id": company, "document_id": there[number].id, "way": "sec", "mapping_version": there[number].mapping_version,
             "line_id": SEGMENT_LINES[part.line], "line_version": self.registry.version[0], "segment": part.name, "period_start": part.start,
             "period_end": part.end, "value": part.value, "unit": "money", "currency": CURRENCY, "kind": "structured", "place": part.place[:1000],
-            "note": part.note or None} for number, part in parts if number in there], once=True)
+            "note": part.note or None} for number, part in parts or () if number in there], once=True)
+        series = {(number, SEGMENT_LINES[part.line], part.name, part.start, part.end) for number, part in parts or ()}
 
         numbers, kept = {}, {}
         for number, source, kind, filed, link, amends, form, line, value, start, end, segment, place, note in self.store.figures(company):
             document = Document(source, kind, filed, link, amends, form=form)
             figure = Figure(line, value, end, document, place, start, segment, note or "", is_stand_in(place, note or "", self.names), is_weak(note or "", self.names))
+            if segment is not None and (source, line, segment, start, end) not in series:
+                continue  # of an older cut, or nothing was read anew
             numbers[figure] = number
             if segment is None:  # the segments come from the reports' own files, not from the answer the stored figures are held against
                 kept.setdefault(source, set()).add(figure)
         differ = sum(kept.get(document.id) != set(read) for document, read in of.items())
         whole = Figures(numbers, [gap for gap in found.gaps if gap.document.id in kept])
         checks = self.check(company, whole)
-        self.measure(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers)
+        self.measure(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers,
+                     None if parts is None else min((part.start for _, part in parts), default=dt.date.max))
         return (f"The SEC now gives other figures for {differ} of the reports already stored; the figures stored first were kept." if differ else None)
 
     def document(self, company: uuid.UUID, document: Document, found: Sequence[Figure], print_: str) -> Row:
@@ -391,11 +401,15 @@ class Job:
             for check in checks], once=True)
         return checks
 
-    def measure(self, company: uuid.UUID, about: measures.Company, numbers: dict[Figure, int]) -> None:
+    def measure(self, company: uuid.UUID, about: measures.Company, numbers: dict[Figure, int], since: dt.date | None = None) -> None:
         """Every measure for five fiscal years and the last twelve months. A result that says what the newest stored one says is
         not stored again; its fingerprint holds the one before it, so that a result that comes back is the newest again.
         By segment: the measures of SEGMENT_MEASURES for the fiscal years (a report's file gives no quarter by segment here); for a row
-        outside the segments only its amount. A segment's year without a value gets no row: the reasons of the table are the company's."""
+        outside the segments only its amount. A segment's year without a value gets no row of its own.
+        `since` is the first day of the series by segment read now, None when none was read: then `about` holds no figure by segment and
+        nothing by segment is stored. With a series, EVERY result by segment that stands and that the series does not give is followed by
+        one without a value: the company has cut its segments anew or restated them, and a year of the old cut must not be shown beside
+        the new one, nor a growth be worked out across the two."""
         twelve = about.figures.last_twelve_months()
         years = [(FISCAL_YEAR, year) for year in about.figures.years[-5:]]
         columns: list[tuple[str, Column | None]] = [*years, (TWELVE_MONTHS, twelve)]
@@ -404,11 +418,13 @@ class Job:
                    if name in self.registry.measures and (name == "revenue_shown" or not segment.startswith(segments.OUTSIDE))]
         before = self.store.results(company)
         rows, rests = [], {}
+        given: set[tuple[str, str, int | None, str | None]] = set()
         for basis, column, name, segment in wanted:
             one = self.registry.measures[name]
             result = measures.calculate(self.registry, about, one.id, column, segment)
             if segment and result.value is None:
-                continue
+                continue  # what stood for it from before is followed below by a result without a value
+            given.add((name, basis, column.fiscal_year if column else None, segment))
             used = sorted({numbers[reported.last] for reported in result.figures})
             row = {"measure_id": one.id, "measure_version": one.version, "unit": one.unit, "basis": basis,
                    "fiscal_year": column.fiscal_year if column else None, "period_start": first_day(column), "period_end": column.at if column else None,
@@ -425,6 +441,20 @@ class Job:
             row["fingerprint"] = fingerprint(said, used, chain[-1:])
             rows.append({"company_id": company, "segment": segment, **row})
             rests[row["fingerprint"]] = used
+        for key, chain in before.items() if since is not None else ():
+            name, basis, year, segment = key
+            if segment is None or key in given or name not in self.registry.measures:
+                continue
+            one = self.registry.measures[name]
+            row = {"measure_id": name, "measure_version": one.version, "unit": one.unit, "basis": basis, "fiscal_year": year, "period_start": None,
+                   "period_end": None, "value": None, "currency": None, "reason": measures.NO_SEGMENTS,
+                   "detail": NOT_NOW + (f"; comparable from {since}" if since != dt.date.max else ""), "restated": False, "notes": [], "failed_checks": [],
+                   "close_day": None, "close_price": None}
+            said = row | {"segment": segment}
+            if chain[-1] != fingerprint(said, [], chain[-2:-1]):
+                row["fingerprint"] = fingerprint(said, [], chain[-1:])
+                rows.append({"company_id": company, "segment": segment, **row})
+                rests[row["fingerprint"]] = []
         stored = self.store.add("measures", rows, "id, fingerprint")
         self.store.add("measure_figures", [{"measure_id": measure, "figure_id": figure, "company_id": company}
                                            for measure, print_ in stored for figure in rests[print_]])

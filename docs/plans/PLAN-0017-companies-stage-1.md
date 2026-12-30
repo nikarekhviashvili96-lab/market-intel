@@ -932,3 +932,21 @@ nothing stored, no page, no migration, no new permission in the workflow, no new
   the other measures (no definition). **Not verified:** the read against the real database (its tests run on GitHub only) and against the SEC.
   **The page as it is already shows every stored segment** as its own block (`web/lib/companies/view.ts`): after a reading the rows "Not in a
   segment: …" stand there as blocks too, without the sentence on since when and without the other measure's name, until the page's own change.
+- 2026-12-30 — **the review's finding H1 (high), corrected before the merge:** the figures by segment are append-only, so after a company cuts its
+  segments anew the rows of the old cut stay, and the measures were worked out over all of them: a growth across two cuts (in the reviewer's case
+  Microsoft's 94,151 of the new cut over 63,364 of the old one, +48.6 % where +9.3 % is true). Now the measures by segment stand **only on the rows of
+  the series read in that reading** (the report, the line, the name and the year of each row), and every result by segment that stood and that the
+  series does not give is followed by one without a value: reason "segments not available in structured data", detail "not in the segments as the
+  company's newest annual reports give them; comparable from <day>". The view of the current results then shows no value there. **The contract with
+  the page: it reads the segments only from the measures; a segment's year without a value is absent.** When no series is read (stored already, a
+  file not there, a failure) nothing that stands by segment changes. Covered by tests: a new cut, a segment only the old cut has, a restated year (it
+  stands as the newest report gives it, and the growth on it), an unreadable newest report, a series of which nothing can be stored.
+- 2026-12-30 — the review's further points: **M2** the items a file gives segment by segment, when they close the sum, are stored as a row outside
+  the segments (the rows add up to the total); **M3** a row outside the segments that an older report calls otherwise carries its newest name back
+  when, in the years both show, exactly one row of the newer report has its amount (Alphabet's hedging line stands under one name, and so does P&G's
+  corporate part); **L4** an older report whose profit by segment is another measure (neither the same name nor the same kind) is not joined;
+  **L7** `place` names a row as the report it is read from calls it. 19 of these rules broken on purpose, each caught; 1,291 tests of the package.
+- 2026-12-30 — **several named lines (Boeing, Nvidia), tried and left "not shown":** the file puts Nvidia's three lines (6,386, 1,997, 527) on the
+  corporate member beside five other figures of that member (interest, investment income, the totals), all as positive amounts, and Boeing's likewise
+  among ten; the data file holds no calculation that says which of them belong to the reconciliation or with which sign. Taking them would be a search
+  for a subset that fits, which is guessing. The rule "total less the company's own sum" stays off (the owner's decision).

@@ -275,3 +275,88 @@ def test_two_rows_that_would_carry_one_name_leave_their_year_out() -> None:
     twins = [fact(100), fact(60, (SEG, "inv:CloudMember")), fact(40, (SEG, "inv:CloudSegmentMember"))]
     joined = segments.series([segments.by_name(segments.read(file(*twins), 11, None))])
     assert joined.years["revenue"][0].shown and segments.kept(joined) == []
+
+
+# ── a later reading: the segments cut anew, restated, or not readable (review of 2026-12-30, H1) ───────────────────
+ONLY_BEFORE = {"recent": {name: values[2:] for name, values in FILINGS["recent"].items()}}
+RECUT = year(Y2025, (1000, 700, 300), (200, 150, 80, -30))  # the new cut: Cloud 700 where the old cut would have had 600
+
+
+def a_year_ago(world: World) -> World:
+    """The company as it was read when its record named the report of 2024 only: 2024 stored in the old cut, Cloud 500 and Devices 300."""
+    world.sec.company(11, filings=ONLY_BEFORE)
+    world.sec.answers[address(BEFORE, "inv-2024_htm.xml")] = file(*EARLIER, *OLDEST)
+    assert world.run() == 0 and current(world, "revenue_shown") == {("Cloud", 2024): 500 * MILLION, ("Devices", 2024): 300 * MILLION}
+    world.sec.company(11, filings=FILINGS)
+    return world
+
+
+def current(world: World, name: str) -> dict[tuple[str, int], Decimal]:
+    """What stands by segment: of each segment and year the newest result, when it has a value (so reads the page)."""
+    last = {(row["segment"], row["fiscal_year"]): row for row in world.db.tables["measures"] if row["measure_id"] == name and row["segment"] is not None}
+    return {key: row["value"] for key, row in last.items() if row["value"] is not None}
+
+
+def by_segment_rows(world: World) -> list[dict[str, Any]]:
+    return [row for row in world.db.tables["measures"] if row["segment"] is not None]
+
+
+def test_segments_cut_anew_never_give_a_growth_across_the_two_cuts_and_the_old_cuts_years_stand_no_more(world: World) -> None:
+    a_year_ago(world).sec.answers[address(NEWEST, "inv-2025_htm.xml")] = file(*RECUT)
+    assert world.run(refresh=True) == 0 and world.db.ends()[-1] == ("stored", None)
+    assert current(world, "revenue_shown") == {("Cloud", 2025): 700 * MILLION, ("Devices", 2025): 300 * MILLION}
+    assert current(world, "revenue_growth") == {}  # not 700 over the old cut's 500
+    assert {key[1] for name in job.SEGMENT_MEASURES for key in current(world, name)} == {2025}
+    assert ("revenue", "Cloud", 2024) in by_segment(world)  # the figure of the old cut is kept, as every figure is
+    [gone] = [row for row in by_segment_rows(world) if (row["measure_id"], row["segment"], row["fiscal_year"], row["value"]) == ("revenue_shown", "Cloud", 2024, None)]
+    assert (gone["reason"], gone["detail"]) == ("segments not available in structured data", job.NOT_NOW + "; comparable from 2025-01-01")
+    count = len(by_segment_rows(world))
+    assert world.run(refresh=True) == 0 and len(by_segment_rows(world)) == count  # and it is said once
+
+
+def test_a_segment_that_only_the_old_cut_has_stands_no_more(world: World) -> None:
+    phones = [one.replace("inv:DevicesSegmentMember", "inv:PhonesMember") for one in RECUT]
+    a_year_ago(world).sec.answers[address(NEWEST, "inv-2025_htm.xml")] = file(*phones)
+    world.run(refresh=True)
+    assert set(current(world, "revenue_shown")) == {("Cloud", 2025), ("Phones", 2025)} and not [key for key in current(world, "operating_margin") if key[0] == "Devices"]
+
+
+def test_a_restated_year_stands_as_the_newest_report_gives_it_and_the_growth_is_worked_out_on_it(world: World) -> None:
+    restated = year(Y2024, (800, 600, 200), (160, 120, 60, -20))
+    a_year_ago(world).sec.answers[address(NEWEST, "inv-2025_htm.xml")] = file(*RECUT, *restated)
+    world.run(refresh=True)
+    assert current(world, "revenue_shown") == {("Cloud", 2025): 700 * MILLION, ("Devices", 2025): 300 * MILLION, ("Cloud", 2024): 600 * MILLION,
+                                               ("Devices", 2024): 200 * MILLION}
+    growth = current(world, "revenue_growth")
+    assert set(growth) == {("Cloud", 2025), ("Devices", 2025)} and abs(growth["Cloud", 2025] - Decimal(1) / 6) < Decimal("1e-20") and growth["Devices", 2025] == Decimal("0.5")
+    assert sorted(row["value"] / MILLION for row in world.db.tables["figures"] if (row["line_id"], row["segment"], row["period_end"].year) == (
+        "revenue", "Cloud", 2024)) == [500, 600]  # both figures are kept, each under its report
+    assert not [row for row in by_segment_rows(world) if row["restated"]]  # and the result stands on the newest report's alone
+
+
+@pytest.mark.parametrize("newest", [404, b"<html/>"], ids=["not there", "no XBRL"])
+def test_when_the_newest_report_cannot_be_read_nothing_that_stands_by_segment_changes(world: World, newest: Any) -> None:
+    a_year_ago(world).sec.answers[address(NEWEST, "inv-2025_htm.xml")] = newest
+    count = len(by_segment_rows(world))
+    assert world.run(refresh=True) == 0 and world.db.ends()[-1] == ("stored", None) and len(by_segment_rows(world)) == count
+    assert current(world, "revenue_shown") == {("Cloud", 2024): 500 * MILLION, ("Devices", 2024): 300 * MILLION}
+
+
+def test_a_growth_that_stood_and_has_no_year_before_it_in_the_new_series_stands_no_more(world: World) -> None:
+    with_files(world).run()
+    assert ("Cloud", 2025) in current(world, "revenue_growth")
+    world.db.tables["figures"] = [row for row in world.db.tables["figures"] if not row["segment"]]  # so that the files are asked for again
+    world.sec.answers[address(NEWEST, "inv-2025_htm.xml")] = file(*RECUT)
+    world.sec.answers[address(BEFORE, "inv-2024_htm.xml")] = file(*OLDEST)
+    world.run(refresh=True)
+    assert current(world, "revenue_growth") == {} and set(current(world, "revenue_shown")) == {("Cloud", 2025), ("Devices", 2025)}
+
+
+def test_a_series_of_which_nothing_can_be_stored_ends_what_stood_and_says_so_once(world: World) -> None:
+    other = year(Y2025, (990, 600, 390), (190, 150, 70, -30))  # adds up, but to other totals than the SEC's collected figures: no row is stored
+    a_year_ago(world).sec.answers[address(NEWEST, "inv-2025_htm.xml")] = file(*other)
+    assert world.run(refresh=True) == 0 and not [key for name in job.SEGMENT_MEASURES for key in current(world, name)]
+    assert {row["detail"] for row in by_segment_rows(world) if row["value"] is None} == {job.NOT_NOW}
+    count = len(by_segment_rows(world))
+    assert world.run(refresh=True) == 0 and len(by_segment_rows(world)) == count
+    assert [asked.rsplit("/", 1)[1] for asked in world.sec.asked if "/Archives/" in asked] == ["inv-2025_htm.xml", "inv-2024_htm.xml"]  # read again, said once

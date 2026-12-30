@@ -459,3 +459,59 @@ def test_where_only_the_older_report_names_the_lines_that_close_a_year_the_older
     assert found.years["operating income"][1].items == {CORPORATE: -3} and set(found.years["operating income"][1].segments) == {"own:OneMember", "own:TwoMember"}
     assert [table.report for table in found.years["operating income"]] == [1, 2, 2] and [table.report for table in found.years["revenue"]] == [1, 1, 2]
     assert found.since == dt.date(2023, 1, 1) and found.kinds == {"revenue": "revenue", "operating income": "operating income"} and segments.Series().since is None
+
+
+# ── the review of 2026-12-30: M2, M3, L4, L7 ───────────────────────────────────────────────────────────────────────
+def test_items_given_segment_by_segment_that_close_the_sum_stand_as_a_row_of_their_own() -> None:
+    parts = (fact(97), fact(60, ONE, (ITEM, OPERATING)), fact(40, TWO, (ITEM, OPERATING)), fact(-2, ONE, (ITEM, ELIMINATION)), fact(-1, TWO, (ITEM, ELIMINATION)))
+    alone = table(*parts)
+    assert (ELIMINATION, "item", -3) in alone.rows() and sum(value for *_, value in alone.rows()) == alone.total == 97
+    given = table(*parts, fact(-3, (ITEM, ELIMINATION)))  # given for the company too: it is a row once
+    assert [row for row in given.rows() if row[1] == "item"] == [(ELIMINATION, "item", -3)] and sum(value for *_, value in given.rows()) == 97
+    rows = segments.kept(segments.series([wide(*parts)]))
+    assert sum(row.value for row in rows) == 97 and [row.value for row in rows if row.name.startswith(segments.OUTSIDE)] == [-3]
+
+
+def line_years(tag: str, *years: tuple[tuple[str, str], int, int, int]) -> dict[str, list[segments.Table]]:
+    """Revenue by segment, and a line of the company under `tag` that closes the sum in each year."""
+    return wide(*(one for period, first, second, extra in years for one in (
+        fact(first + second + extra, period=period), fact(first, ONE, period=period), fact(second, TWO, period=period), fact(extra, tag=tag, period=period))))
+
+
+def test_a_row_outside_the_segments_that_an_older_report_calls_otherwise_carries_its_newest_name_back() -> None:
+    newest, older = line_years(OTHER, (YEAR, 60, 40, 7), (OLD, 50, 30, 5)), line_years(HEDGING, (OLD, 50, 30, 5), (OLDER, 45, 25, 4))
+    found = segments.series([newest, older])
+    [now], [then] = set(found.years["revenue"][0].named), set(found.years["revenue"][2].named)
+    assert ends(found) == [2025, 2024, 2023] and now == then and "Other" in now and found.years["revenue"][2].filed_as == {now: now.replace("OtherCorporateIncome", "HedgingGains")}
+    rows = segments.kept(found)
+    assert not [row for row in rows if "Hedging" in row.name] and len({row.name for row in rows if row.name.startswith(segments.OUTSIDE)}) == 1
+    assert {("Hedging" in row.place, row.end.year) for row in rows if row.name.startswith(segments.OUTSIDE)} == {(False, 2025), (False, 2024), (True, 2023)}
+
+
+def test_a_row_outside_whose_amount_two_newer_rows_have_keeps_its_own_name() -> None:
+    def both(tag: str, item: str, *years: tuple[tuple[str, str], int]) -> dict[str, list[segments.Table]]:
+        return wide(*(one for period, extra in years for one in (
+            fact(100 + 2 * extra, period=period), fact(60, ONE, period=period), fact(40, TWO, period=period), fact(extra, (ITEM, item), period=period),
+            fact(extra, tag=tag, period=period))))
+
+    found = segments.series([both(OTHER, "inv:UnallocatedCostsMember", (YEAR, 7), (OLD, 5)), both(HEDGING, CORPORATE, (OLD, 5), (OLDER, 4))])
+    assert ends(found) == [2025, 2024, 2023] and any("Hedging" in name for name in found.years["revenue"][2].named) and not found.years["revenue"][2].filed_as
+
+
+def test_an_older_report_whose_profit_by_segment_is_another_measure_is_not_joined() -> None:
+    older = (*year(OLD, (ONE, 50, 5), (TWO, 30, 3)), *year(OLDER, (ONE, 45, 4), (TWO, 25, 2)))
+    found = joined(NEWEST, tuple(one.replace(INCOME, "us-gaap:GrossProfit") for one in older))
+    assert ends(found) == ends(found, "operating income") == [2025, 2024] and found.left_out == ["report 2: it gives another measure by segment"]
+    assert found.kinds["operating income"] == "operating income"
+
+
+def test_the_place_of_a_renamed_segment_is_the_name_its_own_report_gives_it() -> None:
+    found = joined(NEWEST, (*year(OLD, (A, 50, 5), (TWO, 30, 3)), *year(OLDER, (A, 45, 4), (TWO, 25, 2))))
+    places = {(row.name, row.end.year, row.place) for row in segments.kept(found) if row.line == "revenue" and row.name == "One"}
+    assert places == {("One", 2025, f"{REVENUE} [own:OneMember]"), ("One", 2024, f"{REVENUE} [own:OneMember]"), ("One", 2023, f"{REVENUE} [own:AMember]")}
+
+
+def test_an_older_report_with_the_same_kind_of_profit_under_another_name_is_joined() -> None:
+    older = (*year(OLD, (ONE, 50, 5), (TWO, 30, 3)), *year(OLDER, (ONE, 45, 4), (TWO, 25, 2)))
+    found = joined(tuple(one.replace(INCOME, "inv:SegmentOperatingProfit") for one in NEWEST), tuple(one.replace(INCOME, "inv:SegmentProfitLoss") for one in older))
+    assert ends(found, "operating income") == [2025, 2024, 2023] and found.kinds["operating income"] == "a profit of the segment" and not found.left_out
