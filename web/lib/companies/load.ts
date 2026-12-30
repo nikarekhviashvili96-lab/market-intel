@@ -88,7 +88,7 @@ export function parseCompany(raw: string): { id: string } | { ticker: string } |
   return TICKER.test(text.toUpperCase()) ? { ticker: sameTicker(text) } : null;
 }
 
-const schema = (supabase: SupabaseClient) => supabase.schema("companies");
+export const schema = (supabase: SupabaseClient) => supabase.schema("companies");
 type Db = ReturnType<typeof schema>;
 
 async function rows<T>(ask: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
@@ -97,7 +97,7 @@ async function rows<T>(ask: PromiseLike<{ data: unknown; error: unknown }>): Pro
   return data as T[];
 }
 /** Every row of a read, however many: one answer holds at most 1,000. `order` ends with what tells two rows apart; "-" is newest first. */
-const every = <T,>(db: Db, table: string, columns: string, order: string[], narrow: (query: ReturnType<ReturnType<Db["from"]>["select"]>) => ReturnType<ReturnType<Db["from"]>["select"]>): Promise<T[]> =>
+export const every = <T,>(db: Db, table: string, columns: string, order: string[], narrow: (query: ReturnType<ReturnType<Db["from"]>["select"]>) => ReturnType<ReturnType<Db["from"]>["select"]>): Promise<T[]> =>
   readAllRows<T>((from, to, counted) => {
     let query = narrow(db.from(table).select(columns, counted ? { count: "exact" } : undefined));
     for (const column of order) query = (column.startsWith("-") ? query.order(column.slice(1), { ascending: false }) : query.order(column)) as typeof query;

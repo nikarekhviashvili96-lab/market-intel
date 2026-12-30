@@ -618,3 +618,35 @@ After the review of the new page on 2026-12-30 (its points C1 to C9):
   GitHub's check of #355 had shown); a figure's spoken name holds the words that are seen.
 - 2026-12-30 — T5 and T6: the new page was run in a browser (375 and 1440 px, light and dark) and its pictures stand in `docs/screens/companies`, in place of those of the first version; a phone shows 3,503 px instead of 5,273. This ends
   the "not verified" of the lines above about the browser and the pictures. Not seen yet: a real company on this page.
+
+T9, "Add a company" on the list page (`web/app/api/companies/add/`, `web/app/companies/AddCompany.tsx`, `web/lib/companies/add.ts` and
+`ask.ts`), choices of the builder of 2026-12-29. Tested with a stand-in for the database and for GitHub; no run was started from the site
+and no real company has been added:
+
+- 2026-12-29 — T9: **a wish can never be deleted** (the table only adds), so everything that can refuse a press is asked before the wish is
+  stored: the company already there, the day's limit, the last two minutes, the site's start token, and GitHub's list of runs.
+- 2026-12-29 — T9: **one press in two minutes, for any ticker, and none while a run is going**: the second one is refused with a sentence and stores
+  nothing, as at Research. A run reads its wishes once at its start, so a wish stored during it could be missed. Two presses in the
+  same second store both wishes and start one run, which reads both.
+- 2026-12-29 — T9: **the ticker is never sent to GitHub**: the site sends the mode "read" alone, and the job finds the wish in the table.
+- 2026-12-29 — T9: **whether the SEC knows a ticker is told by the job**, not by the site, which asks the SEC nothing. So an unknown ticker does leave a wish
+  in `additions`, and a line in the list, but no company; a company already on the site leaves no row at all.
+- 2026-12-29 — T9: **ten a day** is counted as the job counts it (companies stored since midnight in Tbilisi). The job decides again.
+- 2026-12-29 — T9: **a company asked for a second time is a new wish**, when the first one has no company yet. The job may then meet two wishes for one
+  company; the second is answered "already on the site".
+- 2026-12-29 — T9: **the list looks again by itself every 15 seconds, for 15 minutes after the press**, only while it is in view, and reads the
+  database alone. After that it says "No answer came". The site does not ask GitHub how a run ended, so it says that the reading did not
+  start or failed, and not which. The line under the box speaks of the company asked for last for one hour.
+- 2026-12-29 — T9: **when GitHub refuses the start** the wish stays; the sentence says so, and that Add can be pressed again in two minutes.
+- 2026-12-29 — T9: **no "Refresh" button** for a stored company: the specification asks for none. The workflow's own tick "refresh", by hand in
+  GitHub, stays the way to read stored companies again.
+- 2026-12-29 — T9: the browser check of the list now expects "No answer came" for the sample's old wish; a company's own page keeps "Waiting to be read".
+- 2026-12-30 — T9 stands on the new company page (branch `companies-add-company-2`), the work of 2026-12-29 whole. New since then, each with its test:
+  - **the industry in the list** reads as at the head of the company's page: the playbook's title, "No playbook fits" when `none` is stored or
+    chosen, "No industry yet" when nothing is. This ends the T6 line that the list writes the word "none". "Draft" is not repeated in the list.
+  - **ten a day, both ways together**: the site counts the companies whose first stored reading ended since midnight in Tbilisi, those asked for on
+    the site and those given by hand, as the job does from #356 on (replaces the line "ten a day" above). The two sentences say so.
+  - after a look at the pictures as a reader: **the sentences are shorter**; a wish on its way reads "Waiting to be read" under "Asked for on …"
+    (before, "asked for" stood there twice); in each row what is the matter stands before the reason, on a phone too.
+  - **the input `tickers` of #356 is never sent by the site**: a press sends the mode "read" alone, and a press that names `tickers` is refused.
+    `tests/test_companies_workflow.py` holds that every input the site leaves out has a value that means "nothing" (no ticker, no reading again).

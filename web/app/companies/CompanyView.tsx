@@ -6,7 +6,7 @@
 import { CARD, CARD_GRID, CardBlock } from "@/app/components/CardBlock";
 import { TickerLogo } from "@/app/components/Logo";
 import { KPI_LABEL, KPI_VALUE, SectionCard } from "@/app/components/SectionCard";
-import { NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
+import { noIndustry, NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
 import { PICTURE, type Page, type Tile } from "@/lib/companies/view";
 import { lower, upper } from "@/lib/companies/words";
 import { cn } from "@/lib/utils";
@@ -49,9 +49,7 @@ function Head({ page }: { page: Page }) {
                     <Draft on={draft} />
                   </span>
                 ))
-              : industry.playbook === NONE
-                ? "No playbook fits"
-                : "No industry yet"}
+              : noIndustry(industry.playbook)}
           </span>
           {page.filed ? <span>Latest report filed {page.filed}</span> : null}
         </div>
