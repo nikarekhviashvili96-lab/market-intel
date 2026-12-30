@@ -56,14 +56,14 @@ def test_what_is_a_figure(value: str, is_one: bool) -> None:
 
 
 @pytest.mark.parametrize(("given", "rules"), [
-    ({}, {}), ({"value": "250 billion"}, {}), ({"value": "250"}, {"field value": 1}), ({"value": "999 billion lari"}, {"field value": 1}),
-    ({"value": "December 2025"}, {"field value": 1}), ({"date": "December"}, {"field date": 1}), ({"date": "December 2019"}, {"field date": 1}),
+    ({}, {}), ({"value": "250 billion"}, {}), ({"value": "250"}, {}), ({"value": "999 billion lari"}, {}), ({"value": "December 2025"}, {}),
+    ({"date": "December"}, {"field date": 1}), ({"date": "December 2019"}, {"field date": 1}),
 ])
 def test_a_figure_stands_as_written_with_its_unit_and_its_date(folder: Path, given: dict[str, str], rules: dict[str, int]) -> None:  # noqa: F811
     got = found(folder, figure(**given))
     kept = got.statements[0]["figure"]
-    assert got.rules == rules and got.failed == 0 and (kept is None) is ("field value" in rules)
-    assert kept is None or (kept["date"] is None) is ("field date" in rules)  # without a date that holds it is still the figure
+    assert got.rules == rules and got.failed == 0 and kept is not None
+    assert "250 billion" in kept["value"] and (kept["date"] is None) is ("field date" in rules)  # without a date that holds it is still the figure
 
 
 def test_a_statement_about_a_figure_leaves_the_question_open_however_often_it_was_searched(folder: Path) -> None:  # noqa: F811

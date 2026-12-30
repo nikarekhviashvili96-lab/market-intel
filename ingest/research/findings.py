@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ingest.research import check, claims, form, gaps, roles
+from ingest.research import check, claims, figures, form, gaps, roles
 from ingest.research import text as t
 
 _GRADE = ("principle", "grade", "date", "edition")
@@ -53,13 +53,37 @@ class Found(check.Report):
         self.left_out[-1]["question"] = given["question"] if t.is_plain(given["question"]) else None  # it is stored
 
 
+def _places(s: Mapping[str, Any], read: check._Read) -> list[tuple[str, int, int]]:
+    """Where the statement's quotations stand in what was read, and their translations: (folded text, start, end)."""
+    found = [(run.folded, i, j) for q in s["quotes"] for run, i, j in read.quote_places(q)]
+    return found + [(said, 0, len(said)) for q in s["quotes"] if q["translation"] and (said := t.fold(q["translation"]))]
+
+
+def _broken(s: Mapping[str, Any], read: check._Read) -> list[str]:
+    """The rules by which a whole statement fails. A number of its sentence that no document has in these signs still stands
+    when a quotation has the same amount with the same unit in another way of writing."""
+    broken = check._statement_rules(s, read, {})
+    if "numbers" in broken:
+        known = read.numbers(s["documents"])
+        others = [q["translation"] for q in s["quotes"] if q["translation"]]
+        if not any(t.long_numbers(x) - known for x in others) and not t.long_numbers(s["text"]) - known - figures.proved_otherwise(s["text"], _places({"quotes": [{**q, "translation": None} for q in s["quotes"]]}, read)):
+            broken.remove("numbers")
+    return broken
+
+
 def _figure_rules(s: Mapping[str, Any], read: check._Read) -> list[str]:
-    """The figure stands in a quotation or its translation as it is written, with its unit; its date, where it has one, has a
-    year and no number that the documents do not hold."""
+    """The figure stands in a quotation or its translation with its number and its unit, as it is written or in another way of
+    writing the same (figures.stands); where it does not, the one amount of the statement's own sentence that does is the
+    figure. Its date, where it has one, has a year and no number that the documents do not hold."""
     value, date = s["figure"]["value"], s["figure"]["date"]
     stands = claims.is_figure(value) and any(
         any(t.field_stands_at(value, run.flat, i, j) for run, i, j in read.quote_places(q)) or q["translation"] and t.field_stands(value, q["translation"])
         for q in s["quotes"])
+    if not stands:
+        there = _places(s, read)
+        stands = claims.is_figure(value) and any(figures.stands(value, *place) for place in there)
+        if not stands and (told := figures.of_the_sentence(s["text"], there)):
+            s["figure"], stands = {**s["figure"], "value": told}, True
     dated = date is None or t.has_year(date) and not t.long_numbers(date) - read.numbers(s["documents"])
     return [*([] if stands else ["field value"]), *([] if dated else ["field date"])]
 
@@ -86,7 +110,7 @@ def statement_holds(s: dict[str, Any], read: check._Read, found: Found, question
         broken = [check.OTHER_QUESTION]
     elif any(n not in read.runs for n in s["documents"]):
         broken = [check.DOCUMENT_NOT_READ]
-    elif not (broken := check._statement_rules(s, read, {})):
+    elif not (broken := _broken(s, read)):
         if s["article"] is not None and not check._article_stands(s["article"], s, read):
             s["article"] = None
             in_row.append("field article")

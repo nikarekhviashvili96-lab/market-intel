@@ -60,7 +60,7 @@ FINE = {"value": "1,500 lari", "date": None, "applies": "now"}
     (True, [statement("q1")] * 5, True, gaps.NO_FIGURE),  # however many, and however often it was searched
     (True, [about("q1", date=None)], False, gaps.NO_FIGURE),  # the figure, without its date
     (True, [about("q1", date="December 2019")], False, gaps.NO_FIGURE),  # a date no document holds: the check takes it away
-    (True, [about("q1", value="999 billion lari")], False, gaps.NO_FIGURE),  # a figure that does not stand in the quotation: the same
+    (True, [{**about("q1", value="999 billion lari"), "text": "Total assets were large."}], False, gaps.NO_FIGURE),  # a figure that does not stand in the quotation: the same
     (True, [about("q1", applies="later")], False, gaps.NO_FIGURE),
     (True, [], True, gaps.NOT_FOUND), (False, [], True, gaps.NOT_FOUND),
     (True, [], False, gaps.OPEN), (False, [], False, gaps.OPEN),
@@ -208,7 +208,7 @@ def told(ready: Path, glance: str | None, *blocks: dict[str, Any]) -> tuple[list
 
 @pytest.mark.parametrize(("given", "said_of_it"), [
     (statement("q1", "Total assets were 250 billion lari.", 3, a.Q_FIGURE), NO_FIGURE + ": the assets today"),  # the text names an amount, its field none
-    (about("q1", value="999 billion lari"), NO_FIGURE + ": the assets today"),  # the check emptied the field
+    ({**about("q1", value="999 billion lari"), "text": "Total assets were large."}, NO_FIGURE + ": the assets today"),  # the check emptied the field
     (about("q1", applies="later"), NO_FIGURE + ": the assets today"), (about("q1", date=None), "the date of the figure found")])
 def test_without_todays_figure_no_line_at_a_glance_reads_as_if_it_were(ready: Path, given: dict[str, Any], said_of_it: str) -> None:  # noqa: F811
     marked(ready, "q1")
