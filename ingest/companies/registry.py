@@ -293,6 +293,7 @@ class OperatingSum:
     outside: str  # said beside a figure of nothing: a warning the valuation must show
     with_own_line: str  # said where one line under the company's own name closes the sum
     perhaps: tuple[str, ...] = ()  # single costs that are a line of operating income at one company and none at another
+    held: str = ""  # our line at a day: a company that holds it and names no amount of `gains` is told by a sum that closes
 
     @property
     def tags(self) -> set[str]:
@@ -305,6 +306,7 @@ class AtADay:
 
     axis: str  # the one axis over whose members the amount may be added
     same_members_as: str = ""  # a name of the line that must stand for the same members at that day: else a member may be missing from the sum
+    members: tuple[str, ...] = ()  # where given: the only members that are added; any other member of the axis is passed over (it may be a subtotal)
 
 
 @dataclass(frozen=True)
@@ -368,10 +370,11 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
 
 def _at_a_day(rows: Any, path: Path) -> dict[str, AtADay]:
     try:
-        found = {line: AtADay(**row) for line, row in rows.items()}
+        found = {line: AtADay(**{**row, "members": tuple(row.get("members", ()))}) for line, row in rows.items()}
     except (TypeError, AttributeError):
         raise RegistryError(f"{path.name}: what is read at a day from the report's own file is not whole") from None
-    if not all(_TAG.fullmatch(how.axis) and (not how.same_members_as or _TAG.fullmatch(how.same_members_as)) for how in found.values()):
+    if not all(_TAG.fullmatch(how.axis) and (not how.same_members_as or _TAG.fullmatch(how.same_members_as))
+               and all(isinstance(member, str) and _TAG.fullmatch(member) for member in how.members) for how in found.values()):
         raise RegistryError(f"{path.name}: what is read at a day from the report's own file is not whole")
     return found
 
@@ -382,10 +385,10 @@ def _operating_sums(row: Any, lines: dict[str, Line], path: Path) -> tuple[Opera
         return ()
     try:
         found = tuple(OperatingSum(line, row["total"], tuple(row["revenue"]), tuple(tuple(way.split(" + ")) for way in row["costs"]), tuple(gains),
-                                   row["outside"], row["with_own_line"], tuple(row.get("perhaps", ()))) for line, gains in row["lines"].items())
+                                   row["outside"], row["with_own_line"], tuple(row.get("perhaps", ())), row.get("held", {}).get(line, "")) for line, gains in row["lines"].items())
     except (KeyError, TypeError, AttributeError):
         raise RegistryError(f"{path.name}: the sum of operating income is not whole") from None
-    if set(row) - {"lines", "total", "revenue", "costs", "perhaps", "outside", "with_own_line"} or not found or not all(
+    if set(row) - {"lines", "total", "revenue", "costs", "perhaps", "outside", "with_own_line", "held"} or set(row.get("held", {})) - set(row["lines"]) or not found or not all(
             (one.revenue and one.costs and one.gains and one.outside.strip() and one.with_own_line.strip()) for one in found):
         raise RegistryError(f"{path.name}: the sum of operating income is not whole")
     one = found[0]
@@ -395,6 +398,8 @@ def _operating_sums(row: Any, lines: dict[str, Line], path: Path) -> tuple[Opera
     if any(one.line not in lines or lines[one.line].period != "flow" or any(lines.get(gain) is None or lines[gain].period != "flow" or lines[gain].unit != "money"
                                                                            for gain in one.gains) for one in found):
         raise RegistryError(f"{path.name}: the sum of operating income needs lines over a period, for what stands inside and for what may")
+    if any(one.held and (lines.get(one.held) is None or lines[one.held].period != "date" or lines[one.held].unit != "money") for one in found):
+        raise RegistryError(f"{path.name}: what a company holds, in the sum of operating income, is a line of money at a day")
     return found
 
 
