@@ -242,6 +242,12 @@ def test_keep_takes_no_answer_of_a_session_that_started_with_more_than_its_own_t
                     f"research: {kind}: the session did not start with its own tools only; no answer is kept\n")
 
 
+def test_every_start_message_of_a_session_is_looked_at() -> None:
+    first = {"type": "system", "subtype": "init", "tools": [*sorted(session.allowed_tools("reading-1"))], "mcp_servers": [{"name": "reader"}]}
+    assert session.own_tools_only([first], "reading-1") and session.own_tools_only([first, dict(first)], "reading-1")
+    assert not session.own_tools_only([first, {**first, "tools": [*first["tools"], "Bash"]}], "reading-1") and not session.own_tools_only([], "reading-1")
+
+
 def test_keep_takes_the_answer_and_says_only_whether_there_was_one(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     good = execution(tmp_path, started("law"), ANSWERED)
     assert session.main(["keep", "law", str(tmp_path), good]) == 0

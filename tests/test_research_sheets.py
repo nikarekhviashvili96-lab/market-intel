@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import json
 import subprocess
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -232,6 +233,8 @@ def forms(*codes: str) -> dict[str, bytes]:
 @pytest.mark.parametrize(("code", "stored", "shown"), [
     ("#,##0,", 1500000, "1500"), ("#,##0,,", 2500000000, "2500"), ("0.0,,", 2540000, "2.5"), ("0.0%", 0.12345, "12.3%"), ("0%", 0.12, "12%"), ("0.00", 1.5, "1.50"), ("#,##0.0#", 1.5, "1.5"),
     ("[$€-2] #,##0", 1500, "€ 1500"), ('0.0" bn"', 2.5, "2.5 bn"), ('"$"#,##0', 90, "$90"), ("#,##0;(#,##0)", -300, "(300)"), ("#,##0;[Red]#,##0", -300, "-300"), ("#,##0_);[Red](#,##0)", 300, "300"),
+    # a "%" in words is a letter and multiplies nothing; a space between digits parts thousands; a zero's own form; a cell for text
+    ('0.0"%"', 3.1, "3.1%"), ("0.0\\%", 3.1, "3.1%"), ("# ##0", 1234567, "1234567"), ("#\\ ##0.0", 1234.5, "1234.5"), ('#,##0;-#,##0;"-"', 0, "-"), ("@", 42, "42"),
     ("General", 0.30000000000000004, "0.3"), ("0", 2.5, "3"), ("#,##0 \\k\\g", 40, "40 kg"),
     ("0.00E+00", 123456, "unreadable (the form of this number could not be read)"), ("# ?/?", 0.5, "unreadable (the form of this number could not be read)"),
     ("[>100]0;0.0", 5, "unreadable (the form of this number could not be read)"),
@@ -239,6 +242,14 @@ def forms(*codes: str) -> dict[str, bytes]:
 def test_a_number_is_what_the_sheet_shows(code: str, stored: float, shown: str) -> None:
     said_ = lines(book(("F", rows(["Item", "Value"], ["x", (stored, 1)])), more=forms(code)))
     assert f"Item: x | Value: {shown}" in said_
+
+
+def test_many_cells_of_one_form_cost_no_time() -> None:
+    began = time.perf_counter()
+    for n in range(200_000):
+        sheets._hides("#,##0.00_);[Red](#,##0.00)")
+        sheets._parts_of("#,##0.00_);[Red](#,##0.00)")
+    assert time.perf_counter() - began < 2
 
 
 def test_a_cell_the_form_hides_and_rows_without_height_are_left_out_and_said() -> None:

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import functools
 import io
 import re
 import zipfile
@@ -160,7 +161,8 @@ def _amount(value: Decimal) -> str:
     return said.rstrip("0").rstrip(".") if "." in said else said
 
 
-def _parts_of(code: str) -> list[str]:
+@functools.lru_cache(maxsize=1024)
+def _parts_of(code: str) -> tuple[str, ...]:
     """The parts of a form, between the ";" that stand in no word and no bracket."""
     parts = [""]
     for piece in re.finditer(r'"[^"]*"|\\.|\[[^\]]*\]|;|.', code, re.DOTALL):
@@ -168,9 +170,10 @@ def _parts_of(code: str) -> list[str]:
             parts.append("")
         else:
             parts[-1] += piece[0]
-    return parts
+    return tuple(parts)
 
 
+@functools.lru_cache(maxsize=1024)
 def _hides(code: str) -> bool:
     return len(parts := _parts_of(code)) >= 3 and not any(part.strip() for part in parts)
 
@@ -183,9 +186,10 @@ def _formed(value: Decimal, code: str) -> str | None:
         part, value, is_second = parts[1], -value, True
     elif len(parts) > 2 and value == 0:
         part = parts[2]
-    if part.strip().lower() in ("general", ""):
+    if part.strip().lower() in ("general", "@", ""):  # "@": a number in a cell for text shows as it was typed
         return _amount(-value if is_second else value) if part.strip() or len(parts) == 1 else None
-    before, digits, after, at = "", "", "", 0
+    before, digits, after, at, percents = "", "", "", 0, 0
+    part = re.sub(r"(?<=[#0?])(?:\\?[ \u00a0\u202f]|\" \")(?=[#0?])", "", part)  # a space between digits parts thousands
     while at < len(part):
         c = part[at]
         said, step = "", 1
@@ -210,6 +214,7 @@ def _formed(value: Decimal, code: str) -> str | None:
             digits += c
         elif c in "% -+()$:" or not c.isascii() and not c.isalnum():
             said = c
+            percents += c == "%"
         else:
             return None  # "E+00", "?/?", "@", letters without quotation marks
         if digits and c not in "0#?.,":
@@ -217,11 +222,13 @@ def _formed(value: Decimal, code: str) -> str | None:
         else:
             before += said
         at += step
+    if value == 0 and not re.search(r"[0#]", digits):
+        return (before + after).strip()  # "-" for a zero
     if not re.search(r"[0#?]", digits) or digits.count(".") > 1:
         return None
     thousands = len(digits) - len(digits.rstrip(","))
     whole, _, decimals = digits.rstrip(",").partition(".")
-    value = value * 100 ** (before + after).count("%") / 1000 ** thousands
+    value = value * 100 ** percents / 1000 ** thousands
     places, forced = len(re.sub(r"[^0#?]", "", decimals)), len(re.sub(r"[^0#?]", "", decimals).rstrip("#?"))
     said = format(value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP), "f")
     if places > forced:
