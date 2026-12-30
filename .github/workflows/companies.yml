@@ -1,8 +1,8 @@
 # Companies (SPEC-0026; PLAN-0017 T0, T4). Started by hand only (Actions → companies → Run workflow); no schedule, no AI
 # model. Two modes, a job each:
 #   prove — the proof of the SEC's data on the first ten companies the owner named (ingest/companies/prove.py); no
-#           database, the answers are a file to download; at its end, for three of them, the newest annual report's own
-#           data file from www.sec.gov/Archives, to see whether it holds the figures by segment
+#           database, the answers are a file to download; at its end, for each of them, the own data files of its three
+#           newest annual reports from www.sec.gov/Archives, to see whether they hold five years of figures by segment
 #   read  — reads the companies the owner asked for on the site and stores their figures, checks and measures; with
 #           `tickers` filled in, those companies too (at most ten in one start); with `refresh` ticked, the companies
 #           already on the site too. No company is named in this file or in the log.

@@ -857,3 +857,97 @@ A one-off gain must not look like normal profit (the owner's order of 2026-12-30
   rule cannot be run on them without a calculation on the page. Its window says only what stored amounts say: a large gain or loss on a sale in the part of those months that the reports give by themselves, or in
   the fiscal year that ends in them. Left open: such an amount in the other months alone, which would need the job to store that period.
 - 2026-12-30, T4, the first storing of the ten (run 52720935336): nine stored; Boeing was refused whole by the table `checks`, which keeps a reason only beside a check that could not run, while Boeing's check of its cash passes with an explanation (41 million of cash of a business held for sale). Nothing of Boeing was left half stored. The job now stores the reason only where the table keeps one, the table is not changed, and the tables of the tests refuse what the real ones refuse. The explanation itself is the rule in ingest/companies/audit.py and is not stored.
+
+Segments, the proof over all ten (the owner's word of 2026-12-30: "my yes to your proposal, after the proof over all ten"). Still a proof only:
+nothing stored, no page, no migration, no new permission in the workflow, no new address.
+
+- 2026-12-30 — **the mode "prove" now asks, for each of the ten, for the own data files of its three newest annual reports** (30 files; five fiscal
+  years when each holds three, and two years told twice, which is what shows a renamed, re-cut or restated segment). Every company's newest first,
+  then the one before, then the third. Expected: 58 requests in all (27 as before, 30 files, one folder's list for Meta, whose record names two
+  annual reports only: the third number comes from its figures); at most 117 if every name were other than expected. The first proof took 20 seconds for 30
+  requests; about two minutes are expected. No quarterly file in this run, other than the proposal said: the question here is the five years.
+- 2026-12-30 — limits kept and added: the reader's pace, size limit per answer, stop after a refusal and search for the contact line are untouched; new are
+  250 MB for all data files together and 300 seconds from the start, after which no further file is asked for (the step's limit stays seven minutes).
+  The log holds fixed words and counts; names and amounts are in `segments.json`, and every file is saved as it came (about 150 to 200 MB unpacked),
+  so every rule can be tried again without a request.
+- 2026-12-30 — **the fault of the first proof is corrected, test first:** an item given segment by segment (Boeing's sales between segments, 162 and
+  400) stands inside the segments and is not added; an item counts when the file gives it for the company. On the three real files held:
+  Boeing's revenue is now exact in all three years, Microsoft 6 of 6, Walmart's operating income 3 of 3. The test that had asked for the old rule was rewritten.
+- 2026-12-30 — the rules, each from the file and none for one company (`ingest/companies/segments.py`): only figures on the segments axis alone or beside
+  the axis of consolidation items are read, so a segment by product or region is never taken; a company's own sum of segments is never added; a
+  corporate, unallocated, reconciling or elimination line is an item on whichever axis it stands; a year is **exact** only when segments and items are
+  the company's total to the dollar, otherwise it carries its reason and is not to be shown; operating income by segment under another name (a
+  segment's or operating profit, then earnings before tax, then gross profit) is taken and said to be another measure, never called operating
+  income; an older report adds its earlier years only when every year both hold has the same segments with the same amounts in both lines, under the
+  same names or, one to one by revenue, under new ones; otherwise its years and those before are left out with the reason. A restated year stands as
+  the newer report gives it.
+- 2026-12-30 — known and not closed by these rules, so "not shown" under the strict check: Walmart's revenue (36, 52 and 44 of other income stand under
+  another name; the file now says under which, as a hint that changes no verdict) and Boeing's operating income (two lines under its own names).
+- 2026-12-30 — **from memory, not from a page:** the member name `ReportableSegmentsMember`, and what the seven other companies' files look like. The
+  seven files were not held and no request was made from the laptop; their shapes in the tests are invented. The run answers it.
+- 2026-12-30 — tests: 142 in `tests/test_companies_segments.py` and `tests/test_companies_prove.py`; 26 rules broken on purpose one at a time, each caught.
+  **Not run on the ten yet:** the owner starts the mode "prove".
+- 2026-12-30 — **run on the ten** (52716164538, 86 seconds, all 30 files read; the third of Meta through the folder's list). The misses were looked at
+  offline on the saved files, number by number, and five rules were added, test first, each from the file and none for one company:
+  1. **A line the file names.** A year whose sum is not the total passes when the file gives, as a line of the company under ONE other name, the
+     missing amount to the dollar and with its sign, in every such year of the file and in at least two. It stands as its own row under its own
+     name. Walmart's revenue: other income of 36, 52, 44 and 34 (printed as "Membership and other income" of the corporate part); Alphabet's:
+     hedging gains of -127, 211, 236, 1,960 and 149. One year, a name that fits one year and not the next, or the other sign prove nothing
+     (Walmart's file also holds a cash-flow line of -34 in one year).
+  2. **The company's revenue under another of its names is the total** (Alphabet's segments stand under the contract-revenue name, its total under `Revenues`).
+  3. **The company's own sum of its segments under an item's name is not added** (Nvidia's newest file gives 139,297 once as "operating segments" and once on the corporate member).
+  4. **Only the rounding the file itself states:** each amount carries how far it is rounded (`decimals`); the sum may lie from the total by half a unit
+     for each amount added, no more, and the verdict says "exact to the rounding the file states". P&G's revenue of 2024 to 2026: six amounts and the
+     total, each to the million, 1 million apart. A difference inside the rounding is never laid on a named line. Without `decimals`, no tolerance.
+  5. **Where only the older report names the lines that close a year, the older report stands for that year** (same segments, same amounts): Nvidia's
+     operating income of fiscal 2025 and 2024.
+  And: earnings before tax by segment are known by the company's own total under the list's name (P&G), and said to be that, never operating income.
+- 2026-12-30 — the ten after these rules, years shown of the years joined: revenue: all years of all ten (Microsoft and Walmart 4, the others 5).
+  Operating income: Microsoft 4 of 4, Walmart 4 of 4, Alphabet, Amazon, Meta 5 of 5, Apple 4 of 5, Nvidia 4 of 5, Boeing 0 of 5; Tesla gross profit 5 of
+  5; P&G earnings before tax 5 of 5. **Not shown, each because the segments are the company's own sum of them but several lines under other names lie
+  between that sum and the total:** Boeing's operating income (all years), Apple's of fiscal 2022, Nvidia's of fiscal 2026. The proposal's third rule
+  (the part outside the segments worked out as the total less the company's own sum) would show them; it is not applied: the owner's check asks for named lines.
+- 2026-12-30 — **the third report rightly left out:** Microsoft's report of 2024 gives fiscal 2024 with other amounts for the same three segments (the
+  cut of August 2024), so its segments are comparable since the year to June 2023; Walmart's report of 2024 gives net sales where the later ones give total
+  revenues, under another name of Sam's Club, so comparable since the year to January 2023.
+- 2026-12-30 — against print: the three companies of [[companies-control-numbers]] as before (Walmart's 36 and 52 are printed there as the corporate
+  part's line). For the seven, the company totals of both lines in the last two years equal the printed ones (26 of 26 held; Tesla's gross profit is not in
+  the notes held). **No segment row of the seven is held against print yet:** the printed segment tables were not read.
+- 2026-12-30 — **the reader and the storage, in the mode `read`** (`ingest/companies/job.py`, `segments.kept`; tests `tests/test_companies_job_segments.py`).
+  No migration and no new permission: the column `segment` of `companies.figures` and `companies.measures` was there, and so were the addresses.
+  For each company the job asks for the own data files of its three newest annual reports, once: when the newest annual report has its segments
+  stored, no file is asked for (a new report brings three files, because a year is joined only with the reports before it). Stored, append-only as
+  the other figures, are only years with an exact verdict whose company total in the file equals the SEC's collected figure of that line and year, in
+  dollars: each segment under its plain name, each row outside the segments under "Not in a segment: " and its own name, under the report it was read
+  from, with the verdict as its note when it says more than "exact". Lines: `revenue`, `operating_income`, and the other measure under its own line
+  (`pretax_income` for P&G, `gross_profit` for Tesla), never as operating income. Measures by segment and fiscal year: revenue, its growth, operating
+  income and its margin; a row outside the segments has only its amount.
+  A failure in the segments never costs the company its other figures: a file not there, not XBRL, with a document type, another company's, a refusal,
+  a fault of this code: the company is stored whole and the log counts "figures by segment not read". The log is fixed words and counts. The limits of
+  the proof hold: only the reader's address forms, no document type and so no entity, 60 MB for one answer, 250 MB for all files of one start.
+- 2026-12-30 — rehearsed offline on the saved answers of run 52716164538 with the database in memory: the ten stored, 52 requests in the first reading
+  (the list, two per company, 31 files; about half a minute of pace, some minutes with the downloads; the step's limit is 30), 317 figures by segment,
+  the years as in the table above; the second reading asked for no file. Tests: 24 new, 1,277 of the package; 23 rules broken on purpose, each caught.
+  **Not built:** the share of the total as a stored measure (no definition; it is segment revenue over the company's, both stored) and a margin of
+  the other measures (no definition). **Not verified:** the read against the real database (its tests run on GitHub only) and against the SEC.
+  **The page as it is already shows every stored segment** as its own block (`web/lib/companies/view.ts`): after a reading the rows "Not in a
+  segment: …" stand there as blocks too, without the sentence on since when and without the other measure's name, until the page's own change.
+- 2026-12-30 — **the review's finding H1 (high), corrected before the merge:** the figures by segment are append-only, so after a company cuts its
+  segments anew the rows of the old cut stay, and the measures were worked out over all of them: a growth across two cuts (in the reviewer's case
+  Microsoft's 94,151 of the new cut over 63,364 of the old one, +48.6 % where +9.3 % is true). Now the measures by segment stand **only on the rows of
+  the series read in that reading** (the report, the line, the name and the year of each row), and every result by segment that stood and that the
+  series does not give is followed by one without a value: reason "segments not available in structured data", detail "not in the segments as the
+  company's newest annual reports give them; comparable from <day>". The view of the current results then shows no value there. **The contract with
+  the page: it reads the segments only from the measures; a segment's year without a value is absent.** When no series is read (stored already, a
+  file not there, a failure) nothing that stands by segment changes. Covered by tests: a new cut, a segment only the old cut has, a restated year (it
+  stands as the newest report gives it, and the growth on it), an unreadable newest report, a series of which nothing can be stored.
+- 2026-12-30 — the review's further points: **M2** the items a file gives segment by segment, when they close the sum, are stored as a row outside
+  the segments (the rows add up to the total); **M3** a row outside the segments that an older report calls otherwise carries its newest name back
+  when, in the years both show, exactly one row of the newer report has its amount (Alphabet's hedging line stands under one name, and so does P&G's
+  corporate part); **L4** an older report whose profit by segment is another measure (neither the same name nor the same kind) is not joined;
+  **L7** `place` names a row as the report it is read from calls it. 19 of these rules broken on purpose, each caught; 1,291 tests of the package.
+- 2026-12-30 — **several named lines (Boeing, Nvidia), tried and left "not shown":** the file puts Nvidia's three lines (6,386, 1,997, 527) on the
+  corporate member beside five other figures of that member (interest, investment income, the totals), all as positive amounts, and Boeing's likewise
+  among ten; the data file holds no calculation that says which of them belong to the reconciliation or with which sign. Taking them would be a search
+  for a subset that fits, which is guessing. The rule "total less the company's own sum" stays off (the owner's decision).
+- 2026-12-30 — **the page's own change:** Business shows one table "Segments" (`web/lib/companies/segments.ts`, `web/app/companies/Segments.tsx`): a row a segment, the largest first, one row "Not in a segment" that opens to its parts, the whole company; the profit line under its own name; what is missing in words; every year behind a tap and under "More detail". The page works out only a segment's share of revenue, the sum outside the segments and whether the rows add up, each said at its source; no share when a segment is below zero, the total is not above zero or the rows do not add up. Looked at with the ten companies' saved answers of run 52716164538 at 375 and 1440 px; not seen on the live site.

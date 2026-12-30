@@ -5,9 +5,12 @@ docs/domain/companies-sources.md, and answers T0's questions as lines that begin
 and the names of tags and fields (each checked for its form first — the log is public). A "no" is an answer; "NOT ANSWERED"
 is not, and makes the exit code 1.
 
-After that, and only for the companies of SEGMENTS_OF, it asks for the newest annual report's own data file and looks for revenue and
-operating income by segment in it (ingest/companies/segments.py). This part comes last, when the rest is saved and answered, so nothing
-that happens in it can cost an answer of the ten companies. Which segments, with which amounts, stands in segments.json, not in the log.
+After that it asks, for each of the ten, for the own data files of its three newest annual reports, which together hold five fiscal years
+when each holds three, and looks for revenue and operating income by segment in them (ingest/companies/segments.py): each year against
+the company's own total, the reports joined, a renamed or re-cut segment seen in the year two reports share. First every company's
+newest report, then the one before, then the third, so that a limit of time or size costs the oldest files first. This part comes last,
+when the rest is saved and answered, so nothing that happens in it can cost an answer of the ten companies. Which segments, with which
+amounts, stands in segments.json, not in the log; every file read is saved as it came, so each rule can be tried again without a request.
 
 Every raw answer is saved in the folder as it came, and answers.json holds what the lines are too short for. Nothing
 that holds the contact line is saved or printed: the run stops instead.
@@ -19,6 +22,7 @@ import datetime as dt
 import json
 import re
 import sys
+import time
 from collections.abc import Callable, Iterable
 from html.parser import HTMLParser
 from pathlib import Path
@@ -28,12 +32,13 @@ from ingest.companies import sec, segments
 
 # The three of T0, and the rest of the first ten the owner named: their answers are looked at before a figure of them is stored.
 COMPANIES = ("MSFT", "WMT", "BA", "AAPL", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "PG")
-SEGMENTS_OF = ("MSFT", "WMT", "BA")  # their printed segments are typed in docs/domain/companies-control-numbers.md
-SEGMENT_LINES = {  # our line → the names it may have, the first with segments is taken; as in ingest/companies/us_gaap.json, and one more
-    "revenue": ("us-gaap:Revenues", "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
-                "us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax"),
-    "operating income": ("us-gaap:OperatingIncomeLoss",),
-}
+SEGMENTS_OF = COMPANIES
+SEGMENT_LINES = ("revenue", "operating income")  # which names they may have: ingest/companies/segments.py
+REPORTS = 3  # annual reports of a company, the newest first: three years in each make five fiscal years, and two years are told twice
+MAX_SEGMENT_BYTES = 250_000_000  # of all their data files together; the three real ones of 2026-12-30 were 1.9, 3.8 and 10.9 MB
+SEGMENT_SECONDS = 300.0  # from the run's start: later no further file is asked for, and the step's seven minutes are not reached
+NAMES_KEPT = 200  # names by segment of one file that segments.json lists
+NUMBER = re.compile(r"[0-9]{10}-[0-9]{2}-[0-9]{6}")
 STILL_USED = dt.timedelta(days=400)  # a tag's last filing is at most this much older than the company's last one
 
 # our words for a line → the tags whose names say it. Patterns, not a list from memory: the proof shows what is there.
@@ -209,6 +214,32 @@ def newest_annual(record: Any) -> tuple[str, str]:
     return number, document
 
 
+def annual_numbers(found: list[Figure]) -> dict[str, str]:
+    """The annual reports (10-K) a company's figures name: number → the day it was filed."""
+    filed: dict[str, str] = {}
+    for _, figure in found:
+        number, date = figure.get("accn"), figure.get("filed")
+        if figure.get("form") == "10-K" and isinstance(number, str) and NUMBER.fullmatch(number) and day(date):
+            filed[number] = max(filed.get(number, ""), date)
+    return filed
+
+
+def annuals(record: Any, older: dict[str, str]) -> list[tuple[str, str | None]]:
+    """The newest annual reports, at most REPORTS, the newest first: the number and the main document of each. The record names them; it
+    holds a company's last thousand filings only, so where it names fewer, the figures' own numbers of reports filed before those add the
+    rest, without a document: the folder's list then says the file's name."""
+    try:
+        recent = record["filings"]["recent"]
+        rows = list(zip(recent["form"], recent["filingDate"], recent["accessionNumber"], recent["primaryDocument"], strict=True))
+        named = sorted(((filed, number, document) for form, filed, number, document in rows if form == "10-K" and day(filed)), reverse=True)[:REPORTS]
+    except (KeyError, TypeError, ValueError):
+        named = []
+    if not named or not all(isinstance(number, str) and NUMBER.fullmatch(number) and isinstance(document, str) for _, number, document in named):
+        raise sec.NotRead("the record names no annual report in the shape expected")
+    before = sorted(((filed, number) for number, filed in older.items() if filed < named[-1][0]), reverse=True)
+    return [*((number, document) for _, number, document in named), *((number, None) for _, number in before)][:REPORTS]
+
+
 def data_file(listing: Any) -> str:
     """The name of the one data file in the list of a report's files."""
     try:
@@ -223,24 +254,33 @@ def data_file(listing: Any) -> str:
     return name
 
 
-def by_segment(tables: list[segments.Table]) -> str:
-    if not tables:
+def by_segment(joined: segments.Series, line: str) -> str:
+    years = joined.years.get(line)
+    if not years:
         return "not found"
-    newest, with_total = tables[0], [table for table in tables if table.difference is not None]
-    exact = sum(table.difference == 0 for table in with_total)
-    unsure = sum(table.unsure for table in tables)
-    return (f"found (newest year: {len(newest.segments)} segments, {len(newest.items)} other items; the sum is the total in {exact} of {len(tables)} years, "
-            f"differs in {len(with_total) - exact}, has no total beside it in {len(tables) - len(with_total)}; amounts with two values: {unsure})")
+    exact = sum(table.verdict.startswith("exact") for table in years)
+    own = all(name in (*segments.REVENUE, segments.INCOME) for name in joined.names[line])
+    return (f"found under {segments.OWN_NAME if own else segments.OTHER_NAME} ({len(years)} years from {joined.joined} reports; to the dollar "
+            f"the company's total in {exact}, not shown in {len(years) - exact}; newest year: {len(years[0].segments)} segments, {len(years[0].items)} other "
+            f"items; segments renamed: {len(joined.renamed)}; reports left out: {len(joined.left_out)})")
 
 
-def kept_table(table: segments.Table) -> dict[str, Any]:
+def kept_table(table: segments.Table, hints: list[str] | None = None) -> dict[str, Any]:
     def text(values: dict[str, Any]) -> dict[str, str]:
         return {name: str(value) for name, value in values.items()}
 
-    return {"name": table.tag, "from": str(table.start), "to": str(table.end), "currency": table.currency,
+    kept = {"name": table.tag, "from": str(table.start), "to": str(table.end), "currency": table.currency,
             "total": None if table.total is None else str(table.total), "segments": text(table.segments), "other items": text(table.items),
-            "sums the company gives": text(table.subtotals), "difference": None if table.difference is None else str(table.difference),
-            "amounts with two values": table.unsure}
+            "sums the company gives": text(table.subtotals), "items inside the segments": text(table.inside),
+            "lines under other names": text(table.named), "total under": table.total_under or table.tag, "rounding the file states": str(table.rounding),
+            "difference": None if table.difference is None else str(table.difference), "amounts with two values": table.unsure, "verdict": table.verdict}
+    return kept | ({"the difference stands under": hints} if hints else {})
+
+
+def kept_series(joined: segments.Series) -> dict[str, Any]:
+    return {"reports joined": joined.joined, "segments renamed": joined.renamed, "reports left out": joined.left_out,
+            "comparable since": None if joined.since is None else str(joined.since), "what each line is": joined.kinds,
+            "lines": {line: {"names": joined.names[line], "years": [kept_table(table) for table in years]} for line, years in joined.years.items()}}
 
 
 # ── the SEC's pages ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -282,9 +322,15 @@ def paragraphs(page: bytes) -> list[str]:
 
 
 # ── the run ────────────────────────────────────────────────────────────────────────────────────────────────────────
+def _now() -> float:
+    return time.monotonic()
+
+
 class Proof:
     def __init__(self, reader: sec.Reader, folder: Path) -> None:
-        self.reader, self.folder = reader, folder
+        self.reader, self.folder, self.clock = reader, folder, _now
+        self.started, self.bytes = _now(), 0  # of the reports' data files
+        self.older: dict[str, dict[str, str]] = {}  # ticker → the annual reports its figures name
         self.answers: dict[str, Any] = {}
         self.records: dict[str, Any] = {}  # of the companies of SEGMENTS_OF
         self.open = 0  # questions without an answer
@@ -347,34 +393,56 @@ class Proof:
         return 1 if first or self.open else 0
 
     def annual_reports(self, numbers: dict[str, int]) -> None:
-        kept: dict[str, Any] = {}
+        kept: dict[str, Any] = {ticker: {"reports": []} for ticker in SEGMENTS_OF}
+        found: dict[str, list[dict[str, list[segments.Table]]]] = {ticker: [] for ticker in SEGMENTS_OF}
+        for back in range(REPORTS):  # every company's newest first: what a limit costs is the oldest
+            for ticker in SEGMENTS_OF:
+                found[ticker].append({})
+                which = "annual report's data file" if back == 0 else f"annual report {back + 1}'s data file"
+                self.ask(f"{ticker} {which}", lambda ticker=ticker, back=back: self.report(ticker, numbers.get(ticker, 0), back, kept[ticker]["reports"], found[ticker]))
         for ticker in SEGMENTS_OF:
-            kept[ticker] = {}
-            self.ask(f"{ticker} annual report's data file", lambda ticker=ticker: self.report(ticker, numbers.get(ticker, 0), kept[ticker]))
-            for line, names_of_it in SEGMENT_LINES.items():
-                if "report" in kept[ticker]:
-                    self.say(f"PROOF {ticker} {line} by segment: {by_segment(next(filter(None, map(kept[ticker]['report'].get, names_of_it)), []))}")
-        for row in kept.values():
-            row["years by segment"] = [kept_table(table) for tables in row.pop("report", {}).values() for table in tables]
+            joined = segments.series(found[ticker])
+            kept[ticker]["joined"] = kept_series(joined)
+            for line in SEGMENT_LINES:
+                if any(row["report"] == 1 and "lines" in row for row in kept[ticker]["reports"]):
+                    self.say(f"PROOF {ticker} {line} by segment: {by_segment(joined, line)}")
         self.save("segments.json", (json.dumps(kept, indent=1) + "\n").encode())
         self.say(f"NOTE files saved for the segments: {self.saved}")
         self.say(f"NOTE questions without an answer about the segments: {self.open}")
 
-    def report(self, ticker: str, cik: int, kept: dict[str, Any]) -> str:
-        """Reads one company's file; what it finds goes to `kept`."""
+    def report(self, ticker: str, cik: int, back: int, kept: list[dict[str, Any]], found: list[dict[str, list[segments.Table]]]) -> str:
+        """Reads one of a company's files; what it finds goes to `kept` and, by segment, to the last place of `found`."""
         if ticker not in self.records:
             raise sec.NotRead("the company's record was not read")
-        number, document = newest_annual(self.records[ticker])
-        name, how = re.sub(r"\.htm$", "_htm.xml", document), "its name follows from the record"
-        try:
-            body = self.fetch(sec.report_file(cik, number, name), f"segments-{ticker}.xml")
-        except sec.NotThere:  # then the list of the folder says the name, at the price of two more requests
-            name, how = data_file(sec.parsed(self.fetch(sec.report_file(cik, number, "index.json"), f"files-{ticker}.json"))), "its name comes from the folder's list"
-            body = self.fetch(sec.report_file(cik, number, name), f"segments-{ticker}.xml")
-        kept |= {"number": number, "bytes": len(body), "name": how}
-        found = segments.read(body, cik, [tag for tags in SEGMENT_LINES.values() for tag in tags])
-        kept["axes beside the figures"] = {" + ".join(axes) or "none": count for axes, count in segments.axes(found).items()}
-        kept["report"] = {tag: segments.tables(found, tag) for tags in SEGMENT_LINES.values() for tag in tags}
+        wanted = annuals(self.records[ticker], self.older.get(ticker, {}))
+        if back >= len(wanted):
+            found.pop()  # no report, so nothing to join
+            return f"none (the record and the figures name {len(wanted)} annual reports)"
+        if self.clock() - self.started > SEGMENT_SECONDS:
+            raise sec.NotRead("the time of this run is used up")
+        if self.bytes >= MAX_SEGMENT_BYTES:
+            raise sec.NotRead("the size limit of the reports' data files is reached")
+        (number, document), tail, body = wanted[back], "" if back == 0 else f"-{back + 1}", None
+        if document is not None:
+            name, how = re.sub(r"\.htm$", "_htm.xml", document), "its name follows from the record"
+            try:
+                body = self.fetch(sec.report_file(cik, number, name), f"segments-{ticker}{tail}.xml")
+            except sec.NotThere:  # then the list of the folder says the name, at the price of two more requests
+                pass
+        if body is None:
+            name, how = data_file(sec.parsed(self.fetch(sec.report_file(cik, number, "index.json"), f"files-{ticker}{tail}.json"))), "its name comes from the folder's list"
+            body = self.fetch(sec.report_file(cik, number, name), f"segments-{ticker}{tail}.xml")
+        self.bytes += len(body)
+        row: dict[str, Any] = {"report": back + 1, "number": number, "bytes": len(body), "name": how}
+        kept.append(row)
+        read = segments.read(body, cik, None)
+        names = segments.by_name(read)
+        lines = segments.chosen(names)
+        row["axes beside the figures"] = {" + ".join(axes) or "none": count for axes, count in segments.axes(read).items()}
+        row["names by segment"] = {tag: len(names[tag]) for tag in sorted(names)[:NAMES_KEPT]}
+        row["lines"] = {line: {"name": tag, "found under": under} for line, (tag, under) in lines.items()}
+        row["years by segment"] = [kept_table(table, segments.elsewhere(names, table)) for tag, _ in lines.values() for table in names[tag]]
+        found[-1] = names
         return f"read ({len(body) / 1e6:.1f} MB; {how})"
 
     def company(self, ticker: str, cik: int) -> None:
@@ -393,6 +461,7 @@ class Proof:
             self.open += 1
             self.say(f"PROOF {ticker} the figures' questions: NOT ANSWERED: {exc}")
             return
+        self.older[ticker] = annual_numbers(found)
         kept["fields of a figure"] = names({field for _, figure in found for field in figure})
         self.say(f"NOTE {ticker} fields of a figure: {listed(kept['fields of a figure'])}")
         self.ask(f"{ticker} segments", lambda: segment_answer(found))

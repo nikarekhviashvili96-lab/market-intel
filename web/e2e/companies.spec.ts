@@ -539,3 +539,68 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
     });
   });
 }
+
+/** PLAN-0017, segments: numbers of the table that wrap, or that would not fit if the letters were 10 px wider, as GitHub's are. */
+const tight = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll('table[aria-label="Segments"] td')].filter((td) => td.checkVisibility()).flatMap((td) => {
+    const room = td.getBoundingClientRect().width - parseFloat(getComputedStyle(td).paddingLeft);
+    return [...td.querySelectorAll("[data-value] > span, [data-under-figure], [data-reason] > [aria-hidden]")].filter((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return text.getClientRects().length > 1 || text.getBoundingClientRect().width + 10 > room;
+    }).map((el) => `${el.textContent} in ${Math.round(room)} px`);
+  }));
+
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`segments, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
+
+    test(`segments at ${width} px: three with a row outside that opens, another profit line, and a company without any`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" });
+      await logIn(page);
+      await page.goto("/companies/ZZFORG");
+      const table = page.getByRole("table", { name: "Segments" });
+      const open = page.getByTestId("explain");
+      await expect(table.getByTestId("segment")).toHaveCount(3);
+      await expect(page.getByTestId("segments-note")).toHaveText("Figures by segment could be read from 2023 on.");
+      await expect(table.getByTestId("outside-part")).toHaveCount(0);
+      await part(page, "segments", "segments", width);
+      const outside = table.getByRole("button", { name: "Not in a segment", exact: true });
+      await (phone ? outside.tap() : outside.click());
+      await expect(table.getByTestId("outside-part")).toHaveText([/^Corporate0\.12bn/, /^Sales between segments−0\.49bn/]);
+      expect(await faults(page, phone)).toBe("");
+      expect(await tight(page)).toEqual([]);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      for (const theme of BOTH) {
+        await dress(page, theme);
+        const axe = await new AxeBuilder({ page }).include('[data-testid="segments"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+        expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), theme).toEqual([]);
+      }
+      await part(page, "segments", "segments-open", width);
+      // the five years, the share's working and the report stand behind a tap
+      await table.locator('[data-row="Rings"] [data-figure]').first().click();
+      await expect(open.getByTestId("explain-period")).toHaveCount(4);
+      await expect(open.getByTestId("explain-period").first()).toContainText("33.0% of the company’s revenue of $30.72 billion. This page divides the two stored figures.");
+      await expect(open.getByRole("link").first()).toHaveAttribute("href", /^https:\/\/www\.sec\.gov\//);
+      await page.keyboard.press("Escape");
+      if (phone) {
+        await page.setViewportSize({ width: 320, height: 700 });
+        expect(await sideways(page), "320 px").toBeLessThanOrEqual(0);
+        await page.setViewportSize({ width, height });
+      }
+
+      await page.goto("/companies/ZZMILL");
+      await expect(table.getByRole("columnheader")).toHaveText([/^Segment$/, /^Revenue/, /^Growth/, /^Gross profit$/]);
+      await expect(page.getByTestId("segments")).not.toContainText(/operating income/i);
+      expect(await faults(page, phone)).toBe("");
+      expect(await tight(page)).toEqual([]);
+      await part(page, "segments", "segments-gross-profit", width);
+
+      await page.goto("/companies/ZZLOSS");
+      await expect(page.getByTestId("no-segments")).toHaveText("The company as a whole: segments not available in structured data.");
+      await expect(table).toHaveCount(0);
+    });
+  });
+}

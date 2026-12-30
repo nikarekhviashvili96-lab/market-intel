@@ -16,11 +16,12 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from ingest.companies import job
+from ingest.companies import job, sec
 from ingest.companies.figures import Figures, from_sec
 from ingest.companies.measures import Close
 from tests.companies_made_up import REGISTRY
 from tests.companies_stand_ins import NAMES, Facts, Memory, Sec, put
+from tests.test_companies_segments import CORPORATE, ELIMINATION, ITEM, SEG, fact, file
 
 OUT = Path(__file__).parent.parent / "web" / "tests" / "fixtures" / "companies-sample.json"
 BESIDE = OUT.with_name("companies-compare-sample.json")
@@ -28,7 +29,7 @@ NOW = dt.datetime(2026, 12, 28, 9, tzinfo=dt.UTC)
 YEARS = range(2021, 2027)
 COLUMNS = {
     "documents": ("id", "company_id", "link", "form", "kind", "is_amendment", "period_start", "period_end", "filed"),
-    "figures_current": ("id", "company_id", "document_id", "line_id", "segment", "period_start", "period_end", "value", "unit", "currency", "note"),
+    "figures_current": ("id", "company_id", "document_id", "line_id", "segment", "period_start", "period_end", "value", "unit", "currency", "place", "note"),
     "checks_current": ("id", "company_id", "document_id", "name", "period_start", "period_end", "status", "difference", "because"),
     "measures_current": ("id", "company_id", "measure_id", "measure_version", "unit", "segment", "basis", "fiscal_year", "period_start", "period_end",
                          "value", "currency", "reason", "detail", "notes", "restated", "failed_checks", "close_day", "close_price"),
@@ -158,6 +159,54 @@ def losing(flows: dict[str, Any], held: dict[str, Any], of: int) -> None:
     flows |= {"operating_income": loss, "pretax_income": loss - flows["interest_expense"], "income_tax": 0, "net_income": loss - flows["interest_expense"]}
 
 
+GROSS, OPERATING = "us-gaap:GrossProfit", "us-gaap:OperatingIncomeLoss"
+
+
+def with_segments(answers: dict[str, Any], cik: int, month: int, day: int, of: dict[int, dict[str, Any]], names: tuple[str, ...], profit: str) -> None:
+    """The own data files of the company's three newest annual reports (PLAN-0017, segments), three years in each, which the job reads the
+    segments from. `of` gives for each year, in millions: "revenue" and "profit", each the company's total, then its segments in the order of
+    `names`, then what stands outside them (corporate, then eliminations). The totals are those of the collected figures, as the job asks."""
+    members = [*(((SEG, f"inv:{name}Member"),) for name in names), ((ITEM, CORPORATE),), ((ITEM, ELIMINATION),)]
+    ends = {year: dt.date(year, month, day) for year in range(min(of) - 1, max(of) + 1)}
+    filed: dict[str, list[str]] = {"form": [], "filingDate": [], "accessionNumber": [], "primaryDocument": []}
+    for report in sorted(of, reverse=True)[:3]:
+        facts = []
+        for year in sorted(of):
+            period = ((ends[year - 1] + dt.timedelta(days=1)).isoformat(), ends[year].isoformat())
+            for line, tag in (("revenue", "us-gaap:Revenues"), ("profit", profit)) if report - 3 < year <= report else ():
+                facts += [fact(value * 10**6, *member, tag=tag, period=period, cik=cik) for value, member in zip(of[year].get(line, ()), ((), *members), strict=False)]
+        number = f"{cik:010d}-{report - 2000}-000010"
+        answers[sec.report_file(cik, number, "inv_htm.xml")] = file(*facts)
+        for column, value in zip(filed, ("10-K", (ends[report] + dt.timedelta(days=45)).isoformat(), number, "inv.htm"), strict=True):
+            filed[column].append(value)
+    answers[sec.submissions(cik)]["filings"] = {"recent": filed}
+
+
+def split(total: int, *parts: float) -> list[int]:
+    """`total` in whole millions by these parts, the first one taking what is left: the rows add up to the company's total."""
+    rest = [round(total * part) for part in parts]
+    return [total, total - sum(rest), *rest]
+
+
+def forge_segments() -> dict[int, dict[str, Any]]:
+    """Three segments and what stands outside them, in both lines; the profit of the first year is missing."""
+    of: dict[int, dict[str, Any]] = {}
+    for year in range(2023, 2027):
+        flows, held = year_of(year)
+        richer(flows, held, year)
+        n = year - 2023
+        of[year] = {"revenue": split(flows["revenue"] * 3, 0.27 + 0.02 * n, 0.12, 0.004, -0.016)}
+        if year > 2023:
+            of[year]["profit"] = split(flows["operating_income"] * 3, 0.34 + 0.03 * n, -0.04, -0.13)
+    return of
+
+
+def mill_segments() -> dict[int, dict[str, Any]]:
+    """Two segments with a gross profit each and none before it: nothing stands outside them."""
+    return {year: {"revenue": split(year_of(year)[0]["revenue"] * 2, 0.13 + 0.03 * (year - 2021)), "profit": split(year_of(year)[0]["gross_profit"] * 2, 0.11 + 0.03 * (year - 2021))}
+            for year in range(2021, 2026)}
+
+
 def written(db: Memory, wanted: dict[str, tuple[str, ...]], first: int = 0xC0000000, after: int = 0) -> str:
     """The text of one file, the same every time for the same code. `first` and `after` keep the ids of a second file apart from the
     first one's: both are put into one database by the browser tests."""
@@ -210,11 +259,14 @@ def made_beside() -> str:
     """Three more ordinary companies for Compare (PLAN-0017 T8), in a file of their own so that the list and Peers keep their three:
     ZZFORG (the tools company's industry and year end; more cash than debt; no failed check), ZZMILL (the same industry; its year ends in
     December and its latest is 2025, the year of the failed check; its close is of another day) and ZZLOSS (another industry, a year to
-    September, an EBITDA below zero, no failed check and no stored close)."""
+    September, an EBITDA below zero, no failed check and no stored close). By segment: ZZFORG has three and amounts outside them, since 2023, and
+    no operating income by segment for 2023; ZZMILL has two with a gross profit in place of an operating income; ZZLOSS has none."""
     sec, db = Sec(), Memory()
     sec.company(990011, "ZZFORG", beside(990011, 3, 6, 30, 2026, richer), name="Invented Forge Works", sic="3490", fiscalYearEnd="0630")
     sec.company(990012, "ZZMILL", beside(990012, 2, 12, 31, 2025), name="Invented Rolling Mills", sic="3490", fiscalYearEnd="1231")
     sec.company(990013, "ZZLOSS", beside(990013, 1, 9, 30, 2026, losing), name="Invented Outlet Stores", sic="5311", fiscalYearEnd="0930")
+    with_segments(sec.answers, 990011, 6, 30, forge_segments(), ("OpenDieAndClosedDieForging", "RingsSegment", "RestOfWorks"), OPERATING)
+    with_segments(sec.answers, 990012, 12, 31, mill_segments(), ("PlateAndSheet", "Rod"), GROSS)
     db.closes["ZZFORG"] = Close(dt.date(2026, 12, 24), Decimal("148.20"))
     db.closes["ZZMILL"] = Close(dt.date(2026, 12, 23), Decimal("37.90"))
     db.ask("ZZFORG", "ZZMILL", "ZZLOSS")
