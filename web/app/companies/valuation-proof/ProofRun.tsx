@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CardBlock } from "@/app/components/CardBlock";
 import PendingButton from "@/app/components/PendingButton";
 import { buttonClass } from "@/app/portfolio/ui";
-import { reportText, type Report } from "@/lib/valuation-proof-text";
+import { refusalText, reportText, type Report } from "@/lib/valuation-proof-text";
 
 export default function ProofRun() {
   const [running, setRunning] = useState(false);
@@ -18,7 +18,7 @@ export default function ProofRun() {
     setCopied(null);
     try {
       const answer = await fetch("/api/valuation-proof-run", { method: "POST", cache: "no-store" });
-      setResult(answer.ok ? reportText((await answer.json()) as Report) : `RESULT: the trial did not run. ${await answer.text()}`);
+      setResult(answer.ok ? reportText((await answer.json()) as Report) : refusalText(answer.status, answer.headers.get("content-type"), await answer.text()));
     } catch {
       setResult("RESULT: the trial did not run. The site did not answer; try again in a minute.");
     }

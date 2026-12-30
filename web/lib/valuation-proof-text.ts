@@ -25,3 +25,10 @@ export function reportText({ first, warm, refusals }: Report): string {
     ...refusals.map(line),
   ].join("\n");
 }
+
+/** Why the trial did not run, to be copied: the words of our own plain answers only. A page of the hosting platform (an error, its sign-in
+ *  wall) can hold ids or a link that nobody should pass on, so of any other answer only the code is said. */
+export const refusalText = (status: number, type: string | null, body: string): string =>
+  [400, 404, 503].includes(status) && (type ?? "").startsWith("text/plain") && body.length <= 300 && !/[<>]|https?:/i.test(body)
+    ? `RESULT: the trial did not run. ${body}`
+    : `RESULT: the trial did not run. The answer had the code ${status}.`;
