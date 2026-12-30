@@ -69,10 +69,10 @@ export type Outcome = "none" | "finished" | "failed" | "first-form";
 export type Entry = { request: Request; outcome: Outcome; reason: string | null; madeAt: string | null; href: string | null; point: string | null; isPartial: boolean };
 
 export const PARTIAL = "Partial report";
-/** "2 of 9 main questions are answered, 1 of them without a confirmed figure of today." */
+/** "2 of 9 main questions are answered, for 1 of them the figure of today is not in this report." */
 export function partialLine({ answered, main, withoutFigure }: Partial): string {
   const count = answered ? `${answered} of ${main} main questions ${answered === 1 ? "is" : "are"} answered` : `None of the ${main} main questions is answered`;
-  const figure = answered === 1 ? "but without a confirmed figure of today" : `${withoutFigure} of them without a confirmed figure of today`;
+  const figure = answered === 1 ? "but its figure of today is not in this report" : `for ${withoutFigure} of them the figure of today is not in this report`;
   return `${count}${withoutFigure ? `, ${figure}` : ""}.`;
 }
 

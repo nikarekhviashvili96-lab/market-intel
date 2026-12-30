@@ -53,6 +53,7 @@ SCHEMA = form.object_of(
     bodies=form.list_of(form.object_of(name=form.text_of(100), **{what: form.list_of(form.text_of(5), 4) for what in plan.TELLS}), 25))
 INTERNATIONAL_HEADING, CHANGES_HEADING = "What {} found", "Recent changes"
 MOST_ANSWER, MOST_NOT_COVERED = 380, 5_800  # characters; the page takes 400 and 6,000 (web/lib/research.ts)
+LEAST_ASKED = (5, 6)  # sentences "In short" and sections the task asks for; fewer refuses nothing, the log says it
 WORDS = (1_800, 3_500)  # what the task asks for; the record holds the count, nothing is refused for it
 GLANCE_WORDS = 30  # the task asks for 25
 PUBLISHERS = {"official": "Official", "international": "International body", "press": "Press"}
@@ -73,6 +74,7 @@ _ASKS_CHANGES = re.compile(r"^\W*(?:what|which)\s+(?:(?:has|have|was|were|is|are
 _A_RANK_COLUMN = re.compile(r"rank(?:ing)?|order|priority|place|position|step|class|no\.?|number|#|№", re.IGNORECASE)
 NOT_STATED = "not stated"
 NOTHING_SHOWN = "something was found, but nothing of it is in this report"
+FIGURE_NOT_SHOWN = "its figure of today was found, but is not in this report"
 _KINDS_OF_BODY = frozenset("national state central public fund agency authority commission committee council board bureau corporation facility office bank service company".split())
 _FILE_NAME = re.compile(r"\.(?:pdf|docx?|xlsx?|html?|aspx?|php|txt|zip)\b|\w_\w|%[0-9A-Fa-f]{2}", re.IGNORECASE)
 
@@ -238,6 +240,14 @@ class Report:
         """Those of them with a statement that stands."""
         return {q["id"] for q in self.open_main()} & {s["question"] for s in self.settled.statements}
 
+    def without_its_figure(self) -> set[str]:
+        """The main questions that ask for a figure, stand in the report, and whose figure of today was found but is in no
+        entry shown: the reader would not know it exists."""
+        used = {i for entry in _all_entries(self) for i in entry["rests_on"]}
+        told = gaps.answered((s for s in self.settled.statements if s["id"] in used), self.questions)
+        left = {q["id"] for q in [*self.open_main(), *self.unanswered()]}
+        return {q["id"] for q in self.questions if q["main"] and q["figure"] and q["id"] not in left | told}
+
     def unanswered(self) -> list[dict[str, Any]]:
         there = gaps.answered(self.settled.statements, self.questions)
         return [q for q in self.questions if q["id"] not in there]
@@ -275,13 +285,13 @@ def standing(report: Report) -> Standing:
     covered" (not_covered asks the same `open_main`), and so does one that is answered without the figure of today."""
     left = [q["id"] for q in report.open_main()]
     main = [q for q in report.questions if q["main"]]
-    no_figure = {q["id"] for q in report.unanswered()} - set(left)
+    no_figure = {q["id"] for q in report.unanswered()} - set(left) | report.without_its_figure()
     return Standing(len(main), sum(q["id"] in no_figure for q in main), tuple(_in_latin(q["title"]) for q in main if q["id"] in left))
 
 
 def _in_latin(name: str) -> str:
     said = latin.shown(name)
-    return said if latin.is_latin(said) else "a question whose name cannot be written in Latin letters"
+    return said if said and latin.is_latin(said) else "a question whose name cannot be written in Latin letters"
 
 
 # ── the editor's draft and answer ──────────────────────────────────────────────────────────────────────────────────
@@ -587,20 +597,20 @@ def not_covered(report: Report, record: check.Record) -> str | None:
     the institutions whose findings are missing; and what is not known of the bodies the report names. What no session was
     asked is told as not asked, never as looked for."""
     named, unanswered = {s["question"] for s in report.settled.statements}, {q["id"] for q in report.unanswered()}
-    unshown = report.unshown()
+    unshown, figure_unshown = report.unshown(), report.without_its_figure()
     undated = {s["question"] for s in report.settled.statements if s["figure"] and s["figure"]["applies"] == "now"}
 
     def title(q: Mapping[str, Any]) -> str:
         more = [*([] if not q["figure"] or q["id"] not in unanswered else ["the date of the figure found"] if q["id"] in undated else
                   [f"no figure of today with its date was confirmed: {q['figure']}"] if q["id"] in named else [f"the figure sought, with its date: {q['figure']}"]),
-                *([NOTHING_SHOWN] if q["id"] in unshown else []), *([] if q["id"] in report.asked else ["not asked"])]
+                *([f"{FIGURE_NOT_SHOWN}: {q['figure']}"] if q["id"] in figure_unshown else []), *([NOTHING_SHOWN] if q["id"] in unshown else []), *([] if q["id"] in report.asked else ["not asked"])]
         return q["title"] + (f" ({'; '.join(more)})" if more else "")
 
     def is_asked(name: str) -> bool:
         return any(q["body"] and _called(q["body"])[0].casefold() == name.casefold() and q["id"] in report.asked for q in report.questions)
 
     behind = _behind(report)
-    listed = sorted((q for q in report.questions if q["id"] in unanswered | unshown), key=lambda q: (not q["main"], q["id"] not in unanswered))
+    listed = sorted((q for q in report.questions if q["id"] in unanswered | unshown | figure_unshown), key=lambda q: (not q["main"], q["id"] not in unanswered))
     missing = [title(q) for q in listed if not q["body"] or _called(q["body"])[0] not in behind]
     refused = {institution(address) for address in record.refused}
     known = {s["id"]: s for s in report.settled.statements}
@@ -744,7 +754,10 @@ def counts(report: Report, record: check.Record, given: Mapping[str, Sequence[st
 def counted(body_: Mapping[str, Any]) -> list[str]:
     """The same for the run's public log: fixed words and numbers only."""
     found = body_["record"]["counts"]
-    lines = [f"{name.replace('_', ' ')}: {value}" for name, value in found.items() if name != "rules"]
+    # Not the page's count (Standing), which is of what a reader finds: two counts, two names
+    names = {"main_questions_answered": "main questions with a confirmed answer"}
+    lines = [f"{names.get(name, name.replace('_', ' '))}: {value}" for name, value in found.items() if name != "rules"]
+    lines += [f"short text {'yes' if len(body_['in_short']) < LEAST_ASKED[0] or len(body_['sections']) < LEAST_ASKED[1] else 'no'}"]
     lines += [f"rule broken, {rule}: {count}" for rule, count in found["rules"].items() if rule in form.RULES]
     return lines + [f"{s['session']}: " + ", ".join(f"{name} {s[name]}" for name in ("questions", "documents", "characters", "searches", "usd", "turns"))
                     for s in body_["record"]["sessions"]]

@@ -13,7 +13,7 @@ import pytest
 from ingest.research import check, joined, report, roles, rounds, session, store
 from tests import research_answers as a
 from tests.test_research_doubts import doubt, reviewed
-from tests.test_research_general_rules import marked
+from tests.test_research_general_rules import figure, marked
 from tests.test_research_never_lost import Run
 from tests.test_research_plan import answer as plan_answer
 from tests.test_research_report import LISTS, sentence, text_block
@@ -101,6 +101,41 @@ def test_an_answer_without_its_figure_of_today_is_told_as_that(folder: Path) -> 
     row = stored(folder, text(ids_of(folder, "q1", "q3")))
     assert row.body is not None and row.body["partial"] == {"answered": 2, "main": 8, "without_figure": 1, "open": [f"Matter {n}" for n in (1, 3, 4, 5, 6, 7)]}
     assert "Matter 0 (no figure of today with its date was confirmed: the assets today)" in row.body["not_covered"]
+
+
+def test_a_figure_that_was_found_and_is_shown_nowhere_is_told(folder: Path) -> None:  # noqa: F811
+    """q1 asks for a figure: one statement holds today's, another only words, and the text uses the words (review, C3)."""
+    figure_text = "Total assets were 250 billion lari."
+    marked(folder, "q1")
+    silent(folder, given={"q1": [statement("q1"), figure()]})
+    found = {s["text"]: s["id"] for s in rounds.found_so_far(folder).statements if s["question"] == "q1"}
+    others = ids_of(folder, *(f"q{n}" for n in range(2, 7)))
+    [words] = [i for said, i in found.items() if said != figure_text]
+    row = stored(folder, text([words, *others]))
+    assert row.body is not None and row.body["partial"] is None
+    assert f"Matter 0 ({report.FIGURE_NOT_SHOWN}: the assets today)" in row.body["not_covered"]
+    assert any("of them without a figure of today 1" in line for line in row.log)
+    with_it = text([words, *others])
+    with_it["in_short"].append(sentence(figure_text, found[figure_text]))
+    shown = stored(folder, with_it)
+    assert shown.body is not None and report.FIGURE_NOT_SHOWN not in (shown.body["not_covered"] or "")
+
+
+def test_the_log_says_when_the_text_is_shorter_than_the_task_asks_for(folder: Path) -> None:  # noqa: F811
+    silent(folder)
+    row = stored(folder, text(ids_of(folder, *MAIN[:8])[:1]))
+    assert any("short text yes" in line for line in row.log)
+
+
+def test_a_question_named_only_in_other_letters_has_a_name_on_the_page(folder: Path) -> None:  # noqa: F811
+    assert report._in_latin("“存款保险”") == "a question whose name cannot be written in Latin letters"
+
+
+def test_the_log_gives_the_two_counts_two_names(folder: Path) -> None:  # noqa: F811
+    silent(folder)
+    log = stored(folder, text(ids_of(folder, "q1", "q2", "q3"))).log
+    assert sum("main questions answered" in line for line in log) == 1
+    assert "main questions with a confirmed answer: 8" in log
 
 
 def test_everything_named_as_open_stands_under_not_covered_too(folder: Path) -> None:  # noqa: F811
