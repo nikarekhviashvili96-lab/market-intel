@@ -221,8 +221,8 @@ describe("no old look is left in app and components", () => {
   // - a focus ring ("focus rings exempt"): the halo a field shows while the keyboard is on it;
   // - a button's own 1 px lift in light (--btn-shadow; none in dark): a control, not a card or a pill — the order's
   //   "no shadow" is said of the card; the look of controls waits for the owner;
-  // - a layer that floats over the page and is no block of it: a chart's tooltip and the ticker search's list.
-  const FLOATS = new Set(["app/components/DigestTrends.tsx", "components/ui/chart.tsx", "app/portfolio/TickerSearch.tsx"]);
+  // - a layer that floats over the page and is no block of it: a chart's tooltip and the search field's list.
+  const FLOATS = new Set(["app/components/DigestTrends.tsx", "components/ui/chart.tsx", "app/components/SearchField.tsx"]);
   const shadowAllowed = (file: string, token: string) =>
     /(^|:)shadow-none$/.test(token) || /^focus-visible:shadow-/.test(token) || /(^|:)shadow-[[(](var\()?--btn-shadow\)?[\])]$/.test(token) || FLOATS.has(file);
   // The Radar's "no feed" tile is dashed on purpose: it says "this institution has no feed a script can read", a state

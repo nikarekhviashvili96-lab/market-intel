@@ -1387,7 +1387,10 @@ function flagForToday(id: string | null): boolean {
 function putCompanies(tables: ReturnType<typeof companiesTables>) {
   for (const [table, rows] of Object.entries(tables)) TABLES[`companies.${table}`] = rows;
   TABLES["companies.peers_current"] = [];
+  companyListings = [];
 }
+/** The stored list of the search ([ticker, name, exchange, cik]); empty, as before the job's first run, until a check puts one here. */
+let companyListings: [string, string, string | null, string][] = [];
 function resetTables() {
   flagForToday(null);
   TABLES["core.series"] = [...PRISTINE.series];
@@ -1737,13 +1740,14 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // wish ({wish: ticker, minutes: how long ago}), the job's answer to the newest wish ({reading}), a company ({company}). The site's
   // own insert is answered below. /__fake/reset puts the sample back.
   if (req.method === "POST" && url.pathname === "/__fake/companies") {
-    const { wish, minutes = 0, reading, company } = (await readBody(req)) as { wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
+    const { wish, minutes = 0, reading, company, listings } = (await readBody(req)) as { listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
     const [additions, readings] = [TABLES["companies.additions"], TABLES["companies.readings"]];
     if (wish) additions.unshift(companyWish(wish, new Date(Date.now() - minutes * 60_000).toISOString())!);
     if (company) TABLES["companies.company_list"].push(company);
+    if (listings) companyListings = listings;
     const at = new Date().toISOString();
     if (reading) readings.unshift({ id: 9_000 + readings.length, addition_id: additions[0].id, company_id: null, started_at: at, ended_at: at, detail: null, ...reading });
-    return send(req, res, 200, { additions: additions.map((r) => r.ticker) });
+    return send(req, res, 200, { additions: additions.map((r) => r.ticker), tool: TABLES["companies.company_list"][0].cik });
   }
   // "Add": only the owner's insert, under the owner's own name and of these two columns, reaches the table (grants and row rule)
   if (req.method === "POST" && url.pathname === "/rest/v1/additions" && req.headers["content-profile"] === "companies") {
@@ -1859,6 +1863,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     for (const points of Object.values(answer)) points.sort((a, b2) => (a[0] < b2[0] ? -1 : a[0] > b2[0] ? 1 : 0));
     return send(req, res, 200, answer);
+  }
+
+  // companies.search_listings (20261231000100): the ticker, the start of the name, the start of a word of it; the owner's alone
+  if (req.method === "POST" && url.pathname === "/rest/v1/rpc/search_listings" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const typed = String((await readBody(req)).p_query);
+    const plain = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+    const rank = ([ticker, name]: (typeof companyListings)[number]) => (plain(ticker) === typed ? 1 : plain(ticker).startsWith(typed) ? 2 : plain(name).startsWith(typed) ? 3 : ` ${plain(name)}`.includes(` ${typed}`) ? 4 : 0);
+    const found = fakeRole === "owner" ? companyListings.filter((one) => rank(one)).sort((a, b) => rank(a) - rank(b)).slice(0, 8) : [];
+    return send(req, res, 200, found.map(([ticker, name, exchange, cik]) => {
+      const site = TABLES["companies.company_list"].find((row) => row.cik === cik);
+      return { source: "sec", ticker, name, exchange, site_id: site?.id ?? null, site_ticker: site?.ticker ?? null };
+    }));
   }
 
   // the add flow's writes (SPEC-0010 REQ-1011): register a checked ticker and put it in a list

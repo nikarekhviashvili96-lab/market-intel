@@ -50,6 +50,7 @@ function NarrowTable({ title, rows, columns, periods }: { title: string; rows: C
           {columns.map((column) => (
             <th key={column.id} scope="col" title={column.name} className="type-meta px-1 py-2 text-right align-bottom font-semibold">
               <span className="flex flex-col items-end gap-0.5">
+                <TickerLogo ticker={column.ticker ?? column.short} name={column.name} size={20} pictured={column.ticker !== null} />
                 <Swatch place={column.place} />
                 <span className="max-w-full break-words text-foreground">{column.short}</span>
                 {column.period && periods ? <span className="font-normal text-ink-2" data-period="">{column.period}</span> : null}
@@ -92,6 +93,7 @@ function Table({ title, rows, columns, periods }: { title: string; rows: Compare
             {columns.map((column) => (
               <th key={column.id} scope="col" title={column.name} className={cn("type-meta py-2 pl-1 text-right align-bottom font-semibold sm:w-[17%]", WIDTH[columns.length])}>
                 <span className="flex flex-col items-end gap-0.5">
+                  <TickerLogo ticker={column.ticker ?? column.short} name={column.name} size={20} pictured={column.ticker !== null} />
                   <Swatch place={column.place} />
                   <span className="max-w-full break-words text-foreground">{column.short}</span>
                   {column.period && periods ? <span className="font-normal text-ink-2" data-period="">{column.period}</span> : null}
@@ -132,6 +134,7 @@ function ChooseForm({ companies, choice, className, children }: { companies: Com
           return (
             <label key={company.id} className="type-body flex min-h-11 items-center gap-2">
               <input type="checkbox" name="companies" value={key} defaultChecked={choice.companies.includes(key)} className="size-5 shrink-0 accent-[var(--accent)]" />
+              <TickerLogo ticker={key} name={company.name} size={24} pictured={company.ticker !== null} />
               <span className="min-w-0 break-words">{company.ticker ? `${company.ticker}, ${company.name}` : company.name}</span>
             </label>
           );
@@ -180,7 +183,7 @@ export default function CompareView({ compare, choice, companies, notes, price }
             <li key={column.id} className="min-w-0">
               <Link href={column.href} title={column.name} className={cn(CARD, "flex h-full min-h-11 items-center gap-2 hover:bg-ctl-hover max-sm:p-2.5")} data-company={column.short}>
                 <Swatch place={column.place} />
-                {column.ticker ? <TickerLogo ticker={column.ticker} name={column.name} size={28} /> : null}
+                <TickerLogo ticker={column.ticker ?? column.short} name={column.name} size={28} pictured={column.ticker !== null} />
                 <span className="flex min-w-0 flex-col">
                   <span className="text-sm leading-tight font-semibold">{column.short}</span>
                   <span className="type-meta truncate text-ink-2">{column.name}</span>

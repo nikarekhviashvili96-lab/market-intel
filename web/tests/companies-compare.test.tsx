@@ -273,6 +273,13 @@ describe("the page", () => {
     const debt = await page(FOUR, "debt");
     expect(debt.querySelectorAll(`${TABLE} [data-row="net_debt_to_ebitda"] [data-best]`).length).toBe(1);
   });
+  it("every company has its tile: in the choice, on its card and in the head of each table", async () => {
+    const doc = await page(FOUR, "debt");
+    const form = [...doc.querySelectorAll('input[type="checkbox"]')].map((box) => box.closest("label")!.querySelectorAll("[data-logo]").length);
+    expect(form.length).toBeGreaterThan(3);
+    expect(form.every((n) => n === 1)).toBe(true);
+    for (const table of [TABLE, '[data-testid="compare-table-narrow"]']) expect(doc.querySelectorAll(`${table} thead [data-logo]`).length, table).toBe(4);
+  });
   it("three or four companies: a phone gets the table whose names stand on lines of their own, with the same cells; two companies keep the one table", async () => {
     const four = await page(FOUR, "debt");
     const narrow = four.querySelector('[data-testid="compare-table-narrow"]')!;

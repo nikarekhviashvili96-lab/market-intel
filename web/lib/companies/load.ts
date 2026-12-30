@@ -5,8 +5,11 @@
 // the owner alone opens these pages. Every open reads the newest rows. A read that fails never shows an error's text.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chunked, readAllRows } from "@/lib/paged";
+import { sameTicker } from "./ask";
 import { PEER_MEASURES, proposePeers } from "./peer-rules";
 import type { Unit } from "./words";
+
+export { sameTicker };
 
 export type CompanyRow = {
   id: string;
@@ -84,9 +87,6 @@ const READING = "addition_id, company_id, ended_at, outcome, detail";
 const WISH = "id, ticker, created_at";
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,14}$/;
-
-/** The SEC and the stored rows write BRK-B where a person may write BRK.B. */
-export const sameTicker = (ticker: string): string => ticker.toUpperCase().replaceAll(".", "-");
 
 /** What the address names, checked before anything of it reaches a query; null for what can be neither an id nor a ticker. */
 export function parseCompany(raw: string): { id: string } | { ticker: string } | null {
