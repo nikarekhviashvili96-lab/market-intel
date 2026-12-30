@@ -5,5 +5,10 @@
       "**": false,
       "main": true
     }
+  },
+  "functions": {
+    "api/valuation_service.py": {
+      "maxDuration": 10
+    }
   }
 }

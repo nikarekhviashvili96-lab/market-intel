@@ -81,7 +81,7 @@ function Figure({ tile: { row, text, words, change, points, from, to } }: { tile
   );
 }
 
-export default function CompanyView({ page, note, peers = null }: { page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null }) {
+export default function CompanyView({ page, note, peers = null, valuation = null }: { page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null; /** The block "Valuation"; null while it is switched off (lib/companies/valuation-service.ts). */ valuation?: React.ReactNode }) {
   const { years, twelve, reports, charts } = page;
   const all = twelve ? [...years, twelve] : years;
   const near = years.slice(-2).reverse();
@@ -181,8 +181,10 @@ export default function CompanyView({ page, note, peers = null }: { page: Page; 
           </div>
         </SectionCard>
 
+        {valuation}
+
         <p className="type-body px-1 text-ink-3" data-testid="stage-two">
-          Conclusion and valuation come in stage 2.
+          {valuation ? "The conclusion comes in stage 2." : "Conclusion and valuation come in stage 2."}
         </p>
 
         <PeersBlock peers={peers} />

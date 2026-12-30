@@ -236,6 +236,14 @@ async function loadStored(db: Db, company: CompanyRow): Promise<Stored> {
   return { ...empty, industry, documents, figures, checks, measures, rests: await loadLinks(db, measures), definitions, lines };
 }
 
+/** The stored close the company's page uses, the newest of its measures' own (REQ-2611), as the database writes it: a text, so nothing
+ *  rounds it on the way. Null: no measure of the company uses a close. Throws when the database does not answer. */
+export async function loadClose(supabase: SupabaseClient, company: string): Promise<{ close: string; day: string } | null> {
+  const used = await every<{ close_day: string | null; close_price: string | number | null }>(schema(supabase), "measures_current", "close_day, close_price::text", ["id"], (query) => query.eq("company_id", company));
+  const [newest] = used.filter((row) => row.close_day !== null && row.close_price !== null).sort((a, b) => b.close_day!.localeCompare(a.close_day!));
+  return newest ? { close: String(newest.close_price), day: newest.close_day! } : null;
+}
+
 /** What Compare rests on (REQ-2614; PLAN-0017 T8): every company he may choose, and the stored rows of those the address names, in its
  *  order, at most `most` of them: a name the site does not have is in `unknown`, a company named twice counts once, and those beyond
  *  `most` are in `over` and are not read. Null when the database did not answer. */
