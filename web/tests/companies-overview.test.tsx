@@ -51,6 +51,13 @@ describe("what a row says", () => {
     expect(tool.revenues.length).toBeLessThanOrEqual(5);
     expect(tool.revenues.at(-1)!.value).toBe(tool.revenue.value);
   });
+  it("the line is the last five fiscal years: a missing one is not filled up with an older one", () => {
+    const of = figures();
+    const id = rowOf(overview(), "ZZTOOL").id;
+    const one = of.results!.get(id)!.find((r) => r.id === "revenue_shown")!;
+    of.results!.set(id, [2019, 2020, 2022, 2023, 2024, 2025].map((year) => ({ ...one, year, end: `${year}-12-31`, value: year })));
+    expect(rowOf(overview(sheet(), of), "ZZTOOL").revenues.map((p) => p.value)).toEqual([2022, 2023, 2024, 2025]);
+  });
   it("the price is the last stored close and its change is on the one before; one close alone has no change; none says so", () => {
     const made = overview();
     expect([rowOf(made, "ZZTOOL").price, rowOf(made, "ZZTOOL").day, rowOf(made, "ZZTOOL").change]).toEqual([98, "2026-12-28", expect.closeTo(-2)]);
@@ -82,8 +89,10 @@ describe("what a row says", () => {
     all.results!.set(rowOf(overview(), "ZZBANK").id, all.results!.get(rowOf(overview(), "ZZTOOL").id)!);
     const bank = rowOf(overview(sheet(), all), "ZZBANK");
     expect([bank.sector.title, bank.growth.text, bank.margin.text, bank.capital.text]).toEqual(["Bank", "does not fit", "does not fit", "does not fit"]);
+    expect([bank.revenue.value, bank.revenues]).toEqual([null, []]);
     const listed = sheet();
     listed.companies.find((c) => c.ticker === "ZZTOOL")!.accounting_rules = "ifrs";
+    expect(rowOf(overview(listed, figures()), "ZZTOOL").revenues).toEqual([]); // its own rules, no line of figures either
     const of = { ...figures(), results: null, closes: null };
     const made = overview(listed, of);
     expect(rowOf(made, "ZZTOOL").margin).toMatchObject({ value: null, detail: { text: "Not covered yet." } });

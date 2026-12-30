@@ -341,7 +341,7 @@ describe("companies read for a comparison only (the owner's order of 2026-12-30)
     expect([loaded.order, loaded.unknown, loaded.over]).toEqual([["ZZNEW", "ZZTOOL", "ZZLATE", "ZZFAIL"], ["ZZNOPE"], []]);
     expect(loaded.waiting).toEqual([
       { ticker: "ZZNEW", name: "INVENTED NEW CORP", text: "Reading, a few minutes. It shows here by itself.", left: 13 * 60_000 },
-      { ticker: "ZZLATE", name: null, text: "No answer came within 15 minutes: the reading did not start, or it failed.", left: null },
+      { ticker: "ZZLATE", name: null, text: "No answer came within 15 minutes: the reading failed, did not start, or still waits behind another one.", left: null },
       { ticker: "ZZFAIL", name: null, text: "Could not be read. The SEC has no figures in structured form for this company.", left: null },
     ]);
     const html = renderToStaticMarkup(<CompareView compare={buildCompare(loaded.stored, "year")} choice={{ companies: loaded.order, angle: "growth", period: "year" }} companies={loaded.companies} waiting={loaded.waiting} notes={[]} />);

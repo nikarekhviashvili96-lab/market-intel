@@ -286,7 +286,7 @@ describe("for a comparison only (the owner's order of 2026-12-30)", () => {
     role = { data: "owner", error: null };
     expect((await press({ ticker: "ZZNEW", comparison: true }, { ...JSON_TYPE, "sec-fetch-site": "cross-site" }))[0]).toBe(404);
     for (const comparison of [false, 1, "true", null]) expect((await press({ ticker: "ZZNEW", comparison }))[0], String(comparison)).toBe(400);
-    expect(await ask("ZZNOPE")).toEqual([400, { error: "The SEC’s list has no company with the ticker ZZNOPE. Nothing was asked for." }]);
+    expect(await ask("ZZNOPE")).toEqual([400, { error: "The site’s copy of the SEC’s list has no company with the ticker ZZNOPE. Nothing was asked for." }]);
     broken = ["select listings_current"];
     expect((await ask())[0]).toBe(502);
     nothingStoredOrStarted();
