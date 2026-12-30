@@ -66,6 +66,9 @@ class SpreadRow:
 class Group:
     group: str
     confirmed: bool
+    confirmed_on: str = ""
+    beside_group: str = ""  # a second group shown for comparison only; it never enters a calculation
+    beside_sentence: str = ""
 
 
 @dataclass(frozen=True)
@@ -163,10 +166,15 @@ def load(path: Path = FILE) -> Settings:
         if spreads["floor_rating"] not in [row.rating for row in rows]:
             raise SettingsError("spreads: the floor's rating is not a row of the table")
         betas, margins = _groups(raw["betas"]["rows"], "beta", "betas"), _groups(raw["margins"]["rows"], "margin", "margins")
-        groups = {ticker: Group(row["group"], row["confirmed"] is True) for ticker, row in raw["groups"].items()}
+        groups = {ticker: Group(row["group"], row["confirmed"] is True, row.get("confirmed_on", ""), row.get("beside", {}).get("group", ""),
+                                row.get("beside", {}).get("sentence", "")) for ticker, row in raw["groups"].items()}
         for ticker, group in groups.items():
-            if group.group not in betas:
-                raise SettingsError(f"groups: {ticker} names {group.group}, which is not a row of the beta table")
+            if group.group not in betas or (group.beside_group and group.beside_group not in betas):
+                raise SettingsError(f"groups: {ticker} names a group that is not a row of the beta table")
+            if group.confirmed and (raw["groups"][ticker].get("by") != "owner" or _day(group.confirmed_on, f"groups, {ticker}") is None):
+                raise SettingsError(f"groups: {ticker} is confirmed without the owner and the day")
+            if bool(group.beside_group) != bool(group.beside_sentence):
+                raise SettingsError(f"groups: {ticker} names a group for comparison without its sentence, or the sentence without the group")
         return Settings(
             int(raw["version"]),
             Premium(_number(premium["value"], "equity_premium.value"), day, _number(premium["solved_against"], "equity_premium.solved_against"),

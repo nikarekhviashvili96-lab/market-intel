@@ -309,6 +309,35 @@ five premiums he himself uses in a valuation; how the unlevered beta was correct
 of §8 match the rows of the beta table for each of the ten companies; the monthly file. His raw data come from
 commercial data services.
 
+### One group of the beta table for each of the ten companies: confirmed by the owner on 2026-12-30
+
+"I confirm the ten as you propose, with Amazon as Software (System & Application), because the cloud earns much of its profit.
+Beside Amazon's beta the page says in one sentence that it is two businesses, and gives the beta of Retail (General) for
+comparison." — **owner**, 2026-12-30. The proposal had Amazon under Retail (General), the group of Damodaran's own list of
+companies (`https://pages.stern.nyu.edu/~adamodar/pc/datasets/indname.xlsx`, read 2026-12-30 for PLAN-0018 T0); for the other
+nine the confirmed group is the group of that list. The figures are the rows of
+`https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/Betas.html` ("Data used is as of January 2026"), read again on
+2026-12-30, as printed. The valuation takes the column **"Unlevered beta corrected for cash"** (SPEC-0027 §4c); the column
+"Unlevered beta" stands beside it here because the two differ. The file in force is `ingest/valuation_inputs/settings.json`
+(version 2); a group that is not confirmed there gives no beta.
+
+| Company | Group, as printed | Unlevered beta corrected for cash | Unlevered beta | Number of firms |
+|---|---|---|---|---|
+| MSFT | Software (System & Application) | 1.25 | 1.23 | 309 |
+| WMT | Retail (General) | 0.78 | 0.76 | 23 |
+| BA | Aerospace/Defense | 0.87 | 0.85 | 79 |
+| AAPL | Computers/Peripherals | 1.32 | 1.31 | 36 |
+| GOOGL | Software (Entertainment) | 1.02 | 1.01 | 77 |
+| AMZN | Software (System & Application) | 1.25 | 1.23 | 309 |
+| META | Software (Entertainment) | 1.02 | 1.01 | 77 |
+| NVDA | Semiconductor | 1.50 | 1.49 | 66 |
+| TSLA | Auto & Truck | 1.31 | 1.27 | 33 |
+| PG | Household Products | 0.74 | 0.72 | 110 |
+
+Amazon's second group, shown beside its beta for comparison and never used in a calculation: Retail (General), 0.78 corrected
+for cash (0.76 uncorrected), 23 firms. **Not verified:** the points of the paragraph above this heading; no beta was compared
+with a second source.
+
 ## 10. A report's own data file (XBRL), and how it writes segments
 
 Read on **2026-12-30**. The question: the SEC's collected figures carry no segments (section 1); does the file of the single report? **By

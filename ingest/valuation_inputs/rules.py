@@ -403,9 +403,13 @@ class _Work:
     # ---- the group
     def group(self) -> tuple[str | None, bool]:
         found = self.settings.group_of(self.stored.ticker, self.use_proposed)
+        self.beside = ""
         if isinstance(found, Refused):
             self.group_refused = found.reason
             return None, False
+        if found.beside_group:  # words for the page only: the second group's beta is named, never used
+            other = self.settings.betas[found.beside_group]
+            self.beside = f" {found.beside_sentence} For comparison, the beta without debt of {other.group} is {shown(other.value, 2)} ({other.firms} companies)."
         if not found.confirmed:
             self.warn("preliminary", PRELIMINARY.format(group=found.group))
         return found.group, not found.confirmed
@@ -575,7 +579,7 @@ class _Work:
         else:
             row, source = settings.betas[group], settings.betas_source
             beta_unlevered = row.value
-            self.suggest("beta_unlevered", row.value, f"The average of {row.firms} companies in {row.group}, their debt taken out, {source.data_as_of}; one company's own measurement is noisy.",
+            self.suggest("beta_unlevered", row.value, f"The average of {row.firms} companies in {row.group}, their debt taken out, {source.data_as_of}; one company's own measurement is noisy.{self.beside}",
                          f"{source.words}; column “{settings.betas_column}”", source.data_as_of)
             if len(stored.playbooks) >= 2:
                 self.warn("two_playbooks", f"The company has two playbooks ({' and '.join(stored.playbooks[:2])}): the beta is that of the group of the first, {row.group}.")

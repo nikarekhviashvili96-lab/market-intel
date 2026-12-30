@@ -227,7 +227,7 @@ already stored, and reads the data files again in the same run. No migration, no
 
 ## 8. The held sources of the cost of capital: one versioned file (second part of T2)
 
-`ingest/valuation_inputs/settings.json`, version 1, holds what SPEC-0027 §4c takes from outside and nothing else. The terms and
+`ingest/valuation_inputs/settings.json`, version 2, holds what SPEC-0027 §4c takes from outside and nothing else. The terms and
 the first reading are in [[companies-sources]] §7 to §9; this section says what was read again on **2026-12-30** for the file,
 each page once, by a plain request with a generic client name, saved outside the repository, its rows read by a script, and what
 the file holds of it. All four pages of the university answered; none refused automated reading. The tests are in
@@ -242,7 +242,7 @@ the file holds of it. All four pages of the university answered; none refused au
 | US statutory tax rate, 21% | `https://www.govinfo.gov/content/pkg/USCODE-2024-title26/html/USCODE-2024-title26-subtitleA-chap1-subchapA-partII-sec11.htm` | 2024 Edition | 2026-12-29 ([[companies-sources]] §7; not read again) |
 | Risk-free rate: not in the file; the stored series `DGS10`, credited "Source: U.S. Treasury via Federal Reserve H.15" | [[fred-replacement]] §7 | the stored day | — |
 
-The rows of the two tables that the file holds, as printed (the eight groups proposed for the ten companies):
+The rows of the two tables that the file holds, as printed (the eight groups of the ten companies):
 
 | Industry group | Number of firms | Unlevered beta corrected for cash | Pre-tax Unadjusted Operating Margin |
 |---|---|---|---|
@@ -255,9 +255,12 @@ The rows of the two tables that the file holds, as printed (the eight groups pro
 | Software (Entertainment) | 77 | 1.02 | 33.85% |
 | Software (System & Application) | 309 | 1.25 | 32.98% |
 
-**The industry group of each of the ten is a proposal, not confirmed by the owner.** The file holds each with `"confirmed": false`,
-and the code refuses a group that is not confirmed: no Base beta, no margin stand-in, and the missing input is named. A table
-for our own eyes may be made with the proposed groups; every result then carries the line "PRELIMINARY".
+**The industry group of each of the ten was confirmed by the owner on 2026-12-30** ([[companies-sources]] §9, with his words):
+the file, version 2, holds each with `"confirmed": true`, the day and `"by": "owner"`; Amazon is Software (System &
+Application), with Retail (General) named beside it for comparison only, in one sentence the page shows and no calculation
+reads. The code still refuses a group that is not confirmed: no Base beta, no margin stand-in, and the missing input is named
+(tested on an invented company). A table for our own eyes may be made with a proposed group; every result then carries the line
+"PRELIMINARY".
 
 **The rule on the spread table's edges.** The page gives each row as "greater than" a cover and "up to" the next; a cover of
 exactly 8.5 is therefore Aa2/AA, and one above it Aaa/AAA. Operating income at or below zero never reaches the table (SPEC-0027

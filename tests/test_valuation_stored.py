@@ -84,14 +84,14 @@ def test_boeing_without_its_report_s_own_data_file_names_what_is_missing_and_wha
     made = rules.inputs(boeing, HELD)
     assert made.kind.name == "losses or a turn-round"
     assert "the amount of the preferred shares is missing" in made.missing and "the risk-free rate is missing" in made.missing
-    assert any("not confirmed by the owner" in line for line in made.missing)
+    assert made.of("beta_unlevered").value == D("0.87") and not made.preliminary  # the group the owner confirmed on 2026-12-30
     assert any("may hold a gain or loss of 9,672 on disposals" in line for line in made.warned("gain_untold"))
     assert made.figures["revenue"] == D(89463) and made.of("pension_deficit").value == D(6378) and made.of("debt").value == D(54098)
 
 
 def test_the_real_three_get_a_suggestion_wherever_the_figures_are_stored_and_no_value_is_invented() -> None:
-    microsoft = rules.inputs(of("MSFT"), HELD, use_proposed_groups=True)
-    assert microsoft.kind.name == "steady" and microsoft.preliminary and microsoft.of("beta_unlevered").value == D("1.25")
+    microsoft = rules.inputs(of("MSFT"), HELD)
+    assert microsoft.kind.name == "steady" and not microsoft.preliminary and microsoft.of("beta_unlevered").value == D("1.25")
     assert microsoft.of("cash").value == D(76843) and microsoft.of("debt").value == D(106888)
     assert microsoft.cost_of_capital.rating == "Aaa/AAA" and microsoft.cost_of_capital.wacc is None  # no risk-free rate was given
     walmart = rules.inputs(of("WMT"), HELD, use_proposed_groups=True)

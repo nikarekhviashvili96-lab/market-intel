@@ -19,6 +19,7 @@ from ingest.valuation_inputs.rules import Stored, Year, inputs
 ROOT = Path(__file__).resolve().parent.parent
 HELD = settings.load()
 CONFIRMED = dataclasses.replace(HELD, groups={**HELD.groups, "MADE": settings.Group("Aerospace/Defense", True)})
+PROPOSED = dataclasses.replace(HELD, groups={**HELD.groups, "MADE": settings.Group("Aerospace/Defense", False)})  # an invented company, its group not confirmed
 TODAY = dt.date(2026, 3, 2)
 
 
@@ -221,7 +222,7 @@ def test_a_base_margin_of_zero_or_below_takes_the_industry_s_margin_marked() -> 
 
 
 def test_without_a_confirmed_group_a_margin_below_zero_has_no_base() -> None:
-    found = inputs(company(years=years(STEADY, ["-9", "-8", "-1", "-7", "3", "-2"])), HELD)
+    found = inputs(company(years=years(STEADY, ["-9", "-8", "-1", "-7", "3", "-2"])), PROPOSED)
     assert value(found, "margin", "base") is None and found.drivers["margin"].used["base"] is None
     assert any(line.startswith("the operating margin reached (Base) is missing: this company's own margins give no target") for line in found.missing)
 
@@ -287,18 +288,44 @@ def test_the_rows_of_the_spread_table() -> None:
 
 
 def test_a_proposed_group_is_refused_no_base_beta_without_the_owner_s_yes() -> None:
-    assert HELD.groups and not any(group.confirmed for group in HELD.groups.values())  # today every group is a proposal
-    for ticker in HELD.groups:
-        refused = HELD.group_of(ticker)
-        assert isinstance(refused, settings.Refused) and "not confirmed by the owner" in refused.reason
-        found = inputs(company(ticker=ticker), HELD)
-        assert value(found, "beta_unlevered") is None and found.cost_of_capital.wacc is None and not found.preliminary
-        assert any(line.startswith("the beta without debt is missing: the industry group") and "not confirmed by the owner" in line for line in found.missing)
+    refused = PROPOSED.group_of("MADE")
+    assert isinstance(refused, settings.Refused) and refused.reason == "the industry group Aerospace/Defense is proposed for MADE and not confirmed by the owner"
+    found = inputs(company(), PROPOSED)
+    assert value(found, "beta_unlevered") is None and found.cost_of_capital.wacc is None and not found.preliminary
+    assert any(line.startswith("the beta without debt is missing: the industry group") and "not confirmed by the owner" in line for line in found.missing)
     assert isinstance(HELD.group_of("NONE"), settings.Refused) and value(inputs(company(ticker="NONE"), HELD), "beta_unlevered") is None
+    assert any(line.startswith("the beta without debt is missing: no industry group is named for NONE") for line in inputs(company(ticker="NONE"), HELD).missing)
+
+
+def test_the_ten_groups_are_the_owner_s_of_30_december_amazon_as_software() -> None:
+    raw = json.loads(settings.FILE.read_text(encoding="utf-8"))["groups"]
+    assert {ticker: HELD.group_of(ticker).group for ticker in raw} == {
+        "MSFT": "Software (System & Application)", "WMT": "Retail (General)", "BA": "Aerospace/Defense", "AAPL": "Computers/Peripherals",
+        "GOOGL": "Software (Entertainment)", "AMZN": "Software (System & Application)", "META": "Software (Entertainment)", "NVDA": "Semiconductor",
+        "TSLA": "Auto & Truck", "PG": "Household Products"}
+    assert all(row["confirmed"] is True and row["by"] == "owner" and row["confirmed_on"] == "2026-12-30" for row in raw.values())
+    sources = (ROOT / "docs" / "domain" / "companies-sources.md").read_text(encoding="utf-8")
+    for ticker, row in raw.items():
+        assert f"| {ticker} | {row['group']} | {HELD.betas[row['group']].value} |" in sources, ticker
+
+
+def test_amazon_s_second_group_is_words_beside_the_beta_and_never_a_number_in_a_calculation() -> None:
+    amazon = inputs(company(ticker="AMZN"), HELD)
+    assert value(amazon, "beta_unlevered") == D("1.25") and amazon.cost_of_capital.group == "Software (System & Application)" and not amazon.preliminary
+    assert amazon.of("beta_unlevered").why == (
+        "The average of 309 companies in Software (System & Application), their debt taken out, January 2026; one company's own measurement is noisy. "
+        "It is two businesses, a retailer and a cloud; the group is that of the cloud, because the cloud earns much of its profit. "
+        "For comparison, the beta without debt of Retail (General) is 0.78 (23 companies).")
+    moved = dataclasses.replace(HELD, betas={**HELD.betas, "Retail (General)": settings.GroupRow("Retail (General)", 23, D("9.99"))})
+    other = inputs(company(ticker="AMZN"), moved)
+    assert "Retail (General) is 9.99" in other.of("beta_unlevered").why
+    assert [(s.id, s.case, s.value) for s in other.suggestions] == [(s.id, s.case, s.value) for s in amazon.suggestions]
+    assert other.cost_of_capital == amazon.cost_of_capital and other.figures == amazon.figures
+    assert "For comparison" not in inputs(company(ticker="MSFT"), HELD).of("beta_unlevered").why
 
 
 def test_a_proposed_group_used_for_our_own_eyes_marks_the_result_preliminary() -> None:
-    found = inputs(company(ticker="BA"), HELD, use_proposed_groups=True)
+    found = inputs(company(), PROPOSED, use_proposed_groups=True)
     assert value(found, "beta_unlevered") == D("0.87") and found.preliminary
     assert found.warned("preliminary")[0].startswith("PRELIMINARY: the industry group Aerospace/Defense is a proposal, not confirmed by the owner")
     assert made().warned("preliminary") == [] and not made().preliminary
@@ -563,7 +590,8 @@ def test_the_figures_of_the_file_are_those_written_down_in_docs_domain() -> None
 
 def test_a_settings_file_without_an_address_a_day_or_a_known_group_is_refused(tmp_path: Path) -> None:
     raw = json.loads(settings.FILE.read_text(encoding="utf-8"))
-    for change in (lambda r: r["betas"].pop("address"), lambda r: r["spreads"].update(read="soon"), lambda r: r["groups"]["MSFT"].update(group="Sofware"),
+    for change in (lambda r: r["betas"].pop("address"), lambda r: r["spreads"].update(read="soon"), lambda r: r["groups"]["MSFT"].update(group="Sofware"), lambda r: r["groups"]["MSFT"].pop("by"),
+                   lambda r: r["groups"]["AMZN"]["beside"].pop("sentence"), lambda r: r["groups"]["AMZN"]["beside"].update(group="Shops"),
                    lambda r: r["equity_premium"].update(value=4.62), lambda r: r["spreads"]["rows"].reverse(), lambda r: r.pop("margins")):
         changed = json.loads(json.dumps(raw))
         change(changed)
@@ -608,7 +636,7 @@ def test_a_short_series_of_sales_to_capital_says_which_year_lacks_what() -> None
 def test_the_table_holds_the_inputs_and_no_value_per_share() -> None:
     from ingest.valuation_inputs import table
 
-    text = table.markdown([inputs(company(ticker="BA"), HELD, use_proposed_groups=True), made(financial=True)], "Invented", ["a note"])
-    assert "| BA | steady | 1,611 (2025) | 20.0% | 10.0% / 10.0% / 10.0% | 20.0% / 20.0% / 20.0% | 2.10 / 2.10 / 2.10 | 25.0% |" in text
+    text = table.markdown([inputs(company(), PROPOSED, use_proposed_groups=True), made(financial=True)], "Invented", ["a note"])
+    assert "| MADE | steady | 1,611 (2025) | 20.0% | 10.0% / 10.0% / 10.0% | 20.0% / 20.0% / 20.0% | 2.10 / 2.10 / 2.10 | 25.0% |" in text
     assert "PRELIMINARY" in text and "| MADE | financial |" in text
     assert "per share" not in text.lower() and "a share" not in text.lower()
