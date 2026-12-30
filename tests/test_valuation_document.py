@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import socket
 from decimal import Decimal as D
+from decimal import InvalidOperation, Overflow, localcontext
 from typing import Any
 
 import pytest
@@ -311,6 +312,205 @@ def test_the_growth_cut_by_the_limit_names_its_case() -> None:
     far = next(one for one in found.far_outside if one.driver == "growth")
     assert far.cut_by_limit and far.cut_cases and set(far.cut_cases) <= {"bear", "bull"}
     assert got["growth_cut"] is True and got["growth_cut_cases"] == list(far.cut_cases) and got["far_outside"][0]["cut_cases"] == list(far.cut_cases)
+
+
+# ── the points of the two reviews of 2026-12-30 ───────────────────────────────────────────────────────────────────────────────
+BALANCE = dt.date(2025, 12, 31)  # the balance-sheet day of the invented company
+
+
+def edge_company(*counts: tuple[str, Any], refused: str | None = None) -> Figures:
+    """The invented five years with the counts given, each in a report of its own, and a count that was not taken."""
+    found = made_up.five_years({"weighted_shares_diluted": 102, "weighted_shares_basic": 100})
+    for at, (day, count) in enumerate(counts):
+        found += made_up.figures(made_up.document(f"count-{at}", "2026-05-01", "quarterly"), day, day, {"shares_outstanding": count})
+    gaps = [Gap("shares_outstanding", None, made_up.day(refused), made_up.document("refused", "2026-05-01", "quarterly"), ("a class",))] if refused else []
+    return Figures(found, gaps)
+
+
+def test_the_four_boundaries_of_the_market_value_are_stage_ones() -> None:
+    # a close on the balance-sheet day itself, and a count on that day: both are in time
+    on_the_day = same_as_stage_one(edge_company(("2025-12-31", 100)), "MADE", (BALANCE, D(20)), TODAY)
+    assert (on_the_day.market_value, on_the_day.newest_cover_day) == (D(2000), BALANCE)
+    later = same_as_stage_one(edge_company(("2025-12-31", 100)), "MADE", (dt.date(2026, 3, 2), D(20)), TODAY)
+    assert later.market_value == D(2000)  # the count on the balance-sheet day is not older than the balance sheet
+    assert same_as_stage_one(edge_company(("2025-12-30", 100)), "MADE", (dt.date(2026, 3, 2), D(20)), TODAY).market_value is None  # one day older is
+    # a count that was not taken, of the same day as the count that was: not newer, so the count stands
+    same_day = same_as_stage_one(edge_company(("2026-01-20", 100), refused="2026-01-20"), "MADE", (dt.date(2026, 3, 2), D(20)), TODAY)
+    assert same_day.market_value == D(2000)
+    # one not taken on the day of the close itself is up to the close and newer than the count: no value; a day later it is not yet known
+    assert same_as_stage_one(edge_company(("2026-01-20", 100), refused="2026-03-02"), "MADE", (dt.date(2026, 3, 2), D(20)), TODAY).market_value is None
+    assert same_as_stage_one(edge_company(("2026-01-20", 100), refused="2026-03-03"), "MADE", (dt.date(2026, 3, 2), D(20)), TODAY).market_value == D(2000)
+
+
+def test_a_count_of_the_closes_own_day_is_the_one_taken() -> None:
+    found = same_as_stage_one(edge_company(("2026-01-20", 100), ("2026-03-02", 90)), "MADE", (dt.date(2026, 3, 2), D(20)), TODAY)
+    assert (found.market_value, found.newest_cover, found.newest_cover_day) == (D(1800), D(90), dt.date(2026, 3, 2))
+    before = same_as_stage_one(edge_company(("2026-01-20", 100), ("2026-03-02", 90)), "MADE", (dt.date(2026, 3, 1), D(20)), TODAY)
+    assert (before.market_value, before.newest_cover_day) == (D(2000), dt.date(2026, 1, 20))
+
+
+def test_the_market_value_is_made_with_stage_ones_34_digits_no_more_and_no_fewer() -> None:
+    close = D("483.123456789012345678901234567891")  # 33 digits: times a count of 9 digits it is longer than 34
+    found = same_as_stage_one(edge_company(("2026-01-20", "97.654321")), "MADE", (dt.date(2026, 3, 2), close), TODAY)
+    with localcontext(prec=60):
+        exact = D("97.654321") * close
+    with localcontext(prec=34):
+        want = +exact
+    with localcontext(prec=28):
+        fewer = +exact
+    assert found.market_value == want and want not in (exact, fewer) and len(want.as_tuple().digits) == 34
+
+
+def test_a_company_without_a_fiscal_year_gets_no_market_whatever_its_counts() -> None:
+    bare = Stored("MADE", (), counts=((dt.date(2026, 1, 20), D(100)),))
+    got = with_market(from_document(to_document(bare)), D(20), dt.date(2026, 3, 2), D("4.96"), dt.date(2026, 3, 2), TODAY)
+    assert got == dataclasses.replace(bare, today=TODAY) and (got.price, got.market_value, got.newest_cover, got.risk_free) == (None, None, None, None)
+    assert asked(bare)["missing"] == ["the figures of a fiscal year are missing"] and asked(bare)["answer"]["refusals"]
+
+
+@pytest.mark.parametrize("error", [InvalidOperation, Overflow, ZeroDivisionError])
+def test_a_calculation_of_the_rules_that_has_no_result_is_refused_in_words(monkeypatch: pytest.MonkeyPatch, error: type[Exception]) -> None:
+    def fails(*_: object) -> None:
+        raise error
+
+    monkeypatch.setattr(document.rules, "inputs", fails)
+    got = asked()
+    assert got["answer"]["refusals"] == [{"id": "calculation", "case": "all three", "sentence": "The rules have no result for these stored figures."}]
+    assert got["answer"]["cases"] == {} and set(got) == {"kind", "missing", "price_day", "growth_cut", "growth_cut_cases", "suggestions", "far_outside", "answer"}
+
+
+HUGE = "1E+9999999999999999999999"
+
+
+@pytest.mark.parametrize("text", [HUGE, "1E+100", "1E-100", "1E+00099", "9" * 81, "1" + "0" * 80, "１２", "١٢", "12\n", " 12", "12abc", "1e5", "+5", ".5", "5.", "0x10", "1_000"])
+def test_a_number_out_of_bounds_or_not_wholly_a_number_is_refused_in_the_document_and_in_the_market(text: str) -> None:
+    with pytest.raises(NotADocument, match="borrowings is not a number written as text."):
+        from_document(changed(borrowings=text))
+    for name in ("close", "risk_free"):
+        got = answer({"document": to_document(held_company()), "market": {**MARKET, name: text}}, invented.CONFIRMED)
+        assert got["answer"]["refusals"] == [{"id": "request", "case": "all three", "sentence": f"The market, {name} is not a number written as text."}]
+
+
+def test_the_largest_numbers_the_bounds_allow_are_read_and_written() -> None:
+    for text in ("1E+99", "-1E-99", "9" * 80, "0.000001", "1E+2"):
+        assert from_document(changed(borrowings=text)).borrowings == D(text)
+        assert to_document(dataclasses.replace(FULL, borrowings=D(text)))["borrowings"] == text
+    for wrong in (D("1E+100"), D("1E-100"), D("1" + "0" * 80), D("Infinity")):
+        with pytest.raises(NotADocument):
+            to_document(dataclasses.replace(FULL, borrowings=wrong))
+
+
+@pytest.mark.parametrize("text", ["2026-01-20T00:00:00", "2026-01-20 ", "2026-01-20\n", "x2026-01-20", "２０２６-01-20", "٢٠٢٦-٠١-٢٠", "20260120", "2026-1-20", "2026-W04-2"])
+def test_a_day_is_the_whole_text_in_the_digits_0_to_9(text: str) -> None:
+    with pytest.raises(NotADocument, match="cover_day is not a day written as year-month-day."):
+        from_document(changed(cover_day=text))
+    got = answer({"document": to_document(held_company()), "market": {**MARKET, "today": text}}, invented.CONFIRMED)
+    assert got["answer"]["refusals"][0]["sentence"] == "The market, today is not a day written as year-month-day."
+
+
+def test_a_moment_is_not_a_day() -> None:
+    moment = dt.datetime(2026, 1, 20, 12, 30)
+    for wrong in (dataclasses.replace(FULL, cover_day=moment), dataclasses.replace(FULL, counts=((moment, D(100)),)),
+                  dataclasses.replace(FULL, years=(dataclasses.replace(FULL_YEAR, end=moment),))):
+        with pytest.raises(NotADocument, match="is not a day."):
+            to_document(wrong)
+
+
+def two_years(first: Year, second: Year) -> dict[str, Any]:
+    plain = to_document(FULL)
+    return {**plain, "years": [to_document(dataclasses.replace(FULL, years=(one,)))["years"][0] for one in (first, second)]}
+
+
+@pytest.mark.parametrize(("first", "second"), [
+    (FULL_YEAR, Year(2024, dt.date(2024, 12, 31))),  # the newest first
+    (FULL_YEAR, FULL_YEAR),  # one year twice
+    (Year(2024, dt.date(2024, 12, 31)), Year(2024, dt.date(2025, 12, 31))),  # one fiscal year with two ends
+    (Year(2024, dt.date(2025, 12, 31)), Year(2025, dt.date(2025, 12, 31))),  # two fiscal years with one end
+    (Year(2024, dt.date(2025, 12, 31)), Year(2025, dt.date(2024, 12, 31))),  # the ends the other way round
+])
+def test_years_that_are_not_in_order_or_stand_twice_are_refused_both_ways(first: Year, second: Year) -> None:
+    with pytest.raises(NotADocument, match="years are not in order, the oldest first and each once."):
+        from_document(two_years(first, second))
+    with pytest.raises(NotADocument, match="years are not in order, the oldest first and each once."):
+        to_document(dataclasses.replace(FULL, years=(first, second)))
+
+
+@pytest.mark.parametrize("row", [(dt.date(2026, 1, 20),), (dt.date(2026, 1, 20), D(100), D(5)), [dt.date(2026, 1, 20), D(100)], "ab"])
+def test_a_row_of_counts_that_is_not_exactly_a_day_and_a_count_is_refused(row: Any) -> None:
+    with pytest.raises(NotADocument, match="counts, row 1 is not a pair of day and shares."):
+        to_document(dataclasses.replace(FULL, counts=(row,)))
+    with pytest.raises(NotADocument, match="failed_checks, row 1 is not a pair of check and end."):
+        to_document(dataclasses.replace(FULL, failed_checks=(("a check",),)))
+    for wrong in ({"day": "2026-01-20", "shares": "100", "more": "5"}, {"day": "2026-01-20"}, ["2026-01-20", "100"]):
+        with pytest.raises(NotADocument):
+            from_document(changed(counts=[wrong]))
+
+
+def test_the_engines_settings_of_the_request_reach_the_engine() -> None:
+    assert "colour is not an input." in [one["sentence"] for one in asked(settings={"colour": 1})["answer"]["refusals"]]
+    fast, whole = asked(settings={"searches": False}), asked()
+    assert fast["answer"]["implied"] != whole["answer"]["implied"] and fast["answer"]["implied"]["outcome"] == "not asked"
+    assert fast["answer"]["cases"]["base"]["per_share_price_day"] == whole["answer"]["cases"]["base"]["per_share_price_day"]
+
+
+# one matter, one line: each way a rules' note goes, alone
+def note(id_: str, text: str) -> dict[str, str]:
+    return {"id": id_, "text": text}
+
+
+def warning(id_: str, sentence: str) -> dict[str, str]:
+    return {"id": id_, "case": "base", "sentence": sentence}
+
+
+MARGIN = "The operating margin of year 0 is \u22121.0%: below zero."
+NO_DILUTION_RULES = "The diluted and basic weighted average shares could not both be read: the basic count is used, without the effect of options and awards."
+NO_DILUTION_ENGINE = "The diluted and basic numbers of shares could not both be read: the count on the cover is used without the effect of options and awards."
+
+
+def test_a_note_goes_only_for_the_engines_own_line_of_that_matter_by_its_id_and_its_words_together() -> None:
+    dilution = note("no_dilution_read", NO_DILUTION_RULES)
+    assert document.one_line_each([dilution], [warning("share_count", NO_DILUTION_ENGINE)], {}) == []
+    # the engine's warning of that id says something else (the count changed after the balance sheet): the note stays
+    assert document.one_line_each([dilution], [warning("share_count", "The number of shares on the cover changed by more than 5% after the balance-sheet day")], {}) == [dilution]
+    # the engine's words under another id are another matter: the note stays
+    assert document.one_line_each([dilution], [warning("growth", NO_DILUTION_ENGINE)], {}) == [dilution]
+    assert document.one_line_each([dilution], [], {}) == [dilution]
+    margin = note("margin_below_zero", "The operating margin of year 0 is \u22121.0%: below zero, said in the rules' own longer way.")
+    assert document.one_line_each([margin], [warning("margin_year_0", MARGIN)], {}) == []
+    assert document.one_line_each([margin], [warning("price", MARGIN)], {}) == [margin] and document.one_line_each([margin], [warning("margin_year_0", "Another line.")], {}) == [margin]
+
+
+def test_a_note_in_the_engines_very_words_or_said_twice_is_one_line() -> None:
+    same = note("old_report", "The last annual report is old.")
+    assert document.one_line_each([same], [warning("anything", "The last annual report is old.")], {}) == []
+    assert document.one_line_each([same, note("other", "The last annual report is old."), note("third", "Another line.")], [], {}) == [same, note("third", "Another line.")]
+
+
+def test_without_both_averages_the_rules_and_the_engine_say_it_once() -> None:
+    found, got = rules.inputs(held_company(diluted_average=None), invented.CONFIRMED), asked(held_company(diluted_average=None))
+    assert found.warned("no_dilution_read") == [NO_DILUTION_RULES]
+    lines = [*(n["text"] for n in got["answer"]["notes"]), *(w["sentence"] for case in got["answer"]["cases"].values() for w in case["warnings"]),
+             *(w["sentence"] for w in got["answer"]["warnings"])]
+    assert NO_DILUTION_RULES not in lines and NO_DILUTION_ENGINE in lines and "no_dilution_read" not in [n["id"] for n in got["answer"]["notes"]]
+    mine = asked(held_company(diluted_average=None), values={"shared": {"share_count": "100"}})  # the owner's own count: the engine no longer says it, so the rules' line stays
+    assert NO_DILUTION_RULES in [n["text"] for n in mine["answer"]["notes"]]
+
+
+@pytest.mark.parametrize(("id_", "change", "words"), [
+    ("pension_deficit", {"pension_deficit": None}, "pension and other retirement deficits are not taken off"),
+    ("long_term_investments", {}, "long-term investments are not counted"),
+])
+def test_a_note_that_an_amount_is_not_counted_goes_when_the_owners_own_amount_is_in_use_in_every_case(id_: str, change: dict[str, Any], words: str) -> None:
+    def said(**more: Any) -> list[str]:
+        got = asked(held_company(**change), **more)
+        lines = [*(n["text"] for n in got["answer"]["notes"]), *(w["sentence"] for w in got["answer"]["warnings"]),
+                 *(w["sentence"] for case in got["answer"]["cases"].values() for w in case["warnings"])]
+        return [line for line in lines if words in line]
+
+    assert len(said()) == 1
+    assert said(values={"shared": {id_: "25"}}) == []  # in every case
+    assert said(values={"bear": {id_: "25"}, "base": {id_: "25"}, "bull": {id_: "30"}}) == []  # in every case, each its own
+    assert len(said(values={"base": {id_: "25"}})) >= 1  # in one case only: it is still true of the other two
 
 
 def test_the_module_loads_without_stage_one_and_reaches_nothing() -> None:

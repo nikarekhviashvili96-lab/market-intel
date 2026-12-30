@@ -79,7 +79,7 @@ CONTRADICTION = "The SEC's figures contradict themselves: one report gives two v
 NO_INDUSTRY = "The SEC's record names no industry code, so it cannot be told whether this is a financial company."
 NO_YEAR_END = "The SEC's record does not say when the fiscal year ends."
 OTHER_SHAPE = "The SEC's figures have another shape than the one expected."
-NO_INPUTS = "The figures are stored, but the inputs of the valuation could not be made from them through a fault of the site ({kind})."
+INPUTS_NOT_MADE = "The figures are stored, but the inputs of the valuation could not be made from them through a fault of the site ({kind})."
 INPUTS_FAULT = "the inputs of the valuation, {kind}"  # the kind of a fault in the log: fixed words and the name of the error's class
 OUR_FAULT = "The reading failed through a fault of the site, not of the company; nothing of it was stored."
 
@@ -261,7 +261,9 @@ class Job:
     def inputs(self, company: uuid.UUID, details: Row) -> str | None:
         """Stores the ONE document of the company's inputs of the valuation (SPEC-0027 REQ-2703; ingest/valuation_inputs/document.py) when
         the newest stored one says something else: the figures, notes, sources and failed checks as they are stored, and nothing of a
-        day (no close, no rate) and no result. A financial company's says "financial" and nothing else; one that is not covered has none.
+        day (no close, no rate) and no result. A financial company's says "financial" and nothing else; one that is not covered has none,
+        and one that was covered and is no longer gets a document without a fiscal year, so that its old figures are not valued on.
+        A new mapping with the same figures is a new row: the mapping is part of the comparison, not of the document.
         A failure here costs the company nothing that is stored: its own transaction inside the company's is taken back alone, the
         reading says so on the site, the log counts the kind of the fault, and the run ends red."""
         try:
@@ -269,19 +271,21 @@ class Job:
                 ticker = details["ticker"] or ""
                 if details["kind"] == "financial":
                     held = inputs_rules.Stored(ticker, (), financial=True)
-                elif self.about is None:
-                    return None
+                elif self.about is None:  # not covered
+                    if self.store.inputs_newest(company) is None:
+                        return None
+                    held = inputs_rules.Stored(ticker, ())  # it was covered once: the old document must not stay the newest, so one without a year
                 else:
                     industry = self.store.industry(company)
                     books = tuple(book for book in (industry.playbook, industry.second) if book and book != playbooks.NONE) if industry else ()
                     held = inputs_stored.from_company(self.registry, self.about, ticker, books)
                 plain = inputs_document.to_document(held)
                 print_ = inputs_document.fingerprint(plain)
-                if self.store.inputs_print(company) != print_:
+                if self.store.inputs_newest(company) != (print_, self.names.version):  # the newest row names the mapping it was read under
                     self.store.add_inputs(company, inputs_document.SHAPE, self.names.version, print_, plain)
         except Exception as exc:  # noqa: BLE001 — the company stays stored; the text of the error could hold anything
             self.faults[INPUTS_FAULT.format(kind=type(exc).__name__)] += 1
-            return NO_INPUTS.format(kind=type(exc).__name__)
+            return INPUTS_NOT_MADE.format(kind=type(exc).__name__)
         return None
 
     def propose(self, company: uuid.UUID, details: Row, found: Figures | None) -> None:

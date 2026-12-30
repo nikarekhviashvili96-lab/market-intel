@@ -249,8 +249,8 @@ class Memory(Store):
     def close(self, ticker: str) -> Close | None:
         return self.closes.get(ticker)
 
-    def inputs_print(self, company: uuid.UUID) -> str | None:
-        return next((row["fingerprint"] for row in reversed(self._of("valuation_inputs", company_id=company))), None)
+    def inputs_newest(self, company: uuid.UUID) -> tuple[str, int] | None:
+        return next(((row["fingerprint"], row["mapping_version"]) for row in reversed(self._of("valuation_inputs", company_id=company))), None)
 
     def as_json(self, document: dict[str, Any]) -> Any:
         return json.loads(json.dumps(document))  # what a column of JSON takes, and nothing else

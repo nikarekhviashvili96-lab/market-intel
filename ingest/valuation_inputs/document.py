@@ -30,7 +30,9 @@ SHAPE = 1  # of the document; another number is another shape, and is refused
 # What is the day's, not the filings': never in the document, put in by `with_market`
 MARKET = ("market_value", "newest_cover", "newest_cover_day", "price", "price_day", "risk_free", "risk_free_day", "today")
 MILLION = Decimal(1_000_000)
-_NUMBER, _DAY = re.compile(r"-?\d+(\.\d+)?(E[+-]?\d+)?"), re.compile(r"\d{4}-\d{2}-\d{2}")
+# The digits 0 to 9 only (another script's digits are no number here), and the whole text
+_NUMBER, _DAY = re.compile(r"-?[0-9]+(?:\.[0-9]+)?(?:E([+-]?[0-9]+))?"), re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+LONGEST_NUMBER, MOST_EXPONENT = 80, 99  # characters; powers of ten. The rules calculate with 50 digits: nothing they make is longer
 ALL_THREE = "all three"
 # The rules' warning → the note's id. Under the first two the engine leaves its own line out (ingest/valuation/model.py, Note).
 # The page shows a note under an input's row when the note's id is that input's id: so the sentence of two playbooks stands under the beta.
@@ -38,6 +40,7 @@ NOTE_IDS = {"investments_not_counted": "long_term_investments", "pension_not_cou
 # One matter, one line: where the engine says it itself (its warning's id, how its sentence starts), the rules' line is left out
 SAID_BY_THE_ENGINE = {"margin_below_zero": ("margin_year_0", "The operating margin of year 0"), "no_price": ("price", "no stored price"),
                       "no_dilution_read": ("share_count", "The diluted and basic numbers of shares could not both be read")}
+NOT_COUNTED = ("long_term_investments", "pension_deficit")  # the notes that an amount is not counted, by the id of its input
 NO_RESULT = "The rules have no result for these stored figures."
 
 
@@ -46,16 +49,25 @@ class NotADocument(ValueError):
 
 
 # ------------------------------------------------------------------------------------------- one value, there and back
+def _is_number(raw: str) -> bool:
+    """Whether a text is a number a document may hold: the whole of it, no longer than a number of the rules, its power of ten bounded."""
+    found = _NUMBER.fullmatch(raw) if len(raw) <= LONGEST_NUMBER else None
+    return found is not None and (found.group(1) is None or (len(found.group(1)) <= 4 and abs(int(found.group(1))) <= MOST_EXPONENT))
+
+
 def _number_out(value: Decimal, where: str) -> str:
-    if not isinstance(value, Decimal) or not value.is_finite():
+    if not isinstance(value, Decimal) or not value.is_finite() or not _is_number(str(value)):
         raise NotADocument(f"{where} is not a number that can be written down exactly.")
     return str(value)
 
 
 def _number_in(raw: Any, where: str) -> Decimal:
-    if not isinstance(raw, str) or not _NUMBER.fullmatch(raw):
-        raise NotADocument(f"{where} is not a number written as text.")
-    return Decimal(raw)
+    try:
+        if not isinstance(raw, str) or not _is_number(raw):
+            raise ArithmeticError
+        return Decimal(raw)
+    except ArithmeticError:
+        raise NotADocument(f"{where} is not a number written as text.") from None
 
 
 def _day_out(value: dt.date, where: str) -> str:
@@ -101,6 +113,8 @@ def _rows(out: Any, back: Any) -> tuple[Any, Any]:
 def _pair(first: str, second: str, kinds: tuple[tuple[Any, Any], tuple[Any, Any]]) -> tuple[Any, Any]:
     """A row of two values under two names."""
     def out(value: Any, where: str) -> dict[str, Any]:
+        if not isinstance(value, tuple) or len(value) != 2:
+            raise NotADocument(f"{where} is not a pair of {first} and {second}.")
         return {first: kinds[0][0](value[0], f"{where}, {first}"), second: kinds[1][0](value[1], f"{where}, {second}")}
 
     def back(raw: Any, where: str) -> tuple[Any, Any]:
@@ -153,10 +167,20 @@ def without_market(stored: Stored) -> Stored:
     return dataclasses.replace(stored, **dict.fromkeys(MARKET))
 
 
+def _in_order(years: Any) -> None:
+    """The fiscal years stand oldest first, each once: the rules read the last as year 0 and each one's neighbour as the year before."""
+    for before, after in zip(years, years[1:]):
+        if not (isinstance(before, Year) and isinstance(after, Year) and type(before.fiscal_year) is int and type(after.fiscal_year) is int
+                and isinstance(before.end, dt.date) and isinstance(after.end, dt.date) and before.fiscal_year < after.fiscal_year and before.end < after.end):
+            raise NotADocument("years are not in order, the oldest first and each once.")
+
+
 def to_document(stored: Stored) -> dict[str, Any]:
     """A `Stored` as plain JSON, without what is the day's (`MARKET`). Raises `NotADocument` for a value that cannot be written exactly."""
     if not isinstance(stored, Stored):
         raise NotADocument("What was given is not a company's stored inputs.")
+    if isinstance(stored.years, tuple):
+        _in_order(stored.years)
     return {"shape": SHAPE, **{name: out(getattr(stored, name), name) for name, (out, _) in STORED.items()}}
 
 
@@ -169,7 +193,9 @@ def from_document(plain: Any) -> Stored:
     if type(plain["shape"]) is not int or plain["shape"] != SHAPE:
         raise NotADocument(f"{where} is of shape {plain['shape']!r}; this code reads shape {SHAPE} only.")
     _keys(plain, ("shape", *STORED), where)
-    return Stored(**{name: back(plain[name], name) for name, (_, back) in STORED.items()})
+    found = Stored(**{name: back(plain[name], name) for name, (_, back) in STORED.items()})
+    _in_order(found.years)
+    return found
 
 
 def fingerprint(document: dict[str, Any]) -> str:
@@ -233,6 +259,26 @@ def _market(raw: Any) -> dict[str, Any]:
     return found
 
 
+def one_line_each(notes: list[dict[str, Any]], warnings: list[dict[str, Any]], cases: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rules' notes that stay beside the engine's own warnings: one matter, one line. A note goes when the engine says the same
+    (the same sentence, or its own warning of that matter: `SAID_BY_THE_ENGINE`), when it was said already, and when it says that an
+    amount is not counted or not taken off while the owner's own amount of that input is in use in every case. In use in one case
+    only, the note stays: it is still true of the others."""
+    theirs = [(one["id"], one["sentence"]) for one in warnings]
+    back = {note: rule for rule, note in NOTE_IDS.items()}
+    kept, seen = [], {sentence for _, sentence in theirs}
+    for note in notes:
+        pair = SAID_BY_THE_ENGINE.get(back.get(note["id"], note["id"]))
+        if note["text"] in seen or (pair and any(id_ == pair[0] and sentence.startswith(pair[1]) for id_, sentence in theirs)):
+            continue
+        if note["id"] in NOT_COUNTED and cases and all(
+                isinstance(case, dict) and ((case.get("inputs") or {}).get(note["id"]) or {}).get("origin") == "mine" for case in cases.values()):
+            continue
+        seen.add(note["text"])
+        kept.append(note)
+    return kept
+
+
 def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
     """What the service answers. `plain`: {"document": the stored document, "market": {"close", "close_day", "risk_free"
     (percent), "risk_free_day", "today"}, each a text or null, "values": the owner's own values in the form of §4m
@@ -263,16 +309,7 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
         if plain.get(key) is not None:
             request[name] = plain[key]
     result = engine.to_plain(engine.value_of_document(request))
-    theirs = [(one["id"], one["sentence"]) for one in result["warnings"]]
-    back = {note: rule for rule, note in NOTE_IDS.items()}
-    kept, seen = [], {sentence for _, sentence in theirs}
-    for note in result["notes"]:
-        pair = SAID_BY_THE_ENGINE.get(back.get(note["id"], note["id"]))
-        if note["text"] in seen or (pair and any(id_ == pair[0] and sentence.startswith(pair[1]) for id_, sentence in theirs)):
-            continue
-        seen.add(note["text"])
-        kept.append(note)
-    result["notes"] = kept
+    result["notes"] = one_line_each(result["notes"], result["warnings"], result["cases"])
     growth = next((far for far in found.far_outside if far.driver == "growth"), None)
     return {"kind": engine.to_plain(found.kind), "missing": list(found.missing),
             "price_day": in_words(market["close_day"]) if market["close_day"] else None,

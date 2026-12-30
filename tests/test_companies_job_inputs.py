@@ -93,6 +93,42 @@ def test_a_document_that_comes_back_is_stored_again_as_the_newest(world: World) 
     assert [row["fingerprint"] for row in rows(world)] == [first["fingerprint"], document.fingerprint(other), first["fingerprint"]]
 
 
+def test_a_new_mapping_with_the_same_figures_adds_a_row_that_names_it(world: World) -> None:
+    world.run()
+    world.names = dataclasses.replace(world.names, version=world.names.version + 1)
+    world.now += dt.timedelta(days=1)
+    assert world.run(refresh=True) == 0
+    first, second = rows(world)
+    assert second["mapping_version"] == first["mapping_version"] + 1 == world.names.version
+    assert second["fingerprint"] == first["fingerprint"] and second["document"] == first["document"]  # the mapping is not in the document
+    world.now += dt.timedelta(days=1)
+    assert world.run(refresh=True) == 0 and len(rows(world)) == 2
+
+
+OTHER_RULES: dict[str, Any] = {"facts": {"ifrs-full": {"Revenue": {"units": {"EUR": [
+    {"start": "2025-01-01", "end": "2025-12-31", "val": 5, "accn": "0000000011-26-000009", "form": "20-F", "filed": "2026-03-01"}]}}}}}
+
+
+def test_a_company_that_was_never_covered_gets_no_document(world: World) -> None:
+    world.sec.company(11, facts=OTHER_RULES)
+    assert world.run() == 0 and world.db.ends() == [("stored", job.NOT_COVERED)] and rows(world) == []
+
+
+def test_a_company_that_stops_being_covered_gets_a_document_without_a_year_so_that_its_old_one_is_not_the_newest(world: World) -> None:
+    world.run()
+    world.sec.company(11, facts=OTHER_RULES)
+    world.now += dt.timedelta(days=1)
+    assert world.run(refresh=True) == 0 and world.db.ends()[-1] == ("stored", job.NOT_COVERED)
+    old, new = rows(world)
+    assert document.from_document(old["document"]).years and document.from_document(new["document"]) == document.rules.Stored("INV", ())
+    got = document.answer({"document": new["document"], "market": {"close": "20", "close_day": "2026-05-29", "risk_free": "5", "risk_free_day": "2026-05-29",
+                                                                   "today": "2026-06-01"}})
+    assert got["missing"] == ["the figures of a fiscal year are missing"] and got["answer"]["refusals"]
+    assert all(case["per_share_price_day"] is None and case["per_share_balance_day"] is None for case in got["answer"]["cases"].values())
+    world.now += dt.timedelta(days=1)
+    assert world.run(refresh=True) == 0 and len(rows(world)) == 2  # said once
+
+
 def test_a_financial_company_gets_a_document_that_says_financial_and_nothing_else(world: World) -> None:
     world.sec.company(12, "BNK", sic="6021", name="Invented Bank")
     world.db.tables["additions"].clear()
@@ -117,7 +153,8 @@ def test_a_failure_in_making_the_document_loses_nothing_of_the_company_and_the_r
         world.db.broken = "valuation_inputs"
     kind = "KeyError" if how == "the making fails" else "DatabaseRefuses"
     assert world.run() == 1  # red, as for its other faults
-    assert world.db.ends() == [("stored", job.NO_INPUTS.format(kind=kind))] and rows(world) == []
+    said = f"The figures are stored, but the inputs of the valuation could not be made from them through a fault of the site ({kind})."
+    assert world.db.ends() == [("stored", said)] and rows(world) == []  # the words themselves: a second constant of the same name once took their place
     assert all(world.db.tables[name] for name in ("companies", "documents", "figures", "checks", "measures", "industries"))
     out = capsys.readouterr().out
     assert f"companies: a fault of this code or of the database (the inputs of the valuation, {kind}): 1" in out and "companies: stored: 1" in out
