@@ -42,6 +42,7 @@ SECONDS = 60.0  # one request, from its start to its last byte
 MAX_BYTES = 60_000_000  # one answer, unpacked
 
 TICKERS = "https://www.sec.gov/files/company_tickers.json"
+EXCHANGES = "https://www.sec.gov/files/company_tickers_exchange.json"  # the same tickers with their exchange (ingest/companies/listings.py)
 PAGES = {  # the pages the domain note quotes
     "services": "https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
     "data-sets": "https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets",
@@ -51,7 +52,7 @@ PAGES = {  # the pages the domain note quotes
     "privacy": "https://www.sec.gov/about/privacy-information",  # where the five other pages link to; the older address did not answer on 2026-12-29
 }
 ALLOWED = tuple(map(re.compile, (
-    *map(re.escape, (TICKERS, *PAGES.values())),
+    *map(re.escape, (TICKERS, EXCHANGES, *PAGES.values())),
     r"https://data\.sec\.gov/submissions/CIK[0-9]{10}\.json",
     r"https://data\.sec\.gov/api/xbrl/companyfacts/CIK[0-9]{10}\.json",
     # one report's folder: the list of its files, and the data file the SEC takes out of the report; no other file of it
@@ -278,7 +279,7 @@ def is_about(answer: Any, cik: int) -> bool:
 
 
 def record_of(answer: Any) -> Record:
-    if not isinstance(answer, dict) or not isinstance(answer.get("name"), str) or not (name := _plain(answer["name"])):
+    if not isinstance(answer, dict) or not isinstance(answer.get("name"), str) or not (name := plain(answer["name"])):
         raise NotRead("the company's record has another shape than the one expected")
     tickers = answer.get("tickers")
     code = str(answer.get("sic") or "").strip()
@@ -286,7 +287,7 @@ def record_of(answer: Any) -> Record:
                   code if re.fullmatch(r"[0-9]{3,4}", code) else "", _year_end(answer.get("fiscalYearEnd")))
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     return " ".join("".join(letter if letter.isprintable() else " " for letter in text).split())
 
 

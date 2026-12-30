@@ -30,16 +30,16 @@ NO_GRANT = ("anon", "ai_reader")
 TABLES = {
     "additions": "ticker", "companies": "country", "company_details": "name", "readings": "outcome", "lines": "name", "measure_definitions": "label",
     "documents": "form", "figures": "value", "document_events": "event", "checks": "status", "measures": "value", "measure_figures": "company_id",
-    "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint",
+    "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name",
 }
-VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current")
+VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current")
 JOB_ADDS = set(TABLES) - {"additions", "document_events"}
 CHOICES = {"additions": {"ticker", "created_by"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}}
 # what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
-       "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}}
+       "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}, "listings": {"id", "as_of", "words"}}
 LINES, MAPPING, RULES = REGISTRY.version[0], 1, 1
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.UTC)
 WAYS = ("sec", "xbrl_org", "pdf")
@@ -207,6 +207,7 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
     put(s, "industries", {"company_id": company, "playbook": "software", "reason": "Its industry code is that of software."})
     put(s, "peers", {"company_id": company, "place": 1, "peer_id": peer})
     put(s, "valuation_inputs", inputs_row(company))
+    put(s, "listings", {"source": "sec", "ticker": "INV", "cik": "11", "name": "Invented", "list_order": 1, "listed": True})
     put(s, "readings", {"addition_id": addition, "company_id": company, "started_at": NOW, "ended_at": NOW, "outcome": "stored"})
     s.admin()
     put(s, "document_events", {"company_id": company, "document_id": paper, "event": "confirmed", "mapping_version": 1, "created_by": owner})
@@ -350,12 +351,15 @@ def test_every_table_has_its_row_rules_and_no_view_goes_around_them(s) -> None:
         *((table, "SELECT", f"{{{JOB}}}") for table in JOB_ADDS | {"additions"}), *((table, "INSERT", f"{{{JOB}}}") for table in JOB_ADDS)}
 
 
-def test_the_function_runs_with_no_more_than_the_callers_rights_and_nobody_may_call_it(s) -> None:
+def test_the_functions_run_with_no_more_than_the_callers_rights_and_only_the_search_may_be_called(s) -> None:
     s.admin()
-    found = s.rows("select p.oid, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'companies'::regnamespace")
-    assert [(definer, settings) for _, definer, settings in found] == [(False, ['search_path=""'])]
-    for role in ("anon", "authenticated", "ai_reader", "service_role", JOB):
-        assert s.rows("select has_function_privilege(%s, %s::oid, 'EXECUTE')", (role, found[0][0])) == [(False,)], role
+    found = s.rows("select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'companies'::regnamespace order by p.proname")
+    assert [(name, definer, settings) for _, name, definer, settings in found] == [
+        ("measure_has_its_figures", False, ['search_path=""']), ("search_listings", False, ['search_path=""'])]
+    for number, name, *_ in found:
+        for role in ("anon", "authenticated", "ai_reader", "service_role", JOB):
+            may = (name, role) == ("search_listings", "authenticated")
+            assert s.rows("select has_function_privilege(%s, %s::oid, 'EXECUTE')", (role, number)) == [(may,)], (name, role)
 
 
 # ---------------------------------------------------------------- the three shapes of document
