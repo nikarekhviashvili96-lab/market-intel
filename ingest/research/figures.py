@@ -57,7 +57,8 @@ _CURRENCIES = tuple(_NAMES)
 _SHARE = re.compile("|".join(f"(?P<u{n}>{words})" for n, (_, words) in enumerate(_SHARES)), re.IGNORECASE)
 _SPELLED = {word: n for n, word in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(), 1)}
 _WRITTEN = re.compile(rf"{t._NUMBER.pattern}|(?<![\w-])(?:{'|'.join(sorted(_SPELLED, key=len, reverse=True))})(?![\w-])", re.IGNORECASE)
-_NO_AMOUNT = re.compile(r"\b(?:tier|cet|at|basel|stage|level|pillar|class|category|type|group|ifrs|ias)[\s-]?\d+\b", re.IGNORECASE)
+# "AT1" is a kind of capital; "stood at 3.1%" is an amount (2026-12-30: until then the "3" of it was taken for a name)
+_NO_AMOUNT = re.compile(r"\b(?:(?:tier|cet|basel|stage|level|pillar|class|category|type|group|ifrs|ias)[\s-]?\d+|(?-i:AT)-?[12])\b", re.IGNORECASE)
 _PERIODS = {"day": r"(?:per|a|each|every)\s+(?:calendar\s+)?day|/\s?day|daily|в\s+день|ежедневн\w*|დღეში", "week": r"(?:per|a|each|every)\s+week|/\s?week|weekly|в\s+неделю|კვირაში",
             "month": r"(?:per|a|each|every)\s+(?:calendar\s+)?month|/\s?month|monthly|в\s+месяц|ежемесячн\w*|თვეში", "quarter": r"(?:per|a|each|every)\s+quarter|/\s?quarter|quarterly|в\s+квартал",
             "year": r"(?:per|a|each|every)\s+(?:calendar\s+)?year|/\s?year|per\s+annum|p\.\s?a\.|yearly|annual(?:ly)?|в\s+год|ежегодн\w*|წელიწადში|წელს"}
