@@ -119,7 +119,7 @@ class Stored:
     cash_and_investments: Decimal | None = None
     market_value: Decimal | None = None
     long_term_investments_note: str = ""  # stage 1's note where the line is a stand-in
-    equity_method_income_inside: Decimal | None = None  # 0: proven outside operating income; None: cannot be told
+    equity_method_income_inside: Decimal | None = None  # 0: no line of operating income in the filing's sum; None: cannot be told
     pension_deficit: Decimal | None = None
     pension_deficit_note: str = ""
     pension_surplus: Decimal | None = None
@@ -690,8 +690,7 @@ class _Work:
             self.warn("investments_not_counted", f"{INVESTMENTS_NOT_COUNTED}: the amounts the rule needs are not stored for the balance-sheet day.")
             line(3, "long_term_investments", "+", None, "Not counted: the line could not be read.")
         elif rule == WHOLE:
-            line(3, "long_term_investments", "+", added, f"Long-term investments in the balance sheet of {self.day} ({self.filing})."
-                 + (f" Equity-method investments of {money(equity_method)} are in it: their income is proven outside operating income." if equity_method else ""))
+            line(3, "long_term_investments", "+", added, f"Long-term investments in the balance sheet of {self.day} ({self.filing}).")
         elif rule == LESS_EQUITY_METHOD:
             self.warn("equity_method_left_out", f"Long-term investments of {money(whole)} are added without the equity-method investments of {money(equity_method)}: "
                                                 f"{untold}, so that amount stays in the capital of the operations and {money(added)} is added, until a way proves the income outside.")
@@ -702,6 +701,9 @@ class _Work:
                                                 f"(shares without a market price{', and equity-method investments' if stored.equity_method_income_inside == 0 and equity_method else ''}). "
                                                 f"Investments of another kind are not in it.{left}")
             line(3, "long_term_investments", "+", added, f"Shares without a market price, from the notes of the report of {self.day} ({self.filing}); the balance sheet names no line of long-term investments.")
+        if equity_method and added is not None and rule in (WHOLE, PARTS) and stored.equity_method_income_inside == 0:
+            self.warn("equity_method_outside", f"Equity-method investments of {money(equity_method)} are added with the long-term investments: their income is no line of "
+                                               f"operating income in the filing's own sum; an amount netted inside one of those costs would not be seen.")
         if stored.long_term_investments_note and whole is not None:
             self.warn("investments_stand_in", stored.long_term_investments_note)
         if stored.borrowings is not None:

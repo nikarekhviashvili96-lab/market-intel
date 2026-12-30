@@ -110,7 +110,8 @@ part of the line at Nvidia, Alphabet and Microsoft and is never added to it; it 
 Amazon 16,200), and the equity-method amount beside it follows the same rule (Amazon's 659 is left out; Meta's 7,448 is added).
 Whatever the bridge adds leaves invested capital and whatever it leaves out stays in it, in every year used for sales to capital.
 
-**When the income is proven outside (mapping 14, 2026-12-30).** A company that names equity-method investments at a year's end
+**When the income counts as outside (mapping 14, 2026-12-30).** The sum shows that no line of operating income is theirs; an amount netted
+inside a cost would not be seen, and the valuation says so as a warning. A company that names equity-method investments at a year's end
 (`EquityMethodInvestments`, without members, in the same data file) and names no income from them over that year has put that
 income into a line we do not know. Where its operating income adds up from revenue and single named costs with nothing left,
 no such line stands inside it: `equity_method_income_inside` is a nought, with the same warning as for the gains (an amount

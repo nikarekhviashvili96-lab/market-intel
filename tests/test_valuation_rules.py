@@ -413,6 +413,11 @@ def one_asset_in_one_place(found: rules.Inputs, noa: str) -> bool:
 def test_equity_method_income_proven_outside_adds_the_whole_line() -> None:
     found = made(years=invested("3000", long_term_investments=D(1048), equity_method_investments=D(997)), equity_method_income_inside=D(0))
     assert step3(found) == D(1048) and found.warned("equity_method_left_out") == [] and one_asset_in_one_place(found, "3000")
+    # The sum proves that no line inside is theirs, never that nothing is netted in a cost: said as a warning, as for a gain.
+    assert found.warned("equity_method_outside") == [
+        "Equity-method investments of 997 are added with the long-term investments: their income is no line of operating income in the filing's own sum; "
+        "an amount netted inside one of those costs would not be seen."]
+    assert not any("proven" in x.words for x in found.bridge)
     assert value(found, "long_term_investments") == D(1048) and found.figures["invested_capital"] == D(1952)
 
 
@@ -446,6 +451,7 @@ def test_with_the_line_empty_unlisted_shares_count_and_the_equity_method_amount_
     assert "Equity-method investments of 7,448 are left out and stay in the capital of the operations" in meta.warned("investments_from_parts")[0]
     outside = made(years=invested("90000", unlisted_equity_investments=D(16200), equity_method_investments=D(659)), equity_method_income_inside=D(0))
     assert step3(outside) == D(16859) and one_asset_in_one_place(outside, "90000") and "left out" not in outside.warned("investments_from_parts")[0]
+    assert len(outside.warned("equity_method_outside")) == 1 and meta.warned("equity_method_outside") == []
 
 
 def test_no_line_at_all_is_counted_as_nothing_with_the_warning_and_stays_in_capital() -> None:
