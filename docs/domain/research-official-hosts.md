@@ -3,12 +3,13 @@ id: research-official-hosts
 type: domain
 title: Research — the official sites of nine countries, where each address was seen and what each site's terms say
 status: living
-updated: 2026-12-26
+updated: 2026-12-30
 related:
   - "[[SPEC-0025-research]]"
   - "[[ADR-0116-research-reads-the-web-behind-code]]"
   - "[[PLAN-0016-research]]"
   - "[[research-standards]]"
+  - "[[research-authorities-of-all-countries]]"
 ---
 
 # Official sites for Research
@@ -135,6 +136,11 @@ These five have no line in `hosts.txt` and stand on no "no" list: they are **not
 If a search showed one, the reader would ask for it like any press site. What kept them off the list is what each site
 did itself on 2026-12-26, and the reader meets the same on every request: a site that refuses its robots file is not
 read, and a path its robots.txt closes is not asked for.
+
+**Since 2026-12-30** three of the five are labelled official: `nationalbank.kz`, `dic.go.jp` and `adif.az`. They are members
+of the BIS or of IADI, and on the owner's order of that day every member has a line
+([[research-authorities-of-all-countries]]). What their robots.txt closes stays closed: the label opens nothing. The rows
+below say what was found on 2026-12-26 and are not rewritten.
 
 | Host | Institution | Address seen on | Why it is not labelled official |
 |---|---|---|---|

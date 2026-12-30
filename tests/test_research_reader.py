@@ -442,7 +442,10 @@ LEGAL = ("lex.uz", "adilet.zan.kz", "kenesh.kg", "e-qanun.az")
 # Research's own "no" entries (class "forbidden" in hosts.txt): the site's own terms forbid such reading; never opened
 NEVER = ("fca.org.uk", "fscs.org.uk")
 # Looked at in the same run and not labelled official; only NEVER is not opened, the others are read like any press site
-LEFT_OUT = (*NEVER, "parliament.uk", "nationalbank.kz", "dic.go.jp", "japaneselawtranslation.go.jp", "adif.az")
+LEFT_OUT = (*NEVER, "parliament.uk", "japaneselawtranslation.go.jp")
+# Every member of the BIS, IOSCO and IADI (the owner's order of 2026-12-30); docs/domain/research-authorities-of-all-countries.md
+LISTS = "2026-12-30"
+MEMBERS = [line.split("|")[0].strip() for line in hosts.LIST.read_text(encoding="utf-8").splitlines() if line.endswith(LISTS) and not line.startswith("#")]
 RECORD = Path(__file__).parents[1] / "docs" / "domain" / "research-official-hosts.md"
 
 
@@ -531,6 +534,29 @@ def test_an_official_legal_site_is_still_read_only_as_its_robots_file_allows(fol
     assert [d["label"] for d in reader.Record(folder).documents] == ["official"]
 
 
+def test_the_authorities_of_every_country_are_official() -> None:
+    """By a list of members, not by anybody's opinion: 261 lines, at least one for each of 120 countries."""
+    assert len(MEMBERS) == len(set(MEMBERS)) == 261 and "dib.go.tz" not in MEMBERS and hosts.label("dib.go.tz") == "press"
+    assert len({hosts.HOSTS[host].body[:2] for host in MEMBERS}) >= 120
+    for host in MEMBERS:
+        assert hosts.label(host) == hosts.label(f"www.{host}") == "official" and not hosts.is_forbidden(host), host
+
+
+@pytest.mark.parametrize("host", ["dic.go.jp", "adif.az", "afsa.example"])
+def test_the_label_of_an_authority_opens_nothing(folder: Path, monkeypatch: pytest.MonkeyPatch, host: str) -> None:
+    """Its robots.txt is asked for first and obeyed; and one on the "no" list is asked for nothing, labelled or not."""
+    if host.endswith(".example"):
+        monkeypatch.setattr(hosts, "HOSTS", {**hosts.HOSTS, host: hosts.Host("official", "x")})
+        monkeypatch.setattr(hosts, "NEVER", hosts.NEVER | {host})
+        web = Web(folder, {})
+        assert web.open(f"https://{host}/a") == {"refused": 1, "why": reader.WHY["terms"]} and web.requests == []
+        return
+    web = Web(folder, {f"{host}/robots.txt": page("User-agent: *\nDisallow: /statistics", "text/plain"), f"{host}/a": page("<p>A page.</p>")})
+    assert web.open(f"https://{host}/a")["document"] == 1 and web.open(f"https://{host}/statistics/1") == {"refused": 1, "why": reader.WHY["robots"]}
+    assert web.all_asked == [f"{host}/robots.txt", f"{host}/a"]
+    assert [d["label"] for d in reader.Record(folder).documents] == ["official"]
+
+
 def test_every_line_of_the_host_list_is_whole_and_says_where_it_comes_from() -> None:
     lines = [line for line in hosts.LIST.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
     assert lines
@@ -538,7 +564,7 @@ def test_every_line_of_the_host_list_is_whole_and_says_where_it_comes_from() -> 
         host, label, body, source = (x.strip() for x in line.split("|"))
         assert fetch.HOST_NAME.fullmatch(host) and not host.startswith("www.")
         assert label in ("official", "international", "forbidden") and body and any(
-            name in source for name in ("ADR-0116", "research-standards.md", "SPEC-0025", "research-official-hosts.md"))
+            name in source for name in ("ADR-0116", "research-standards.md", "SPEC-0025", "research-official-hosts.md", "BIS", "IOSCO", "IADI", "Bank of Japan", "front page of")) or source.endswith(LISTS)
     assert len({line.split("|")[0] for line in lines}) == len(lines)
     assert {host for host, listed in hosts.HOSTS.items() if listed.label not in ("official", "international")} == set()
     assert hosts.NEVER == frozenset(NEVER) and not hosts.NEVER & set(hosts.HOSTS)
