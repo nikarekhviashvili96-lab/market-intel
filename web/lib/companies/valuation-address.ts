@@ -78,9 +78,16 @@ const CAUSES: Record<string, readonly Field[]> = {
   relever_debt_weight: ["relever_debt_weight", "debt_weight", "equity_weight"],
   return_new_capital: ["return_new_capital", "growth_forever"],
 };
-/** The change a refusal comes from: the newest of those it can come from; undefined: of none of them. */
-export const causeOf = <C extends Change>({ id, case: of }: Line, changes: C[]): C | undefined =>
-  changes.findLast(({ field, which }) => (isDriver(field) ? id === field && (of === which || of === "all three") : (CAUSES[id] ?? [id]).includes(field)));
+/** The same with what `mine` rules out: a cost of capital set directly uses none of the parts (of them the risk-free rate alone still sets
+ *  growth for ever), and a debt weight for beta of his own follows no other weight. */
+function causes(id: string, { shared }: Mine): readonly Field[] {
+  if (id === "relever_debt_weight" && shared?.relever_debt_weight !== undefined) return [id];
+  const all = CAUSES[id] ?? [id as Field];
+  return shared?.wacc_direct !== undefined && all.includes("wacc_direct") ? all.filter((one) => one === "risk_free" || !PARTS.includes(one)) : all;
+}
+/** The change a refusal of `mine` comes from: the newest of those it can come from; undefined: of none of them. */
+export const causeOf = <C extends Change>({ id, case: of }: Line, changes: C[], mine: Mine): C | undefined =>
+  changes.findLast(({ field, which }) => (isDriver(field) ? id === field && (of === which || of === "all three") : causes(id, mine).includes(field)));
 
 /** What an address may name and this page cannot set yet: a typed year, and one case's own value of an input that is for all three. */
 const LATER = new RegExp(`^(${DRIVERS.join("|")})_(bear|base|bull)_year_\\d{1,2}$|^(${SHARED.join("|")})_(bear|base|bull)$`);

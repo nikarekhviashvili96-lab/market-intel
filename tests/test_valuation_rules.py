@@ -705,3 +705,38 @@ def test_cut_by_the_limit_is_said_only_of_the_driver_s_own_bear_and_bull() -> No
     far = rules._Work.far_outside(None, growth, empty, {"last_growth": D(40), "margin": None})
     assert [(one.driver, one.cut_by_limit) for one in far] == [("growth", False)]
     assert [one.cut_by_limit for one in rules._Work.far_outside(None, cut, empty, {"last_growth": D(40), "margin": None})] == [True]
+
+
+# ------------------------------------------------------------------------------------------- the reason of an input, with a suggestion or without
+def reason(found: rules.Inputs, id_: str, case: str = rules.ALL) -> str:
+    [one] = [one for one in found.reasons if one.id == id_ and one.case == case]
+    assert found.of(id_, case) is None, "a suggestion carries its own reason"
+    return one.why
+
+
+def test_an_input_without_a_suggestion_says_the_rules_own_reason() -> None:
+    assert [one.id for one in made().reasons] == ["long_term_investments", "share_count"]
+    losses = made(years=years(STEADY, ["1", "-9", "-2", "-4", "-1", "-14"]))
+    assert {(one.id, one.case) for one in losses.reasons if one.id == "margin"} == {("margin", "bear"), ("margin", "bull")}
+    assert reason(losses, "margin", "bear") == reason(losses, "margin", "bull") == rules.MARGIN_NO_BEAR_BULL
+    turned = made(years=years(STEADY, capital=["50", "50", "50", "50", "50", "50"]))
+    assert reason(turned, "sales_to_capital").startswith("Sales to capital cannot be read from this company's history (")
+    free = made(borrowings=D(0), interest_expense=None)
+    assert free.of("debt_weight").value == 0
+    assert reason(free, "debt_spread") == "No borrowings stand in the balance sheet, so no cost of debt is needed."
+    short = made(years=years(STEADY[-3:]))
+    assert reason(short, "growth") == "the history gives 2 yearly growth rates, and the rule needs three"
+    assert reason(made(pension_deficit=None), "pension_deficit") == "Not counted: the line could not be read."
+    unpriced = made(market_value=None, price=None, price_day=None)
+    assert "no count of the whole company's shares at a stored close" in reason(unpriced, "debt_weight")
+    assert "group" in reason(inputs(company(), dataclasses.replace(CONFIRMED, groups={})), "beta_unlevered")
+    assert reason(made(risk_free=None, risk_free_day=None), "risk_free") == "the risk-free rate is not stored"
+
+
+def test_the_number_of_shares_says_its_count_day_and_ratio() -> None:
+    plain = made(diluted_average=D("101.5"))
+    assert reason(plain, "share_count") == "100.000 million shares on the cover of the report, counted on Jan 20, 2026, times 1.0150 for options and awards."
+    assert "times" not in reason(made(basic_average=None), "share_count") and "without the effect of options and awards" in reason(made(basic_average=None), "share_count")
+    assert reason(made(cover_refused=True), "share_count") == f"The diluted weighted average of fiscal 2025, 102.000 million shares, stands in for the count on the cover: {rules.AVERAGE_COUNT}."
+    none = made(cover_shares=None, cover_day=None, diluted_average=None)
+    assert reason(none, "share_count") == "neither a count of the whole company on the cover nor a diluted weighted average is stored"

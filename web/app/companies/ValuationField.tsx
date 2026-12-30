@@ -17,15 +17,28 @@ type Draft = {
   now: string;
   /** What "back to the suggestion" gives; null: that follows from other inputs. */
   back: Num | null;
+  /** The other of the cost of debt and its spread is his, and the one set last counts: any number typed here is his, the suggestion too. */
+  counts?: boolean;
   onSet: (value: string | null) => void;
+  /** One more after each "Return all": what is half typed goes too. */
+  cleared: number;
   /** False when a failure, not the switch, took this field away. */
   stands: () => boolean;
 };
 
 /** What is dragged or typed and not handed on yet, and the handing on. */
-export function useDraft({ field, own, now, back, onSet, stands }: Draft) {
+export function useDraft({ field, own, now, back, counts = false, onSet, cleared, stands }: Draft) {
   const [draft, setDraft] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
+  const [seen, setSeen] = useState(cleared);
+  const clear = () => {
+    setDraft(null);
+    setBad(false);
+  };
+  if (seen !== cleared) {
+    setSeen(cleared);
+    clear();
+  }
   /** Hands on what waits: once, and the suggestion's shown value, set by hand or by typing, as the suggestion. */
   const take = () => {
     if (draft === null) return;
@@ -33,7 +46,7 @@ export function useDraft({ field, own, now, back, onSet, stands }: Draft) {
     setBad(value === null);
     if (value === null) return;
     setDraft(null);
-    if (own === null ? sameNumber(field, draft, now) : back !== null && sameNumber(field, draft, back.text)) {
+    if (!counts && (own === null ? sameNumber(field, draft, now) : back !== null && sameNumber(field, draft, back.text))) {
       if (own !== null) onSet(null);
     } else if (value !== own) onSet(value);
   };
@@ -52,6 +65,11 @@ export function useDraft({ field, own, now, back, onSet, stands }: Draft) {
       setDraft(text);
     },
     take,
+    /** Back to the suggestion, with nothing half typed left. */
+    toSuggestion: () => {
+      clear();
+      onSet(null);
+    },
     takeLatest: () => latest.current.take(),
   };
 }
@@ -94,19 +112,19 @@ export function Back({ name, onBack }: { name: string; onBack: () => void }) {
   );
 }
 
-type Props = Omit<Draft, "now" | "back"> & { input: Input; why: string; source: string; notes: string[]; refused: string | null; /** A partner of this input is his, so this one follows it and not its suggestion. */ follows: boolean; /** Set by a slider of the main view: shown here, changed there. */ fixed: boolean };
+type Props = Omit<Draft, "now" | "back"> & { input: Input; why: string; source: string; notes: string[]; refused: string | null; /** The other weight is his, so this one follows it and not its suggestion. */ follows: boolean; /** Set by a slider of the main view: shown here, changed there. */ fixed: boolean };
 
-export default function ValuationField({ field, own, input, why, source, notes, refused, follows, fixed, onSet, stands }: Props) {
+export default function ValuationField({ field, own, input, why, source, notes, refused, follows, counts, fixed, onSet, cleared, stands }: Props) {
   const { name, unit } = FIELD_NAMES[field];
   const { suggestion, used, origin } = input;
   const text = (one: Num | string | null) => (one === null || typeof one === "string" ? "" : one.text);
-  const draft = useDraft({ field, own, now: text(used), back: follows || typeof suggestion === "string" ? null : suggestion, onSet, stands });
+  const draft = useDraft({ field, own, now: text(used), back: follows || typeof suggestion === "string" ? null : suggestion, counts, onSet, cleared, stands });
   const id = useId();
   const told = draft.bad ? SAY.typeNumber : refused;
   // the cost of capital set directly has no suggestion of its own: its reason says what stands in its place
   const none = field === "wacc_direct" ? null : SAY.noSuggestion;
   const suggested = suggestion === null ? none : `${SAY.suggested} ${field === "timing" ? SAY.timings.middle.toLowerCase() : withUnit(suggestion, unit)}`;
-  const marks = [origin === "follows" ? SAY.follows : suggested, own === null ? null : SAY.mine, origin === "not used" ? SAY.notUsed : null].filter(Boolean).join(", ");
+  const marks = [origin === "follows" && !follows ? SAY.follows : suggested, own === null ? null : SAY.mine, origin === "not used" ? SAY.notUsed : null].filter(Boolean).join(", ");
   return (
     <div className="flex flex-col py-2.5" data-input={field}>
       <div className="flex items-center justify-between gap-3">
@@ -126,7 +144,7 @@ export default function ValuationField({ field, own, input, why, source, notes, 
       </p>
       {own === null || fixed ? null : (
         <div className="type-meta">
-          <Back name={name} onBack={() => onSet(null)} />
+          <Back name={name} onBack={draft.toSuggestion} />
         </div>
       )}
       {notes.map((one) => (

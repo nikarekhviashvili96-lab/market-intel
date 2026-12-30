@@ -26,18 +26,21 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web" / "tests" / "fixtures" / "valuation-sample.json"
 TODAY = dt.date(2026, 3, 2)
 # What the block of T4 and T5 does not read: the later tasks take these from the answer when they are built.
-LEFT_OUT = ("years", "bridge", "sensitivity", "effects", "economic_profit", "terminal", "operating", "peer_multiples", "suggestions", "far_outside",
+LEFT_OUT = ("years", "bridge", "sensitivity", "effects", "economic_profit", "terminal", "operating", "peer_multiples", "suggestions", "reasons", "far_outside",
             "scope", "mine", "source", "date")  # of an input: the page has its own value already, and the source stands with the suggestion
 
 
 # One value or more of the list under "Assumptions", for all three cases: what is used, what is warned of, what is refused.
 ASSUMPTIONS: tuple[dict[str, str], ...] = (
-    {"beta_unlevered": "1.1"}, {"beta_unlevered": "-0.1"}, {"debt_weight": "30"}, {"debt_weight": "30", "equity_weight": "60"}, {"debt_weight": "100"}, {"debt_weight": "30", "equity_weight": "95.6"},
+    {"beta_unlevered": "1.1"}, {"beta_unlevered": "-0.1"}, {"debt_weight": "30"}, {"debt_weight": "30", "equity_weight": "60"}, {"debt_weight": "100"}, {"equity_weight": "70"}, {"debt_weight": "30", "equity_weight": "95.6"},
     {"relever_debt_weight": "20"}, {"debt_spread": "1"}, {"cost_of_debt": "6"}, {"debt_spread": "1", "cost_of_debt": "6", "cost_of_debt_from": "cost"},
     {"debt_spread": "2", "cost_of_debt": "6", "cost_of_debt_from": "spread"}, {"tax_capital": "25"}, {"growth_forever": "2"}, {"growth_forever": "9"},
     {"growth_forever": "8"}, {"growth_forever": "2", "beta_unlevered": "1.1"}, {"growth_forever": "10", "beta_unlevered": "1.1"}, {"return_new_capital": "0"},
     {"return_new_capital": "1"}, {"return_new_capital": "12"}, {"timing": "end"}, {"debt": "400"}, {"debt": "12000"}, {"cash": "-5"}, {"share_count": "0"},
-    {"share_count": "110"}, {"wacc_direct": "9", "risk_free": "2.5"}, {"risk_free": "5"}, {"growth_forever": "2", "beta_unlevered": "1.1", "debt": "400"},
+    {"share_count": "110"}, {"wacc_direct": "9", "risk_free": "2.5"}, {"wacc_direct": "2", "beta_unlevered": "1.1"}, {"wacc_direct": "2", "beta_unlevered": "1.1", "debt": "400"},
+    {"beta_unlevered": "1.1", "debt": "400"}, {"debt_spread": "2"}, {"debt_spread": "0.4", "cost_of_debt": "6", "cost_of_debt_from": "spread"},
+    {"debt_spread": "0.4", "cost_of_debt": "6", "cost_of_debt_from": "cost"}, {"relever_debt_weight": "100"}, {"relever_debt_weight": "100", "debt_weight": "30"},
+    {"debt": "400", "debt_weight": "30"}, {"risk_free": "5"}, {"growth_forever": "2", "beta_unlevered": "1.1", "debt": "400"},
 )
 
 
@@ -94,6 +97,13 @@ def companies() -> dict[str, tuple[rules.Stored, list[dict[str, Any]]]]:
         "FELL": (_stored("FELL", "1000 1080 1190 1260 1390 1430", "11.2 12.0 10.4 13.1 12.7 3.1", "2.4"), []),
         "LEAPT": (_stored("LEAPT", "1000 1080 1190 1260 1390 3900", "11.2 12.0 10.4 13.1 12.7 12.2", "2.4"), []),
         "FADES": (_stored("FADES", **{**steady, "margins": "4.1 4.4 3.9 4.2 4.0 4.3"}, ), []),
+        "NODEBT": (_stored("NODEBT", **steady, borrowings=D(0), borrowings_opening=D(0), interest_expense=None), [{"shared": {"debt_spread": "2"}}]),
+        # more than ten dollars of revenue for each dollar of capital: outside what the rule takes
+        "TURNS": (_stored("TURNS", **{**steady, "turnover": "14"}), []),
+        "ONECLASS": (_stored("ONECLASS", **steady, cover_refused=True), []),
+        # three shares for two after the balance-sheet day
+        "SPLITS": (_stored("SPLITS", **steady, counts=((dt.date(2026, 1, 30), D(100)), (dt.date(2026, 2, 20), D(150)))), [
+            {"shared": {"share_count": "150"}}, {"shared": {"share_count": "150", "beta_unlevered": "1.1"}}, {"shared": {"beta_unlevered": "1.1"}}]),
     }
 
 
@@ -121,8 +131,9 @@ def made() -> str:
     known = held()
     for ticker, (stored, wanted) in companies().items():
         asked = asked_of(stored)
-        # the suggestions do not move with the owner's values: once for each company
-        out[ticker] = {"request": asked, "suggestions": answer(request(asked, {}), known)["suggestions"], "answers": [{"mine": mine, "answer": shown(answer(request(asked, mine), known))} for mine in ({}, *wanted)]}
+        # the suggestions and reasons do not move with the owner's values: once for each company
+        plain = answer(request(asked, {}), known)
+        out[ticker] = {"request": asked, "suggestions": plain["suggestions"], "reasons": plain["reasons"], "answers": [{"mine": mine, "answer": shown(answer(request(asked, mine), known))} for mine in ({}, *wanted)]}
     note = "INVENTED companies. Made by python -m tests.valuation_page_sample with the real rules and the real engine; never typed. Not in it: " + ", ".join(LEFT_OUT) + "."
     return json.dumps({"note": note, "companies": out}, ensure_ascii=False, separators=(",", ":")).replace('{"mine":', '\n{"mine":') + "\n"
 

@@ -162,6 +162,16 @@ class Suggestion:
 
 
 @dataclass(frozen=True)
+class Reason:
+    """Why an input has no suggestion of the rules, in words; and how the engine's own count of shares is made."""
+
+    id: str
+    why: str
+    source: str
+    case: str = ALL
+
+
+@dataclass(frozen=True)
 class Warning:  # noqa: A001 - the specification's word
     id: str
     sentence: str
@@ -249,6 +259,7 @@ class Inputs:
     far_outside: tuple[FarOutside, ...] = ()
     year0: dict[str, Any] = field(default_factory=dict)
     preliminary: bool = False
+    reasons: tuple[Reason, ...] = ()
 
     def of(self, id_: str, case: str = ALL) -> Suggestion | None:
         return next((s for s in self.suggestions if s.id == id_ and s.case == case), None)
@@ -398,6 +409,7 @@ class _Work:
         self.suggestions: list[Suggestion] = []
         self.warnings: list[Warning] = []
         self.missing: list[str] = []
+        self.reasons: list[Reason] = []
         self.year = stored.years[-1] if stored.years else None
         self.filing = stored.filing or (f"the annual report of fiscal {self.year.fiscal_year}" if self.year else "")
         self.day = self.year.end.isoformat() if self.year else ""
@@ -408,6 +420,9 @@ class _Work:
 
     def lack(self, name: str, because: str = "") -> None:
         self.missing.append(f"{name} is missing{': ' + because if because else ''}")
+
+    def reason(self, id_: str, why: str, case: str = ALL) -> None:
+        self.reasons.append(Reason(id_, why, self.filing, case))
 
     def suggest(self, id_: str, value: Decimal, why: str, source: str = "", date: str = "", case: str = ALL) -> None:
         self.suggestions.append(Suggestion(id_, value, why, source or self.filing, date or self.day, case))
@@ -489,7 +504,9 @@ class _Work:
         driver = self.driver("growth", lambda at: growth_of(self.stored.years, at), GROWTH_LIMITS)
         self.few(driver, "Revenue growth")
         if driver.n < 3:
-            self.lack("revenue growth", f"the history gives {driver.n} yearly growth rate{'' if driver.n == 1 else 's'}, and the rule needs three: set the slider")
+            why = f"the history gives {driver.n} yearly growth rate{'' if driver.n == 1 else 's'}, and the rule needs three"
+            self.lack("revenue growth", f"{why}: set the slider")
+            self.reason("growth", why)
             return driver
         for case in CASES:
             history, used = driver.history[case], driver.used[case]
@@ -505,7 +522,9 @@ class _Work:
         driver = self.driver("margin", lambda at: margin_of(self.stored.years, at), None)
         self.few(driver, "The operating margin")
         if driver.n < 3:
-            self.lack("the operating margin reached", f"the history gives {driver.n} yearly margin{'' if driver.n == 1 else 's'}, and the rule needs three: set the slider")
+            why = f"the history gives {driver.n} yearly margin{'' if driver.n == 1 else 's'}, and the rule needs three"
+            self.lack("the operating margin reached", f"{why}: set the slider")
+            self.reason("margin", why)
             return driver
         base = driver.used["base"]
         if base > 0:
@@ -515,10 +534,13 @@ class _Work:
         # Its own margins give no usable target, and that holds for all three (decided for the owner, 2026-12-30): a Bear and a Bull from
         # loss years beside a Base from the industry would put the Bull below the Base. They get no suggestion until the owner sets one.
         self.warn("margin_no_bear_bull", MARGIN_NO_BEAR_BULL)
+        for case in ("bear", "bull"):
+            self.reason("margin", MARGIN_NO_BEAR_BULL, case)
         row = self.settings.margins.get(group) if group else None
         if row is None:
-            self.lack("the operating margin reached (Base)", f"this company's own margins give no target ({percent(base)}), and "
-                      + (getattr(self, "group_refused", "") or f"the margin table held has no row for {group}") + ": set the slider")
+            why = f"this company's own margins give no target ({percent(base)}), and " + (getattr(self, "group_refused", "") or f"the margin table held has no row for {group}")
+            self.lack("the operating margin reached (Base)", f"{why}: set the slider")
+            self.reason("margin", why, "base")
             return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES), driver.names)
         source = self.settings.margins_source
         self.warn("margin_not_own", f"{MARGIN_NOT_OWN}: its own Base would be {percent(base)}; the operating margin before tax of {row.group}, "
@@ -532,11 +554,14 @@ class _Work:
         self.few(driver, "Sales to capital", self.capital_stops(driver))
         base = driver.used["base"]
         if base is None:
-            self.lack("sales to capital", f"the history gives {driver.n} yearly value{'' if driver.n == 1 else 's'}, and the rule needs three: set the slider")
+            why = f"the history gives {driver.n} yearly value{'' if driver.n == 1 else 's'}, and the rule needs three"
+            self.lack("sales to capital", f"{why}: set the slider")
+            self.reason("sales_to_capital", why)
             return driver
         if base <= 0 or base > MOST_SALES_TO_CAPITAL:
             self.warn("no_sales_to_capital", NO_SALES_TO_CAPITAL.format(n=shown(base, 2)) + ": the owner sets the slider; no industry table stands in.")
             self.lack("sales to capital", NO_SALES_TO_CAPITAL.format(n=shown(base, 2)))
+            self.reason("sales_to_capital", NO_SALES_TO_CAPITAL.format(n=shown(base, 2)))
             return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES), driver.names)
         for case in CASES:  # Bear and Bull as Base (§4e)
             self.suggest("sales_to_capital", base, f"The {driver.names['base']} of {driver.n} years of revenue for each dollar of capital in the business ({self.listed(driver, False)}).", case=case)
@@ -564,6 +589,7 @@ class _Work:
         rate = self.year.tax_rate_used
         if rate is None:
             self.lack("the tax rate on operating profit of year 1", "the stored figures give no tax rate for year 0")
+            self.reason("tax_start", "the stored figures give no tax rate for year 0")
         else:
             why = self.stored.tax_reason or "the year's own rate: income tax divided by income before tax"
             _, _, because = self.stored.tax_reason.partition(", because ")
@@ -579,6 +605,7 @@ class _Work:
         risk_free = stored.risk_free
         if risk_free is None:
             self.missing.append(RISK_FREE_MISSING)
+            self.reason("risk_free", "the risk-free rate is not stored")
         else:
             day = stored.risk_free_day
             self.suggest("risk_free", risk_free, f"The yield of the 10-year US Treasury note on {in_words(day)}: what lending to the US government for ten years pays.",
@@ -592,7 +619,9 @@ class _Work:
             self.warn("old_premium", f"The equity risk premium is of {in_words(premium.day)}, {(today - premium.day).days} days old: older than {premium.oldest_days} days.")
         beta_unlevered = None
         if group is None:
-            self.lack("the beta without debt", getattr(self, "group_refused", "") + ": no Base beta until the owner confirms a group or sets a beta")
+            why = getattr(self, "group_refused", "") + ": no Base beta until the owner confirms a group or sets a beta"
+            self.lack("the beta without debt", why)
+            self.reason("beta_unlevered", why)
         else:
             row, source = settings.betas[group], settings.betas_source
             beta_unlevered = row.value
@@ -619,12 +648,19 @@ class _Work:
             weight = debt / (debt + equity) * HUNDRED
             self.suggest("debt_weight", weight, f"Debt of {money(debt)} at book value and shares worth {money(equity)} at the close of {in_words(stored.price_day)}.",
                          f"{self.filing}; the stored close", str(stored.price_day))
+        elif debt is None:
+            self.reason("debt_weight", "the amount of the borrowings is not stored")
+        else:
+            self.reason("debt_weight", "the market value of the shares is not known: no count of the whole company's shares at a stored close")
         # the cost of debt
         cover, rating, spread, spread_from = None, None, None, ""
         income, interest = self.year.operating_income_used, stored.interest_expense
         floor = settings.floor
         source = settings.spreads_source
+        if debt is None:
+            self.reason("debt_spread", "the amount of the borrowings is not stored")
         if debt is not None and debt == 0:
+            self.reason("debt_spread", "No borrowings stand in the balance sheet, so no cost of debt is needed.")
             spread_from = "no borrowings: a cost of debt is not needed"
         elif debt is not None and income is not None:
             if income > 0 and interest is not None and interest > 0:
@@ -655,9 +691,12 @@ class _Work:
                 self.suggest("debt_spread", spread, f"Operating income is not above zero, so the rating table is not used; the cost of debt is {said}.", source.words, source.data_as_of)
             else:
                 spread_from = "not made: the stand-in for a company without operating profit needs the risk-free rate"
-                self.lack("the spread of the cost of debt", "operating income is not above zero, so the rating table is not used, and the stand-in needs the risk-free rate, which is missing")
+                why = "operating income is not above zero, so the rating table is not used, and the stand-in needs the risk-free rate, which is missing"
+                self.lack("the spread of the cost of debt", why)
+                self.reason("debt_spread", why)
         elif debt is not None:
             self.lack("the spread of the cost of debt", "operating income of year 0 is not stored")
+            self.reason("debt_spread", "operating income of year 0 is not stored")
         # what the parts give (the engine calculates this again)
         beta = cost_of_equity = cost_of_debt = wacc = None
         if None not in (beta_unlevered, weight, risk_free):
@@ -683,9 +722,12 @@ class _Work:
             lines.append(BridgeLine(step, id_, sign, amount, words))
             if amount is not None and sign != "not taken off":
                 self.suggest(id_, amount, words)
+            elif amount is None:
+                self.reason(id_, words)
 
         if stored.cash_and_investments is None:
             self.lack("cash and short-term investments")
+            self.reason("cash", "cash and short-term investments are not stored")
         else:
             line(2, "cash", "+", stored.cash_and_investments, f"Cash and short-term investments in the balance sheet of {self.on} ({self.filing}).")
         # step 3
@@ -718,6 +760,8 @@ class _Work:
             self.warn("investments_stand_in", stored.long_term_investments_note)
         if stored.borrowings is not None:
             line(4, "debt", "-", stored.borrowings, f"Borrowings with finance leases in the balance sheet of {self.on} ({self.filing}).")
+        else:
+            self.reason("debt", "the amount of the borrowings is not stored")
         lines.append(BridgeLine(5, "operating_lease_liabilities", "not taken off", stored.operating_lease_liabilities,
                                 "Operating lease liabilities are not taken off: the whole lease cost is inside operating expenses, so the cash flows have already paid the leases."))
         later, current = stored.pension_deficit, stored.pension_deficit_current or None  # both are "the amount on the balance sheet" (§4f step 6)
@@ -759,12 +803,19 @@ class _Work:
         cover, cover_day, diluted, basic = stored.cover_shares, stored.cover_day, stored.diluted_average, stored.basic_average
         if cover is None or stored.cover_refused:
             if diluted is None:
-                self.lack("the number of shares", "neither a count of the whole company on the cover nor a diluted weighted average is stored")
+                why = "neither a count of the whole company on the cover nor a diluted weighted average is stored"
+                self.lack("the number of shares", why)
             else:
+                why = f"The diluted weighted average of fiscal {self.year.fiscal_year}, {shown(diluted, 3)} million shares, stands in for the count on the cover: {AVERAGE_COUNT}."
                 self.warn("average_count", f"The cover's count {'may be one class of several and is not taken' if stored.cover_refused else 'is not stored'}; the diluted weighted average of "
                                            f"fiscal {self.year.fiscal_year}, {money(diluted)} million, stands in: {AVERAGE_COUNT}.")
                 cover, cover_day, basic = diluted, self.year.end, diluted
-        elif diluted is None or basic is None:
+        else:  # the engine makes the count (§4f step 10); its sentence of §4m is made here, where the count's day is known
+            counted = f", counted on {in_words(cover_day)}" if cover_day else ""
+            why = f"{shown(cover, 3)} million shares on the cover of the report{counted}, " + (
+                f"times {shown(diluted / basic, 4)} for options and awards." if diluted is not None and basic else "without the effect of options and awards.")
+        self.reason("share_count", why)
+        if stored.cover_shares is not None and not stored.cover_refused and (diluted is None or basic is None):
             self.warn("no_dilution_read", "The diluted and basic weighted average shares could not both be read: the basic count is used, without the effect of options and awards.")
         if stored.net_income is not None and stored.net_income < 0:
             self.warn("loss_no_dilution", f"Fiscal {self.year.fiscal_year} was a loss (net income {money(stored.net_income)}), so the company reports no dilution: the share count holds no effect of options and awards.")
@@ -817,4 +868,4 @@ def inputs(stored: Stored, settings: Settings, use_proposed_groups: bool = False
                    "balance_day": stored.years[-1].end.isoformat(), "price": stored.price, "price_day": stored.price_day and stored.price_day.isoformat(),
                    "shares": shares, "operating_lease_liabilities": stored.operating_lease_liabilities, "last_growth": year0["last_growth"], "financial": False}
         return Inputs(stored.ticker, kind, figures, tuple(work.suggestions), tuple(work.warnings), tuple(work.missing),
-                      {"growth": growth, "margin": margin, "sales_to_capital": sales}, capital, bridge, far, year0, preliminary)
+                      {"growth": growth, "margin": margin, "sales_to_capital": sales}, capital, bridge, far, year0, preliminary, tuple(work.reasons))

@@ -202,7 +202,7 @@ describe("the request and its answer", () => {
   });
   it("a document the calculation cannot read: its words, no value", async () => {
     const said = "The document of the inputs is of shape 7; this code reads shape 1 only.";
-    answer = () => Response.json({ kind: { name: "not read", recommended: null, sentence: said }, missing: [], price_day: null, growth_cut: false, growth_cut_cases: [], suggestions: [], far_outside: [],
+    answer = () => Response.json({ kind: { name: "not read", recommended: null, sentence: said }, missing: [], price_day: null, growth_cut: false, growth_cut_cases: [], suggestions: [], reasons: [], far_outside: [],
       answer: { refusals: [{ id: "request", case: "all three", sentence: said }], warnings: [], cases: {}, price: null, as_if: null, notes: [], order: null } });
     const got = await press();
     expect(got.status).toBe(200);

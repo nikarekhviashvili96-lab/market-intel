@@ -73,9 +73,9 @@ function withDays(raw: unknown): unknown {
 
 /** What the browser gets of the calculation's answer: what the page shows, and no more. */
 export function forPage(raw: unknown): object {
-  const { kind, missing, price_day, growth_cut_cases, suggestions, answer } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
-  // the values of the suggestions stand in the answer, as the engine's text; their reasons stand here alone
-  const reasons = Array.isArray(suggestions) ? suggestions.map(({ id, case: of, why, source, date }: Record<string, unknown>) => ({ id, case: of, why, source, date })) : suggestions;
+  const { kind, missing, price_day, growth_cut_cases, suggestions, reasons: without, answer } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  // the values of the suggestions stand in the answer, as the engine's text; their reasons stand here alone, with those of what has none
+  const reasons = Array.isArray(suggestions) && Array.isArray(without) ? [...suggestions, ...without].map(({ id, case: of, why, source, date = null }: Record<string, unknown>) => ({ id, case: of, why, source, date })) : null;
   return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer) };
 }
 

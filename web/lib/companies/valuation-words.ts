@@ -50,12 +50,16 @@ export const GROUPS: { title: string; fields: Field[] }[] = [
 ];
 
 /** Why this input is suggested as it is, and where that comes from: the rules' own reason, or for an input that follows from others the
- *  sentence of §4m's table. No slot stays empty: without a stored figure it says so. */
+ *  sentence of §4m's table. No slot stays empty. */
 export function reasonOf(field: Field, which: Case, { cases, cost, reasons }: Pick<Valuation, "cases" | "cost" | "reasons">): { why: string; source: string } {
   const of = (id: Field) => reasons.find((one) => one.id === id && (one.case === which || one.case === "all"));
   const text = (id: Field) => { const used = cases?.[which].inputs[id].used ?? null; return used === null ? null : unit(used, FIELD_NAMES[id].unit); };
   const from = (...ids: Field[]) => [...new Set(ids.flatMap((id) => { const one = of(id); return one ? [[whole(one.source ?? "").slice(0, -1).replace(/^Source: /, "").replace(/, https:\/\/[^\s,]+/g, ""), one.date].filter(Boolean).join(", ")] : []; }))].join("; ");
-  const own = of(field);
+  // while the other weight is his, this one is what that leaves, and not what the filing gives
+  const origin = cases?.[which].inputs[field].origin;
+  if (origin === "follows" && (field === "debt_weight" || field === "equity_weight")) return { why: "100% less the other weight, which you set.", source: "" };
+  // no spread, and none of his: there is no cost of debt for the same reason
+  const own = of(field) ?? (field === "cost_of_debt" && origin === "missing" ? of("debt_spread") : undefined);
   // a filing the reason names already, with its day, is not said twice
   if (own) return { why: whole(own.why), source: [own.source, own.date].every((one) => one === null || own.why.includes(one)) ? "" : from(field) };
   const [rate, weight, parts] = [text("risk_free"), text("debt_weight"), cost.parts?.text];
@@ -63,15 +67,14 @@ export function reasonOf(field: Field, which: Case, { cases, cost, reasons }: Pi
   const follows: Partial<Record<Field, [string, Field[]]>> = {
     wacc_direct: [`${direct ? "Without it," : "Not set:"} the cost of capital is calculated from its parts${parts ? `, ${parts}%` : ""}.`, []],
     relever_debt_weight: [`The same debt weight as in the cost of capital${weight ? `, ${weight}` : ""}.`, ["debt_weight"]],
-    cost_of_debt: ["The risk-free rate plus the spread.", ["risk_free", "debt_spread"]],
+    cost_of_debt: [origin === "mine" ? "Without your value: the risk-free rate plus the spread." : "The risk-free rate plus the spread.", ["risk_free", "debt_spread"]],
     equity_weight: [of("debt_weight")?.why ?? "What the weight of debt leaves of 100%.", ["debt_weight"]],
     growth_forever: [`The lower of the risk-free rate${rate ? ` (${rate})` : ""} and 3%: no company outgrows the economy for ever.${direct ? " The risk-free rate still sets this suggestion, although the parts are not used for the cost of capital." : ""}`, ["risk_free"]],
     return_new_capital: ["New investment earns exactly its cost: growth after year 10 adds no value.", []],
-    share_count: ["The shares on the cover of the report, with its allowance for options and awards where it gives one.", ["cash"]],
     timing: ["Cash comes in through the year, so each year's cash is counted from its middle.", []],
   };
-  const [why, ids] = follows[field] ?? [FIELD_NAMES[field].unit === "million" ? "Not counted: the line could not be read." : "No suggestion: what it is made from is not stored.", []];
-  return { why, source: from(...ids) || (field in follows ? SAY.rule : "") };
+  const [why, ids] = follows[field] ?? ["The rules give no suggestion here.", []];
+  return { why: whole(why), source: from(...ids) || (field in follows ? SAY.rule : "") };
 }
 
 /** "$131.20", "−$10.49": the engine's text with its sign before the dollar. */

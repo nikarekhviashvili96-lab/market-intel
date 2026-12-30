@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ValuationBlock from "@/app/companies/Valuation";
 import { SAMPLE, sampleAnswer } from "@/e2e/valuation-sample";
-import { askValuation, CASES, DRIVERS, readValuation, SHARED, type Field, type Mine } from "@/lib/companies/valuation";
+import { askValuation, CASES, DRIVERS, readValuation, SHARED, type Field, type Mine, type Num } from "@/lib/companies/valuation";
 import { readAddress, readMine, typed, writeAddress } from "@/lib/companies/valuation-address";
 import { onSlider, places } from "@/lib/companies/valuation-picture";
 import { FIELD_NAMES, GROUPS, lastYear, noValue, OTHER_METHODS, reasonOf, SAY, SLIDER_NAMES, warningLines } from "@/lib/companies/valuation-words";
@@ -234,8 +234,9 @@ describe("the block", () => {
   const open = async (of = "ZZFORG", search = "") => {
     ticker = of;
     window.history.replaceState(null, "", `/companies/${of}${search}`);
-    render(<ValuationBlock company="00000000-0000-4000-8000-000000000001" />);
+    const page = render(<ValuationBlock company="00000000-0000-4000-8000-000000000001" />);
     await settle();
+    return page;
   };
   const block = () => screen.getByTestId("valuation");
   const shownValues = () => [...block().querySelectorAll("[data-value]")].map((el) => el.textContent);
@@ -643,7 +644,7 @@ describe("the block", () => {
       const v = read(ticker);
       for (const which of CASES) for (const field of ALL_FIELDS) {
         const { why, source } = reasonOf(field, which, v);
-        expect(why, `${ticker} ${field}`).toMatch(/^[A-Z].*\.$/);
+        expect(why, `${ticker} ${field}`).toMatch(/^[A-Z\d].*\.$/);
         expect(`${why} ${source}`, `${ticker} ${field}`).not.toMatch(/\{|\}|undefined|null|https?:|\(\)|, \./);
         // the source and its day: on their own, or inside the reason
         if (ticker === "ZZFORG") expect(source || /filed Feb 10, 2026/.exec(why)?.[0], field).toBeTruthy();
@@ -725,7 +726,8 @@ describe("the block", () => {
     await press();
     await put("debt_weight", "30");
     expect(input("equity_weight").value).toBe("70.0");
-    expect(row("equity_weight").textContent).toContain(SAY.follows);
+    expect(row("equity_weight").textContent).toContain("Suggested 95.6%. 100% less the other weight, which you set.");
+    expect(row("equity_weight").textContent).not.toContain("Debt of");
     await put("equity_weight", "60");
     expect(within(row("equity_weight")).getByTestId("valuation-refused").textContent).toBe("Weight of equity of 60% is not used. The weights of debt and equity add up to 90.0%, not 100%. The values are those from before.");
     expect(within(row("debt_weight")).queryByTestId("valuation-refused")).toBeNull();
@@ -830,6 +832,123 @@ describe("the block", () => {
     expect(said).toEqual(read(of).missing.map((one) => `${one.toLowerCase().replace(": set the slider", "")}.`)); // there is none to set
     expect(block().textContent).not.toMatch(/slider|_|Try again/);
     expect(block().querySelectorAll("input, button")).toHaveLength(0);
+  });
+
+  it.each<[string, string[]]>([["6, then a spread of 2", ["2"]], ["6", []]])("cost of debt %s, then the spread's own suggestion typed: it is his and counts, not the 6 (C1)", async (_, before) => {
+    await open();
+    await press();
+    await put("cost_of_debt", "6");
+    for (const spread of before) await put("debt_spread", spread);
+    await put("debt_spread", "0.4");
+    const mine: Mine = { shared: { cost_of_debt: "6", debt_spread: "0.4", cost_of_debt_from: "spread" } };
+    expect(asked.at(-1)).toEqual(mine);
+    expect(shownValues()[1]).toBe(base(mine));
+    expect(base(mine)).toBe(base({})); // 4.31% and 0.40%: the cost of the suggestions
+    expect(base(mine)).not.toBe(base({ shared: { cost_of_debt: "6" } }));
+    expect(row("cost_of_debt").textContent).toContain("changed by me, not used");
+    expect(new URLSearchParams(window.location.search).get("cost_of_debt_from")).toBe("spread");
+  });
+
+  it("without a suggestion the row says the rules' own reason (C2)", () => {
+    const why = (ticker: string, field: Field, which: (typeof CASES)[number] = "base") => reasonOf(field, which, read(ticker)).why;
+    const losses = "This company's own margins are from loss years and give no Bear or Bull; set the margin to see them.";
+    expect([why("ZZLOSS", "margin", "bear"), why("ZZLOSS", "margin", "bull")]).toEqual([losses, losses]);
+    expect(why("ZZLOSS", "margin")).toMatch(/^This company's own margins give no target; this is the operating margin of /);
+    const none = "No borrowings stand in the balance sheet, so no cost of debt is needed.";
+    expect([why("NODEBT", "debt_spread"), why("NODEBT", "cost_of_debt")]).toEqual([none, none]);
+    expect(reasonOf("cost_of_debt", "base", read("NODEBT", { shared: { debt_spread: "2" } })).why).toBe("The risk-free rate plus the spread.");
+    expect(why("TURNS", "sales_to_capital")).toBe("Sales to capital cannot be read from this company's history (14.55).");
+    expect(why("NOGROUP", "beta_unlevered")).toMatch(/^No industry group is named for NOGROUP/);
+    expect(why("ZZMILL", "pension_deficit")).toBe("Not counted: the line could not be read.");
+    expect(reasonOf("beta_unlevered", "base", { ...read("ZZFORG"), reasons: [] })).toEqual({ why: "The rules give no suggestion here.", source: "" });
+  });
+
+  it("the number of shares says its count, day and ratio, or that an average stands in (C3)", () => {
+    const why = (ticker: string) => reasonOf("share_count", "base", read(ticker)).why;
+    expect(why("ZZFORG")).toBe("100.000 million shares on the cover of the report, counted on Jan 30, 2026, times 1.0099 for options and awards.");
+    expect(why("ONECLASS")).toBe("The diluted weighted average of fiscal 2025, 102.000 million shares, stands in for the count on the cover: the share count is an average of the period, not the count of a day.");
+  });
+
+  it("the other weight set: the weight of debt follows and keeps its suggestion too (C4)", async () => {
+    await open();
+    await press();
+    await put("equity_weight", "70");
+    expect(input("debt_weight").value).toBe("30.0");
+    expect(row("debt_weight").textContent).toContain("Suggested 4.4%. 100% less the other weight, which you set.");
+    expect(row("equity_weight").textContent).not.toContain("100% less");
+  });
+
+  it.each<[string, string, Mine, string]>([
+    ["?wacc_direct=2&beta_unlevered=1.1", "wacc_direct=2", { shared: { beta_unlevered: "1.1" } }, "beta_unlevered=1.1"],
+    ["?wacc_direct=2&beta_unlevered=1.1&debt=400", "wacc_direct=2", { shared: { beta_unlevered: "1.1", debt: "400" } }, "beta_unlevered=1.1&debt=400"],
+    ["?relever_debt_weight=100&debt_weight=30", "relever_debt_weight=100", { shared: { debt_weight: "30" } }, "debt_weight=30"],
+  ])("%s: the one that cannot be is named, the valid ones stay (C5)", async (search, named, kept, left) => {
+    await open("ZZFORG", search);
+    expect(screen.getByTestId("valuation-address").textContent).toMatch(new RegExp(`^Not used from the address: ${named}: [^;]*$`));
+    expect(asked.at(-1)).toEqual(kept);
+    expect(shownValues()[1]).toBe(base(kept));
+    expect(new URLSearchParams(window.location.search).toString()).toBe(left);
+  });
+
+  it("a split after the balance-sheet day is the company's: his number of shares can go back to the suggestion (C6)", async () => {
+    await open("SPLITS", "?share_count=150&beta_unlevered=1.1");
+    expect(shownValues()).toHaveLength(3);
+    await press();
+    fireEvent.click(within(row("share_count")).getByRole("button", { name: `${SAY.back}: Diluted shares` }));
+    await settle();
+    expect(asked.at(-1)).toEqual({ shared: { beta_unlevered: "1.1" } });
+    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(screen.queryByTestId("valuation-refused")).toBeNull();
+    expect(shownValues()).toHaveLength(0);
+    expect(screen.getByTestId("valuation-no-value").textContent).toContain("the number of shares changed by a factor of 1.50 after the balance-sheet day");
+  });
+
+  it("the weights rest on the filing's debt only while neither is his (C7)", async () => {
+    await open("ZZFORG", "?debt=400&debt_weight=30");
+    await press();
+    expect(row("debt").textContent).not.toContain("rest on the filing's");
+    expect(shownValues()[1]).toBe(base({ shared: { debt: "400", debt_weight: "30" } }));
+  });
+
+  it("\"Back\" and \"Return all\" clear a half-typed text and its message (C8)", async () => {
+    await open("ZZFORG", "?beta_unlevered=1.1");
+    await press();
+    const suggested = (id: Field) => (read("ZZFORG").cases!.base.inputs[id].suggestion as Num).text;
+    const messages = () => block().querySelectorAll("[role=alert]").length;
+    await put("beta_unlevered", "1.1x");
+    expect(messages()).toBe(1);
+    fireEvent.click(within(row("beta_unlevered")).getByRole("button", { name: /^Back/ }));
+    await settle();
+    expect([input("beta_unlevered").value, messages(), asked.at(-1)]).toEqual(["0.8700", 0, {}]);
+    await type("growth", "12");
+    await type("growth", "12x");
+    fireEvent.click(slider("growth").getByRole("button", { name: /^Back/ }));
+    await settle();
+    expect([field("growth").value, messages(), asked.at(-1)]).toEqual([suggested("growth"), 0, {}]);
+    await put("beta_unlevered", "1.1");
+    await put("growth_forever", "two");
+    await type("margin", "much");
+    expect(messages()).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: SAY.returnAll }));
+    await settle();
+    expect([input("growth_forever").value, field("margin").value, messages(), asked.at(-1)]).toEqual(["3.00", suggested("margin"), 0, {}]);
+  });
+
+  it("a cost of debt he typed: what would stand without it (C9)", () => {
+    expect(reasonOf("cost_of_debt", "base", read("ZZFORG", { shared: { cost_of_debt: "6" } })).why).toBe("Without your value: the risk-free rate plus the spread.");
+    expect(reasonOf("cost_of_debt", "base", read("ZZFORG")).why).toBe("The risk-free rate plus the spread.");
+  });
+
+  it("another company's page starts the block afresh (C10)", async () => {
+    const page = await open("ZZFORG", "?growth_base=12");
+    await press();
+    gate = new Promise(() => {});
+    ticker = "ZZLOSS";
+    window.history.replaceState(null, "", "/companies/ZZLOSS");
+    page.rerender(<ValuationBlock company="00000000-0000-4000-8000-000000000002" />);
+    await settle();
+    expect(asked.at(-1)).toEqual({});
+    expect([shownValues(), screen.queryByTestId("valuation-behind"), window.location.search]).toEqual([[], null, ""]);
   });
 
   it("before \"Assumptions\" only the switch and the four sliders change a value; after it stand the rest and the other methods", async () => {

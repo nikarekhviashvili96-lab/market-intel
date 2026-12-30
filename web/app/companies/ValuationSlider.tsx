@@ -12,13 +12,13 @@ import { Back, NumberField, useDraft } from "./ValuationField";
 
 const PAUSE_MS = 250;
 
-type Props = { slider: Slider; own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void; stands: () => boolean };
+type Props = { slider: Slider; own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void; cleared: number; stands: () => boolean };
 
-export default function ValuationSlider({ slider, own, suggestion, refused, onSet, stands }: Props) {
+export default function ValuationSlider({ slider, own, suggestion, refused, onSet, cleared, stands }: Props) {
   const { name, about, unit, said } = SLIDER_NAMES[slider];
   const range = RANGE[slider];
   const id = useId();
-  const draft = useDraft({ field: slider, own, now: suggestion?.text ?? "", back: suggestion, onSet, stands });
+  const draft = useDraft({ field: slider, own, now: suggestion?.text ?? "", back: suggestion, onSet, cleared, stands });
   const bar = useRef<HTMLInputElement | null>(null);
   const hand = useRef(draft.takeLatest);
   const { text, bad } = draft;
@@ -70,7 +70,7 @@ export default function ValuationSlider({ slider, own, suggestion, refused, onSe
           {suggestion ? `${SAY.suggested} ${suggestion.text}${unit}` : SAY.noSuggestion}
           {own === null ? "" : `, ${SAY.mine}`}
         </span>
-        {own === null ? null : <Back name={name} onBack={() => onSet(null)} />}
+        {own === null ? null : <Back name={name} onBack={draft.toSuggestion} />}
       </div>
       {told ? (
         <p id={`${id}told`} role="alert" className="type-body text-down-text" data-testid="valuation-refused">

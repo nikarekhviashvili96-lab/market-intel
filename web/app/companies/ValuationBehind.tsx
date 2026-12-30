@@ -10,15 +10,19 @@ const HEAD = "type-body font-semibold";
 const TITLE = "type-meta border-b pb-1.5 font-semibold text-ink-2";
 /** The two weights: while one is his, the other follows it. */
 const PARTNER: Partial<Record<Field, Field>> = { debt_weight: "equity_weight", equity_weight: "debt_weight" };
+/** The two ways to the cost of debt: of both, the one set last counts (§4m, rule 5). */
+const OTHER: Partial<Record<Field, Field>> = { debt_spread: "cost_of_debt", cost_of_debt: "debt_spread" };
 
-type Props = { which: Case; valuation: Valuation; mine: Mine; refusedAt: (field: Field) => string | null; onSet: (field: Field, value: string | null) => void; stands: () => boolean };
+type Props = { which: Case; valuation: Valuation; mine: Mine; refusedAt: (field: Field) => string | null; onSet: (field: Field, value: string | null) => void; cleared: number; stands: () => boolean };
 
-export default function ValuationBehind({ which, valuation, mine, refusedAt, onSet, stands }: Props) {
+export default function ValuationBehind({ which, valuation, mine, refusedAt, onSet, cleared, stands }: Props) {
   const { cases, cost, warnings } = valuation;
   if (!cases) return null;
   const { inputs } = cases[which];
   const notesOf = (id: Field) => warningLines({ warnings: warnings.filter((one) => one.id === id && (one.case === which || one.case === "all three")) });
-  const filed = inputs.debt.origin === "mine" && inputs.debt.suggestion !== null && typeof inputs.debt.suggestion !== "string" ? inputs.debt.suggestion : null;
+  const his = (field?: Field) => field !== undefined && mineOf(mine, field, which) !== undefined;
+  // with a weight of his own the filing's debt sets no weight
+  const filed = inputs.debt_weight.origin !== "mine" && inputs.equity_weight.origin !== "mine" && inputs.debt.origin === "mine" && inputs.debt.suggestion !== null && typeof inputs.debt.suggestion !== "string" ? inputs.debt.suggestion : null;
   const group = ({ title, fields }: (typeof GROUPS)[number]) => (
     <section key={title} aria-label={title}>
       <h4 className={TITLE}>{title}</h4>
@@ -37,9 +41,11 @@ export default function ValuationBehind({ which, valuation, mine, refusedAt, onS
             {...reasonOf(field, which, valuation)}
             notes={field === "debt" && filed ? [...notesOf(field), SAY.bridgeDebt(filed.text)] : notesOf(field)}
             refused={field in SLIDER_NAMES ? null : refusedAt(field)}
-            follows={PARTNER[field] !== undefined && mineOf(mine, PARTNER[field], which) !== undefined}
+            follows={his(PARTNER[field])}
+            counts={his(OTHER[field])}
             fixed={field in SLIDER_NAMES}
             onSet={(value) => onSet(field, value)}
+            cleared={cleared}
             stands={stands}
           />
         ))}
