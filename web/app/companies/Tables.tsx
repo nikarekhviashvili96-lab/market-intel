@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { ExplainButton, FigureButton } from "./Explain";
 
 // room for a finger on a phone; on a wide screen the figure keeps the line's own height
-const TAP = "inline-flex min-h-11 min-w-11 items-center justify-end text-right sm:min-h-0 sm:min-w-0 hover:underline hover:decoration-ctl-border hover:underline-offset-4";
+export const TAP = "inline-flex min-h-11 min-w-11 items-center justify-end text-right sm:min-h-0 sm:min-w-0 hover:underline hover:decoration-ctl-border hover:underline-offset-4";
 
 function Value({ cell, row, period, quiet }: { cell: Cell; row: Row; period: Period; quiet: boolean }) {
   if (cell.reason !== null) {
@@ -49,7 +49,7 @@ export function FailedNote({ rows }: { rows: Row[] }) {
   ) : null;
 }
 
-const HEAD = "type-meta font-semibold text-ink-2";
+export const HEAD = "type-meta font-semibold text-ink-2";
 
 /** One measure a row, the periods side by side. With more than two periods the name takes a line of its own on a phone, so that
  *  every value has room; such a table stands only under "More detail" there. `under`: words that stand below a row, over its whole

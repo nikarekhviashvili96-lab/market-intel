@@ -46,15 +46,33 @@ def record(cik: int, *, forms: tuple[str, ...] = ("10-Q", "10-K", "10-K/A", "10-
     return {"cik": cik, "sic": "1234", "sicDescription": "Invented trade", "tickers": [], "filings": {"recent": recent | more}}
 
 
-def own(cik: int, name: str = "inv-1_htm.xml") -> str:
-    return f"https://www.sec.gov/Archives/edgar/data/{cik}/{cik:010d}26000001/{name}"
+def own(cik: int, name: str = "inv-1_htm.xml", row: int = 1) -> str:
+    return f"https://www.sec.gov/Archives/edgar/data/{cik}/{cik:010d}2600000{row}/{name}"
 
 
-def report(cik: int) -> bytes:
-    def income(value: int, *members: tuple[str, str]) -> str:
-        return fact(value, *members, tag="us-gaap:OperatingIncomeLoss", cik=cik)
+def before(cik: int, name: str = "inv-3_htm.xml") -> str:
+    """The annual report before the newest: the fourth row of the record."""
+    return own(cik, name, 3)
 
-    return file(fact(100, cik=cik), fact(60, ONE, cik=cik), fact(40, TWO, cik=cik), income(9), income(8, ONE), income(4, TWO), income(-2, (ITEM, CORPORATE)))
+
+LAST, BEFORE, EARLIER = ("2025-01-01", "2025-12-31"), ("2024-01-01", "2024-12-31"), ("2023-01-01", "2023-12-31")
+
+
+def a_year(cik: int, period: tuple[str, str], revenue: tuple[int, int, int], income: tuple[int, int, int, int]) -> list[str]:
+    """The company, its two segments and, for the operating income, its corporate part."""
+    def money(value: int, *members: tuple[str, str], tag: str = "us-gaap:Revenues") -> str:
+        return fact(value, *members, tag=tag, cik=cik, period=period)
+
+    name = "us-gaap:OperatingIncomeLoss"
+    return [money(revenue[0]), money(revenue[1], ONE), money(revenue[2], TWO), money(income[0], tag=name), money(income[1], ONE, tag=name),
+            money(income[2], TWO, tag=name), money(income[3], (ITEM, CORPORATE), tag=name)]
+
+
+def report(cik: int, *, older: bool = False) -> bytes:
+    """The newest report holds 2025 and 2024, the one before it 2024 and 2023. The operating income of 2025 does not add up: 8 + 4 - 2 is not 9."""
+    if older:
+        return file(*a_year(cik, BEFORE, (80, 50, 30), (7, 5, 3, -1)), *a_year(cik, EARLIER, (70, 45, 25), (5, 4, 2, -1)))
+    return file(*a_year(cik, LAST, (100, 60, 40), (9, 8, 4, -2)), *a_year(cik, BEFORE, (80, 50, 30), (7, 5, 3, -1)))
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +93,7 @@ def answers(**more: Any) -> dict[str, Any]:
         found[sec.submissions(cik)] = record(cik)
         found[sec.company_facts(cik)] = WHOLE
     found |= {address: PAGE[page] for page, address in sec.PAGES.items()}
-    found |= {own(NUMBERS[ticker]): report(NUMBERS[ticker]) for ticker in prove.SEGMENTS_OF}
+    found |= {own(cik): report(cik) for cik in NUMBERS.values()} | {before(cik): report(cik, older=True) for cik in NUMBERS.values()}
     return found | more
 
 
@@ -123,8 +141,9 @@ def test_the_whole_proof(run: Run, tmp_path: Path) -> None:
         assert (line(out, f"MSFT {name}") == "not found") == (name == "preferred shares")
     assert line(out, "page privacy") == "3 of 3 quoted sentences found word for word"
     folder = tmp_path / "proof"
-    assert len(list(folder.iterdir())) == len(asked) + 2 and f"NOTE files saved: {len(asked) - 2}\n" in out
-    assert asked[-3:] == [own(11), own(22), own(33)] and "NOTE files saved for the segments: 4\n" in out  # last, and of three companies only
+    assert len(list(folder.iterdir())) == len(asked) + 2 and f"NOTE files saved: {len(asked) - 19}\n" in out
+    # last, and every company's newest report before any older one: a limit of time or size costs the oldest files
+    assert asked[-20:] == [*map(own, NUMBERS.values()), *map(before, NUMBERS.values())] and "NOTE files saved for the segments: 21\n" in out
     assert json.loads((folder / "figures-MSFT.json").read_bytes()) == WHOLE  # as it came
     kept = json.loads((folder / "answers.json").read_bytes())
     assert kept["pages"]["what is public information"] == ("Invented beginning: this is considered public information and may be copied "
@@ -144,16 +163,95 @@ def test_the_companies_are_the_ten_the_owner_named() -> None:
 def test_the_segments_are_counted_in_the_log_and_named_in_the_file(run: Run, tmp_path: Path) -> None:
     code, out, _ = run(answers())
     assert code == 0 and re.fullmatch(r"read \(0\.0 MB; its name follows from the record\)", line(out, "MSFT annual report's data file"))
-    assert line(out, "MSFT revenue by segment") == ("found (newest year: 2 segments, 0 other items; the sum is the total in 1 of 1 years, differs in 0, "
-                                                    "has no total beside it in 0; amounts with two values: 0)")
-    assert line(out, "BA operating income by segment").startswith("found (newest year: 2 segments, 1 other items; the sum is the total in 0 of 1 years, differs in 1,")
+    assert line(out, "PG annual report 2's data file") == line(out, "MSFT annual report's data file")
+    assert line(out, "PG annual report 3's data file") == "none (the record and the figures name 2 annual reports)"
+    assert line(out, "MSFT revenue by segment") == ("found under its own name (3 years from 2 reports; to the dollar the company's total in 3, not shown in 0; "
+                                                    "newest year: 2 segments, 0 other items; segments renamed: 0; reports left out: 0)")
+    assert line(out, "PG operating income by segment").startswith("found under its own name (3 years from 2 reports; to the dollar the company's total in 2, "
+                                                                  "not shown in 1; newest year: 2 segments, 1 other items;")
     assert "Member" not in out and "NOTE questions without an answer about the segments: 0" in out
     kept = json.loads((tmp_path / "proof" / "segments.json").read_bytes())
-    assert set(kept) == set(prove.SEGMENTS_OF) and kept["MSFT"]["number"] == "0000000011-26-000001"
-    revenue, income = kept["MSFT"]["years by segment"]
-    assert revenue["segments"] == {"own:OneMember": "60", "own:TwoMember": "40"} and revenue["difference"] == "0"
-    assert income["other items"] == {CORPORATE: "-2"} and income["difference"] == "-1" and income["total"] == "9"
-    assert (tmp_path / "proof" / "segments-MSFT.xml").read_bytes().startswith(b"<?xml")
+    assert set(kept) == set(prove.COMPANIES) and [row["report"] for row in kept["MSFT"]["reports"]] == [1, 2]
+    newest = kept["MSFT"]["reports"][0]
+    assert newest["number"] == "0000000011-26-000001" and newest["lines"]["revenue"] == {"name": "us-gaap:Revenues", "found under": "its own name"}
+    revenue, _, income, _ = newest["years by segment"]
+    assert revenue["segments"] == {"own:OneMember": "60", "own:TwoMember": "40"} and revenue["difference"] == "0" and revenue["verdict"] == "exact"
+    assert income["other items"] == {CORPORATE: "-2"} and income["difference"] == "-1" and income["total"] == "9" and income["verdict"].startswith("not shown: ")
+    joined = kept["MSFT"]["joined"]
+    assert joined["comparable since"] == "2023-01-01" and joined["what each line is"] == {"revenue": "revenue", "operating income": "operating income"}
+    assert revenue["lines under other names"] == {} and revenue["total under"] == "us-gaap:Revenues" and revenue["rounding the file states"] == "0"
+    assert joined["reports joined"] == 2 and joined["reports left out"] == [] and joined["lines"]["revenue"]["names"] == ["us-gaap:Revenues"] * 2
+    assert [year["to"] for year in joined["lines"]["operating income"]["years"]] == ["2025-12-31", "2024-12-31", "2023-12-31"]
+    saved = {path.name for path in (tmp_path / "proof").iterdir() if path.name.startswith("segments-MSFT")}
+    assert saved == {"segments-MSFT.xml", "segments-MSFT-2.xml"} and b"2023-12-31" in (tmp_path / "proof" / "segments-MSFT-2.xml").read_bytes()
+
+
+def test_another_measure_of_profit_is_said_in_the_log_by_fixed_words_and_named_only_in_the_file(run: Run, tmp_path: Path) -> None:
+    def profit(period: tuple[str, str], whole: int, one: int, two: int, tag: str = "inv:SegmentProfit") -> list[str]:
+        rows = [fact(whole, tag="us-gaap:Revenues", period=period, cik=11), fact(whole, ONE, tag="us-gaap:Revenues", period=period, cik=11)]
+        return rows + [fact(one + two, tag=tag, period=period, cik=11), fact(one, ONE, tag=tag, period=period, cik=11), fact(two, TWO, tag=tag, period=period, cik=11)]
+
+    code, out, _ = run(answers(**{own(11): file(*profit(LAST, 9, 2, 1), *profit(BEFORE, 8, 1, 1)), before(11): file(*profit(BEFORE, 8, 1, 1), *profit(EARLIER, 7, 1, 0))}))
+    assert code == 0 and line(out, "MSFT operating income by segment").startswith("found under another measure's name (3 years from 2 reports; ")
+    assert "1 segments" in line(out, "MSFT revenue by segment") and "SegmentProfit" not in out  # a company with one segment; no name of its own in the log
+    kept = json.loads((tmp_path / "proof" / "segments.json").read_bytes())["MSFT"]
+    assert kept["reports"][0]["lines"]["operating income"] == {"name": "own:SegmentProfit", "found under": "another measure's name"}
+
+
+def test_segments_cut_anew_between_two_reports_are_counted_and_the_older_years_left_out(run: Run, tmp_path: Path) -> None:
+    other = file(*a_year(11, BEFORE, (80, 40, 40), (7, 5, 3, -1)), *a_year(11, EARLIER, (70, 45, 25), (5, 4, 2, -1)))
+    code, out, _ = run(answers(**{before(11): other}))
+    assert code == 0 and "(2 years from 1 reports; " in line(out, "MSFT revenue by segment") and line(out, "MSFT revenue by segment").endswith("reports left out: 1)")
+    kept = json.loads((tmp_path / "proof" / "segments.json").read_bytes())["MSFT"]
+    assert kept["joined"]["reports left out"] == ["report 2: a year both hold has other amounts for the same segments (restated)"]
+    assert len(kept["reports"][1]["years by segment"]) == 4  # what the older file holds is kept all the same, to be judged
+
+
+# ── which annual reports, and the limits ───────────────────────────────────────────────────────────────────────────
+def test_an_annual_report_the_record_no_longer_names_is_found_through_the_figures_and_the_folders_list(run: Run) -> None:
+    """A record holds the last thousand filings only. The figures name each report they came from; the name of its file is then asked for."""
+    earlier = figure(accn="0000000011-25-000009", filed="2025-02-01", end="2024-12-31")
+    planted = [figure(accn="../../planted", filed="2024-02-01"), figure(accn="0000000011-24-000009", filed="2024-02-01", form="10-K/A"),
+               figure(accn="0000000011-26-000007", filed="2026-02-01")]  # no number; a correction; and not filed before the one the record names
+    folder = "https://www.sec.gov/Archives/edgar/data/11/000000001125000009/"
+    rows = listing({"name": "old_htm.xml", "size": "900"})
+    given = answers(**{sec.submissions(11): record(11, forms=("10-Q", "10-K", "10-K/A", "8-K")), sec.company_facts(11): facts(Assets=[figure(), earlier, *planted]),
+                       folder + "index.json": rows, folder + "old_htm.xml": report(11, older=True)})
+    code, out, asked = run(given)
+    assert code == 0 and asked[-11:-9] == [folder + "index.json", folder + "old_htm.xml"] and before(11) not in asked and "planted" not in out
+    assert re.fullmatch(r"read \(0\.0 MB; its name comes from the folder's list\)", line(out, "MSFT annual report 2's data file"))
+    assert "(3 years from 2 reports; " in line(out, "MSFT revenue by segment")
+
+
+def test_the_annual_reports_are_the_newest_three_and_only_numbers_in_the_form_of_one() -> None:
+    forms = ("10-K", "10-Q", "10-K", "10-K")
+    recent = {"form": list(forms), "filingDate": ["2026-02-01", "2025-11-01", "2025-02-01", "2024-02-01"],
+              "accessionNumber": [f"0000000011-2{6 - n}-000001" for n in range(4)], "primaryDocument": [f"inv-{n}.htm" for n in range(4)]}
+    older = {"0000000011-23-000001": "2023-02-01", "0000000011-22-000001": "2022-02-01", "0000000011-25-000008": "2025-03-01"}
+    named = prove.annuals({"filings": {"recent": recent}}, older)
+    assert named == [("0000000011-26-000001", "inv-0.htm"), ("0000000011-24-000001", "inv-2.htm"), ("0000000011-23-000001", "inv-3.htm")]
+    recent = {name: values[:1] for name, values in recent.items()}
+    assert prove.annuals({"filings": {"recent": recent}}, older) == [("0000000011-26-000001", "inv-0.htm"), ("0000000011-25-000008", None), ("0000000011-23-000001", None)]
+    assert prove.annual_numbers([("us-gaap:Assets", figure(accn="x")), ("us-gaap:Assets", figure(form="10-Q")), ("us-gaap:Assets", figure(filed="soon"))]) == {}
+    with pytest.raises(sec.NotRead):
+        prove.annuals({"filings": {"recent": {}}}, older)  # the figures alone name no report to ask for
+
+
+def test_when_the_time_is_used_up_no_further_file_is_asked_for_and_what_came_is_kept(run: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ticks = iter(range(0, 10_000, 100))  # the clock is read at the start and before each file: the fourth file comes too late
+    monkeypatch.setattr(prove, "_now", lambda: next(ticks))
+    code, out, asked = run(answers())
+    assert code == 1 and asked[-3:] == [own(11), own(22), own(33)]
+    assert line(out, "AAPL annual report's data file") == "NOT ANSWERED: the time of this run is used up" and out.count("the time of this run is used up") == 17
+    assert "NOTE questions without an answer about the segments: 17" in out and "NOTE questions without an answer: 0\n" in out
+    kept = json.loads((tmp_path / "proof" / "segments.json").read_bytes())
+    assert len(kept["MSFT"]["joined"]["lines"]["revenue"]["years"]) == 2 and kept["AAPL"]["reports"] == [] == list(kept["AAPL"]["joined"]["lines"])
+
+
+def test_when_the_size_limit_is_reached_no_further_file_is_asked_for(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(prove, "MAX_SEGMENT_BYTES", len(report(11)) + 1)
+    code, out, asked = run(answers())
+    assert code == 1 and asked[-2:] == [own(11), own(22)] and out.count("NOT ANSWERED: the size limit of the reports' data files is reached") == 18
 
 
 def listing(*rows: dict[str, Any]) -> dict[str, Any]:
@@ -163,7 +261,8 @@ def listing(*rows: dict[str, Any]) -> dict[str, Any]:
 def test_a_file_under_another_name_is_found_by_the_folders_list(run: Run) -> None:
     rows = listing({"name": "inv-1.htm", "size": "9"}, {"name": "other_htm.xml", "size": "900"}, {"name": "FilingSummary.xml", "size": ""})
     code, out, asked = run(answers(**{own(11): 404, own(11, "index.json"): rows, own(11, "other_htm.xml"): report(11)}))
-    assert code == 0 and asked[-5:-2] == [own(11), own(11, "index.json"), own(11, "other_htm.xml")]
+    first = asked.index(own(11))
+    assert code == 0 and asked[first:first + 4] == [own(11), own(11, "index.json"), own(11, "other_htm.xml"), own(22)]
     assert "its name comes from the folder's list" in line(out, "MSFT annual report's data file")
 
 
@@ -177,7 +276,7 @@ def test_a_file_under_another_name_is_found_by_the_folders_list(run: Run) -> Non
 ])
 def test_a_list_that_names_no_file_to_ask_for_is_said_and_the_next_company_is_asked(run: Run, rows: Any, why: str) -> None:
     code, out, asked = run(answers(**{own(11): 404, own(11, "index.json"): json.dumps(rows)}))
-    assert code == 1 and line(out, "MSFT annual report's data file") == f"NOT ANSWERED: {why}" and asked[-2:] == [own(22), own(33)]
+    assert code == 1 and line(out, "MSFT annual report's data file") == f"NOT ANSWERED: {why}" and asked[asked.index(own(11, "index.json")) + 1] == own(22)
     assert "MSFT revenue by segment" not in out and "NOTE questions without an answer about the segments: 1" in out
 
 
@@ -186,7 +285,7 @@ def test_a_refusal_at_the_reports_costs_no_answer_of_the_ten(run: Run, tmp_path:
     code, out, asked = run(answers(**{own(11): status}))
     assert code == 1 and asked[-1] == own(11)  # nothing is asked after a refusal
     before, _, after = out.partition("NOTE questions without an answer: 0\n")
-    assert after and "NOT ANSWERED" not in before and after.count("NOT ANSWERED") == 3
+    assert after and "NOT ANSWERED" not in before and after.count("NOT ANSWERED: the SEC") == 20  # two reports of each company; a third is named by nothing
     kept = json.loads((tmp_path / "proof" / "answers.json").read_bytes())
     assert set(kept) == {*prove.COMPANIES, "pages"}
 
@@ -212,7 +311,7 @@ def test_a_fault_or_the_contact_line_in_a_report_costs_no_answer_of_the_ten(run:
 def test_a_record_without_an_annual_report_is_said(run: Run, wrong: dict[str, Any]) -> None:
     code, out, asked = run(answers(**{sec.submissions(11): {"cik": 11, "sic": "1"} | wrong}))
     assert code == 1 and line(out, "MSFT annual report's data file") == "NOT ANSWERED: the record names no annual report in the shape expected"
-    assert asked[-2:] == [own(22), own(33)] and "planted" not in out
+    assert not {own(11), before(11)} & set(asked) and asked[-1] == before(110) and "planted" not in out
 
 
 def test_the_newest_annual_report_is_no_quarter_and_no_correction() -> None:

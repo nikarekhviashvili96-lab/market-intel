@@ -3,13 +3,13 @@
 // from the stored rows, as on a company's own page; which measures an angle holds is read from the registry's stored `places`. Nothing is
 // calculated here but the price line, which starts every company at 100 (lib/compare.ts).
 import { compareLines } from "@/lib/compare";
-import { formatAxisDate, formatDate, formatValue } from "@/lib/format";
+import { formatAxisDate, formatDate } from "@/lib/format";
 import type { Point } from "@/lib/observations";
 import { parseCompany, type CompanyRow, type Definition, type MeasureRow, type Stored } from "./load";
 import { best } from "./peer-rules";
 import { calculated, NONE, playbookOf } from "./playbooks";
 import { buildPage, MEASURE_ORDER, NO_DIVISOR, NO_MEANING, type Detail, type Page, type Period, type Report } from "./view";
-import { NOT_CALCULATED, SHORT_REASONS, shortMoney, upper, type Unit } from "./words";
+import { NOT_CALCULATED, oneUnit, SHORT_REASONS, upper, type Unit } from "./words";
 
 export const MOST = 4;
 export const FEWEST = 2;
@@ -133,20 +133,6 @@ export function closesWarning(companies: { short: string; days: readonly string[
   const priced = companies.filter((c) => c.days.length);
   if (new Set(priced.flatMap((c) => c.days)).size < 2) return [];
   return [`The market multiples use stored closes of different days: ${priced.map((c) => `${c.short} ${c.days.map(formatDate).join(" and ")}`).join(", ")}.`];
-}
-
-const STEPS = [[1e12, "trn"], [1e9, "bn"], [1e6, "M"]] as const;
-/** Amounts of one row in one unit, that of the largest among them, as a company's own page cuts an amount (./words): "0.78bn" beside
- *  "−3.50bn". An amount that would read as zero in it keeps its own unit ("4.0M"). Null when the largest is under a million: then each is written out whole. */
-export function oneUnit(values: readonly number[]): ((value: number) => string) | null {
-  const top = Math.max(0, ...values.map(Math.abs));
-  const step = STEPS.find(([unit]) => top >= unit * 0.9995);
-  if (!step) return null;
-  const digits = step[1] === "M" ? (top >= 9.95e6 ? 0 : 1) : top / step[0] >= 99.95 ? 1 : 2;
-  return (value) => {
-    const text = formatValue(value / step[0], "", digits);
-    return value !== 0 && !/[1-9]/.test(text) ? shortMoney(value) : `${text}${step[1]}`;
-  };
 }
 
 export function buildCompare(chosen: readonly Stored[], period: PeriodId): Compare {

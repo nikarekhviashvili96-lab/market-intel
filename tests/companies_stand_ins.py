@@ -237,10 +237,11 @@ class Memory(Store):
                               *(row[name] for name in ("line_id", "value", "period_start", "period_end", "segment", "place", "note"))))
         return found
 
-    def results(self, company: uuid.UUID) -> dict[tuple[str, str, int | None], list[str]]:
-        found: dict[tuple[str, str, int | None], list[str]] = {}
+    def results(self, company: uuid.UUID) -> dict[tuple[str, str, int | None, str | None], list[str]]:
+        found: dict[tuple[str, str, int | None, str | None], list[str]] = {}
         for row in self._of("measures", company_id=company):
-            found.setdefault((row["measure_id"], row["basis"], row["fiscal_year"] if row["basis"] == "fiscal year" else None), []).append(row["fingerprint"])
+            key = (row["measure_id"], row["basis"], row["fiscal_year"] if row["basis"] == "fiscal year" else None, row.get("segment"))
+            found.setdefault(key, []).append(row["fingerprint"])
         return found
 
     def close(self, ticker: str) -> Close | None:

@@ -29,6 +29,19 @@ export function shortMoney(value: number): string {
   return `${text}${short}`;
 }
 
+/** Amounts of one row in one unit, that of the largest among them, cut as `sized` cuts one amount: "0.78bn" beside
+ *  "−3.50bn". An amount that would read as zero in it keeps its own unit ("4.0M"). Null when the largest is under a million: then each is written out whole. */
+export function oneUnit(values: readonly number[]): ((value: number) => string) | null {
+  const top = Math.max(0, ...values.map(Math.abs));
+  const step = STEPS.find(([unit]) => top >= unit * 0.9995);
+  if (!step) return null;
+  const digits = step[1] === "M" ? (top >= 9.95e6 ? 0 : 1) : top / step[0] >= 99.95 ? 1 : 2;
+  return (value) => {
+    const text = formatValue(value / step[0], "", digits);
+    return value !== 0 && !/[1-9]/.test(text) ? shortMoney(value) : `${text}${step[1]}`;
+  };
+}
+
 /** In a sentence: "$10.24 billion", "−$720 million". */
 export function longMoney(value: number, currency: string | null = "USD"): string {
   const [text, , long] = sized(value);

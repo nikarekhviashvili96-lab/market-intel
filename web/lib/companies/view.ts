@@ -1,10 +1,12 @@
 // What a company's page shows, chosen from the stored rows (SPEC-0026 REQ-2603 to REQ-2608, REQ-2615, REQ-2616). It selects, orders
-// and writes out; it calculates no figure: every number is one stored value, rounded for the eye by ./words.
+// and writes out; it calculates no figure: every number is one stored value, rounded for the eye by ./words. The one exception, a
+// segment's share and the sum outside the segments, is in ./segments and is said where its source is shown.
 import { safeLink } from "@/lib/issues";
 import { formatDate, formatAxisDate } from "@/lib/format";
 import type { CheckRow, Definition, DocumentRow, FigureRow, LineRow, MeasureRow, Stored } from "./load";
 import { findIn, isLarge, noteOf, REASONS, sentenceOf, startNote, type Found, type Reason } from "./not-the-business";
 import { calculated, isDraft, playbookOf, referenceOf, sentence, type Playbook, type PlaybookMeasure } from "./playbooks";
+import { buildSegments, type Segments } from "./segments";
 import { summarySentences, writeSummary, type Point } from "./summary";
 import { long, longMoney, NOT_CALCULATED, percent, plainDays, short, SHORT_REASONS, upper, type Unit } from "./words";
 
@@ -95,7 +97,8 @@ export type Page = {
   business: Row[];
   /** The one table under the charts of Business: its rows with a figure, then the margins, the last twelve months beside the years. */
   businessTable: Row[];
-  segments: { name: string; rows: Row[] }[];
+  /** null: none is stored; a text: one segment only, said in a sentence. */
+  segments: Segments | string | null;
   quality: Row[];
   debt: Row[];
   oneOffs: { named: Row[]; none: { reason: string; labels: string[] }[] };
@@ -219,15 +222,15 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
       return { text: SHORT_REASONS[reason] ?? reason, full: reason, value: null, reason, restated: false, failed: [] };
     }    return { text: short(m.value, m.unit), full: long(m.value, m.unit, m.currency), value: m.value, reason: null, restated: m.restated, failed: m.failed_checks };
   };
-  const rowsOf = (wanted: Definition[], periods: Period[], segment = ""): Row[] =>
+  const rowsOf = (wanted: Definition[], periods: Period[]): Row[] =>
     wanted.map((d) => {
-      const stands = periods.map((p) => cellOf.get(`${d.id}|${segment}|${p.year ?? "twelve"}`));
+      const stands = periods.map((p) => cellOf.get(`${d.id}||${p.year ?? "twelve"}`));
       // the words are those of the version the newest value was made with
       const made = stands.findLast((m) => m !== undefined);
       const said = (made && definitions.get(`${d.id} ${made.measure_version}`)) ?? d;
       // net debt to EBITDA below zero is no multiple to read: with more cash than debt it says so; with a negative EBITDA it means nothing
       const below = (m: MeasureRow | undefined, p: Period): string | null =>
-        !/^net_debt_to_ebitda/.test(d.id) || !m || m.value === null || m.value >= 0 ? null : (cellOf.get(`${d.id.replace("_to_ebitda", "")}|${segment}|${p.year ?? "twelve"}`)?.value ?? 0) < 0 ? NET_CASH : NO_MEANING;
+        !/^net_debt_to_ebitda/.test(d.id) || !m || m.value === null || m.value >= 0 ? null : (cellOf.get(`${d.id.replace("_to_ebitda", "")}||${p.year ?? "twelve"}`)?.value ?? 0) < 0 ? NET_CASH : NO_MEANING;
       const cells = stands.map((m, i): Cell => {
         const words = below(m, periods[i]);
         return words ? { ...measureCell(m), text: words === NET_CASH ? "net cash" : "no meaning", full: `${upper(words)} (${long(m!.value!, m!.unit, m!.currency)})` } : measureCell(m);
@@ -249,7 +252,6 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
   const overYears = rowsOf(quality.filter(isOneOff), years);
   const nothing = oneOffs.filter((row, i) => overYears[i].cells.every((c) => c.reason !== null));
   const reasonsOf = new Map(nothing.map((row) => [row, [...new Set(overYears[oneOffs.indexOf(row)].cells.map((c) => c.full))]]));
-  const segments = [...new Set(stored.measures.flatMap((m) => m.segment ?? []))].sort();
 
   // ── the industry measures of the company's playbooks (REQ-2609 to REQ-2611)
   const { industry } = stored;
@@ -407,7 +409,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     summary: writeSummary(sentences),
     business,
     businessTable: [...business.filter((row) => !MARGINS.includes(row.id) && some(row)), ...marginRows],
-    segments: segments.map((name) => ({ name, rows: rowsOf(at("business"), all, name) })),
+    segments: buildSegments(stored, { years, measure: (id, segment, year) => cellOf.get(`${id}|${segment ?? ""}|${year}`), detail: detailOf, reportOf, byAge, line: (id) => lines.get(id) }),
     quality: rowsOf(quality.filter((d) => !isDebt(d) && !isOneOff(d)), near),
     debt: rowsOf(quality.filter(isDebt), near),
     oneOffs: {
