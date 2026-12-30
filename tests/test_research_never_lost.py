@@ -426,7 +426,7 @@ def test_a_doubt_that_takes_the_only_answer_counts(folder: Path) -> None:  # noq
     with pytest.raises(findings.check.Refused, match="no_answer"):
         rounds.for_the_editor(folder)
     with pytest.raises(findings.check.Refused, match="no_answer"):  # and the machine that stores says the same by itself
-        report.judged({**rounds.answers(folder), roles.EDITOR: edited()}, rounds.given(folder), rounds.the_plan(folder), reader.checked(folder), REQUEST)
+        report.judged({**rounds.answers(folder), roles.EDITOR: edited()}, rounds.given(folder), rounds.the_plan(folder), reader.checked(folder), REQUEST, {})
 
 
 def test_a_statement_without_the_figure_that_was_asked_for_is_no_answer(folder: Path) -> None:  # noqa: F811

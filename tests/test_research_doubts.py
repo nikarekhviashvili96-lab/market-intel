@@ -208,7 +208,7 @@ def test_the_machine_that_stores_deals_the_same_shares_without_the_texts(ready: 
     result = json.loads(json.dumps({"answers": rounds.answers(ready), "given": rounds.given(ready)}))
     for file in ready.glob("document-*.json"):
         file.unlink()
-    there = findings.final(result["answers"], record, result["given"], rounds.the_plan(ready).questions)
+    there = findings.final(result["answers"], record, result["given"], rounds.the_plan(ready).questions, {}, "Georgia")
     assert doubts.shares(there.statements, list(asked)) == before
     assert doubts.settle(there.statements, list(asked), result["answers"], record) == here and len(here.doubts) == 3 and here.ignored == 0
 
@@ -218,7 +218,9 @@ def test_the_reviewers_drafts_go_through_the_fence_and_print_counts_only(ready: 
     monkeypatch.setenv("GITHUB_OUTPUT", str(ready / "output"))
     assert session.main(["draft", "reviewers", str(ready)]) == 0
     assert (ready / "output").read_text(encoding="utf-8") == "reviewer_1=yes\nreviewer_2=yes\nreviewer_3=yes\n"
-    assert capsys.readouterr().out.splitlines() == [f"research: the draft for reviewer-{n} is ready: 6 statements in 1 pieces" for n in (1, 2, 3)]
+    states, *drafts = capsys.readouterr().out.splitlines()
+    assert states == "research: main questions 8: with their answer 8, with statements but no figure of today with its date 0, searched and not found 0, open 0"
+    assert drafts == [f"research: the draft for reviewer-{n} is ready: 6 statements in 1 pieces" for n in (1, 2, 3)]
     draft = server.Server(ready, "reviewer-1").call("read_draft", {})["draft"]
     sentence, mark, words, last = draft.split("\n")
     assert sentence == server.DRAFT_DATA and mark == last and POWER in words

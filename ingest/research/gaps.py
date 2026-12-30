@@ -157,6 +157,21 @@ def after(questions: Sequence[Mapping[str, Any]], statements: Iterable[Mapping[s
     return gaps
 
 
+# What a main question can end as, in the words of the run's public log
+ANSWERED, NO_FIGURE, NOT_FOUND, OPEN = STATES = (
+    "with their answer", "with statements but no figure of today with its date", "searched and not found", "open")
+
+
+def main_states(questions: Sequence[Mapping[str, Any]], statements: Iterable[Mapping[str, Any]], sessions: Iterable[Session], country: str) -> dict[str, int]:
+    """How many main questions are in each of STATES, every one in exactly one. Counts for the log: it decides nothing."""
+    found = list(statements)
+    done, named = answered(found, questions), answered(found)
+    left = {gap.question for gap in after(questions, found, sessions, country)}
+    main = [q["id"] for q in questions if q["main"]]
+    states = [ANSWERED if q in done else NO_FIGURE if q in named else OPEN if q in left else NOT_FOUND for q in main]
+    return {state: states.count(state) for state in STATES}
+
+
 def main_open(gaps: Iterable[Gap]) -> list[str]:
     """The main questions that are still open: only they can ask for a third round."""
     return [gap.question for gap in gaps if gap.main]

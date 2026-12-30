@@ -354,6 +354,8 @@ def _review_draft(which: str, folder: Path) -> int:
             drafts = {which: rounds.for_the_second_look(folder)}
         else:
             drafts = rounds.for_the_review(folder)
+            for line in rounds.main_questions(folder):
+                print(f"research: {line}")
     except check.Refused as exc:
         return _no_draft(folder, exc)
     sent = {session: pieces for session, pieces in drafts.items() if pieces[0]["statements"]}

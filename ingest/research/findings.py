@@ -165,10 +165,19 @@ def hold_the_main_questions(statements: Sequence[Mapping[str, Any]], questions: 
         raise check.Refused("no_answer", "the main questions", found)
 
 
-def final(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]], questions: Sequence[Mapping[str, Any]]) -> Found:
+def count_the_main_questions(statements: Sequence[Mapping[str, Any]], questions: Sequence[Mapping[str, Any]], found: Found,
+                             given: Mapping[str, Sequence[str]], queries: Mapping[str, Sequence[str]], country: str) -> None:
+    """In which state each main question is, counted for the log before anything may refuse the report."""
+    sessions = [gaps.Session(ids, found.named[session], queries.get(session, ())) for session, ids in given.items()]
+    found.main_states = gaps.main_states(questions, statements, sessions, country)
+
+
+def final(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]], questions: Sequence[Mapping[str, Any]],
+          queries: Mapping[str, Sequence[str]], country: str) -> Found:
     """What the rounds found together, or no report: more than half of the statements left out, or more than half of the main
     questions without an answer. A session that ended without an answer costs no more than its own questions."""
     found = check_answers(answers, record, given)
+    count_the_main_questions(found.statements, questions, found, given, queries, country)
     found.hold_the_limit()
     hold_the_main_questions(found.statements, questions, found)
     return found

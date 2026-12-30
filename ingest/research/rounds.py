@@ -26,7 +26,7 @@ from typing import Any
 from ingest.research import check, doubts, fetch, findings, form, gaps, plan, reader, report, roles, shown
 
 TBILISI = dt.timezone(dt.timedelta(hours=4))
-PLAN, STATE = "plan.json", "rounds.json"
+REQUEST, PLAN, STATE = "request.json", "plan.json", "rounds.json"
 MOST_THIN = 6  # answered questions the lead researcher may send out again
 MOST_AGAIN = 9  # questions of a session of the second round: with more, none gets its three searches
 LOST_WEIGHS = 3  # a question of a lost session is read for from the start: it cost about 0.40 US dollars, one of a second round 0.10
@@ -280,6 +280,11 @@ def for_the_review(folder: Path) -> dict[str, list[dict[str, Any]]]:
     return {session: doubts.pieces(folder, record, [known[i] for i in ids], asked) for session, ids in doubts.shares(found.statements, list(asked)).items()}
 
 
+def main_questions(folder: Path) -> list[str]:
+    """In which state the main questions are after the last round, for the log. A Refused goes up."""
+    return check.main_questions(_final(folder)[0])
+
+
 def for_the_corrections(folder: Path, now: dt.datetime) -> list[dict[str, Any]]:
     """The doubted statements, each with its doubt, for the session that corrects."""
     found, record, asked = _final(folder)
@@ -305,13 +310,23 @@ def for_the_editor(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]], 
     """What the editor gets: a head and the statements that stand; and what was counted, for the log."""
     found, record, asked = _final(folder)
     settled = doubts.settle(found.statements, list(asked), answers(folder), record)
+    findings.count_the_main_questions(settled.statements, the_plan(folder).questions, found, given(folder), _queries(folder), _country(folder))
     findings.hold_the_main_questions(settled.statements, the_plan(folder).questions, found)
     return (*report.editor_draft(found, settled, the_plan(folder).questions), found, settled)
 
 
 def _final(folder: Path) -> tuple[findings.Found, check.Record, dict[str, str]]:
     record, questions = reader.checked(folder), the_plan(folder).questions
-    return findings.final(answers(folder), record, given(folder), questions), record, {q["id"]: q["question"] for q in questions}
+    found = findings.final(answers(folder), record, given(folder), questions, _queries(folder), _country(folder))
+    return found, record, {q["id"]: q["question"] for q in questions}
+
+
+def _queries(folder: Path) -> dict[str, list[str]]:
+    return {session: shown.queries(folder, session) for session in given(folder)}
+
+
+def _country(folder: Path) -> str:
+    return _read(folder / REQUEST)["country"]
 
 
 def _title(document: check.Document, found: findings.Found) -> str:

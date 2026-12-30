@@ -197,14 +197,14 @@ def _planned(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     made = plan.read(result["plan"])
     given, queries, usage = _given(result["given"], made), _queries(result["queries"], answers), _usage(result["usage"], answers)
     record = _record(result, MAX_PLANNED_DOCUMENTS)
-    judged = report.judged(answers, given, made, record, request)
+    judged = report.judged(answers, given, made, record, request, queries)
     body = {**report.body(judged, record, made, given, queries, usage, request["country"]), "methods": result["methods"], "review": []}
     body["record"]["measure"] = measure.checked(result["measure"])
     if len(json.dumps(body, ensure_ascii=False)) > MAX_PLANNED_BODY:
         raise ValueError("a body larger than a run can write")
     counts = body["record"]["counts"]
     said = f"questions {counts['questions_answered']} of {counts['questions']}, {counts['words']} words, {counts['documents']} documents"
-    return Row("ok", None, model, body, _opened_documents(result, record), said, tuple(report.counted(body)))
+    return Row("ok", None, model, body, _opened_documents(result, record), said, (*check.main_questions(judged.found), *report.counted(body)))
 
 
 def _report(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:

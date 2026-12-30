@@ -61,7 +61,7 @@ def judged(folder: Path, answer: Any) -> report.Report:  # noqa: F811
     write(folder, roles.EDITOR, answer)
     from ingest.research import reader
 
-    return report.judged(rounds.answers(folder), rounds.given(folder), rounds.the_plan(folder), reader.checked(folder), REQUEST)
+    return report.judged(rounds.answers(folder), rounds.given(folder), rounds.the_plan(folder), reader.checked(folder), REQUEST, {})
 
 
 def kept_texts(found: report.Report) -> list[str]:
