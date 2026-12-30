@@ -255,7 +255,12 @@ def test_the_tax_rate_of_year_1_is_stage_1_s_with_its_own_reason_and_ends_at_the
     assert value(found, "tax_end") == D(21) and value(found, "tax_capital") == D(21) and "govinfo.gov" in found.of("tax_end").source
     own = made(years=years(STEADY, tax_rate_used=D("17.4")))
     assert value(own, "tax_start") == D("17.4") and "the year's own rate" in own.of("tax_start").why
+    # the source in plain words: no name of a stored measure, no "stage 1"
+    assert own.of("tax_start").source == "the company's own rate of fiscal 2025; 10-K of 2026-02-01"
+    assert found.of("tax_start").source == ("the statutory rate, because the year's own rate is moved by more than five points by a one-off item: "
+                                            "gain on the sale of a business; 10-K of 2026-02-01")
     none = made(years=years(STEADY, tax_rate_used=None))
+    assert not any("tax_rate_used" in line or "stage 1" in line for line in none.missing)
     assert value(none, "tax_start") is None and any(line.startswith("the tax rate on operating profit of year 1 is missing") for line in none.missing)
 
 
@@ -279,9 +284,9 @@ def test_the_hand_example_of_the_cost_of_capital() -> None:
 def test_every_part_has_its_source_the_date_of_the_figure_and_the_day_read() -> None:
     found = made()
     for id_, address in (("equity_premium", "home.htm"), ("beta_unlevered", "Betas.html"), ("debt_spread", "ratings.html"), ("tax_capital", "govinfo.gov")):
-        assert address in found.of(id_).source and ", read 2026-12-" in found.of(id_).source and found.of(id_).date, id_
+        assert address in found.of(id_).source and ", read Dec " in found.of(id_).source and ", 2026" in found.of(id_).source and found.of(id_).date, id_
     assert found.of("risk_free").source == "Source: U.S. Treasury via Federal Reserve H.15" and found.of("risk_free").date == "2026-02-27"
-    assert found.of("equity_premium").why == "The premium implied by US share prices on 2026-12-01, solved against a Treasury rate of 4.96% (Damodaran)."
+    assert found.of("equity_premium").why == "The premium implied by US share prices on Dec 1, 2026, solved against a Treasury rate of 4.96% (Damodaran)."
     assert found.of("beta_unlevered").why.startswith("The average of 79 companies in Aerospace/Defense, their debt taken out, January 2026")
 
 
@@ -471,7 +476,7 @@ def test_the_pension_deficit_is_taken_off_a_surplus_is_named_and_not_added() -> 
     found = made(pension_deficit=D(2940), pension_surplus=D(6205), pension_deficit_current=D(130))  # Procter & Gamble's printed amounts
     assert value(found, "pension_deficit") == D(3070)  # the part due within a year is on the balance sheet too (SPEC-0027 §4f step 6)
     assert "2,940 after a year and 130 due within a year" in found.of("pension_deficit").why
-    assert found.warned("pension_surplus") == ["Pension plans that hold more than they owe show a surplus of 6,205: it is named here and not added."]
+    assert found.warned("pension_surplus") == ["Pension plans with more than they owe show a surplus of 6,205: it is named here and not added."]
     assert found.warned("pension_current") == []
     assert value(made(pension_deficit=None, pension_deficit_current=D(130)), "pension_deficit") == D(130)
     assert made(pension_deficit=D(2940)).of("pension_deficit").why.startswith("Pension and other retirement deficits in the balance sheet of")
@@ -488,7 +493,7 @@ def test_the_other_lines_of_the_bridge_and_operating_leases_shown_not_taken_off(
         (2, "cash", "+", D(200)), (3, "long_term_investments", "+", None), (4, "debt", "-", D(500)), (5, "operating_lease_liabilities", "not taken off", D(77)),
         (6, "pension_deficit", "-", D(10)), (7, "preferred_shares", "-", D(30)), (8, "minority_interests", "-", D(50))]
     assert found.of("operating_lease_liabilities") is None and found.figures["operating_lease_liabilities"] == D(77)
-    assert found.of("cash").why == "Cash and short-term investments in the balance sheet of 2025-12-31 (10-K of 2026-02-01)."
+    assert found.of("cash").why == "Cash and short-term investments in the balance sheet of Dec 31, 2025 (10-K of 2026-02-01)."
     assert "own data file" in found.of("preferred_shares").why
 
 
@@ -507,10 +512,10 @@ def test_a_steady_company_with_everything_stored_has_no_warning_but_the_missing_
 @pytest.mark.parametrize(("id_", "changes", "words"), [
     ("margin_below_zero", {"years": years(STEADY, ["20", "20", "20", "20", "20", "-4"])}, "The operating margin of year 0 is \u22124.0%: below zero."),
     ("few_values", {"years": years(STEADY[:5])}, "Revenue growth rests on four values"),
-    ("premium_rate_apart", {"risk_free": D("4.45")}, "Today's risk-free rate, 4.45%, is more than 0.50 point from the 4.96% the premium of 4.62% was solved against on 2026-12-01; "
+    ("premium_rate_apart", {"risk_free": D("4.45")}, "Today's risk-free rate, 4.45%, is more than 0.50 point from the 4.96% the premium of 4.62% was solved against on Dec 1, 2026; "
                                                       "if the implied return on shares of 9.58% were held instead, the cost of equity would be"),
     ("typed_from_print", {"preferred_shares": D(30), "preferred_source": "typed from print"}, "The amount of the preferred shares, 30, is typed from print."),
-    ("audit_failed", {"failed_checks": (("the balance sheet adds up", dt.date(2023, 12, 31)),)}, "An audit check of stage 1 failed for a period the valuation uses: the balance sheet adds up, the period to 2023-12-31."),
+    ("audit_failed", {"failed_checks": (("the balance sheet adds up", dt.date(2023, 12, 31)),)}, "A check of the stored figures failed for a period the valuation uses: the balance sheet adds up, the period to Dec 31, 2023."),
     ("debt_stand_in", {"interest_expense": None}, "The cost of debt is set by a stand-in"),
     ("pension_not_counted", {"pension_deficit": None}, "pension and other retirement deficits are not taken off"),
     ("average_count", {"cover_refused": True}, "The cover's count may be one class of several and is not taken; the diluted weighted average of fiscal 2025, 102 million, stands in: "
@@ -518,10 +523,10 @@ def test_a_steady_company_with_everything_stored_has_no_warning_but_the_missing_
     ("loss_no_dilution", {"net_income": D(-7)}, "Fiscal 2025 was a loss (net income \u22127), so the company reports no dilution"),
     ("no_dilution_read", {"diluted_average": None}, "the basic count is used"),
     ("preferred_large", {"preferred_shares": D(140)}, "Preferred shares of 140 are 5.3% of the capital"),
-    ("old_report", {"today": dt.date(2027, 3, 1)}, "The last annual report is for the year to 2025-12-31: more than 14 months old on 2027-03-01."),
-    ("old_price", {"price_day": dt.date(2026, 2, 20)}, "The price is the close of 2026-02-20: 6 business days old, more than 5."),
-    ("old_risk_free", {"risk_free_day": dt.date(2026, 2, 19)}, "The risk-free rate is of 2026-02-19, 8 days before 2026-02-27: older than 7 days."),
-    ("old_premium", {"today": dt.date(2027, 1, 16)}, "The equity risk premium is of 2026-12-01, 46 days old: older than 45 days."),
+    ("old_report", {"today": dt.date(2027, 3, 1)}, "The last annual report is for the year to Dec 31, 2025: more than 14 months old on Mar 1, 2027."),
+    ("old_price", {"price_day": dt.date(2026, 2, 20)}, "The price is the close of Feb 20, 2026: 6 business days old, more than 5."),
+    ("old_risk_free", {"risk_free_day": dt.date(2026, 2, 19)}, "The risk-free rate is of Feb 19, 2026, 8 days before Feb 27, 2026: older than 7 days."),
+    ("old_premium", {"today": dt.date(2027, 1, 16)}, "The equity risk premium is of Dec 1, 2026, 46 days old: older than 45 days."),
     ("two_playbooks", {"playbooks": ("retail", "software")}, "The company has two playbooks (retail and software): the beta is that of the group of the first, Aerospace/Defense."),
     ("no_price", {"price": None, "price_day": None}, "no stored price"),
 ])
@@ -595,7 +600,7 @@ def test_four_points_beyond_is_not_far_six_below_is_and_160_percent_is_too_far_t
 def test_with_four_values_a_last_year_is_far_outside_only_where_the_limit_cut_the_rule_s_value() -> None:
     assert with_growth("2", "3", "4", "20").far_outside == ()  # the highest of four is the Bull itself
     cut = with_growth("2", "3", "4", "40").far_outside
-    assert [(far.direction, far.rule_bull, far.cut_by_limit) for far in cut] == [("above", D(25), True)]
+    assert [(far.direction, far.rule_bull, far.cut_by_limit, far.cut_cases) for far in cut] == [("above", D(25), True, ("bull",))]
     assert with_growth("2", "40").far_outside == ()  # two values: no rule value and no sentence
 
 

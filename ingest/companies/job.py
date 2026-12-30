@@ -37,6 +37,9 @@ from ingest.companies.figures import (
 from ingest.companies.prove import MAX_SEGMENT_BYTES, annuals, data_file
 from ingest.companies.prove import names as names_only
 from ingest.companies.store import Asked, Row, Store
+from ingest.valuation_inputs import document as inputs_document
+from ingest.valuation_inputs import rules as inputs_rules
+from ingest.valuation_inputs import stored as inputs_stored
 
 MOST_A_DAY = 10  # companies added (REQ-2602), asked for on the site and given by hand together; a new reading of one that is there does not count
 MOST_BY_HAND = 10  # tickers in one start
@@ -76,6 +79,8 @@ CONTRADICTION = "The SEC's figures contradict themselves: one report gives two v
 NO_INDUSTRY = "The SEC's record names no industry code, so it cannot be told whether this is a financial company."
 NO_YEAR_END = "The SEC's record does not say when the fiscal year ends."
 OTHER_SHAPE = "The SEC's figures have another shape than the one expected."
+INPUTS_NOT_MADE = "The figures are stored, but the inputs of the valuation could not be made from them through a fault of the site ({kind})."
+INPUTS_FAULT = "the inputs of the valuation, {kind}"  # the kind of a fault in the log: fixed words and the name of the error's class
 OUR_FAULT = "The reading failed through a fault of the site, not of the company; nothing of it was stored."
 
 # SIC codes of finance: the first two digits → what it is. From memory, like every name of the SEC's data until T0's run. Real
@@ -150,6 +155,7 @@ class Job:
         self.by_segment: Counter[str] = Counter()  # how the reading of the segments ended, company by company
         self.segment_bytes = 0  # of the reports' own files read in this start
         self.own: list[Figure] = []  # what the files of the company being read give beside its segments
+        self.about: measures.Company | None = None  # the company being read as it is stored, for the inputs of the valuation
 
     def run(self, refresh: bool, hand: Sequence[str] = ()) -> int:
         self.definitions()
@@ -244,11 +250,43 @@ class Job:
                 [(company,)] = self.store.add("companies", [{"addition_id": one.addition, "country": "US", "cik": str(cik)}], "id")
             if self.store.details(company, DETAILS) != details:
                 self.store.add("company_details", [{"company_id": company, **details}])
+            self.about = None
             detail = self.figures(company, found, hashlib.sha256(body).hexdigest(), details["ticker"], parts) if found else (
                 BANKS if details["kind"] == "financial" else NOT_COVERED)
             self.propose(company, details, found)
-            self.say(one, started, STORED, " ".join(filter(None, (detail, left_out(late)))) or None, company)
+            no_inputs = self.inputs(company, details)  # after the playbooks: the document names them
+            self.say(one, started, STORED, " ".join(filter(None, (detail, left_out(late), no_inputs))) or None, company)
         return STORED
+
+    def inputs(self, company: uuid.UUID, details: Row) -> str | None:
+        """Stores the ONE document of the company's inputs of the valuation (SPEC-0027 REQ-2703; ingest/valuation_inputs/document.py) when
+        the newest stored one says something else: the figures, notes, sources and failed checks as they are stored, and nothing of a
+        day (no close, no rate) and no result. A financial company's says "financial" and nothing else; one that is not covered has none,
+        and one that was covered and is no longer gets a document without a fiscal year, so that its old figures are not valued on.
+        A new mapping with the same figures is a new row: the mapping is part of the comparison, not of the document.
+        A failure here costs the company nothing that is stored: its own transaction inside the company's is taken back alone, the
+        reading says so on the site, the log counts the kind of the fault, and the run ends red."""
+        try:
+            with self.store.transaction():
+                ticker = details["ticker"] or ""
+                if details["kind"] == "financial":
+                    held = inputs_rules.Stored(ticker, (), financial=True)
+                elif self.about is None:  # not covered
+                    if self.store.inputs_newest(company) is None:
+                        return None
+                    held = inputs_rules.Stored(ticker, ())  # it was covered once: the old document must not stay the newest, so one without a year
+                else:
+                    industry = self.store.industry(company)
+                    books = tuple(book for book in (industry.playbook, industry.second) if book and book != playbooks.NONE) if industry else ()
+                    held = inputs_stored.from_company(self.registry, self.about, ticker, books)
+                plain = inputs_document.to_document(held)
+                print_ = inputs_document.fingerprint(plain)
+                if self.store.inputs_newest(company) != (print_, self.names.version):  # the newest row names the mapping it was read under
+                    self.store.add_inputs(company, inputs_document.SHAPE, self.names.version, print_, plain)
+        except Exception as exc:  # noqa: BLE001 — the company stays stored; the text of the error could hold anything
+            self.faults[INPUTS_FAULT.format(kind=type(exc).__name__)] += 1
+            return INPUTS_NOT_MADE.format(kind=type(exc).__name__)
+        return None
 
     def propose(self, company: uuid.UUID, details: Row, found: Figures | None) -> None:
         """Stores the proposal of a playbook when it says something new (REQ-2611). "None fits" is a proposal too: it takes an older one
@@ -403,6 +441,7 @@ class Job:
         differ = sum(kept.get(document.id) != set(read) for document, read in of.items())
         whole = Figures(numbers, [gap for gap in found.gaps if gap.document.id in kept])
         checks = self.check(company, whole)
+        self.about = measures.Company("ordinary", whole, None, audit.failed(checks))  # without a close: the document holds nothing of a day
         self.measure(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers,
                      None if parts is None else min((part.start for _, part in parts), default=dt.date.max))
         return (f"The SEC now gives other figures for {differ} of the reports already stored; the figures stored first were kept." if differ else None)

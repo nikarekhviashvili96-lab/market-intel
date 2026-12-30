@@ -19,6 +19,14 @@ PROPOSED = "the industry group {group} is proposed for {ticker} and not confirme
 NO_GROUP = "no industry group is named for {ticker}"
 
 
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def in_words(day: dt.date | None) -> str:
+    """A day as the page writes it, in a sentence and in a source: Feb 27, 2026. The `date` of a suggestion stays in the ISO form: it is data."""
+    return "no day" if day is None else f"{MONTHS[day.month - 1]} {day.day}, {day.year}"
+
+
 class SettingsError(ValueError):
     """The settings file is not what the rules may rest on."""
 
@@ -33,7 +41,7 @@ class Source:
 
     @property
     def words(self) -> str:
-        return f"{self.name}, {self.data_as_of}, {self.address}, read {self.read}"
+        return f"{self.name}, {self.data_as_of}, {self.address}, read {in_words(self.read)}"
 
 
 @dataclass(frozen=True)

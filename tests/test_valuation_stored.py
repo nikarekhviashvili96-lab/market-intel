@@ -6,6 +6,7 @@ must then say so. The close is INVENTED (100 dollars for each); the risk-free ra
 from __future__ import annotations
 
 import datetime as dt
+import re
 import socket
 from decimal import Decimal as D
 from functools import cache
@@ -43,7 +44,7 @@ def test_year_0_is_the_last_fiscal_year_stored_in_millions_and_the_years_follow_
         found = of(ticker)
         assert (found.years[-1].fiscal_year, found.years[-1].revenue, found.years[-1].operating_income) == (fiscal, D(revenue), D(income)), ticker
         assert [year.fiscal_year for year in found.years] == list(range(fiscal - len(found.years) + 1, fiscal + 1))
-        assert found.filing.startswith("10-K filed 2026-") and found.price == D(100) and found.risk_free is None
+        assert re.fullmatch(r"10-K filed [A-Z][a-z]{2} \d{1,2}, 2026, [0-9-]+", found.filing) and found.price == D(100) and found.risk_free is None
 
 
 def test_the_cover_s_count_is_that_of_the_annual_report_of_year_0_not_the_newest() -> None:

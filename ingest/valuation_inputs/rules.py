@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Context, Decimal, DivisionByZero, FloatOperation, InvalidOperation, Overflow, localcontext
 from typing import Any
 
-from .settings import Refused, Settings
+from .settings import Refused, Settings, in_words
 
 CONTEXT = Context(prec=50, traps=[InvalidOperation, DivisionByZero, Overflow, FloatOperation])
 CASES = ("bear", "base", "bull")
@@ -143,6 +143,11 @@ class Stored:
     risk_free_day: dt.date | None = None
     failed_checks: tuple[tuple[str, dt.date], ...] = ()  # (the check, the end of the period it failed for)
     today: dt.date | None = None
+    # What the market value and the newest count are made again from when the close of another day is put in
+    # (`document.with_market`): every stored count of the whole company's shares at a day, in millions, oldest first, and
+    # the days of the counts a filing gave and stage 1 did not take (one may be one class of several).
+    counts: tuple[tuple[dt.date, Decimal], ...] = ()
+    counts_refused: tuple[dt.date, ...] = ()
 
 
 # ------------------------------------------------------------------------------------------- what comes out
@@ -196,6 +201,7 @@ class FarOutside:
     rule_bull: Decimal
     cut_by_limit: bool
     too_far: bool
+    cut_cases: tuple[str, ...] = ()  # of which of Bear and Bull `cut_by_limit` is true
 
 
 @dataclass(frozen=True)
@@ -395,6 +401,7 @@ class _Work:
         self.year = stored.years[-1] if stored.years else None
         self.filing = stored.filing or (f"the annual report of fiscal {self.year.fiscal_year}" if self.year else "")
         self.day = self.year.end.isoformat() if self.year else ""
+        self.on = in_words(self.year.end) if self.year else ""  # the balance-sheet day inside a sentence
 
     def warn(self, id_: str, sentence: str) -> None:
         self.warnings.append(Warning(id_, sentence))
@@ -545,8 +552,9 @@ class _Work:
             direction = "above" if last > bull + FAR else "below" if last < bear - FAR else None
             if direction:
                 low, high = AS_IF[driver.id]
-                found.append(FarOutside(driver.id, last, direction, bear, driver.used["base"], bull,
-                                        cut_by_limit=any(driver.used[case] != driver.history[case] for case in ("bear", "bull")), too_far=not low <= last <= high))
+                cut = tuple(case for case in ("bear", "bull") if driver.used[case] != driver.history[case])
+                found.append(FarOutside(driver.id, last, direction, bear, driver.used["base"], bull, cut_by_limit=bool(cut),
+                                        too_far=not low <= last <= high, cut_cases=cut))
         return tuple(found)
 
     # ---- the tax rates (§4b)
@@ -555,10 +563,12 @@ class _Work:
         statutory = self.settings.statutory_tax
         rate = self.year.tax_rate_used
         if rate is None:
-            self.lack("the tax rate on operating profit of year 1", "stage 1 gives no `tax_rate_used` for year 0")
+            self.lack("the tax rate on operating profit of year 1", "the stored figures give no tax rate for year 0")
         else:
             why = self.stored.tax_reason or "the year's own rate: income tax divided by income before tax"
-            self.suggest("tax_start", rate, f"This year's rate of tax on profit ({why}).", f"stage 1's tax_rate_used of fiscal {self.year.fiscal_year}; {self.filing}")
+            _, _, because = self.stored.tax_reason.partition(", because ")
+            whose = f"the statutory rate, because {because}" if because else "the statutory rate" if self.stored.tax_reason else f"the company's own rate of fiscal {self.year.fiscal_year}"
+            self.suggest("tax_start", rate, f"This year's rate of tax on profit ({why}).", f"{whose}; {self.filing}")
         self.suggest("tax_end", statutory, "The US statutory rate, reached in equal steps by year 10.", source.words, source.data_as_of)
         self.suggest("tax_capital", statutory, "The US federal rate on one more dollar of profit; interest saves tax at this rate.", source.words, source.data_as_of)
 
@@ -571,15 +581,15 @@ class _Work:
             self.missing.append(RISK_FREE_MISSING)
         else:
             day = stored.risk_free_day
-            self.suggest("risk_free", risk_free, f"The yield of the 10-year US Treasury note on {day}: what lending to the US government for ten years pays.",
+            self.suggest("risk_free", risk_free, f"The yield of the 10-year US Treasury note on {in_words(day)}: what lending to the US government for ten years pays.",
                          settings.risk_free_credit, str(day))
             against = stored.price_day or today
             if day and against and (against - day).days > settings.risk_free_oldest_days:
-                self.warn("old_risk_free", f"The risk-free rate is of {day}, {(against - day).days} days before {against}: older than {settings.risk_free_oldest_days} days.")
-        self.suggest("equity_premium", premium.value, f"The premium implied by US share prices on {premium.day}, solved against a Treasury rate of {percent(premium.solved_against, 2)} (Damodaran).",
+                self.warn("old_risk_free", f"The risk-free rate is of {in_words(day)}, {(against - day).days} days before {in_words(against)}: older than {settings.risk_free_oldest_days} days.")
+        self.suggest("equity_premium", premium.value, f"The premium implied by US share prices on {in_words(premium.day)}, solved against a Treasury rate of {percent(premium.solved_against, 2)} (Damodaran).",
                      premium.source.words, premium.day.isoformat())
         if today and (today - premium.day).days > premium.oldest_days:
-            self.warn("old_premium", f"The equity risk premium is of {premium.day}, {(today - premium.day).days} days old: older than {premium.oldest_days} days.")
+            self.warn("old_premium", f"The equity risk premium is of {in_words(premium.day)}, {(today - premium.day).days} days old: older than {premium.oldest_days} days.")
         beta_unlevered = None
         if group is None:
             self.lack("the beta without debt", getattr(self, "group_refused", "") + ": no Base beta until the owner confirms a group or sets a beta")
@@ -591,7 +601,7 @@ class _Work:
             if len(stored.playbooks) >= 2:
                 self.warn("two_playbooks", f"The company has two playbooks ({' and '.join(stored.playbooks[:2])}): the beta is that of the group of the first, {row.group}.")
         if group is None and len(stored.playbooks) >= 2:
-            self.warn("two_playbooks", f"The company has two playbooks ({' and '.join(stored.playbooks[:2])}).")
+            self.warn("two_playbooks", f"The company has two playbooks ({' and '.join(stored.playbooks[:2])}).")  # in an answer its note stands under the beta
         # E and D
         equity, debt = stored.market_value, stored.borrowings
         if equity is None and stored.diluted_average is not None and stored.price is not None:
@@ -607,7 +617,7 @@ class _Work:
             self.suggest("debt_weight", weight, "No borrowings stand in the balance sheet: the cost of capital is the cost of equity.", self.filing, str(self.day))
         elif equity is not None and debt is not None and debt + equity > 0:
             weight = debt / (debt + equity) * HUNDRED
-            self.suggest("debt_weight", weight, f"Debt of {money(debt)} at book value and shares worth {money(equity)} at the close of {stored.price_day}.",
+            self.suggest("debt_weight", weight, f"Debt of {money(debt)} at book value and shares worth {money(equity)} at the close of {in_words(stored.price_day)}.",
                          f"{self.filing}; the stored close", str(stored.price_day))
         # the cost of debt
         cover, rating, spread, spread_from = None, None, None, ""
@@ -662,7 +672,7 @@ class _Work:
             held = f"; if the implied return on shares of {percent(premium.implied_return, 2)} were held instead, the cost of equity would be " \
                    f"{percent(risk_free + beta * (premium.implied_return - risk_free), 2)} in place of {percent(cost_of_equity, 2)}" if beta is not None else ""
             self.warn("premium_rate_apart", f"Today's risk-free rate, {percent(risk_free, 2)}, is more than {shown(premium.apart_points, 2)} point from the "
-                                            f"{percent(premium.solved_against, 2)} the premium of {percent(premium.value, 2)} was solved against on {premium.day}{held}.")
+                                            f"{percent(premium.solved_against, 2)} the premium of {percent(premium.value, 2)} was solved against on {in_words(premium.day)}{held}.")
         return CostOfCapital(risk_free, premium.value, beta_unlevered, group, debt, equity, weight, cover, rating, spread, spread_from, beta, cost_of_equity, cost_of_debt, wacc)
 
     # ---- the bridge (§4f)
@@ -677,7 +687,7 @@ class _Work:
         if stored.cash_and_investments is None:
             self.lack("cash and short-term investments")
         else:
-            line(2, "cash", "+", stored.cash_and_investments, f"Cash and short-term investments in the balance sheet of {self.day} ({self.filing}).")
+            line(2, "cash", "+", stored.cash_and_investments, f"Cash and short-term investments in the balance sheet of {self.on} ({self.filing}).")
         # step 3
         rule, added = investments_rule(stored), investments_added(stored, year)
         whole, equity_method, unlisted = year.long_term_investments, year.equity_method_investments, year.unlisted_equity_investments
@@ -690,24 +700,24 @@ class _Work:
             self.warn("investments_not_counted", f"{INVESTMENTS_NOT_COUNTED}: the amounts the rule needs are not stored for the balance-sheet day.")
             line(3, "long_term_investments", "+", None, "Not counted: the line could not be read.")
         elif rule == WHOLE:
-            line(3, "long_term_investments", "+", added, f"Long-term investments in the balance sheet of {self.day} ({self.filing}).")
+            line(3, "long_term_investments", "+", added, f"Long-term investments in the balance sheet of {self.on} ({self.filing}).")
         elif rule == LESS_EQUITY_METHOD:
             self.warn("equity_method_left_out", f"Long-term investments of {money(whole)} are added without the equity-method investments of {money(equity_method)}: "
                                                 f"{untold}, so that amount stays in the capital of the operations and {money(added)} is added, until a way proves the income outside.")
-            line(3, "long_term_investments", "+", added, f"Long-term investments in the balance sheet of {self.day}, {money(whole)}, less equity-method investments of {money(equity_method)} ({self.filing}).")
+            line(3, "long_term_investments", "+", added, f"Long-term investments in the balance sheet of {self.on}, {money(whole)}, less equity-method investments of {money(equity_method)} ({self.filing}).")
         else:  # PARTS
             left = f" Equity-method investments of {money(equity_method)} are left out and stay in the capital of the operations, because {untold}." if equity_method and stored.equity_method_income_inside != 0 else ""
             self.warn("investments_from_parts", f"The filing names no line of long-term investments; {money(added)} is added from the amounts stored beside it "
                                                 f"(shares without a market price{', and equity-method investments' if stored.equity_method_income_inside == 0 and equity_method else ''}). "
                                                 f"Investments of another kind are not in it.{left}")
-            line(3, "long_term_investments", "+", added, f"Shares without a market price, from the notes of the report of {self.day} ({self.filing}); the balance sheet names no line of long-term investments.")
+            line(3, "long_term_investments", "+", added, f"Shares without a market price, from the notes of the report of {self.on} ({self.filing}); the balance sheet names no line of long-term investments.")
         if equity_method and added is not None and rule in (WHOLE, PARTS) and stored.equity_method_income_inside == 0:
             self.warn("equity_method_outside", f"Equity-method investments of {money(equity_method)} are added with the long-term investments: their income is no line of "
                                                f"operating income in the filing's own sum; an amount netted inside one of those costs would not be seen.")
         if stored.long_term_investments_note and whole is not None:
             self.warn("investments_stand_in", stored.long_term_investments_note)
         if stored.borrowings is not None:
-            line(4, "debt", "-", stored.borrowings, f"Borrowings with finance leases in the balance sheet of {self.day} ({self.filing}).")
+            line(4, "debt", "-", stored.borrowings, f"Borrowings with finance leases in the balance sheet of {self.on} ({self.filing}).")
         lines.append(BridgeLine(5, "operating_lease_liabilities", "not taken off", stored.operating_lease_liabilities,
                                 "Operating lease liabilities are not taken off: the whole lease cost is inside operating expenses, so the cash flows have already paid the leases."))
         later, current = stored.pension_deficit, stored.pension_deficit_current or None  # both are "the amount on the balance sheet" (§4f step 6)
@@ -718,11 +728,11 @@ class _Work:
             parts = (f": {money(later)} after a year and {money(current)} due within a year" if later is not None and current is not None
                      else ": the part due within a year, the only one the filing names" if later is None else "")
             line(6, "pension_deficit", "-", (later or Decimal(0)) + (current or Decimal(0)),
-                 f"Pension and other retirement deficits in the balance sheet of {self.day}{parts} ({self.filing}), no tax effect taken.")
+                 f"Pension and other retirement deficits in the balance sheet of {self.on}{parts} ({self.filing}), no tax effect taken.")
             if stored.pension_deficit_note:
                 self.warn("pension_stand_in", stored.pension_deficit_note)
         if stored.pension_surplus:
-            self.warn("pension_surplus", f"Pension plans that hold more than they owe show a surplus of {money(stored.pension_surplus)}: it is named here and not added.")
+            self.warn("pension_surplus", f"Pension plans with more than they owe show a surplus of {money(stored.pension_surplus)}: it is named here and not added.")
         if stored.preferred_missing and stored.preferred_shares is None:
             self.missing.append(PREFERRED_MISSING)
             line(7, "preferred_shares", "-", None, PREFERRED_MISSING)
@@ -730,7 +740,7 @@ class _Work:
             line(7, "preferred_shares", "-", Decimal(0), "The filing has no line for preferred shares.")
         else:
             typed = stored.preferred_source == "typed from print"
-            line(7, "preferred_shares", "-", stored.preferred_shares, f"Preferred shares at {self.day} ({stored.preferred_source or self.filing}).")
+            line(7, "preferred_shares", "-", stored.preferred_shares, f"Preferred shares at {self.on} ({stored.preferred_source or self.filing}).")
             if typed:
                 self.warn("typed_from_print", f"The amount of the preferred shares, {money(stored.preferred_shares)}, is typed from print.")
             total = (capital.debt or Decimal(0)) + (capital.equity or Decimal(0)) + stored.preferred_shares
@@ -740,7 +750,7 @@ class _Work:
         if stored.minority_interests is None:
             line(8, "minority_interests", "-", Decimal(0), "The filing has no line for non-controlling interests.")
         else:
-            line(8, "minority_interests", "-", stored.minority_interests, f"Non-controlling interests, redeemable ones too, at book value in the balance sheet of {self.day} ({self.filing}).")
+            line(8, "minority_interests", "-", stored.minority_interests, f"Non-controlling interests, redeemable ones too, at book value in the balance sheet of {self.on} ({self.filing}).")
         return tuple(lines)
 
     # ---- the shares (§4f step 10)
@@ -767,17 +777,17 @@ class _Work:
         if stored.price is None:
             self.warn("no_price", "no stored price: the values are shown without a price, a difference or an implied assumption.")
         elif today and stored.price_day and business_days_between(stored.price_day, today) > PRICE_BUSINESS_DAYS:
-            self.warn("old_price", f"The price is the close of {stored.price_day}: {business_days_between(stored.price_day, today)} business days old, more than {PRICE_BUSINESS_DAYS}.")
+            self.warn("old_price", f"The price is the close of {in_words(stored.price_day)}: {business_days_between(stored.price_day, today)} business days old, more than {PRICE_BUSINESS_DAYS}.")
         if today:
             end = self.year.end
             if (today.year - end.year) * 12 + today.month - end.month > REPORT_MONTHS or (
                     (today.year - end.year) * 12 + today.month - end.month == REPORT_MONTHS and today.day > end.day):
-                self.warn("old_report", f"The last annual report is for the year to {end}: more than {REPORT_MONTHS} months old on {today}.")
+                self.warn("old_report", f"The last annual report is for the year to {in_words(end)}: more than {REPORT_MONTHS} months old on {in_words(today)}.")
         ends = {year.end: year.fiscal_year for year in stored.years if year.fiscal_year in used_years}
         opening = {year.end for at, year in enumerate(stored.years) if at + 1 < len(stored.years) and stored.years[at + 1].fiscal_year in used_years}
         for check, end in stored.failed_checks:
             if end in ends or end in opening:
-                self.warn("audit_failed", f"An audit check of stage 1 failed for a period the valuation uses: {check}, the period to {end}.")
+                self.warn("audit_failed", f"A check of the stored figures failed for a period the valuation uses: {check}, the period to {in_words(end)}.")
 
 
 def inputs(stored: Stored, settings: Settings, use_proposed_groups: bool = False) -> Inputs:
