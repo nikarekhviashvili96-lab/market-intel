@@ -309,6 +309,40 @@ five premiums he himself uses in a valuation; how the unlevered beta was correct
 of §8 match the rows of the beta table for each of the ten companies; the monthly file. His raw data come from
 commercial data services.
 
+### One group of the beta table for each of the ten companies: a PROPOSAL, to be confirmed by the owner
+
+Read on **2026-12-30** (PLAN-0018 T0 (b)). Not in force: no Base beta is taken from this table before the owner has
+confirmed each row. Each page was fetched once by a plain request with a generic client name, saved, and its rows read by
+a script. Sources: the beta table `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/Betas.html` ("Data used
+is as of January 2026"); the company list `https://pages.stern.nyu.edu/~adamodar/pc/datasets/indname.xlsx`, whose column
+"Industry Group" names one group for each company. **All ten proposals are the group his own list gives the company**, so
+the company is one of the firms behind the number. "Beta without debt" is the column "Unlevered beta"; the column
+"Unlevered beta corrected for cash" stands beside it, because which of the two is used changes the result.
+
+| Company | Proposed group, as printed | Beta without debt | Corrected for cash | Firms | Why | The other group that could fit (beta without debt, firms) |
+|---|---|---|---|---|---|---|
+| MSFT | Software (System & Application) | 1.23 | 1.25 | 309 | It sells business software and the cloud it runs on. | Computer Services (0.92, 64) |
+| WMT | Retail (General) | 0.76 | 0.78 | 23 | Its stores sell everything, not food alone. | Retail (Grocery and Food) (0.80, 15) |
+| BA | Aerospace/Defense | 0.85 | 0.87 | 79 | Airliners and defence are its business. | none close; Machinery (0.87, 105) is the nearest |
+| AAPL | Computers/Peripherals | 1.31 | 1.32 | 36 | Most of its sales are devices it designs. | Electronics (Consumer & Office) (0.83, 8: very few firms) |
+| GOOGL | Software (Entertainment) | 1.01 | 1.02 | 77 | His list puts it here; the name fits badly, the firms (Meta among them) fit well. | Software (Internet) (1.55, 29) |
+| AMZN | Retail (General) | 0.76 | 0.78 | 23 | Selling goods is most of its sales. | Software (System & Application) (1.23, 309), for its cloud, which earns much of its profit |
+| META | Software (Entertainment) | 1.01 | 1.02 | 77 | His list puts it here, beside Alphabet; both live from advertising. | Software (Internet) (1.55, 29) |
+| NVDA | Semiconductor | 1.49 | 1.50 | 66 | It designs chips. | Computers/Peripherals (1.31, 36) |
+| TSLA | Auto & Truck | 1.27 | 1.31 | 33 | Cars are most of its sales. | none close; Auto Parts (1.02, 35) is the nearest |
+| PG | Household Products | 0.72 | 0.74 | 110 | Soap, nappies, razors: the group's own business. | none close; Food Processing (0.46, 78) is the nearest |
+
+**Where the choice weighs most:** Amazon (0.76 or 1.23), Alphabet and Meta (1.01 or 1.55), Apple (1.31 or 0.83). For
+Amazon one group cannot describe both halves; a mix of two groups is not what the specification allows today.
+
+**The operating margin's heading** on `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html` ("Data
+used is as of January 2026"), exactly as printed: **"Pre-tax Unadjusted Operating Margin"**. Beside it stand "Pre-tax,
+Pre-stock compensation Operating Margin", "After-tax Unadjusted Operating Margin", "Pre-tax Lease adjusted Margin" and
+"Pre-tax Lease & R&D adj Margin": the first adds share-based pay back, the others are after tax or adjusted.
+
+**Not verified in this table:** the sentences on what each company sells are common knowledge, not read from a filing for
+this task, and the "other group" is a judgement; no figure here was compared with a second source.
+
 ## 10. A report's own data file (XBRL), and how it writes segments
 
 Read on **2026-12-30**. The question: the SEC's collected figures carry no segments (section 1); does the file of the single report? **By

@@ -9,6 +9,9 @@ export const RECOVERY_LANDING = "/account/password";
 const PUBLIC_PATHS = new Set(["/login", "/auth/confirm", "/api/revalidate"]);
 
 export function isPublicPath(pathname: string): boolean {
+  // the trial of PLAN-0018 T0 (web/api/valuation_proof.py), on a preview only: it has no session and refuses every request
+  // the site's server did not sign
+  if (pathname === "/api/valuation_proof") return process.env.VERCEL_ENV === "preview";
   return PUBLIC_PATHS.has(pathname);
 }
 

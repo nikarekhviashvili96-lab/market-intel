@@ -3,7 +3,14 @@
   "git": {
     "deploymentEnabled": {
       "**": false,
-      "main": true
+      "main": true,
+      "valuation-proof-service": true
+    }
+  },
+  "functions": {
+    "api/valuation_proof.py": {
+      "maxDuration": 10,
+      "excludeFiles": "{node_modules/**,.next/**,.tmp/**,app/**,components/**,e2e/**,lib/**,public/**,scripts/**,tests/**}"
     }
   }
 }

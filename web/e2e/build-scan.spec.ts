@@ -11,7 +11,8 @@ const NAMES = ["FRED_API_KEY", "INGEST_DATABASE_URL", "SUPABASE_DB_PASSWORD", "S
 // about them, and those comments survive only in the server's source maps (2026-11-28), which are never served.
 const LIBRARY_WORDS = ["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY", "service_role"];
 // The site's one server secret (SPEC-0005 REQ-503): its name is in server code by design, never in what the browser gets.
-const SERVER_ONLY = ["GITHUB_DISPATCH_TOKEN"];
+// The second is the base of the calculation's signature (ADR-0120 point 2).
+const SERVER_ONLY = ["GITHUB_DISPATCH_TOKEN", "VALUATION_BASE_KEY"];
 const SHAPES = [/sb_secret_[A-Za-z0-9_-]{10,}/, /sbp_[a-f0-9]{20,}/, /postgres(ql)?:\/\/[^\s"']+@/];
 
 function files(dir: string): string[] {

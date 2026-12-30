@@ -3,7 +3,7 @@ id: vercel-hobby
 type: domain
 title: Vercel Hobby plan — use restriction and limits
 status: living
-updated: 2026-12-16
+updated: 2026-12-30
 related:
   - "[[SPEC-0001-foundation-walking-skeleton]]"
 ---
@@ -54,5 +54,20 @@ updated 2026-11-12).
     probe route was added: preview deployments sit behind Vercel Authentication (above), so a call without a login
     would not reach it. Until it is checked on a deployment, the cache's effect on the live
     site after a cold start is unknown; within one warm instance it works as measured above.
+- **Python beside the Next.js site** (ADR-0120, PLAN-0018 T0; documentation read 2026-12-30, **nothing of it proved on a
+  deployment yet**):
+  - A `.py` file in `api/` of the project's root becomes a function at the same path; it defines `handler`, a
+    `BaseHTTPRequestHandler`. The page offers this for "existing projects" and points new ones to Services
+    (<https://vercel.com/docs/functions/runtimes/python/api-directory>, updated 2026-08-12).
+  - Python 3.12 by default, 3.13 to 3.15 on request; a bundle holds every reachable file of the project unless
+    `excludeFiles` leaves it out; at most 500 MB (<https://vercel.com/docs/functions/runtimes/python>, 2026-12-15).
+  - Services (Beta, all plans): a Python service in the same project is private by default, and the site reaches it by a
+    binding, without a public address; such calls skip Deployment Protection and the site's proxy
+    (<https://vercel.com/docs/services>, 2026-12-16; <https://vercel.com/docs/services/bindings>, 2026-10-29).
+  - The sign-in wall of previews also stops the site's own server. The documented way: call the address the reader used
+    and pass his cookies on; the bypass secret "is an option but not required"
+    (<https://vercel.com/docs/deployment-protection>, 2026-11-24).
+  - If a branch matches several rules of `git.deploymentEnabled`, one `true` is enough
+    (<https://vercel.com/docs/project-configuration/git-configuration>, 2026-08-25).
 - Ticker logos: `https://financialmodelingprep.com/image-stock/{TICKER}.png` answers without a key (2026-12-08: 200
   for AAPL, MSFT, SPY, GLD, BRK-B; 404 for an unknown ticker).

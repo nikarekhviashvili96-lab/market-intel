@@ -1,0 +1,9 @@
+{
+  "note": "INVENTED for the tests: no real key. Both sides must make this signature.",
+  "base": "invented-for-tests-only-not-a-credential-0000",
+  "time": "1700000000",
+  "body": "{\"numbers\":[\"0.1\",\"0.2\",\"1234567.885\"]}",
+  "signature": "bdbd4960618c2aa51b251480d04e5453313df38b08bcdb9b4f284c0229ac63ae",
+  "value": "1234568.185",
+  "text": "1234568.19"
+}
