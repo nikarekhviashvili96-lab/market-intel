@@ -30,7 +30,7 @@ Three more small differences of Microsoft, Walmart and Boeing are explained in [
 
 ## Still empty, and why
 
-1. **Boeing's preferred shares** (5,750 in print): the SEC's data has only their dividends. They come with the segments, from the annual report's own data file.
+1. **Boeing's preferred shares** (5,750 in print): the SEC's data has only their dividends.
 2. **Apple: no interest expense since 2024**; its printed report has none either. No discount rate of its leases.
 3. **Meta: no borrowings for 2021 and 2022 and for the last twelve months**; the filings do not name the finance leases, so the sum would not be complete.
 4. **P&G: no cash for June 2024.** **Tesla: no return on operating assets for 2021**; the debt at the end of 2020 cannot be proven from the filing.
