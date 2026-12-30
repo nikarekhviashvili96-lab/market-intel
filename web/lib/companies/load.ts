@@ -27,7 +27,7 @@ export type Industry = { company_id: string; playbook: string };
 /** The playbook that stands for a company: the owner's choice (`created_by`), or else the newest proposal with its reason. */
 export type IndustryRow = Industry & { second_playbook: string | null; reason: string | null; created_by: string | null };
 export type DocumentRow = { id: string; link: string | null; form: string; kind: "annual" | "quarterly"; is_amendment: boolean; period_start: string | null; period_end: string; filed: string };
-export type FigureRow = { id: number; document_id: string; line_id: string; segment: string | null; period_start: string | null; period_end: string; value: number; unit: Unit; currency: string | null; note: string | null };
+export type FigureRow = { id: number; document_id: string; line_id: string; segment: string | null; period_start: string | null; period_end: string; value: number; unit: Unit; currency: string | null; /** The source's own name of the figure: a tag of the company's file. */ place: string; note: string | null };
 export type CheckRow = { document_id: string; name: string; period_start: string | null; period_end: string; status: "passed" | "failed" | "not checked"; difference: number | null; because: string | null };
 export type MeasureRow = {
   id: number;
@@ -166,7 +166,7 @@ async function loadFound(db: Db, company: CompanyRow): Promise<Found> {
 }
 
 const DOCUMENT = "id, link, form, kind, is_amendment, period_start, period_end, filed";
-const FIGURE = "id, document_id, line_id, segment, period_start, period_end, value, unit, currency, note";
+const FIGURE = "id, document_id, line_id, segment, period_start, period_end, value, unit, currency, place, note";
 const MEASURE = "id, measure_id, measure_version, unit, segment, basis, fiscal_year, period_start, period_end, value, currency, reason, detail, notes, restated, failed_checks, close_day, close_price";
 
 async function loadLinks(db: Db, measures: { id: number }[]): Promise<Map<number, number[]>> {

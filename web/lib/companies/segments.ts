@@ -57,7 +57,8 @@ type Standing = Amount & { segment: string; line: string; year: string };
  *  segments anew the rows of the old cut are still there, and only the measures say what stands (ingest/companies/job.py, `measure`). So
  *  revenue and a segment's operating income are read from the measures alone. The lines and rows that have no measure (another profit
  *  line, the operating income outside the segments) are taken only from the report on which the segments' measures of that year rest:
- *  those of the operating income for that line, those of the revenue for another. */
+ *  those of the operating income for that line, those of the revenue for another. A renamed row stands there under both names: a
+ *  segment's only where the revenue of that name and year stands; of two rows outside the segments with one `place`, the newer. */
 function standing(stored: Stored, tools: Tools): Map<string, Standing> {
   const found = new Map<string, Standing>();
   const figures = new Map(stored.figures.map((f) => [f.id, f]));
@@ -72,11 +73,18 @@ function standing(stored: Stored, tools: Tools): Map<string, Standing> {
       const detail = tools.detail(m, p);
       found.set(`${line}|${m.segment}|${year}`, { segment: m.segment, line, year, value: m.value, detail: { ...detail, notes: [...detail.notes, ...used.flatMap(({ note }) => verdict(note))] }, restated: m.restated, failed: m.failed_checks });
     }
-    for (const f of stored.figures) {
+    const placed = new Map<string, string>(); // a row outside the segments, by its place in the report → the name it stands under
+    for (const f of [...stored.figures].sort((a, b) => a.id - b.id)) {
       if (f.segment === null || f.period_start !== p.start || f.period_end !== p.end || !PROFITS.includes(f.line_id)) continue;
       const operating = f.line_id === "operating_income";
       if (operating && !f.segment.startsWith(OUTSIDE)) continue; // it has a measure
       if (!reports[operating ? "operating_income" : "revenue"]?.has(f.document_id)) continue;
+      if (f.segment.startsWith(OUTSIDE)) {
+        const place = `${f.document_id}|${f.line_id}|${f.place}`;
+        const older = placed.get(place);
+        if (older !== undefined) found.delete(older);
+        placed.set(place, `${f.line_id}|${f.segment}|${year}`);
+      } else if (!found.has(`revenue|${f.segment}|${year}`)) continue;
       found.set(`${f.line_id}|${f.segment}|${year}`, { segment: f.segment, line: f.line_id, year, ...ofFigure(f, p, tools), restated: false, failed: [] });
     }
   }
@@ -124,14 +132,13 @@ export function buildSegments(stored: Stored, tools: Tools): Segments | string |
   const known = years.filter((p) => has("revenue", p));
   const period = known.at(-1);
   if (!period) return null;
-  const now = [...inside].filter(([, names]) => amount("revenue", names, period) !== null);
-  if (now.length === 1) return `The company reports one segment, ${now[0][0]}, so there is nothing to divide its figures by.`;
-
   const revenue = { label: line("revenue")?.name ?? "revenue", words: line("revenue")?.meaning ?? "" };
   const profitLine = PROFITS.find((id) => has(id, period)) ?? PROFITS.find((id) => years.some((p) => has(id, p)));
   const profitName = profitLine ? (line(profitLine)?.name ?? profitLine) : "Profit";
   const profitYears = profitLine ? known.filter((p) => has(profitLine, p)) : [];
   const profitNow = profitYears.includes(period);
+  // a segment with a profit and no revenue keeps its row: a gap is seen, not hidden
+  const now = [...inside].filter(([, names]) => amount("revenue", names, period) !== null || (profitLine !== undefined && amount(profitLine, names, period) !== null));
 
   // ── the amounts outside the segments, each year's own
   const partsOf = (id: string, p: Period) => [...outside].flatMap(([name, names]) => { const found = amount(id, names, p); return found ? [{ name, names, found }] : []; });
@@ -151,6 +158,8 @@ export function buildSegments(stored: Stored, tools: Tools): Segments | string |
     const rows = [...[...inside.values()].flatMap((names) => amount(id, names, p) ?? []), ...partsOf(id, p).map(({ found }) => found)];
     return total !== null && Math.abs(add(rows.map(({ value }) => value)) - total.value) <= rows.length * 1e6;
   };
+  // one segment that is not the whole company is a table with a gap, which says so
+  if (now.length === 1 && addsUp("revenue", period)) return `The company reports one segment, ${now[0][0]}, so there is nothing to divide its figures by.`;
   /** A share says something only of a whole above zero whose parts are none below it. */
   const shareOf = (names: string[], p: Period): number | null => {
     const [total, own] = [amount("revenue", [null], p), amount("revenue", names, p)];
@@ -208,9 +217,13 @@ export function buildSegments(stored: Stored, tools: Tools): Segments | string |
   // ── what must be said in words
   const last = years.at(-1)!;
   const said = (list: Period[]): string => (list.length > 2 && list.at(-1)!.year! - list[0].year! === list.length - 1 ? `the years ${list[0].head} to ${list.at(-1)!.head}` : list.map((p) => p.head).join(", ").replace(/, (?=\d+$)/, " and "));
+  // why the first years are missing is said only when the job has stored it (ingest/companies/job.py, NOT_NOW), and of the first year shown
+  const recut = stored.measures.some((m) => m.segment !== null && m.value === null && m.detail?.endsWith(`; comparable from ${known[0].start}`));
+  const holes = years.filter((p) => p.year! > known[0].year! && p.year! < period.year! && !known.includes(p));
   const notes = [
     ...(period !== last ? [`Fiscal ${period.head} is the newest year whose segments could be read.`] : []),
-    ...(known[0] !== years[0] ? [`Comparable since ${known[0].head}: the company’s earlier reports give the segments in another way.`] : []),
+    ...(known[0] !== years[0] ? [recut ? `Comparable since ${known[0].head}: the company’s earlier reports give the segments in another way.` : `Figures by segment could be read from ${known[0].head} on.`] : []),
+    ...(holes.length ? [`Figures by segment could not be read for ${said(holes)}.`] : []),
     ...(!profitLine ? ["Profit by segment could not be read from the company’s data files for any of these years."]
       : profitNow ? []
       : [`${profitName} by segment could not be read for ${period.head}; ${said(profitYears)} ${profitYears.length > 1 ? "stand" : "stands"} under “More detail”.`]),

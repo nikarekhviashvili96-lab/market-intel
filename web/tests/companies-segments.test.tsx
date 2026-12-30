@@ -63,8 +63,8 @@ describe("three segments and what stands outside them", () => {
     expect(details[0].reports.length).toBe(1);
   });
 
-  it("the first year by segment is later than the page's first: since when they can be compared; a year without the profit line says so behind the tap", () => {
-    expect(of.notes).toEqual(["Comparable since 2023: the company’s earlier reports give the segments in another way."]);
+  it("the first year by segment is later than the page's first: said without a reason, for none is stored; a year without the profit line says so behind the tap", () => {
+    expect(of.notes).toEqual(["Figures by segment could be read from 2023 on."]);
     const oldest = of.segments[0].profit!.details.at(-1)!;
     expect([oldest.empty, oldest.text]).toEqual([true, "Operating income by segment could not be read for this year"]);
   });
@@ -140,7 +140,8 @@ describe("after the company has cut its segments anew: the old figures are still
     const s = oldCut("ZZFORG", "2026-06-30", ["revenue", "operating_income"], ["Presses", "Rings", `${OUT}Old Part`]);
     const plain = { ...stored("ZZFORG"), documents: s.documents };
     s.measures.push({ ...s.measures.find((m) => m.segment === "Rings" && m.measure_id === "revenue_shown")!, id: 9_900_000, segment: "Presses", fiscal_year: 2026, period_start: null, period_end: null, value: null, currency: null, reason: "segments not available in structured data", detail: "not in the segments as the company's newest annual reports give them; comparable from 2022-07-01" });
-    expect(table(s)).toEqual(table(plain));
+    // the job's word stands beside the empty measure, so the reason for the first year is known
+    expect(table(s)).toEqual({ ...table(plain), notes: ["Comparable since 2023: the company’s earlier reports give the segments in another way."] });
   });
 
   it("a year whose measures were taken back is absent, and with it what stood outside the segments", () => {
@@ -149,9 +150,49 @@ describe("after the company has cut its segments anew: the old figures are still
     for (const m of s.measures) if (m.segment !== null && m.fiscal_year === 2023) m.value = null;
     const of = table(s);
     expect(of.every.map((one) => one.periods.map((p) => p.head))).toEqual([["2025", "2026"], ["2025", "2026"]]);
-    expect(of.notes).toEqual(["Comparable since 2025: the company’s earlier reports give the segments in another way."]);
+    expect(of.notes).toEqual(["Figures by segment could be read from 2025 on."]);
+    // the job's own word for it, and only when it speaks of the first year that is shown
+    const told = (day: string) => { const with_ = structuredClone(s); for (const m of with_.measures) if (m.segment !== null && m.fiscal_year === 2024) m.detail = `not in the segments as the company's newest annual reports give them; comparable from ${day}`; return table(with_).notes; };
+    expect(told("2024-07-01")).toEqual(["Comparable since 2025: the company’s earlier reports give the segments in another way."]);
+    expect(told("2021-07-01")).toEqual(["Figures by segment could be read from 2025 on."]);
     for (const m of s.measures) if (m.segment !== null) m.value = null;
     expect(built(s)).toBeNull();
+  });
+
+  it("a row outside the segments that a newer report renames is stored twice under ONE report: it is one row, the newer name's", () => {
+    const s = stored("ZZFORG");
+    const old = s.figures.filter((f) => f.segment === `${OUT}Corporate Non Segment` && f.line_id === "operating_income");
+    expect(old).toHaveLength(3);
+    s.figures.unshift(...old.map((f, i) => ({ ...f, id: 9_000_000 + i, segment: `${OUT}Head Office` })));
+    const of = table(s);
+    expect(of.outside!.row.profit!.value).toBe(-906e6);
+    expect(of.outside!.parts.filter((row) => row.profit).map((row) => row.name)).toEqual(["Head Office"]);
+    expect(of.notes).toEqual(table(stored("ZZFORG")).notes);
+    // another place in the file is another amount
+    for (const f of s.figures) if (f.id >= 9_000_000) f.place = "inv:HeadOffice";
+    expect(table(s).outside!.row.profit!.value).toBe(-1812e6);
+    expect(table(s).notes).toContain("The rows do not add up to the company’s total operating income.");
+  });
+
+  it("a segment an older reading called otherwise, under ONE report, is not counted twice in a line without a measure", () => {
+    const s = stored("ZZMILL");
+    s.figures.push(...s.figures.filter((f) => f.segment === "Rod" && f.line_id === "gross_profit").map((f, i) => ({ ...f, id: 9_000_000 + i, segment: "Wire Rod" })));
+    expect(table(s)).toEqual(table(stored("ZZMILL")));
+  });
+
+  it("a year in the middle without segments is named", () => {
+    const s = without(stored("ZZMILL"), (row) => row.segment !== null && row.period_end === "2023-12-31");
+    expect(table(s).notes).toEqual(["Figures by segment could not be read for 2023."]);
+  });
+
+  it("a segment with a profit and no revenue in the year keeps its row", () => {
+    const s = without(stored("ZZFORG"), (row) => row.segment === "Rest Of Works" && row.period_end === "2026-06-30" && ["revenue", "revenue_shown", "revenue_growth", "operating_margin"].includes((row.measure_id ?? row.line_id)!));
+    expect(table(s).notes).toContain("The rows do not add up to the company’s total revenue.");
+    expect(cells(markup(s), "Rest Of Works")).toEqual(["no figure", "no figure", "−0.28bn"]);
+    // in a line without a measure only the revenue says what stands, so the table says that a part is missing
+    const mill = without(stored("ZZMILL"), (row) => row.segment === "Rod" && row.period_end === "2025-12-31" && ["revenue", "revenue_shown", "revenue_growth"].includes((row.measure_id ?? row.line_id)!));
+    expect(table(mill).segments.map((row) => row.name)).toEqual(["Plate And Sheet"]);
+    expect(table(mill).notes).toEqual(["The rows do not add up to the company’s total revenue.", "The rows do not add up to the company’s total gross profit."]);
   });
 
   it("another profit line of an older report is not laid beside the revenue of a newer one", () => {
@@ -177,6 +218,7 @@ describe("other companies", () => {
     expect(built(stored("ZZLOSS"))).toBeNull();
     expect(markup(stored("ZZLOSS")).querySelector('[data-testid="no-segments"]')!.textContent).toBe("The company as a whole: segments not available in structured data.");
     const one = without(stored("ZZMILL"), (row) => row.segment === "Rod");
+    for (const m of one.measures) if (m.segment !== null && m.measure_id === "revenue_shown") m.value = one.measures.find((o) => o.segment === null && o.measure_id === m.measure_id && o.basis === m.basis && o.fiscal_year === m.fiscal_year)!.value;
     expect(built(one)).toBe("The company reports one segment, Plate And Sheet, so there is nothing to divide its figures by.");
     expect(markup(one).querySelector('table[aria-label="Segments"]')).toBeNull();
   });

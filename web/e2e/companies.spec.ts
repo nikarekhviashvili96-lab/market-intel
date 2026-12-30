@@ -564,7 +564,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       const table = page.getByRole("table", { name: "Segments" });
       const open = page.getByTestId("explain");
       await expect(table.getByTestId("segment")).toHaveCount(3);
-      await expect(page.getByTestId("segments-note")).toHaveText("Comparable since 2023: the company’s earlier reports give the segments in another way.");
+      await expect(page.getByTestId("segments-note")).toHaveText("Figures by segment could be read from 2023 on.");
       await expect(table.getByTestId("outside-part")).toHaveCount(0);
       await part(page, "segments", "segments", width);
       const outside = table.getByRole("button", { name: "Not in a segment", exact: true });

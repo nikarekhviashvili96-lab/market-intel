@@ -29,7 +29,7 @@ NOW = dt.datetime(2026, 12, 28, 9, tzinfo=dt.UTC)
 YEARS = range(2021, 2027)
 COLUMNS = {
     "documents": ("id", "company_id", "link", "form", "kind", "is_amendment", "period_start", "period_end", "filed"),
-    "figures_current": ("id", "company_id", "document_id", "line_id", "segment", "period_start", "period_end", "value", "unit", "currency", "note"),
+    "figures_current": ("id", "company_id", "document_id", "line_id", "segment", "period_start", "period_end", "value", "unit", "currency", "place", "note"),
     "checks_current": ("id", "company_id", "document_id", "name", "period_start", "period_end", "status", "difference", "because"),
     "measures_current": ("id", "company_id", "measure_id", "measure_version", "unit", "segment", "basis", "fiscal_year", "period_start", "period_end",
                          "value", "currency", "reason", "detail", "notes", "restated", "failed_checks", "close_day", "close_price"),
