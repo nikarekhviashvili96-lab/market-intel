@@ -88,9 +88,9 @@ def test_not_covered_says_which_figure_was_sought_and_no_line_goes_around_it(rea
     marked(ready, "q1")
     vague = judged(ready, edited(glance=[{"question": "q1", "answer": "Far from what is wanted", "rests_on": ["s1"]}]))
     assert vague.glance == [] and vague.rules == {check.NO_FIGURE: 1}
-    assert len(judged(ready, edited()).glance) == 1  # a figure that no statement marks as the one sought: it stays, and what was sought is named
+    assert judged(ready, edited()).glance == []  # a figure that no statement marks as the one sought would read as if it were
     body = row(result(ready)).body
-    assert body is not None and body["not_covered"].startswith("Not covered: Matter 0 (the figure of today was not found: the assets today); ")
+    assert body is not None and body["not_covered"].startswith("Not covered: Matter 0 (no figure of today with its date was confirmed: the assets today; something was found, but nothing of it is in this report); ")
 
 
 def test_the_line_holds_the_figure_itself_and_the_change_adopted_for_later(ready: Path) -> None:  # noqa: F811
@@ -149,8 +149,8 @@ def test_a_figure_of_the_law_in_force_needs_no_date_of_its_own(ready: Path) -> N
     law = rounds.found_so_far(ready).statements[0]
     assert findings.figure_date(law, {1: {"version": "as of 3 March 2024"}}) == "in the version read (as of 3 March 2024)"
     write(ready, "reading-1", said(statement("q1", "A fine is up to 1,500 lari.", quoted=a.Q_FINE, figure=fine), statement("q7"), statement("q13")))
-    body = row(result(ready)).body  # no law: it stands, and only its date is said to be missing
-    assert body is not None and body["glance"][0]["answer"] == "Up to 1,500 lari" and "Matter 0 (the date of the figure found)" in body["not_covered"]
+    body = row(result(ready)).body  # no law: without a date it is not told as today's, and its date is said to be missing
+    assert body is not None and body["glance"] == [] and "Matter 0 (the date of the figure found; something was found" in body["not_covered"]
 
 
 # ── 2. who creates, owns and supervises ────────────────────────────────────────────────────────────────────────────

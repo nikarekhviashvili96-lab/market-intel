@@ -72,6 +72,7 @@ _ASKS_CHANGES = re.compile(r"^\W*(?:what|which)\s+(?:(?:has|have|was|were|is|are
                            r"(?:chang(?:es|ed)|amend(?:ed|ments)|reform(?:s|ed))\b", re.IGNORECASE)
 _A_RANK_COLUMN = re.compile(r"rank(?:ing)?|order|priority|place|position|step|class|no\.?|number|#|№", re.IGNORECASE)
 NOT_STATED = "not stated"
+NOTHING_SHOWN = "something was found, but nothing of it is in this report"
 _KINDS_OF_BODY = frozenset("national state central public fund agency authority commission committee council board bureau corporation facility office bank service company".split())
 _FILE_NAME = re.compile(r"\.(?:pdf|docx?|xlsx?|html?|aspx?|php|txt|zip)\b|\w_\w|%[0-9A-Fa-f]{2}", re.IGNORECASE)
 
@@ -227,6 +228,12 @@ class Report:
     headings: int = 0  # headings that failed and were replaced
     rules: Counter[str] = field(default_factory=Counter)
 
+    def unshown(self) -> set[str]:
+        """The main questions with a statement that stands while no sentence, line or row of the report rests on one."""
+        used = {i for entry in _all_entries(self) for i in entry["rests_on"]}
+        named = {s["question"] for s in self.settled.statements}
+        return {q["id"] for q in self.questions if q["main"] and q["id"] in named} - {s["question"] for s in self.settled.statements if s["id"] in used}
+
     def unanswered(self) -> list[dict[str, Any]]:
         there = gaps.answered(self.settled.statements, self.questions)
         return [q for q in self.questions if q["id"] not in there]
@@ -370,9 +377,10 @@ def _asks(line: Mapping[str, Any], questions: Sequence[Mapping[str, Any]]) -> bo
 
 
 def _gives_the_figure(line: Mapping[str, Any], basis: Basis, questions: Sequence[Mapping[str, Any]]) -> bool:
-    """A line on a question that asks for a figure holds one. Whether it is the one that was sought code cannot tell where no
-    statement gives it as the figure: then "Not covered" names what was sought beside the line."""
-    return not _asks(line, questions) or claims.is_figure(line["answer"]) or any(_holds(line, figure) for _, figure in _figures(line, basis, "now"))
+    """A line on a question that asks for a figure holds the figure of today, and such a question without one (gaps.answered)
+    has no line: an amount without its date, or one for later, would read as today's. "Not covered" says what is missing."""
+    return not _asks(line, questions) or line["question"] in gaps.answered(basis.statements.values(), questions) and any(
+        _holds(line, figure) for _, figure in _figures(line, basis, "now"))
 
 
 def _holds(line: Mapping[str, Any], figure: Mapping[str, Any]) -> bool:
@@ -529,23 +537,25 @@ def _behind(report: Report) -> dict[str, list[str]]:
 
 def not_covered(report: Report, record: check.Record) -> str | None:
     """The one line at the report's end: the questions without an answer, the main ones first, with the figure that was sought,
-    also where statements speak about it and only the figure of today is missing;
+    also where statements speak about it and only the figure of today is missing; the main ones of which nothing is shown;
     the institutions whose findings are missing; and what is not known of the bodies the report names. What no session was
     asked is told as not asked, never as looked for."""
-    named = {s["question"] for s in report.settled.statements}
+    named, unanswered = {s["question"] for s in report.settled.statements}, {q["id"] for q in report.unanswered()}
+    unshown = report.unshown()
     undated = {s["question"] for s in report.settled.statements if s["figure"] and s["figure"]["applies"] == "now"}
 
     def title(q: Mapping[str, Any]) -> str:
-        more = [*([] if not q["figure"] else ["the date of the figure found"] if q["id"] in undated else
-                  [f"the figure of today was not found: {q['figure']}"] if q["id"] in named else [f"the figure sought, with its date: {q['figure']}"]),
-                *([] if q["id"] in report.asked else ["not asked"])]
+        more = [*([] if not q["figure"] or q["id"] not in unanswered else ["the date of the figure found"] if q["id"] in undated else
+                  [f"no figure of today with its date was confirmed: {q['figure']}"] if q["id"] in named else [f"the figure sought, with its date: {q['figure']}"]),
+                *([NOTHING_SHOWN] if q["id"] in unshown else []), *([] if q["id"] in report.asked else ["not asked"])]
         return q["title"] + (f" ({'; '.join(more)})" if more else "")
 
     def is_asked(name: str) -> bool:
         return any(q["body"] and _called(q["body"])[0].casefold() == name.casefold() and q["id"] in report.asked for q in report.questions)
 
     behind = _behind(report)
-    missing = [title(q) for q in sorted(report.unanswered(), key=lambda q: not q["main"]) if not q["body"] or _called(q["body"])[0] not in behind]
+    listed = sorted((q for q in report.questions if q["id"] in unanswered | unshown), key=lambda q: (not q["main"], q["id"] not in unanswered))
+    missing = [title(q) for q in listed if not q["body"] or _called(q["body"])[0] not in behind]
     refused = {institution(address) for address in record.refused}
     known = {s["id"]: s for s in report.settled.statements}
     told = {institution(record.documents[q["document"]].address) for e in _all_entries(report) for i in e["rests_on"] if i in known for q in known[i]["quotes"]}
