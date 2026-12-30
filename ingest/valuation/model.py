@@ -105,6 +105,25 @@ class Figures:
 
 
 @dataclass(frozen=True)
+class History:
+    """What §4j's warnings compare the forecast with, as the inputs' builder writes it under `history`."""
+
+    return_on_capital_median: Any = None  # the company's own median return on invested capital, in percent
+    return_on_capital_years: Any = None  # the number of years behind it
+    return_on_capital_note: Any = None  # the builder's own sentence when they are fewer than five, or ""
+
+
+@dataclass(frozen=True)
+class Note:
+    """A warning the caller made itself. The answer hands it on unchanged, before its own warnings; a note with the
+    id `long_term_investments` or `pension_deficit` stands in place of the engine's own line that the amount is not
+    counted, so that it is said once, with the caller's reason."""
+
+    id: Any
+    text: Any
+
+
+@dataclass(frozen=True)
 class Settings:
     years: Any = 10  # forecast years; the hand examples of §4k use 3 and 5
     growth_years: Any = 5  # growth is held and the margin target is reached in this year
@@ -116,12 +135,42 @@ class Settings:
     return_new_capital: Any = None
 
 
+MULTIPLES = ("ev_to_ebitda", "ev_to_revenue", "price_to_earnings")  # §4i: stage 1's three measures
+
+
+@dataclass(frozen=True)
+class Peer:
+    name: Any
+    ev_to_ebitda: Any = None  # None: stage 1 stores no such multiple for this peer; it is left out of that median
+    ev_to_revenue: Any = None
+    price_to_earnings: Any = None
+
+
+@dataclass(frozen=True)
+class PeerFigures:
+    """§4i: the company's own figures of the period the multiples are of, and the lines and the count stage 1 used
+    to build its enterprise value. Money and shares in millions. Nothing here reaches the forecast."""
+
+    peers: Any = ()  # the confirmed peers, each a Peer
+    ebitda: Any = None
+    revenue: Any = None
+    net_income: Any = None
+    net_debt: Any = None
+    non_controlling_interests: Any = None
+    redeemable_interests: Any = None
+    preferred_shares: Any = None  # None: "the amount of the preferred shares is missing"
+    share_count: Any = None  # the newest count at the stored close, the one stage 1's market value used
+
+
 @dataclass(frozen=True)
 class Request:
     figures: Any
     values: Any
     settings: Any = Settings()
     document: Any = None  # §4m's document of the owner's values (`shared`, `bear`, `base`, `bull`), read with `values`
+    peers: Any = None  # §4i: a PeerFigures, or None for no check by peer multiples
+    history: Any = None  # a History, or None
+    notes: Any = ()  # the caller's own warnings, each a Note
 
 
 # ------------------------------------------------------------------------------------------------ the answer
@@ -294,7 +343,7 @@ class Implied:
     """§4g, what the price implies: the value of one driver of Base that makes our value equal the price."""
 
     driver: str
-    outcome: str  # "one", "none", "several" or "no stored price"
+    outcome: str  # "one", "none", "several", "no stored price", "no day of the price", "no value at the day of the price"
     solutions: tuple[Num, ...]  # lowest first, none preferred
     base: Num | None  # the Base assumption of the driver
     low: Num | None  # the ends of the range searched, and the values per share there
@@ -333,6 +382,30 @@ class Order:
 
 
 @dataclass(frozen=True)
+class PeerLine:
+    """One multiple of §4i. Not shown: `reason` says why and every value is None."""
+
+    multiple: str
+    shown: bool
+    reason: str | None
+    peers: tuple[tuple[str, Num], ...]  # the peers used and their multiples, in the order given
+    lower_quartile: Num | None  # of the peers' multiple: Bear when the owner makes this check the headline
+    median: Num | None
+    upper_quartile: Num | None
+    figure: Num | None  # the company's own figure the multiple is taken of
+    value_low: Num | None  # per share, at the lower quartile
+    value: Num | None  # per share, at the median
+    value_high: Num | None
+
+
+@dataclass(frozen=True)
+class PeerMultiples:
+    refusals: tuple[Refusal, ...]
+    lines: Any  # {multiple: PeerLine}, in the order of MULTIPLES
+    note: str
+
+
+@dataclass(frozen=True)
 class Answer:
     refusals: tuple[Refusal, ...]
     warnings: tuple[Warning, ...]
@@ -344,6 +417,7 @@ class Answer:
     as_if: Any = None  # §4l, "if the last year held"
     effects: Any = None  # §4m, what each change did
     peer_multiples: Any = None  # §4i
+    notes: tuple[Note, ...] = ()  # the caller's own warnings, unchanged; the page shows them before `warnings`
     order: Order | None = None  # §4e: None when the values come out as Bear, Base, Bull
 
 
