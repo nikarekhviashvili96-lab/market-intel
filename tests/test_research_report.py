@@ -102,7 +102,6 @@ def test_the_editors_method_and_task_say_nothing_of_the_old_form() -> None:
     ("The Bank and the Ministry of Finance supervise banks.", ["s3"], check.OTHER_NAME), ("The ECB supervises banks.", ["s3"], check.OTHER_NAME),
     ("There is no law on the Bank.", ["s3"], "absence wording"),
     ("The Bank was graded materially non-compliant.", ["s3"], "grade in prose"),
-    ("A ministry plans a new act in 2027.", ["s2"], check.PRESS_NOT_SAID),
 ])
 def test_a_sentence_that_breaks_a_rule_is_left_out_and_the_report_stays(ready: Path, text: str, rests_on: list[str], rule: str) -> None:
     found = judged(ready, edited(text_block(sentence(text, *rests_on), sentence())))
@@ -110,7 +109,7 @@ def test_a_sentence_that_breaks_a_rule_is_left_out_and_the_report_stays(ready: P
 
 
 @pytest.mark.parametrize(("text", "rests_on"), [
-    (FINE, ["s1"]), ("According to press reports, a ministry plans a new act in 2027.", ["s2"]), ("A ministry reportedly plans it for 2027.", ["s2"]),
+    (FINE, ["s1"]), ("According to press reports, a ministry plans a new act in 2027.", ["s2"]), ("A ministry plans a new act in 2027.", ["s2"]),  # the press alone: marked, not left out
     ("The plan of a ministry is new, and the Bank supervises banks.", ["s2", "s3"]),  # not the press alone
     ("In Georgia the Georgian Bank supervises banks from January on.", ["s3"]),  # the request and the months
     ("Supervision is the task of one body: The Bank. Banks pay for it.", ["s3"]), ("The Bank's law is the Law on the National Bank.", ["s3"]),
@@ -214,11 +213,11 @@ def test_from_the_folder_to_the_stored_report(ready: Path) -> None:
     stored = row(result(ready))
     assert (stored.status, stored.reason) == ("ok", None)
     body = stored.body
-    assert body is not None and set(body) == {"form", "mode", "language", "in_short", "glance", "sections", "evidence", "sources", "partial", "not_covered", "methods", "review", "record"}
+    assert body is not None and set(body) == {"form", "mode", "language", "in_short", "glance", "sections", "plain", "evidence", "sources", "partial", "not_covered", "methods", "review", "record"}
     assert (body["form"], body["language"], body["review"]) == (2, "en", [])
     assert body["in_short"][0]["cites"] == [1] and body["sources"] == [
         {"n": 1, "title": "Law on the National Bank", "publisher": "Official", "date": None, "address": "https://bank.gov.uz/1"}]
-    assert body["evidence"] == {"s3": [{"source": 1, "article": None, "text": a.Q_LAW, "translation": None}],
+    assert {i: body["evidence"][i] for i in ("s1", "s3")} == {"s3": [{"source": 1, "article": None, "text": a.Q_LAW, "translation": None}],
                                 "s1": [{"source": 1, "article": "Article 15", "text": a.Q_FINE, "translation": None}]}
     titles = {q["id"]: q["title"] for q in rounds.the_plan(ready).questions}
     assert body["not_covered"] == "Not covered: " + "; ".join([*(titles[q] for q in ("q2", "q7", "q8")), *(f"{titles[q]} ({report.NOTHING_SHOWN})" for q in ("q3", "q4", "q5", "q6")), titles["q14"], NOBODY]) + "."  # the main ones first
@@ -268,7 +267,7 @@ def test_the_pages_sample_has_the_shape_a_run_stores(ready: Path) -> None:
     sample = json.loads((Path(__file__).parent.parent / "web" / "tests" / "fixtures" / "research-report.json").read_text(encoding="utf-8"))
     write(ready, roles.EDITOR, edited(text_block(sentence(FINE, "s1"), sentence()), table(["Fine", "1,500 lari"])))
     real = row(result(ready)).body
-    assert real is not None and set(sample) == set(real) and set(sample["record"]) == set(real["record"])
+    assert real is not None and {*sample, "plain"} == set(real) and set(sample["record"]) == set(real["record"])
     for name in ("in_short", "glance", "sources"):
         assert shape(sample[name]) == shape(real[name]), name
     assert {json.dumps(shape(e)) for e in sample["evidence"].values()} == {json.dumps(shape(e)) for e in real["evidence"].values()}

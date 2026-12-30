@@ -45,21 +45,23 @@ export type Passage = { article: string | null; text: string; translation: strin
 export type Source = { number: number; title: string; publisher: string; date: string | null; href: string | null };
 /** One number in the text: the source it names and the quotations behind it, by their places in `passages`. */
 export type Cite = { source: number; passages: number[] };
-export type Sentence = { text: string; cites: Cite[] };
-export type Block = { kind: "text"; sentences: Sentence[] } | { kind: "table"; columns: string[]; rows: { cells: string[]; cites: Cite[] }[] };
+/** `pressOnly`: it rests on the press alone and its own words do not say so, so the page does. */
+export type Sentence = { text: string; cites: Cite[]; pressOnly: boolean };
+export type Block = { kind: "text"; sentences: Sentence[] } | { kind: "table"; columns: string[]; rows: Row[] };
+export type Row = { cells: string[]; cites: Cite[]; pressOnly: boolean };
 /** What stands on top when more than half of the main questions are open, or a part of the work is missing (ingest/research/
  *  report.py `standing`): how many are answered, how many of those without the figure of today they ask for, the names of the
  *  open ones, and in one plain line each what is missing and why. */
 export type Partial = { answered: number; main: number; withoutFigure: number; open: string[]; why: string[] };
-/** The statements that passed the check and stand in no text, by question. */
+/** The statements that passed the check and on which no part of the text rests, by question. */
 export type Found = { question: string; statements: (Sentence & { notReviewed: boolean })[] };
 export type ReportBody = {
   /** null: a whole report, and every report stored before 2026-12-30. */
   partial: Partial | null;
   inShort: Sentence[];
-  glance: { question: string; answer: string; cites: Cite[] }[];
+  glance: { question: string; answer: string; cites: Cite[]; pressOnly: boolean }[];
   sections: { heading: string; blocks: Block[] }[];
-  /** Empty in a report whose text holds everything. */
+  /** The statements that passed and on which no part of the text rests. */
   plain: Found[];
   /** Each quotation once, however many sentences rest on it. */
   passages: Passage[];
@@ -74,6 +76,8 @@ export type Outcome = "none" | "finished" | "failed" | "first-form";
 export type Entry = { request: Request; outcome: Outcome; reason: string | null; madeAt: string | null; href: string | null; point: string | null; isPartial: boolean };
 
 export const PARTIAL = "Partial report";
+/** At what rests on the press alone without saying so: the words of ingest/research/form/form.json, "press_only". */
+export const PRESS_ONLY = "Rests only on the press";
 /** "2 of 9 main questions are answered, for 1 of them the figure of today is not in this report." */
 export function partialLine({ answered, main, withoutFigure }: Partial): string {
   const count = answered ? `${answered} of ${main} main questions ${answered === 1 ? "is" : "are"} answered` : `None of the ${main} main questions is answered`;
@@ -162,26 +166,31 @@ function readBody(raw: Record<string, unknown>): ReportBody {
       return { source: source as number, passages: [...new Set(behind.flatMap((q) => q.passages))] };
     });
   };
-  const sentence = (s: Record<string, unknown>): Sentence => ({ text: said(s.text, 1000), cites: citesOf(s) });
+  /** Set by the code that checked the report, never by the model; a report stored before 2026-12-30 has none. */
+  const isPressOnly = (entry: Record<string, unknown>): boolean => {
+    insist(entry.press_only === undefined || entry.press_only === true);
+    return entry.press_only === true;
+  };
+  const sentence = (s: Record<string, unknown>): Sentence => ({ text: said(s.text, 1000), cites: citesOf(s), pressOnly: isPressOnly(s) });
 
   const found = {
     partial: readPartial(raw.partial),
     inShort: each(raw.in_short, 10, sentence),
-    glance: each(raw.glance, 20, (line) => ({ question: said(line.question, 200), answer: said(line.answer, 400), cites: citesOf(line) })),
+    glance: each(raw.glance, 20, (line) => ({ question: said(line.question, 200), answer: said(line.answer, 400), cites: citesOf(line), pressOnly: isPressOnly(line) })),
     sections: each(raw.sections, 12, (section) => ({
       heading: said(section.heading, 200),
       blocks: each(section.blocks, 15, (block): Block => {
         if (block.kind === "text") return { kind: "text", sentences: each(block.sentences, 15, sentence, 1) };
         insist(block.kind === "table");
         const columns = strings(block.columns, 2, 5, 120);
-        return { kind: "table", columns, rows: each(block.rows, 30, (row) => ({ cells: strings(row.cells, columns.length, columns.length, 400), cites: citesOf(row) }), 1) };
+        return { kind: "table", columns, rows: each(block.rows, 30, (row) => ({ cells: strings(row.cells, columns.length, columns.length, 400), cites: citesOf(row), pressOnly: isPressOnly(row) }), 1) };
       }, 1),
     })),
     plain: each(raw.plain ?? [], 50, (group): Found => ({
       question: said(group.question, 200),
       statements: each(group.statements, 700, (s) => {
         insist(typeof s.not_reviewed === "boolean");
-        return { text: said(s.text, 1600), cites: citesOf(s), notReviewed: s.not_reviewed };
+        return { text: said(s.text, 1600), cites: citesOf(s), pressOnly: isPressOnly(s), notReviewed: s.not_reviewed };
       }, 1),
     })),
     passages,
@@ -189,7 +198,9 @@ function readBody(raw: Record<string, unknown>): ReportBody {
     notCovered: maybe(raw.not_covered, 6000),
   };
   insist(found.inShort.length > 0 || found.sections.length > 0 || found.plain.length > 0); // a page with nothing to read is no report
-  insist(found.plain.length === 0 || (found.partial !== null && found.partial.why.length > 0)); // a list without a text says why it is one
+  // a list in the text's place, and one nobody reviewed, says on top why it is one; "Also found" needs no word
+  const isWhole = (found.inShort.length > 0 || found.sections.length > 0) && !found.plain.some((group) => group.statements.some((s) => s.notReviewed));
+  insist(isWhole || (found.partial !== null && found.partial.why.length > 0));
   return found;
 }
 

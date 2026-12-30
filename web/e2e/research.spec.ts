@@ -652,6 +652,34 @@ for (const [way, says] of [["left-out", "7 of the 13 statements found"], ["not-r
   });
 }
 
+test("the run of 30 December by its numbers: press at its sentences, and what no sentence uses in a closed list", async ({ page }) => {
+  test.setTimeout(120_000); // a long page: four scans and four pictures at each width
+  const body = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/research-kept-press.json"), "utf-8")) as object;
+  const { id } = await store(asked("Sampleland", 30), { body });
+  await logIn(page);
+  await site(page);
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${LIST}/${id}`);
+    await expect(page.getByTestId("research-partial")).toHaveCount(0);
+    await expect(page.getByTestId("research-press-only").first()).toBeVisible();
+    const also = page.getByTestId("research-also-found");
+    await expect(also.getByRole("heading", { level: 2 })).toHaveText("Also found (19)");
+    await expect(also.getByTestId("research-statement").first()).toBeHidden();
+    await scan(page, `press, closed, at ${width}`);
+    await pictures(page, "kept-press", width, true);
+    await also.locator("summary").click();
+    await expect(also.getByTestId("research-statement").last()).toBeVisible();
+    await scan(page, `press, open, at ${width}`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await pictures(page, "kept-press-open", width, true);
+    await also.locator("summary").click();
+    await page.emulateMedia({ media: "print" });
+    await expect(also.getByTestId("research-statement").last(), "the paper has the closed list too").toBeVisible();
+    await page.emulateMedia({ media: "screen" });
+  }
+});
+
 test("before the tables exist everything fails closed: an empty list, not found, and a form that starts nothing", async ({ page, context }) => {
   await store(asked("Sampleland", 20), { body: BODY });
   await post("/__fake/research?missing=1");

@@ -86,7 +86,7 @@ def test_none_answered_and_one_statement_on_a_side_question_is_a_partial_report(
     assert row.body is not None and row.body["partial"] == {"answered": 0, "main": 8, "without_figure": 0, "open": [f"Matter {n}" for n in range(8)]}
 
 
-def test_what_is_shown_nowhere_is_not_answered_for_the_reader(folder: Path) -> None:  # noqa: F811
+def test_what_stands_only_under_also_found_is_not_answered(folder: Path) -> None:  # noqa: F811
     """Eight main questions with a statement each, and a text that uses three of them."""
     silent(folder)
     row = stored(folder, text(ids_of(folder, "q1", "q2", "q3")))
@@ -103,8 +103,9 @@ def test_an_answer_without_its_figure_of_today_is_told_as_that(folder: Path) -> 
     assert "Matter 0 (no figure of today with its date was confirmed: the assets today)" in row.body["not_covered"]
 
 
-def test_a_figure_that_was_found_and_is_shown_nowhere_is_told(folder: Path) -> None:  # noqa: F811
-    """q1 asks for a figure: one statement holds today's, another only words, and the text uses the words (review, C3)."""
+def test_a_figure_that_was_found_and_is_in_no_text_stands_under_also_found(folder: Path) -> None:  # noqa: F811
+    """q1 asks for a figure: one statement holds today's, another only words, and the text uses the words (review, C3). Until the
+    owner's order of that evening the page only said that the figure was found."""
     figure_text = "Total assets were 250 billion lari."
     marked(folder, "q1")
     silent(folder, given={"q1": [statement("q1"), figure()]})
@@ -113,8 +114,8 @@ def test_a_figure_that_was_found_and_is_shown_nowhere_is_told(folder: Path) -> N
     [words] = [i for said, i in found.items() if said != figure_text]
     row = stored(folder, text([words, *others]))
     assert row.body is not None and row.body["partial"] is None
-    assert f"Matter 0 ({report.FIGURE_NOT_SHOWN}: the assets today)" in row.body["not_covered"]
-    assert any("of them without a figure of today 1" in line for line in row.log)
+    assert "Matter 0" not in row.body["not_covered"] and figure_text in [s["text"] for q in row.body["plain"] for s in q["statements"]]
+    assert any("of them without a figure of today 0" in line for line in row.log)
     with_it = text([words, *others])
     with_it["in_short"].append(sentence(figure_text, found[figure_text]))
     shown = stored(folder, with_it)
@@ -130,7 +131,7 @@ def test_the_figure_counts_as_shown_by_what_the_text_says(folder: Path) -> None:
     with_field, without = (next(s["id"] for s in rounds.found_so_far(folder).statements if s["question"] == "q1" and bool(s["figure"]) is given) for given in (True, False))
     others = ids_of(folder, *(f"q{n}" for n in range(2, 7)))
     for said, rests_on, is_told in ((amount, without, False), (words, with_field, True)):
-        answer = text(others)
+        answer = text([*others, without] if is_told else others)  # what no sentence rests on stands under "Also found", with its amount
         answer["in_short"].append(sentence(said, rests_on))
         row = stored(folder, answer)
         assert row.body is not None and said in [x["text"] for x in row.body["in_short"]]

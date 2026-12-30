@@ -147,7 +147,7 @@ def test_a_report_without_a_research_plan_has_no_such_line() -> None:
 
 # ── what refuses a report, and what does not ───────────────────────────────────────────────────────────────────────
 FIGURES = ("q1", "q2", "q3", "q4", "q5")
-NO_FIGURE, NOWHERE = "no figure of today with its date was confirmed", "something was found, but nothing of it is in this report"
+NO_FIGURE, NOWHERE = "no figure of today with its date was confirmed", 'what was found stands under "Also found"'
 
 
 def test_five_of_nine_main_questions_with_statements_but_no_figure_are_a_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

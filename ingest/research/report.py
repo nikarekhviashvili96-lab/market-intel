@@ -6,7 +6,9 @@ sentence by sentence, and the stored body.
   that fails is left out and counted, never the report.
 - Nothing that was found is thrown away (the owner's order of 2026-12-30, evening). When the editor gave no text that can be
   used, the statements that passed stand as a plain list, by question, each with its source (`plain`); so do those no
-  reviewer looked at, each marked "not reviewed". `why` says in plain lines what is missing: then the report is a partial one.
+  reviewer looked at, each marked "not reviewed", and in every report those no shown sentence, line or row rests on. `why`
+  says in plain lines what is missing: then the report is a partial one.
+- What rests on the press alone and does not say so stays: code marks it (`press_only`), and the page says it right there.
 - `judged` goes from the sessions' answers to the checked report. The machine that reads the web runs it for the next
   session's draft, `store` runs it again on the sealed result and is the one that decides.
 - The owner's order of 2026-12-29: what the IMF, the World Bank and the FSB found and what changed stand in sections of their
@@ -67,7 +69,7 @@ _FREE = frozenset("""
     article articles law laws act acts regulation regulations directive section chapter annex part paragraph principle""".split())
 _WORD = re.compile(r"[^\W\d_](?:[\w'’&-]*\w)?")
 _SENTENCE_START = re.compile(r"(?:^|[.!?:;]\s+|\n)[\"'(\[]*$")
-_SAYS_PRESS = re.compile(r"\b(?:press|reported(?:ly)?)\b", re.IGNORECASE)
+_SAYS_PRESS = re.compile(r"\bpress\b", re.IGNORECASE)  # "reported" alone may be the bank's own report
 # A heading about changes as such, and a question about them: "The latest assessment" and "Who may change the rate?" are neither
 _CHANGES = re.compile(r"(?:the\s+)?(?:(?:most|recent|latest|new|last|main|key|planned|coming|legal|legislative|regulatory|and)\s+)*(?:changes?|developments?|reforms?|amendments?|news|updates?)"
                       r"(?:\s+and\s+(?:changes|developments|reforms|amendments|plans|updates))?(?:\s+(?:to|in|of)\s+(?:the\s+)?(?:laws?|legislation|rules|regulations?))?"
@@ -79,7 +81,7 @@ NOT_STATED = "not stated"
 # Why the editor's text is not there, by the reason its check ended with (`written`)
 NO_TEXT = {"no_answer": "No text was written", "shape": "The written text came back in a form that cannot be used",
            "conclusion_basis": "No sentence of the written text could be proved", "check_fault": "The written text could not be checked"}
-NOTHING_SHOWN = "something was found, but nothing of it is in this report"
+NOTHING_SHOWN = 'what was found stands under "Also found"'
 FIGURE_NOT_SHOWN = "its figure of today was found, but is not in this report"
 _KINDS_OF_BODY = frozenset("national state central public fund agency authority commission committee council board bureau corporation facility office bank service company".split())
 _FILE_NAME = re.compile(r"\.(?:pdf|docx?|xlsx?|html?|aspx?|php|txt|zip)\b|\w_\w|%[0-9A-Fa-f]{2}", re.IGNORECASE)
@@ -211,9 +213,6 @@ class Basis:
             more = f"{more}{NOT_THE_LAW}" if is_cell else f"{BY_ANOTHER}{more}"
         return more, rules
 
-    def is_press_only(self, rests_on: Sequence[str]) -> bool:
-        return all(self.statements[i]["press"] for i in rests_on)
-
 
 BY_ANOTHER, NOT_THE_LAW = "As a document other than the law tells it: ", " (told by a document other than the law)"
 
@@ -235,7 +234,7 @@ class Report:
     international: tuple[str, ...] = ()  # the institutions whose findings stand in the report
     headings: int = 0  # headings that failed and were replaced
     rules: Counter[str] = field(default_factory=Counter)
-    plain: list[dict[str, Any]] = field(default_factory=list)  # {question, statements}: what stands and is in no text
+    plain: list[dict[str, Any]] = field(default_factory=list)  # {question, statements}: what stands and no part of the text rests on
     no_text: str | None = None  # why there is no text: one of NO_TEXT
     at_limit: bool = False  # the plan's usage limit ended the run early
     language: str = "en"  # the one that was asked for
@@ -253,8 +252,9 @@ class Report:
         return {name: line for name, line in lines.items() if line}
 
     def open_main(self) -> list[dict[str, Any]]:
-        """The main questions of which a reader finds nothing: no sentence, line or row of the report rests on a statement of theirs."""
-        used = {i for entry in _all_entries(self) for i in entry["rests_on"]}
+        """The main questions the report does not answer: no sentence, line or row of its text rests on a statement of theirs, nor
+        does one of a list that stands in the text's place or was not reviewed. "Also found" alone, which is closed, is no answer."""
+        used = {i for entry in _all_entries(self) if self.no_text or entry.get("not_reviewed", True) for i in entry["rests_on"]}
         shown = {s["question"] for s in self.settled.statements if s["id"] in used}
         return [q for q in self.questions if q["main"] and q["id"] not in shown]
 
@@ -348,13 +348,11 @@ def editor_draft(found: findings.Found, settled: doubts.Settled, questions: Sequ
               "passages": [q["translation"] or q["text"] for q in s["quotes"]]} for s in stand])
 
 
-def _kept(report: Report, basis: Basis, texts: Sequence[str], rests_on: Sequence[str], is_table: bool = False, extra: Sequence[str] = ()) -> bool:
-    """One sentence, row or line, counted. A table's cells need no "reported": the sentences around it say it."""
+def _kept(report: Report, basis: Basis, texts: Sequence[str], rests_on: Sequence[str], extra: Sequence[str] = ()) -> bool:
+    """One sentence, row or line, counted. One that rests on the press alone without saying so is no longer left out: the reader
+    has to know it, and `body` marks it (the owner's run of 2026-12-30 lost 61 of 102 sentences to this rule)."""
     report.given += 1
-    rules = basis.broken(texts, rests_on)
-    if not rules and not is_table and basis.is_press_only(rests_on) and not _SAYS_PRESS.search(texts[0]):
-        rules = [PRESS]
-    rules = list(dict.fromkeys([*rules, *extra]))
+    rules = list(dict.fromkeys([*basis.broken(texts, rests_on), *extra]))
     report.rules.update(rules)
     report.out += bool(rules)
     return not rules
@@ -397,7 +395,7 @@ def _block(report: Report, basis: Basis, block: Mapping[str, Any]) -> dict[str, 
         return None
     rows = []
     for r, cells in zip(block["rows"], _ranks(report, block), strict=True):
-        if _kept(report, basis, r["cells"], r["rests_on"], True, [] if len(cells) == len(columns) else [check.TABLE_SHAPE]):
+        if _kept(report, basis, r["cells"], r["rests_on"], [] if len(cells) == len(columns) else [check.TABLE_SHAPE]):
             rows.append({**r, "cells": [_marked(report, basis, cell, r["rests_on"], True) for cell in cells]})
     if rows and (rules := basis.broken(columns, list(dict.fromkeys(i for r in rows for i in r["rests_on"])))):
         report.rules.update(rules)
@@ -429,7 +427,7 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
         if about and is_main:
             line = _with_figures(line, basis, report.questions)
         extra = [*([] if _gives_the_figure(line, basis, report.questions) else [check.NO_FIGURE]), *([] if about and is_main and line["question"] not in lines else [check.BASIS]), *([check.LENGTH] if length > GLANCE_WORDS else [])]
-        if _kept(report, basis, [line["answer"]], line["rests_on"], True, extra):
+        if _kept(report, basis, [line["answer"]], line["rests_on"], extra):
             lines[line["question"]] = {"question": titles[line["question"]], "answer": _marked(report, basis, line["answer"], line["rests_on"]), "rests_on": line["rests_on"]}
     report.glance = [lines[q["id"]] for q in report.questions if q["id"] in lines]
     for section in answer["sections"]:
@@ -468,7 +466,8 @@ def written(report: Report, answer: Any, basis: Basis) -> Report:
         report.no_text = "check_fault"
     if report.no_text:
         report.in_short, report.glance, report.sections, report.bodies, report.international = [], [], [], [], ()
-    report.plain = listed(report, [s for s in report.settled.statements if report.no_text or s.get("not_reviewed")])
+    used = {i for entry in _all_entries(report) for i in entry["rests_on"]}
+    report.plain = listed(report, [s for s in report.settled.statements if s["id"] not in used])
     return report
 
 
@@ -603,7 +602,7 @@ def _listed(said: Sequence[str]) -> str:
 
 def _international(report: Report, basis: Basis, given: Sequence[Mapping[str, Any]]) -> None:
     """Each finding rests on that institution's own document, or on a statement or a passage that names it; code writes the
-    name before one that does not say whose it is. What only the press tells says so, as everywhere."""
+    name before one that does not say whose it is."""
     kept = []
     for e in given:
         known, own = [basis.statements[i] for i in e["rests_on"] if i in basis.statements], INSTITUTIONS[e["by"]]
@@ -744,12 +743,22 @@ def _date(said: str | None) -> str | None:
 
 def _all_entries(report: Report) -> list[dict[str, Any]]:
     """Every sentence, line and row in the order a reader meets it."""
-    return [*report.in_short, *report.glance, *(entry for section in report.sections for b in section["blocks"] for entry in b.get("sentences") or b["rows"]),
-            *(entry for q in report.plain for entry in q["statements"])]
+    return [*_text_entries(report), *(entry for q in report.plain for entry in q["statements"])]
+
+
+def _text_entries(report: Report) -> list[dict[str, Any]]:
+    """Those of the text, without the lists of statements."""
+    return [*report.in_short, *report.glance, *(entry for section in report.sections for b in section["blocks"] for entry in b.get("sentences") or b["rows"])]
+
+
+def _is_unsaid_press(entry: Mapping[str, Any], known: Mapping[str, Mapping[str, Any]]) -> bool:
+    """It rests on the press alone, and its words do not say so."""
+    return all(known[i]["press"] for i in entry["rests_on"]) and not any(_SAYS_PRESS.search(x) for x in _said_in(entry))
 
 
 def words(report: Report) -> int:
-    said = [x for entry in _all_entries(report) for x in _said_in(entry)]
+    """Of the text: a list of statements is not what the task asks the editor for."""
+    said = [x for entry in _text_entries(report) for x in _said_in(entry)]
     return sum(map(t.words, [*said, *(section["heading"] for section in report.sections)]))
 
 
@@ -761,7 +770,7 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
 
     def cited(entry: Mapping[str, Any]) -> dict[str, Any]:
         documents = dict.fromkeys(q["document"] for i in entry["rests_on"] for q in known[i]["quotes"])
-        return {**entry, "cites": sorted(numbers.setdefault(n, len(numbers) + 1) for n in documents)}
+        return {**entry, "cites": sorted(numbers.setdefault(n, len(numbers) + 1) for n in documents), **({"press_only": True} if _is_unsaid_press(entry, known) else {})}
 
     in_short, glance = [cited(s) for s in report.in_short], [cited(line) for line in report.glance]
     sections = [{"heading": section["heading"], "blocks": [
@@ -806,6 +815,8 @@ def sessions(record: check.Record, given: Mapping[str, Sequence[str]], queries: 
 def counts(report: Report, record: check.Record, given: Mapping[str, Sequence[str]], queries: Mapping[str, Sequence[str]],
            usage: Mapping[str, Mapping[str, Any]], still_open: Sequence[str]) -> dict[str, Any]:
     each, unanswered = sessions(record, given, queries, usage), report.unanswered()
+    known = {s["id"]: s for s in report.settled.statements}
+    unsaid = Counter({PRESS: n} if (n := sum(_is_unsaid_press(e, known) for e in _text_entries(report))) else {})  # marked, not left out
     outcomes = Counter(d["outcome"] for d in report.settled.doubts)
     return {
         "documents": len(record.documents), "characters": sum(s["characters"] for s in each), "searches": sum(s["searches"] for s in each),
@@ -815,10 +826,10 @@ def counts(report: Report, record: check.Record, given: Mapping[str, Sequence[st
         "statements": report.found.total, "statements_left_out": report.found.failed, "fields_not_established": report.found.fields,
         "sessions_without_an_answer": sum(named is None for named in report.found.named.values()),
         "not_reviewed": sum(bool(s.get("not_reviewed")) for s in report.settled.statements), "doubted": len(report.settled.doubts), "corrected": outcomes[doubts.CORRECTED], "lost_to_doubts": report.settled.lost(),
-        "operations_ignored": report.settled.ignored, "sentences": report.given, "sentences_left_out": report.out, "headings_replaced": report.headings,
+        "operations_ignored": report.settled.ignored, "sentences": report.given, "sentences_left_out": report.out, "headings_replaced": report.headings, "statements_listed": sum(len(q["statements"]) for q in report.plain),
         "words": words(report), "seconds": round(sum(s["ms"] or 0 for s in each) / 1000), "usd": round(sum(s["usd"] or 0 for s in each), 2),
         "sessions_without_a_price": sum(s["usd"] is None for s in each),
-        "rules": dict(sorted((report.found.rules + report.rules).items())),
+        "rules": dict(sorted((report.found.rules + report.rules + unsaid).items())),
     }
 
 

@@ -1,0 +1,1880 @@
+{
+ "form": 2,
+ "mode": "overview",
+ "language": "en",
+ "in_short": [
+  {
+   "text": "A ministry plans part one of a new act on licences in 2027.",
+   "rests_on": [
+    "s1"
+   ],
+   "cites": [
+    1
+   ],
+   "press_only": true
+  },
+  {
+   "text": "A ministry plans part two of a new act on licences in 2027.",
+   "rests_on": [
+    "s21"
+   ],
+   "cites": [
+    1
+   ],
+   "press_only": true
+  },
+  {
+   "text": "A ministry plans part three of a new act on licences in 2027.",
+   "rests_on": [
+    "s40"
+   ],
+   "cites": [
+    1
+   ],
+   "press_only": true
+  },
+  {
+   "text": "A ministry plans part four of a new act on licences in 2027.",
+   "rests_on": [
+    "s60"
+   ],
+   "cites": [
+    1
+   ],
+   "press_only": true
+  },
+  {
+   "text": "The Bank supervises licences of commercial banks in case one.",
+   "rests_on": [
+    "s77"
+   ],
+   "cites": [
+    2
+   ]
+  },
+  {
+   "text": "The Bank supervises licences of commercial banks in case two.",
+   "rests_on": [
+    "s57"
+   ],
+   "cites": [
+    2
+   ]
+  },
+  {
+   "text": "The Bank supervises licences of commercial banks in case three.",
+   "rests_on": [
+    "s18"
+   ],
+   "cites": [
+    2
+   ]
+  }
+ ],
+ "glance": [],
+ "sections": [
+  {
+   "heading": "Part one",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "A ministry plans part five of a new act on licences in 2027.",
+       "rests_on": [
+        "s70"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part six of a new act on licences in 2027.",
+       "rests_on": [
+        "s50"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part seven of a new act on licences in 2027.",
+       "rests_on": [
+        "s11"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part eight of a new act on licences in 2027.",
+       "rests_on": [
+        "s31"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part nine of a new act on licences in 2027.",
+       "rests_on": [
+        "s2"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part ten of a new act on licences in 2027.",
+       "rests_on": [
+        "s22"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "A ministry plans part eleven of a new act on licences in 2027.",
+       "rests_on": [
+        "s41"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part twelve of a new act on licences in 2027.",
+       "rests_on": [
+        "s61"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part one of a new act on deposits in 2027.",
+       "rests_on": [
+        "s71"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part two of a new act on deposits in 2027.",
+       "rests_on": [
+        "s51"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part three of a new act on deposits in 2027.",
+       "rests_on": [
+        "s12"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part four of a new act on deposits in 2027.",
+       "rests_on": [
+        "s32"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Part two",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "A ministry plans part five of a new act on deposits in 2027.",
+       "rests_on": [
+        "s3"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part six of a new act on deposits in 2027.",
+       "rests_on": [
+        "s23"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part seven of a new act on deposits in 2027.",
+       "rests_on": [
+        "s42"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part eight of a new act on deposits in 2027.",
+       "rests_on": [
+        "s62"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part nine of a new act on deposits in 2027.",
+       "rests_on": [
+        "s72"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part ten of a new act on deposits in 2027.",
+       "rests_on": [
+        "s52"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "A ministry plans part eleven of a new act on deposits in 2027.",
+       "rests_on": [
+        "s13"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part twelve of a new act on deposits in 2027.",
+       "rests_on": [
+        "s33"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part one of a new act on capital in 2027.",
+       "rests_on": [
+        "s4"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part two of a new act on capital in 2027.",
+       "rests_on": [
+        "s24"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part three of a new act on capital in 2027.",
+       "rests_on": [
+        "s43"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part four of a new act on capital in 2027.",
+       "rests_on": [
+        "s63"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Part three",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "A ministry plans part five of a new act on capital in 2027.",
+       "rests_on": [
+        "s73"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part six of a new act on capital in 2027.",
+       "rests_on": [
+        "s53"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part seven of a new act on capital in 2027.",
+       "rests_on": [
+        "s14"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part eight of a new act on capital in 2027.",
+       "rests_on": [
+        "s34"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part nine of a new act on capital in 2027.",
+       "rests_on": [
+        "s5"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part ten of a new act on capital in 2027.",
+       "rests_on": [
+        "s25"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "A ministry plans part eleven of a new act on capital in 2027.",
+       "rests_on": [
+        "s44"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part twelve of a new act on capital in 2027.",
+       "rests_on": [
+        "s64"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part one of a new act on branches in 2027.",
+       "rests_on": [
+        "s74"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part two of a new act on branches in 2027.",
+       "rests_on": [
+        "s54"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part three of a new act on branches in 2027.",
+       "rests_on": [
+        "s15"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part four of a new act on branches in 2027.",
+       "rests_on": [
+        "s35"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Part four",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "A ministry plans part five of a new act on branches in 2027.",
+       "rests_on": [
+        "s6"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part six of a new act on branches in 2027.",
+       "rests_on": [
+        "s26"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part seven of a new act on branches in 2027.",
+       "rests_on": [
+        "s45"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part eight of a new act on branches in 2027.",
+       "rests_on": [
+        "s65"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part nine of a new act on branches in 2027.",
+       "rests_on": [
+        "s75"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part ten of a new act on branches in 2027.",
+       "rests_on": [
+        "s55"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "A ministry plans part eleven of a new act on branches in 2027.",
+       "rests_on": [
+        "s16"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part twelve of a new act on branches in 2027.",
+       "rests_on": [
+        "s36"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part one of a new act on audits in 2027.",
+       "rests_on": [
+        "s7"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "A ministry plans part two of a new act on audits in 2027.",
+       "rests_on": [
+        "s27"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "In 2027 a ministry plans part one of a new act on licences.",
+       "rests_on": [
+        "s1"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "In 2027 a ministry plans part two of a new act on licences.",
+       "rests_on": [
+        "s21"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Part five",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "In 2027 a ministry plans part three of a new act on licences.",
+       "rests_on": [
+        "s40"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "In 2027 a ministry plans part four of a new act on licences.",
+       "rests_on": [
+        "s60"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "In 2027 a ministry plans part five of a new act on licences.",
+       "rests_on": [
+        "s70"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "In 2027 a ministry plans part six of a new act on licences.",
+       "rests_on": [
+        "s50"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "In 2027 a ministry plans part seven of a new act on licences.",
+       "rests_on": [
+        "s11"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "In 2027 a ministry plans part eight of a new act on licences.",
+       "rests_on": [
+        "s31"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "In 2027 a ministry plans part nine of a new act on licences.",
+       "rests_on": [
+        "s2"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "In 2027 a ministry plans part ten of a new act on licences.",
+       "rests_on": [
+        "s22"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "In 2027 a ministry plans part eleven of a new act on licences.",
+       "rests_on": [
+        "s41"
+       ],
+       "cites": [
+        1
+       ],
+       "press_only": true
+      },
+      {
+       "text": "The Bank supervises licences of commercial banks in case four.",
+       "rests_on": [
+        "s38"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank supervises licences of commercial banks in case five.",
+       "rests_on": [
+        "s9"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank supervises licences of commercial banks in case six.",
+       "rests_on": [
+        "s29"
+       ],
+       "cites": [
+        2
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Part six",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Bank supervises licences of commercial banks in case seven.",
+       "rests_on": [
+        "s48"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank supervises licences of commercial banks in case eight.",
+       "rests_on": [
+        "s68"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank supervises licences of commercial banks in case nine.",
+       "rests_on": [
+        "s78"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank supervises licences of commercial banks in case ten.",
+       "rests_on": [
+        "s58"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank oversees licences of commercial banks in case one.",
+       "rests_on": [
+        "s77"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank oversees licences of commercial banks in case two.",
+       "rests_on": [
+        "s57"
+       ],
+       "cites": [
+        2
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Bank oversees licences of commercial banks in case three.",
+       "rests_on": [
+        "s18"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank oversees licences of commercial banks in case four.",
+       "rests_on": [
+        "s38"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank oversees licences of commercial banks in case five.",
+       "rests_on": [
+        "s9"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank oversees licences of commercial banks in case six.",
+       "rests_on": [
+        "s29"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank oversees licences of commercial banks in case seven.",
+       "rests_on": [
+        "s48"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank oversees licences of commercial banks in case eight.",
+       "rests_on": [
+        "s68"
+       ],
+       "cites": [
+        2
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Part seven",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Bank oversees licences of commercial banks in case nine.",
+       "rests_on": [
+        "s78"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank oversees licences of commercial banks in case ten.",
+       "rests_on": [
+        "s58"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank watches licences of commercial banks in case one.",
+       "rests_on": [
+        "s77"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank watches licences of commercial banks in case two.",
+       "rests_on": [
+        "s57"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank watches licences of commercial banks in case three.",
+       "rests_on": [
+        "s18"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank watches licences of commercial banks in case four.",
+       "rests_on": [
+        "s38"
+       ],
+       "cites": [
+        2
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Bank watches licences of commercial banks in case five.",
+       "rests_on": [
+        "s9"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank watches licences of commercial banks in case six.",
+       "rests_on": [
+        "s29"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank watches licences of commercial banks in case seven.",
+       "rests_on": [
+        "s48"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank watches licences of commercial banks in case eight.",
+       "rests_on": [
+        "s68"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The Bank watches licences of commercial banks in case nine.",
+       "rests_on": [
+        "s78"
+       ],
+       "cites": [
+        2
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "plain": [
+  {
+   "question": "Matter 0",
+   "statements": [
+    {
+     "text": "A ministry plans part nine of a new act on audits in 2027.",
+     "rests_on": [
+      "s8"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "The Bank supervises deposits of commercial banks in case one.",
+     "rests_on": [
+      "s10"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 1",
+   "statements": [
+    {
+     "text": "A ministry plans part ten of a new act on audits in 2027.",
+     "rests_on": [
+      "s28"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "The Bank supervises deposits of commercial banks in case two.",
+     "rests_on": [
+      "s30"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 2",
+   "statements": [
+    {
+     "text": "A ministry plans part three of a new act on audits in 2027.",
+     "rests_on": [
+      "s46"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "A ministry plans part eleven of a new act on audits in 2027.",
+     "rests_on": [
+      "s47"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "The Bank supervises deposits of commercial banks in case three.",
+     "rests_on": [
+      "s49"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 3",
+   "statements": [
+    {
+     "text": "A ministry plans part four of a new act on audits in 2027.",
+     "rests_on": [
+      "s66"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "A ministry plans part twelve of a new act on audits in 2027.",
+     "rests_on": [
+      "s67"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "The Bank supervises deposits of commercial banks in case four.",
+     "rests_on": [
+      "s69"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 4",
+   "statements": [
+    {
+     "text": "A ministry plans part five of a new act on audits in 2027.",
+     "rests_on": [
+      "s76"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "The Bank supervises deposits of commercial banks in case five.",
+     "rests_on": [
+      "s79"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 5",
+   "statements": [
+    {
+     "text": "A ministry plans part six of a new act on audits in 2027.",
+     "rests_on": [
+      "s56"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "The Bank supervises deposits of commercial banks in case six.",
+     "rests_on": [
+      "s59"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 6",
+   "statements": [
+    {
+     "text": "A ministry plans part seven of a new act on audits in 2027.",
+     "rests_on": [
+      "s17"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "The Bank supervises licences of commercial banks in case eleven.",
+     "rests_on": [
+      "s19"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    },
+    {
+     "text": "The Bank supervises deposits of commercial banks in case seven.",
+     "rests_on": [
+      "s20"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 7",
+   "statements": [
+    {
+     "text": "A ministry plans part eight of a new act on audits in 2027.",
+     "rests_on": [
+      "s37"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ],
+     "press_only": true
+    },
+    {
+     "text": "The Bank supervises licences of commercial banks in case twelve.",
+     "rests_on": [
+      "s39"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  }
+ ],
+ "evidence": {
+  "s1": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s21": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s40": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s60": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s77": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s57": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s18": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s70": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s50": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s11": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s31": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s2": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s22": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s41": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s61": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s71": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s51": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s12": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s32": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s3": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s23": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s42": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s62": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s72": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s52": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s13": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s33": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s4": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s24": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s43": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s63": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s73": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s53": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s14": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s34": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s5": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s25": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s44": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s64": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s74": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s54": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s15": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s35": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s6": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s26": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s45": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s65": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s75": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s55": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s16": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s36": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s7": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s27": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s38": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s9": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s29": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s48": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s68": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s78": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s58": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s8": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s10": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s28": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s30": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s46": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s47": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s49": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s66": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s67": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s69": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s76": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s79": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s56": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s59": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s17": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s19": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s20": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s37": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ],
+  "s39": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ]
+ },
+ "sources": [
+  {
+   "n": 1,
+   "title": "Title 4",
+   "publisher": "Press",
+   "date": null,
+   "address": "https://daily.example/4"
+  },
+  {
+   "n": 2,
+   "title": "Law on the National Bank",
+   "publisher": "Official",
+   "date": null,
+   "address": "https://bank.gov.uz/1"
+  }
+ ],
+ "partial": null,
+ "not_covered": "Not covered: Matter 8; Matter 9; Matter 10; Matter 11; Matter 12; Matter 13; Matter 14; Matter 15; Matter 16; Matter 17; what the IMF, the World Bank and the FSB found."
+}

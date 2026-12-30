@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 import ReportView from "@/app/components/research/ReportView";
 import ResearchList from "@/app/components/research/ResearchList";
-import { entryOf, parseReportBody, parseRequest, REPORT_COLUMNS } from "@/lib/research";
+import { entryOf, parseReportBody, parseRequest, PRESS_ONLY, REPORT_COLUMNS } from "@/lib/research";
 
 afterEach(cleanup);
 
@@ -19,6 +19,54 @@ const WAYS = ["left-out", "not-reviewed", "no-text", "one-language", "limit"];
 const request = parseRequest({ id: "00000000-0000-4000-8000-000000000601", created_at: "2026-12-30T10:00:00Z", country: "Meridia", topic: "resolution", own_topic: null })!;
 const show = (body: unknown) => render(<ReportView report={{ id: 1, createdAt: "2026-12-30T12:00:00Z", request, body: parseReportBody(body)! }} />);
 const lines = () => [...screen.getByTestId("research-partial").querySelectorAll("p")].map((p) => p.textContent);
+
+describe("a whole report: the run of 2026-12-30 by its numbers", () => {
+  it("61 sentences on the press alone stand, each with the mark at its own end, and no other has it", () => {
+    show(read("press"));
+    expect(screen.queryByTestId("research-partial")).toBeNull();
+    const text = [screen.getByTestId("research-in-short"), ...screen.getAllByTestId("research-section")];
+    const marks = text.flatMap((part) => within(part).queryAllByTestId("research-press-only"));
+    expect(marks).toHaveLength(61);
+    for (const mark of marks) {
+      expect(mark.textContent!.trim()).toBe(`(${PRESS_ONLY})`);
+      expect(mark.parentElement!.textContent).toMatch(/ministry plans/);
+    }
+    expect(text.map((part) => part.textContent).join(" ").match(/The Bank supervises/g)!.length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toContain("ECB");
+  });
+
+  it("the mark has the words the form already has", () => {
+    const form = JSON.parse(readFileSync(join(import.meta.dirname, "../../ingest/research/form/form.json"), "utf8")) as { texts: { press_only: { en: string } } };
+    expect(PRESS_ONLY).toBe(form.texts.press_only.en);
+  });
+
+  it("what passed and stands in no sentence is listed after the text, closed, with the count on its heading", () => {
+    const body = read("press");
+    show(body);
+    const also = screen.getByTestId("research-also-found");
+    expect(within(also).getByRole("heading", { level: 2 }).textContent).toBe("Also found (19)");
+    expect(also.querySelector("details")!.open).toBe(false);
+    const statements = within(also).getAllByTestId("research-statement");
+    expect(statements).toHaveLength(19);
+    for (const s of statements) expect(body.sources.map((x) => x.address)).toContain(s.querySelector("a")!.getAttribute("href"));
+    expect(screen.queryByTestId("research-found")).toBeNull();
+    expect(also.compareDocumentPosition(screen.getByTestId("research-sources")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("what nobody reviewed stays open beside the closed list", () => {
+    const body = read("press");
+    body.plain![0].statements[0].not_reviewed = true;
+    expect(parseReportBody(body)).toBeNull(); // without a word on top
+    show({ ...body, partial: { answered: 8, main: 8, without_figure: 0, open: [], why: ["One was not reviewed."] } });
+    expect(within(screen.getByTestId("research-found")).getAllByTestId("research-statement")).toHaveLength(1);
+    expect(within(screen.getByTestId("research-also-found")).getByRole("heading", { level: 2 }).textContent).toBe("Also found (18)");
+  });
+
+  it.each([false, "yes", null])("a mark that is %s refuses the body", (mark) => {
+    const body = read("press") as unknown as { in_short: object[] };
+    expect(parseReportBody({ ...body, in_short: [{ ...body.in_short[0], press_only: mark }] })).toBeNull();
+  });
+});
 
 describe("a report of a run that did not go to its end", () => {
   it.each(WAYS)("%s: it is shown, marked, and says first what is missing", (name) => {
@@ -39,6 +87,7 @@ describe("a report of a run that did not go to its end", () => {
     expect(lines()[0]).toContain("7 of the 13 statements found did not pass the check and were left out.");
     expect(screen.getByTestId("research-report").textContent).not.toContain("4321");
     expect(screen.queryByTestId("research-found")).toBeNull();
+    expect(within(screen.getByTestId("research-also-found")).getAllByTestId("research-statement")).toHaveLength(3);
   });
 
   it("not reviewed: the word stands at each such statement and at no other", () => {

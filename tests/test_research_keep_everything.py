@@ -147,7 +147,32 @@ def at_the_limit(run: Kept) -> store.Row:
     return run.row()
 
 
-WAYS = {"left-out": many_left_out, "not-reviewed": not_reviewed, "no-text": no_text, "one-language": one_language, "limit": at_the_limit}
+NUMBERS = "one two three four five six seven eight nine ten eleven twelve".split()
+WHAT = "licences deposits capital branches audits".split()
+
+
+def on_press(run: Kept) -> store.Row:
+    """The owner's run of 2026-12-30, by its numbers: 79 statements passed, the editor wrote 102 sentences, 61 of them on the press
+    alone without a word of it and 12 with a name no source has. 71 were left out then, and the report had 978 words."""
+    press = [f"A ministry plans part {n} of a new act on {what} in 2027." for what in WHAT for n in NUMBERS]
+    law = [f"The Bank supervises {what} of commercial banks in case {n}." for what in WHAT for n in NUMBERS][:19]
+    passed = [*((x, 4, a.Q_PRESS) for x in press), *((x, 1, a.Q_LAW) for x in law)]
+    run.read({f"q{q + 1}": [statement(f"q{q + 1}", *x) for x in passed[q::8]] for q in range(8)})
+    run.review()
+    ids = {s["text"]: s["id"] for s in rounds.found_so_far(run.folder).statements}
+    assert len(ids) == 79
+    told = [*((x, ids[x]) for x in press[:50]), *((f"In 2027 {x[0].lower()}{x[1:-9]}.", ids[x]) for x in press[:11])]
+    others = [(x, ids[x]) for x in law[:10]] + [(x.replace("supervises", "oversees"), ids[x]) for x in law[:10]] + [(x.replace("supervises", "watches"), ids[x]) for x in law[:9]]
+    named = [(f"The ECB plans part {n}.", ids[x]) for n, x in zip(NUMBERS, law[7:19], strict=True)]
+    written = [*told[:4], *others[:3], *told[4:], *others[3:], *named]
+    assert (len(told), len(others), len(named), len(written)) == (61, 29, 12, 102)
+    parts = [written[7:][n:n + 12] for n in range(0, 95, 12)]
+    run.write({"in_short": [sentence(*s) for s in written[:7]], "glance": [],
+               "sections": [{"heading": f"Part {n}", "blocks": [text_block(*(sentence(*s) for s in half)) for half in (part[:6], part[6:]) if half]} for n, part in zip(NUMBERS, parts, strict=False)], **LISTS})
+    return run.row()
+
+
+WAYS = {"press": on_press, "left-out": many_left_out, "not-reviewed": not_reviewed, "no-text": no_text, "one-language": one_language, "limit": at_the_limit}
 
 
 @pytest.mark.parametrize("name", WAYS)
@@ -158,8 +183,54 @@ def test_the_page_reads_what_the_code_stores(run: Kept, name: str) -> None:
 def test_more_than_half_left_out_shows_the_others_and_says_how_many(run: Kept) -> None:
     row = many_left_out(run)
     assert why(row) == ["7 of the 13 statements found did not pass the check and were left out. What is shown here passed it."]
-    assert WRONG not in shown(row) and BANK in shown(row) and "plain" not in page(row)
+    assert WRONG not in shown(row) and BANK in shown(row) and [x for x, _ in listed(row)] == [f"{ASSETS[:-1]} (the figure: 250 billion lari, December 2025).", MINIMUM, NEWS]
     assert any("partial report yes" in line and "because of: left out" in line for line in row.log)
+
+
+def sentences(row: store.Row) -> list[dict[str, Any]]:
+    return [*page(row)["in_short"], *(s for section in page(row)["sections"] for b in section["blocks"] for s in b["sentences"])]
+
+
+def test_what_rests_on_the_press_alone_is_marked_and_stays(run: Kept) -> None:
+    row = on_press(run)
+    assert row.body is not None and page(row)["partial"] is None, "a whole report"
+    counts = row.body["record"]["counts"]
+    assert (counts["sentences"], counts["sentences_left_out"], counts["rules"][check.PRESS_NOT_SAID], counts["rules"][check.OTHER_NAME]) == (102, 12, 61, 12)
+    marked = [s for s in sentences(row) if s.get("press_only")]
+    assert len(sentences(row)) == 90 and len(marked) == 61 and all("ministry" in s["text"] for s in marked) and "ECB" not in shown(row)
+
+
+def test_what_passed_and_no_sentence_uses_is_listed_after_the_text(run: Kept) -> None:
+    row = on_press(run)
+    used = {i for s in sentences(row) for i in s["rests_on"]}
+    also = [i for q in page(row)["plain"] for s in q["statements"] for i in s["rests_on"]]
+    assert row.body is not None and len(also) == len(set(also)) == 19 == row.body["record"]["counts"]["statements_listed"]
+    assert not used & set(also) and used | set(also) == {s["id"] for s in row.body["record"]["statements"]}
+    assert all(s["press_only"] == ("ministry" in s["text"]) for q in page(row)["plain"] for s in q["statements"] if "press_only" in s)
+
+
+@pytest.mark.parametrize(("written_as", "is_marked"), [("A ministry plans a new act in 2027.", True), ("A ministry reported a plan for 2027.", True), ("The press reports a plan for 2027.", False)])
+def test_only_what_does_not_say_press_is_marked(run: Kept, written_as: str, is_marked: bool) -> None:
+    """In a sentence, a line and a row alike."""
+    run.read(FOUND)
+    run.review()
+    [i], [law] = run.ids("q5"), run.ids("q2")
+    rows = {"kind": "table", "sentences": [], "columns": ["What", "When"], "rows": [{"cells": [written_as, "2027"], "rests_on": [i]}]}
+    answer = text((written_as, i), (FINE, law), glance=[{"question": "q5", "answer": written_as, "rests_on": [i]}])
+    answer["sections"][0]["blocks"].append(rows)
+    run.write(answer)
+    body = page(run.row())
+    entries = [body["in_short"][0], body["glance"][0], body["sections"][0]["blocks"][1]["rows"][0]]
+    assert [e.get("press_only", False) for e in entries] == [is_marked] * 3 and "press_only" not in body["in_short"][1]
+
+
+def test_the_other_rules_of_a_sentence_on_the_press_stay(run: Kept) -> None:
+    run.read(FOUND)
+    run.review()
+    [i] = run.ids("q5")
+    run.write(text((BANK, run.ids("q1")[0]), ("A ministry plans 4321 acts.", i), ("The ECB plans a new act.", i)))
+    row = run.row()
+    assert [s["text"] for s in page(row)["in_short"]] == [BANK] and NEWS in [x for x, _ in listed(row)]
 
 
 def test_exactly_half_left_out_is_no_line(run: Kept) -> None:
@@ -172,7 +243,7 @@ def test_exactly_half_left_out_is_no_line(run: Kept) -> None:
 def test_a_reviewer_without_an_answer(run: Kept) -> None:
     row = not_reviewed(run)
     marked = [x for x, unread in listed(row) if unread]
-    assert marked and len(marked) == len(listed(row)), "beside a text only what was not reviewed is listed"
+    assert marked and len(marked) == len(listed(row)), "the text uses all that was reviewed"
     assert why(row) == [f'{len(marked)} of the 6 statements that passed the check had no second look by a reviewer. Each of them is marked "not reviewed".']
     assert "The Bank supervises banks." not in shown(row), "no sentence of the text rests on what was not reviewed"
     text_of_it = {s["text"] for s in page(row)["in_short"]}
