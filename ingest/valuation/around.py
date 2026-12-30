@@ -299,6 +299,21 @@ class Around:
             value_at_high=None if ends[1] is None else num(ends[1], PER_SHARE_DIGITS), between=between,
             sentence=sentence)
 
+    def growth_at(self, price: Decimal) -> tuple[Decimal | None, Decimal | None, int]:
+        """§4i, "Why they differ": the one growth rate at which Base's value at the day of the price is `price`
+        (None when there is none, more than one, or no value at that day), Base's own rate, and the years."""
+        state = self.base.state
+        if state is None or not state.priced or state.sliders["growth"] is None:
+            return None, None, self.base.years
+        low, high = IMPLIED_RANGE["growth"]
+
+        def gap(x: Decimal) -> Decimal | None:
+            worth = self.again(growth=x)
+            return None if worth is None else worth - price
+
+        found = solve(gap, low, high, int(high - low) * STEPS_A_POINT, HALF_A_CENT)
+        return (found[0] if len(found) == 1 else None), state.sliders["growth"], self.base.years
+
     def sensitivity(self) -> Sensitivity | None:
         state = self.base.state
         if state is None or not state.each:

@@ -169,14 +169,15 @@ class _State:
 def value(request: Request) -> Answer:
     """The whole valuation of one request. Never raises."""
     with exact():
+        made: list[Any] = []  # the finished forecast's own tools, for the one line of "Why they differ"
         try:
-            answer = _value(request)
+            answer = _value(request, made)
         except ArithmeticError:
             answer = Answer(refusals=(Refusal("calculation", ALL_THREE, NO_RESULT),), warnings=(), cases={})
         if isinstance(request, Request) and request.peers is not None:
             from .peers import check  # §4i: beside the headline, after it, and with no way into it (identity 9)
 
-            answer = replace(answer, peer_multiples=check(request.peers))
+            answer = replace(answer, peer_multiples=check(request.peers, made[0].growth_at if made else None))
         return answer
 
 
@@ -401,7 +402,7 @@ def _book(values: Any, years: int) -> _Book:
     return book
 
 
-def _value(request: Request) -> Answer:
+def _value(request: Request, made: list[Any]) -> Answer:
     general: list[Refusal] = []
 
     def refuse(rid: str, sentence: str) -> None:
@@ -492,6 +493,7 @@ def _value(request: Request) -> Answer:
     from .around import Around  # here, not above: around.py builds on this file
 
     around = Around(book, facts, years, growth_years, money, fixed_return, cases, base, settings.implied_driver)
+    made.append(around)
     return Answer(refusals=refusals, warnings=warnings, cases=cases, price=price, notes=tuple(notes),
                   effects=around.effects(), as_if=around.as_if(), implied=around.implied(),
                   sensitivity=around.sensitivity(), order=around.order())

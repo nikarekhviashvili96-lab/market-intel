@@ -396,6 +396,8 @@ class PeerLine:
     value_low: Num | None  # per share, at the lower quartile
     value: Num | None  # per share, at the median
     value_high: Num | None
+    implied_growth: Num | None = None  # the one growth rate at which the forecast's Base gives `value`, if one
+    why: str | None = None  # §4i, "Why they differ": the fixed form, when there is exactly one such rate
 
 
 @dataclass(frozen=True)

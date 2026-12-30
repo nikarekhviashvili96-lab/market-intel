@@ -312,6 +312,32 @@ def test_identity_9_changing_the_peers_changes_the_peer_line_and_nothing_in_the_
         "ev_to_ebitda of Alder"]
 
 
+def test_why_the_two_differ_is_said_in_the_fixed_form_with_the_growth_the_peers_value_implies():
+    def run(given, **figures):
+        return value(Request(e2_figures(price="25", **figures), suggestions(E2_SHARED, E2_DRIVERS), E2_SETTINGS,
+                             None, given))
+
+    # P/E 25 x net income 100 / 100 shares = 25.00 a share: the growth the price of 25.00 implies, 17.0% (§4g's test)
+    at_25 = PeerFigures(peers=FOUR, **{**OWN, "net_income": "100"})
+    a = run(at_25)
+    line = a.peer_multiples.lines["price_to_earnings"]
+    assert (line.value.text, line.implied_growth.text, a.implied.solutions[0].text) == ("25.00", "17.0", "17.0")
+    assert line.why == ("The peers' multiple values this year's profit; the DCF values three years of forecast. At "
+                        "the peers' median multiple the price of this company would imply revenue growth of 17.0% "
+                        "(Base: 10.0%).")
+    put_back = e2(("growth", str(line.implied_growth.exact), "base"), figures=e2_figures(price="25"))
+    assert abs(base(put_back).per_share_price_day.exact - line.value.exact) < D("0.005")
+    assert replace(a, peer_multiples=None) == run(None)  # the line reads the forecast and changes nothing in it
+    far = a.peer_multiples.lines["ev_to_ebitda"]  # 10.15 a share: within the range searched, its own rate
+    assert far.implied_growth is not None and far.implied_growth.exact < 0 and "(Base: 10.0%)" in far.why
+    out_of_reach = run(PeerFigures(peers=FOUR, **{**OWN, "net_income": "1000"}))  # 250.00 a share: no such growth
+    line = out_of_reach.peer_multiples.lines["price_to_earnings"]
+    assert (line.value.text, line.implied_growth, line.why) == ("250.00", None, None)
+    for silent in (run(at_25, price_day=None), run(at_25, shares=SPLIT), run(at_25, financial=True)):
+        line = silent.peer_multiples.lines["price_to_earnings"]  # no value at the day of the price: no such line
+        assert (line.value.text, line.implied_growth, line.why) == ("25.00", None, None)
+
+
 def test_the_quartiles_lie_on_a_straight_line_between_their_neighbours():
     from ingest.valuation.peers import quartile
 
@@ -341,7 +367,8 @@ def test_4j_the_return_of_the_last_forecast_year_more_than_twice_the_companys_me
     assert said(base(with_history("10", 1)), "return_on_capital")[0].endswith("median of 10.0% of one year.")
     assert said(base(with_history("16.5", 5)), "return_on_capital") == []  # exactly twice is not more than twice
     assert said(base(e2()), "return_on_capital") == []  # no median sent: nothing to compare with
-    assert said(base(with_history(None, 0, "")), "return_on_capital") == []  # no year behind it: no median
+    none_yet = with_history(None, 0, "")  # no year behind it: no median, and nothing refused
+    assert none_yet.refusals == () and said(base(none_yet), "return_on_capital") == []
     for median in ("0", "-3"):  # found by breaking the rule: there is no "twice" of nothing or of a loss
         assert said(base(with_history(median, 5)), "return_on_capital") == []
     assert base(with_history("10", 5)).per_share_price_day == base(e2()).per_share_price_day  # no value removed
@@ -417,6 +444,8 @@ def test_what_all_three_cases_say_in_the_same_words_stands_once_in_the_general_l
     assert "bull" in {x.case for x in one.warnings} and "all three" in {x.case for x in one.warnings}
     two = without_a_margin_for_bear_and_bull()
     assert [(r.id, r.case) for r in two.refusals] == [("margin", "bear"), ("margin", "bull")]
+    first_two = e2(("growth", "-100", "bear"), ("growth", "-100", "base"))  # found by breaking the rule
+    assert [(r.id, r.case) for r in first_two.refusals] == [("growth", "bear"), ("growth", "base")]
     differing = e2(("growth_forever", "9.5", "base"), ("growth_forever", "9.2", "bull"),
                    ("growth_forever", "9.1", "bear"))
     assert sorted(r.case for r in differing.refusals) == ["base", "bear", "bull"]  # three sentences, three lines

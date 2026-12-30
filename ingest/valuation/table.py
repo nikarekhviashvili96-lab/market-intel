@@ -170,6 +170,7 @@ def printed(answer: Answer) -> str:
                                      "per share", "per share high", "not shown"], rows))
         out.extend(f"{line.multiple}: " + ", ".join(f"{name} {shown(worth)}" for name, worth in line.peers)
                    for line in peers.lines.values() if line.peers)
+        out.extend(f"{line.multiple}: {line.why}" for line in peers.lines.values() if line.why)
         out.extend(f"{r.id}: {r.sentence}" for r in peers.refusals)
         out.append(peers.note)
     return "\n".join(out).strip() + "\n"

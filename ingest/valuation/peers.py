@@ -18,10 +18,12 @@ from .sentences import (
     PEERS_NOT_ABOVE_ZERO,
     PEERS_NOTE,
     PEERS_PREFERRED_MISSING,
+    PEERS_WHY,
     SHARES_ABOVE_ZERO,
 )
 
 FEWEST_PEERS = 3
+NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 MULTIPLE_DIGITS = 2
 PER_SHARE_DIGITS = 2
 FIGURE_OF = {"ev_to_ebitda": "ebitda", "ev_to_revenue": "revenue", "price_to_earnings": "net_income"}
@@ -37,7 +39,9 @@ def quartile(ordered: list[Decimal], quarter: int) -> Decimal:
     return ordered[below] + (ordered[above] - ordered[below]) * (place - below)
 
 
-def check(given: Any) -> PeerMultiples:
+def check(given: Any, growth_at: Any = None) -> PeerMultiples:
+    """`growth_at` is the forecast's own search (around.py), or None when the forecast gave no Base: it adds the
+    line of "Why they differ" and takes no part in any value here."""
     refusals: list[Refusal] = []
 
     def refuse(rid: str) -> None:
@@ -101,6 +105,16 @@ def check(given: Any) -> PeerMultiples:
         points = [quartile(ordered, quarter) for quarter in (1, 2, 3)]
         off = sum((own[rid] for rid in needed), Decimal(0))
         each = [num((point * figure - off) / count, PER_SHARE_DIGITS) for point in points]
+        implied = why = None
+        if growth_at is not None:
+            try:
+                rate, base, years = growth_at(each[1].exact)
+            except ArithmeticError:
+                rate = None
+            if rate is not None:
+                implied = num(rate, 1)
+                why = PEERS_WHY.format(n=NUMBER_WORDS[years - 1] if years <= len(NUMBER_WORDS) else years,
+                                       x=implied.text, y=num(base, 1).text)
         lines[multiple] = PeerLine(multiple, True, None, shown, *[num(point, MULTIPLE_DIGITS) for point in points],
-                                   num(figure, 0), *each)
+                                   num(figure, 0), *each, implied, why)
     return PeerMultiples((), lines, PEERS_NOTE)

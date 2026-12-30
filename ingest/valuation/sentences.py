@@ -114,6 +114,9 @@ RETURN_MEDIAN_ONE_YEAR = " of one year"
 
 # §4i, peer multiples. The first two are the specification's words (AC-2718, §4i); the others are the builder's.
 PEERS_FEWER = "fewer than three peers"
+# §4i, "Why they differ", against peer multiples; the number of forecast years is filled in, ten in a real valuation
+PEERS_WHY = ("The peers' multiple values this year's profit; the DCF values {n} years of forecast. At the peers' "
+             "median multiple the price of this company would imply revenue growth of {x}% (Base: {y}%).")
 PEERS_PREFERRED_MISSING = "the amount of the preferred shares is missing"
 PEERS_NOT_ABOVE_ZERO = "The company's own {name} is not above zero: a multiple of it gives no value."
 PEERS_NOTE = ("Independent of the forecast. From enterprise value to one share this check takes off the lines the "
