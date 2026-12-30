@@ -33,12 +33,13 @@ PACKAGE = pathlib.Path(__file__).resolve().parents[1] / "ingest" / "valuation"
 # ---------------------------------------------------------------------------------------------------------------
 E2_SHARED = {
     "risk_free": "4", "equity_premium": "5", "beta_unlevered": "1", "tax_capital": "20", "debt_weight": "20",
-    "debt_spread": "2.25", "tax_start": "25", "tax_end": "25", "return_new_capital": "12",
+    "debt_spread": "2.25", "tax_start": "25", "tax_end": "25",
     "cash": "200", "long_term_investments": "0", "debt": "500", "pension_deficit": "0", "preferred_shares": "0",
     "minority_interests": "50",
 }
 E2_DRIVERS = {"growth": "10", "margin": "20", "sales_to_capital": "2.0"}
-E2_SETTINGS = Settings(years=3, growth_years=3, money_digits=3)
+# the example holds the return on new capital at 12% whatever the cost of capital is: a setting of the examples
+E2_SETTINGS = Settings(years=3, growth_years=3, money_digits=3, return_new_capital="12")
 
 
 def e2_figures(**over):
@@ -124,7 +125,7 @@ def test_every_number_of_the_answer_carries_exact_value_and_text():
 # ------------------------------------------------------------------------- identity 1: a flat perpetuity by hand
 def test_identity_1_flat_perpetuity():
     a = e2(("growth", "0", "base"), ("wacc_direct", "10"), ("growth_forever", "0"),
-           settings=Settings(years=10, growth_years=5, money_digits=2), shared={"return_new_capital": "10"})
+           settings=Settings(years=10, growth_years=5, money_digits=2))
     c = base(a)
     assert c.years[0].nopat.text == "150.00"
     assert c.operating.year_end.text == "1,500.00"
@@ -518,13 +519,14 @@ def test_the_slider_paths_of_ten_years():
     assert c.inputs["growth_forever"].used.exact == D("3")  # the lower of the risk-free rate (4%) and 3%
     low = base(e2(("risk_free", "2.4"), settings=Settings(years=10, growth_years=5, money_digits=3)))
     assert low.inputs["growth_forever"].used.exact == D("2.4") and low.years[-1].growth.exact == D("2.4")
-    assert low.inputs["return_new_capital"].suggestion.exact == D("12")
+    assert low.inputs["return_new_capital"].suggestion.exact == low.cost_of_capital.wacc.exact
 
 
 def test_return_on_new_capital_follows_the_cost_of_capital_in_use_when_no_suggestion_is_given():
-    c = base(e2(drop=("return_new_capital",)))
+    rule = Settings(years=3, growth_years=3, money_digits=3)
+    c = base(e2(settings=rule))
     assert c.inputs["return_new_capital"].used.exact == c.cost_of_capital.wacc.exact == D("9")
-    c = base(e2(("wacc_direct", "8"), drop=("return_new_capital",)))
+    c = base(e2(("wacc_direct", "8"), settings=rule))
     assert c.inputs["return_new_capital"].used.exact == D("8")
     assert c.terminal.value.exact == D("266.2") * D("1.03") * D("0.75") / D("0.08")
 
@@ -845,7 +847,7 @@ def test_the_answer_holds_every_input_of_the_table_for_each_case():
     assert a.cases["base"].inputs["timing"].used == "middle"
     assert a.cases["base"].inputs["wacc_direct"].used is None
     # the places of the next spells exist and are empty
-    assert (a.implied, a.sensitivity, a.as_if, a.effects, a.peer_multiples) == (None, None, None, None, None)
+    assert a.peer_multiples is None
 
 
 def test_source_and_date_of_a_suggestion_pass_through():

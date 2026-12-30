@@ -39,6 +39,48 @@ from .model import (
     YearLine,
 )
 from .numbers import Num, exact, num, text, to_decimal
+from .sentences import (
+    BETA_BELOW_ZERO,
+    BORROW_BELOW,
+    BOTH_DEBT_COSTS,
+    COST_ABOVE_ZERO,
+    DIRECT_LINE,
+    DIRECT_LINE_NO_PARTS,
+    DILUTED_BELOW_BASIC,
+    FINANCIAL,
+    GROWTH_FOREVER,
+    LINE_BELOW_ZERO,
+    LOSSES_LEFT,
+    MARGIN_BELOW_ZERO,
+    MARGIN_WHOLE,
+    MISSING,
+    NAMES,
+    NEAR_COST,
+    NO_DILUTION,
+    NO_PRICE,
+    NO_RESULT,
+    NOT_AN_INPUT,
+    NOT_CARRIED,
+    NOT_COUNTED_INVESTMENTS,
+    NOT_COUNTED_PENSION,
+    OUTSIDE_RANGE,
+    PRICE_DAY_BEFORE,
+    PRICE_WITHOUT_DAY,
+    RELEVER,
+    RETURN_BELOW_GROWTH,
+    RETURN_ZERO,
+    REVENUE_FALL,
+    SALES_TO_CAPITAL,
+    SET_APART,
+    SHARES_ABOVE_ZERO,
+    SHARES_CHANGED,
+    SPLIT,
+    TAX_RATES_DIFFER,
+    TERMINAL_ON_LOSS,
+    TERMINAL_SHARE,
+    WEIGHT_BELOW_ZERO,
+    WEIGHTS,
+)
 
 HUNDRED = Decimal(100)
 MOST_YEARS = 50
@@ -50,37 +92,16 @@ SHARE_WARNING = Decimal(5) / HUNDRED  # §4f step 12: more than 5% either way
 SHARE_REFUSAL = Decimal(12) / Decimal(10)  # more than 1.2 times, or less than the count / 1.2
 GROWTH_FOREVER_CAP = Decimal(3)  # §4d: the lower of the risk-free rate and 3%
 
-FINANCIAL = ("A bank's debt is its raw material, not its financing, so a cost of all capital has no meaning here; "
-             "it comes with the banks' method.")
-NOT_AN_INPUT = "{id} is not an input."
-MISSING = "{name} is missing"
-REVENUE_FALL = "Revenue cannot fall by 100% or more in a year."
-SALES_TO_CAPITAL = "Sales to capital must be above zero."
-COST_ABOVE_ZERO = "The cost of capital must be above zero."
-BETA_BELOW_ZERO = "A beta below zero is not accepted: it would say the shares rise when the market falls, for ever."
-RELEVER = "The debt weight for beta must be below 100%: with no equity left, beta has no value."
-WEIGHTS = "The weights of debt and equity add up to {sum}%, not 100%."
-GROWTH_FOREVER = ("Growth for ever of {g}% is at or above the cost of capital of {w}%: the value would be without "
-                  "limit. Lower the growth or raise the cost of capital.")
-RETURN_ZERO = ("With a return on new capital of 0% the investment that growth needs has no value: set a return, or "
-               "a growth for ever of 0%.")
-SHARES_ABOVE_ZERO = "The number of shares must be above zero."
-SPLIT = ("the number of shares changed by a factor of {n} after the balance-sheet day (a split, or a very large "
-         "issue): {a} on {a_day}, {b} on {b_day}")
-DIRECT_LINE = ("The cost of capital is set directly at {x}%. The parts below are not used; they would give {y}%. "
-               "The value is carried from the balance-sheet day to the day of the price at this same {x}%.")
-DIRECT_LINE_NO_PARTS = ("The cost of capital is set directly at {x}%. The parts below are not used. The value is "
-                        "carried from the balance-sheet day to the day of the price at this same {x}%.")
-# Sentences the specification asks for without giving their words (reported to the owner with this spell):
-NO_RESULT = "The calculation has no result for these inputs."
-SHARES_CHANGED = ("The number of shares on the cover changed by more than 5% after the balance-sheet day: {a} on "
-                  "{a_day}, {b} on {b_day}.")
-BOTH_DEBT_COSTS = "Both the cost of debt and its spread are set and neither is marked as in use: the cost of debt is used."
-LOSSES_LEFT = "Losses of {amount} are still carried after the last forecast year; the terminal year does not use them."
-NOT_CARRIED = "The value is not carried to the day of the price: the rate is at or below \u2212100% a year."
-NOT_COUNTED = {"long_term_investments": "long-term investments are not counted",
-               "pension_deficit": "pension and other retirement deficits are not taken off"}
-NO_PRICE = "no stored price"
+NOT_COUNTED = {"long_term_investments": NOT_COUNTED_INVESTMENTS, "pension_deficit": NOT_COUNTED_PENSION}
+# §4m, the table's last column: the sensible range of a value of mine, in the input's own unit
+RANGES = {
+    "growth": (-20, 60), "margin": (-30, 70), "sales_to_capital": (Decimal(2) / 10, 20), "wacc_direct": (3, 20),
+    "risk_free": (0, 10), "beta_unlevered": (Decimal(3) / 10, 2), "relever_debt_weight": (0, 80),
+    "equity_premium": (2, 10), "debt_spread": (0, 15), "tax_capital": (0, 40), "debt_weight": (0, 80),
+    "tax_start": (0, 40), "tax_end": (0, 40),
+}
+BRIDGE_IDS = ("cash", "long_term_investments", "debt", "pension_deficit", "preferred_shares", "minority_interests")
+TERMINAL_SHARE_LIMIT = Decimal(75)  # §4d: above 75% of the value of the operating assets, a warning
 
 
 @dataclass
@@ -103,7 +124,9 @@ class _Facts:
     price: Decimal | None
     price_day: date | None
     leases: Decimal | None
+    last_growth: Decimal | None = None
     cover: Decimal | None = None
+    averages: bool = False  # both the diluted and the basic number of the report are there
     cover_day: str = ""
     diluted: Decimal | None = None
     basic: Decimal | None = None
@@ -171,7 +194,7 @@ def _facts(figures: Figures, refuse: Any) -> _Facts | None:
         numbers[name] = to_decimal(raw)
         if raw is None:
             refuse(name, MISSING.format(name=name))
-        elif numbers[name] is None:
+        elif numbers[name] is None or (name == "revenue" and numbers[name] < 0):
             refuse(name, NOT_AN_INPUT.format(id=name))
     balance_day = _day(figures.balance_day)
     if figures.balance_day is None:
@@ -179,7 +202,7 @@ def _facts(figures: Figures, refuse: Any) -> _Facts | None:
     elif balance_day is None:
         refuse("balance_day", NOT_AN_INPUT.format(id="balance_day"))
     optional: dict[str, Decimal | None] = {}
-    for name, positive in (("price", True), ("operating_lease_liabilities", False)):
+    for name, positive in (("price", True), ("operating_lease_liabilities", False), ("last_growth", False)):
         raw = getattr(figures, name)
         optional[name] = to_decimal(raw)
         if raw is not None and (optional[name] is None or (positive and optional[name] <= 0)):
@@ -205,12 +228,12 @@ def _facts(figures: Figures, refuse: Any) -> _Facts | None:
             days[name] = raw if isinstance(raw, str) else ""
     if None in (numbers["revenue"], numbers["operating_margin"], numbers["invested_capital"], balance_day):
         return None
-    whole = None not in (counts.get("cover"), counts.get("diluted_average"), counts.get("basic_average"))
+    averages = None not in (counts.get("diluted_average"), counts.get("basic_average"))
     return _Facts(
         revenue=numbers["revenue"], margin=numbers["operating_margin"], capital=numbers["invested_capital"],
         balance_day=balance_day, price=optional["price"], price_day=price_day,
-        leases=optional["operating_lease_liabilities"],
-        cover=counts.get("cover") if whole else None, cover_day=days.get("cover_day", ""),
+        leases=optional["operating_lease_liabilities"], last_growth=optional["last_growth"],
+        cover=counts.get("cover"), averages=averages, cover_day=days.get("cover_day", ""),
         diluted=counts.get("diluted_average"), basic=counts.get("basic_average"),
         newest=counts.get("newest_cover"), newest_day=days.get("newest_cover_day", ""),
     )
@@ -293,6 +316,11 @@ def _value(request: Request) -> Answer:
         for name, read in (("years", years), ("growth_years", growth_years), ("money_digits", money)):
             if read is None:
                 refuse(name, NOT_AN_INPUT.format(id=name))
+        fixed_return = to_decimal(settings.return_new_capital)
+        if settings.return_new_capital is not None and fixed_return is None:
+            refuse("return_new_capital", NOT_AN_INPUT.format(id="return_new_capital"))
+        if not isinstance(settings.implied_driver, str) or settings.implied_driver not in ("growth", "margin"):
+            refuse("implied_driver", NOT_AN_INPUT.format(id="implied_driver"))
     if general:
         return Answer(refusals=tuple(general), warnings=(), cases=blank)
     if figures.financial is not False:
@@ -301,11 +329,13 @@ def _value(request: Request) -> Answer:
     facts = _facts(figures, refuse)
     if general or facts is None:
         return Answer(refusals=tuple(general), warnings=(), cases=blank)
-    book = _book(values, years)
+    mine, refused = ((), ()) if request.document is None else values_from_document(request.document)
+    book = _book([*values, *mine], years)
+    book.refusals.extend(refused)  # the refusals of the document's own shape arrive with the answer
     cases: dict[str, CaseAnswer] = {}
     for name in CASES:
         try:
-            cases[name] = _Case(name, book, facts, years, growth_years, money).answer()
+            cases[name] = _Case(name, book, facts, years, growth_years, money, fixed_return).answer()
         except ArithmeticError:
             cases[name] = CaseAnswer(name=name, refusals=(Refusal("calculation", name, NO_RESULT),))
     refusals: list[Refusal] = []
@@ -314,13 +344,18 @@ def _value(request: Request) -> Answer:
         refusals.extend(r for r in case.refusals if r not in refusals)
         warnings.extend(w for w in case.warnings if w not in warnings)
     price = None if facts.price is None else num(facts.price, PER_SHARE_DIGITS)
-    return Answer(refusals=tuple(refusals), warnings=tuple(warnings), cases=cases, price=price)
+    from .around import Around  # here, not above: around.py builds on this file
+
+    around = Around(book, facts, years, growth_years, money, fixed_return, cases)
+    return Answer(refusals=tuple(refusals), warnings=tuple(warnings), cases=cases, price=price,
+                  effects=around.effects(), as_if=around.as_if())
 
 
 # ---------------------------------------------------------------------------------------------------- one case
 class _Case:
-    def __init__(self, name: str, book: _Book, facts: _Facts, years: int, growth_years: int, money: int) -> None:
-        self.name, self.book, self.facts = name, book, facts
+    def __init__(self, name: str, book: _Book, facts: _Facts, years: int, growth_years: int, money: int,
+                 fixed_return: Decimal | None = None) -> None:
+        self.name, self.book, self.facts, self.fixed_return = name, book, facts, fixed_return
         self.years, self.growth_years, self.money = years, growth_years, money
         self.refusals: list[Refusal] = [r for r in book.refusals if r.case in (name, ALL_THREE)]
         self.warnings: list[Warning] = []
@@ -472,16 +507,13 @@ class _Case:
         carry_rate = direct if direct is not None else equity_cost
 
         # §4d: growth for ever and the return on new capital
-        forever_s = self.suggested("growth_forever")
-        if forever_s is None and risk_free is not None:
-            forever_s = min(risk_free, GROWTH_FOREVER_CAP)
+        forever_s = None if risk_free is None else min(risk_free, GROWTH_FOREVER_CAP)
         forever = self.plain("growth_forever", forever_s)
         if forever is None:
             self.missing("risk_free")
-        new_return_s = self.suggested("return_new_capital")
-        if new_return_s is None:
-            new_return_s = cost
-        new_return = self.plain("return_new_capital", new_return_s)
+        elif forever <= -HUNDRED:
+            self.refuse("growth_forever", REVENUE_FALL)  # REQ-2727: growth at or below -100% has no result
+        new_return = self.plain("return_new_capital", cost if self.fixed_return is None else self.fixed_return)
         if cost is not None and cost > 0 and forever is not None and forever >= cost:
             self.refuse("growth_forever", GROWTH_FOREVER.format(g=text(forever, 2), w=text(cost, 2)))
         if new_return is not None and new_return == 0 and forever is not None and forever != 0:
@@ -536,15 +568,36 @@ class _Case:
             if worth is None:
                 self.warn(rid, NOT_COUNTED[rid])
             amounts[rid] = worth if worth is not None else Decimal(0)
-        count_s = None if f.cover is None else core.shares_of_the_balance_sheet_day(f.cover, f.diluted, f.basic)
+        if f.cover is None:
+            count_s = None
+        elif not f.averages:
+            count_s = f.cover  # §4h: the count without dilution, with its warning below
+        else:
+            count_s = core.shares_of_the_balance_sheet_day(f.cover, f.diluted, f.basic)
         count = self.plain("share_count", count_s)
         count_mine = self.rows["share_count"].origin == "mine"
+        if not count_mine and f.cover is not None and not f.averages:
+            self.warn("share_count", NO_DILUTION)
+        elif not count_mine and f.cover is not None and f.diluted < f.basic:
+            self.warn("share_count", DILUTED_BELOW_BASIC.format(diluted=text(f.diluted, DIGITS["shares"]),
+                                                                basic=text(f.basic, DIGITS["shares"])))
         if count_mine and count <= 0:
             self.refuse("share_count", SHARES_ABOVE_ZERO)
 
         if self.refusals:
             return CaseAnswer(name=name, refusals=tuple(self.refusals), warnings=tuple(self.warnings),
                               inputs=self.rows)
+
+        # ------------------------------------------------- what stands on weak ground is said (§4m, §4j)
+        self.sensible(risk_free, cost, forever, new_return)
+        if relever_m is not None:
+            self.warn("relever_debt_weight", SET_APART.format(a=text(relever, 1), b=text(debt_w, 1)))
+        if tax_capital is not None and tax_capital != tax_end:
+            self.warn("tax_capital", TAX_RATES_DIFFER.format(a=text(tax_capital, 1), b=text(tax_end, 1)))
+        if f.margin < 0:
+            self.warn("margin_year_0", MARGIN_BELOW_ZERO.format(margin=text(f.margin, 1)))
+        if cost - forever < 1:
+            self.warn("growth_forever", NEAR_COST.format(g=text(forever, 2), w=text(cost, 2)))
 
         # ------------------------------------------------------------------ the working: §4b, §4d, §4e, §4i
         rate = cost / HUNDRED
@@ -586,11 +639,16 @@ class _Case:
         returns += (end.value - last.capital) * core.factor(rate, self.years)
         if losses_left > 0:
             self.warn("losses_carried", LOSSES_LEFT.format(amount=text(losses_left, money)))
+        share = tv_used / operating * HUNDRED if operating != 0 else Decimal(0)
+        if share > TERMINAL_SHARE_LIMIT:
+            self.warn("terminal_value", TERMINAL_SHARE.format(share=text(share, 1)))
+        if last.ebit < 0:
+            self.warn("terminal_value", TERMINAL_ON_LOSS.format(amount=text(last.ebit, money)))
         terminal = TerminalAnswer(
             nopat=num(end.nopat, money), reinvestment=num(end.reinvestment, money), fcff=num(end.fcff, money),
             value=num(end.value, money), present_value_year_end=num(tv_end, money),
             present_value_mid_year=num(tv_mid, money),
-            share=num(tv_used / operating * HUNDRED if operating != 0 else Decimal(0), 1),
+            share=num(share, 1),
             losses_left=num(losses_left, money))
         return_last = None if last.capital_opening == 0 else num(
             last.ebit * (1 - last.tax_rate) / last.capital_opening * HUNDRED, 1)
@@ -629,7 +687,12 @@ class _Case:
             each = core.per_share(equity, count)
         if f.price is None:
             self.warn("price", NO_PRICE)
-        if f.price_day is not None:
+        if f.price_day is None and f.price is not None:
+            self.warn("price", PRICE_WITHOUT_DAY)
+        if f.price_day is not None and f.price_day < f.balance_day:
+            self.warn("price", PRICE_DAY_BEFORE.format(price_day=f.price_day.isoformat(),
+                                                       balance_day=f.balance_day.isoformat()))
+        elif f.price_day is not None:
             days = (f.price_day - f.balance_day).days
             if carry_rate is None or carry_rate <= -HUNDRED:
                 self.warn("carry", NOT_CARRIED)
@@ -648,6 +711,57 @@ class _Case:
             per_share_balance_day=None if each is None else num(each, PER_SHARE_DIGITS), days_carried=days,
             per_share_price_day=None if at_price is None else num(at_price, PER_SHARE_DIGITS),
             difference=difference)
+
+    def sensible(self, risk_free: Decimal | None, cost: Decimal, forever: Decimal, new_return: Decimal) -> None:
+        """§4m, the table's last column: a value of mine outside its sensible range is used as it is, and said."""
+
+        def outside(rid: str, label: str, worth: Decimal, low: Any, high: Any) -> None:
+            kind = INPUTS[rid][0]
+            digits = self.money if kind == "money" else DIGITS[kind]
+            unit = "%" if kind in ("percent", "rate") else ""
+            if worth < low or worth > high:
+                self.warn(label, OUTSIDE_RANGE.format(
+                    name=NAMES[rid], value=text(worth, digits) + unit, low=text(Decimal(low), digits) + unit,
+                    high=text(Decimal(high), digits) + unit))
+
+        def driver(rid: str, label: str, worth: Decimal) -> None:
+            if rid == "margin" and worth >= HUNDRED:
+                self.warn(label, MARGIN_WHOLE)
+            else:
+                outside(rid, label, worth, *RANGES[rid])
+
+        for rid, row in self.rows.items():
+            if rid in ("debt_weight", "equity_weight") and row.origin in ("mine", "follows") and row.used.exact < 0:
+                self.warn(rid, WEIGHT_BELOW_ZERO.format(which="debt" if rid == "debt_weight" else "equity",
+                                                        value=text(row.used.exact, 1)))
+            if row.origin != "mine" or not isinstance(row.used, Num):
+                continue
+            worth = row.used.exact
+            suggestion = row.suggestion.exact if isinstance(row.suggestion, Num) else None
+            if rid in DRIVERS:
+                driver(rid, rid, worth)
+            elif rid == "debt_spread" and worth < 0:
+                self.warn(rid, BORROW_BELOW)
+            elif rid == "cost_of_debt" and risk_free is not None:
+                outside(rid, rid, worth, risk_free, 20)
+            elif rid == "growth_forever":
+                outside(rid, rid, worth, -2, GROWTH_FOREVER_CAP if risk_free is None else min(risk_free,
+                                                                                              GROWTH_FOREVER_CAP))
+            elif rid == "return_new_capital" and worth < forever:
+                self.warn(rid, RETURN_BELOW_GROWTH.format(r=text(worth, 2), g=text(forever, 2)))
+            elif rid == "return_new_capital":
+                outside(rid, rid, worth, cost, 2 * cost)
+            elif rid in BRIDGE_IDS and worth < 0:
+                self.warn(rid, LINE_BELOW_ZERO.format(name=NAMES[rid], value=text(worth, self.money)))
+            elif rid in BRIDGE_IDS and suggestion is not None and suggestion > 0:
+                outside(rid, rid, worth, suggestion / 2, 2 * suggestion)
+            elif rid == "share_count" and suggestion is not None:
+                outside(rid, rid, worth, suggestion * 8 / 10, suggestion * 12 / 10)
+            elif rid in RANGES:
+                outside(rid, rid, worth, *RANGES[rid])
+        for rid in DRIVERS:
+            for year, worth in sorted(self.book.typed.get((rid, self.name), {}).items()):
+                driver(rid, f"{rid}_year_{year}", worth)
 
     def refusals_of(self, *ids: str) -> bool:
         return any(r.id in ids for r in self.refusals)

@@ -1,0 +1,111 @@
+"""Every sentence the engine can say, in one place, so that the owner can read them all.
+
+PART ONE holds the sentences whose words SPEC-0027 fixes. PART TWO holds the sentences the specification asks for
+without giving their words: they were written by the builder and wait for the owner's eye. A word in braces is a
+slot filled by code; no sentence comes from an AI model.
+"""
+from __future__ import annotations
+
+# ============================================================================== PART ONE: the specification's words
+# §4a
+FINANCIAL = ("A bank's debt is its raw material, not its financing, so a cost of all capital has no meaning here; "
+             "it comes with the banks' method.")
+# §4m, the table: hard refusals
+NOT_AN_INPUT = "{id} is not an input."
+REVENUE_FALL = "Revenue cannot fall by 100% or more in a year."
+SALES_TO_CAPITAL = "Sales to capital must be above zero."
+COST_ABOVE_ZERO = "The cost of capital must be above zero."
+BETA_BELOW_ZERO = "A beta below zero is not accepted: it would say the shares rise when the market falls, for ever."
+RELEVER = "The debt weight for beta must be below 100%: with no equity left, beta has no value."
+WEIGHTS = "The weights of debt and equity add up to {sum}%, not 100%."
+GROWTH_FOREVER = ("Growth for ever of {g}% is at or above the cost of capital of {w}%: the value would be without "
+                  "limit. Lower the growth or raise the cost of capital.")
+RETURN_ZERO = ("With a return on new capital of 0% the investment that growth needs has no value: set a return, or "
+               "a growth for ever of 0%.")
+SHARES_ABOVE_ZERO = "The number of shares must be above zero."
+# §4m, the table: warnings with their own words
+MARGIN_WHOLE = "Operating profit would be the whole of revenue or more."
+BORROW_BELOW = "The company would borrow below the risk-free rate."
+RETURN_BELOW_GROWTH = ("A return of {r}% does not pay for growth of {g}%: the firm would invest more than it earns, "
+                       "for ever.")
+# §4m, rules 2 and 4, and "What each change did"
+DIRECT_LINE = ("The cost of capital is set directly at {x}%. The parts below are not used; they would give {y}%. "
+               "The value is carried from the balance-sheet day to the day of the price at this same {x}%.")
+SET_APART = ("Beta is given the debt of a company with {a}% debt; the cost of capital is weighted with {b}% debt. "
+             "You set them apart.")
+EFFECTS_LINE = "The single effects need not add up to the total: the assumptions work on each other."
+# §4f, step 12 (the specification gives the words and asks for "both counts and their days", added after the colon)
+SPLIT = ("the number of shares changed by a factor of {n} after the balance-sheet day (a split, or a very large "
+         "issue): {a} on {a_day}, {b} on {b_day}")
+# §4f step 3, §4g, REQ-2714
+NOT_COUNTED_INVESTMENTS = "long-term investments are not counted"
+NO_PRICE = "no stored price"
+MISSING = "{name} is missing"
+# §4g, what the price implies (revenue growth; the specification gives no form for the margin)
+IMPLIED_ONE = ("At {price} dollars the price equals our value if revenue grows {x}% a year for {n} years, the other "
+               "assumptions unchanged; the Base assumption is {base}%.")
+IMPLIED_NONE = "No growth rate between {low}% and {high}% gives today's price with the other assumptions at Base"
+IMPLIED_SEVERAL = ("{count} growth rates give today's price with the other assumptions at Base: {list}. Between "
+                   "them our value is {side} the price")
+
+# ================================================= PART TWO: written by the builder, for the owner to read and change
+# the cost of capital set directly while a part is missing: the specification's line without "they would give"
+DIRECT_LINE_NO_PARTS = ("The cost of capital is set directly at {x}%. The parts below are not used. The value is "
+                        "carried from the balance-sheet day to the day of the price at this same {x}%.")
+# an input set combination for which no formula has a result and no sentence of the specification fits
+NO_RESULT = "The calculation has no result for these inputs."
+# §4f step 12: "a warning shows both counts and their days"
+SHARES_CHANGED = ("The number of shares on the cover changed by more than 5% after the balance-sheet day: {a} on "
+                  "{a_day}, {b} on {b_day}.")
+# §4m rule 5: "a request with both and no such mark uses cost_of_debt and says so"
+BOTH_DEBT_COSTS = ("Both the cost of debt and its spread are set and neither is marked as in use: the cost of debt "
+                   "is used.")
+# §4d and §4j: "losses still carried after year 10"
+LOSSES_LEFT = "Losses of {amount} are still carried after the last forecast year; the terminal year does not use them."
+# the owner's answer of 2026-12-30 to the builder's point 16: a last forecast year at a loss
+TERMINAL_ON_LOSS = ("The terminal value rests on a loss: operating income of the last forecast year is {amount}, and "
+                    "the formula carries it on for ever.")
+# §4f step 12 with a rate at or below -100%: the power has no result
+NOT_CARRIED = "The value is not carried to the day of the price: the rate is at or below \u2212100% a year."
+# §4f step 6: "not taken off, with a warning"
+NOT_COUNTED_PENSION = "pension and other retirement deficits are not taken off"
+# §4m, the table's last column: "outside it a warning"
+OUTSIDE_RANGE = "{name} of {value} is outside the sensible range of {low} to {high}."
+# §4m: "below 0 the warning names the line"; "a weight below 0 is warned of"
+LINE_BELOW_ZERO = "{name} is below zero: {value}."
+WEIGHT_BELOW_ZERO = "The weight of {which} is below zero: {value}%."
+# §4c and §4m: "within one percentage point of it, a warning"
+NEAR_COST = "Growth for ever of {g}% is within one percentage point of the cost of capital of {w}%."
+# §4d and §4j: the terminal value above 75% of the value of the operating assets, "with the number"
+TERMINAL_SHARE = "The terminal value is {share}% of the value of the operating assets."
+# §4j: operating margin of year 0 below zero
+MARGIN_BELOW_ZERO = "The operating margin of year 0 is {margin}%: below zero."
+# §4m rule 6: "when tax_capital and tax_end differ, one line says so with both"
+TAX_RATES_DIFFER = ("The tax rate in the cost of capital is {a}%; the tax rate on operating profit in the last "
+                    "forecast year and after is {b}%.")
+# §4g, the sensitivity table: "a cell that breaks a limit of §4d is empty with its reason" uses GROWTH_FOREVER and
+# COST_ABOVE_ZERO of part one.
+
+# §4g with a price that has no day, or a day before the balance-sheet day: nothing is carried back silently
+PRICE_WITHOUT_DAY = "The price has no day: the value is not carried to it, and no difference from the price is shown."
+PRICE_DAY_BEFORE = ("The day of the price, {price_day}, is before the balance-sheet day, {balance_day}: the value is "
+                    "not carried back to it, and no difference from the price is shown.")
+# §4h: "the basic count is used, with a warning"; and a report whose diluted number is below its basic number
+NO_DILUTION = ("The diluted and basic numbers of shares could not both be read: the count on the cover is used "
+               "without the effect of options and awards.")
+DILUTED_BELOW_BASIC = "The diluted number of shares, {diluted}, is below the basic number, {basic}: the count is made smaller by it."
+
+# The name of each input inside a sentence of part two (§4m's table, "Name on the page", shortened).
+NAMES = {
+    "growth": "Revenue growth", "margin": "The operating margin reached", "sales_to_capital": "Sales to capital",
+    "wacc_direct": "The cost of capital", "risk_free": "The risk-free rate", "beta_unlevered": "Beta without debt",
+    "relever_debt_weight": "The debt weight for beta", "equity_premium": "The equity risk premium",
+    "debt_spread": "The spread of the cost of debt", "cost_of_debt": "The cost of debt",
+    "tax_capital": "The tax rate in the cost of capital", "debt_weight": "The weight of debt",
+    "equity_weight": "The weight of equity", "tax_start": "The tax rate on operating profit of year 1",
+    "tax_end": "The tax rate on operating profit of the last year", "growth_forever": "Growth for ever",
+    "return_new_capital": "The return on new capital", "cash": "Cash and short-term investments",
+    "long_term_investments": "Long-term investments", "debt": "Borrowings",
+    "pension_deficit": "Pension and other retirement deficits", "preferred_shares": "Preferred shares",
+    "minority_interests": "Non-controlling interests", "share_count": "The number of shares",
+}

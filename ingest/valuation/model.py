@@ -63,7 +63,7 @@ WORDS = {"timing": ("middle", "end"), COST_OF_DEBT_FROM: ("spread", "cost")}
 # Inputs whose suggestion the engine makes itself, so a suggestion sent for one is refused: §4m's table says
 # "none", "follows", or names a rule on other inputs of the same request.
 NO_SUGGESTION_FROM_OUTSIDE = ("wacc_direct", "relever_debt_weight", "cost_of_debt", "equity_weight", "share_count",
-                              "timing", COST_OF_DEBT_FROM)
+                              "timing", "growth_forever", "return_new_capital", COST_OF_DEBT_FROM)
 
 
 @dataclass(frozen=True)
@@ -100,6 +100,7 @@ class Figures:
     price_day: Any = None
     shares: Any = None
     operating_lease_liabilities: Any = None  # shown in the bridge, never taken off (§4f step 5)
+    last_growth: Any = None  # revenue growth of year 0 itself, in percent: §4l's "last year" (its margin is above)
     financial: Any = False
 
 
@@ -108,6 +109,11 @@ class Settings:
     years: Any = 10  # forecast years; the hand examples of §4k use 3 and 5
     growth_years: Any = 5  # growth is held and the margin target is reached in this year
     money_digits: Any = 0  # digits of an amount in millions; the hand examples show 3
+    implied_driver: Any = "growth"  # §4g: the driver searched for the price, "growth" or "margin"
+    # For the hand examples of SPEC-0027 only, as their number of years is: the suggested return on new capital is
+    # this figure. Examples §4k (second), §4m (b) and (d) hold it at 12% while the cost of capital moves; in a real
+    # valuation it stays None and the suggestion is the rule's, the cost of capital in use (§4d).
+    return_new_capital: Any = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +121,7 @@ class Request:
     figures: Any
     values: Any
     settings: Any = Settings()
+    document: Any = None  # §4m's document of the owner's values (`shared`, `bear`, `base`, `bull`), read with `values`
 
 
 # ------------------------------------------------------------------------------------------------ the answer
@@ -238,6 +245,82 @@ class CaseAnswer:
     days_carried: int | None = None
     per_share_price_day: Num | None = None
     difference: Num | None = None  # (value per share / price - 1) x 100
+
+
+@dataclass(frozen=True)
+class Effect:
+    """§4m, "What each change did": the value per share with this change alone on top of all suggestions, and
+    the difference from the value at all suggestions, in dollars and in percent of that value."""
+
+    id: str  # an input's id; all typed years of one driver in one case are one change, "{driver}_years"
+    scope: str  # "all three" or the case the value belongs to
+    measured_on: str  # the case whose value is compared: Base for a value for all three
+    value: Num | None
+    dollars: Num | None
+    percent: Num | None
+
+
+@dataclass(frozen=True)
+class Effects:
+    at_suggestions: Any  # {case: Num | None}: the value per share with no value of mine at all
+    changes: tuple[Effect, ...]
+    together: Any  # {case: Effect}: all my changes together, per case; the page's one line is Base's
+    line: str | None  # the fixed line, when there is more than one change
+
+
+@dataclass(frozen=True)
+class AsIfDriver:
+    last: Num  # the last fiscal year's value, L
+    direction: str  # "above" the rule's Bull by more than 5 points, or "below" its Bear
+    rule_bear: Num
+    rule_base: Num | None
+    rule_bull: Num
+    value: Num | None  # the value per share if L held; None when L is too far from any history to carry forward
+    too_far: bool
+
+
+@dataclass(frozen=True)
+class AsIf:
+    """§4l. Base's, as used. `growth` and `margin` are None where the last year is not far outside."""
+
+    base: Num | None
+    growth: AsIfDriver | None
+    margin: AsIfDriver | None
+    both: Num | None
+
+
+@dataclass(frozen=True)
+class Implied:
+    """§4g, what the price implies: the value of one driver of Base that makes our value equal the price."""
+
+    driver: str
+    outcome: str  # "one", "none", "several" or "no stored price"
+    solutions: tuple[Num, ...]  # lowest first, none preferred
+    base: Num | None  # the Base assumption of the driver
+    low: Num | None  # the ends of the range searched, and the values per share there
+    high: Num | None
+    value_at_low: Num | None
+    value_at_high: Num | None
+    between: str | None  # with several: is our value "above" or "below" the price between the first two
+    sentence: str | None
+
+
+@dataclass(frozen=True)
+class SensitivityCell:
+    cost_of_capital: Num
+    growth_forever: Num
+    value: Num | None
+    reason: str | None  # why the cell is empty
+    nearest_the_price: bool
+
+
+@dataclass(frozen=True)
+class Sensitivity:
+    """§4g: Base's value per share, five costs of capital (rows) against five growth rates for ever (columns)."""
+
+    costs_of_capital: tuple[Num, ...]
+    growth_rates: tuple[Num, ...]
+    rows: tuple[tuple[SensitivityCell, ...], ...]
 
 
 @dataclass(frozen=True)
