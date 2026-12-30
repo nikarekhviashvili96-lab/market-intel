@@ -80,10 +80,16 @@ def test_the_value_before_the_items_is_taken_when_a_segment_has_both() -> None:
     assert found.segments == {"own:OneMember": 60, "own:TwoMember": 40} and found.difference == 0
 
 
-def test_an_item_given_segment_by_segment_is_added_once() -> None:
+def test_an_item_given_only_segment_by_segment_is_no_item_of_the_company_and_the_verdict_says_when_it_closes_the_sum() -> None:
+    """Until 2026-12-30 this test asked for the fault: such an item was added as if the company gave it (Boeing's 562 once too often)."""
     by_segment = (fact(-2, ONE, (ITEM, ELIMINATION)), fact(-1, TWO, (ITEM, ELIMINATION)))
     parts = (fact(97), fact(60, ONE, (ITEM, OPERATING)), fact(40, TWO, (ITEM, OPERATING)), *by_segment)
-    assert table(*parts).items == {ELIMINATION: -3} == table(*parts, fact(-3, (ITEM, ELIMINATION))).items
+    alone = table(*parts)
+    assert not alone.items and alone.inside == {ELIMINATION: -3} and alone.difference == -3
+    assert alone.verdict == "exact with the items the file gives segment by segment"
+    assert table(fact(96), *parts[1:]).verdict == "not shown: the segments and the other items are not the company's total"
+    given = table(*parts, fact(-3, (ITEM, ELIMINATION)))
+    assert given.items == {ELIMINATION: -3} and given.verdict == "exact"
 
 
 def test_the_sum_of_segments_among_the_segments_is_not_added() -> None:
@@ -188,3 +194,162 @@ def test_the_counts_are_limited(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_file_nested_deep_is_read_without_harm() -> None:
     deep = "<inv:x>" * 50_000 + "</inv:x>" * 50_000
     assert segments.read(file(deep, fact(1, ONE)), CIK, (REVENUE,)).figures
+
+
+# ── the ten companies (the owner's word of 2026-12-30): general rules, each from the file ──────────────────────────
+OLD, OLDER = ("2024-01-01", "2024-12-31"), ("2023-01-01", "2023-12-31")
+PROFIT = "inv:SegmentProfit"
+
+
+def test_sales_between_segments_given_segment_by_segment_stand_inside_the_segments_and_are_not_added_again() -> None:
+    """The fault of the first proof: a company's removal of them (-9) is its own line; the 4 and the 5 are parts of the 60 and the 49."""
+    found = table(fact(100), fact(60, ONE, (ITEM, OPERATING)), fact(49, TWO, (ITEM, OPERATING)), fact(4, ONE, (ITEM, ELIMINATION)),
+                  fact(5, TWO, (ITEM, ELIMINATION)), fact(-9, (ITEM, "inv:UnallocatedAndEliminationsMember")))
+    assert found.items == {"own:UnallocatedAndEliminationsMember": -9} and found.inside == {ELIMINATION: 9}
+    assert found.difference == 0 and found.verdict == "exact"
+
+
+def wide(*facts: str) -> dict[str, list[segments.Table]]:
+    """Every name a file gives by segment."""
+    return segments.by_name(segments.read(file(*facts), CIK, None))
+
+
+@pytest.mark.parametrize("corporate", [(SEG, CORPORATE), (SEG, "us-gaap:CorporateAndOtherMember"), (SEG, "inv:UnallocatedCorporateCostsMember"),
+                                       (SEG, "inv:CorporateMember"), (ITEM, "inv:AnythingMember")])
+def test_a_corporate_line_is_an_item_on_whichever_axis_it_stands(corporate: tuple[str, str]) -> None:
+    found = table(fact(8, tag=INCOME), fact(7, ONE, tag=INCOME), fact(4, TWO, tag=INCOME), fact(-3, corporate, tag=INCOME), tag=INCOME)
+    assert set(found.segments) == {"own:OneMember", "own:TwoMember"} and list(found.items.values()) == [-3] and found.verdict == "exact"
+
+
+def test_a_segment_whose_name_only_begins_like_a_corporate_line_stays_a_segment() -> None:
+    found = table(fact(100), fact(60, ONE), fact(40, (SEG, "inv:CorporateAndInvestmentBankMember")))
+    assert len(found.segments) == 2 and not found.items
+
+
+@pytest.mark.parametrize("total", [(SEG, "us-gaap:ReportableSegmentsMember"), (SEG, OPERATING), (ITEM, OPERATING), (SEG, segments.SUBTOTAL)])
+def test_a_companys_own_sum_of_its_segments_is_never_added(total: tuple[str, str]) -> None:
+    found = table(fact(100), fact(60, ONE), fact(40, TWO), fact(100, total))
+    assert found.verdict == "exact" and list(found.subtotals.values()) == [100]
+
+
+def test_a_company_with_one_segment_has_one_segment_that_is_the_company() -> None:
+    found = table(fact(100), fact(100, ONE))
+    assert len(found.segments) == 1 and found.verdict == "exact"
+
+
+def test_a_year_that_does_not_add_up_to_the_dollar_says_why_and_is_not_exact() -> None:
+    assert table(fact(100), fact(60, ONE), fact(39, TWO)).verdict == "not shown: the segments and the other items are not the company's total"
+    assert table(fact(60, ONE), fact(40, TWO)).verdict == "not shown: the file gives no total of the company beside the segments"
+    own_sum = table(fact(90), fact(60, ONE, (ITEM, OPERATING)), fact(40, TWO, (ITEM, OPERATING)), fact(100, (ITEM, OPERATING)))
+    assert own_sum.verdict.startswith("not shown: the segments are the company's own sum of them")
+    twice = table(fact(100), fact(60, ONE), fact(40, TWO), fact(41, TWO))
+    assert twice.verdict == "not shown: an amount is given with two values"
+
+
+def test_the_difference_found_under_another_name_is_a_hint_and_no_verdict() -> None:
+    other = "inv:OtherCorporateIncome"
+    found = wide(fact(103), fact(60, ONE), fact(40, TWO), fact(3, (ITEM, CORPORATE), tag=other), fact(1, ONE, tag=other))
+    [year] = found[REVENUE]
+    assert segments.elsewhere(found, year) == ["own:OtherCorporateIncome"] and year.verdict.startswith("not shown")
+    exact = wide(fact(100), fact(60, ONE), fact(40, TWO), fact(0, (ITEM, CORPORATE), tag=other), fact(1, ONE, tag=other))
+    assert segments.elsewhere(exact, exact[REVENUE][0]) == []  # no difference, so nothing to look for: a zero elsewhere explains nothing
+
+
+def test_without_names_every_figure_with_a_unit_is_read_and_a_text_is_passed_over() -> None:
+    text = f'<inv:PolicyTextBlock contextRef="c1">{"long " * 500}</inv:PolicyTextBlock>'
+    found = wide(text, fact(100), fact(100, ONE), fact(7, ONE, tag=PROFIT), fact(3, ONE, tag="inv:Headcount", unit="each"))
+    assert set(found) == {REVENUE, "own:SegmentProfit"}
+
+
+# ── operating income under another measure's name ──────────────────────────────────────────────────────────────────
+BEFORE_TAX = "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+
+
+def profit(*tags: str) -> tuple[str, str] | None:
+    return segments.chosen(wide(fact(100), fact(100, ONE), *(fact(5, ONE, tag=tag) for tag in tags))).get("operating income")
+
+
+def test_operating_income_is_taken_under_its_own_name_first_and_otherwise_under_the_nearest_measure_which_is_said() -> None:
+    assert profit(PROFIT, BEFORE_TAX, INCOME) == (INCOME, "its own name")
+    assert profit("us-gaap:GrossProfit", BEFORE_TAX, PROFIT) == ("own:SegmentProfit", "another measure's name")
+    assert profit("us-gaap:GrossProfit", BEFORE_TAX) == (BEFORE_TAX, "another measure's name")
+    assert profit("us-gaap:GrossProfit", "us-gaap:NetIncomeLoss") == ("us-gaap:GrossProfit", "another measure's name")
+
+
+@pytest.mark.parametrize("tag", ["us-gaap:NetIncomeLoss", "inv:SegmentNetIncomeLoss", "us-gaap:IncomeTaxExpenseBenefit", "us-gaap:InterestIncomeOperating", "inv:SegmentRevenueAndIncome",
+                                 "us-gaap:OperatingExpenses", "us-gaap:Assets", "inv:OperatingCosts", "us-gaap:OtherNonoperatingIncomeExpense"])
+def test_a_name_that_is_no_profit_of_a_segment_is_never_taken_for_operating_income(tag: str) -> None:
+    assert profit(tag) is None
+
+
+def test_revenue_takes_the_first_of_its_names_the_file_gives_by_segment() -> None:
+    contract = "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"
+    assert segments.chosen(wide(fact(9, ONE, tag=contract)))["revenue"] == (contract, "its own name")
+    assert segments.chosen(wide(fact(9, ONE, tag=contract), fact(9, ONE)))["revenue"] == (REVENUE, "its own name")
+    assert segments.chosen(wide(fact(9, tag=contract), fact(9, (PRODUCT, "inv:ThingMember"), tag=contract))) == {}
+
+
+# ── several annual reports of one company ──────────────────────────────────────────────────────────────────────────
+A, B, C = (SEG, "inv:AMember"), (SEG, "inv:BMember"), (SEG, "inv:CMember")
+
+
+def year(period: tuple[str, str], *parts: tuple[tuple[str, str], int, int]) -> tuple[str, ...]:
+    """One year of a report: each segment with its revenue and its operating income, and the company's totals."""
+    rows = [fact(sum(revenue for _, revenue, _ in parts), period=period), fact(sum(income for _, _, income in parts), period=period, tag=INCOME)]
+    for member, revenue, income in parts:
+        rows += [fact(revenue, member, period=period), fact(income, member, period=period, tag=INCOME)]
+    return tuple(rows)
+
+
+def joined(*reports: tuple[str, ...]) -> segments.Series:
+    return segments.series([wide(*report) for report in reports])
+
+
+def ends(found: segments.Series, line: str = "revenue") -> list[int]:
+    return [table.end.year for table in found.years[line]]
+
+
+NEWEST = (*year(YEAR, (ONE, 60, 6), (TWO, 40, 4)), *year(OLD, (ONE, 50, 5), (TWO, 30, 3)))
+
+
+def test_an_older_report_adds_its_earlier_years_when_the_year_both_hold_is_the_same() -> None:
+    found = joined(NEWEST, (*year(OLD, (ONE, 50, 5), (TWO, 30, 3)), *year(OLDER, (ONE, 45, 4), (TWO, 25, 2))))
+    assert ends(found) == ends(found, "operating income") == [2025, 2024, 2023] and found.joined == 2 and not found.left_out and not found.renamed
+    assert all(table.verdict == "exact" for tables in found.years.values() for table in tables)
+
+
+def test_a_renamed_segment_is_known_by_its_amounts_in_the_year_both_hold_and_carries_its_new_name_back() -> None:
+    found = joined(NEWEST, (*year(OLD, (A, 50, 5), (TWO, 30, 3)), *year(OLDER, (A, 45, 4), (TWO, 25, 2))))
+    assert found.renamed == {"own:AMember": "own:OneMember"} and ends(found) == [2025, 2024, 2023]
+    assert found.years["revenue"][2].segments == {"own:OneMember": 45, "own:TwoMember": 25}
+    assert found.years["operating income"][2].segments == {"own:OneMember": 4, "own:TwoMember": 2}
+
+
+def test_segments_cut_anew_leave_the_older_years_out_with_the_reason() -> None:
+    found = joined(NEWEST, (*year(OLD, (A, 20, 2), (B, 25, 3), (C, 35, 3)), *year(OLDER, (A, 20, 2), (B, 20, 2), (C, 30, 2))), NEWEST)
+    assert ends(found) == [2025, 2024] and found.joined == 1
+    assert found.left_out == ["report 2: a year both hold has other segments (cut anew)", "report 3: the report after it was left out"]
+
+
+def test_a_restated_year_stands_as_the_newer_report_gives_it_and_the_years_before_it_are_left_out() -> None:
+    found = joined(NEWEST, (*year(OLD, (ONE, 48, 5), (TWO, 32, 3)), *year(OLDER, (ONE, 45, 4), (TWO, 25, 2))))
+    assert ends(found) == [2025, 2024] and found.years["revenue"][1].segments == {"own:OneMember": 50, "own:TwoMember": 30}
+    assert found.left_out == ["report 2: a year both hold has other amounts for the same segments (restated)"]
+
+
+def test_a_year_restated_in_the_profit_line_only_is_seen_too() -> None:
+    found = joined(NEWEST, (*year(OLD, (ONE, 50, 4), (TWO, 30, 4)), *year(OLDER, (ONE, 45, 4), (TWO, 25, 2))))
+    assert ends(found) == [2025, 2024] and found.left_out == ["report 2: a year both hold has other amounts for the same segments (restated)"]
+
+
+def test_two_segments_with_one_amount_are_not_told_apart_by_it_so_nothing_is_renamed() -> None:
+    newest = (*year(YEAR, (ONE, 60, 6), (TWO, 40, 4)), *year(OLD, (ONE, 30, 5), (TWO, 30, 3)))
+    found = joined(newest, (*year(OLD, (A, 30, 5), (B, 30, 3)), *year(OLDER, (A, 45, 4), (B, 25, 2))))
+    assert not found.renamed and found.left_out == ["report 2: a year both hold has other segments (cut anew)"]
+
+
+def test_a_report_without_a_year_in_common_or_without_the_same_lines_is_left_out() -> None:
+    assert joined(NEWEST, year(OLDER, (ONE, 45, 4), (TWO, 25, 2))).left_out == ["report 2: it has no year in common with the newer report"]
+    only_revenue = (fact(80, period=OLD), fact(50, ONE, period=OLD), fact(30, TWO, period=OLD))
+    assert joined(NEWEST, only_revenue).left_out == ["report 2: it does not give the same lines by segment"]
+    assert joined((fact(1),)).years == {} and joined().joined == 0

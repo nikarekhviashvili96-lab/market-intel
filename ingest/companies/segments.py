@@ -33,6 +33,17 @@ SEGMENTS = "us-gaap:StatementBusinessSegmentsAxis"
 ITEMS = ("srt:ConsolidationItemsAxis", "us-gaap:ConsolidationItemsAxis")
 OPERATING = ("us-gaap:OperatingSegmentsMember", "srt:OperatingSegmentsMember")
 SUBTOTAL = "us-gaap:ReportableSegmentAggregationBeforeOtherOperatingSegmentMember"  # a sum of segments among the segments
+# FROM MEMORY of the accounting board's list, not from a page we read: "ReportableSegmentsMember". The three real files of 2026-12-30 showed
+# OperatingSegmentsMember and IntersegmentEliminationMember. A name that is wrong here matches nothing; the run on the ten shows what is there.
+SUMS = frozenset({*OPERATING, SUBTOTAL, "us-gaap:ReportableSegmentsMember"})  # sums of segments: never added
+REVENUE = ("us-gaap:Revenues", "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+           "us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax")  # the first the file gives by segment; as in ingest/companies/us_gaap.json
+# No segment, on whichever axis, by what its name says, the list's ("CorporateNonSegmentMember", "IntersegmentEliminationMember") or the company's own:
+_OUTSIDE = re.compile(r":(?:\w*(?:Unallocated|Eliminat|Reconcil|NonSegment)\w*|Corporate(?:AndOther\w*)?Member)")
+INCOME = "us-gaap:OperatingIncomeLoss"
+OWN_NAME, OTHER_NAME = "its own name", "another measure's name"
+_PROFIT = re.compile("Profit|Income|Earnings")
+_NO_PROFIT = re.compile("Revenue|Expense|Cost|Interest|Nonoperating|OtherIncome|Comprehensive|EquityMethod|Investment|PerShare|NetIncome|Deferred|Payable|Paid")
 YEAR = (350, 380)  # days; a year of 52 or 53 weeks too
 MAX_CONTEXTS = 100_000
 MAX_FACTS = 50_000  # of the names asked for
@@ -73,6 +84,7 @@ class Table:
     segments: dict[str, Decimal] = field(default_factory=dict)
     items: dict[str, Decimal] = field(default_factory=dict)  # eliminations, the corporate part, other reconciling items
     subtotals: dict[str, Decimal] = field(default_factory=dict)  # sums the company gives itself; not added again
+    inside: dict[str, Decimal] = field(default_factory=dict)  # items given segment by segment, summed; they stand inside the segments
     unsure: int = 0
 
     @property
@@ -84,12 +96,28 @@ class Table:
         """The total less its parts; None without a total."""
         return None if self.total is None else self.total - self.added
 
+    @property
+    def verdict(self) -> str:
+        """Whether the segments with the corporate part and the eliminations are the company's total to the dollar. Only a year whose
+        verdict begins with "exact" may be shown; the others say why not."""
+        if self.unsure:
+            return "not shown: an amount is given with two values"
+        if self.total is None:
+            return "not shown: the file gives no total of the company beside the segments"
+        if self.difference == 0:
+            return "exact"
+        if self.inside and self.difference == sum(self.inside.values(), Decimal(0)):
+            return "exact with the items the file gives segment by segment"
+        if sum(self.segments.values(), Decimal(0)) in self.subtotals.values():
+            return "not shown: the segments are the company's own sum of them, but the lines between that sum and the total stand under other names"
+        return "not shown: the segments and the other items are not the company's total"
+
 
 # ── the file ───────────────────────────────────────────────────────────────────────────────────────────────────────
 class _Reader:
     """The handlers of one file. Depth 1 is the document, depth 2 its contexts, units and figures."""
 
-    def __init__(self, tags: frozenset[str]) -> None:
+    def __init__(self, tags: frozenset[str] | None) -> None:
         self.tags = tags
         self.spaces: dict[str, list[str]] = defaultdict(list)  # prefix → the addresses it stands for, the innermost last
         self.contexts: dict[str, dict[str, Any]] = {}
@@ -144,7 +172,7 @@ class _Reader:
             self.context = self.contexts[attrs.get("id", "")] = {"members": {}}
         elif space == XBRLI and local == "unit":
             self.unit, self.unit_id = [], attrs.get("id", "")
-        elif name in self.tags and attrs.get(NIL) not in ("true", "1"):
+        elif (name in self.tags if self.tags is not None else "unitRef" in attrs) and attrs.get(NIL) not in ("true", "1"):
             if len(self.facts) >= MAX_FACTS:
                 raise sec.NotRead("the file has more figures than this reader takes")
             self.collect(lambda text: self.facts.append((name, attrs, text)))
@@ -194,10 +222,11 @@ def named(space: str, local: str) -> str:
     return f"{standard[1] if standard else 'own'}:{local}"
 
 
-def read(body: bytes, cik: int, tags: Iterable[str]) -> Report:
-    """The amounts of money over a period that this file gives under these names for this company. NotRead, with a fixed sentence that
-    repeats nothing of the file, when it is not what was expected."""
-    reader = _Reader(frozenset(tags))
+def read(body: bytes, cik: int, tags: Iterable[str] | None) -> Report:
+    """The amounts of money over a period that this file gives under these names for this company; without names, under every name
+    (every figure with a unit: a text has none). NotRead, with a fixed sentence that repeats nothing of the file, when it is not what was
+    expected."""
+    reader = _Reader(None if tags is None else frozenset(tags))
     parser = expat.ParserCreate("utf-8", " ")  # read as UTF-8 whatever the file's first line names
     parser.buffer_text = True
     parser.StartElementHandler, parser.EndElementHandler, parser.CharacterDataHandler = reader.start, reader.end, reader.data
@@ -255,42 +284,162 @@ def _agreed(values: list[tuple[int, Decimal]]) -> Decimal | None:
 
 
 # ── the segments ───────────────────────────────────────────────────────────────────────────────────────────────────
-def tables(report: Report, tag: str) -> list[Table]:
-    """The years for which this name is given by segment, the newest first."""
-    years: dict[Year, Table] = {}
-    plain: dict[Year, dict[str, Decimal]] = defaultdict(dict)
-    detail: dict[Year, dict[str, list[Decimal]]] = defaultdict(lambda: defaultdict(list))
+def by_name(report: Report) -> dict[str, list[Table]]:
+    """Every name the file gives by segment → its years, the newest first. A member is judged by its name, on whichever of the two axes it
+    stands: a sum of segments is never added, a corporate part or an elimination is an item and no segment."""
+    years: dict[tuple[str, Year], Table] = {}
+    plain: dict[tuple[str, Year], dict[str, Decimal]] = defaultdict(dict)
     for place in (*report.figures, *report.unsure):
         members = dict(place.members)
         segment, items = members.pop(SEGMENTS, None), [members.pop(axis) for axis in ITEMS if axis in members]
-        if place.tag != tag or members or len(items) > 1 or not YEAR[0] <= (place.end - place.start).days + 1 <= YEAR[1]:
-            continue  # a figure with a further axis (a product, a country) is a part of a part
-        year = (place.start, place.end, place.currency)
-        table = years.setdefault(year, Table(tag, *year))
+        if members or len(items) > 1 or not YEAR[0] <= (place.end - place.start).days + 1 <= YEAR[1]:
+            continue  # a figure with a further axis (a product, a country) is a part of a part: only the segments themselves are read
+        key = (place.tag, (place.start, place.end, place.currency))
+        table = years.setdefault(key, Table(place.tag, *key[1]))
         if place in report.unsure:
             table.unsure += 1
             continue
         value, item = report.figures[place], items[0] if items else None
         if segment is None and item is None:
             table.total = value
-        elif segment == SUBTOTAL:
-            table.subtotals[segment] = value
+        elif segment in SUMS or (segment is None and item in SUMS):
+            table.subtotals[segment or item or ""] = value
         elif segment is None and item is not None:
-            (table.subtotals if item in OPERATING else table.items)[item] = value
-        elif segment is not None and item is None:
-            plain[year][segment] = value
-        elif segment is not None and item in OPERATING:
-            table.segments[segment] = value
-        elif item is not None:
-            detail[year][item].append(value)
-    for year, table in years.items():
-        table.segments = plain[year] | table.segments  # with "operating segments" it is the value before the items, the one to add them to
-        for item, values in detail[year].items():
-            table.items.setdefault(item, sum(values, Decimal(0)))  # an item given only segment by segment
-    found = [table for table in years.values() if table.segments]
-    return sorted(found, key=lambda table: (table.end, table.start, table.currency), reverse=True)
+            table.items[item] = value
+        elif _OUTSIDE.search(segment or "") and (item is None or item in SUMS):
+            table.items[segment or ""] = value
+        elif item is None:
+            plain[key][segment or ""] = value
+        elif item in SUMS:
+            table.segments[segment or ""] = value
+        else:  # an item of one segment, as its sales to the other segments: it stands inside the segment's own figure
+            table.inside[item] = table.inside.get(item, Decimal(0)) + value
+    found: dict[str, list[Table]] = defaultdict(list)
+    for key, table in years.items():
+        table.segments = plain[key] | table.segments  # with "operating segments" it is the value before the items, the one to add them to
+        if table.segments:
+            found[key[0]].append(table)
+    return {tag: sorted(tables, key=lambda table: (table.end, table.start, table.currency), reverse=True) for tag, tables in found.items()}
+
+
+def tables(report: Report, tag: str) -> list[Table]:
+    """The years for which this name is given by segment, the newest first."""
+    return by_name(report).get(tag, [])
 
 
 def axes(report: Report) -> Counter[tuple[str, ...]]:
     """Which axes stand beside the figures, and how often."""
     return Counter(tuple(sorted(axis for axis, _ in place.members)) for place in report.figures)
+
+
+def elsewhere(found: dict[str, list[Table]], table: Table) -> list[str]:
+    """When a year's sum is not the total: the other names under which the file gives, for the same year and as an item of the company, an
+    amount that is the difference to the dollar, with either sign. A hint for a reader of the proof; it changes no verdict."""
+    wanted = {table.difference, -table.difference} if table.difference else set()
+    return sorted(tag for tag, others in found.items() for other in others
+                  if tag != table.tag and (other.start, other.end, other.currency) == (table.start, table.end, table.currency)
+                  and wanted & set(other.items.values()))
+
+
+def chosen(found: dict[str, list[Table]]) -> dict[str, tuple[str, str]]:
+    """Our line → the name it has in this file, and how it was found. Operating income by segment may stand under another measure's name
+    ("segment profit", earnings before tax, gross profit): then that name is taken and SAID, and it is never called operating income."""
+    lines: dict[str, tuple[str, str]] = {}
+    for tag in REVENUE:
+        if tag in found:
+            lines.setdefault("revenue", (tag, OWN_NAME))
+    if INCOME in found:
+        lines["operating income"] = (INCOME, OWN_NAME)
+    else:
+        others = sorted((rank, -len(found[tag]), tag) for tag in found if (rank := _profit_rank(tag)) is not None)
+        if others:
+            lines["operating income"] = (others[0][2], OTHER_NAME)
+    return lines
+
+
+def _profit_rank(tag: str) -> int | None:
+    """How near to operating income a name by segment is: 0 a profit of the segment or of operations, 1 before tax, 2 gross; None for the rest."""
+    space, _, local = tag.partition(":")
+    if space == "us-gaap" and local.startswith("IncomeLossFromContinuingOperationsBeforeIncomeTaxes"):
+        return 1  # its long name ends in words the next line refuses
+    if not _PROFIT.search(local) or _NO_PROFIT.search(local):
+        return None
+    if re.search("Segment|Operating", local):
+        return 0
+    return 2 if tag == "us-gaap:GrossProfit" else None
+
+
+# ── several reports of one company ─────────────────────────────────────────────────────────────────────────────────
+@dataclass
+class Series:
+    """One company's years out of several annual reports, the newest report first."""
+
+    years: dict[str, list[Table]] = field(default_factory=dict)  # our line → its years, the newest first, each from the newest report that holds it
+    names: dict[str, list[str]] = field(default_factory=dict)  # our line → the names it had, report by report
+    joined: int = 0  # reports that gave a year
+    renamed: dict[str, str] = field(default_factory=dict)  # a segment's older name → its newest
+    left_out: list[str] = field(default_factory=list)  # why an older report gave no year
+
+
+def series(reports: list[dict[str, list[Table]]]) -> Series:
+    """Joins the reports. A year stands as its newest report gives it, so a restated year is the restated one. An older report adds its
+    earlier years only when every year both hold has the same segments with the same amounts, in revenue and in the profit line: under
+    the same names, or under other names one to one (renamed). Otherwise the company cut its segments anew, or restated them, and its
+    earlier years are in the old cut: they are left out, and so is every report before it."""
+    joined = Series()
+    for number, found in enumerate(reports, 1):
+        lines = chosen(found)
+        if number == 1:
+            joined.years = {line: list(found[tag]) for line, (tag, _) in lines.items()}
+            joined.names = {line: [tag] for line, (tag, _) in lines.items()}
+            joined.joined = 1 if lines else 0
+            continue
+        why = _join(joined, {line: found[tag] for line, (tag, _) in lines.items()})
+        if why:
+            joined.left_out.append(f"report {number}: {why}")
+            joined.left_out += [f"report {later}: the report after it was left out" for later in range(number + 1, len(reports) + 1)]
+            break
+        joined.joined += 1
+        for line, (tag, _) in lines.items():
+            joined.names[line].append(tag)
+    return joined
+
+
+def _both(joined: Series, older: dict[str, list[Table]]) -> list[tuple[str, Table, Table]]:
+    """The years both hold: the line, the newer report's table, the older one's."""
+    have = {(line, table.end, table.currency): table for line, new in joined.years.items() for table in new}
+    return [(line, have[line, table.end, table.currency], table) for line in joined.years for table in older[line]
+            if (line, table.end, table.currency) in have]
+
+
+def _join(joined: Series, older: dict[str, list[Table]]) -> str:
+    """Adds an older report's earlier years to `joined`, or says in fixed words why not."""
+    if not joined.years:
+        return "the newest report gives nothing by segment"
+    if set(older) != set(joined.years):
+        return "it does not give the same lines by segment"
+    both = _both(joined, older)
+    if not both:
+        return "it has no year in common with the newer report"
+    names: dict[str, str] = {}
+    for line, newer, table in both:  # renamed: in revenue the same amounts under other names; two of one amount fall together and fit nothing
+        amounts = sorted(table.segments.values())
+        if line == "revenue" and newer.segments != table.segments and amounts == sorted(newer.segments.values()):
+            names |= {old: name for old, value in table.segments.items() for name, other in newer.segments.items() if value == other and old != name}
+
+    def renamed(table: Table) -> dict[str, Decimal]:
+        return {names.get(name, name): value for name, value in table.segments.items()}
+
+    for _, newer, table in both:
+        if newer.segments != renamed(table):
+            same = set(newer.segments) == set(renamed(table))
+            return "a year both hold has other amounts for the same segments (restated)" if same else "a year both hold has other segments (cut anew)"
+    for line, new in joined.years.items():
+        have = {(table.end, table.currency) for table in new}
+        for table in older[line]:
+            if (table.end, table.currency) not in have:
+                table.segments = renamed(table)
+                new.append(table)
+        new.sort(key=lambda table: (table.end, table.start, table.currency), reverse=True)
+    joined.renamed |= names
+    return ""

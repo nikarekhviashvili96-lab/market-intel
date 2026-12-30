@@ -850,3 +850,33 @@ A one-off gain must not look like normal profit (the owner's order of 2026-12-30
   (by hand in `tests/test_companies_shapes.py`: 400 shown against a true 370). Liabilities worked out as a remainder also leave out the parent's
   temporary equity, and the whole temporary equity less the parent's is the outside owners'. Meta's debt of 2024 is held against print (29,535)
   on the cut of its report for 2024, `tests/fixtures/companies_sec_meta_2024.json`.
+
+Segments, the proof over all ten (the owner's word of 2026-12-30: "my yes to your proposal, after the proof over all ten"). Still a proof only:
+nothing stored, no page, no migration, no new permission in the workflow, no new address.
+
+- 2026-12-30 — **the mode "prove" now asks, for each of the ten, for the own data files of its three newest annual reports** (30 files; five fiscal
+  years when each holds three, and two years told twice, which is what shows a renamed, re-cut or restated segment). Every company's newest first,
+  then the one before, then the third. Expected: 58 requests in all (27 as before, 30 files, one folder's list for Meta, whose record names two
+  annual reports only: the third number comes from its figures); at most 117 if every name were other than expected. The first proof took 20 seconds for 30
+  requests; about two minutes are expected. No quarterly file in this run, other than the proposal said: the question here is the five years.
+- 2026-12-30 — limits kept and added: the reader's pace, size limit per answer, stop after a refusal and search for the contact line are untouched; new are
+  250 MB for all data files together and 300 seconds from the start, after which no further file is asked for (the step's limit stays seven minutes).
+  The log holds fixed words and counts; names and amounts are in `segments.json`, and every file is saved as it came (about 150 to 200 MB unpacked),
+  so every rule can be tried again without a request.
+- 2026-12-30 — **the fault of the first proof is corrected, test first:** an item given segment by segment (Boeing's sales between segments, 162 and
+  400) stands inside the segments and is not added; an item counts when the file gives it for the company. On the three real files held:
+  Boeing's revenue is now exact in all three years, Microsoft 6 of 6, Walmart's operating income 3 of 3. The test that had asked for the old rule was rewritten.
+- 2026-12-30 — the rules, each from the file and none for one company (`ingest/companies/segments.py`): only figures on the segments axis alone or beside
+  the axis of consolidation items are read, so a segment by product or region is never taken; a company's own sum of segments is never added; a
+  corporate, unallocated, reconciling or elimination line is an item on whichever axis it stands; a year is **exact** only when segments and items are
+  the company's total to the dollar, otherwise it carries its reason and is not to be shown; operating income by segment under another name (a
+  segment's or operating profit, then earnings before tax, then gross profit) is taken and said to be another measure, never called operating
+  income; an older report adds its earlier years only when every year both hold has the same segments with the same amounts in both lines, under the
+  same names or, one to one by revenue, under new ones; otherwise its years and those before are left out with the reason. A restated year stands as
+  the newer report gives it.
+- 2026-12-30 — known and not closed by these rules, so "not shown" under the strict check: Walmart's revenue (36, 52 and 44 of other income stand under
+  another name; the file now says under which, as a hint that changes no verdict) and Boeing's operating income (two lines under its own names).
+- 2026-12-30 — **from memory, not from a page:** the member name `ReportableSegmentsMember`, and what the seven other companies' files look like. The
+  seven files were not held and no request was made from the laptop; their shapes in the tests are invented. The run answers it.
+- 2026-12-30 — tests: 142 in `tests/test_companies_segments.py` and `tests/test_companies_prove.py`; 26 rules broken on purpose one at a time, each caught.
+  **Not run on the ten yet:** the owner starts the mode "prove".
