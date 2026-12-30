@@ -5,6 +5,7 @@
 // SWITCHED OFF: without VALUATION_BASE_KEY (the base value) and VALUATION_COMPANIES (the tickers whose page shows the block, parted by
 // commas, or "all") the page is as it was and the route says "not found".
 import { createHmac } from "node:crypto";
+import { formatDate } from "@/lib/format";
 import { readValuation, type Mine } from "./valuation";
 
 export const SERVICE_PATH = "/api/valuation_service";
@@ -37,11 +38,12 @@ export function sign(base: string, time: string, body: string): string {
  *  calculation must not get a person's session. */
 export const otherCookies = (header: string): string => header.split(";").map((c) => c.trim()).filter((c) => c && !c.startsWith("sb-")).join("; ");
 
-/** This deployment's own address, or null: a signed request goes to no address a caller names. */
+/** This deployment's own address, or null: a signed request goes to no address a caller names, and by https; plain http only on this machine. */
 export function ownOrigin(address: string): string | null {
-  const { origin, host } = new URL(address);
+  const { origin, host, hostname } = new URL(address);
   const own = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL];
-  return own.includes(host) ? origin : null;
+  if (!own.includes(host)) return null;
+  return hostname === "127.0.0.1" || hostname === "localhost" ? origin : `https://${host}`;
 }
 
 /** What the rules made of a company's stored figures (ingest/valuation_inputs): the kind of company, what is missing, whether the
@@ -56,9 +58,26 @@ const cut = (raw: unknown): unknown => {
   return Object.fromEntries(Object.entries(raw).flatMap(([key, value]) => (LEFT_OUT.has(key) ? [] : [[key, cut(value)]])));
 };
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** An input's day in the page's own words; none where its source names the day already. */
+function withDays(raw: unknown): unknown {
+  if (Array.isArray(raw)) return raw.map(withDays);
+  if (typeof raw !== "object" || raw === null) return raw;
+  const one = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, withDays(value)]));
+  if (typeof one.date !== "string") return one;
+  const named = typeof one.source === "string" && one.source.includes(one.date);
+  return { ...one, date: named ? null : DAY.test(one.date) ? formatDate(one.date) : one.date };
+}
+
+/** What the browser gets: the rules' words on the company, and of the engine's answer what the page shows. */
+export function forPage({ kind, missing, growth_cut, request }: StoredInputs, raw: unknown): object {
+  const day = request.figures.price_day;
+  return { kind, missing, growth_cut, price_day: typeof day === "string" && DAY.test(day) ? formatDate(day) : null, answer: withDays(cut(raw)) };
+}
+
 export type Calculated = { ok: true; answer: object } | { ok: false; why: string };
 
-export async function calculate({ origin, cookie, inputs, mine, priceDay }: { origin: string; cookie: string; inputs: StoredInputs; mine: Mine; priceDay: string | null }): Promise<Calculated> {
+export async function calculate({ origin, cookie, inputs, mine }: { origin: string; cookie: string; inputs: StoredInputs; mine: Mine }): Promise<Calculated> {
   const base = baseValue();
   if (!base) return { ok: false, why: "the calculation is not set up on this site" };
   // `searches`: the implied assumption and the sensitivity table, which the page does not show yet, are left out (0.03 s, not 0.8 s)
@@ -74,7 +93,7 @@ export async function calculate({ origin, cookie, inputs, mine, priceDay }: { or
   } catch {
     return { ok: false, why: "the calculation did not answer" };
   }
-  const answer = { kind: inputs.kind, missing: inputs.missing, growth_cut: inputs.growth_cut, price_day: priceDay, answer: cut(raw) };
+  const answer = forPage(inputs, raw);
   try {
     readValuation(answer); // the same strict reading as in the browser: a wrong shape stops here
   } catch {

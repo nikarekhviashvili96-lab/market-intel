@@ -19,7 +19,7 @@ vi.mock("@/lib/companies/valuation-inputs", async (original) => {
 
 import * as route from "@/app/api/companies/valuation/route";
 import { SAMPLE, sampleAnswer } from "@/e2e/valuation-sample";
-import { hasBlock, isCalculation, otherCookies, sign } from "@/lib/companies/valuation-service";
+import { hasBlock, isCalculation, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
 import type { StoredInputs } from "@/lib/companies/valuation-service";
 import { storedInputs } from "@/lib/companies/valuation-inputs";
 
@@ -119,6 +119,23 @@ describe("the request and its answer", () => {
   it.each<[string, unknown]>([["no company", { mine: {} }], ["a company that is no id", { company: "ZZFORG", mine: {} }], ["no assumptions", { company: COMPANY }], ["an id outside the list", { company: COMPANY, mine: { base: { cash: "1" } } }], ["no JSON", "{"]])("%s: refused before anything is asked", async (_, body) => {
     expect((await press(body)).status).toBe(400);
     expect(sent).toEqual([]);
+  });
+  it("the days of the sources are written as everywhere on the page, and a day the source names itself is not said twice", async () => {
+    const said = (await (await press()).json()) as { answer: { cases: { base: { inputs: Record<string, { source: string; date: string | null }> } } } };
+    const { cash, equity_premium, beta_unlevered } = said.answer.cases.base.inputs;
+    expect(cash).toMatchObject({ source: "10-K filed 2026-02-10", date: "Dec 31, 2025" });
+    expect(equity_premium.source).toContain("2026-12-01");
+    expect(equity_premium.date).toBeNull();
+    expect(beta_unlevered.date).toBeNull();
+  });
+  it("a listed address is asked by https alone; plain http is for this machine", () => {
+    expect(ownOrigin(`http://${HOST}/x`)).toBe(`https://${HOST}`);
+    expect(ownOrigin(`https://${HOST}/x`)).toBe(`https://${HOST}`);
+    vi.stubEnv("VERCEL_URL", "127.0.0.1:3100");
+    expect(ownOrigin("http://127.0.0.1:3100/x")).toBe("http://127.0.0.1:3100");
+    vi.stubEnv("VERCEL_URL", "127.0.0.1.example.test");
+    expect(ownOrigin("http://127.0.0.1.example.test/x")).toBe("https://127.0.0.1.example.test");
+    expect(ownOrigin("http://127.0.0.1:3100/x")).toBeNull();
   });
   it("an address that is not this deployment's own gets no signed request", async () => {
     expect((await press(undefined, { host: "elsewhere.test" })).status).toBe(400);

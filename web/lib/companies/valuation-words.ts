@@ -109,10 +109,12 @@ export const INPUT_NAMES: { id: string; name: string; unit: string }[] = [
   { id: "share_count", name: "Diluted shares", unit: " million" },
 ];
 
+const MOST_WRONG = 5;
 export const SAY = {
   title: "Valuation",
   recommended: "Recommended",
   before: "Before you read the values",
+  lastYear: "Last year is far from the rule",
   value: "Value of one share under these assumptions",
   difference: "Difference from the price",
   close: (price: Num, day: string | null) => `Dashed line: the stored close, ${dollars(price)}${day ? `, ${day}` : ""}. The percent is each value's difference from it.`,
@@ -127,7 +129,7 @@ export const SAY = {
   again: "Try again",
   refused: (name: string, value: string, of: string) => `${name} of ${value}${of} is not used.`,
   kept: "The values are those from before.",
-  address: (wrong: string[]) => `Not used from the address: ${wrong.join("; ")}.`,
+  address: (wrong: string[]) => `Not used from the address: ${wrong.slice(0, MOST_WRONG).join("; ")}${wrong.length > MOST_WRONG ? `; and ${wrong.length - MOST_WRONG} more` : ""}.`,
   whose: "Assumptions of",
   suggested: "Suggested",
   noSuggestion: "No suggestion",
@@ -138,6 +140,8 @@ export const SAY = {
   assumptions: "Assumptions",
   behind: (which: Case) => `What else ${CASE_NAMES[which]} rests on`,
   behindNote: "Assumptions, not facts. They can be changed here in a later step.",
+  /** An amount the engine does not count because none is stored: no nought, and no word that the company has none. */
+  notStored: "none stored",
   parts: "Cost of capital from its parts",
   others: "Other methods",
   more: (n: number) => `${n} more`,

@@ -35,7 +35,7 @@ export function withMine(mine: Mine, slider: Slider, which: Case, value: string 
 export const nothingMine = (mine: Mine): boolean => Object.keys(mine).length === 0;
 
 /** Every other input of the table of §4m: an address may name one, and this page cannot set it yet, so it says so. */
-const LATER = /^(growth|margin|sales_to_capital)_(bear|base|bull)_year_\d+$|^(risk_free|beta_unlevered|relever_debt_weight|equity_premium|debt_spread|cost_of_debt|tax_capital|debt_weight|equity_weight|tax_start|tax_end|growth_forever|return_new_capital|cash|long_term_investments|debt|pension_deficit|preferred_shares|minority_interests|share_count|timing)(_(bear|base|bull))?$/;
+const LATER = /^(growth|margin|sales_to_capital)_(bear|base|bull)_year_\d{1,2}$|^(risk_free|beta_unlevered|relever_debt_weight|equity_premium|debt_spread|cost_of_debt|tax_capital|debt_weight|equity_weight|tax_start|tax_end|growth_forever|return_new_capital|cash|long_term_investments|debt|pension_deficit|preferred_shares|minority_interests|share_count|timing)(_(bear|base|bull))?$/;
 const NAMES = new Map<string, [Slider, Case]>([["wacc_direct", ["wacc_direct", "base"]], ...DRIVERS.flatMap((driver) => CASES.map((which): [string, [Slider, Case]] => [`${driver}_${which}`, [driver, which]]))]);
 const CASE = "case";
 

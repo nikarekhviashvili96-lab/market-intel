@@ -66,6 +66,8 @@ def answer_to(body: bytes) -> str | None:
 
 
 class handler(BaseHTTPRequestHandler):  # the name the host looks for
+    timeout = 5  # seconds of waiting for the next bytes: a body that never comes holds nothing
+
     def do_POST(self) -> None:
         length = self.headers.get("Content-Length", "")
         if not re.fullmatch(r"[0-9]{1,6}", length) or int(length) > LONGEST_BODY:
@@ -84,7 +86,11 @@ class handler(BaseHTTPRequestHandler):  # the name the host looks for
     def refuse(self) -> None:
         self.answer(403, "text/plain; charset=utf-8", "refused")
 
-    do_GET = do_PUT = do_DELETE = do_PATCH = do_OPTIONS = refuse
+    do_GET = do_HEAD = do_PUT = do_DELETE = do_PATCH = do_OPTIONS = refuse
+
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        """An unknown method or a line that is no request: the server's own page of reasons is not sent."""
+        self.refuse()
 
     def answer(self, status: int, kind: str, text: str) -> None:
         self.close_connection = True  # a refused body may be unread
@@ -93,7 +99,8 @@ class handler(BaseHTTPRequestHandler):  # the name the host looks for
         self.send_header("Content-Length", str(len(text.encode())))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(text.encode())
+        if self.command != "HEAD":
+            self.wfile.write(text.encode())
 
     def log_message(self, format: str, *args: object) -> None:
         """Nothing of a request is written to a log."""

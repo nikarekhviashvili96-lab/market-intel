@@ -6,7 +6,6 @@ import { UUID } from "@/lib/companies/load";
 import { readMine } from "@/lib/companies/valuation-address";
 import { storedInputs } from "@/lib/companies/valuation-inputs";
 import { calculate, isSetUp, otherCookies, ownOrigin } from "@/lib/companies/valuation-service";
-import { formatDate } from "@/lib/format";
 import { isRecord } from "@/lib/issues";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
@@ -21,7 +20,6 @@ export { notFound as DELETE, notFound as GET, notFound as HEAD, notFound as OPTI
 /** A request comes from this site's own page: a page elsewhere cannot send this type unasked, and a browser says where a call comes from. */
 const fromOwnPage = ({ headers }: Request) =>
   /^application\/json\s*(;|$)/i.test(headers.get("content-type") ?? "") && ["same-origin", null].includes(headers.get("sec-fetch-site"));
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -40,7 +38,6 @@ export async function POST(request: Request) {
     return no(502, "the stored figures could not be read");
   }
   if (!inputs) return no(409, "the inputs of this company are not ready yet");
-  const day = inputs.request.figures.price_day;
-  const done = await calculate({ origin, cookie: otherCookies(request.headers.get("cookie") ?? ""), inputs, mine, priceDay: typeof day === "string" && DAY.test(day) ? formatDate(day) : null });
+  const done = await calculate({ origin, cookie: otherCookies(request.headers.get("cookie") ?? ""), inputs, mine });
   return done.ok ? NextResponse.json(done.answer, { headers: HEADERS }) : no(502, done.why);
 }

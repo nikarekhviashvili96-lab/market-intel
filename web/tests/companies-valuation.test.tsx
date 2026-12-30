@@ -74,6 +74,17 @@ describe("the address", () => {
     expect(which).toBe("base");
     expect(wrong).toEqual(["growth_base=lots is not a number", "case=best is none of the three cases", "risk_free cannot be set on this page yet", "growth_base_year_3 cannot be set on this page yet", "margin_bull stands there twice", "growth_bear=1e9 is not a number"]);
   });
+  it("a long address gets at most five sentences, each short", () => {
+    const many = readAddress(`?${Array.from({ length: 9 }, (_, i) => `growth_base_year_${i + 1}=1`).join("&")}&margin_bull=${"x".repeat(500)}`).wrong;
+    expect(many).toHaveLength(10);
+    const said = SAY.address(many);
+    expect(said).toMatch(/^Not used from the address: growth_base_year_1 cannot .*growth_base_year_5 cannot be set on this page yet; and 5 more\.$/);
+    expect(said).not.toContain("year_6");
+    expect(SAY.address(many.slice(0, 5))).not.toContain("more");
+    // a year has at most two digits, so no name of the list can be longer than the longest input's
+    expect(readAddress(`?growth_base_year_${"1".repeat(400)}=2&growth_base_year_123=2`).wrong).toEqual([]);
+    expect(Math.max(...many.map((one) => one.length))).toBeLessThan(80);
+  });
   it("a number as it is typed", () => {
     expect(["7.5", " 7,5 % ", "\u22123", "+4", "12.0%"].map(typed)).toEqual(["7.5", "7.5", "-3", "4", "12.0"]);
     for (const text of ["", "abc", "1e5", "1,234,567", "--2", "7.", "Infinity", "0x10"]) expect(typed(text), text).toBeNull();
@@ -218,6 +229,29 @@ describe("the block", () => {
     fireEvent.click(screen.getByRole("button", { name: `${all.length - 3} more` }));
     expect(lines()).toEqual(all);
     expect(screen.getByTestId("valuation-last-year").textContent).toBe(lastYear(read("ZZMILL")));
+  });
+
+  it("the sentence on an unusual last year stands apart from the values, under its own heading", async () => {
+    await open("GREW");
+    const said = screen.getByTestId("valuation-last-year");
+    expect(within(said.parentElement!).getByRole("heading").textContent).toBe("Last year is far from the rule");
+    expect(said.parentElement!.className).toContain("bg-soft");
+  });
+
+  it("a note of the rules on an input stands under its row too, and an amount that is not stored is no nought", async () => {
+    ticker = "ZZMILL";
+    const answer = sampleAnswer("ZZMILL") as { answer: { notes: object[] } };
+    const note = "This company is two businesses; the beta of Invented Trade (General) is 0.95, for comparison."; // invented
+    answer.answer.notes.push({ id: "beta_unlevered", text: note });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(answer)));
+    await open("ZZMILL");
+    fireEvent.click(screen.getByRole("button", { name: SAY.assumptions }));
+    const row = (id: string) => screen.getByTestId("valuation-behind").querySelector(`[data-input=${id}]`)!;
+    expect(row("beta_unlevered").querySelector("[data-note]")!.textContent).toBe(note);
+    expect(row("equity_premium").querySelector("[data-note]")).toBeNull();
+    expect(warningLines(readValuation(answer))).toContain(note);
+    expect(row("pension_deficit").querySelector("dd")!.textContent).toBe("none stored");
+    expect(row("preferred_shares").querySelector("dd")!.textContent).toBe("0 million");
   });
 
   it("a company like Boeing: Base alone has a value, and setting Bear's margin gives Bear one", async () => {

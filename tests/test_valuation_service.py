@@ -8,6 +8,7 @@ import http.client
 import importlib.util
 import json
 import os
+import socket
 import threading
 import time
 import types
@@ -52,6 +53,7 @@ def ask(monkeypatch: pytest.MonkeyPatch) -> Iterator[Ask]:
         connection.close()
         return got
 
+    call.address = server.server_address  # type: ignore[attr-defined]
     yield call
     server.shutdown()
     server.server_close()
@@ -101,6 +103,26 @@ def test_another_method_no_json_and_a_body_too_long(ask: Ask) -> None:
         assert ask(body, **signed(body)) == REFUSED
     # refused by its declared length, before a byte is read (so none is sent here: an unread body may reset the line)
     assert ask(b"", **{**signed(b""), "Content-Length": str(service.LONGEST_BODY + 1)}) == REFUSED
+
+
+def test_head_trace_and_unknown_methods_say_no_more(ask: Ask) -> None:
+    assert ask(b"", method="HEAD", **signed(b"")) == (403, "")  # an answer to HEAD carries no body
+    for method in ("TRACE", "CONNECT", "BREW"):
+        assert ask(b"", method=method, **signed(b"")) == REFUSED
+    with socket.create_connection(ask.address, timeout=10) as line:  # type: ignore[attr-defined]
+        line.sendall(b"not a request at all\r\n\r\n")
+        said = b"".join(iter(lambda: line.recv(4096), b"")).decode()
+    assert said.endswith("refused") and "<" not in said and "syntax" not in said
+
+
+def test_a_body_that_never_comes_does_not_hold_the_function(ask: Ask, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert service.handler.timeout == 5
+    monkeypatch.setattr(service.handler, "timeout", 0.3)
+    with socket.create_connection(ask.address, timeout=5) as line:  # type: ignore[attr-defined]
+        line.sendall(b"POST /api/valuation_service HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n")
+        assert line.recv(4096) == b""  # closed, no answer; without the limit this waits until the test's own five seconds
+    config = json.loads((ROOT / "web/vercel.json").read_text(encoding="utf-8"))
+    assert config["functions"] == {"api/valuation_service.py": {"maxDuration": 10}}
 
 
 def test_an_engine_that_is_not_there_gives_no_number(ask: Ask, monkeypatch: pytest.MonkeyPatch) -> None:

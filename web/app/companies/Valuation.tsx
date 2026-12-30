@@ -150,7 +150,7 @@ export default function ValuationBlock({ company }: { company: string }) {
                 {SAY.assumptions}
               </button>
               <div id={panel} hidden={!open}>
-                {open ? <ValuationBehind which={which} answer={shown.cases[which]} /> : null}
+                {open ? <ValuationBehind which={which} answer={shown.cases[which]} warnings={shown.warnings} /> : null}
               </div>
             </div>
           </>
@@ -204,9 +204,12 @@ function Weak({ valuation }: { valuation: Valuation }) {
         </div>
       ) : null}
       {far ? (
-        <p className="type-body max-w-3xl" data-testid="valuation-last-year">
-          {far}
-        </p>
+        <div className="max-w-3xl rounded-ctl bg-soft px-4 py-3">
+          <h3 className="type-meta font-semibold text-ink-2">{SAY.lastYear}</h3>
+          <p className="type-body mt-1.5" data-testid="valuation-last-year">
+            {far}
+          </p>
+        </div>
       ) : null}
     </div>
   );
