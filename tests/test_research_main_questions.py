@@ -106,17 +106,17 @@ def test_the_log_says_it_when_the_report_goes_on_and_after_the_doubts_again(fold
 @pytest.mark.usefixtures("outputs")
 @pytest.mark.parametrize(("wrong", "reason"), [(0, "no_answer"), (40, "too_many_failed")])
 def test_the_log_says_it_when_the_check_refuses(folder: Path, capsys: pytest.CaptureFixture[str], wrong: int, reason: str) -> None:  # noqa: F811
-    answers(folder, {"q1": [], "q2": [], "q3": [], "q4": [], "q5": [], "q9": [statement("q9", "The Bank supervises 4321 banks.")] * wrong}, ("q3",))
+    answers(folder, {**{f"q{n}": [] for n in range(1, 19)}, "q9": [statement("q9", "The Bank supervises 4321 banks.")] * wrong}, ("q3",))
     code, said_ = log(folder, "reviewers", capsys)
-    assert code == 1 and said_[1] == line(3, 0, 1, 4) and said_[-1] == f"the draft did not pass the check ({reason})"
+    assert code == 1 and said_[1] == line(0, 0, 1, 7) and said_[-1] == f"the draft did not pass the check ({reason})"
 
 
 def test_the_log_says_it_when_the_doubts_take_too_much(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:  # noqa: F811
-    answers(folder, {q: [] for q in ("q1", "q2", "q3", "q5")})
+    answers(folder, {f"q{n}": [] for n in range(1, 19) if n != 4})
     [only] = [s["id"] for s in rounds.found_so_far(folder).statements if s["question"] == "q4"]
     reviewed(folder, doubt(only))
     code, said_ = log(folder, "editor", capsys)
-    assert code == 1 and line(3, 0, 0, 5) in said_ and said_[-1] == "the draft did not pass the check (no_answer)"
+    assert code == 1 and line(0, 0, 0, 8) in said_ and said_[-1] == "the draft did not pass the check (no_answer)"
 
 
 def test_the_machine_that_stores_says_it_too(ready: Path) -> None:  # noqa: F811
@@ -133,9 +133,10 @@ def test_the_machine_that_stores_says_it_too(ready: Path) -> None:  # noqa: F811
     row = store.judge(joined.join(ready, REQUEST, "77"), REQUEST, "77")
     assert row.status == "ok" and row.log[0] == line(6, 0, 1, 1)  # after the doubts, not before them
     for name in ("reading-1", "reading-2", "reading-4", "reading-5"):
-        result["answers"][name]["statements"] = result["answers"][name]["statements"][-1:]
+        result["answers"][name]["statements"] = []
+    result["answers"]["reading-3"]["statements"] = []
     row = store.judge(result, REQUEST, "77")
-    assert (row.status, row.reason) == ("refused", "no_answer") and line(1, 0, 1, 6) in row.log
+    assert (row.status, row.reason) == ("refused", "no_answer") and line(0, 0, 1, 7) in row.log
 
 
 def test_a_report_without_a_research_plan_has_no_such_line() -> None:
@@ -168,35 +169,12 @@ def test_five_of_nine_main_questions_with_statements_but_no_figure_are_a_report(
     assert row.body["record"]["counts"]["main_questions_answered"] == 4  # the record still says how many have their figure
 
 
-@pytest.mark.parametrize(("without", "is_refused"), [(("q1", "q2", "q3", "q4"), False), (("q1", "q2", "q3", "q4", "q5"), True)])
-def test_more_than_half_without_any_statement_is_still_refused(folder: Path, without: tuple[str, ...], is_refused: bool) -> None:  # noqa: F811
-    """Half of the eight is shown though the other half has no figure; one more without a statement is not, searched for or not."""
+@pytest.mark.parametrize(("without", "states_"), [(("q1", "q2", "q3", "q4"), [0, 4, 2, 2]), (("q1", "q2", "q3", "q4", "q5"), [0, 3, 2, 3])])
+def test_however_many_have_no_statement_the_report_goes_on(folder: Path, without: tuple[str, ...], states_: list[int]) -> None:  # noqa: F811
+    """The owner's second order of 2026-12-30: with more than half open it is a partial report (tests/test_research_partial.py)."""
     marked(folder, *(f"q{n}" for n in range(1, 9)))
     answers(folder, {q: [] for q in without}, ("q1", "q3"))
-    if is_refused:
-        with pytest.raises(check.Refused, match="no_answer"):
-            rounds._final(folder)
-    else:
-        assert list(rounds._final(folder)[0].main_states.values()) == [0, 4, 2, 2]
-
-
-def test_a_doubt_that_takes_the_only_statement_without_its_figure_counts(folder: Path) -> None:  # noqa: F811
-    marked(folder, "q5")
-    answers(folder, {q: [] for q in ("q1", "q2", "q3", "q4")})
-    [only] = [s["id"] for s in rounds.found_so_far(folder).statements if s["question"] == "q5"]
-    reviewed(folder)
-    rounds.for_the_editor(folder)
-    reviewed(folder, doubt(only))
-    with pytest.raises(check.Refused, match="no_answer"):
-        rounds.for_the_editor(folder)
-
-
-def test_a_side_question_lifts_and_refuses_nothing(folder: Path) -> None:  # noqa: F811
-    answers(folder, {q: [] for q in ("q1", "q2", "q3", "q4", "q9", "q10", "q11", "q12")})
-    rounds._final(folder)
-    answers(folder, {q: [] for q in FIGURES})
-    with pytest.raises(check.Refused, match="no_answer"):
-        rounds._final(folder)
+    assert list(rounds._final(folder)[0].main_states.values()) == states_
 
 
 def test_a_question_without_its_figure_still_goes_out_again(folder: Path) -> None:  # noqa: F811

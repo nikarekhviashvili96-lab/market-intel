@@ -311,7 +311,7 @@ def for_the_editor(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]], 
     found, record, asked = _final(folder)
     settled = doubts.settle(found.statements, list(asked), answers(folder), record)
     findings.count_the_main_questions(settled.statements, the_plan(folder).questions, found, given(folder), _queries(folder), _country(folder))
-    findings.hold_the_main_questions(settled.statements, the_plan(folder).questions, found)
+    findings.hold_a_statement(settled.statements, found)
     return (*report.editor_draft(found, settled, the_plan(folder).questions), found, settled)
 
 

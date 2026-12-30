@@ -5,7 +5,7 @@
 import FlagMark from "@/app/components/FlagMark";
 import IssueCard, { CARD_GRID } from "@/app/components/issues/IssueCard";
 import { flagOfName } from "@/lib/country-faces";
-import { dayOf, requestTitle, STOPPED, type Entry } from "@/lib/research";
+import { dayOf, PARTIAL, requestTitle, STOPPED, type Entry } from "@/lib/research";
 import DeleteResearch from "./DeleteResearch";
 
 function Country({ name }: { name: string }) {
@@ -42,9 +42,9 @@ export default function ResearchList({ entries }: { entries: Entry[] | null }) {
     <>
       {finished.length ? (
         <ul aria-label="Reports" className={CARD_GRID} data-testid="research-list">
-          {finished.map(({ request, href, point, madeAt }) => (
+          {finished.map(({ request, href, point, madeAt, isPartial }) => (
             <li key={request.id} className="min-w-0">
-              <IssueCard href={href} label={<Country name={request.country} />} state={null} title={request.topic} point={point} facts={[dayOf(madeAt)].filter((day) => day !== null)} roomy />
+              <IssueCard href={href} label={<Country name={request.country} />} state={isPartial ? PARTIAL : null} title={request.topic} point={point} facts={[dayOf(madeAt)].filter((day) => day !== null)} roomy />
             </li>
           ))}
         </ul>

@@ -3,7 +3,7 @@ sentence by sentence, and the stored body.
 
 - The editor writes only from statements that stand. Each sentence, each row of a table and each line of "At a glance"
   names the statements it rests on; code looks up its numbers, its names, its grades and what it says does not exist. One
-  that fails is left out and counted, never the report; a report without a sentence in its sections is refused.
+  that fails is left out and counted, never the report; a report without any sentence is refused.
 - `judged` goes from the sessions' answers to the checked report. The machine that reads the web runs it for the next
   session's draft, `store` runs it again on the sealed result and is the one that decides.
 - The owner's order of 2026-12-29: what the IMF, the World Bank and the FSB found and what changed stand in sections of their
@@ -42,11 +42,11 @@ _NAMES = {"imf": "IMF International Monetary Fund", "worldbank": "World Bank Gro
 _BASIS = form.list_of(form.text_of(5), 8, 1)
 _SENTENCE = form.object_of(text=form.text_of(700), rests_on=_BASIS)
 SCHEMA = form.object_of(
-    in_short=form.list_of(_SENTENCE, 7, 5),
+    in_short=form.list_of(_SENTENCE, 7, 1),
     glance=form.list_of(form.object_of(question=form.text_of(4), answer=form.text_of(240), rests_on=_BASIS), 12),
     sections=form.list_of(form.object_of(heading=form.text_of(120), blocks=form.list_of(form.object_of(
         kind=form.choice("text", "table"), sentences=form.list_of(_SENTENCE, 10), columns=form.list_of(form.text_of(80), 5),
-        rows=form.list_of(form.object_of(cells=form.list_of(form.text_of(240), 5, 1), rests_on=_BASIS), 25)), 12, 1)), 9, 6),
+        rows=form.list_of(form.object_of(cells=form.list_of(form.text_of(240), 5, 1), rests_on=_BASIS), 25)), 12, 1)), 9, 1),
     international=form.list_of(form.object_of(by=form.choice(*INSTITUTIONS), text=form.text_of(700), rests_on=_BASIS), 12),
     changes=form.list_of(form.object_of(question=form.text_of(4), text=form.text_of(240), rests_on=_BASIS), 8),
     standard_ideas=form.list_of(form.object_of(idea=form.text_of(80), standard=form.text_of(80), rests_on=_BASIS), 8),
@@ -228,15 +228,60 @@ class Report:
     headings: int = 0  # headings that failed and were replaced
     rules: Counter[str] = field(default_factory=Counter)
 
-    def unshown(self) -> set[str]:
-        """The main questions with a statement that stands while no sentence, line or row of the report rests on one."""
+    def open_main(self) -> list[dict[str, Any]]:
+        """The main questions of which a reader finds nothing: no sentence, line or row of the report rests on a statement of theirs."""
         used = {i for entry in _all_entries(self) for i in entry["rests_on"]}
-        named = {s["question"] for s in self.settled.statements}
-        return {q["id"] for q in self.questions if q["main"] and q["id"] in named} - {s["question"] for s in self.settled.statements if s["id"] in used}
+        shown = {s["question"] for s in self.settled.statements if s["id"] in used}
+        return [q for q in self.questions if q["main"] and q["id"] not in shown]
+
+    def unshown(self) -> set[str]:
+        """Those of them with a statement that stands."""
+        return {q["id"] for q in self.open_main()} & {s["question"] for s in self.settled.statements}
 
     def unanswered(self) -> list[dict[str, Any]]:
         there = gaps.answered(self.settled.statements, self.questions)
         return [q for q in self.questions if q["id"] not in there]
+
+
+@dataclass(frozen=True)
+class Standing:
+    """How many main questions a reader finds an answer to. The page's line, whether a report is partial and the log all come
+    from here."""
+
+    main: int
+    without_figure: int  # of those answered, how many have no figure of today although they ask for one
+    open: tuple[str, ...]  # the others, by their names, in the plan's order
+
+    @property
+    def answered(self) -> int:
+        return self.main - len(self.open)
+
+    @property
+    def is_partial(self) -> bool:
+        """More than half are open: exactly half is a whole report (the owner's second order of 2026-12-30)."""
+        return 2 * len(self.open) > self.main
+
+    def stored(self) -> dict[str, Any] | None:
+        """What the page gets on top of a partial report; None for a whole one."""
+        return {"answered": self.answered, "main": self.main, "without_figure": self.without_figure, "open": list(self.open)} if self.is_partial else None
+
+    def counted(self) -> str:
+        return (f"partial report {'yes' if self.is_partial else 'no'}, main questions answered {self.answered} of {self.main},"
+                f" of them without a figure of today {self.without_figure}")
+
+
+def standing(report: Report) -> Standing:
+    """A main question is answered for the reader when something of it stands in the report. Every other one stands under "Not
+    covered" (not_covered asks the same `open_main`), and so does one that is answered without the figure of today."""
+    left = [q["id"] for q in report.open_main()]
+    main = [q for q in report.questions if q["main"]]
+    no_figure = {q["id"] for q in report.unanswered()} - set(left)
+    return Standing(len(main), sum(q["id"] in no_figure for q in main), tuple(_in_latin(q["title"]) for q in main if q["id"] in left))
+
+
+def _in_latin(name: str) -> str:
+    said = latin.shown(name)
+    return said if latin.is_latin(said) else "a question whose name cannot be written in Latin letters"
 
 
 # ── the editor's draft and answer ──────────────────────────────────────────────────────────────────────────────────
@@ -358,11 +403,12 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
             asked = {basis.statements[i]["question"] for i in rests_on}
             heading = next(q["title"] for q in report.questions if q["id"] in asked)
         report.sections.append({"heading": heading, "blocks": blocks})
-    if not any(b["kind"] == "text" for section in report.sections for b in section["blocks"]):
-        raise Refused("conclusion_basis", report=report.found)
+    has_text = bool(report.in_short) or any(b["kind"] == "text" for section in report.sections for b in section["blocks"])
     _name_what_the_law_does_not(report, basis, ideas)
     _changes(report, basis, answer["changes"])
     _international(report, basis, answer["international"])
+    if not has_text and not report.international:  # no sentence of the editor's is left; a note of code's own is none
+        raise Refused("conclusion_basis", report=report.found)
     report.bodies = answer["bodies"]
     return _in_latin_letters(report)
 
@@ -566,7 +612,7 @@ def not_covered(report: Report, record: check.Record) -> str | None:
             q["title"].startswith(plan.FINDINGS) and q["id"] in report.asked for q in report.questions) else "the country's own authorities' pages were not asked for it"
         missing.append(f"what {_listed(without)} found" + (f" (the site of {closed} could not be read, and {instead})" if closed else ""))
     lines = [*missing, *(f"{name}: {', '.join(f'who {what} it' for what in whats)}" + ("" if is_asked(name) else " (no question of its own was asked)") for name, whats in behind.items())]
-    lines = [x if latin.is_latin(x) else "a question whose name cannot be written in Latin letters" for x in map(latin.shown, lines)]
+    lines = [_in_latin(x) for x in lines]
     kept: list[str] = []
     for n, line in enumerate(lines):
         if len("; ".join([*kept, line])) > MOST_NOT_COVERED:
@@ -590,7 +636,7 @@ def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made:
     found = findings.final(answers, record, given, made.questions, queries, request["country"])
     settled = doubts.settle(found.statements, [q["id"] for q in made.questions], answers, record)
     findings.count_the_main_questions(settled.statements, made.questions, found, given, queries, request["country"])
-    findings.hold_the_main_questions(settled.statements, made.questions, found)  # a doubt may have taken an only answer
+    findings.hold_a_statement(settled.statements, found)  # a doubt may have taken the last one
     asked = frozenset(q for ids in given.values() for q in ids)
     return edited(Report(found, settled, made.questions, asked=asked), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
 
@@ -652,7 +698,7 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
                                                                 for session, ids in given.items()], country)
     return {
         "form": 2, "mode": "overview", "language": "en", "in_short": in_short, "glance": glance, "sections": sections, "evidence": evidence,
-        "sources": sources, "not_covered": not_covered(report, record),
+        "sources": sources, "partial": standing(report).stored(), "not_covered": not_covered(report, record),
         "record": {
             "counts": counts(report, record, given, queries, usage, [gap.question for gap in left]), "plan": made.kept(),
             "statements": report.settled.statements, "left_out": report.found.left_out, "doubts": report.settled.doubts,

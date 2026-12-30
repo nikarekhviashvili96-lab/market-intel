@@ -20,14 +20,14 @@ export const RESEARCH_PATH = "/regulatory/research";
 /** Why there is no report, for a reader: one plain sentence for each code of ingest/research/form/form.json "refusals"
  *  (tests/research.test.tsx holds the two lists of codes together). */
 export const REFUSALS: Record<string, string> = {
-  no_answer: "Most of the main questions stayed open, or a part of the work stopped early, so there is no report.",
+  no_answer: "Nothing was found that could be proved, or a part of the work stopped early, so there is no report.",
   shape: "One part of the work came back incomplete, so there was no report to show.",
   plain_text: "The draft held something other than plain text, so it was not accepted.",
   document_not_read: "The draft named a document that had not been read, so it was not accepted.",
   quote_not_read: "The draft quoted words that do not stand in its sources, so it was not accepted.",
   too_many_failed: "More than half of what was found could not be proved from the sources, so no report was written.",
   conclusion_length: "The summary came out too long, so the report was not accepted.",
-  conclusion_basis: "The summary said more than the sources prove, so the report was not accepted.",
+  conclusion_basis: "No sentence of the text could be proved from what was found, so there was no report to show.",
   comparison_rows: "The comparison was not complete, so the report was not accepted.",
   georgian: "The Georgian text was not complete, so the report was not accepted.",
   review_answer: "The check of the draft came back in a form that cannot be used, so there was no report to show.",
@@ -47,7 +47,12 @@ export type Source = { number: number; title: string; publisher: string; date: s
 export type Cite = { source: number; passages: number[] };
 export type Sentence = { text: string; cites: Cite[] };
 export type Block = { kind: "text"; sentences: Sentence[] } | { kind: "table"; columns: string[]; rows: { cells: string[]; cites: Cite[] }[] };
+/** What stands on top when more than half of the main questions are open (ingest/research/report.py `standing`): how many are
+ *  answered, how many of those without the figure of today they ask for, and the names of the open ones. */
+export type Partial = { answered: number; main: number; withoutFigure: number; open: string[] };
 export type ReportBody = {
+  /** null: a whole report, and every report stored before 2026-12-30. */
+  partial: Partial | null;
   inShort: Sentence[];
   glance: { question: string; answer: string; cites: Cite[] }[];
   sections: { heading: string; blocks: Block[] }[];
@@ -61,7 +66,15 @@ export type Report = { id: number; createdAt: string | null; request: Request; b
 /** What became of a request. "none": it has no report, good or refused; it may still be on its way. */
 export type Outcome = "none" | "finished" | "failed" | "first-form";
 /** A request with what became of it; `reason` is set for "failed" and "first-form", the last three for "finished". */
-export type Entry = { request: Request; outcome: Outcome; reason: string | null; madeAt: string | null; href: string | null; point: string | null };
+export type Entry = { request: Request; outcome: Outcome; reason: string | null; madeAt: string | null; href: string | null; point: string | null; isPartial: boolean };
+
+export const PARTIAL = "Partial report";
+/** "2 of 9 main questions are answered, 1 of them without a confirmed figure of today." */
+export function partialLine({ answered, main, withoutFigure }: Partial): string {
+  const count = answered ? `${answered} of ${main} main questions ${answered === 1 ? "is" : "are"} answered` : `None of the ${main} main questions is answered`;
+  const figure = answered === 1 ? "but without a confirmed figure of today" : `${withoutFigure} of them without a confirmed figure of today`;
+  return `${count}${withoutFigure ? `, ${figure}` : ""}.`;
+}
 
 const time = (v: unknown): string | null => (typeof v === "string" && Number.isFinite(Date.parse(v)) ? v : null);
 
@@ -88,6 +101,18 @@ function strings(v: unknown, least: number, most: number, length: number): strin
   return v.map((entry) => said(entry, length));
 }
 const PUBLISHERS = ["Official", "International body", "Press"];
+
+/** Its numbers must agree with each other and with the names: a count nobody can follow is no report. */
+function readPartial(raw: unknown): Partial | null {
+  if (raw === null || raw === undefined) return null;
+  insist(isRecord(raw));
+  const { answered, main, without_figure: withoutFigure } = raw;
+  for (const n of [answered, main, withoutFigure]) insist(Number.isSafeInteger(n) && (n as number) >= 0);
+  const open = strings(raw.open, 1, 50, 200);
+  const found = { answered: answered as number, main: main as number, withoutFigure: withoutFigure as number, open };
+  insist(found.answered + open.length === found.main && 2 * open.length > found.main && found.withoutFigure <= found.answered);
+  return found;
+}
 
 function readBody(raw: Record<string, unknown>): ReportBody {
   insist(raw.form === 2 && isRecord(raw.evidence));
@@ -133,7 +158,8 @@ function readBody(raw: Record<string, unknown>): ReportBody {
   };
   const sentence = (s: Record<string, unknown>): Sentence => ({ text: said(s.text, 1000), cites: citesOf(s) });
 
-  return {
+  const found = {
+    partial: readPartial(raw.partial),
     inShort: each(raw.in_short, 10, sentence),
     glance: each(raw.glance, 20, (line) => ({ question: said(line.question, 200), answer: said(line.answer, 400), cites: citesOf(line) })),
     sections: each(raw.sections, 12, (section) => ({
@@ -144,11 +170,13 @@ function readBody(raw: Record<string, unknown>): ReportBody {
         const columns = strings(block.columns, 2, 5, 120);
         return { kind: "table", columns, rows: each(block.rows, 30, (row) => ({ cells: strings(row.cells, columns.length, columns.length, 400), cites: citesOf(row) }), 1) };
       }, 1),
-    }), 1),
+    })),
     passages,
     sources,
     notCovered: maybe(raw.not_covered, 6000),
   };
+  insist(found.inShort.length > 0 || found.sections.length > 0); // a page with nothing to read is no report
+  return found;
 }
 
 /** The stored body as the page shows it, or null when it is not form 2 whole. */
@@ -177,7 +205,7 @@ export const dayOf = (iso: string | null) => (iso ? DATE.format(new Date(iso)) :
 /** `stored` is the request's row of REPORT_COLUMNS, when it has one. A stored report that does not hold whole counts as an
  *  attempt that failed: there is nothing to open. */
 export function entryOf(request: Request, stored: Record<string, unknown> | undefined): Entry {
-  const nothing = { request, reason: null, madeAt: null, href: null, point: null };
+  const nothing = { request, reason: null, madeAt: null, href: null, point: null, isPartial: false };
   if (!stored) return { ...nothing, outcome: "none" };
   if (stored.status !== "ok") {
     const known = typeof stored.reason === "string" && Object.hasOwn(REFUSALS, stored.reason);
@@ -187,12 +215,12 @@ export function entryOf(request: Request, stored: Record<string, unknown> | unde
   const id = parseIssueId(String(stored.id));
   const body = parseReportBody(stored);
   if (!body || id === null) return { ...nothing, outcome: "failed", reason: NOT_SHOWABLE };
-  return { ...nothing, outcome: "finished", madeAt: time(stored.created_at), href: `${RESEARCH_PATH}/${id}`, point: body.inShort.at(0)?.text ?? null };
+  return { ...nothing, outcome: "finished", madeAt: time(stored.created_at), href: `${RESEARCH_PATH}/${id}`, point: body.inShort.at(0)?.text ?? null, isPartial: body.partial !== null };
 }
 
 const REQUEST_COLUMNS = "id, created_at, country, topic, own_topic";
 /** The parts of a stored body that a page may show. Everything else of it stays in the database. */
-const PAGE_PARTS = ["form", "in_short", "glance", "sections", "evidence", "sources", "not_covered"];
+const PAGE_PARTS = ["form", "in_short", "glance", "sections", "evidence", "sources", "partial", "not_covered"];
 export const REPORT_COLUMNS = ["id", "request_id", "created_at", "status", "reason", ...PAGE_PARTS.map((part) => `${part}:body->${part}`)].join(", ");
 /** The newest requests a list shows; at two runs a day this is more than a month. */
 export const LIST_LIMIT = 100;

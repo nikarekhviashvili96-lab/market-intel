@@ -1,0 +1,109 @@
+{
+ "form": 2,
+ "mode": "overview",
+ "language": "en",
+ "in_short": [
+  {
+   "text": "The Bank supervises commercial banks.",
+   "rests_on": [
+    "s3"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "text": "The Bank supervises commercial banks.",
+   "rests_on": [
+    "s9"
+   ],
+   "cites": [
+    1
+   ]
+  }
+ ],
+ "glance": [
+  {
+   "question": "Matter 1",
+   "answer": "The Bank supervises them",
+   "rests_on": [
+    "s3"
+   ],
+   "cites": [
+    1
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "heading": "Who supervises",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Bank supervises commercial banks.",
+       "rests_on": [
+        "s3"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "The Bank supervises commercial banks.",
+       "rests_on": [
+        "s9"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "evidence": {
+  "s3": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s9": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ]
+ },
+ "sources": [
+  {
+   "n": 1,
+   "title": "Title 1",
+   "publisher": "Official",
+   "date": null,
+   "address": "https://bank.gov.uz/1"
+  }
+ ],
+ "partial": {
+  "answered": 2,
+  "main": 9,
+  "without_figure": 0,
+  "open": [
+   "Matter 0",
+   "Matter 2",
+   "Matter 3",
+   "Matter 5",
+   "Matter 6",
+   "Matter 7",
+   "Matter 8"
+  ]
+ },
+ "not_covered": "Not covered: Matter 0; Matter 2; Matter 3; Matter 5; Matter 6; Matter 7; Matter 8; what the IMF, the World Bank and the FSB found."
+}

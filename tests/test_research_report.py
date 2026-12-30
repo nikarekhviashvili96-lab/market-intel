@@ -169,6 +169,8 @@ def test_an_empty_section_falls_and_a_report_without_sentences_is_refused(ready:
     assert len(judged(ready, edited(wrong)).sections) == 5
     answer = edited()
     answer["sections"] = [{"heading": "Who", "blocks": [wrong]} for _ in range(6)]
+    assert judged(ready, answer).sections == []  # "In short" has its sentences
+    answer["in_short"] = [sentence("The ECB.", "s3")]
     with pytest.raises(check.Refused) as refused:
         judged(ready, answer)
     assert refused.value.reason == "conclusion_basis"
@@ -190,7 +192,7 @@ def test_the_glance_stands_in_the_plans_order_each_question_once(ready: Path) ->
     assert [line["answer"] for line in judged(ready, edited(glance=lines)).glance] == ["A fine", "The Bank"]
 
 
-@pytest.mark.parametrize("answer", [None, {}, {**edited(), "sections": []}, {**edited(), "in_short": [sentence()]}, "SECRET"])
+@pytest.mark.parametrize("answer", [None, {}, {**edited(), "sections": []}, {**edited(), "in_short": []}, "SECRET"])
 def test_an_answer_of_another_form_is_no_report(ready: Path, answer: Any) -> None:
     with pytest.raises(check.Refused) as refused:
         judged(ready, answer)
@@ -213,7 +215,7 @@ def test_from_the_folder_to_the_stored_report(ready: Path) -> None:
     stored = row(result(ready))
     assert (stored.status, stored.reason) == ("ok", None)
     body = stored.body
-    assert body is not None and set(body) == {"form", "mode", "language", "in_short", "glance", "sections", "evidence", "sources", "not_covered", "methods", "review", "record"}
+    assert body is not None and set(body) == {"form", "mode", "language", "in_short", "glance", "sections", "evidence", "sources", "partial", "not_covered", "methods", "review", "record"}
     assert (body["form"], body["language"], body["review"]) == (2, "en", [])
     assert body["in_short"][0]["cites"] == [1] and body["sources"] == [
         {"n": 1, "title": "Law on the National Bank", "publisher": "Official", "date": None, "address": "https://bank.gov.uz/1"}]

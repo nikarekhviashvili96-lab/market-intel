@@ -1,5 +1,5 @@
 // One stored Research report as a reader gets it (the owner's orders of 2026-12-28, points 2 and 3, and 2026-12-29, point 6;
-// PLAN-0016, deviations): the title and the date, "In short" as one paragraph, "At a glance", the sections, the sources, and
+// PLAN-0016, deviations): the title and the date, on a partial report how many main questions are answered and which are not, "In short" as one paragraph, "At a glance", the sections, the sources, and
 // at the very end what is not covered. Nothing about how it was made. It is one sheet with the text in a column of a
 // comfortable width; on a wide screen the list of its sections stands beside it, on a narrow one it is a button on top
 // (SectionList.tsx). It has the newsletter's paper (`data-issue` in globals.css); the paper prints a source's title without
@@ -12,7 +12,7 @@ import { Title } from "@/app/components/issues/IssueView";
 import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import ScrollHint from "@/app/components/ScrollHint";
 import { keepCase } from "@/lib/keep-case";
-import { dayOf, requestTitle, RESEARCH_PATH, type Block, type Cite, type Report, type Sentence } from "@/lib/research";
+import { dayOf, PARTIAL, partialLine, requestTitle, RESEARCH_PATH, type Block, type Cite, type Report, type Sentence } from "@/lib/research";
 import Cites, { EvidenceFrame } from "./Cites";
 import SectionList from "./SectionList";
 
@@ -120,6 +120,20 @@ export default function ReportView({ report, children }: { report: Report; child
               <p className="text-xs text-muted-foreground" data-testid="research-date">
                 {day}
               </p>
+            ) : null}
+            {body.partial ? (
+              <div className="mt-2 flex max-w-[620px] flex-col gap-1 rounded-ctl border bg-soft px-4 py-3 text-sm leading-snug" data-testid="research-partial">
+                <p>
+                  <strong>{PARTIAL}:</strong> {partialLine(body.partial)} Not answered:
+                </p>
+                <ul className="flex list-disc flex-col gap-0.5 pl-5">
+                  {body.partial.open.map((name, i) => (
+                    <li key={i} className="break-words">
+                      {name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
           </header>
           {body.inShort.length ? (

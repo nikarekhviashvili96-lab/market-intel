@@ -204,7 +204,7 @@ def _planned(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
         raise ValueError("a body larger than a run can write")
     counts = body["record"]["counts"]
     said = f"questions {counts['questions_answered']} of {counts['questions']}, {counts['words']} words, {counts['documents']} documents"
-    return Row("ok", None, model, body, _opened_documents(result, record), said, (*check.main_questions(judged.found), *report.counted(body)))
+    return Row("ok", None, model, body, _opened_documents(result, record), said, (*check.main_questions(judged.found), report.standing(judged).counted(), *report.counted(body)))
 
 
 def _report(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
