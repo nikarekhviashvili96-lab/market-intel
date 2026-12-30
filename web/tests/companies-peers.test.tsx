@@ -65,7 +65,7 @@ async function opened(tables: Tables, broken: string[] = []) {
 }
 const six = withPeers(companiesTables(), 6);
 const idOf = (ticker: string) => six.company_list.find((c) => c.ticker === ticker)!.id as string;
-const chosen = (...tickers: string[]) => ({ ...six, peers_current: tickers.map((ticker, i) => ({ company_id: idOf("ZZTOOL"), created_by: OWNER, place: i + 1, peer_id: idOf(ticker) })) });
+const chosen = (...tickers: string[]): Tables => ({ ...six, peers_current: tickers.map((ticker, i) => ({ company_id: idOf("ZZTOOL"), created_by: OWNER, place: i + 1, peer_id: idOf(ticker) })) });
 const tickers = (peers: Peers) => peers.columns.map((c) => c.short);
 const cells = (peers: Peers, id: string) => peers.rows.find((r) => r.id === id)!.cells;
 
@@ -103,6 +103,11 @@ describe("the proposal (REQ-2613)", () => {
       expect(found).toEqual({ peers: [], same: [], none: "No peers are proposed, because this company has no industry playbook." });
     }
     expect(proposePeers("own", others, new Map([["own", ["retail", null]]]), revenue).none).toBe("No peers are on the site yet: no other company here has the playbook “Retail”.");
+  });
+  it("companies that share the playbook and were not read yet are not denied (C3)", () => {
+    const found = proposePeers("own", others.slice(0, 2), books, new Map([["own", 100]]));
+    expect([found.peers, found.same]).toEqual([[], ["a", "b"]]);
+    expect(found.none).toBe("No peers yet: the companies on the site with the playbook “Retail” have not been read yet.");
   });
 });
 
@@ -158,6 +163,14 @@ describe("the block on the page", () => {
     expect([tickers(peers), peers.chosen, peers.missing]).toEqual([["ZZTOOL", "ZZSHOP", "ZZAERO"], true, 2]);
     expect(block.textContent).toContain("Your choice. 2 more needed for a set of four.");
     expect(peers.options.filter((o) => !o.same).map((o) => o.text)).toEqual(["ZZSHOP, Invented Stores"]);
+  });
+  it("a chosen peer that became a bank, or files under other rules, leaves the set and the window (C2)", async () => {
+    const his = chosen("ZZGEAR", "ZZBOLT", "ZZPUMP");
+    for (const change of [{ kind: "financial", financial_kind: "bank" }, { accounting_rules: "ifrs" }]) {
+      const { peers } = await opened({ ...his, company_list: his.company_list.map((c) => (c.ticker === "ZZGEAR" ? { ...c, ...change } : c)) });
+      expect([tickers(peers), peers.chosen, peers.missing]).toEqual([["ZZTOOL", "ZZBOLT", "ZZPUMP"], true, 2]);
+      expect(peers.options.map((o) => o.id)).not.toContain(idOf("ZZGEAR"));
+    }
   });
   it("a row without any figure is not shown", async () => {
     const without = { ...six, measures_current: six.measures_current.map((m) => (m.measure_id === "free_cash_flow_margin" ? { ...m, value: null, reason: "not reported by the company" } : m)) };

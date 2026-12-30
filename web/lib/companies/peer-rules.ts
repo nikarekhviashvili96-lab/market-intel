@@ -21,7 +21,8 @@ export function proposePeers(own: string, others: readonly CompanyRow[], books: 
   const far = (id: string): number => (its === null || (revenue.get(id) ?? null) === null ? Infinity : Math.abs(revenue.get(id)! - its));
   const near = same.filter(({ id }) => revenue.has(id)).sort((a, b) => (far(a.id) === far(b.id) ? a.name.localeCompare(b.name) : far(a.id) - far(b.id)));
   const titles = mine.map((name) => `“${playbookOf(name)?.title ?? name}”`).join(" or ");
-  return { peers: near.slice(0, MOST_PEERS).map(({ id }) => id), same: same.map(({ id }) => id), none: near.length ? null : `No peers are on the site yet: no other company here has the playbook ${titles}.` };
+  const none = near.length ? null : same.length ? `No peers yet: the companies on the site with the playbook ${titles} have not been read yet.` : `No peers are on the site yet: no other company here has the playbook ${titles}.`;
+  return { peers: near.slice(0, MOST_PEERS).map(({ id }) => id), same: same.map(({ id }) => id), none };
 }
 
 export type Compared = { value: number | null; /** It rests on a failed audit check. */ failed: boolean; /** Net debt itself is below zero: more cash than debt. */ netCash?: boolean };

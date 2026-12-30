@@ -185,7 +185,9 @@ async function loadPeers(db: Db, own: CompanyRow): Promise<PeerRows> {
     rows<{ place: number; peer_id: string; created_by: string | null }>(db.from("peers_current").select("place, peer_id, created_by").eq("company_id", own.id)),
   ]);
   const known = new Map(companies.map((company) => [company.id, company]));
-  const choice = his.filter((row) => row.created_by !== null && known.has(row.peer_id)).sort((a, b) => a.place - b.place).map((row) => row.peer_id);
+  // one that has since become a bank, or files under other rules, leaves the set: its old figures would stand beside measures that do not fit it
+  const still = (id: string): boolean => known.has(id) && fits(known.get(id)!);
+  const choice = his.filter((row) => row.created_by !== null && still(row.peer_id)).sort((a, b) => a.place - b.place).map((row) => row.peer_id);
   const books = new Map(industries.map((row) => [row.company_id, [row.playbook, row.second_playbook]]));
   const others = companies.filter((company) => company.id !== own.id && fits(company));
   const revenue = choice.length ? [] : await yearly(db, [own.id, ...others.map((company) => company.id)], ["revenue_shown"]);
