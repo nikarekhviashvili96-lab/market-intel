@@ -560,6 +560,29 @@ def test_the_owners_choice_wins_over_a_later_proposal(s) -> None:
     assert s.rows(peers, (company,)) == [(others[1],)]
 
 
+def test_a_set_of_peers_is_one_statement_or_nothing(s) -> None:
+    """As the site adds it (web/app/companies/actions.ts choosePeers): six rows, one moment, and the newest set replaces the whole. A
+    set with one wrong row leaves the set before it as it was."""
+    owner, company = seed(s)
+    s.role(JOB)
+    others = [new_company(s, f"Peer {n}") for n in range(6)]
+    s.user(owner)
+
+    def rows(*peers: uuid.UUID) -> list[dict[str, Any]]:
+        return [{"company_id": company, "created_by": owner, "place": n + 1, "peer_id": peer} for n, peer in enumerate(peers)]
+
+    put(s, "peers", *rows(*others))
+    current = "select place, peer_id from companies.peers_current where company_id = %s order by place"
+    whole = list(enumerate(others, 1))
+    assert s.rows(current, (company,)) == whole
+    assert s.rows("select count(distinct created_at) from companies.peers where created_by = %s", (owner,)) == [(1,)]
+    s.refused(*insert("peers", *rows(others[0], others[1], others[0])), error=E.UniqueViolation)  # one company twice
+    s.refused(*insert("peers", *rows(others[0], company)), error=E.CheckViolation)  # its own peer
+    s.refused(*insert("peers", *rows(others[0], uuid.uuid4())), error=E.ForeignKeyViolation)  # not on the site
+    s.refused(*insert("peers", *rows(*others, uuid.uuid4())), error=E.CheckViolation)  # a seventh place
+    assert s.rows(current, (company,)) == whole
+
+
 def test_nothing_enters_the_owners_set_at_his_own_time(s) -> None:
     """The security review of 2026-12-29 (S1): a proposal with the very time of the owner's choice."""
     owner, company = seed(s)

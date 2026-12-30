@@ -618,3 +618,20 @@ After the review of the new page on 2026-12-30 (its points C1 to C9):
   GitHub's check of #355 had shown); a figure's spoken name holds the words that are seen.
 - 2026-12-30 — T5 and T6: the new page was run in a browser (375 and 1440 px, light and dark) and its pictures stand in `docs/screens/companies`, in place of those of the first version; a phone shows 3,503 px instead of 5,273. This ends
   the "not verified" of the lines above about the browser and the pictures. Not seen yet: a real company on this page.
+
+T7, Peers, choices of the builder:
+
+- 2026-12-30 — T7: **the proposal is worked out when the page opens and is stored nowhere**, so it follows a company that is added; only the
+  owner's choice is a row. "Nearest in revenue" is the plain difference between the revenues of each one's latest fiscal year; a company
+  without a stored revenue stands last, one that was not read yet is not proposed. A second playbook counts as shared, on both sides.
+- 2026-12-30 — T7: **confirming is opening the window and pressing "Save"**: it opens with the proposal in its places. He may choose any
+  ordinary US company of the site, of another industry too, and fewer than four; the page then says how many are missing. A bank, the company
+  itself, one company twice, a seventh and an unknown one are refused on the server.
+- 2026-12-30 — T7: **"best" is worked out for the page and read from the registry's stored `better`**, by the rule of `compare` and `best` in
+  `measures.py`; `tests/fixtures/companies_best.json` is asked of both. A figure that rests on a failed audit check is shown, is never the best, and is
+  named in one line under the table (in Compare it is an empty cell, REQ-2615). The owner's exception for net cash holds on the site now; in Python
+  its three cases are skipped until the branch `companies-debt-rules` is merged, and then run by themselves.
+- 2026-12-30 — T7: **on a phone** the table has three columns: the measure, this company and one peer, with a button for each peer; "best" is
+  always the best of the whole set. An empty cell can be tapped too and gives its reason.
+- 2026-12-30 — T7: the link "Compare with peers" waits behind one constant, `COMPARE_PAGE` in `web/lib/companies/peers.ts`; T8 turns it on and
+  settles the form of the address. A bank has no Peers block: its page says already that the measures do not fit it.

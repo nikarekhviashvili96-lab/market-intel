@@ -8,7 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
-import { companiesTables } from "./companies-sample";
+import { companiesTables, withPeers } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1208,6 +1208,7 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   // SPEC-0026 / ADR-0119 (PLAN-0017 T5): three invented companies, as the job stores them; the owner's alone, as row-level
   // security answers (readableRows: nothing for a viewer or an account without a role)
   ...Object.fromEntries(Object.entries(companiesTables()).map(([table, rows]) => [`companies.${table}`, rows])),
+  "companies.peers_current": [],
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [
@@ -1373,7 +1374,7 @@ function companyChart(symbol: string, params: URLSearchParams): unknown | null {
 const FAKE_NBG: Record<string, [number, number]> = { USD: [2.7, 1], EUR: [3.15, 1], GBP: [3.6, 1] };
 
 // the tables the add flow writes, as they start; POST /__fake/reset puts them back between tests
-const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]], sales: [...TABLES["portfolio.sales"]], industries: [...TABLES["companies.industries_current"]] };
+const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]], sales: [...TABLES["portfolio.sales"]] };
 /** PLAN-0003 T24: `portfolio.set_today_portfolio(p_portfolio)` as the database runs it — the flag leaves every other
  *  portfolio and lands on this one; null only clears it. false: not one of the account's portfolios (nothing changes). */
 function flagForToday(id: string | null): boolean {
@@ -1382,13 +1383,18 @@ function flagForToday(id: string | null): boolean {
   TABLES["portfolio.portfolios"] = rows.map((p) => ({ ...p, show_on_today: p.id === id }));
   return true;
 }
+/** PLAN-0017 T7: the rows of Companies as they start, or with invented companies beside ZZTOOL; no peer is chosen. */
+function putCompanies(tables: ReturnType<typeof companiesTables>) {
+  for (const [table, rows] of Object.entries(tables)) TABLES[`companies.${table}`] = rows;
+  TABLES["companies.peers_current"] = [];
+}
 function resetTables() {
   flagForToday(null);
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
   TABLES["portfolio.weekly_returns"] = [];
-  TABLES["companies.industries_current"] = [...PRISTINE.industries];
+  putCompanies(companiesTables());
   for (const table of ["issues", "issue_requests", "issue_sources", "research_requests", "research_reports"]) TABLES[`markets.${table}`] = [];
   issueSeq = 0;
   researchMissing = false;
@@ -1756,6 +1762,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     refuseLotEdit = url.searchParams.get("on") === "1";
     return send(req, res, 204);
   }
+  // PLAN-0017 T7: ?n= invented companies of ZZTOOL's industry and one of another; /__fake/reset takes them away
+  if (req.method === "POST" && url.pathname === "/__fake/peers") {
+    putCompanies(withPeers(companiesTables(), Number(url.searchParams.get("n") ?? 6)));
+    return send(req, res, 204);
+  }
   if (req.method === "POST" && url.pathname === "/__fake/reset") {
     refuseLotEdit = false;
     resetTables();
@@ -1905,6 +1916,20 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     const name = "companies.industries_current";
     TABLES[name] = [...TABLES[name].filter((r) => r.company_id !== row.company_id), { second_playbook: null, ...row, reason: null }];
+    return send(req, res, 201);
+  }
+
+  // PLAN-0017 T7: his set of peers, all rows by one statement, as companies.peers and its rules decide it; the view peers_current shows the newest set
+  if (req.method === "POST" && url.pathname === "/rest/v1/peers" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table peers", details: null, hint: null });
+    const set = [await readBody(req)].flat() as Record<string, unknown>[];
+    if (fakeRole !== "owner" || set.some((row) => row.created_by !== USER.id || Object.keys(row).some((k) => !["company_id", "created_by", "place", "peer_id"].includes(k)))) {
+      return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "peers"', details: null, hint: null });
+    }
+    if (set.some((row) => row.peer_id === row.company_id || !(Number(row.place) >= 1 && Number(row.place) <= 6)) || new Set(set.map((row) => row.peer_id)).size !== set.length) {
+      return send(req, res, 400, { code: "23514", message: "new row violates a check constraint of peers", details: null, hint: null });
+    }
+    TABLES["companies.peers_current"] = [...TABLES["companies.peers_current"].filter((row) => row.company_id !== set[0].company_id), ...set];
     return send(req, res, 201);
   }
 
