@@ -9,7 +9,7 @@ import OpenRow from "./OpenRow";
 import { HEAD, TAP } from "./Tables";
 
 const ROW = "border-t max-sm:grid max-sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))] max-sm:py-1";
-const NAME = "text-left font-normal sm:py-2 sm:pr-4 max-sm:col-span-full";
+const NAME = "text-left font-sans font-normal normal-nums sm:py-2 sm:pr-4 max-sm:col-span-full";
 const CELL = "text-right align-top tabular-nums max-sm:pl-1 sm:py-2 sm:pl-4";
 const EMPTY = "type-meta inline-flex min-h-11 items-start pt-0.5 font-sans leading-tight text-ink-3 sm:min-h-0";
 
