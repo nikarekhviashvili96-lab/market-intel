@@ -59,6 +59,7 @@ class Database:
         self.obs: list[tuple] = []  # series, date, value, as_of, source, run id
         self.basis: list[tuple] = []  # series, date, raw close, split ratio, dividend, as_of, source, run id
         self.runs: list[tuple] = []
+        self.known_sources: set[str] = set()  # of READ_FROM's: none, as before their migration
 
     def __enter__(self) -> "Database":
         return self
@@ -97,6 +98,8 @@ class Database:
     def execute(self, sql: str, params: tuple = ()) -> Result:
         if sql == M.SQL_RECENT_DISPATCHES:
             return Result([])
+        if sql == M.SQL_KNOWN_SOURCES:
+            return Result([(source,) for source in params[0] if source in self.known_sources])
         if sql == SQL_LAST_FULL_PASS:
             assert "job_runs" not in sql and params == (), "the job asks the function, never the table (D-095)"
             if not self.readable:  # the code is deployed before the migration

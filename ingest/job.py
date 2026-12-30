@@ -294,6 +294,7 @@ def run(
     kind: str | None = None,
     basis_through: dt.date | None = None,
     span: tuple[dt.date, dt.date] | None = None,
+    read_from: str | None = None,
 ) -> RunResult:
     """One run of the job on `conn` (autocommit in production; each write block is its own transaction).
     `full` (a price series only): ask for the full history instead of the recent window — the weekly full check and
@@ -301,13 +302,16 @@ def run(
     date whose session has closed (ingest/prices.py `settled_through`) — the price-basis row of a later date is not
     stored in this run and is not looked at for a new dividend or split; its adjusted close is stored as always.
     `span` (an economy series only, ingest/economy.py): the first and the last date this run asks for and may store,
-    instead of the window worked out here, which ends today — a forecast is dated in years to come."""
+    instead of the window worked out here, which ends today — a forecast is dated in years to come.
+    `read_from`: the source `fetch` asks when it is not the registry row's (ingest/__main__.py READ_FROM): the new rows
+    and the run record name it."""
     run_id = uuid.uuid4()
     started = now()
     today = started.date()
     source_id, frequency = conn.execute(
         "select source_id, frequency from core.series where id = %s", (series_id,)
     ).fetchone()
+    source_id = read_from or source_id
     oldest, newest = conn.execute(
         "select min(observation_date), max(observation_date) from markets.observations where series_id = %s",
         (series_id,),

@@ -1,7 +1,9 @@
 """The Federal Reserve Board's own files (D-717; docs/domain/fred-replacement.md §7, read on the Board's pages 2026-12-28).
-The site's figures still come from FRED: that switch is NOT made, the owner decides first. The daily job reads one series
-here, the federal funds rate, as a series of its own beside FRED's (`FRBFEDFUNDS`, ingest/economy.py; the owner's order
-of 2026-12-28, D-741). The comparison below is started by hand (.github/workflows/ingest.yml, `compare_board`; D-727).
+The daily job reads two series here (ingest/economy.py `BOARD`): the 10-year Treasury yield, `DGS10`, in place of FRED's
+(the owner's word of 2026-12-30 on D-703, for this one series), and the federal funds rate as a series of its own beside
+FRED's (`FRBFEDFUNDS`; the owner's order of 2026-12-28, D-741). The site's other figures of these ids still come from
+FRED: that switch is NOT made, the owner decides first. The comparison below is started by hand
+(.github/workflows/ingest.yml, `compare_board`; D-727).
 
 The two files the release pages link under "XML", which stay after the Data Download Program is retired:
 `/releases/h15/data/FRB_h15_xml.zip` (H.15, the Treasury yields and the federal funds rate) and

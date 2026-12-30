@@ -22,7 +22,8 @@ and the job ends red (ingest/job.py reader_error).
   United States, the euro area, the United Kingdom and Japan from the same two sources, for the text "What is
   happening". Requests of their own again (FOUR), asked last. The IMF names the euro area G163 and has only its
   harmonised index (HICP) there; the World Bank names it EMU.
-- The federal funds rate from the Federal Reserve Board's own file (ingest/board.py), as a series beside FRED's.
+- The federal funds rate from the Federal Reserve Board's own file (ingest/board.py), as a series beside FRED's; and the
+  10-year Treasury yield, DGS10, from the same answer in place of FRED's (the owner's word of 2026-12-30, D-703).
 - The policy rate on the five banks' own web pages: ingest/policy_rate.py (REQ-1820; PLAN-0012), asked for here.
 
 `Economy` is one run's fetcher: the IMF's and the World Bank's answers are asked for once and handed to each series; a
@@ -59,6 +60,7 @@ SOURCES = {
     "cbar": "Central Bank of Azerbaijan",
     "cba": "Central Bank of Armenia",
     "frbdata": "Federal Reserve Board data",
+    "frbh15": "Federal Reserve Board, H.15 (10-year yield)",
     **policy_rate.SOURCES,  # each bank's own page with its policy rate is a source beside the bank's rate file
 }
 COUNTRIES = ("KAZ", "UZB", "KGZ", "ARM", "AZE")
@@ -67,6 +69,9 @@ FOUR = ("USA", "EMU", "GBR", "JPN")  # EMU: the euro area, by the World Bank's c
 _AT_IMF = {"USA": "USA", "EMU": "G163", "GBR": "GBR", "JPN": "JPN"}
 CPI_TWO = {("USA", "CPI"): "USA", ("G163", "HICP"): "EMU"}  # inflation of the two that CPI_PAIR lacks
 BOARD_FUNDS_RATE = "FRBFEDFUNDS"
+BOARD_TEN_YEAR = "DGS10"
+# the series read from the Board's release H.15 → its id in ingest/board.py; one request serves them
+BOARD = {BOARD_FUNDS_RATE: "DFF", BOARD_TEN_YEAR: "DGS10"}
 BOARD_SECONDS = 60.0  # for the Board's file, 4.3 MB packed and 71 MB unpacked: here it took about 10 s
 REQUEST_SECONDS = 25.0
 READ_SECONDS = 10.0  # for reading one bank's web page once it is here: the real ones take less than 0.1 s
@@ -407,7 +412,10 @@ class Economy:
         """The order of the soft sources' requests: a host that did not answer in time is not asked again in the run,
         and the Data Portal's series share one deadline, so what came later is asked later. 0: the five countries and
         the euro area's unemployment; 1: the pair's inflation; 2: the four large economies and the ECB's rate; 3: the
-        Board's file, the largest."""
+        Board's file, the largest. Before them all, -1: the 10-year yield, which the digest and the letter read; it
+        brings the Board's file with it, and that holds the run BOARD_SECONDS at most."""
+        if series_id == BOARD_TEN_YEAR:
+            return -1
         if series_id == BOARD_FUNDS_RATE:
             return 3
         if _FOUR.match(series_id) or series_id == "ECBDEPOSITRATE":
@@ -420,7 +428,7 @@ class Economy:
 
         def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
             if (per_country is None and four is None and series_id not in _RATE_OFFSETS and series_id not in policy_rate.BANKS
-                    and series_id != BOARD_FUNDS_RATE):
+                    and series_id not in BOARD):
                 raise SourceError("this economy series has no reader")  # inside the series' run: recorded, a note
             try:
                 if series_id in policy_rate.BANKS:
@@ -429,8 +437,8 @@ class Economy:
                         return within(READ_SECONDS, lambda: policy_rate.read(series_id, page, self.last_policy.get(series_id), end))
                     except DeadlinePassed:
                         raise SourceError(f"refused: the page was not read within {READ_SECONDS:.0f} s") from None
-                if series_id == BOARD_FUNDS_RATE:
-                    return self._board()
+                if series_id in BOARD:
+                    return self._once("board-h15", self._board)[BOARD[series_id]]
                 if four is not None:
                     kind, iso = (part for part in four.groups() if part)
                     return self._four(kind, iso, start, end)
@@ -471,10 +479,10 @@ class Economy:
         params = {"format": "json", "per_page": "1000", "date": f"{start.year}:{end.year}"}
         return self._once(f"{code}-four", lambda: parse_world_bank(self._ask("GET", url, params), code, of))[iso]
 
-    def _board(self) -> ParsedSeries:
-        """The federal funds rate from the Board's release H.15, one request, at most BOARD_SECONDS in all."""
+    def _board(self) -> dict[str, ParsedSeries]:
+        """The Board's release H.15, one request, at most BOARD_SECONDS in all."""
         try:
-            return within(BOARD_SECONDS, lambda: board.read_release(self.client, "H15"))["DFF"]
+            return within(BOARD_SECONDS, lambda: board.read_release(self.client, "H15"))
         except DeadlinePassed:
             raise SourceError(f"Board H15: no answer within {BOARD_SECONDS:.0f} s") from None
         except board.BoardFetchError as exc:  # its message is fixed text

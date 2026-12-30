@@ -3,13 +3,16 @@ id: fred-replacement
 type: domain
 title: Replacing FRED by the original publishers — a proposal for the owner (D-703)
 status: living
-updated: 2026-12-28
+updated: 2026-12-30
 related:
   - "[[fred]]"
   - "[[economy-central-asia-caucasus-sources]]"
 ---
 
 # Replacing FRED by the original publishers — a proposal
+
+> 2026-12-30: one series, the 10-year yield (DGS10), is moved to the Board's own file on the owner's word — §8. For every
+> other series this page is still a proposal.
 
 A proposal for the owner. **It decides nothing and changes nothing**: no code, no series, no database row, no workflow was
 touched to write it. Everything below was read on **2026-12-27** unless a line gives another date.
@@ -406,3 +409,50 @@ was **not found on the H.10 page today**; the page read today states only the un
   the last decimal, the largest difference, the first and the last date. It opens no database connection
   (`tests/test_board_compare.py` proves the module never loads the storage layer). It needs `FRED_API_KEY` in the
   environment; **it was not run** — the builder has no key and did not look for one.
+
+## 8. DGS10 moved to the Board's own file (2026-12-30)
+
+**On whose word.** The owner, 2026-12-30: "Move this one series, the 10-year yield, to the Board's own file now. This is my
+word on D-703 for this series only." Every other FRED series stays as it is. In force from the first daily prices run
+(22:30 UTC) after the change is merged and its migration applied; the lines below describe the code, not a run seen.
+
+**What moved.** The daily job takes DGS10 from `RIFLGFCY10_N.B` in the H.15 file (§7.2, §7.3) and no longer asks FRED for it.
+The request is the one the job already made each day for the federal funds rate (`FRBFEDFUNDS`): one file, one request, both
+series. A new value carries the source `frbh15`; the id, the registry row and every stored value stay. The window is the
+last 30 days, as before. A failure is a note in the log and a failed run record; the stored value stays, and the page's
+"stale" mark follows its date.
+
+**What was compared.**
+
+| Date | What | Days with a value on both sides | Different | On one side only |
+|---|---|---|---|---|
+| 2026-12-28 | the Board's file against FRED's answer, by the workflow (run 52252494696), 2015-12-28 … 2026-12-22 | 2,747 | 0 | 0 |
+| 2026-12-30 | the Board's file (prepared 2026-12-29T16:40:05, fetched once) against the recorded FRED answer `tests/fixtures/fred_dgs10.json`, 2016-11-14 … 2026-11-12 | 2,499 | 0 | 0; the 110 days without a value are the same days |
+
+The database was not read. Its daily log of 2026-12-29 says 2,520 days stored, newest 2026-12-28; the Board's file holds
+2,520 values from 2016-11-28 (ten years before the first run) to 2026-12-28.
+
+**The file.** Two decimals; a day without a value is a row marked "ND" (25 December 2026), never a number; no weekend rows;
+from 1962-01-02. The server's stamp on the file of 2026-12-29 is 21:15 UTC (4:15 p.m. in New York, the hour the release page
+names), 75 minutes before the job. A day's yield comes the next business day, as at FRED: in the runs of 28 and 29 December
+the Board's federal funds rate and FRED's DGS10 and DFF ended on the same or a neighbouring day (29 December: all three on
+28 December).
+
+**Who may read it.** Reading follows the source of each value. `frbh15` is shareable, because the owner decided on
+2026-11-15 that viewers may read this series ([[fred]]); the Board's other data (`frbdata`) stays owner only.
+
+**The credit line — open, the owner's word is needed.** The site shows the registry row's line, "Source: U.S. Treasury via
+Federal Reserve H.15; retrieved from FRED, Federal Reserve Bank of St. Louis". It names the Board's release, but "retrieved
+from FRED" is true only of the values stored before the move. A migration was allowed to add only, so the row was not
+changed. No code of the site has to change; this one statement would do it (it still names FRED, whose values stay in the
+history, so FRED's notice stays under the chart):
+
+```sql
+update core.series set
+  credit_line = 'Source: Board of Governors of the Federal Reserve System, release H.15 (yields of the U.S. Treasury); values stored before 31 December 2026 were retrieved from FRED, Federal Reserve Bank of St. Louis',
+  source_url = 'https://www.federalreserve.gov/releases/h15/'
+where id = 'DGS10';
+```
+
+The date in it is the first run's and must be checked against the log. `tests/db/test_access.py` holds the old line. The
+values retrieved from FRED before the move are still stored: D-703 is not settled for them.

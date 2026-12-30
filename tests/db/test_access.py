@@ -192,6 +192,7 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
         "astanatimes", "kursiv", "cbunews", "newsam", "bne", "timesca", "kg24",
         "ecbdata",  # SPEC-0024 (the name only; its figures are owner-only)
         "frbdata",  # PLAN-0014, 2026-12-28 (the name only; its figures are owner-only)
+        "frbh15",  # D-703, 2026-12-30: DGS10 from the Board's own file, readable like FRED's was
         "googleai", "mistral", "nvidia",  # SPEC-0020 REQ-2011 (names only; their posts are owner-only)
     }
     assert {"DGS10", "DGS2", "CPIAUCSL", "VIXCLS", "CLOSED1"} <= {r[0] for r in s.rows("select id from core.series")}
