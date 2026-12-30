@@ -8,6 +8,8 @@ questions, what goes out again, and whether there is a third round.
   out whenever the figure is not there, however often it was searched (the owner's order of 2026-12-29, point 1).
 - Code asks two things itself in that round: who creates, owns and supervises each body or tool the findings name, as far as
   no statement says it (point 2), and what an international body found when its own site refused (point 6).
+- A session that ended without an answer ends no run (the owner's order of 2026-12-30, point 2). Its questions go out again to a
+  session with fewer of them than it had, with the addresses it had opened, so that nothing is looked for twice.
 - A third round there is only for main questions that are still open, and only while the job's time and the run's money
   allow what must follow it.
 - Nothing is printed here; `session.py` prints counts.
@@ -21,12 +23,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ingest.research import check, doubts, findings, form, gaps, plan, reader, report, roles, shown
+from ingest.research import check, doubts, fetch, findings, form, gaps, plan, reader, report, roles, shown
 
 TBILISI = dt.timezone(dt.timedelta(hours=4))
 PLAN, STATE = "plan.json", "rounds.json"
 MOST_THIN = 6  # answered questions the lead researcher may send out again
 MOST_AGAIN = 9  # questions of a session of the second round: with more, none gets its three searches
+LOST_WEIGHS = 3  # a question of a lost session is read for from the start: it cost about 0.40 US dollars, one of a second round 0.10
+MOST_THIRD = 3  # of the third round: with 3 it answered for 0.42 US dollars in the run 52595013846
 _IDS = form.list_of(form.text_of(5), 4)
 LEAD_SECOND_SCHEMA = form.object_of(
     questions=plan.MORE_SCHEMA["properties"]["questions"], thin=form.list_of(form.text_of(4), MOST_THIN),
@@ -93,7 +97,7 @@ def _send(folder: Path, shares: Mapping[str, Sequence[str]], materials: Mapping[
 
 # ── the first round ────────────────────────────────────────────────────────────────────────────────────────────────
 def first(folder: Path, now: dt.datetime) -> plan.Plan:
-    """The lead researcher's plan, checked and fixed, and its questions shared among the six reading sessions. A
+    """The lead researcher's plan, checked and fixed, and its questions shared among the reading sessions. A
     PlanError goes up: without a plan nothing is researched."""
     made = plan.first(_answer(folder, roles.LEAD))
     _write(folder / PLAN, made.kept())
@@ -150,27 +154,57 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
     added = len(made.questions)
     made = plan.about_findings(plan.about_bodies(made, bodies), refused_institutions(folder, found))
     _write(folder / PLAN, made.kept())
+    lost = {q for had in _silent(folder, found).values() for q in had}
     done, still = gaps.answered(found.statements, made.questions), {gap.question for gap in still_open(folder, found, country)}
     old, by_code = made.questions[:before], made.questions[added:]
     no_figure = [q["id"] for q in old if q["figure"] and q["id"] not in done]
-    ids = _first_ones([*(q["id"] for q in old if q["main"] and q["id"] in still), *no_figure, *(q["id"] for q in old if q["id"] in still), *thin,
-                       *(q["id"] for q in made.questions[before:added]), *(q["id"] for q in by_code if q["body"] is None), *(q["id"] for q in by_code)],
-                      findings.unheard(found, given(folder)))
-    shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN))))
-    if not _has_room(folder, now, *shares):
-        # a question nobody answered for costs the whole report (findings.final): one session for those, when one fits
-        first = findings.unheard(found, given(folder))
-        most = max(len(first), len(shares.get(roles.AGAIN[0], ())))
-        shares = {roles.AGAIN[0]: [*first, *(q for q in ids if q not in first)][:most]} if first and _has_room(folder, now, roles.AGAIN[0]) else {}
+    ids = list(dict.fromkeys([*(q["id"] for q in old if q["main"] and q["id"] in {*still, *lost, *no_figure}),  # every open main question first
+                              *(q["id"] for q in old if q["id"] in lost), *no_figure, *(q["id"] for q in old if q["id"] in still), *thin,
+                              *(q["id"] for q in made.questions[before:added]), *(q["id"] for q in by_code if q["body"] is None), *(q["id"] for q in by_code)]))
+    shares = dict(zip(roles.AGAIN, _shares(folder, found, ids, len(roles.AGAIN), MOST_AGAIN, LOST_WEIGHS)))
+    if not _has_room(folder, now, *shares):  # one session, when one fits
+        shares = dict(zip(roles.AGAIN[:1], _shares(folder, found, ids, 1, MOST_AGAIN, LOST_WEIGHS))) if _has_room(folder, now, roles.AGAIN[0]) else {}
     _send(folder, shares, {session: _material(folder, made, found, country, share, now) for session, share in shares.items()})
     return shares
 
 
-def _first_ones(ordered: Sequence[str], needed: Sequence[str]) -> list[str]:
-    """Each question once and in this order, as many as the two sessions can work through. A question that costs the whole
-    report when nobody answers for it always goes. The others are told as not asked (report.not_covered)."""
-    chosen = list(dict.fromkeys([*needed, *ordered]))[:max(len(needed), MOST_AGAIN * len(roles.AGAIN))]
-    return [q for q in dict.fromkeys(ordered) if q in chosen]
+def _silent(folder: Path, found: findings.Found) -> dict[str, list[str]]:
+    """The sessions so far that ended without an answer, each with the questions it had."""
+    return {session: ids for session, ids in given(folder).items() if found.named[session] is None}
+
+
+def _shares(folder: Path, found: findings.Found, ids: Sequence[str], sessions: int, most: int, lost_weighs: int = 1) -> list[list[str]]:
+    """The questions dealt out in their order, each to the session with the least so far: at most `most` each, where one of a
+    session that ended without an answer weighs `lost_weighs`, and of such a session's questions fewer than it had. What
+    finds no place is passed over and stands under "Not covered" (report.not_covered)."""
+    silent = _silent(folder, found).values()
+    shares: list[list[str]] = [[] for _ in range(sessions)]
+
+    def weight(share: Sequence[str]) -> int:
+        return sum(lost_weighs if any(q in had for had in silent) else 1 for q in share)
+
+    def fits(share: Sequence[str]) -> bool:
+        return weight(share) <= most and all(len(set(had) & set(share)) <= max(1, len(had) - 1) for had in silent)
+
+    for q in ids:
+        if free := [share for share in shares if fits([*share, q])]:
+            min(free, key=weight).append(q)
+    return [share for share in shares if share]
+
+
+def _opened_before(folder: Path, found: findings.Found, ids: Sequence[str]) -> list[dict[str, Any]]:
+    """The addresses opened by the sessions that had one of these questions and ended without an answer, each with its
+    document's number in this run and no word of a page. Each is checked once more as one the reader would open."""
+    record = reader.Record(folder)
+    opened = {n for session, had in _silent(folder, found).items() if set(had) & set(ids) for n in record.session(session)["opened"]}
+    kept = []
+    for d in record.documents:
+        if d["number"] in opened and not d["unreadable"]:
+            try:
+                kept.append({"document": d["number"], "address": str(fetch.plain(d["address"]))})
+            except fetch.NotRead:
+                continue
+    return kept
 
 
 def _bodies(said: Sequence[Mapping[str, Any]], found: findings.Found) -> list[dict[str, Any]]:
@@ -190,9 +224,9 @@ def refused_institutions(folder: Path, found: findings.Found) -> list[str]:
 
 
 def third(folder: Path, country: str, now: dt.datetime) -> list[str]:
-    """The questions of the third round: the main ones that are still open, when time and money are left for it."""
+    """The questions of the third round: the first of the main ones that are still open, when time and money are left for it."""
     found = found_so_far(folder)
-    ids = gaps.main_open(still_open(folder, found, country))
+    ids = [q for share in _shares(folder, found, gaps.main_open(still_open(folder, found, country)), 1, MOST_THIRD) for q in share]
     if not ids or not _has_room(folder, now, roles.THIRD):
         return []
     _send(folder, {roles.THIRD: ids}, {roles.THIRD: _material(folder, the_plan(folder), found, country, ids, now)})
@@ -219,7 +253,8 @@ def spent(folder: Path) -> float:
 
 
 def _material(folder: Path, made: plan.Plan, found: findings.Found, country: str, ids: Sequence[str], now: dt.datetime) -> dict[str, Any]:
-    """What a session of a later round is given: its questions with what is known of each, and the run's documents."""
+    """What a session of a later round is given: its questions with what is known of each, the run's documents, and what
+    a session that ended without an answer had opened for them."""
     counted = {gap.question: gap for gap in still_open(folder, found, country)}
     questions = []
     for q in made.questions:
@@ -232,6 +267,7 @@ def _material(folder: Path, made: plan.Plan, found: findings.Found, country: str
     record, documents = reader.Record(folder), reader.checked(folder).documents
     return {"today": _today(now), "official_language": made.official_language, "questions": questions,
             "documents": [{"document": d.number, "title": _title(d, found)} for d in documents.values()],
+            "opened_before": _opened_before(folder, found, ids),
             "refused": [{"refusal": r["number"], "address": r["asked"]} for r in record.refusals
                         if r["why"] in reader.RETRIED and len(record.tries.get(r["asked"], [])) == 1]}
 
@@ -269,14 +305,13 @@ def for_the_editor(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]], 
     """What the editor gets: a head and the statements that stand; and what was counted, for the log."""
     found, record, asked = _final(folder)
     settled = doubts.settle(found.statements, list(asked), answers(folder), record)
-    if not settled.statements:
-        raise check.Refused("no_answer", "no statement stands", found)
+    findings.hold_the_main_questions(settled.statements, the_plan(folder).questions, found)
     return (*report.editor_draft(found, settled, the_plan(folder).questions), found, settled)
 
 
 def _final(folder: Path) -> tuple[findings.Found, check.Record, dict[str, str]]:
-    record = reader.checked(folder)
-    return findings.final(answers(folder), record, given(folder)), record, {q["id"]: q["question"] for q in the_plan(folder).questions}
+    record, questions = reader.checked(folder), the_plan(folder).questions
+    return findings.final(answers(folder), record, given(folder), questions), record, {q["id"]: q["question"] for q in questions}
 
 
 def _title(document: check.Document, found: findings.Found) -> str:

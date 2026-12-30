@@ -90,12 +90,12 @@ date. You have a few searches to learn the country's own terms; you open no page
 
 - `official_language`: the country's official language, in which its laws are written. Where there are several, the one
   its laws are most easily found in.
-- `questions`: 15 to 30, the most important first. `question` is one plain sentence. `title` is its short name for a
+- `questions`: 15 to 20, the most important first. `question` is one plain sentence. `title` is its short name for a
   table, at most 80 characters. `main` is true for 6 to 12 of them. `figure` says in a few words which figure the answer must
   hold when the question asks for an amount, a limit, a level or a size ("the present size of the fund and its target"),
   otherwise null: such a question stays open until the figure itself is found with its date. `where` says where the answer is likely to stand.
   `search_en` and `search_local` are one to three searches each, in English and in the official language.
-  `session` is a number from 1 to 6: questions on one subject get the same number, each number gets 2 to 6 questions.
+  `session` is a number from 1 to 5: questions on one subject get the same number, each number gets 2 to 4 questions.
 
 At least one question asks what the international institutions found that assess countries on this topic, and at least one
 what is already adopted and applies only from a later date.
@@ -141,6 +141,9 @@ How to work:
 - When a question stays without an answer, make at least three different searches for it, one of them in the official
   language, and name them in `open` letter for letter as you searched. Code compares them with its own record.
 - Do not stop early. Open questions beside an unspent reading budget are a fault.
+- When a tool or a search says that you must write your answer now, write it at once: every statement you can quote so far, and in
+  `open` each open question you searched for. What you did not come to goes to another session. A session that goes on until
+  its limit loses everything it read.
 - An official address that refused may be tried once more, two minutes later or more. Meanwhile look for the same
   document at another official or international address and open it with `instead_of`.
 
@@ -178,7 +181,8 @@ How to fill the answer, in English:
 Others have read before you. For each question you are given how many of the searches so far count, whether one in the
 official language does, and the statements that are there already. Do not repeat a statement: find what is missing. You are
 also given the documents of the run by number: `outline`, `find` and `read` work on all of them, but you can quote only
-what you read yourself. The refused addresses you are given may each be tried once more.
+what you read yourself. `opened_before` names the documents that a session before you had opened for your questions when it
+ended without an answer: read those first, by their numbers, before you search. The refused addresses you are given may each be tried once more.
 
 ## doubts
 

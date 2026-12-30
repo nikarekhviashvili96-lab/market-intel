@@ -162,19 +162,8 @@ def main_open(gaps: Iterable[Gap]) -> list[str]:
     return [gap.question for gap in gaps if gap.main]
 
 
-def split(questions: Sequence[str], sessions: int = 2) -> list[list[str]]:
-    """The questions shared evenly over at most so many sessions, in their order; no session without one."""
-    size, rest = divmod(len(questions), sessions)
-    shares, at = [], 0
-    for n in range(sessions):
-        end = at + size + (n < rest)
-        shares.append(list(questions[at:end]))
-        at = end
-    return [share for share in shares if share]
-
-
 def split_by_weight(weights: Mapping[str, int], sessions: int) -> list[list[str]]:
-    """The same by weight: question → how much there is of it. The questions stay in their order and whole; of all ways to
+    """The questions shared evenly over at most so many sessions by weight: question → how much there is of it. The questions stay in their order and whole; of all ways to
     cut them the most even one, and of equal ones the one that gives the first sessions more. No session without one."""
     questions, count = list(weights), min(sessions, len(weights))
 

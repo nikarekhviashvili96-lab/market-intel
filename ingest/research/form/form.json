@@ -136,7 +136,7 @@
     "field principle": {"en": "Its principle has no number.", "ka": "მის პრინციპს ნომერი არ აქვს."}
   },
   "refusals": {
-    "no_answer": {"en": "A part of the run ended without an answer.", "ka": "კვლევის ერთი ნაწილი პასუხის გარეშე დასრულდა."},
+    "no_answer": {"en": "More than half of the main questions stayed without an answer, or a part of the run ended without one.", "ka": "მთავარი კითხვების ნახევარზე მეტი უპასუხოდ დარჩა, ან კვლევის ერთი ნაწილი პასუხის გარეშე დასრულდა."},
     "shape": {"en": "An answer did not have the agreed form.", "ka": "პასუხს შეთანხმებული ფორმა არ ჰქონდა."},
     "plain_text": {"en": "An answer held markup, a web address or hidden characters.", "ka": "პასუხში იყო ფორმატირების კოდი, ვებმისამართი ან უხილავი სიმბოლოები."},
     "document_not_read": {"en": "A statement named a document that was not read for it.", "ka": "დებულება მიუთითებდა დოკუმენტზე, რომელიც მისთვის არ წაკითხულა."},

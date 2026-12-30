@@ -248,7 +248,7 @@ def test_sealing() -> None:
 
 
 def test_quiet_output_and_no_request_text() -> None:
-    assert len(MODEL) == 3 + len(roles.TOOLS) == 21
+    assert len(MODEL) == 3 + len(roles.TOOLS) == 20
     # those that others make up for may fail, and `keep` right after them notes it; without the others there is no report
     may_fail = {FAIL, *(name for name, said in SESSIONS.items() if said not in roles.NEEDED)}
     for name, step in MODEL.items():
@@ -331,7 +331,7 @@ def test_clean_env_and_the_sessions_name_is_the_workflows() -> None:
 def test_the_client_loads_no_file_named_in_a_prompt() -> None:
     """Owner's order of 2026-12-27: file mentions are off for every Research session, in two places — the step's own
     variable and the `env` of its settings — because the first probe's client loaded the file named after an "@"."""
-    assert len(MODEL) == WORKFLOW.count(ACTION) == 21
+    assert len(MODEL) == WORKFLOW.count(ACTION) == 20
     for name, step in MODEL.items():
         assert STEP_ENV in step and step.count(NO_MENTIONS) == 2, name
         assert settings_of(step)["env"][NO_MENTIONS] == "1", name
@@ -355,7 +355,7 @@ def test_the_clients_own_plugins_are_switched_off_in_every_session() -> None:
     assert {"cc-plugin-plugin-authoring", "cc-plugin-agents-md", "cc-plugin-telemetry"} <= set(session.BUILT_IN_PLUGINS)
     assert PLUGINS_OFF == {f"{name}@builtin": False for name in session.BUILT_IN_PLUGINS}
     written = '"enabledPlugins":{' + ",".join(f'"{name}@builtin":false' for name in session.BUILT_IN_PLUGINS) + "}}'\n"
-    assert len(MODEL) == WORKFLOW.count(written) == WORKFLOW.count("enabledPlugins") == WORKFLOW.count("@builtin") // 17 == 21
+    assert len(MODEL) == WORKFLOW.count(written) == WORKFLOW.count("enabledPlugins") == WORKFLOW.count("@builtin") // 17 == 20
     for name, step in MODEL.items():
         settings = settings_of(step)
         assert set(settings) == ({"hooks", "env", "enabledPlugins"} if name in SEARCHING else {"env", "enabledPlugins"}), name
@@ -408,7 +408,9 @@ def test_caps() -> None:
         step = MODEL[name]
         assert (number(step, "--max-turns"), number(step, "--max-budget-usd")) == (str(roles.TURNS[said]), f"{roles.MOST_USD[said]:.2f}"), name
         assert f"        timeout-minutes: {roles.MINUTES[said]}\n" in step, name
-    assert sum(float(number(MODEL[name], "--max-budget-usd")) for name in SESSIONS) == pytest.approx(20.00)
+    # what always runs, one session of the second round and all that follows; the code starts no other when it does not fit
+    always = [name for name in SESSIONS if name not in ("again_2", "third")]
+    assert sum(float(number(MODEL[name], "--max-budget-usd")) for name in always) == pytest.approx(19.20) and roles.MOST_USD_A_RUN == 20.00
     # the client's cap and our own hook's cap are one number in each session that can search
     for name, (_, cap) in SEARCHING.items():
         settings = settings_of(MODEL[name])
@@ -471,7 +473,7 @@ def test_step_order() -> None:
         "request",
         "probe-start", "model probe", "clean-room-start", "probe-check", "probe-review-start", "model probe_review", "probe-review-check",
         "probe-fail-start", "model probe_fail", "probe-fail-check",
-        "model lead", "plan", *(f"model reading_{n}" for n in range(1, 7)), "draft lead-second", "model lead_second",
+        "model lead", "plan", *(f"model reading_{n}" for n in range(1, 6)), "draft lead-second", "model lead_second",
         "assign second", "model again_1", "model again_2", "assign third", "model third",
         "draft reviewers", "model reviewer_1", "model reviewer_2", "model reviewer_3", "draft correct", "model correct",
         "draft reviewer-again", "model reviewer_again", "draft editor", "model editor", "measure-draft", "model measure", "measured", "seal"]

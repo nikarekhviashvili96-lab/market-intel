@@ -573,10 +573,9 @@ def basis_of(found: findings.Found, settled: doubts.Settled, made: plan.Plan, re
 
 def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made: plan.Plan, record: check.Record, request: Mapping[str, Any]) -> Report:
     """The whole way: the check of the statements, the review with its corrections, the editor's text."""
-    found = findings.final(answers, record, given)
+    found = findings.final(answers, record, given, made.questions)
     settled = doubts.settle(found.statements, [q["id"] for q in made.questions], answers, record)
-    if not settled.statements:
-        raise Refused("no_answer", "no statement stands", found)
+    findings.hold_the_main_questions(settled.statements, made.questions, found)  # a doubt may have taken an only answer
     asked = frozenset(q for ids in given.values() for q in ids)
     return edited(Report(found, settled, made.questions, asked=asked), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
 

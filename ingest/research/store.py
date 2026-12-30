@@ -38,8 +38,8 @@ MAX_TABLES = 20_000  # table stretches of one document: extract.MAX_ENTRIES
 # of what was read, and its statements are shorter than their quotes. In the list of what the check left out a quote may be
 # invented, so there it is cut (check.MAX_LEFT_OUT_QUOTE).
 MAX_BODY = 3_000_000
-# The same for a run with a research plan: what its nine reading sessions and the one that corrects may open and read
-# (roles.LIMITS), 250 documents and 1,410,000 characters. A quotation stands twice in that body, in the page's part and in
+# The same for a run with a research plan: what its eight reading sessions and the one that corrects may open and read
+# (roles.LIMITS), 225 documents and 1,230,000 characters. A quotation stands twice in that body, in the page's part and in
 # the record, and each of its statements is shorter than its quotations: four times the characters again.
 MAX_PLANNED_DOCUMENTS = sum(roles.LIMITS[name].documents for name in (*roles.ROUNDS, roles.CORRECT))
 MAX_PLANNED_BODY = 4 * sum(roles.LIMITS[name].characters for name in (*roles.ROUNDS, roles.CORRECT))

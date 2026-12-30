@@ -347,7 +347,7 @@ def test_methods_of_another_checkout_are_refused(ready: Path) -> None:
 
 
 def test_no_part_of_a_comparison_and_the_bounds(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert (store.MAX_PLANNED_DOCUMENTS, store.MAX_PLANNED_BODY) == (250, 5_640_000)
+    assert (store.MAX_PLANNED_DOCUMENTS, store.MAX_PLANNED_BODY) == (225, 4_920_000)
     good = result(ready)
     assert store.judge(good, {**REQUEST, "mode": "comparison"}, "77").reason == "check_fault"
     monkeypatch.setattr(store, "MAX_PLANNED_BODY", 100)

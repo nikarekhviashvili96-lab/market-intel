@@ -2,7 +2,7 @@
 the reader's limits of each and the most each may cost. Plain values and nothing else, so that the reader, the tool
 server, the search hook and the code steps say the same thing.
 
-They run one after another in one job: the lead researcher's plan, six reading sessions, the lead researcher again, two
+They run one after another in one job: the lead researcher's plan, five reading sessions, the lead researcher again, two
 sessions with what is missing, a third round only when a main question is still open; then the reviewers, one session that
 corrects what they doubted, a second look at that, the editor, and one that measures the plan. The caps are written out in
 `research.yml` too; tests/test_research_workflow.py holds the two equal. The sessions of the first form of the Overview
@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 LEAD, LEAD_SECOND = "lead", "lead-second"
-READING = tuple(f"reading-{n}" for n in range(1, 7))
+READING = tuple(f"reading-{n}" for n in range(1, 6))
 AGAIN = ("again-1", "again-2")
 THIRD = "third"
 ROUNDS = (*READING, *AGAIN, THIRD)  # the sessions that answer questions, in the order they run
@@ -47,8 +47,13 @@ MOST_A_PIECE = 20_000
 # 2.23, lead-second 0.25 and 0.26, the second round 0.93 to 1.05, a reviewer 0.38 to 0.39 (0.55 for reading 33 pieces, without
 # an answer), correct 0.66 for 10 statements, without an answer, editor 0.65, measure 0.07.
 # Without the lead researcher, a reviewer or the editor there is no report (NEEDED): their caps leave room above that.
-MOST_USD = {LEAD: 0.40, **dict.fromkeys(READING, 2.00), LEAD_SECOND: 0.30, **dict.fromkeys(AGAIN, 1.10), THIRD: 0.50,
-            **dict.fromkeys(REVIEWERS, 0.70), CORRECT: 1.00, REVIEWER_AGAIN: 0.25, EDITOR: 1.10, MEASURE: 0.15}
+# Since the owner's order of 2026-12-30 a reading has 2.60. The run's 20.00 hold in the worst case: 0.35 for the plan, 5 x 2.60
+# for the readings, 0.30 for the lead researcher again, 1.10 for one session of the second round and 4.45 for all that
+# follows the rounds are 19.20. The client stops a session a little above its cap (a reading at most 0.14, measured), and five
+# readings that do so leave that one session its room. The other session of the second round and the third round start only
+# when what is left of the 20.00 allows it (rounds._has_room): all caps together are more than a run may cost.
+MOST_USD = {LEAD: 0.35, **dict.fromkeys(READING, 2.60), LEAD_SECOND: 0.30, **dict.fromkeys(AGAIN, 1.10), THIRD: 0.80,
+            **dict.fromkeys(REVIEWERS, 0.70), CORRECT: 1.00, REVIEWER_AGAIN: 0.25, EDITOR: 1.00, MEASURE: 0.10}
 MOST_USD_A_RUN = 20.00
 AFTER_THE_ROUNDS_USD = sum(MOST_USD[name] for name in (*REVIEWING, CORRECT, EDITOR, MEASURE))
 SONNET = (*REVIEWING, MEASURE)  # every other session runs on Opus

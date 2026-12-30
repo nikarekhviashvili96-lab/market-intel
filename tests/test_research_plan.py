@@ -23,7 +23,8 @@ def question(n: int, **other: Any) -> dict[str, Any]:
 
 
 def answer(count: int = 18, **other: Any) -> dict[str, Any]:
-    return {"official_language": "Georgian", "questions": [question(n, session=n % 6 + 1, **other) for n in range(count)]}
+    """Session 1 has q1, q7 and q13, session 2 q2, q8 and q14; q6, q12 and q18 are the fourth ones of the sessions 3, 4 and 5."""
+    return {"official_language": "Georgian", "questions": [question(n, session=n % 6 + 1 if n % 6 < 5 else 3 + n // 6 % 3, **other) for n in range(count)]}
 
 
 def later(*numbers: int) -> dict[str, Any]:
@@ -31,7 +32,7 @@ def later(*numbers: int) -> dict[str, Any]:
 
 
 # ── the first plan ─────────────────────────────────────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("count", [15, 30])
+@pytest.mark.parametrize("count", [15, 20])
 def test_code_gives_the_ids_in_the_order_of_importance(count: int) -> None:
     given = answer(count)
     found = plan.first(given)
@@ -42,14 +43,14 @@ def test_code_gives_the_ids_in_the_order_of_importance(count: int) -> None:
     assert "id" not in given["questions"][0]  # the answer itself is left as it was
 
 
-@pytest.mark.parametrize("sessions", [[1] * 30, [6] * 15, [1] * 8 + [2] * 7, [1, 2, 3, 4, 5] * 4, [3] * 14 + [1] * 16])
+@pytest.mark.parametrize("sessions", [[1] * 20, [5] * 15, [1] * 8 + [2] * 7, [1, 2, 3, 4] * 4, [3] * 4 + [1] * 16])
 def test_sessions_are_evened_out_and_noted_never_refused(sessions: list[int]) -> None:
     given = answer(len(sessions))
     for q, session in zip(given["questions"], sessions, strict=True):
         q["session"] = session
     found = plan.first(given)
     count = Counter(q["session"] for q in found.questions)
-    assert sorted(count) == [1, 2, 3, 4, 5, 6] and max(count.values()) <= plan.MOST_OF_A_SESSION
+    assert sorted(count) == [1, 2, 3, 4, 5] and max(count.values()) <= plan.MOST_OF_A_SESSION == 4
     moved = sum(a["session"] != b for a, b in zip(found.questions, sessions, strict=True))
     assert found.notes == (f"questions moved to another session: {moved}",) and moved
     assert [q["question"] for q in found.questions] == [q["question"] for q in given["questions"]]  # their order stays
@@ -59,14 +60,14 @@ def test_sessions_are_evened_out_and_noted_never_refused(sessions: list[int]) ->
 def test_what_is_moved_is_the_last_of_the_fullest() -> None:
     given = answer(18)
     for n, q in enumerate(given["questions"]):
-        q["session"] = 1 if n < 8 else n % 5 + 2
+        q["session"] = 1 if n < 5 else n % 4 + 2
     found = plan.first(given)
-    assert [q["id"] for q in found.questions if q["session"] != given["questions"][int(q["id"][1:]) - 1]["session"]] == ["q8"]
+    assert [q["id"] for q in found.questions if q["session"] != given["questions"][int(q["id"][1:]) - 1]["session"]] == ["q5"]
 
 
 @pytest.mark.parametrize(("change", "said"), [
     (lambda a: a.update(questions=a["questions"][:14]), "number of entries"),
-    (lambda a: a.update(questions=answer(31)["questions"]), "number of entries"),
+    (lambda a: a.update(questions=answer(21)["questions"]), "number of entries"),
     (lambda a: a.update(SECRET=1), "a field that is not in the form"),
     (lambda a: a.pop("official_language"), "official_language: missing"),
     (lambda a: a.update(official_language="<b>SECRET</b>"), "official_language: not plain"),

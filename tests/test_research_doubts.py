@@ -208,7 +208,7 @@ def test_the_machine_that_stores_deals_the_same_shares_without_the_texts(ready: 
     result = json.loads(json.dumps({"answers": rounds.answers(ready), "given": rounds.given(ready)}))
     for file in ready.glob("document-*.json"):
         file.unlink()
-    there = findings.final(result["answers"], record, result["given"])
+    there = findings.final(result["answers"], record, result["given"], rounds.the_plan(ready).questions)
     assert doubts.shares(there.statements, list(asked)) == before
     assert doubts.settle(there.statements, list(asked), result["answers"], record) == here and len(here.doubts) == 3 and here.ignored == 0
 
