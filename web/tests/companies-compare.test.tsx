@@ -4,7 +4,7 @@
 // tests/companies-peers.test.tsx; here it is held that Compare asks that one rule and what it hands to it.
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { barAt } from "@/app/companies/compare/ComparePictures";
 import CompareView from "@/app/companies/compare/CompareView";
 import { companiesTables, withCompared, withOneOffGains } from "@/e2e/companies-sample";
@@ -15,6 +15,8 @@ import { loadCompared } from "@/lib/companies/load";
 import { best } from "@/lib/companies/peer-rules";
 import { compareHref } from "@/lib/companies/peers";
 import { SHORT_REASONS } from "@/lib/companies/words";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 
 type Tables = Record<string, Record<string, unknown>[]>;
 /** A data API over these rows, as far as the loader asks it. */
@@ -273,11 +275,9 @@ describe("the page", () => {
     const debt = await page(FOUR, "debt");
     expect(debt.querySelectorAll(`${TABLE} [data-row="net_debt_to_ebitda"] [data-best]`).length).toBe(1);
   });
-  it("every company has its tile: in the choice, on its card and in the head of each table", async () => {
+  it("every company has its tile: on its card and in the head of each table", async () => {
     const doc = await page(FOUR, "debt");
-    const form = [...doc.querySelectorAll('input[type="checkbox"]')].map((box) => box.closest("label")!.querySelectorAll("[data-logo]").length);
-    expect(form.length).toBeGreaterThan(3);
-    expect(form.every((n) => n === 1)).toBe(true);
+    expect([...doc.querySelectorAll('[data-testid="compare-companies"] li')].map((li) => li.querySelectorAll("[data-logo]").length)).toEqual([1, 1, 1, 1]);
     for (const table of [TABLE, '[data-testid="compare-table-narrow"]']) expect(doc.querySelectorAll(`${table} thead [data-logo]`).length, table).toBe(4);
   });
   it("three or four companies: a phone gets the table whose names stand on lines of their own, with the same cells; two companies keep the one table", async () => {
@@ -307,26 +307,52 @@ describe("the page", () => {
     const doc = await page(FOUR, "debt");
     expect([...doc.querySelectorAll("[data-glance]")].map((a) => [a.getAttribute("data-glance"), a.className.includes("max-sm:hidden")])).toEqual([["operating_margin", false], ["revenue_growth", false], ["net_debt_to_ebitda", true], ["ev_to_ebitda", false]]);
   });
-  it("fewer than two companies: the choice from his list is the page itself, in the open, and nothing stands there that needs a choice first", async () => {
+  it("fewer than two companies: the search field and one sentence, and nothing stands there that needs a choice first", async () => {
     for (const names of [[], ["ZZTOOL"]]) {
       const doc = await page(names, "growth");
-      const few = doc.querySelector('[data-testid="compare-few"]')!;
-      expect(few.textContent).toContain("Choose two to four companies from your list, then press Compare.");
-      const form = few.querySelector('form[method="get"][action="/companies/compare"]')!;
-      expect(form.querySelectorAll('input[type="checkbox"][name="companies"]').length).toBeGreaterThan(3);
-      expect([...form.querySelectorAll("input[checked]")].map((box) => box.getAttribute("value"))).toEqual(names);
-      expect(form.querySelector('button[type="submit"]')?.textContent).toBe("Compare");
+      expect(doc.querySelector('[data-testid="compare-few"]')!.textContent).toBe("Choose two to four companies to compare.");
+      expect(doc.querySelector('[data-testid="compare-choose"] input[role="combobox"]')).not.toBeNull();
+      expect([...doc.querySelectorAll('[data-testid="compare-companies"] li')].map((li) => li.getAttribute("data-company"))).toEqual(names);
       expect([doc.querySelector("details"), doc.querySelector('nav[aria-label="Period"]'), doc.querySelector(TABLE)]).toEqual([null, null, null]);
     }
   });
-  it("a list with fewer than two companies: Compare says so and leads to the list, where one is added", async () => {
-    const { loaded, compare } = await compared([]);
-    for (const [has, said] of [[0, "no company yet"], [1, "one company so far"]] as const) {
-      const html = renderToStaticMarkup(<CompareView compare={compare} choice={{ companies: [], angle: "growth", period: "year" }} companies={loaded.companies.slice(0, has)} notes={[]} />);
-      const few = new DOMParser().parseFromString(html, "text/html").querySelector('[data-testid="compare-few"]')!;
-      expect(few.textContent).toContain(said);
-      expect([few.querySelector("form"), few.querySelector("a")?.getAttribute("href")]).toEqual([null, "/companies"]);
-    }
+  it("each chosen company is taken away by its own link, which keeps the rest of the address; with four the field makes room for a sentence", async () => {
+    const doc = await page(FOUR, "debt");
+    const away = [...doc.querySelectorAll('[data-testid="compare-companies"] a[aria-label^="Take "]')];
+    expect(away.map((a) => a.getAttribute("href"))).toEqual(FOUR.map((name) => compareAddress({ companies: FOUR.filter((one) => one !== name), angle: "debt", period: "year" })));
+    expect([doc.querySelector('[data-testid="compare-choose"]'), doc.querySelector('[data-testid="compare-full"]')?.textContent]).toEqual([null, "Four companies are the most: take one away to choose another."]);
+  });
+});
+
+describe("companies read for a comparison only (the owner's order of 2026-12-30)", () => {
+  const NOW = new Date("2026-12-29T18:00:00Z");
+  const wish = (id: string, ticker: string, minutes: number) => ({ id, ticker, created_at: new Date(NOW.getTime() - minutes * 60_000).toISOString(), for_comparison: true });
+  const only = (ticker: string): Tables => ({ ...tables, company_list: tables.company_list.map((c) => (c.ticker === ticker ? { ...c, for_comparison: true } : c)) });
+  it("one is found by its name and compared, and is not among those offered from his list", async () => {
+    const loaded = (await loadCompared(api(only("ZZMILL")), ["ZZTOOL", "ZZMILL"], 4, NOW))!;
+    expect(loaded.stored.map((one) => one.company.ticker)).toEqual(["ZZTOOL", "ZZMILL"]);
+    expect(loaded.companies.map((one) => one.ticker)).not.toContain("ZZMILL");
+    expect(loaded.companies.map((one) => one.ticker)).toContain("ZZTOOL");
+  });
+  it("one on its way keeps its place in the address; without an answer in time, and after a failed reading, the page says so", async () => {
+    const readings = [...tables.readings, { id: 900, addition_id: "w-3", company_id: null, ended_at: NOW.toISOString(), outcome: "failed", detail: "The SEC has no figures in structured form for this company." }];
+    const of = { ...tables, readings, additions: [wish("w-1", "ZZNEW", 2), wish("w-2", "ZZLATE", 16), wish("w-3", "ZZFAIL", 3)], listings_current: [{ ticker: "ZZNEW", name: "INVENTED NEW CORP" }] };
+    const loaded = (await loadCompared(api(of), ["ZZNEW", "ZZTOOL", "ZZLATE", "ZZFAIL", "ZZNOPE"], 4, NOW))!;
+    expect([loaded.order, loaded.unknown, loaded.over]).toEqual([["ZZNEW", "ZZTOOL", "ZZLATE", "ZZFAIL"], ["ZZNOPE"], []]);
+    expect(loaded.waiting).toEqual([
+      { ticker: "ZZNEW", name: "INVENTED NEW CORP", text: "Reading, a few minutes. It shows here by itself.", left: 13 * 60_000 },
+      { ticker: "ZZLATE", name: null, text: "No answer came within 15 minutes: the reading did not start, or it failed.", left: null },
+      { ticker: "ZZFAIL", name: null, text: "Could not be read. The SEC has no figures in structured form for this company.", left: null },
+    ]);
+    const html = renderToStaticMarkup(<CompareView compare={buildCompare(loaded.stored, "year")} choice={{ companies: loaded.order, angle: "growth", period: "year" }} companies={loaded.companies} waiting={loaded.waiting} notes={[]} />);
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    expect(doc.querySelector('[data-testid="compare-few"]')!.textContent).toContain("opens here by itself");
+    expect([...doc.querySelectorAll("[data-waiting]")].map((li) => [li.getAttribute("data-waiting"), li.querySelector("button")?.getAttribute("aria-label") ?? null])).toEqual([["ZZNEW", null], ["ZZLATE", "Try again: ZZLATE"], ["ZZFAIL", "Try again: ZZFAIL"]]);
+  });
+  it("one that the reading found under another ticker is that company", async () => {
+    const readings = [...tables.readings, { id: 901, addition_id: "w-1", company_id: idOf("ZZMILL"), ended_at: NOW.toISOString(), outcome: "already on the site", detail: null }];
+    const loaded = (await loadCompared(api({ ...tables, readings, additions: [wish("w-1", "ZZMILLP", 2)] }), ["ZZMILLP", "ZZTOOL", "ZZMILL"], 4, NOW))!;
+    expect([loaded.order, loaded.waiting]).toEqual([["ZZMILL", "ZZTOOL"], []]);
   });
 });
 

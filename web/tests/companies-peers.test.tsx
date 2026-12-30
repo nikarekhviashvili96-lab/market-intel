@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { choosePeers } from "@/app/companies/actions";
+import { addToList, choosePeers } from "@/app/companies/actions";
 import CompanyView from "@/app/companies/CompanyView";
 import { companiesTables, withPeers } from "@/e2e/companies-sample";
 import { loadCompany, type CompanyRow } from "@/lib/companies/load";
@@ -222,9 +222,42 @@ describe("the owner's choice, on the server", () => {
     expect(await choosePeers(idOf("ZZBANK"), [gear])).toMatchObject({ ok: false });
     expect([db.inserts, db.refreshed]).toEqual([[], 0]);
   });
+  it("a company read for a comparison only is no peer: neither offered nor taken, until it is on his list", async () => {
+    const compared = six.company_list.map((c) => (c.id === gear ? { ...c, for_comparison: true } : c));
+    Object.assign(db, { companies: compared });
+    expect(await choosePeers(own, [gear])).toMatchObject({ ok: false, message: expect.stringContaining("not one of the list") });
+    const offered = async (company_list: Row[]) => {
+      const found = await loadCompany(api({ ...six, company_list }), { ticker: "ZZTOOL" });
+      return found.is === "company" ? [...found.peers!.others.map((one) => one.company.id), ...found.peers!.peers] : [];
+    };
+    expect(await offered(six.company_list)).toContain(gear);
+    expect(await offered(compared)).not.toContain(gear);
+  });
   it("the database's own refusal is said", async () => {
     db.refusal = { code: "42501" };
     expect(await choosePeers(own, [gear])).toMatchObject({ ok: false, message: expect.stringContaining("only the site's owner") });
     expect(db.refreshed).toBe(0);
+  });
+});
+
+describe("“Add to my list” (the owner's order of 2026-12-30)", () => {
+  beforeEach(() => Object.assign(db, { role: "owner", user: "owner-id", refusal: null, companies: [], inserts: [], asked: [], refreshed: 0 }));
+  it("sets one mark in his own name; one that is there already is no error", async () => {
+    expect(await addToList(OWNER)).toEqual({ ok: true });
+    expect(db.inserts).toEqual([["list_marks", { company_id: OWNER, created_by: "owner-id" }]]);
+    db.refusal = { code: "23505" };
+    expect(await addToList(OWNER)).toEqual({ ok: true });
+    db.refusal = { code: "42501" };
+    expect(await addToList(OWNER)).toMatchObject({ ok: false });
+    expect(db.refreshed).toBe(2);
+  });
+  it.each([["a viewer", { role: "viewer" }], ["no role", { role: null }], ["nobody", { user: null }]])("%s writes nothing", async (_, who) => {
+    Object.assign(db, who);
+    expect(await addToList(OWNER)).toEqual({ ok: false, message: "Not saved: only the site's owner can do this." });
+    expect(db.inserts).toEqual([]);
+  });
+  it("what is no id is refused", async () => {
+    for (const id of ["", "x", null, 5, `${OWNER}'`]) expect(await addToList(id as string)).toMatchObject({ ok: false });
+    expect(db.inserts).toEqual([]);
   });
 });

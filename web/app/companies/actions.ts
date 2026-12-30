@@ -6,6 +6,7 @@
 // refuses anyone else by itself (policy insert_owner). Nothing is started and nobody outside is asked. The pages of Companies
 // are not in the cross-request cache, so there is no tag to mark.
 import { refresh } from "next/cache";
+import { putOnList } from "@/lib/companies/add";
 import { UUID } from "@/lib/companies/load";
 import { MOST_PEERS } from "@/lib/companies/peer-rules";
 import { parseChoice } from "@/lib/companies/playbooks";
@@ -43,6 +44,24 @@ export async function chooseIndustry(company: string, playbook: string, second: 
   return { ok: true };
 }
 
+/** Puts a company that was read for a comparison only on his list. It sets a mark, once, and reads nothing again. */
+export async function addToList(company: string): Promise<Saved> {
+  try {
+    const supabase = await createClient();
+    const role = await roleAnswer(supabase);
+    if (role.error) return SORRY;
+    if (role.data !== "owner") return NOT_YOURS;
+    if (typeof company !== "string" || !UUID.test(company)) return NOT_VALID;
+    const owner = (await supabase.auth.getUser()).data.user?.id;
+    if (!owner) return NOT_YOURS;
+    if (!(await putOnList(supabase, owner, company))) return SORRY;
+  } catch {
+    return SORRY;
+  }
+  refresh();
+  return { ok: true };
+}
+
 /** The peers in his order, one to six; the whole set is added by one statement, which is what makes it one set (companies.peers_current). */
 export async function choosePeers(company: string, peers: string[]): Promise<Saved> {
   try {
@@ -56,10 +75,10 @@ export async function choosePeers(company: string, peers: string[]): Promise<Sav
     const owner = (await supabase.auth.getUser()).data.user?.id;
     if (!owner) return NOT_YOURS;
     const db = supabase.schema("companies");
-    const known = await db.from("company_list").select("id, kind, accounting_rules").in("id", all);
+    const known = await db.from("company_list").select("*").in("id", all);
     if (known.error) return SORRY;
     // each one is on the site, and none is a bank or another company the measures do not fit
-    const fitting = new Set(known.data.filter((row) => row.kind === "ordinary" && row.accounting_rules === "us_gaap").map((row) => row.id));
+    const fitting = new Set(known.data.filter((row) => row.kind === "ordinary" && row.accounting_rules === "us_gaap" && !row.for_comparison).map((row) => row.id));
     if (!all.every((id) => fitting.has(id))) return NOT_VALID;
     const { error } = await db.from("peers").insert(peers.map((peer_id, i) => ({ company_id: company, created_by: owner, place: i + 1, peer_id })));
     if (error) return error.code === "42501" ? NOT_YOURS : SORRY;

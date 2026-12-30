@@ -499,9 +499,9 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await press("ZZTWO");
       await expect(said).toHaveText("A company was asked for less than two minutes ago. Add the next one in a moment.");
       await look(page, "add-twice", width);
-      for (let i = 0; i < 10; i++) await put({ reading: { addition_id: null, outcome: "stored", company_id: `00000000-0000-4000-8000-0000000008${10 + i}` } }); // as if added by hand
-      await press("ZZELEVEN");
-      await expect(said).toHaveText("Ten new companies a day is the limit, those added by hand included. Add the next one after midnight in Tbilisi.");
+      for (let i = 0; i < 20; i++) await put({ reading: { addition_id: null, outcome: "stored", company_id: `00000000-0000-4000-8000-0000000008${10 + i}` } }); // as if added by hand
+      await press("ZZMORE");
+      await expect(said).toHaveText("20 new companies a day is the limit, those for a comparison and those added by hand included. Add the next one after midnight in Tbilisi.");
       await look(page, "add-limit", width);
     });
   });

@@ -35,6 +35,8 @@ type Props<S extends Found> = {
   describedBy?: string;
   /** Typed text is taken only after the search has answered for it: for a list where a wrong guess leaves a trace. */
   waits?: boolean;
+  /** The page's own rows for what is typed, for nothing typed too: they stand before those of the search. */
+  offered?: (typed: string) => S[];
   /** Told at each keystroke. */
   onType?: () => void;
   inputClassName?: string;
@@ -44,7 +46,7 @@ type Props<S extends Found> = {
 };
 
 export default function SearchField<S extends Found>(props: Props<S>) {
-  const { onAdd, invalid, endpoint, id, label, listLabel, placeholder, row, pick, describedBy, waits, onType, inputClassName, buttons, form } = props;
+  const { onAdd, invalid, endpoint, id, label, listLabel, placeholder, row, pick, describedBy, waits, offered, onType, inputClassName, buttons, form } = props;
   const same = props.same ?? ((typed: string, symbol: string) => symbol === typed.trim().toUpperCase());
   const [text, setText] = useState("");
   const [items, setItems] = useState<S[]>([]);
@@ -71,20 +73,22 @@ export default function SearchField<S extends Found>(props: Props<S>) {
       pending.current = null;
     }
     const q = value.trim();
+    const own = offered?.(q) ?? [];
     if (q.length < MIN_QUERY) {
-      setItems([]);
+      setItems(own);
+      setForText(q);
       setLoading(false);
       return;
     }
     const ctrl = new AbortController();
     setLoading(true);
     const timer = window.setTimeout(async () => {
-      let found: S[] = [];
+      let found: S[] = own;
       try {
         const res = await fetch(`${endpoint}?q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
         const body = (await res.json()) as { ok: true; suggestions: S[] } | { ok: false; message: string };
         if (ctrl.signal.aborted) return;
-        found = (body.ok && body.suggestions) || [];
+        found = [...own, ...((body.ok && body.suggestions) || []).filter((s) => !own.some((one) => same(one.symbol, s.symbol)))];
         setItems(found);
         setForText(q);
         setNote(body.ok ? null : (body.message ?? null));
@@ -187,7 +191,12 @@ export default function SearchField<S extends Found>(props: Props<S>) {
     }
   }
 
-  const showList = open && items.length > 0 && text.trim().length >= MIN_QUERY;
+  function show() {
+    if (offered && !text) search("");
+    setOpen(true);
+  }
+
+  const showList = open && items.length > 0 && (text.trim().length >= MIN_QUERY || offered !== undefined);
   const optionId = (i: number) => `${listId}-o${i}`;
 
   return (
@@ -233,7 +242,8 @@ export default function SearchField<S extends Found>(props: Props<S>) {
               setNote(null);
               onType?.();
             }}
-            onFocus={() => setOpen(true)}
+            onFocus={show}
+            onClick={show} // after a choice the field still has the cursor, so it is not entered again
             onBlur={() => { closing.current = window.setTimeout(() => setOpen(false), 120); }}
             onKeyDown={onKeyDown}
             className={cn(inputClass, "w-full", inputClassName)}

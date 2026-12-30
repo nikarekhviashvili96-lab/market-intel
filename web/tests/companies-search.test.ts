@@ -6,9 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let role: { data: unknown; error: unknown };
 let answer: { data: unknown; error: { code: string; message: string } | null };
 let asked: [string, unknown][];
+let known: { data: unknown; error: unknown }; // of the companies on the site, which were read for a comparison only
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    schema: (name: string) => ({ rpc: async (fn: string, given?: unknown) => (fn === "app_role" ? role : (asked.push([`${name}.${fn}`, given]), answer)) }),
+    schema: (name: string) => ({ from: () => ({ select: () => ({ in: async () => known }) }), rpc: async (fn: string, given?: unknown) => (fn === "app_role" ? role : (asked.push([`${name}.${fn}`, given]), answer)) }),
   }),
 }));
 import * as route from "@/app/api/companies/search/route";
@@ -19,7 +20,7 @@ const get = async (q: string) => {
   return [res.status, await res.json(), res.headers.get("cache-control")];
 };
 beforeEach(() => {
-  [role, answer, asked] = [{ data: "owner", error: null }, { data: [], error: null }, []];
+  [role, answer, asked, known] = [{ data: "owner", error: null }, { data: [], error: null }, [], { data: [], error: null }];
 });
 
 describe("the suggestions", () => {
@@ -29,10 +30,14 @@ describe("the suggestions", () => {
       { source: "sec", ticker: "ZZN", name: "INVENTED NEW", exchange: null, site_id: null, site_ticker: null },
     ];
     expect(await get("inv")).toEqual([200, { ok: true, suggestions: [
-      { source: "sec", symbol: "ZZA", name: "INVENTED INC", exchange: "Nasdaq", site: { href: "/companies/ZZB", ticker: "ZZB" } },
+      { source: "sec", symbol: "ZZA", name: "INVENTED INC", exchange: "Nasdaq", site: { href: "/companies/ZZB", ticker: "ZZB", comparison: false } },
       { source: "sec", symbol: "ZZN", name: "INVENTED NEW", exchange: null, site: null },
     ] }, "private, no-store"]);
     expect(asked).toEqual([["companies.search_listings", { p_query: "INV" }]]);
+    known = { data: [{ id: "c-1", for_comparison: true }], error: null };
+    expect((await get("inv"))[1].suggestions[0].site.comparison, "it is not on his list").toBe(true);
+    known = { data: null, error: { message: "secret" } };
+    expect((await get("inv"))[1].suggestions[0].site.comparison).toBe(false);
   });
 
   it("anyone but the owner: not found, and nothing is read", async () => {

@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CompanyAnswer } from "./ask";
 import { linkOf } from "./list";
-import { schema } from "./load";
+import { schema, type CompanyRow } from "./load";
 
 const MOST_LETTERS = 40;
 type Row = { source: string; ticker: string; name: string; exchange: string | null; site_id: string | null; site_ticker: string | null };
@@ -22,6 +22,10 @@ export async function searchCompanies(supabase: SupabaseClient, raw: unknown): P
   const { data, error } = await schema(supabase).rpc("search_listings", { p_query: typed });
   if (error && NOT_THERE.includes(error.code)) return { ok: true, suggestions: [] };
   if (error || !Array.isArray(data)) return { ok: false, message: "No suggestions just now: the stored list could not be read. Type the full ticker and press Add." };
+  const there = [...new Set((data as Row[]).flatMap((row) => row.site_id ?? []))];
+  // which of them are not on his list; when it cannot be told, they count as on it, as before
+  const known = there.length ? await schema(supabase).from("company_list").select("*").in("id", there) : null;
+  const compared = new Set(((known?.data ?? []) as CompanyRow[]).filter((company) => company.for_comparison).map((company) => company.id));
   return {
     ok: true,
     suggestions: (data as Row[]).map((row) => ({
@@ -29,7 +33,7 @@ export async function searchCompanies(supabase: SupabaseClient, raw: unknown): P
       symbol: row.ticker,
       name: row.name,
       exchange: row.exchange,
-      site: row.site_id ? { href: linkOf({ id: row.site_id, name: row.name, ticker: row.site_ticker }).href, ticker: row.site_ticker } : null,
+      site: row.site_id ? { href: linkOf({ id: row.site_id, name: row.name, ticker: row.site_ticker }).href, ticker: row.site_ticker, comparison: compared.has(row.site_id) } : null,
     })),
   };
 }
