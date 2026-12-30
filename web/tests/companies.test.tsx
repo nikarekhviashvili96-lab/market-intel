@@ -308,6 +308,10 @@ describe("the page as a reader meets it (the owner's order of 2026-12-29, a to e
     const more = dom(html).querySelector('[data-testid="more"]')!;
     for (const kept of ["restated", "†", "not reported by the company", "First reported: $9.11 billion", "checks could not run", "an amended report, filed Nov 20, 2024", "was read on"]) expect(more.textContent, kept).toContain(kept);
     for (const id of ["more-measures", "more-cash", "more-statements", "more-restated", "more-reports", "more-checks", "more-definitions", "more-playbook", "more-limits", "checks", "industry-notes"]) expect(more.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
+    // A line without a figure may still be in print under a name we do not read (Boeing, Meta): never "not reported".
+    const statements = more.querySelector('[data-testid="more-statements"]')!.textContent!;
+    expect(statements).toContain("No figure read for these years: ");
+    expect(statements).not.toContain("Not reported by the company in these years");
     const figures = [...dom(html).querySelectorAll("td [data-value]")];
     expect(figures.length).toBeGreaterThan(300);
     for (const figure of figures) expect(figure.closest("button[data-figure]"), figure.outerHTML).not.toBeNull();

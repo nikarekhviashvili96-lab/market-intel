@@ -297,7 +297,7 @@ function More({ page }: { page: Page }) {
               <FailedNote rows={s.rows} />
             </div>
           ))}
-          {more.absent.length ? <p className={TEXT}>Not reported by the company in these years: {more.absent.join("; ")}.</p> : null}
+          {more.absent.length ? <p className={TEXT}>No figure read for these years: {more.absent.join("; ")}.</p> : null}
         </Fold>
         <Fold title="Restated figures" data-testid="more-restated">
           {more.restated.length ? (
