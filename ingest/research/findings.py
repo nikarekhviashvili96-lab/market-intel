@@ -158,9 +158,10 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
 
 def hold_the_main_questions(statements: Sequence[Mapping[str, Any]], questions: Sequence[Mapping[str, Any]], found: Found) -> None:
     """No report without a statement, or when more than half of the main questions have no answer (the owner's order of
-    2026-12-30, point 4). With half of them or fewer it is shown, and each stands under "Not covered". What answers a question
-    says gaps.answered."""
-    main, there = [q["id"] for q in questions if q["main"]], gaps.answered(statements, questions)
+    2026-12-30, point 4). With half of them or fewer it is shown, and each stands under "Not covered". Here a question has no
+    answer when no statement names it. One with statements but without the figure it asks for refuses nothing: it goes out
+    again (gaps.answered with the questions) and is named under "Not covered" (report.not_covered)."""
+    main, there = [q["id"] for q in questions if q["main"]], gaps.answered(statements)
     if not statements or 2 * sum(q not in there for q in main) > len(main):
         raise check.Refused("no_answer", "the main questions", found)
 
@@ -175,7 +176,7 @@ def count_the_main_questions(statements: Sequence[Mapping[str, Any]], questions:
 def final(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]], questions: Sequence[Mapping[str, Any]],
           queries: Mapping[str, Sequence[str]], country: str) -> Found:
     """What the rounds found together, or no report: more than half of the statements left out, or more than half of the main
-    questions without an answer. A session that ended without an answer costs no more than its own questions."""
+    questions without a statement. A session that ended without an answer costs no more than its own questions."""
     found = check_answers(answers, record, given)
     count_the_main_questions(found.statements, questions, found, given, queries, country)
     found.hold_the_limit()

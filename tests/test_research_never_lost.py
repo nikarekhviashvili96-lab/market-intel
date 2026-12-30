@@ -429,11 +429,12 @@ def test_a_doubt_that_takes_the_only_answer_counts(folder: Path) -> None:  # noq
         report.judged({**rounds.answers(folder), roles.EDITOR: edited()}, rounds.given(folder), rounds.the_plan(folder), reader.checked(folder), REQUEST, {})
 
 
-def test_a_statement_without_the_figure_that_was_asked_for_is_no_answer(folder: Path) -> None:  # noqa: F811
+def test_a_statement_without_the_figure_that_was_asked_for_refuses_no_report(folder: Path) -> None:  # noqa: F811
+    """The owner's words of 2026-12-30: refused only when more than half of the main questions have no answer. Until then such a
+    question counted as one of them; it is named under "Not covered" (tests/test_research_main_questions.py)."""
     answer_all(folder, but=HALF)
     rounds._final(folder)
     kept = rounds.the_plan(folder).kept()
     kept["questions"][3]["figure"] = "the size"  # q4: its statement holds no figure
     (folder / rounds.PLAN).write_text(json.dumps(kept), encoding="utf-8")
-    with pytest.raises(findings.check.Refused, match="no_answer"):
-        rounds._final(folder)
+    assert rounds._final(folder)[0].main_states == {"with their answer": 3, "with statements but no figure of today with its date": 1, "searched and not found": 0, "open": 4}

@@ -90,7 +90,7 @@ def test_not_covered_says_which_figure_was_sought_and_no_line_goes_around_it(rea
     assert vague.glance == [] and vague.rules == {check.NO_FIGURE: 1}
     assert len(judged(ready, edited()).glance) == 1  # a figure that no statement marks as the one sought: it stays, and what was sought is named
     body = row(result(ready)).body
-    assert body is not None and body["not_covered"].startswith("Not covered: Matter 0 (the figure sought, with its date: the assets today); ")
+    assert body is not None and body["not_covered"].startswith("Not covered: Matter 0 (the figure of today was not found: the assets today); ")
 
 
 def test_the_line_holds_the_figure_itself_and_the_change_adopted_for_later(ready: Path) -> None:  # noqa: F811

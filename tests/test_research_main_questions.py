@@ -14,8 +14,10 @@ from ingest.research import check, findings, gaps, joined, roles, rounds, sessio
 from tests import research_answers as a
 from tests.test_research_doubts import doubt, reviewed
 from tests.test_research_general_rules import marked
+from tests.test_research_never_lost import Run
+from tests.test_research_plan import answer as plan_answer
 from tests.test_research_report import edited, ready  # noqa: F401 — `ready` is a fixture
-from tests.test_research_rounds import LOCAL, REQUEST, folder, said, searched, statement, write  # noqa: F401 — `folder` is a fixture
+from tests.test_research_rounds import LOCAL, NOW, REQUEST, folder, said, searched, statement, write  # noqa: F401 — `folder` is a fixture
 
 SEARCHES = ("deposit fund size", "deposit fund assets", LOCAL)
 
@@ -126,6 +128,10 @@ def test_the_machine_that_stores_says_it_too(ready: Path) -> None:  # noqa: F811
     result = joined.join(ready, REQUEST, "77")
     row = store.judge(result, REQUEST, "77")
     assert row.status == "ok" and row.log[0] == line(7, 0, 1, 0)
+    [only] = [s["id"] for s in rounds.found_so_far(ready).statements if s["question"] == "q4"]
+    reviewed(ready, doubt(only))
+    row = store.judge(joined.join(ready, REQUEST, "77"), REQUEST, "77")
+    assert row.status == "ok" and row.log[0] == line(6, 0, 1, 1)  # after the doubts, not before them
     for name in ("reading-1", "reading-2", "reading-4", "reading-5"):
         result["answers"][name]["statements"] = result["answers"][name]["statements"][-1:]
     row = store.judge(result, REQUEST, "77")
@@ -136,3 +142,95 @@ def test_a_report_without_a_research_plan_has_no_such_line() -> None:
     assert check.main_questions(check.Report(check.Request("overview"), [])) == []
     assert not any("main questions" in x for x in check.counted(check.Report(check.Request("overview"), [])))
     assert findings.Found(check.Request("overview"), []).main_states == {}
+
+
+# ── what refuses a report, and what does not ───────────────────────────────────────────────────────────────────────
+FIGURES = ("q1", "q2", "q3", "q4", "q5")
+
+
+def test_five_of_nine_main_questions_with_statements_but_no_figure_are_a_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """The whole path of a run with the numbers of 52735946263, and one way it may have gone: every question has a statement that
+    held, five main ones not the figure they ask for. It was refused; now the reader gets it and sees what was not found."""
+    given = plan_answer(19)
+    given["questions"][8]["main"] = True
+    for q in given["questions"][:5]:
+        q["figure"] = "the size today"
+    run = Run(tmp_path, monkeypatch, given)
+    run.rounds(())
+    assert [rounds.given(tmp_path)[name] for name in (*roles.AGAIN, roles.THIRD)] == [["q1", "q3", "q5"], ["q2", "q4"], ["q1", "q2", "q3"]]  # the figure is still asked for again
+    code, row = run.end()
+    assert code == 0 and (row.status, row.reason) == ("ok", None) and row.body is not None
+    assert line(4, 5) in capsys.readouterr().out and row.log[0] == line(4, 5)
+    titles = {q["id"]: q["title"] for q in rounds.the_plan(tmp_path).questions}
+    assert row.body["not_covered"].startswith("Not covered: " + "; ".join(f"{titles[q]} (the figure of today was not found: the size today)" for q in FIGURES) + "; ")
+    assert not {titles[q] for q in FIGURES} - {"Matter 0"} & {x["question"] for x in row.body["glance"]}
+    assert row.body["record"]["counts"]["main_questions_answered"] == 4  # the record still says how many have their figure
+
+
+@pytest.mark.parametrize(("without", "is_refused"), [(("q1", "q2", "q3", "q4"), False), (("q1", "q2", "q3", "q4", "q5"), True)])
+def test_more_than_half_without_any_statement_is_still_refused(folder: Path, without: tuple[str, ...], is_refused: bool) -> None:  # noqa: F811
+    """Half of the eight is shown though the other half has no figure; one more without a statement is not, searched for or not."""
+    marked(folder, *(f"q{n}" for n in range(1, 9)))
+    answers(folder, {q: [] for q in without}, ("q1", "q3"))
+    if is_refused:
+        with pytest.raises(check.Refused, match="no_answer"):
+            rounds._final(folder)
+    else:
+        assert list(rounds._final(folder)[0].main_states.values()) == [0, 4, 2, 2]
+
+
+def test_a_doubt_that_takes_the_only_statement_without_its_figure_counts(folder: Path) -> None:  # noqa: F811
+    marked(folder, "q5")
+    answers(folder, {q: [] for q in ("q1", "q2", "q3", "q4")})
+    [only] = [s["id"] for s in rounds.found_so_far(folder).statements if s["question"] == "q5"]
+    reviewed(folder)
+    rounds.for_the_editor(folder)
+    reviewed(folder, doubt(only))
+    with pytest.raises(check.Refused, match="no_answer"):
+        rounds.for_the_editor(folder)
+
+
+def test_a_side_question_lifts_and_refuses_nothing(folder: Path) -> None:  # noqa: F811
+    answers(folder, {q: [] for q in ("q1", "q2", "q3", "q4", "q9", "q10", "q11", "q12")})
+    rounds._final(folder)
+    answers(folder, {q: [] for q in FIGURES})
+    with pytest.raises(check.Refused, match="no_answer"):
+        rounds._final(folder)
+
+
+def test_a_question_without_its_figure_still_goes_out_again(folder: Path) -> None:  # noqa: F811
+    """The stricter rule of 2026-12-29 stays where it was made for, however often the figure was searched."""
+    marked(folder, "q1")
+    answers(folder, {}, ("q1",))
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q1"]}
+
+
+def test_not_covered_tells_the_four_cases_apart(ready: Path) -> None:  # noqa: F811
+    """Nothing found; statements without the figure; the figure without its date; and a question that asks for none."""
+    marked(ready, "q2", "q3", "q4")
+    answers(ready, {"q2": [], "q4": [about("q4", date=None)], "q5": []})
+    reviewed(ready)
+    write(ready, roles.EDITOR, edited())
+    row = store.judge(joined.join(ready, REQUEST, "77"), REQUEST, "77")
+    assert row.body is not None and row.body["not_covered"].startswith(
+        "Not covered: Matter 1 (the figure sought, with its date: the assets today); Matter 2 (the figure of today was not found: the assets today); "
+        "Matter 3 (the date of the figure found); Matter 4; ")
+
+
+# ── how many go out again ──────────────────────────────────────────────────────────────────────────────────────────
+def test_with_more_than_three_open_the_third_round_takes_three_and_leaves_the_rest(folder: Path) -> None:  # noqa: F811
+    """A record of what is, not a wish: the second round takes every open main question, the third the first three."""
+    answers(folder, {f"q{n}": [] for n in range(1, 8)})
+    second = rounds.second(folder, "Georgia", NOW)
+    assert sorted(q for ids in second.values() for q in ids) == [f"q{n}" for n in range(1, 8)]
+    for name in second:
+        write(folder, name, said())
+    assert rounds.third(folder, "Georgia", NOW) == ["q1", "q2", "q3"]
+
+
+def test_a_main_question_searched_three_times_gets_no_third_round_though_its_figure_is_missing(folder: Path) -> None:  # noqa: F811
+    marked(folder, "q3")
+    answers(folder, {}, ("q3",))
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q3"]}
+    write(folder, "again-1", said())
+    assert rounds.third(folder, "Georgia", NOW) == []

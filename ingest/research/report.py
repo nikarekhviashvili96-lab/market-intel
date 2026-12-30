@@ -528,13 +528,16 @@ def _behind(report: Report) -> dict[str, list[str]]:
 
 
 def not_covered(report: Report, record: check.Record) -> str | None:
-    """The one line at the report's end: the questions without an answer, the main ones first, with the figure that was sought;
+    """The one line at the report's end: the questions without an answer, the main ones first, with the figure that was sought,
+    also where statements speak about it and only the figure of today is missing;
     the institutions whose findings are missing; and what is not known of the bodies the report names. What no session was
     asked is told as not asked, never as looked for."""
+    named = {s["question"] for s in report.settled.statements}
     undated = {s["question"] for s in report.settled.statements if s["figure"] and s["figure"]["applies"] == "now"}
 
     def title(q: Mapping[str, Any]) -> str:
-        more = [*([] if not q["figure"] else ["the date of the figure found"] if q["id"] in undated else [f"the figure sought, with its date: {q['figure']}"]),
+        more = [*([] if not q["figure"] else ["the date of the figure found"] if q["id"] in undated else
+                  [f"the figure of today was not found: {q['figure']}"] if q["id"] in named else [f"the figure sought, with its date: {q['figure']}"]),
                 *([] if q["id"] in report.asked else ["not asked"])]
         return q["title"] + (f" ({'; '.join(more)})" if more else "")
 
