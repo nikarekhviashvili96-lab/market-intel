@@ -51,7 +51,7 @@ export function waitingOf(asked: string, reading: Reading | null, now: Date): { 
     return { text: `${state}.${note ? ` ${note}` : ""}`, left: null };
   }
   const left = leftOf(asked, now);
-  return left ? { text: "Reading, a few minutes. It shows here by itself.", left } : { text: `No answer came within ${OPEN_MINUTES} minutes: the reading did not start, or it failed.`, left: null };
+  return left ? { text: "Reading, a few minutes. It shows here by itself.", left } : { text: `No answer came within ${OPEN_MINUTES} minutes: the reading failed, did not start, or still waits behind another one.`, left: null };
 }
 
 /** So long after a press the line under the box still speaks of it. */

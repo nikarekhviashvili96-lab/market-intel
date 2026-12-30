@@ -60,12 +60,16 @@ export function buildOverview(listed: Listed, figures: ListFigures, now: Date): 
       sector: sectorOf(company, books.get(company.id) ?? null), country: countryOf(company),
       price, change: changePct, day: price === null ? null : (closes?.at(-1)?.date ?? null),
       revenue: of("revenue_shown", revenue), growth: of("revenue_growth", growth), margin: of("operating_margin", margin), capital: of("return_on_operating_assets", capital),
-      revenues: revenuesOf(results ?? []), filed: company.latest_filed,
+      revenues: company.kind === "ordinary" && company.accounting_rules === "us_gaap" ? revenuesOf(results ?? []) : [], filed: company.latest_filed,
     };
   });
   const words = ({ label, words: text }: Heading): Heading => ({ label, words: text });
   return { rows, open: said.slice(rows.length), headings: { revenue: words(revenue), growth: words(growth), margin: words(margin), capital: words(capital) } };
 }
 
-const revenuesOf = (results: Result[]): Point[] =>
-  results.filter((r) => r.id === "revenue_shown" && r.value !== null && r.end !== null).sort((a, b) => a.year - b.year).slice(-5).map((r) => ({ date: r.end!, value: r.value! }));
+/** The last five fiscal years, not the last five that exist: a missing one between them stays missing. */
+const revenuesOf = (results: Result[]): Point[] => {
+  const known = results.filter((r) => r.id === "revenue_shown" && r.value !== null && r.end !== null).sort((a, b) => a.year - b.year);
+  const last = known.at(-1)?.year ?? 0;
+  return known.filter((r) => r.year > last - 5).map((r) => ({ date: r.end!, value: r.value! }));
+};

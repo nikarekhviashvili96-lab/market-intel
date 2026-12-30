@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       return no(502, `${ticker} could not be put on the list. Try again in a few minutes.`);
     }
     if (there) return no(409, `${ticker} is already on the site.`, { link: linkOf(there) });
-    if (forComparison && !(await isListed(supabase, ticker))) return no(400, `The SEC’s list has no company with the ticker ${ticker}. Nothing was asked for.`);
+    if (forComparison && !(await isListed(supabase, ticker))) return no(400, `The site’s copy of the SEC’s list has no company with the ticker ${ticker}. Nothing was asked for.`);
     if (await dayIsFull(supabase, new Date(), ticker)) return no(429, `${DAY_FULL} Add the next one after midnight in Tbilisi.`);
     if (!forComparison && (await askedJustNow(supabase))) return no(409, "A company was asked for less than two minutes ago. Add the next one in a moment.");
   } catch {
