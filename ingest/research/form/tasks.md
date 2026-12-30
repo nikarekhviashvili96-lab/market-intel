@@ -138,6 +138,8 @@ How to work:
 - What an international institution found stands first in its own report. When its site refuses, look for the same findings on
   the country's own authority's pages: its news, its annual report, its answer to the assessment. Never go around a refusal.
 - An answer is not whole while a condition, a number, a date or an exception is missing: read on.
+- `open` reads spreadsheets (.xlsx) and CSV files too: a row is one line, each cell with its column's heading. To say how
+  many a register lists, quote the line "rows counted by code": it is code's own count of the rows under a heading.
 - When a question stays without an answer, make at least three different searches for it, one of them in the official
   language, and name them in `open` letter for letter as you searched. Code compares them with its own record.
 - A question whose `figure` you did not find is open too, whatever else you can say about it. Before that it was searched in

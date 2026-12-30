@@ -285,7 +285,7 @@ def test_a_compressed_answer_is_refused_before_it_is_unpacked(folder: Path, enco
     ("text/plain", b"Article 1", "text"), ("application/pdf", b"%PDF-1.4", "pdf"),
     ("application/octet-stream", b"%PDF-1.4", "pdf"), ("text/html", b"%PDF-1.4", "pdf"),
     ("application/pdf", b"<html>", None), ("application/octet-stream", b"MZ\x90\x00\x03", None), ("", b"<p>x</p>", None),
-    ("image/png", b"%PDF-1.4", None), ("application/zip", b"PK", None), ("application/json", b"{}", None),
+    ("image/png", b"%PDF-1.4", None), ("application/zip", b"PK\x03\x04", None), ("application/json", b"{}", None),
     ("text/html", b"<p>\x00\x01\x02</p>", None), ("text/html", b"", None), ("text/plain", "\ufeffx".encode("utf-16-le"), "text"),
 ])
 def test_only_pages_texts_and_pdfs(folder: Path, content_type: str, content: bytes, kind: str | None) -> None:

@@ -530,9 +530,10 @@ def test_a_sentence_on_the_press_and_an_official_source_has_no_mark(run: Kept) -
     run.review()
     [press], [law] = run.ids("q5"), run.ids("q2")
     answer = text((FINE, law))
-    answer["in_short"].append({"text": NEWS, "rests_on": [press, law]})
+    plan = "A ministry plans a new banking act in 2027."  # it does not say "press": on the press alone it would be marked
+    answer["in_short"].append({"text": plan, "rests_on": [press, law]})
     run.write(answer)
-    [both] = [s for s in page(run.row())["in_short"] if s["text"] == NEWS]
+    [both] = [s for s in page(run.row())["in_short"] if s["text"] == plan]
     assert "press_only" not in both and len(both["cites"]) == 2
 
 

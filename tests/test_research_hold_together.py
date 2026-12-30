@@ -63,6 +63,14 @@ def test_a_figure_in_the_report_is_never_named_as_missing(run: Kept, where: str)
     assert line == f"Matter 3 ({report.NO_DATE})" and "Matter 3" in body["partial"]["partly"] and "Matter 3" not in body["partial"]["open"]
 
 
+def test_the_amount_alone_in_a_row_is_the_figure_too(run: Kept) -> None:  # noqa: F811
+    """The row shares no word with what was asked; it rests on the question's own statement and gives that statement's amount."""
+    marked(run.folder, "q4", figure="the minimum charter capital of a bank")
+    ids = ready(run, {**FOUND, "q4": [{**FOUND["q4"][0], "figure": {"value": "100 billion soums", "date": None, "applies": "now"}}]})
+    body = sections(run, ("Matter", [text_block(sentence(BANK, ids[BANK])), table((["Entry threshold", "100 billion soums"], ids[MINIMUM]))]))
+    assert f"Matter 3 ({report.NO_DATE})" in a.missing(body), a.missing(body)
+
+
 def test_a_figure_that_another_question_brought_is_not_missing_either(run: Kept) -> None:  # noqa: F811
     marked(run.folder, "q6", figure="the minimum charter capital of a bank")
     ids = ready(run)

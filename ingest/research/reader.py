@@ -70,7 +70,12 @@ WHY = {
     "not_found": "The site has no page at this address.",
     "failed": "The request failed.",
     "redirects": "The site sent on too many times.",
-    "type": "This is not a web page, a plain text or a PDF.",
+    "type": "This is not a web page, a plain text, a PDF or a spreadsheet.",
+    "sheet_old": "This is a spreadsheet of the old kind (.xls), which is not read. Look for the same table as .xlsx, CSV, PDF or on a page.",
+    "sheet_macros": "This spreadsheet holds a program (a macro), so it is not read. Look for the same table in another form.",
+    "sheet_locked": "This spreadsheet is locked with a password, so it is not read.",
+    "sheet_large": "This spreadsheet is too large to be unpacked. Look for a shorter one or for the same table in another form.",
+    "sheet_broken": "This spreadsheet could not be read: it is damaged or not built as a spreadsheet should be. Guess nothing of it.",
     "too_large": "The document is too large.",
     "compressed": "The site sent a compressed answer, which is not read.",
     "terms": "The terms of this site's owner do not allow reading it. Do not look for its text at another address of the same body.",
@@ -358,14 +363,14 @@ class Reader:
 
     def _keep(self, asked: str, url: httpx.URL, answer: fetch.Answer) -> dict[str, Any]:
         number = len(self._record.documents) + 1
-        found = self._taken_apart(answer)
+        found, why = self._taken_apart(answer)
         self._record.may_write()  # the number may be another session's by now
         (self._folder / f"document-{number}").write_bytes(answer.body)
         if found is not None:
             kept.keep(self._folder, number, found)
         self._used["documents"] += 1
         document = {
-            "unreadable": found is None, "length": len(found["text"]) if found else 0, "language": found["language"] if found else None,
+            "unreadable": found is None, "why": why, "length": len(found["text"]) if found else 0, "language": found["language"] if found else None,
             "is_cut": bool(found and found["is_cut"]), "empty_pages": found["empty_pages"] if found else 0,
             "number": number, "asked": asked, "address": str(url), "also": [], "kind": answer.kind, "size": len(answer.body),
             "charset": answer.charset,
@@ -375,20 +380,21 @@ class Reader:
         self._record.documents.append(document)
         return document
 
-    def _taken_apart(self, answer: fetch.Answer) -> dict[str, Any] | None:
-        """The document's text, made once, within the session's time; None when it cannot be read."""
+    def _taken_apart(self, answer: fetch.Answer) -> tuple[dict[str, Any] | None, str | None]:
+        """The document's text, made once, within the session's time; None when it cannot be read, with a code of WHY where
+        the document's kind says more than "unreadable"."""
         left = self._limits().seconds - self._used["seconds"] - (self._clock() - self._started)
         if left <= 0:
             raise fetch.LimitReached
         most = extract.seconds_for(answer.kind)
         try:
-            return self._extract(answer.body, answer.kind, answer.charset, min(most, left))
+            return self._extract(answer.body, answer.kind, answer.charset, min(most, left)), None
         except extract.TimeOver:
             if left < most:  # our time was over, not the document's
                 raise fetch.LimitReached from None
-            return None
-        except extract.NoText:
-            return None
+            return None, None
+        except extract.NoText as exc:
+            return None, str(exc) if str(exc) in WHY and answer.kind in ("xlsx", "csv") else None
 
     # ── the answers ────────────────────────────────────────────────────────────────────────────────────────────────
     @staticmethod
@@ -397,7 +403,7 @@ class Reader:
 
     def _opened(self, document: dict[str, Any], instead_of: object) -> dict[str, Any]:
         if document["unreadable"]:
-            raise fetch.NotRead("unreadable")
+            raise fetch.NotRead(document.get("why") or "unreadable")
         if document["number"] not in self._used["opened"]:
             self._used["opened"].append(document["number"])
         answer = {name: document[key] for name, key in (("document", "number"), ("kind", "kind"), ("length", "length"))}
