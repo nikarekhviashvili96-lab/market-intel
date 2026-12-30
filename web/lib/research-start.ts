@@ -87,7 +87,7 @@ export type Run = { id: number; going: boolean; startedAt: number; endedAt: numb
 /** `refusal` says in one sentence why nothing may start now and when it can; `nextAt` is that moment, when it is known. */
 export type StartState = { refusal: string | null; nextAt: string | null };
 
-const tbilisiDay = (at: number | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tbilisi" }).format(at);
+export const tbilisiDay = (at: number | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tbilisi" }).format(at);
 
 /** How many units a day in Tbilisi (YYYY-MM-DD) has. */
 export const unitsADay = (day: string): number => (day <= LAST_DAY_OF_SIX ? UNITS_FOR_A_TIME : UNITS_A_DAY);
