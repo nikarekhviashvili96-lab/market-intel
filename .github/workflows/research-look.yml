@@ -1,0 +1,46 @@
+# Counts over the newest stored Research report (the owner's order of 2026-12-30, D-757): which session gave how many of
+# its statements, what was doubted, where a figure went. Started by hand only (Actions → research-look → Run workflow); it
+# takes no input, asks no model, opens no page and changes nothing: ingest/research/look.py reads one row in a read-only
+# transaction. The repository and its logs are public, so the log holds fixed words and numbers only, never a word of a
+# report. INGEST_DATABASE_URL, the address the daily job writes through, is given to the one step that needs it.
+name: research-look
+
+on:
+  workflow_dispatch:
+
+cache-mode: none
+
+permissions:
+  contents: read
+
+concurrency:
+  group: research-look
+  cancel-in-progress: false
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Stop when this is a run again
+        if: github.run_attempt != 1
+        run: |
+          echo "look: stopped, because a run is never run again; start a new one"
+          exit 1
+      - name: Stop when GitHub's debug log is on (the log is public)
+        if: runner.debug == '1'
+        run: |
+          echo "look: stopped, because debug logging is on; start a new run without it"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: The project's .venv from the pinned ingest/requirements.txt (no cache in this workflow)
+        run: bash scripts/setup_venv.sh
+      - name: Count (fixed words and numbers only in the log)
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.look'
