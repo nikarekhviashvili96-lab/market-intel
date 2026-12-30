@@ -3,7 +3,8 @@ its own, writes the questions of a report for any topic. This module holds the f
 with them; nobody writes a list of questions for a topic by hand.
 
 - `first` checks the plan, gives the ids (q1 is the most important) and evens out the sessions: one without a question or
-  with more than MOST_OF_A_SESSION is no reason to refuse, it is put right and noted.
+  with more than MOST_OF_A_SESSION is no reason to refuse, it is put right and noted. A plan with more questions than all
+  sessions together may get is refused.
 - `more` adds the questions of a later round. It can only add: a question of the plan is never changed or taken away.
 - `read` checks a kept plan again where it comes back from another machine.
 - A plan that is not as agreed is refused whole. `PlanError` names places and rules, never a word of a plan: it follows
@@ -22,8 +23,12 @@ from typing import Any
 from ingest.research import claims, form
 from ingest.research import text as t
 
-SESSIONS = 6  # reading sessions of the first round
-MOST_OF_A_SESSION = 7
+SESSIONS = 5  # reading sessions of the first round
+# What a reading session can answer within its limit (the owner's order of 2026-12-30, point 3). In the runs 52496552705 and
+# 52595013846 a question cost 0.41 and 0.38 US dollars on average, the lost sessions counted, and one of the lost ones had 4
+# at the old limit of 2.00. A session now reads for up to 1.95 before it must write (pace.py).
+MOST_OF_A_SESSION = 4
+FIRST = (15, SESSIONS * MOST_OF_A_SESSION)  # questions of the first round
 MAIN = (6, 12)  # how many questions are main ones
 MOST_MORE = 10  # questions a later round may add
 MOST = 50  # questions of a kept plan: the first plan's, those a later round added and those code asks itself
@@ -80,12 +85,12 @@ _QUESTION = {
 }
 _LANGUAGE = _text(60)
 SCHEMA = _object(official_language=_LANGUAGE,
-                 questions=_list(_object(**_QUESTION, session={"type": "integer", "minimum": 1, "maximum": SESSIONS}), 15, 30))
+                 questions=_list(_object(**_QUESTION, session={"type": "integer", "minimum": 1, "maximum": SESSIONS}), *FIRST))
 MORE_SCHEMA = _object(questions=_list(_object(**_QUESTION), 0, MOST_MORE))
 _KEPT = _object(official_language=_LANGUAGE, notes=_list(_text(100), 0, 4),
                 questions=_list(_object(id=_text(4), **{**_QUESTION, "title": _text(160), "search_local": _list(_text(200), 0, 3)},
                                         session={"type": ["integer", "null"], "minimum": 1, "maximum": SESSIONS},
-                                        body={**_text(100), "type": ["string", "null"]}), 15, MOST))
+                                        body={**_text(100), "type": ["string", "null"]}), FIRST[0], MOST))
 
 
 # ── the rules ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -218,11 +223,11 @@ def read(found: Any) -> Plan:
     planned = [q for q in questions if q["session"] is not None]
     if any(q["body"] is not None or not q["search_local"] or len(q["title"]) > 80 for q in planned):
         problems.append("a question of the first round of another form")
-    if questions[:len(planned)] != planned or not 15 <= len(planned) <= 30:
+    if questions[:len(planned)] != planned or not FIRST[0] <= len(planned) <= FIRST[1]:
         problems.append("not a first round and what was added to it")
     problems += _main_problems(planned)
     count = Counter(q["session"] for q in planned)
     if any(not 1 <= count[n] <= MOST_OF_A_SESSION for n in range(1, SESSIONS + 1)):
-        problems.append("not every session has 1 to 7 questions")
+        problems.append(f"not every session has 1 to {MOST_OF_A_SESSION} questions")
     _hold(problems)
     return Plan(found["official_language"], tuple(questions), tuple(found["notes"]))

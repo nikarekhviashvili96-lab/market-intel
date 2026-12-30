@@ -31,7 +31,7 @@ describe("the six steps", () => {
   it("each step begins where the workflow's own part begins", () => {
     const first = (stage: Stage) => NAMES.find((name) => stageOfStep(name) === stage);
     expect((["planning", "reading", "second", "checking", "writing"] as const).map(first)).toEqual([
-      "The research plan — the instructions", "Reading 1 of 6 — the instructions", "What is missing — the instructions",
+      "The research plan — the instructions", "Reading 1 of 5 — the instructions", "What is missing — the instructions",
       "The check by code, then the drafts for the reviewers (counts only in the log)", "What stands, for the editor (counts only in the log)",
     ]);
     expect(stageOfStep("Overview — open the result, check it whole, store the report or the reason (counts only in the log)")).toBe("writing");
@@ -41,7 +41,7 @@ describe("the six steps", () => {
   it("the furthest step that has begun; one that is skipped, still to come or unknown changes nothing", () => {
     expect(stageOf([])).toBe("planning");
     expect(stageOf([step("Set up job"), step("Hand on the sealed request", "in_progress", null)])).toBe("planning");
-    const read = [step("The research plan — the session"), step("Reading 6 of 6 — the session")];
+    const read = [step("The research plan — the session"), step("Reading 5 of 5 — the session")];
     expect(stageOf(read)).toBe("reading");
     expect(stageOf([...read, step("What is missing — the session", "queued", null)])).toBe("reading");
     expect(stageOf([...read, step("Second round 1 of 2 — the session", "completed", "skipped")])).toBe("reading");

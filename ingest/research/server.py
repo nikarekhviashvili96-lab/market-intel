@@ -9,6 +9,8 @@
   review `read_draft`, `outline`, `find`, `read`; the conclusions `read_draft` only. A tool of another kind is refused.
 - `read_request` hands over the form's fields, and to a session with a research plan its questions (`rounds.py`);
   `read_draft` hands over what code prepared (`session.py`); each between the run's two marks as data. No tool takes a path or a file name, and none reads the methods.
+- When three quarters of a session's money, turns or time are used, the tools that read answer only that it must write now
+  (pace.py; the owner's order of 2026-12-30).
 - Nothing is printed but the protocol's own answers; a fault is answered with one fixed sentence, never with its text.
   A fault that ends the server itself is one fixed sentence with the fault's kind on the error stream.
 """
@@ -21,7 +23,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, TextIO
 
-from ingest.research import form, reader, roles, rounds
+from ingest.research import form, pace, reader, roles, rounds
 
 REQUEST = "request.json"
 REQUEST_FIELDS = ("mode", "language", "country", "topic", "own_topic", "standards", "focus")
@@ -32,6 +34,7 @@ TOOLS: dict[str, tuple[str, ...]] = {
     "conclusions": ("read_draft",),
 }
 _TOOLS = {**TOOLS, **roles.TOOLS}  # the first are of the report's first form, which no workflow starts any more
+READS = ("open", "outline", "find", "read")
 FAULT = "The request failed."
 NO_TOOL = "This session has no such tool."
 NO_PIECE = "There is no piece of this number."
@@ -68,6 +71,7 @@ class Server:
             raise ValueError("this session has no tools")
         self._folder, self._session = folder, session
         self._reader: reader.Reader | None = None
+        pace.begin(folder, session)
 
     # ── the tools ──────────────────────────────────────────────────────────────────────────────────────────────────
     def _fenced(self, said: str, words: str) -> str:
@@ -110,6 +114,8 @@ class Server:
             "read": lambda g: self._reading().read(g["document"], g["start"], g.get("length", reader.MOST_A_CALL), g.get("first_link", 1)),
         }
         try:
+            if not reader.has_ended(self._folder, self._session) and pace.is_over(self._folder, self._session) and name in READS:
+                return {"write_now": pace.WRITE_NOW}
             return tools[str(name)](known)
         except Exception:  # noqa: BLE001 — a fault's text may hold an address or a page's words
             return {"not_read": FAULT}

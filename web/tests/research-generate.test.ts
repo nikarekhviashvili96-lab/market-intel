@@ -310,7 +310,7 @@ describe("the state on top of the page", () => {
   beforeEach(() => tables.research_requests.push(stored(NEW, "2026-12-28T11:30:00Z")));
 
   it("a run that is going: its stage from the names of its own steps, since its start", async () => {
-    github([going], 204, [{ name: "The research plan — the session", status: "completed", conclusion: "success" }, { name: "Reading 2 of 6 — the session", status: "in_progress", conclusion: null }]);
+    github([going], 204, [{ name: "The research plan — the session", status: "completed", conclusion: "success" }, { name: "Reading 2 of 5 — the session", status: "in_progress", conclusion: null }]);
     expect((await look())[1]).toMatchObject({ now: { kind: "running", title: "Oldland — Payments", since: "2026-12-28T11:30:05.000Z", stage: "reading" }, asked: true, usual: 45 });
     expect(calls.at(-1)!.url).toBe("https://api.github.com/repos/nikarekhviashvili96-lab/market-intel/actions/runs/77/jobs?per_page=100");
     expect(JSON.stringify((await look())[1]), "no id where a run goes").not.toContain(NEW);

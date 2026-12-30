@@ -19,6 +19,7 @@ inside it, the search is refused (exit code 2 and one fixed sentence): it fails 
 The words of a search it lets through it keeps in a file of the reader's folder before the search runs (the owner's order
 of 2026-12-28): code counts from them how many different searches stand behind a question (gaps.py). They are never
 printed, and a search whose words cannot be read or kept is refused.
+Since the owner's order of 2026-12-30 it also refuses every search of a session that must write its answer now (pace.py).
 
 The shape of a WebSearch answer was read in this project's own session records on 2026-12-25; that the hook runs inside
 the GitHub action is proven only by the first run (PLAN-0016 T7).
@@ -34,7 +35,7 @@ from pathlib import Path
 
 import httpx
 
-from ingest.research import fetch, roles
+from ingest.research import fetch, pace, roles
 
 NAME = "shown.jsonl"
 SEARCHES = "searches"
@@ -224,6 +225,9 @@ def main_before(arguments: Sequence[str]) -> int:
     try:
         folder, session, cap = arguments
         said = query(sys.stdin.read())
+        if pace.is_over(Path(folder), session):
+            print(pace.WRITE_NOW, file=sys.stderr)
+            return BLOCK
         code = before(Path(folder), session, cap)
         if code == 0:
             _keep_query(Path(folder), session, said)

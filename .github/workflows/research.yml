@@ -326,7 +326,7 @@ jobs:
           EXECUTION_FILE: ${{ steps.probe_fail.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-fail-check "${EXECUTION_FILE:-missing}"'
 
-      # ── overview: the plan, six reading sessions, what is missing, the review, the corrections, the text ─────────────
+      # ── overview: the plan, five reading sessions, what is missing, the review, the corrections, the text ─────────────
       # The owner's order of 2026-12-28 (PLAN-0016, deviations): a lead researcher writes the questions, the reading
       # sessions answer them, code decides what goes out again (ingest/research/rounds.py). One session after another in
       # one job: a further machine would need the request's key after it had read outside pages.
@@ -377,11 +377,11 @@ jobs:
       - name: The plan, checked by code and shared out over the reading sessions (counts only in the log)
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session plan "$RUNNER_TEMP/research"'
 
-      - name: Reading 1 of 6 — the instructions
+      - name: Reading 1 of 5 — the instructions
         id: compose_reading_1
         if: inputs.mode == 'overview'
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-1 "$RUNNER_TEMP/research-instructions-reading_1.md"'
-      - name: Reading 1 of 6 — the session
+      - name: Reading 1 of 5 — the session
         id: reading_1
         if: inputs.mode == 'overview'
         continue-on-error: true
@@ -399,7 +399,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 150
-            --max-budget-usd 2.00
+            --max-budget-usd 2.60
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -409,17 +409,17 @@ jobs:
             --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
             --json-schema '${{ steps.compose_reading_1.outputs.schema }}'
-      - name: Reading 1 of 6 — the answer into the reader's folder
+      - name: Reading 1 of 5 — the answer into the reader's folder
         if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_1.outcome == 'success' }}
         env:
           EXECUTION_FILE: ${{ steps.reading_1.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-1 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      - name: Reading 2 of 6 — the instructions
+      - name: Reading 2 of 5 — the instructions
         id: compose_reading_2
         if: inputs.mode == 'overview'
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-2 "$RUNNER_TEMP/research-instructions-reading_2.md"'
-      - name: Reading 2 of 6 — the session
+      - name: Reading 2 of 5 — the session
         id: reading_2
         if: inputs.mode == 'overview'
         continue-on-error: true
@@ -437,7 +437,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 150
-            --max-budget-usd 2.00
+            --max-budget-usd 2.60
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -447,17 +447,17 @@ jobs:
             --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
             --json-schema '${{ steps.compose_reading_2.outputs.schema }}'
-      - name: Reading 2 of 6 — the answer into the reader's folder
+      - name: Reading 2 of 5 — the answer into the reader's folder
         if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_2.outcome == 'success' }}
         env:
           EXECUTION_FILE: ${{ steps.reading_2.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-2 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      - name: Reading 3 of 6 — the instructions
+      - name: Reading 3 of 5 — the instructions
         id: compose_reading_3
         if: inputs.mode == 'overview'
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-3 "$RUNNER_TEMP/research-instructions-reading_3.md"'
-      - name: Reading 3 of 6 — the session
+      - name: Reading 3 of 5 — the session
         id: reading_3
         if: inputs.mode == 'overview'
         continue-on-error: true
@@ -475,7 +475,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 150
-            --max-budget-usd 2.00
+            --max-budget-usd 2.60
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -485,17 +485,17 @@ jobs:
             --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
             --json-schema '${{ steps.compose_reading_3.outputs.schema }}'
-      - name: Reading 3 of 6 — the answer into the reader's folder
+      - name: Reading 3 of 5 — the answer into the reader's folder
         if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_3.outcome == 'success' }}
         env:
           EXECUTION_FILE: ${{ steps.reading_3.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-3 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      - name: Reading 4 of 6 — the instructions
+      - name: Reading 4 of 5 — the instructions
         id: compose_reading_4
         if: inputs.mode == 'overview'
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-4 "$RUNNER_TEMP/research-instructions-reading_4.md"'
-      - name: Reading 4 of 6 — the session
+      - name: Reading 4 of 5 — the session
         id: reading_4
         if: inputs.mode == 'overview'
         continue-on-error: true
@@ -513,7 +513,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 150
-            --max-budget-usd 2.00
+            --max-budget-usd 2.60
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -523,17 +523,17 @@ jobs:
             --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
             --json-schema '${{ steps.compose_reading_4.outputs.schema }}'
-      - name: Reading 4 of 6 — the answer into the reader's folder
+      - name: Reading 4 of 5 — the answer into the reader's folder
         if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_4.outcome == 'success' }}
         env:
           EXECUTION_FILE: ${{ steps.reading_4.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-4 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      - name: Reading 5 of 6 — the instructions
+      - name: Reading 5 of 5 — the instructions
         id: compose_reading_5
         if: inputs.mode == 'overview'
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-5 "$RUNNER_TEMP/research-instructions-reading_5.md"'
-      - name: Reading 5 of 6 — the session
+      - name: Reading 5 of 5 — the session
         id: reading_5
         if: inputs.mode == 'overview'
         continue-on-error: true
@@ -551,7 +551,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 150
-            --max-budget-usd 2.00
+            --max-budget-usd 2.60
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -561,49 +561,11 @@ jobs:
             --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
             --json-schema '${{ steps.compose_reading_5.outputs.schema }}'
-      - name: Reading 5 of 6 — the answer into the reader's folder
+      - name: Reading 5 of 5 — the answer into the reader's folder
         if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_5.outcome == 'success' }}
         env:
           EXECUTION_FILE: ${{ steps.reading_5.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-5 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
-
-      - name: Reading 6 of 6 — the instructions
-        id: compose_reading_6
-        if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-6 "$RUNNER_TEMP/research-instructions-reading_6.md"'
-      - name: Reading 6 of 6 — the session
-        id: reading_6
-        if: inputs.mode == 'overview'
-        continue-on-error: true
-        timeout-minutes: 32
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
-        env:
-          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          show_full_output: "false"
-          display_report: "false"
-          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research reading-6 40","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research reading-6"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"40","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
-          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
-          claude_args: >-
-            --model opus
-            --max-turns 150
-            --max-budget-usd 2.00
-            --permission-mode default
-            --setting-sources user
-            --strict-mcp-config
-            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reading_6.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reading-6"]}}}'
-            --tools "WebSearch"
-            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
-            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
-            --json-schema '${{ steps.compose_reading_6.outputs.schema }}'
-      - name: Reading 6 of 6 — the answer into the reader's folder
-        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_6.outcome == 'success' }}
-        env:
-          EXECUTION_FILE: ${{ steps.reading_6.outputs.execution_file }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-6 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
       # The lead researcher again: the plan, the counts and the statements that held, no page and no search.
       - name: The check by code, then what the lead researcher sees after the first round (counts only in the log)
@@ -674,7 +636,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 90
-            --max-budget-usd 1.10
+            --max-budget-usd 1.60
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -712,7 +674,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 90
-            --max-budget-usd 1.10
+            --max-budget-usd 1.60
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -755,7 +717,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 50
-            --max-budget-usd 0.50
+            --max-budget-usd 0.80
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -1083,7 +1045,7 @@ jobs:
       - name: Remove what was read and Claude's output from the runner
         if: always()
         env:
-          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.probe_fail.outputs.execution_file }} ${{ steps.lead.outputs.execution_file }} ${{ steps.reading_1.outputs.execution_file }} ${{ steps.reading_2.outputs.execution_file }} ${{ steps.reading_3.outputs.execution_file }} ${{ steps.reading_4.outputs.execution_file }} ${{ steps.reading_5.outputs.execution_file }} ${{ steps.reading_6.outputs.execution_file }} ${{ steps.lead_second.outputs.execution_file }} ${{ steps.again_1.outputs.execution_file }} ${{ steps.again_2.outputs.execution_file }} ${{ steps.third.outputs.execution_file }} ${{ steps.reviewer_1.outputs.execution_file }} ${{ steps.reviewer_2.outputs.execution_file }} ${{ steps.reviewer_3.outputs.execution_file }} ${{ steps.correct.outputs.execution_file }} ${{ steps.reviewer_again.outputs.execution_file }} ${{ steps.editor.outputs.execution_file }} ${{ steps.measure.outputs.execution_file }}
+          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.probe_fail.outputs.execution_file }} ${{ steps.lead.outputs.execution_file }} ${{ steps.reading_1.outputs.execution_file }} ${{ steps.reading_2.outputs.execution_file }} ${{ steps.reading_3.outputs.execution_file }} ${{ steps.reading_4.outputs.execution_file }} ${{ steps.reading_5.outputs.execution_file }} ${{ steps.lead_second.outputs.execution_file }} ${{ steps.again_1.outputs.execution_file }} ${{ steps.again_2.outputs.execution_file }} ${{ steps.third.outputs.execution_file }} ${{ steps.reviewer_1.outputs.execution_file }} ${{ steps.reviewer_2.outputs.execution_file }} ${{ steps.reviewer_3.outputs.execution_file }} ${{ steps.correct.outputs.execution_file }} ${{ steps.reviewer_again.outputs.execution_file }} ${{ steps.editor.outputs.execution_file }} ${{ steps.measure.outputs.execution_file }}
         run: |
           for file in $EXECUTION_FILES; do rm -f "$file"; done
           rm -rf "$RUNNER_TEMP/research" "$RUNNER_TEMP/research-in" "$RUNNER_TEMP"/research-instructions-*.md "$RUNNER_TEMP/research-probe-marker.txt" ./research-probe-marker.txt "$RUNNER_TEMP/result.sealed" "$RUNNER_TEMP"/research-clean-room.*

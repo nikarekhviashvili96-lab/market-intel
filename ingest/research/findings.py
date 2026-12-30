@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ingest.research import check, claims, form, roles
+from ingest.research import check, claims, form, gaps, roles
 from ingest.research import text as t
 
 _GRADE = ("principle", "grade", "date", "edition")
@@ -153,19 +153,19 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
     return found
 
 
-def unheard(found: Found, given: Mapping[str, Sequence[str]]) -> list[str]:
-    """The questions of the plan's first round whose every session so far ended without an answer."""
-    return [q for q in dict.fromkeys(q for session in roles.READING for q in given.get(session, ()))
-            if all(found.named[session] is None for session, ids in given.items() if q in ids)]
+def hold_the_main_questions(statements: Sequence[Mapping[str, Any]], questions: Sequence[Mapping[str, Any]], found: Found) -> None:
+    """No report without a statement, or when more than half of the main questions have no answer (the owner's order of
+    2026-12-30, point 4). With half of them or fewer it is shown, and each stands under "Not covered". What answers a question
+    says gaps.answered."""
+    main, there = [q["id"] for q in questions if q["main"]], gaps.answered(statements, questions)
+    if not statements or 2 * sum(q not in there for q in main) > len(main):
+        raise check.Refused("no_answer", "the main questions", found)
 
 
-def final(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]]) -> Found:
-    """What the rounds found together, or no report: a question of the plan's first round whose every session failed, more
-    than half of the statements left out, or no statement at all."""
+def final(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]], questions: Sequence[Mapping[str, Any]]) -> Found:
+    """What the rounds found together, or no report: more than half of the statements left out, or more than half of the main
+    questions without an answer. A session that ended without an answer costs no more than its own questions."""
     found = check_answers(answers, record, given)
-    if unheard(found, given):
-        raise check.Refused("no_answer", "a question", found)
     found.hold_the_limit()
-    if not found.statements:
-        raise check.Refused("no_answer", "no statement", found)
+    hold_the_main_questions(found.statements, questions, found)
     return found

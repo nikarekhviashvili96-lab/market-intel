@@ -94,6 +94,10 @@ def end(folder: Path, session: str) -> None:
     _ended(folder, session).touch()
 
 
+def has_ended(folder: Path, session: str) -> bool:
+    return _ended(folder, session).exists()
+
+
 class Record:
     """What the reader keeps of a run, in one file of its folder. `session`: whose reader writes it."""
 

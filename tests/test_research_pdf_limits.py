@@ -45,7 +45,7 @@ def test_a_pdf_gets_300_seconds_and_every_limit_above_it_is_larger() -> None:
     steps = dict(re.findall(r"^        id: (\w+)\n(?:        (?:if|continue-on-error): .*\n)*        timeout-minutes: (\d+)$",
                             WORKFLOW.read_text(encoding="utf-8"), re.MULTILINE))
     opening = [name for name, tools in roles.TOOLS.items() if "open" in tools]
-    assert len(opening) == 10  # six that read, three of the later rounds, the one that corrects
+    assert len(opening) == 9  # five that read, three of the later rounds, the one that corrects
     for name in opening:  # and five minutes are left to a session that used all of its reading time
         assert fetch.DOWNLOAD_SECONDS + extract.PDF_SECONDS <= roles.LIMITS[name].seconds <= int(steps[name.replace("-", "_")]) * 60 - 300
 
