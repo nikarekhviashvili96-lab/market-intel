@@ -355,10 +355,14 @@ def _same_mark(w: Amount, x: Amount, folded: str) -> bool:
     return not (w.mark == "." and not x.mark)
 
 
+_OR_MORE = re.compile(r"\bor\s+(?:more|higher|greater|less|lower|fewer)\b", re.IGNORECASE)
+
+
 def _bound(text: str, x: Amount, low: int, high: int, headings: Sequence[str] = ()) -> set[int]:
     """Which of "at most" and "at least" binds this number: it stands before it in its clause with no other number between,
     right behind it ("15% minimum"), or in its heading."""
     before, after = _until(text[max(low, x.start - _BESIDE):x.start], True), text[x.end:min(high, x.end + 30)].lstrip()
+    before = _OR_MORE.sub(" ", before)  # "3 or more branches hold 5%": it binds the number it stands behind
     return {n for n, rule in enumerate(_BOUNDS) if rule.search(before) or rule.match(after) or any(rule.search(heading) for heading in headings)}
 
 

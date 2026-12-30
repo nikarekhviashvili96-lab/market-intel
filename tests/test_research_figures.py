@@ -214,6 +214,7 @@ def test_a_right_figure_the_repairs_had_lost(value: str, source: str) -> None:
 @pytest.mark.parametrize(("value", "source"), [
     ("14.5%", "The rate was cut from 14.5% to 14.25%."), ("EUR 50,000", "The amount was raised from EUR 50,000 to EUR 100,000."), ("12%", "The ratio is from 8% to 12%."),
     ("4%", "The rate is not 4%."), ("4%", "The rate was not high and is not 4%."), ("4%", "Net margin (4%) was weak."), ("4%", "Growth: (4%)"), ("4%", "The interest rate (4%)"),
+    ("at least 5%", "Banks with 3 or more branches hold 5%"), ("at least 5%", "Holders of 10% or more pay 5%"), ("up to 5%", "Firms with 10 or fewer staff pay 5%"),
     ("at least 15%", "The ratio is 15% or less."), ("up to 15%", "The ratio is 15% or more."), ("0.5%", "The rate rose by 50 basis points."), ("50 basis points", "The rate is 0.5%."), ("5 basis points", "It rose by 0.5 percentage points."),
     ("10 active banks", "10 banks, 7 of them active"),
 ])
