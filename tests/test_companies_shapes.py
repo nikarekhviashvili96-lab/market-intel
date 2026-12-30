@@ -13,7 +13,7 @@ import pytest
 
 from ingest.companies import audit, registry
 from ingest.companies import measures as M
-from ingest.companies.figures import Column, Figures, from_sec
+from ingest.companies.figures import Column, Figures, from_sec, is_stand_in
 from ingest.companies.measures import Close, Company, Result, calculate
 from tests.companies_made_up import MILLION, REGISTRY, Y2025, company, day, document, figures, five_years, opening, year
 from tests.test_companies_measures import COVER, FY2025, half_years, near
@@ -315,8 +315,8 @@ LONG = {"LongTermDebtCurrent": 30, "LongTermDebtNoncurrent": 300}
 
 @pytest.mark.parametrize("tags, missing", [
     ({**LONG, "FinanceLeaseLiability": 50}, "short-term debt"),
-    ({**LONG, "ShortTermBorrowings": 20}, "finance leases"),
-    (LONG, "short-term debt and finance leases"),
+    (LONG, "short-term debt"),  # the finance leases, not named either, could be left out and said: the short-term debt cannot
+    ({**LONG, "ShortTermBorrowings": 20, "FinanceLeaseLiabilityCurrent": 5}, "finance leases"),  # named, and not their whole amount
     ({"LongTermDebtNoncurrent": 300, "ShortTermBorrowings": 20, "FinanceLeaseLiability": 50}, "long-term debt due within a year"),
 ])
 def test_an_absent_part_is_named_and_not_counted_as_none(tags: dict[str, int], missing: str) -> None:
@@ -351,16 +351,68 @@ def test_a_missing_part_is_none_where_the_balance_sheet_adds_up_without_it(tags:
     ({**LEASES, "LiabilitiesCurrent": 331}, "short-term debt"),
     ({**LEASES, "LiabilitiesCurrent": 329}, "short-term debt"),
     ({tag: value for tag, value in LEASES.items() if tag != "LiabilitiesCurrent"}, "short-term debt"),
-    # finance leases: every line of all liabilities must be named, and none of them may hold them unnamed
-    ({**NAMED, "ShortTermBorrowings": 0, "Liabilities": 740}, "finance leases"),
-    ({**NAMED, "ShortTermBorrowings": 0, "LiabilitiesCurrent": 340, "Liabilities": 700}, "finance leases"),
-    ({**NAMED, "ShortTermBorrowings": 0, "OtherLiabilitiesNoncurrent": 50, "Liabilities": 740}, "finance leases"),
-    ({**NAMED, "ShortTermBorrowings": 0, "OtherLiabilitiesCurrent": 25, "LiabilitiesCurrent": 355, "Liabilities": 715}, "finance leases"),
-    ({**NAMED, "ShortTermBorrowings": 0, "AccruedLiabilitiesCurrent": 40}, "finance leases"),
 ])
 def test_a_missing_part_stays_missing_where_the_sum_proves_nothing(tags: dict[str, int], missing: str) -> None:
     cell = of("net_debt", annual(**tags))
     assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and cell.detail.startswith(f"{missing} (part of: borrowings)")
+
+
+# ── finance leases that are not named, and nothing proves that there are none (the owner, 2026-12-30) ──
+UNNAMED = "finance leases are not named in this filing"
+# short-term debt 20, long-term debt 30 + 300; an accrued line of 40 that may hold finance leases; operating leases of 90 that cost 50 a year
+ACCRUED = {**NAMED, "ShortTermBorrowings": 20, "AccruedLiabilitiesCurrent": 40, "LiabilitiesCurrent": 350, "Liabilities": 710,
+           "OperatingLeaseLiability": 90, "OperatingLeaseCost": 50}
+
+
+def test_debt_that_is_named_is_shown_without_finance_leases_that_are_not_and_says_so() -> None:
+    """By hand: borrowings 20 + 30 + 300 = 350; net debt 350 - 200 = 150; EBITDA 200 + 50 = 250, so 150 / 250 = 0.6. Adjusted for leases:
+    150 + 90 = 240 over 250 + 50 = 300, so 0.8. Net operating assets 1500 - 200 - (710 - 350) = 940."""
+    found = annual(**ACCRUED)
+    by_hand = {"net_debt": 150 * MILLION, "net_debt_leases": 240 * MILLION, "net_debt_to_ebitda": Decimal("0.6"), "net_debt_to_ebitda_leases": Decimal("0.8"),
+               "net_operating_assets": 940 * MILLION}
+    assert amount("borrowings", found) == 350 and found.get("borrowings", None, FY2025.end).last.stand_in
+    for measure, value in by_hand.items():
+        cell = of(measure, found)
+        assert (cell.value, cell.reason) == (value, "") and UNNAMED in cell.notes, measure
+        assert not any("counted as none" in note or "were added" in note for note in cell.notes), measure  # nothing was proven, nothing added
+    assert UNNAMED not in of("ebitda_leases", found).notes and UNNAMED not in of("cover", annual(**ACCRUED, InterestExpense=20)).notes
+
+
+@pytest.mark.parametrize("tags, value", [
+    # every line of all liabilities must be named, and none of them may hold the leases unnamed: here the sums prove nothing
+    ({**NAMED, "ShortTermBorrowings": 0, "Liabilities": 740}, 330),
+    ({**NAMED, "ShortTermBorrowings": 0, "LiabilitiesCurrent": 340, "Liabilities": 700}, 330),
+    ({**NAMED, "ShortTermBorrowings": 0, "OtherLiabilitiesNoncurrent": 50, "Liabilities": 740}, 330),
+    ({**NAMED, "ShortTermBorrowings": 0, "OtherLiabilitiesCurrent": 25, "LiabilitiesCurrent": 355, "Liabilities": 715}, 330),
+    ({**NAMED, "ShortTermBorrowings": 0, "AccruedLiabilitiesCurrent": 40}, 330),
+    ({**LONG, "ShortTermBorrowings": 20}, 350),  # no subtotal at all
+    ({"DebtCurrent": 50, "LongTermDebtNoncurrent": 310}, 360),  # the leases due later
+    ({"DebtLongtermAndShorttermCombinedAmount": 350}, 350),  # a total whose name does not say: nothing was added to it
+])
+def test_unnamed_finance_leases_leave_the_named_debt_with_its_note_and_nothing_else(tags: dict[str, int], value: int) -> None:
+    found = annual(**tags)
+    assert amount("borrowings", found) == value and found.get("borrowings", None, FY2025.end).last.note == UNNAMED
+    assert of("net_debt", found).notes == (UNNAMED,)
+
+
+def test_a_proof_that_there_are_none_comes_before_the_note_that_they_are_not_named() -> None:
+    notes = of("net_debt", annual(**NAMED)).notes
+    assert any(f"the filing names no finance leases, {NONE}" in note for note in notes) and UNNAMED not in notes
+    assert UNNAMED not in of("net_debt", annual(**LEASES)).notes and UNNAMED not in of("net_debt", annual(DebtAndCapitalLeaseObligations=400)).notes
+
+
+def test_debt_without_its_unnamed_leases_never_replaces_a_figure_given_with_them() -> None:
+    first = filing({**CORE, "DebtAndCapitalLeaseObligations": 400})
+    later = filing({**LONG, "ShortTermBorrowings": 20, "AccruedLiabilitiesCurrent": 40}, filed="2026-05-01", form="10-Q", number=2)
+    for found in (read(first, later), read(later, first)):
+        assert amount("borrowings", found) == 400 and not of("net_debt", found).restated and UNNAMED not in of("net_debt", found).notes
+    assert amount("borrowings", read(later)) == 350  # alone it is all there is
+
+
+def test_only_finance_leases_can_be_left_out_as_not_named() -> None:
+    assert {name: part.if_unnamed for name, part in NAMES.parts.items() if part.if_unnamed} == {"finance_leases": UNNAMED, "finance_leases_later": UNNAMED}
+    for figure in annual(**ACCRUED).all:
+        assert is_stand_in(figure.place, figure.note, NAMES) == figure.stand_in, figure.line  # a stored figure is known as a stand-in from its note
 
 
 @pytest.mark.parametrize("tags", [
@@ -379,8 +431,9 @@ def test_leases_due_later_are_none_only_where_all_liabilities_add_up() -> None:
     tags |= {"DebtCurrent": 30, "LongTermDebtCurrent": 30}
     found = annual(**tags)
     assert amount("borrowings", found) == 330 and "no finance leases due later than in a year" in "".join(of("net_debt", found).notes)
-    assert amount("borrowings", annual(**{**tags, "OtherLiabilitiesNoncurrent": 50, "Liabilities": 740})) is None  # they may lie in there
-    assert amount("borrowings", annual(**{**tags, "Liabilities": 740})) is None
+    for unsure in ({"OtherLiabilitiesNoncurrent": 50, "Liabilities": 740}, {"Liabilities": 740}):  # they may lie in there: not none, and said
+        found = annual(**{**tags, **unsure})
+        assert amount("borrowings", found) == 330 and of("net_debt", found).notes == ("finance leases are not named in this filing",)
 
 
 def test_a_way_without_a_gap_comes_before_a_part_counted_as_none() -> None:

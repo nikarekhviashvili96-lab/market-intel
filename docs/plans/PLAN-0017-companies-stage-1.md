@@ -542,3 +542,28 @@ night: "If a run started by hand may take tickers without loosening who may writ
   other seven are looked at in the proof's file before the mode "read" stores them. The same source, the same pace, no database.
 - 2026-12-30 — GitHub's check of #356 failed once on a test this branch does not touch: the width of Portfolio's holdings at 1440 px, 3 px too wide (`web/e2e/table-scroll-hint.spec.ts`). The same test passes on the agent's machine. The likely cause,
   not proven: it measures before the site's font has loaded, while its neighbours wait for it; the wait comes with the pull request of the company page.
+
+The owner's two answers on debt, in the calculation (`ingest/companies/figures.py`, `measures.py`, `us_gaap.json`, `measures.json`), 2026-12-30; his
+words are in his order of that night under "Your open questions". No migration, no new right, no change of the page's code.
+
+- 2026-12-30 — the owner: **debt that is named is shown when finance leases are not named**, with the note "finance leases are not named in this
+  filing". Built as the last way a line is read from one filing (`_Reading.line`: every part named, then a part proven to be none, then this), and only
+  for the parts that carry `if_unnamed` in `us_gaap.json`: finance leases, and finance leases due later than in a year. The figure is a stand-in, so
+  it never replaces one given with its leases. It replaces the T1 line "a missing line is not counted as zero" in this one point; every other missing
+  line, and finance leases named only in part, stay an empty cell with its reason. The mapping is version 7.
+- 2026-12-30 — the owner: **net debt to EBITDA below zero because cash is larger than debt may be "best"** (the lowest is the best); with an EBITDA of
+  zero or below there is no value, so it never is. Every other multiple below zero is still never the best (`measures.best`).
+- 2026-12-30 — a choice of the builder: **net debt to EBITDA adjusted for leases follows the same exception.** It too has a value only when what it is
+  divided by is above zero, so below zero it says that cash is larger than the borrowings and the operating lease liabilities together. Without the
+  exception a company with net cash would stand beside another one marked "best" for its 1.2 times; and the page already reads both rows as "net cash".
+- 2026-12-30 — a choice of the builder: **the stored reason keeps its words**, "no meaningful value, because it would divide by zero or by a loss". The
+  database checks them and the site already shows them as "not meaningful"; no rule asks for other words, and new ones would need a migration.
+- 2026-12-30 — new versions, because their words or what they are made of changed: net debt, net debt adjusted for leases and both net-debt multiples
+  are version 2; enterprise value and its two multiples version 5. The measures that take borrowings directly (net operating assets, the returns) keep
+  their version: their definition did not change, the mapping did, and a figure read again is stored under the new mapping version.
+- 2026-12-30 — where a total of the debt whose name does not say whether it holds the leases stands alone, its figure carries only the new note: the
+  note "finance leases were added to a total" would be false there.
+- 2026-12-30 — **the page** (`web/lib/companies/view.ts` on the branch of the company page, read only): the note arrives in the stored notes of a
+  measure and of a figure, which the tap already shows, so it needs no change. One thing does: `isStandIn` there knows a stand-in by the words "counted
+  as none" or "balance-sheet amount". Until it also knows "not named in this filing", the table of statement lines could show such borrowings where an
+  older report of the same day gives them with the leases; the measures are not touched by this, they are calculated here.

@@ -3,7 +3,7 @@ id: companies-first-comparison
 type: domain
 title: Companies — our figures against the printed reports of Microsoft, Walmart and Boeing, and what the SEC's real answers taught us, 2026-12-29
 status: living
-updated: 2026-12-29
+updated: 2026-12-30
 related:
   - "[[PLAN-0017-companies-stage-1]]"
   - "[[companies-sources]]"
@@ -276,6 +276,14 @@ until they are loaded.
 **A proposal for the owner, not built:** in that case show the debt that IS named, as a stand-in, with the note "finance leases are not named in
 this filing" in the cell, instead of an empty cell. A stand-in is already marked as one and is never taken where a filing gives the figure itself.
 The other choice stays as it is: the whole block empty with its reason.
+
+**2026-12-30 — the owner decided: yes, and it is built.** His words: "Debt that is named, when finance leases are not named: show it, with the note
+behind the tap." Where a filing names no finance lease amount and the sums cannot prove that there are none, borrowings are the debt that is named;
+the figure, and every measure that rests on it (net debt, both net-debt multiples, net operating assets, the returns on them, enterprise value and its
+multiples), carries the note "finance leases are not named in this filing". It is a stand-in: it is never taken where any filing gives the same day's
+figure with its leases. A filing that names its finance leases in part (one of two halves) still gives an empty cell that names them, and so does every
+other missing line. So the three conditions above no longer empty the debt block; they put the note beside it. The figures of Microsoft, Walmart and
+Boeing in this document did not change: all three name their finance leases (`tests/test_companies_real.py`).
 
 ## Segments
 
