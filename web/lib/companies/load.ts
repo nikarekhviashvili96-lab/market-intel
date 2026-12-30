@@ -235,3 +235,19 @@ async function loadStored(db: Db, company: CompanyRow): Promise<Stored> {
   ]);
   return { ...empty, industry, documents, figures, checks, measures, rests: await loadLinks(db, measures), definitions, lines };
 }
+
+/** What Compare rests on (REQ-2614; PLAN-0017 T8): every company he may choose, and the stored rows of those the address names, in its
+ *  order, at most `most` of them: a name the site does not have is in `unknown`, a company named twice counts once, and those beyond
+ *  `most` are in `over` and are not read. Null when the database did not answer. */
+export async function loadCompared(supabase: SupabaseClient, wanted: readonly string[], most = 4): Promise<{ companies: CompanyRow[]; stored: Stored[]; unknown: string[]; over: string[] } | null> {
+  const db = schema(supabase);
+  try {
+    const companies = await every<CompanyRow>(db, "company_list", COMPANY, ["name", "id"], (query) => query);
+    // two companies can carry one ticker after a renaming: the one with the newer report is meant
+    const named = wanted.map((name) => companies.filter((c) => c.id === name || c.ticker === name).sort((a, b) => (b.latest_filed ?? "").localeCompare(a.latest_filed ?? ""))[0]);
+    const found = [...new Set(named.filter((c) => c !== undefined))];
+    return { companies, stored: await Promise.all(found.slice(0, most).map((company) => loadStored(db, company))), unknown: wanted.filter((_, i) => named[i] === undefined), over: found.slice(most).map((company) => company.ticker ?? company.name) };
+  } catch {
+    return null;
+  }
+}

@@ -706,3 +706,33 @@ T7, Peers, choices of the builder:
   always the best of the whole set. An empty cell can be tapped too and gives its reason.
 - 2026-12-30 — T7: the link "Compare with peers" waits behind one constant, `COMPARE_PAGE` in `web/lib/companies/peers.ts`; T8 turns it on and
   settles the form of the address. A bank has no Peers block: its page says already that the measures do not fit it.
+- 2026-12-30 — T8: **Compare shows one angle at a time, under four small pictures.** On top stand the companies (colour, logo, name), then four
+  small bar pictures (operating margin, revenue growth, net debt to EBITDA, enterprise value to EBITDA) that answer at a glance who earns more, who
+  grows, who owes and what costs more; each leads to its angle. Under them one angle: its chart beside its small table. Why not all seven as parts of
+  one page: on a phone that is seven charts and seven tables under each other, and the owner asked for a much shorter phone page on 2026-12-29.
+- 2026-12-30 — T8: **the address** is `/companies/compare?companies=A,B&angle=…&period=year|twelve`, always written whole by every link of the page;
+  `?companies=A,B` alone (the link of Peers, turned on now) opens growth and the fiscal year. The form that chooses companies is a plain form, and its
+  address is turned into this one. A fifth company, an unknown ticker, a name that is no ticker and an angle that does not exist each get one sentence.
+- 2026-12-30 — T8: **a figure that rests on a failed audit check is an empty cell here**, with the reason "audit check failed" (REQ-2615), never a
+  bar and never the best; one plain line over the pictures names the company and the check. Peers (T7) shows such a figure and names it under its table:
+  the two blocks differ on purpose, by the specification.
+- 2026-12-30 — T8: **the chart of an angle draws one measure** (revenue growth, operating margin, return on operating assets, net debt to EBITDA,
+  enterprise value to EBITDA; the first measure of the playbook), a bar for each company on one scale that holds zero; the table carries the others.
+  Price over time draws the stored closes of the last year, every line at 100 on the first day all of them have a close; dividends are not counted in.
+- 2026-12-30 — T8: **the invented sample** got three more ordinary companies in a file of their own (`web/tests/fixtures/companies-compare-sample.json`,
+  written by the same command `python -m tests.companies_site_sample`), so that the list and Peers keep their three; the browser tests put them
+  beside the others through `/__fake/compare`.
+- 2026-12-30 — T8, not done: the angle's chart does not let the reader pick another measure of the table; the period of "Price over time" is one
+  year and is not in the address; a company whose ticker would be COMPARE cannot have its own page under that address.
+- 2026-12-30 — T8, after the review: **each price line carries its own last day.** A line that ends before the newest one says "last stored close
+  <day>" in its cell, its window and under the picture. Without a day shared by all, the line that ends earliest is left out (on Markets'
+  Compare it is still the one with the fewest closes: `compareLines` got a third argument, its default is the old rule), and its cell says
+  "no shared day", with a reason of Compare's own, "no close on a day shared with the others". A second reason of Compare's own: a company
+  that is no bank but files under other accounting rules says "not covered yet", never the banks' sentence.
+- 2026-12-30 — T8, after the review: a row whose figures were made with two versions of one measure marks no best and says so in each figure's
+  window; multiples from closes of different days get one warning line that names each day; the fiscal years are one line that names every
+  company's year end; four companies are taken after unknown and doubled names are dropped, and a fifth is refused with a sentence.
+- 2026-12-30 — T8, after the review, the look: the amounts of one row stand in one unit, that of the largest (0.78bn beside −3.50bn); the small
+  pictures fill their row whatever their number; on a phone the small picture of the open angle is left out (the chart stands directly under
+  it), a table of three or four companies puts the measure's name on a line of its own over its values, and the sentences over the pictures
+  take three lines with the rest behind "Read all of it".
