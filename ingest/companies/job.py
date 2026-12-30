@@ -31,7 +31,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ingest.companies import audit, industries, listings, measures, own_file, playbooks, registry, sec, segments
+from ingest.companies import audit, industries, listings, measures, own_file, playbooks, quarters, registry, sec, segments
 from ingest.companies.figures import (
     CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, until)
 from ingest.companies.prove import MAX_SEGMENT_BYTES, annuals, data_file
@@ -65,6 +65,8 @@ READ, THERE, NOT_READ = "read from the reports' own files", "already stored for 
 
 class Enough(Exception):
     """The reports' own files of one start have reached their size together (MAX_SEGMENT_BYTES): no further one is asked for."""
+# Only the newest closing price is stored: it is set against the newest quarter alone, never against an earlier one
+PRICE_OF_TODAY = "only the newest closing price is stored, and it is not set against an earlier quarter"
 SAME_AS_YEAR = "the same as the fiscal year: no quarterly report has followed it yet"
 
 NO_SUCH_TICKER = "The SEC's list has no company with this ticker."
@@ -450,6 +452,7 @@ class Job:
         self.about = measures.Company("ordinary", whole, None, audit.failed(checks))  # without a close: the document holds nothing of a day
         self.measure(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers,
                      None if parts is None else min((part.start for _, part in parts), default=dt.date.max))
+        self.quarters(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers)
         return (f"The SEC now gives other figures for {differ} of the reports already stored; the figures stored first were kept." if differ else None)
 
     def document(self, company: uuid.UUID, document: Document, found: Sequence[Figure], print_: str) -> Row:
@@ -524,6 +527,45 @@ class Job:
         stored = self.store.add("measures", rows, "id, fingerprint")
         self.store.add("measure_figures", [{"measure_id": measure, "figure_id": figure, "company_id": company}
                                            for measure, print_ in stored for figure in rests[print_]])
+
+    def quarters(self, company: uuid.UUID, about: measures.Company, numbers: dict[Figure, int]) -> None:
+        """Every measure and every line the reports give for the company's last eight quarters (SPEC-0026, D-761 point 2), each with what it
+        is calculated over: the quarter, the last twelve months to its end, or the day it ends (Registry.over_a_quarter). A line that
+        has neither a value nor a reason of its own in any of the quarters is not stored. A measure that uses the closing price stands
+        only at the newest quarter. As with the yearly results, one that says what the newest stored one says is not stored again.
+        Not by segment: a report's file gives no quarter by segment here."""
+        found = quarters.last(about.figures)
+        before, rows = self.store.quarter_results(company), []
+        results: list[tuple[str, str, measures.Result]] = []
+        for line in self.registry.lines.values():
+            of_line = [measures.line_of_quarter(self.registry, about, line.id, quarter) for quarter in found]
+            if any(result.value is not None or result.reason == measures.NOT_PUBLISHED for result in of_line):
+                results += [("line", line.unit, result) for result in of_line]
+        for one in self.registry.measures.values():
+            for quarter in found:
+                result = measures.calculate(self.registry, about, one.id, quarter)
+                if quarter != found[-1] and self.uses_close(one.id):
+                    result = measures.Result(one.id, one.version, quarter, None, measures.NO_PRICE, PRICE_OF_TODAY, basis=result.basis)
+                results.append(("measure", one.unit, result))
+        for kind, unit, result in results:
+            quarter, over = result.column, result.over
+            assert isinstance(quarter, quarters.Quarter)
+            close = about.close if kind == "measure" and result.value is not None and self.uses_close(result.measure) else None
+            row = {"kind": kind, "item_id": result.measure, "item_version": result.version, "unit": unit, "fiscal_year": quarter.fiscal_year,
+                   "quarter": quarter.number, "quarter_start": quarter.start, "quarter_end": quarter.end, "basis": result.basis,
+                   "period_start": None if over is None or result.basis == registry.AT_END else first_day(over) if isinstance(over, Column) else over.start,
+                   "period_end": over.at if over else None, "value": result.value,
+                   "currency": CURRENCY if unit == "money" and result.value is not None else None,
+                   "calculated": "; ".join(result.calculated) or None if result.value is not None else None,
+                   "reason": result.reason or None, "detail": result.detail or None, "notes": list(result.notes), "restated": result.restated,
+                   "failed_checks": list(dict.fromkeys(check.name for check in result.failed_checks)),
+                   "figure_ids": sorted({numbers[reported.last] for reported in result.figures}) if result.value is not None else [],
+                   "close_day": close.day if close else None, "close_price": close.value if close else None}
+            chain = before.get((kind, result.measure, quarter.end), [])
+            if chain and chain[-1] == fingerprint(row, chain[-2:-1]):
+                continue
+            rows.append({"company_id": company, **row, "fingerprint": fingerprint(row, chain[-1:])})
+        self.store.add("quarters", rows)
 
     def uses_close(self, measure: str) -> bool:
         tree = self.registry.measures[measure].tree

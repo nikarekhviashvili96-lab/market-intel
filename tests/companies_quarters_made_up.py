@@ -1,4 +1,4 @@
-"""An INVENTED company with quarterly reports, for the tests of the quarters (SPEC-0026 REQ-2626): no figure is of a real company.
+"""An INVENTED company with quarterly reports, for the tests of the quarters (SPEC-0026, D-761 point 2): no figure is of a real company.
 Amounts are in millions. The fiscal year is the calendar year unless `shift` moves it; a quarterly report gives its three months and
 its year to date for the income statement, only the year to date for the cash flow, and the same periods of the year before."""
 
