@@ -554,3 +554,8 @@ Figures by segment from a report's own data file (the owner's order of 2026-12-2
 - 2026-12-30 — a choice of the builder: the sum of the segments and the other items is laid beside the company's total of the same file; a difference is an
   answer and is said, and a figure given twice with two values is counted and not used. The log holds counts only; names and amounts are in `segments.json`.
 - 2026-12-30 — **not run on the real files yet.** It waits for the security review of the new address.
+- 2026-12-30 — **run and proven** (52682456863, after the security review): the three files carry revenue and operating income for every segment over three years;
+  90 of 90 figures equal the printed ones (Boeing's 2025 against its unaudited release). Our reader added Boeing's sales between segments once too often; the
+  rule is to be corrected when it is built. The proof and the proposal: [[companies-first-comparison]], "Segments".
+- 2026-12-30 — **proposed, not decided:** build it in stage 1 for revenue and operating income; three requests a company at first, no migration; first one more
+  proof over the ten companies with an older annual and a quarterly report. Nothing is built before the yes.

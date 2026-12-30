@@ -3,7 +3,7 @@ id: companies-first-comparison
 type: domain
 title: Companies — our figures against the printed reports of Microsoft, Walmart and Boeing, and what the SEC's real answers taught us, 2026-12-29
 status: living
-updated: 2026-12-29
+updated: 2026-12-30
 related:
   - "[[PLAN-0017-companies-stage-1]]"
   - "[[companies-sources]]"
@@ -290,8 +290,93 @@ design: its page says a fact must "Apply to the entire filing entity". Three way
 
 **Recommendation:** 1 for stage 1, and 3 as a task of its own afterwards, because it would close the other gaps too.
 
-2026-12-30: way 3 is being tried, on the owner's order. What the official pages say of that file: [[companies-sources]] §10. The mode "prove" now asks
-for the three files; it has not run since, so nothing is proven yet. The answers will be written here.
+2026-12-30, on the owner's order: way 3 was tried, and it works. The proof and the proposal follow; they replace the recommendation above.
+
+### The proof of 2026-12-30: a report's own data file carries the segments
+
+Run 52682456863 of the mode "prove" asked for the newest annual report's own file of the three companies. Each stood under the name we expected, so it cost one
+request a company: 10.9 MB (Microsoft), 1.9 MB (Walmart), 3.8 MB (Boeing). What such a file is: [[companies-sources]] §10.
+
+**Each file holds three fiscal years of revenue and of operating income for every segment, and 90 of 90 figures equal the printed ones** (the
+segments, the company's total, and the part outside the segments where the file gives it under the same name). In millions of dollars, the newest year first:
+
+| Company, segment | Revenue | Operating income |
+|---|---:|---:|
+| **Microsoft**, years to 2026-06-30, 2025, 2024 | | |
+| Productivity and Business Processes | 139,996 · 120,810 · 106,820 | 83,879 · 69,773 · 59,661 |
+| Intelligent Cloud | 137,791 · 106,265 · 87,464 | 56,972 · 44,589 · 37,813 |
+| More Personal Computing | 54,052 · 54,649 · 50,838 | 14,386 · 14,166 · 11,959 |
+| Not in a segment | 0 · 0 · 0 | 0 · 0 · 0 |
+| Company | 331,839 · 281,724 · 245,122 | 155,237 · 128,528 · 109,433 |
+| **Walmart**, years to 2026-01-31, 2025, 2024 | | |
+| Walmart U.S. | 485,599 · 465,009 · 443,802 | 25,158 · 23,882 · 22,154 |
+| Walmart International | 131,988 · 123,363 · 116,049 | 5,103 · 5,501 · 4,909 |
+| Sam's Club U.S. | 95,540 · 92,561 · 88,230 | 2,442 · 2,404 · 2,192 |
+| Not in a segment | 36 · 52 · 44 | -2,878 · -2,439 · -2,243 |
+| Company | 713,163 · 680,985 · 648,125 | 29,825 · 29,348 · 27,012 |
+| **Boeing**, years to 2025-12-31, 2024, 2023 | | |
+| Commercial Airplanes | 41,494 · 22,861 · 33,901 | -7,079 · -7,969 · -1,635 |
+| Defense, Space & Security | 27,234 · 23,918 · 24,933 | -128 · -5,413 · -1,764 |
+| Global Services | 20,923 · 19,954 · 19,127 | 13,474 · 3,618 · 3,329 |
+| Not in a segment | -188 · -216 · -167 | -1,986 · -943 · -703 |
+| Company | 89,463 · 66,517 · 77,794 | 4,281 · -10,707 · -773 |
+
+"Not in a segment" is the company less its segments. The 90 are the segments and the totals of this table (72), Walmart's net sales (12), and the part
+outside the segments where the file names it as we ask: Walmart's operating income (3) and Boeing's revenue (3).
+
+**Against which print.** The reports of [[companies-control-numbers]], from the copies read on 2026-12-29: Microsoft's annual report 2026 (Note 18), Walmart's (PDF page 79),
+Boeing's annual report for 2024 (its years 2024 and 2023). **Boeing's 2025 was compared with its unaudited results release** (page 10), because its printed
+annual report for 2025 was not read.
+
+**What does not fit, and why.** Our first reader said "the sum differs from the total" three times. In no case is a segment's figure wrong:
+
+1. **Walmart, revenue: 36, 52 and 44 short.** It is the other income of the corporate part. The file has it, under another name (`OtherIncome`).
+2. **Boeing, revenue: 562, 521 and 487 too much. This was our reader's rule, not Boeing's figures.** The file gives, segment by segment, the sales between
+   segments (2025: 162 and 400). In the report they stand inside a segment's revenue ("Intersegment revenues, eliminated on consolidation"), and their removal is already
+   in Boeing's line "Unallocated items, eliminations and other". Our reader added them once more. The rule to correct: an elimination counts only when
+   it is given for the company, not for a segment. So the guide describes it for the company's total, and without them Boeing's sum is exact in all three years.
+3. **Boeing, operating income: 1,986, 943 and 703.** Two printed lines lie between the segments and the company: the unallocated items (-3,031) and a pension
+   adjustment (1,045). The file has both, under Boeing's own names and **with the opposite sign**. So code cannot add up such lines safely for any
+   company. The sum of the segments does equal the subtotal Boeing gives itself (6,267; -9,764; -70).
+
+**Do the quarterly reports carry it? By the rules yes; in the files not proven.** The accounting board's change of November 2023 (ASU 2023-07,
+`https://storage.fasb.org/ASU%202023-07.pdf`, read as text on 2026-12-30) requires "all annual disclosures about a reportable segment's profit or loss and
+assets currently required by Topic 280 in interim periods", for "interim periods within fiscal years beginning after December 15, 2024". Boeing's printed report for the first quarter of 2026 has
+the same table for both quarters. No quarterly data file was asked for.
+
+**Also seen in these files: the three amounts the collected figures lack** (above, "The result", and the finance lease interest). Microsoft's line of depreciation stands under
+its own name (`DepreciationAmortizationAndOther`; 38,534 and 29,433, the printed ones), Walmart's 481 of lease interest under its own name, and Boeing's 5,750 of
+preferred shares as `PreferredStockLiquidationPreferenceValue`. A company's own name cannot be known beforehand, so only Boeing's is easy to take.
+
+**Not verified:** the other seven companies' files; older annual reports; quarterly files; whether a company keeps its segments from one report to the next.
+
+### The proposal
+
+**Recommendation: build it, in stage 1, for revenue and operating income only.** The specification asks for them (REQ-2606), the source is the one we use, and the
+figures are exact. It needs no new permission and no migration. It is not built.
+
+| Question | Proposal |
+|---|---|
+| Requests | **Three for each company at the first reading:** the newest annual report (three years), the annual report two years older (the two years before them), the newest quarterly report (for the last twelve months). Afterwards one for each new report, about four a year. A report already read is not asked for again. For Meta the company's record names only two annual reports, so finding the older one costs a request or two more. |
+| Size | About 2 to 11 MB a file, read in memory and not kept. |
+| Storage | Per company about 20 figures from each annual report (Microsoft: 3 segments, 2 lines, 3 years = 18), and the measures of Business for each segment: revenue, its growth and the operating margin, for five years and the last twelve months. The growth of the oldest year stays empty: its year before is in neither report. For a report already stored, only the new rows are added; the job skips such reports today, so this is a change of code. |
+| Migration | **None.** The tables of figures and of measures have had a column `segment` from the start, and it is part of what makes a row unique. One limit: a report's row has room for one fingerprint (a check number of the bytes read), and it holds that of the collected figures. The segment file's own would not be stored; the link to the report is. |
+| What the page shows | In Business, under the company: a row for each segment with revenue, growth and margin, and one row "Not in a segment", so that the table always adds up to the company. A company without segments keeps the sentence it has now. |
+
+The rules the code would follow:
+
+- Only the segments and the company's total are taken from the file. "Not in a segment" is **calculated** as the difference, because of points 1 and 3.
+- A difference alone would also hide a mistake. So it counts as confirmed only when it is zero, or equals the item the file gives, or the segments equal
+  the company's own subtotal; otherwise the row says "not confirmed by the report". By this rule 15 of the 18 pairs above are confirmed. Walmart's revenue (36 of 713,163) is not.
+- The older report joins only when the year both reports hold has the same segments with the same revenue and operating income. Otherwise the
+  company changed its segments, and the table begins with the newer report.
+- A segment's name is made from the file's ("WalmartInternational" → "Walmart International"). Some will need a hand-made name ("SamsClubUS").
+
+**The first step is one more run of the proof**, storing nothing: for all ten companies the three files named above. It answers what is not verified,
+before a row is written that cannot be deleted. If a company's file does not fit, that company keeps the sentence it has now.
+
+**How long:** about an hour of the agent's work for the reader, the storage and their tests, and about as long for the page. This is an estimate from the
+proof, whose code took a quarter of an hour; the reviews, GitHub's checks and the runs come on top.
 
 ## What was corrected in the list of names
 
