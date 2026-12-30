@@ -49,6 +49,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
           await page.setViewportSize({ width: at, height });
           expect(await page.evaluate(() => document.documentElement.scrollWidth), `${theme}: sideways at ${at} px`).toBeLessThanOrEqual(at);
         }
+        await page.evaluate(() => scrollTo(0, 0));
         await page.screenshot({ path: `test-results/screens/research-banking-${theme}-${width}.png`, fullPage: true, animations: "disabled", style: mobile ? 'nav[aria-label="Sections"] { visibility: hidden !important; }' : "" });
       }
       if (!mobile) {
