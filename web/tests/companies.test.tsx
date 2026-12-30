@@ -108,11 +108,25 @@ describe("the stored rows on the page", () => {
     expect([statement.cells[3].text, statement.cells[3].restated, statement.cells[2].restated]).toEqual(["9.18bn", true, false]);
   });
 
-  it("a figure that only stands in for another never replaces it, as in the job", () => {
+  const UNNAMED = "finance leases are not named in this filing";
+  it.each([
+    "the filing names no such part: counted as none", "preferred shares at their balance-sheet amount", "cash is taken from a name that would also hold restricted cash",
+    "shareholders' equity is the total equity less the non-controlling interests", "short-term investments are the current debt securities plus the equity securities at fair value", UNNAMED,
+  ])("a figure that only stands in for another never replaces it, as in the job: %s", (note) => {
     const stored = tool();
     const newest = stored.figures.filter((f) => f.line_id === "revenue" && f.period_end === "2026-06-30").at(-1)!;
-    stored.figures.push({ ...newest, id: 999_999, value: 1, note: "the filing names no such part: counted as none", document_id: stored.documents.at(-1)!.id });
+    stored.figures.push({ ...newest, id: 999_999, value: 1, note, document_id: stored.documents.at(-1)!.id });
     expect(row(buildPage(stored).more.statements[0].rows, "revenue").cells[4].text).toBe("10.24bn");
+  });
+  it("a figure with a part the filing does not name stands behind every other stand-in for the same day, a newer one too", () => {
+    const stored = tool();
+    const same = stored.figures.filter((f) => f.line_id === "revenue" && f.segment === null && f.period_end === "2026-06-30");
+    const newest = same.at(-1)!;
+    stored.figures = stored.figures.filter((f) => !same.includes(f));
+    stored.figures.push({ ...newest, id: 999_998, value: 2e9, note: "counted as none", document_id: stored.documents[0].id }, { ...newest, id: 999_999, value: 1e9, note: `counted as none; ${UNNAMED}`, document_id: stored.documents.at(-1)!.id });
+    expect(row(buildPage(stored).more.statements[0].rows, "revenue").cells[4].text).toBe("2.00bn");
+    stored.figures = stored.figures.filter((f) => f.id !== 999_998); // alone it is shown
+    expect(row(buildPage(stored).more.statements[0].rows, "revenue").cells[4].text).toBe("1.00bn");
   });
 
   it("the failed check is named with its difference and marks the values that rest on it; checks not run are said and not counted (AC-2605)", () => {

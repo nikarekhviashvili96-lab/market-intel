@@ -9,6 +9,7 @@ import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
 import { noFiguresBecause, readingNote, wishState } from "@/lib/companies/list";
 import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
+import { buildPeers } from "@/lib/companies/peers";
 import { buildPage } from "@/lib/companies/view";
 import { formatDate } from "@/lib/format";
 import { roleAnswer } from "@/lib/role";
@@ -67,7 +68,10 @@ function Body({ found }: { found: Exclude<Found, { is: "nothing" }> }) {
   const none = noFiguresBecause(company);
   const note = readingNote(reading);
   // a company with figures draws its own head: logo, name, industry and the four large figures (CompanyView)
-  if (!none) return <CompanyView page={buildPage(found.stored)} note={note} />;
+  if (!none) {
+    const page = buildPage(found.stored);
+    return <CompanyView page={page} note={note} peers={found.peers && buildPeers(found.stored, page, found.peers)} />;
+  }
   const facts = [company.ticker, company.latest_filed && `Latest report filed ${formatDate(company.latest_filed)}`].filter(Boolean);
   return (
     <>

@@ -673,3 +673,20 @@ and no real company has been added:
     (before, "asked for" stood there twice); in each row what is the matter stands before the reason, on a phone too.
   - **the input `tickers` of #356 is never sent by the site**: a press sends the mode "read" alone, and a press that names `tickers` is refused.
     `tests/test_companies_workflow.py` holds that every input the site leaves out has a value that means "nothing" (no ticker, no reading again).
+T7, Peers, choices of the builder:
+
+- 2026-12-30 — T7: **the proposal is worked out when the page opens and is stored nowhere**, so it follows a company that is added; only the
+  owner's choice is a row. "Nearest in revenue" is the plain difference between the revenues of each one's latest fiscal year; a company
+  without a stored revenue stands last, one that was not read yet is not proposed. A second playbook counts as shared, on both sides.
+- 2026-12-30 — T7: **confirming is opening the window and pressing "Save"**: it opens with the proposal in its places. He may choose any
+  ordinary US company of the site, of another industry too, and fewer than four; the page then says how many are missing. A bank, the company
+  itself, one company twice, a seventh and an unknown one are refused on the server.
+- 2026-12-30 — T7: **"best" is worked out for the page and read from the registry's stored `better`**, by the rule of `compare` and `best` in
+  `measures.py`; `tests/fixtures/companies_best.json` is asked of both. A figure that rests on a failed audit check is shown, is never the best, and is
+  named in one line under the table (in Compare it is an empty cell, REQ-2615). The owner's exception for net cash holds on the site now; in Python
+  its cases are skipped until the branch `companies-debt-rules` is merged, and then run by themselves. Several companies with more cash than debt
+  count as equal and are all marked best: how far below zero the ratio lies says as much of small earnings as of much cash.
+- 2026-12-30 — T7: **on a phone** the table has three columns: the measure, this company and one peer, with a button for each peer; "best" is
+  always the best of the whole set. An empty cell can be tapped too and gives its reason.
+- 2026-12-30 — T7: the link "Compare with peers" waits behind one constant, `COMPARE_PAGE` in `web/lib/companies/peers.ts`; T8 turns it on and
+  settles the form of the address. A bank has no Peers block: its page says already that the measures do not fit it.

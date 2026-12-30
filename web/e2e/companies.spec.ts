@@ -306,6 +306,89 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
   });
 }
 
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`peers, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.beforeEach(() => test.setTimeout(90_000));
+    test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
+    const put = (n: number) => fetch(`${FAKE_URL}/__fake/peers?n=${n}`, { method: "POST" });
+
+    test(`peers at ${width} px: the proposal, a figure's source, his choice after a reload, and a viewer's press writes nothing`, async ({ page }) => {
+      await put(6);
+      await logIn(page);
+      await page.goto(PAGE);
+      const block = page.getByTestId("peers");
+      const table = page.getByRole("table", { name: "Peers" });
+      const heads = table.locator("thead th:visible");
+      await expect(page.getByTestId("peers-which")).toHaveText("Proposed: the same industry, nearest in revenue.");
+      await expect(table.locator("tbody tr")).toHaveCount(6);
+      // on a phone the company beside one peer, and a button for each of the others; on a wide screen all seven
+      await expect(heads).toHaveCount(phone ? 3 : 8);
+      await expect(heads.nth(2)).toHaveText("ZZGEARJun 2026");
+      expect(await faults(page, phone)).toBe("");
+      expect(await shownWords(page)).not.toMatch(/restated|not reported|†|Sources?:|could not run|passed|not checked/i);
+      await part(page, "peers", "peers", width);
+      if (phone) for (const theme of BOTH) {
+        await dress(page, theme);
+        const axe = await new AxeBuilder({ page }).include('[data-testid="peers"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+        expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), theme).toEqual([]);
+      }
+      await dress(page, "light");
+      if (phone) await page.getByTestId("peers-beside").getByRole("button", { name: "ZZCAST" }).tap();
+      const open = page.getByTestId("explain");
+      const cast = (row: string) => table.locator(`[data-row="${row}"] td:nth-child(5) [data-figure]`);
+      await expect(cast("net_debt_to_ebitda")).toHaveText("not meaningful");
+      await cast("return_on_operating_assets").click();
+      await expect(open).toContainText("Not reported by the company");
+      await page.keyboard.press("Escape");
+      await cast("revenue_shown").click();
+      await expect(open.getByRole("heading")).toHaveText("Revenue, ZZCAST");
+      await expect(open.getByRole("link")).toHaveAttribute("href", "https://www.sec.gov/invented/ZZCAST");
+      await page.keyboard.press("Escape");
+      expect(await faults(page, phone), "with another peer beside it").toBe("");
+
+      const box = page.getByTestId("peers-choice");
+      await block.getByRole("button", { name: "Confirm or change the peers" }).click();
+      await expect(box.getByRole("combobox")).toHaveCount(6);
+      await box.getByLabel("Peer 1").selectOption({ label: "ZZSHOP, Invented Stores" });
+      await box.getByLabel("Peer 6").selectOption("");
+      const small = await box.evaluate((el) => [...el.querySelectorAll("select, button")].filter((one) => one.getBoundingClientRect().height < 43.5).map((one) => one.textContent));
+      if (phone) expect(small, "44 px to the finger").toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('[data-testid="peers-choice"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(axe.violations.map((v) => v.id)).toEqual([]);
+      await part(page, "peers-choice", "peers-choice", width);
+      await box.getByRole("button", { name: "Save" }).click();
+      await expect(box).toBeHidden();
+      await page.reload();
+      await expect(page.getByTestId("peers-which")).toHaveText("Your choice.");
+      await expect(heads.nth(2)).toHaveText("ZZSHOPJan 2026");
+      await expect(table.locator("thead th")).toHaveCount(7);
+
+      await block.getByRole("button", { name: "Change the peers" }).click();
+      await box.getByLabel("Peer 1").selectOption("");
+      await be("viewer");
+      await box.getByRole("button", { name: "Save" }).click();
+      await expect(box.getByRole("alert")).toHaveText("Not saved: only the site's owner can do this.");
+      await be("owner");
+      await page.reload();
+      await expect(heads.nth(2)).toHaveText("ZZSHOPJan 2026");
+    });
+
+    test(`peers at ${width} px: three on the site and one more needed; none, and the sentence`, async ({ page }) => {
+      await put(3);
+      await logIn(page);
+      await page.goto(PAGE);
+      await expect(page.getByTestId("peers-which")).toHaveText("Proposed: the same industry, nearest in revenue. 1 more needed for a set of four.");
+      expect(await faults(page, phone)).toBe("");
+      await part(page, "peers", "peers-three", width);
+      await put(0);
+      await page.reload();
+      await expect(page.getByTestId("peers-which")).toHaveText("No peers are on the site yet: no other company here has the playbook “Industrials and aerospace”.");
+      await expect(page.getByRole("table", { name: "Peers" })).toHaveCount(0);
+    });
+  });
+}
+
 test("a viewer, an account without a role and nobody: not found or the login, and no word of a company in the answer; an unknown address; one that waits", async ({ page, playwright, baseURL }) => {
   await logIn(page);
   await page.goto("/companies/ZZWAIT");

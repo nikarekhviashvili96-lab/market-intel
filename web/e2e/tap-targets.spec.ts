@@ -215,6 +215,7 @@ test("REQ-1624: at 375 px every control takes the finger over at least 44 × 44 
     await visit("guest", "/login");
     // the United States page and the countries of the emerging-markets group have their sample data only on request
     await post("/__fake/economy?us=1&emerging=1");
+    await post("/__fake/peers?n=6"); // the peers of an invented company, on request too
     await logIn(page);
     for (const path of OWNER_PAGES) await visit("owner", path);
     await post("/__fake/today?role=viewer");
@@ -222,6 +223,7 @@ test("REQ-1624: at 375 px every control takes the finger over at least 44 × 44 
   } finally {
     await post("/__fake/today?role=owner");
     await post("/__fake/economy");
+    await post("/__fake/reset?quiet=1");
     await context.close();
     mkdirSync("test-results", { recursive: true });
     writeFileSync("test-results/tap-targets.json", JSON.stringify(result, null, 2));
