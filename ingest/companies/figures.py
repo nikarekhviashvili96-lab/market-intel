@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from itertools import combinations
 from typing import Any
@@ -23,6 +23,8 @@ FOREIGN_FORMS = ("20-F", "20-F/A", "40-F", "40-F/A")  # the annual reports of co
 CORE = ("revenue", "net_income", "operating_cash_flow")  # the flows every report has: they say which periods are its own
 UNITS = {"money": "USD", "shares": "shares", "rate": "pure"}
 COUNTED_AS_NONE = "counted as none"
+EXACT, PROVEN_NONE, UNNAMED = 0, 1, 2
+SMALLER = "is smaller than its own part"  # an amount proven not to be what its name says: the gap says so, and so does the check that needed it  # how a line is read from one document: every part named; a part proven to be none; a part that is not named left out and said
 COVER, WEIGHTED = "shares_outstanding", "weighted_shares"
 NO_WHOLE_COUNT = "a count of the shares of the whole company"  # what is missing where the cover's count is not taken
 # The cover's count against the weighted average of the same report: taken between three quarters and five quarters of it. In the 84 reports of
@@ -63,7 +65,8 @@ class Figure:
     start: dt.date | None = None  # none for what stands at a day
     segment: str | None = None
     note: str = ""  # what must be said beside it
-    stand_in: bool = False  # preferred shares at their balance-sheet amount, or a part counted as none
+    stand_in: bool = False  # preferred shares at their balance-sheet amount, a part counted as none or under a wider name, or debt without finance leases that are not named
+    weak: bool = False  # a stand-in that leaves out a part nothing proves to be none: the last choice, also among stand-ins
 
     def __post_init__(self) -> None:
         if not isinstance(self.value, Decimal) or not self.value.is_finite():
@@ -159,7 +162,7 @@ class Figures:
         found = self._by.get((line, segment, start, end))
         if not found:
             return None
-        found = [figure for figure in found if not figure.stand_in] or found
+        found = [figure for figure in found if not figure.stand_in] or [figure for figure in found if not figure.weak] or found
         last = found[-1]
         return Reported(last, found[0], tuple(figure.document for figure in found if figure.value == last.value))
 
@@ -285,7 +288,13 @@ def accounting_rules(facts: dict[str, Any]) -> str | None:
 
 def is_stand_in(place: str, note: str, names: Mapping) -> bool:
     """`Figure.stand_in` of a stored figure, which has no column of its own: its place and its note tell it."""
-    return COUNTED_AS_NONE in note or any(tag in names.notes for tag in place.split())
+    return COUNTED_AS_NONE in note or any(tag in names.notes for tag in place.split()) or any(
+        part.if_unnamed and part.if_unnamed in note or part.stand_in and part.note in note for part in names.parts.values())
+
+
+def is_weak(note: str, names: Mapping) -> bool:
+    """`Figure.weak` of a stored figure: its note says that a part is not named."""
+    return any(part.if_unnamed and part.if_unnamed in note for part in names.parts.values())
 
 
 def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Mapping, since: dt.date = dt.date.min) -> Figures:
@@ -316,10 +325,10 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
             for start, end in {period for tag in names.tags(names.ways[line.id]) for period in stand.get(tag, {})}:
                 if (start is not None) != (line.period == "flow"):
                     continue
-                got = _Reading({tag: at[(start, end)] for tag, at in stand.items() if (start, end) in at}, names).line(line.id)
+                got = _Reading({tag: at[(start, end)] for tag, at in stand.items() if (start, end) in at}, names, {*stand}).line(line.id)
                 if isinstance(got, _Taken):
                     place = " ".join(f"{'+' if sign > 0 else '-'} {tag}" for sign, tag in got.tags).removeprefix("+ ")
-                    found.append(Figure(line.id, got.value, end, document, place, start, note="; ".join(got.notes), stand_in=got.stand_in))
+                    found.append(Figure(line.id, got.value, end, document, place, start, note="; ".join(got.notes), stand_in=got.stand_in, weak=got.unnamed))
                 elif got.names:
                     gaps.append(Gap(line.id, start, end, document, got.names))
                 if len(found) + len(gaps) > MOST_FIGURES:
@@ -366,6 +375,7 @@ class _Taken:
     tags: tuple[tuple[int, str], ...]
     notes: tuple[str, ...] = ()
     stand_in: bool = False
+    unnamed: bool = False  # a part was left out that is not named, and nothing proves that there is none
 
 
 @dataclass(frozen=True)
@@ -375,14 +385,16 @@ class _Lacking:
 
 
 class _Reading:
-    """One document at one period: tag → value, read by the ways of the mapping."""
+    """One document at one period: tag → value, read by the ways of the mapping. `document`: every name the document gives for any
+    period. What a note says of "this filing" (it names no finance leases, no restricted cash) is judged over all of them: a report
+    that names the leases for one day and not for another does name them, and the other day is a missing amount."""
 
-    def __init__(self, stand: dict[str, Decimal], names: Mapping) -> None:
-        self.stand, self.names = stand, names
+    def __init__(self, stand: dict[str, Decimal], names: Mapping, document: set[str] | None = None) -> None:
+        self.stand, self.names, self.document = stand, names, {*stand, *(document or ())}
 
     def line(self, line: str) -> _Taken | _Lacking:
         lacking = []
-        for lenient in (False, True):  # a way without a gap always comes first
+        for lenient in (EXACT, PROVEN_NONE, UNNAMED):  # a way without a gap always comes first, one that proves nothing last
             for way in self.names.ways[line]:
                 got = self.way(way, lenient)
                 if isinstance(got, _Taken):
@@ -391,8 +403,8 @@ class _Reading:
         nearest = [got for got in lacking if got.some and all(got.names)]
         return min(nearest, key=lambda got: len(got.names), default=_Lacking((), False))
 
-    def way(self, way: Way, lenient: bool) -> _Taken | _Lacking:
-        value, some, stand_in = Decimal(0), False, False
+    def way(self, way: Way, lenient: int) -> _Taken | _Lacking:
+        value, some, stand_in, unnamed = Decimal(0), False, False, False
         tags: list[tuple[int, str]] = []
         notes: list[str] = []
         missing: list[str] = []
@@ -403,6 +415,7 @@ class _Reading:
                 tags += [(sign * inner, tag) for inner, tag in got.tags]
                 notes += got.notes
                 stand_in |= got.stand_in
+                unnamed |= got.unnamed
                 some |= bool(got.tags)
             else:
                 missing += got.names
@@ -411,30 +424,42 @@ class _Reading:
             return _Lacking(tuple(missing), some)
         if value < 0 and any(sign < 0 for sign, _ in way):  # more taken off than was there: the part was not in the total
             return _Lacking(("",), some)
-        return _Taken(value, tuple(tags), tuple(notes), stand_in)
+        if unnamed:  # nothing was added for the part: what a tag of this way says of adding it would be false
+            notes = [note for note in notes if note not in {self.names.notes.get(name) for _, name in way}]
+        return _Taken(value, tuple(tags), tuple(notes), stand_in, unnamed)
 
-    def term(self, name: str, lenient: bool) -> _Taken | _Lacking:
+    def term(self, name: str, lenient: int) -> _Taken | _Lacking:
         if name not in self.names.parts:
             note = (self.names.notes[name],) if name in self.names.notes else ()
             return _Taken(self.stand[name], ((1, name),), note, bool(note)) if name in self.stand else _Lacking(("",), False)
         part, lacking = self.names.parts[name], []
-        for way in part.ways:
+        for way in part.ways if not (part.stand_in and {*part.unless} & self.document) else ():
             got = self.way(way, lenient)
+            if isinstance(got, _Taken) and not all(self.adds_up(total, got.value) for total in part.within):
+                got = _Lacking((part.name,), True)  # the sum does not prove that the names of this way are the piece
+            if isinstance(got, _Taken) and (larger := next((tag for tag in part.not_below if self.stand.get(tag, 0) > got.value), None)):
+                place = " + ".join(tag for _, tag in got.tags)
+                return _Lacking((f"{part.name}: the amount filed as {place} {SMALLER} {larger}, so it is not read as {part.name}",), True)
             if isinstance(got, _Taken):
-                return _Taken(got.value, got.tags, (*got.notes, part.note), got.stand_in) if part.note else got
+                return replace(got, notes=(*got.notes, part.note), stand_in=got.stand_in or part.stand_in) if part.note else got
             lacking.append(got)
+        named = (self.names.tags(part.ways) | {*part.unless}) & self.document
         if lenient and part.adds_up and not (self.names.tags(part.ways) | {*part.unless, *part.not_beside}) & set(self.stand) and all(map(self.adds_up, part.adds_up)):
             return _Taken(Decimal(0), (), (f"the filing names no {part.name}, and its balance sheet adds up without it: {COUNTED_AS_NONE}",), True)
+        if lenient == UNNAMED and part.if_unnamed and not named:
+            # The owner, 2026-12-30: the debt that IS named is shown, and the figure says what is not in it. No name of the part stands in
+            # the filing (one that does is a missing amount, as before), and the sums could not prove that there is none.
+            return _Taken(Decimal(0), (), (part.if_unnamed,), True, True)
         inner = next((got for got in lacking if got.some and all(got.names)), None)
         return inner or _Lacking((part.name,), any(got.some for got in lacking))
 
-    def adds_up(self, total: str) -> bool:
-        """Whether the subtotal equals its named lines, to the dollar. One filed under a name we do not know leaves them short."""
+    def adds_up(self, total: str, more: Decimal = Decimal(0)) -> bool:
+        """Whether the subtotal equals its named lines, and `more`, to the dollar. One filed under a name we do not know leaves them short."""
         if total not in self.stand:
             return False
         lines = [next((self.stand[name] for name in names if name in self.stand), Decimal(0)) for names in self.names.sums[total].lines]
         perhaps = [self.stand[name] for name in self.names.sums[total].perhaps if self.stand.get(name)]
-        left = self.stand[total] - sum(lines)
+        left = self.stand[total] - sum(lines) - more
         return any(sum(some) == left for many in range(len(perhaps) + 1) for some in combinations(perhaps, many))
 
 

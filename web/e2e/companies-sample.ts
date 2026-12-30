@@ -20,6 +20,19 @@ export function withCompared(tables: ReturnType<typeof companiesTables>): Return
   return Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, [...rows, ...(more[name] ?? [])]]));
 }
 
+/** ZZTOOL with an INVENTED gain on investments in its last twelve months, below operating income, and a gain on a sale in fiscal 2026. */
+export function withOneOffGains(tables: ReturnType<typeof companiesTables>): ReturnType<typeof companiesTables> {
+  const tool = tables.company_list.find((row) => row.ticker === "ZZTOOL")!.id;
+  const given: Record<string, number> = { "outside_business last twelve months": 1_450_000_000, "one_off_disposals fiscal year": 860_000_000, "operating_income_without_disposals fiscal year": 850_000_000 };
+  return {
+    ...tables,
+    measures_current: tables.measures_current.map((row) => {
+      const value = given[`${row.measure_id} ${row.basis}`];
+      return value === undefined || row.company_id !== tool || (row.basis === "fiscal year" && row.fiscal_year !== 2026) ? row : { ...row, value, reason: null, detail: null, currency: "USD" };
+    }),
+  };
+}
+
 type Values = Record<"revenue_growth" | "operating_margin" | "return_on_operating_assets" | "net_debt_to_ebitda" | "free_cash_flow_margin", number | string>;
 type Peer = { ticker: string; name: string; playbook: string; revenue: number; end: string; values: Values; netCash?: boolean; failed?: string };
 const NO_DIVISOR = "no meaningful value, because it would divide by zero or by a loss";

@@ -113,7 +113,7 @@ def test_the_stored_figures_are_read_back_as_they_were_read_from_the_sec(world: 
     back = set()
     for _, source, kind, filed, link, amends, form, line, value, start, end, segment, place, note in world.db.figures(world.db.tables["companies"][0]["id"]):
         back.add(Figure(line, value, end, Document(source, kind, filed, link, amends, form=form), place, start, segment, note or "",
-                        job.is_stand_in(place, note or "", NAMES)))
+                        job.is_stand_in(place, note or "", NAMES), job.is_weak(note or "", NAMES)))
     assert back == set(read.all)
 
 

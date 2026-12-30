@@ -736,3 +736,111 @@ T7, Peers, choices of the builder:
   pictures fill their row whatever their number; on a phone the small picture of the open angle is left out (the chart stands directly under
   it), a table of three or four companies puts the measure's name on a line of its own over its values, and the sentences over the pictures
   take three lines with the rest behind "Read all of it".
+The owner's two answers on debt, in the calculation (`ingest/companies/figures.py`, `measures.py`, `us_gaap.json`, `measures.json`), 2026-12-30; his
+words are in his order of that night under "Your open questions". No migration, no new right, no change of the page's code.
+
+- 2026-12-30 — the owner: **debt that is named is shown when finance leases are not named**, with the note "finance leases are not named in this
+  filing". Built as the last way a line is read from one filing (`_Reading.line`: every part named, then a part proven to be none, then this), and only
+  for the parts that carry `if_unnamed` in `us_gaap.json`: finance leases, and finance leases due later than in a year. The figure is a stand-in, so
+  it never replaces one given with its leases. It replaces the T1 line "a missing line is not counted as zero" in this one point; every other missing
+  line, and finance leases named only in part, stay an empty cell with its reason. The mapping is version 7.
+- 2026-12-30 — the owner: **net debt to EBITDA below zero because cash is larger than debt may be "best"** (the lowest is the best); with an EBITDA of
+  zero or below there is no value, so it never is. Every other multiple below zero is still never the best (`measures.best`).
+- 2026-12-30 — a choice of the builder: **net debt to EBITDA adjusted for leases follows the same exception.** It too has a value only when what it is
+  divided by is above zero, so below zero it says that cash is larger than the borrowings and the operating lease liabilities together. Without the
+  exception a company with net cash would stand beside another one marked "best" for its 1.2 times; and the page already reads both rows as "net cash".
+- 2026-12-30 — a choice of the builder: **the stored reason keeps its words**, "no meaningful value, because it would divide by zero or by a loss". The
+  database checks them and the site already shows them as "not meaningful"; no rule asks for other words, and new ones would need a migration.
+- 2026-12-30 — new versions, because their words or what they are made of changed: net debt, net debt adjusted for leases and both net-debt multiples
+  are version 2; enterprise value and its two multiples version 5. The measures that take borrowings directly (net operating assets, the returns) keep
+  their version: their definition did not change, the mapping did, and a figure read again is stored under the new mapping version.
+- 2026-12-30 — where a total of the debt whose name does not say whether it holds the leases stands alone, its figure carries only the new note: the
+  note "finance leases were added to a total" would be false there.
+- 2026-12-30 — **the page** (`web/lib/companies/view.ts` on the branch of the company page, read only): the note arrives in the stored notes of a
+  measure and of a figure, which the tap already shows, so it needs no change. One thing does: `isStandIn` there knows a stand-in by the words "counted
+  as none" or "balance-sheet amount". Until it also knows "not named in this filing", the table of statement lines could show such borrowings where an
+  older report of the same day gives them with the leases; the measures are not touched by this, they are calculated here.
+
+The gaps of the ten named companies, from the SEC's real answers of 2026-12-30 (`us_gaap.json` version 8, `figures.py`, `audit.py`;
+`tests/test_companies_seven.py` with small cuts of the seven further answers). **Not compared with print:** nobody has held the figures of the seven
+against their printed annual reports; what is proven is arithmetic inside one filing, to the dollar. No migration, no new right.
+
+- 2026-12-30 — **Meta's borrowings.** Its trade payables stand under `AccountsPayableTradeCurrent`; with that name among the lines of current
+  liabilities the sheet adds up (8,894 + 30,729 + 2,213 = 41,836), so no short-term debt lies unnamed and borrowings are long-term debt plus finance
+  leases, 59,928 at the end of 2025.
+- 2026-12-30 — **among stand-ins, the one that leaves finance leases out as "not named" is the last choice** (`Figure.weak`, `Figures.get`). Meta's
+  quarterly reports repeat the year's end without the lease note; without this rule their 58,744 replaced the annual report's 59,928.
+- 2026-12-30 — **a part may be a stand-in** (`stand_in` in `us_gaap.json`): a piece under a wider or a less sure name, said by its note, never taken
+  where a filing gives the figure itself, and not at all beside a tag of its `unless`. Three such parts: cash under the name that would also hold
+  restricted cash (Procter & Gamble; not taken where any restricted cash is named), shareholders' equity as the total equity less the non-controlling
+  interests (Procter & Gamble), short-term investments as current debt securities plus equity securities at fair value (Nvidia since January 2026;
+  with them its current assets add up to the dollar, 125,605).
+- 2026-12-30 — **no audit check runs on a stand-in** (`audit._Statements`): equity worked out as a total less a part would pass "the parts of total
+  equity add up" by itself. Such a check is "not checked". No check that ran before runs differently: the counts of passed, failed and not checked of
+  all ten companies are the same as before, so the rules version of the checks stays 2.
+- 2026-12-30 — Nvidia and Procter & Gamble have borrowings through the owner's rule of the same day (debt due within a year plus long-term debt due
+  later, "finance leases are not named in this filing"); the current part of long-term debt is inside the debt due within a year and is counted once.
+- 2026-12-30 — **left empty on purpose, each with its reason in the cell:** Tesla's borrowings (it files `DebtCurrent` and `LongTermDebt`; the second
+  name is by its definition the whole long-term debt, so adding the two could count the part due within a year twice; at Tesla the figures suggest
+  it is only the later part, which the data alone cannot prove); depreciation and amortisation of Alphabet since 2021 and of Tesla since 2022 (only
+  depreciation is filed, no amortisation and no total); Apple's interest expense since 2024 (not filed); Amazon's buybacks of 2025 (the payment is
+  not filed; the count of shares bought back is filed as zero); Procter & Gamble's cash for the year to June 2024 (its current assets miss their
+  parts by 2 million, so the sum cannot prove that there are no short-term investments).
+- 2026-12-30 — **two kinds of failed checks, both a reason of ours, proven and not yet corrected.** Tesla 2020: assets 52,148 = liabilities 28,418 +
+  total equity 23,075 + redeemable interests 604 + 51 of convertible notes between debt and equity (`TemporaryEquityCarryingAmountAttributableToParent`),
+  a line we do not read. Procter & Gamble 2019 and 2020: it files 676 and 569 under `LiabilitiesNoncurrent`, which cannot be its non-current
+  liabilities (73,822 less 32,976 is 40,846); the name is one of our unproven ones. Correcting them needs a new line and a look at the printed page.
+- 2026-12-30 — the limits: the seven cuts hold 199 to 248 figures and 28 to 46 checks each; the whole answers of the ten give at most 679 checks. Nothing
+  comes near `MOST_FIGURES`, `MOST_REPORTS` or `MOST_CHECKS`, and none was changed.
+- 2026-12-30 — **the page** must know these notes as stand-ins, the last one as the weakest: "counted as none", "balance-sheet amount", "cash is taken
+  from a name that would also hold restricted cash", "shareholders' equity is the total equity less the non-controlling interests", "short-term
+  investments are the current debt securities plus the equity securities at fair value", and, below all of them, "not named in this filing".
+- 2026-12-30 — **the review's six points and the printed reports of the seven** (`tests/test_companies_shapes.py`, `tests/test_companies_seven.py`,
+  `tests/test_companies_measures.py`; the mapping is version 9). "Not named in this filing" and a stand-in part's `unless` are judged over every
+  period of the document, not the day of the figure: Meta's report of 2025 names its finance leases for the newest day only, so its debt at the
+  end of 2024 is a missing amount in that report (before: 28,826 with a false note), and the wider name of cash is not taken where the document
+  has the plain name or restricted cash for any day. The two kinds of securities are short-term investments only where the current assets equal
+  their lines plus both, to the dollar (`within`, in the rule). Among companies with net cash none is the better one: for the two measures of net
+  debt to EBITDA every value below zero is marked as the best (decided for the owner). Finance leases due within a year that stand beside
+  `DebtCurrent` are added, as a stand-in that says they may be counted twice.
+- 2026-12-30 — **Tesla's debt is read (8,376; 8,213, equal to print)** by a general rule with a proof: `LongTermDebt` is the part due later than in
+  a year where all liabilities equal the current ones plus it and the other later lines, to the dollar. **Depreciation alone** (Alphabet, Tesla) is
+  shown as a stand-in with its note, decided for the owner, who can overturn it. **Alphabet's convertible preferred shares** are read at their
+  balance-sheet amount. The printed figures, their addresses and pages, and the three differences: [[companies-first-comparison]], "The seven
+  further companies".
+- 2026-12-30 — **(corrected later the same day, see the next line but two)** left as they were at first: the two kinds of failed checks named above (Tesla 2020's 51 of convertible notes between debt and
+  equity; Procter & Gamble's 676 and 569 under `LiabilitiesNoncurrent`). Each needs a change of the audit's rules and their version, and the time of
+  this piece did not hold it; neither touches a figure the page shows for the newest years. A sum with several optional lines (`within`, `adds_up`)
+  can in principle be met by chance; no such case is known among the ten.
+- 2026-12-30 — **the page** must also know these notes as stand-ins: "only depreciation is named in this filing", "if it does, they are counted
+  twice" (already among the debt notes); the first of the two is, like "not named in this filing", the weakest kind: a later report that names
+  depreciation alone does not replace an earlier one that named the amortisation too (Tesla's 2021 stays 1,961). The note "long-term debt is taken as the part due later than in a year" is a proven reading, not a stand-in.
+- 2026-12-30 — **the two kinds of failed checks are corrected, and no check was loosened** (the owner's condition for storing the ten; rules version
+  3, mapping version 10, lines version 5). Tesla 2020: the 60, 44, 48 and 51 stand under `TemporaryEquityCarryingAmountAttributableToParent`, between
+  liabilities and equity; the new line `temporary_equity` reads that name and the balance check counts it where a filing names it. It is in no
+  measure: equity, invested capital, the returns and enterprise value are as before. Procter & Gamble 2019 and 2020: the 676 and 569 under
+  `LiabilitiesNoncurrent` stand beside a long-term debt of 20,395 and 23,537; what the amount is, the SEC's answer does not say (no other name of
+  the filing carries it). An amount smaller than one of its own named parts is not read as the line (`not_below`); the gap says so, and "the parts
+  of total liabilities add up" cannot run for those days, with that reason. Non-current liabilities are in no measure. Proven both ways by hand
+  (`tests/test_companies_shapes.py`, `tests/test_companies_audit.py`): a balance sheet that does not balance fails with the line and without
+  it, and non-current liabilities wrong by 20 of 500, above their parts, are read and fail.
+
+A one-off gain must not look like normal profit (the owner's order of 2026-12-30), choices of the builder:
+
+- 2026-12-30 — **the rule** (`web/lib/companies/not-the-business.ts`): what a period earned or lost outside the business is said when it is at least a
+  fifth of operating income (`LARGE`), by size, losses and operating losses too; beside an operating income of zero any amount is. A fifth, because of the
+  ten companies ordinary interest and small gains stay well under it (the highest is Nvidia's 13.6%). One sentence for the last twelve months and one for the last
+  fiscal year, the larger amount of each, between the four large figures and "In short". By the saved answers of the ten it shows for Alphabet and Amazon (2025: 23.7% and 24.5%; twelve
+  months: 85.2% and 71.2%), Boeing (225.9% and 99.5%) and Tesla (29.0% and 31.6%; no typed reason: the sentence says that interest received counts here).
+- 2026-12-30 — **four measures more in the registry**, for the page calculates no figure (REQ-2616): operating income; income from outside the business
+  (income before tax less operating income, the interest expense added back); the same after interest; operating income without the gain on disposals. Without the
+  interest added back every company with much debt would show a loss outside its business. Where the filing has no line for the
+  interest, nothing is counted as zero: a gain is then said as what is left after the interest, and a loss, which could be that interest, is not said.
+- 2026-12-30 — **the reason is a typed text** (`not-the-business.json`) for exactly one company, period and kind, with its source, page and day of reading; it never
+  brings a number of money and never shows for a later period. Typed: Alphabet, Amazon and Boeing, each for 2025 and for the twelve months to Sep 30, 2026. The site cannot tell from the data whether a gain on disposals stands inside
+  operating income; the typed text says it for Boeing, and for any other company the sentence says "where the company counts it inside".
+- 2026-12-30 — **behind a tap** every figure that rests on net income or operating income of such a period says so, in the pictures, the statements and Peers too, and a growth that starts from one.
+- 2026-12-30 — not verified: Boeing's annual report for 2025 was not found on Boeing's own site, so its reason is from its release of January 27, 2026; Amazon's quarterly report to September 2026 was not found
+  outside the SEC, so its reason for 2026 is from its releases of the first and the second quarter. No real company has been seen on the page yet.
+- 2026-12-30 — price to earnings stands on no company page (its place is Compare, T8), so its note waits there: Compare must take the notes of `not-the-business.ts` for
+  it when the two branches meet. Its sample file (`companies-compare-sample.json`) has to be written anew then, because the registry has four measures more.

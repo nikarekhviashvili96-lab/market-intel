@@ -8,7 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
-import { companiesTables, withCompared, withPeers } from "./companies-sample";
+import { companiesTables, withCompared, withOneOffGains, withPeers } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1807,6 +1807,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       ...TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ")),
       ...closes.flatMap(([ticker, start, drift, seed, cut]) => demoCloses(start, drift, seed).slice(-400).slice(0, 400 - cut).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" }))),
     ];
+    return send(req, res, 204);
+  }
+  // the owner's order of 2026-12-30: ZZTOOL with invented one-off gains; /__fake/reset takes them away
+  if (req.method === "POST" && url.pathname === "/__fake/one-off-gains") {
+    putCompanies(withOneOffGains(companiesTables()));
     return send(req, res, 204);
   }
   if (req.method === "POST" && url.pathname === "/__fake/reset") {

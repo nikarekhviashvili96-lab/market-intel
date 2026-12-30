@@ -183,7 +183,14 @@ def test_a_part_is_whole_and_known(tmp_path: Path) -> None:
     def lost_note(found: dict[str, Any]) -> None:
         found["notes"]["PreferredStok"] = "a note nobody would ever see"
 
+    def silent(found: dict[str, Any]) -> None:
+        del found["parts"]["cash_by_wider_name"]["note"]
+
+    def half(found: dict[str, Any]) -> None:
+        found["parts"]["cash_by_wider_name"]["stand_in"] = "yes"
+
     for change, said in ((named, "names an unknown part: something_else"), (nameless, "'short_term_debt' is not whole"),
+                         (silent, "'cash_by_wider_name' is a stand-in only with `true` and with a note"), (half, "'cash_by_wider_name' is a stand-in only with"),
                          (unsaid, "'short_term_debt' names an unknown subtotal: LiabilitiesNow"),
                          (unmarked, "neither proven nor unproven, or both, or not used: GoodwillGross"), (both, "or both, or not used: Goodwill"),
                          (unused, "or not used: SalesRevenueNet"), (lost_note, "a note for a tag no line uses: PreferredStok")):

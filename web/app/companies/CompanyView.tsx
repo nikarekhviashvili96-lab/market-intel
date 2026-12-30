@@ -10,6 +10,7 @@ import { noIndustry, NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
 import type { Peers } from "@/lib/companies/peers";
 import { PICTURE, type Page, type Tile } from "@/lib/companies/view";
 import { lower, upper } from "@/lib/companies/words";
+import { SOURCE_LINK } from "@/lib/issue-look";
 import { cn } from "@/lib/utils";
 import { ExplainFrame, FigureButton, ReportLine } from "./Explain";
 import { Draft, IndustryBlock, IndustryNotes, PlaybookText } from "./Industry";
@@ -118,6 +119,15 @@ export default function CompanyView({ page, note, peers = null }: { page: Page; 
             ))}
           </div>
         ) : null}
+
+        {page.notTheBusiness.map(({ sentence, sources }) => (
+          <div key={sentence} className={cn(CARD, "type-body flex flex-col gap-1 py-3 sm:py-3")} data-testid="not-the-business">
+            <p className="max-w-3xl">
+              <span className="font-semibold">Read the profit with care.</span> {sentence}
+            </p>
+            {sources.map(({ text, href }) => (href ? <a key={text} href={href} {...SOURCE_LINK} className="type-meta inline-flex min-h-11 items-center self-start text-primary underline underline-offset-2 sm:min-h-6">{text}</a> : <span key={text} className="type-meta text-ink-2">{text}</span>))}
+          </div>
+        ))}
 
         {page.checks.failed.map((c) => (
           <p key={`${c.name} ${c.day}`} className={cn(CARD, "type-body py-3 sm:py-3")} data-testid="failed-check">

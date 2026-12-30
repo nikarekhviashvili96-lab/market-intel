@@ -110,6 +110,15 @@ def test_equity_without_its_total_and_redeemable_interests_are_counted() -> None
     assert checks(report({"redeemable_interests": 10}))[BALANCE].status == FAILED
 
 
+def test_temporary_equity_of_the_own_shareholders_stands_between_liabilities_and_equity() -> None:
+    """Tesla 2020: 51 of convertible notes stood there. By hand: 1,500 = liabilities 900 + equity 590 + 10. It is no allowance: a balance
+    sheet that does not balance still fails, with the line and without it."""
+    assert checks(report({"equity_all": 590, "equity": 560, "temporary_equity": 10}))[BALANCE].status == PASSED
+    assert checks(report({"equity_all": 590, "equity": 560}))[BALANCE].status == FAILED
+    assert checks(report({"temporary_equity": 10}))[BALANCE].status == FAILED
+    assert checks(report({"equity_all": 590, "equity": 560, "temporary_equity": 10, "redeemable_interests": 3}))[BALANCE].status == FAILED
+
+
 # ── restricted cash, counted as the cash flow statement counts it ──────────────────────────────────────────────────
 def with_restricted(place: str, restricted: int | None) -> Check:
     plain = report({"cash_flow_cash": None, "restricted_cash": restricted, "change_in_cash": 38, "investing_cash_flow": -92}).all
