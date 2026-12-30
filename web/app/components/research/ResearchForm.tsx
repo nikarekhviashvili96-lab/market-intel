@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 import CountryField from "./CountryField";
 import TopicField from "./TopicField";
 
-const CONTROL = cn(inputClass, "min-h-11 font-normal text-foreground sm:min-h-0");
+/** 16 px on a phone: at smaller type it zooms into the page as soon as a field is touched. */
+const CONTROL = cn(inputClass, "min-h-11 text-[16px] font-normal text-foreground sm:min-h-0 sm:text-sm");
 /** They fill the topic and start nothing. */
 const EXAMPLES = ["Stablecoins", "Open banking", "Cyber risk", "Consumer credit"];
 

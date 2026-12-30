@@ -20,7 +20,7 @@ export default function CountryField(field: { value: string; onValue: (value: st
       names={found.map((country) => country.name)}
       mark={(name) => (
         // the flags differ in width; the names stand in one column
-        <span className="flex w-8 shrink-0 justify-center">
+        <span className="flex w-8 shrink-0">
           <FlagMark flag={found.find((country) => country.name === name)!.flag} height={16} lazy />
         </span>
       )}

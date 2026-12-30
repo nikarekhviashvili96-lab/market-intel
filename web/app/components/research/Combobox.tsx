@@ -7,6 +7,12 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const ROW = 44;
+const EDGE = 5;
+/** The height that shows so many rows and half of the next one, which says that the list goes on. */
+const rowsAndHalf = (rows: number) => (rows + 0.5) * ROW + EDGE;
+const LEAST = rowsAndHalf(3);
+/** Eight rows, the longest list, whole. */
+const WHOLE = 8 * ROW + 2 * EDGE;
 /** What stays free under the list. */
 const GAP = 8;
 /** What stays above the field when the page has to move up for the list: the site's header and the field's label. */
@@ -55,10 +61,10 @@ export default function Combobox({ label, listLabel, placeholder, maxLength, cla
     if (!shown) return;
     const seen = window.visualViewport;
     const room = () => footOf(seen) - input.current!.getBoundingClientRect().bottom - GAP;
-    const measure = () => setMost(Math.max(3 * ROW, Math.floor(room())));
+    const measure = () => setMost(room() >= WHOLE ? WHOLE : Math.max(LEAST, rowsAndHalf(Math.floor((room() - EDGE) / ROW - 0.5))));
     /** Three rows can always be read: the page moves up when the keyboard leaves less. */
     const fit = () => {
-      const short = Math.min(3 * ROW - room(), input.current!.getBoundingClientRect().top - ABOVE);
+      const short = Math.min(LEAST - room(), input.current!.getBoundingClientRect().top - ABOVE);
       if (short > 0) window.scrollBy({ top: short, behavior: "instant" });
       measure();
     };
