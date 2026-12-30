@@ -522,7 +522,8 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await fetch(`${FAKE_URL}/__fake/one-off-gains`, { method: "POST" });
       await logIn(page);
       await page.goto(PAGE);
-      const said = page.getByTestId("not-the-business");
+      await expect(page.getByTestId("not-the-business"), "one box for both periods").toHaveCount(1);
+      const said = page.getByTestId("not-the-business-period");
       await expect(said).toHaveCount(2);
       await expect(said.nth(0)).toContainText("In the twelve months to Sep 30, 2026, $1.45 billion of income did not come from the business itself");
       await expect(said.nth(1)).toContainText("In fiscal 2026, a gain of $860 million on things the company sold is not income of the business itself.");
@@ -531,6 +532,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       expect((await said.nth(1).boundingBox())!.y).toBeLessThan((await page.getByTestId("summary").boundingBox())!.y);
       expect(await faults(page, phone)).toBe("");
       await look(page, "one-off-gains", width, { scan: phone ? BOTH : [], whole: false });
+      await part(page, "not-the-business", "one-off-gains-box", width);
       await page.getByTestId("tile").nth(1).click();
       await expect(page.getByTestId("explain").getByTestId("explain-period").first()).toContainText("Operating income of fiscal 2026 may include a gain of $860 million on things the company sold: this figure rests on it.");
       await look(page, "one-off-gains-words", width, { whole: false });

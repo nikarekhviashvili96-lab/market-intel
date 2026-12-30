@@ -850,3 +850,9 @@ A one-off gain must not look like normal profit (the owner's order of 2026-12-30
   (by hand in `tests/test_companies_shapes.py`: 400 shown against a true 370). Liabilities worked out as a remainder also leave out the parent's
   temporary equity, and the whole temporary equity less the parent's is the outside owners'. Meta's debt of 2024 is held against print (29,535)
   on the cut of its report for 2024, `tests/fixtures/companies_sec_meta_2024.json`.
+- 2026-12-30 — one-off gains, after the review of #367: a gain on a sale and a loss on another in one period are two sales and both are said; where no typed
+  text says that a gain stands inside operating income, "without it there would be" is said with "if"; the page has one box for both periods. The line above on the fifth: it is
+  not true for all of the ten that interest and small gains stay under it. Tesla is over it (29.0% and 31.6%) without a typed reason; the other six stay under it.
+- 2026-12-30 — one-off gains, **the growth over the last twelve months** starts from the twelve months one year before, of which the job stores no measure, so the
+  rule cannot be run on them without a calculation on the page. Its window says only what stored amounts say: a large gain or loss on a sale in the part of those months that the reports give by themselves, or in
+  the fiscal year that ends in them. Left open: such an amount in the other months alone, which would need the job to store that period.

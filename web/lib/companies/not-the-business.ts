@@ -4,9 +4,9 @@
 import { longMoney } from "./words";
 import typed from "./not-the-business.json";
 
-/** An amount is large from a fifth of operating income on, whichever sign either has. Interest on ordinary cash and small gains stay
- *  under it (of the ten companies read on 2026-12-30 the highest such share was 13.6%, Nvidia); from a fifth on, net income tells another
- *  story than operating income. */
+/** An amount is large from a fifth of operating income on, whichever sign either has: from there on net income tells another story than
+ *  operating income. Of the ten companies read on 2026-12-30 six stay under it in the periods shown (the highest is Nvidia, 13.6%), and four are
+ *  over it: Alphabet, Amazon and Boeing by large gains, Tesla (29.0% and 31.6%) without a typed reason: what it was has not been read. */
 export const LARGE = 0.2;
 /** The stored measures the rule reads. */
 export const RULE_MEASURES = ["operating_income_shown", "outside_business", "outside_business_after_interest", "operating_income_without_disposals", "one_off_disposals", "one_off_business_sale"] as const;
@@ -33,17 +33,18 @@ type Named = { said: string };
 /** A zero operating income makes every amount large: then all of the profit is from elsewhere. */
 export const isLarge = (amount: number, operating: number): boolean => amount !== 0 && Math.abs(amount) >= LARGE * Math.abs(operating);
 
-/** What the rule finds in one period, the larger first. A sale may stand in the filing both as assets and as a business, so of the two only the
- *  larger is said and they are never added up. */
+/** What the rule finds in one period, the larger first. A sale may stand in the filing both as assets and as a business, so of two
+ *  amounts of one sign only the larger is said, and they are never added up; a gain and a loss are two sales, and each is said. */
 export function findIn(value: (measure: (typeof RULE_MEASURES)[number]) => number | null, about: { ticker: string | null; period: Basis; end: string }, reasons: readonly Reason[] = REASONS): Found[] {
   const operating = value("operating_income_shown");
   if (operating === null) return [];
   const [assets, business] = [value("one_off_disposals"), value("one_off_business_sale")];
-  const ofAssets = Math.abs(assets ?? 0) >= Math.abs(business ?? 0);
+  const [ofAssets, ofBusiness]: [Kind, number | null, number | null][] = [["disposals", assets, value("operating_income_without_disposals")], ["disposals", business, null]];
+  const sales = (assets ?? 0) * (business ?? 0) < 0 ? [ofAssets, ofBusiness] : [Math.abs(assets ?? 0) >= Math.abs(business ?? 0) ? ofAssets : ofBusiness];
   // without a line for the interest paid a loss could be that interest alone, so then only a gain is said: it is at least this large
   const [outside, rest] = [value("outside_business"), value("outside_business_after_interest")];
   const afterInterest = outside === null && rest !== null && rest > 0;
-  const amounts: [Kind, number | null, number | null][] = [["disposals", ofAssets ? assets : business, ofAssets ? value("operating_income_without_disposals") : null], ["outside", afterInterest ? rest : outside, null]];
+  const amounts: [Kind, number | null, number | null][] = [...sales, ["outside", afterInterest ? rest : outside, null]];
   return amounts.flatMap(([kind, amount, without]): Found[] => {
     if (amount === null || !isLarge(amount, operating)) return [];
     // every typed reason explains a gain, so a loss never gets one
@@ -64,9 +65,9 @@ export function sentenceOf({ kind, amount, operating, without, afterInterest, re
     return `${start}${counted}${why}. It ${lifts} net income and earnings per share, but is not part of ${operating === 0 ? "operating income, which was zero" : `the ${income(operating).replace(/^an /, "")}`}.`;
   }
   const start = `In ${said}, a ${amount > 0 ? "gain" : "loss"} of ${size} on things the company sold is not income of the business itself${why}.`;
-  const left = without === null ? "" : `; without it there would be ${income(without)}`;
-  if (reason?.inside_operating_income) return `${start} It stands inside operating income, so it ${lifts} operating income, its margin and EBITDA as well as net income and earnings per share${left}${left ? ` instead of ${income(operating)}` : ""}.`;
-  return `${start} It ${lifts} net income and earnings per share. Where the company counts it inside operating income, that figure, its margin and EBITDA are ${higher} too${left}.`;
+  const left = without === null ? "" : `without it there would be ${income(without)}`;
+  if (reason?.inside_operating_income) return `${start} It stands inside operating income, so it ${lifts} operating income, its margin and EBITDA as well as net income and earnings per share${left && `; ${left} instead of ${income(operating)}`}.`;
+  return `${start} It ${lifts} net income and earnings per share. If the company counts it inside operating income, that figure, its margin and EBITDA are ${higher} too${left && `, and ${left}`}.`;
 }
 
 /** What stands behind a tap on a figure that rests on such a period; null when this line does not hold the amount. */
@@ -75,6 +76,14 @@ export function noteOf({ kind, amount, without, reason }: Found, line: "net_inco
   const what = kind === "outside" ? (amount > 0 ? `${size} from outside the business itself` : `a loss of ${size} from outside the business itself`) : `a ${amount > 0 ? "gain" : "loss"} of ${size} on things the company sold`;
   if (line === "net_income") return `Net income of ${said} includes ${what}, before tax: this figure rests on it.`;
   if (kind === "outside") return null;
-  const left = without === null ? "" : ` Without it there would be ${income(without)}.`;
-  return `Operating income of ${said} ${reason?.inside_operating_income ? "includes" : "may include"} ${what}: this figure rests on it.${left}`;
+  const inside = reason?.inside_operating_income;
+  const left = without === null ? "" : ` ${inside ? "Without" : "If it does, without"} it there would be ${income(without)}.`;
+  return `Operating income of ${said} ${inside ? "includes" : "may include"} ${what}: this figure rests on it.${left}`;
 }
+
+const STARTS = "This growth starts from the twelve months one year before.";
+const sold = (amount: number): string => `a ${amount > 0 ? "gain" : "loss"} of ${longMoney(Math.abs(amount))} on things the company sold`;
+/** For a growth over the last twelve months: the job stores nothing of the twelve months one year before, so only what a stored amount itself says
+ *  of a part of them is told: of the part a report gives alone (`dates`), or of the fiscal year that ends in them (`year`). */
+export const startNote = (amount: number, where: { dates: string } | { year: string }): string =>
+  "dates" in where ? `${STARTS} In them, ${where.dates}, stands ${sold(amount)}.` : `${STARTS} Part of ${where.year}, which held ${sold(amount)}, lies in them.`;

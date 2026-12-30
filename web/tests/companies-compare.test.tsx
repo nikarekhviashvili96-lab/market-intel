@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { barAt } from "@/app/companies/compare/ComparePictures";
 import CompareView from "@/app/companies/compare/CompareView";
-import { companiesTables, withCompared } from "@/e2e/companies-sample";
+import { companiesTables, withCompared, withOneOffGains } from "@/e2e/companies-sample";
 import { compareLines } from "@/lib/compare";
 import { ANGLES, buildCompare, closesWarning, compareAddress, NO_SHARED_DAY, oneUnit, OTHER_RULES, overNote, parseChoice, priceLines, warningsOf, type Choice, type Compare } from "@/lib/companies/compare";
 import { loadCompared } from "@/lib/companies/load";
@@ -304,5 +304,24 @@ describe("the page", () => {
     expect(doc.querySelector('[data-testid="compare-few"]')?.textContent).toBe("Choose at least two companies to compare.");
     expect(doc.querySelector('[data-testid="compare-choose"]')?.hasAttribute("open")).toBe(true);
     expect(doc.querySelector(TABLE)).toBeNull();
+  });
+});
+
+describe("a period whose profit holds a large one-off gain (the owner's order of 2026-12-30)", () => {
+  const gains = withCompared(withOneOffGains(companiesTables()));
+  const notesOf = (compare: Compare, angle: Choice["angle"], id: string) => row(compare, angle, id).cells.map((cell) => cell.detail.notes.join(" "));
+  it("price to earnings and net margin say behind the tap that they rest on it, for that company alone", async () => {
+    const { compare } = await compared(["ZZTOOL", "ZZFORG"], "twelve", gains);
+    for (const [angle, id] of [["multiples", "price_to_earnings"], ["profitability", "net_margin"]] as const) {
+      const [tool, other] = notesOf(compare, angle, id);
+      expect(tool, id).toContain("Net income of the twelve months to Sep 30, 2026 includes $1.45 billion from outside the business itself, before tax: this figure rests on it.");
+      expect(other, id).not.toContain("rests on it");
+    }
+  });
+  it("so does the operating margin of a fiscal year with a gain on a sale", async () => {
+    const { compare } = await compared(["ZZTOOL", "ZZFORG"], "year", gains);
+    const [tool, other] = notesOf(compare, "profitability", "operating_margin");
+    expect(tool).toContain("Operating income of fiscal 2026 may include a gain of $860 million on things the company sold: this figure rests on it.");
+    expect(other).not.toContain("rests on it");
   });
 });

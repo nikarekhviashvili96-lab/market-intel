@@ -3,7 +3,7 @@
 import { safeLink } from "@/lib/issues";
 import { formatDate, formatAxisDate } from "@/lib/format";
 import type { CheckRow, Definition, DocumentRow, FigureRow, LineRow, MeasureRow, Stored } from "./load";
-import { findIn, noteOf, REASONS, sentenceOf, type Found, type Reason } from "./not-the-business";
+import { findIn, isLarge, noteOf, REASONS, sentenceOf, startNote, type Found, type Reason } from "./not-the-business";
 import { calculated, isDraft, playbookOf, referenceOf, sentence, type Playbook, type PlaybookMeasure } from "./playbooks";
 import { summarySentences, writeSummary, type Point } from "./summary";
 import { long, longMoney, NOT_CALCULATED, percent, plainDays, short, SHORT_REASONS, upper, type Unit } from "./words";
@@ -81,7 +81,7 @@ export type Page = {
   /** The day the newest report was filed. */
   filed: string | null;
   tiles: Tile[];
-  /** Large gains or losses outside the business in the last twelve months and the last fiscal year, one sentence each. */
+  /** Large gains or losses outside the business in the last twelve months and the last fiscal year, one text each, or two when one sale brought a gain and another a loss. */
   notTheBusiness: { sentence: string; sources: { text: string; href: string | null }[] }[];
   /** What the charts draw, each row over the fiscal years; a row without a figure in any year is not here. */
   charts: { revenue: Row | null; growth: Row | null; margins: Row[]; cashFlow: Row | null; profit: Row | null };
@@ -167,7 +167,19 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     m.segment !== null ? [] : [...new Set(used.flatMap((f) => {
       const of = period.year === null ? period : years.find((p) => p.start === f.period_start && p.end === f.period_end);
       return of ? notesOn(f.line_id, of) : [];
-    }))];
+    }).concat(period.year === null ? notesBefore(used) : []))];
+  /** What the twelve months one year before held, for a growth that starts from them: the one measure that uses the operating income of an earlier fiscal year. */
+  const notesBefore = (used: FigureRow[]): string[] => {
+    const operating = used.filter((f) => f.line_id === "operating_income");
+    const earlier = years.find((p) => last && p.end < last.start! && operating.some((f) => f.period_start === p.start && f.period_end === p.end));
+    if (!last || !earlier) return [];
+    const ofYear = (foundIn.get(earlier) ?? []).filter(({ kind }) => kind === "disposals").map(({ amount }) => startNote(amount, { year: said(earlier) }));
+    const part = operating.find((f) => f.period_start === last.start && f.period_end < last.end);
+    // the newest report's figure; of a sale named twice with one sign, the larger
+    const amounts = part ? ["disposal_gain", "business_gain"].flatMap((line) => stored.figures.filter((f) => f.line_id === line && f.segment === null && f.period_start === part.period_start && f.period_end === part.period_end).sort(byAge).at(-1)?.value ?? []) : [];
+    const told = amounts.length === 2 && amounts[0] * amounts[1] >= 0 ? [Math.abs(amounts[0]) >= Math.abs(amounts[1]) ? amounts[0] : amounts[1]] : amounts;
+    return [...told.filter((amount) => isLarge(amount, part!.value)).map((amount) => startNote(amount, { dates: `from ${formatDate(part!.period_start!)} to ${formatDate(part!.period_end)}` })), ...ofYear];
+  };
   const lines = new Map([...stored.lines].sort((a, b) => a.version - b.version).map((l) => [l.id, l]));
   const lineName = (id: string): string => lines.get(id)?.name ?? id;
 
@@ -385,7 +397,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     ticker: stored.company.ticker,
     filed: stored.company.latest_filed ? formatDate(stored.company.latest_filed) : null,
     tiles,
-    notTheBusiness: [twelve, last].flatMap((p) => (p ? (foundIn.get(p) ?? []).slice(0, 1).map((found) => ({
+    notTheBusiness: [twelve, last].flatMap((p) => (p ? (foundIn.get(p) ?? []).filter((found, _, [first]) => found.kind === first.kind).map((found) => ({
       sentence: sentenceOf(found, { said: said(p) }),
       sources: (found.reason?.sources ?? []).map((s) => ({ text: `${s.name}${s.page === null ? "" : `, page ${s.page}`}, read on ${formatDate(s.read)}`, href: safeLink(s.link) })),
     })) : [])),

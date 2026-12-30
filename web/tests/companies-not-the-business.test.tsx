@@ -51,12 +51,17 @@ describe("the rule", () => {
   const plain = (given: Given) => say("ZZ", "fiscal year", "2025-12-31", "fiscal 2025", given);
   it("a loss is said as a loss, and it lowers", () => {
     expect(plain({ operating_income_shown: 1000, outside_business: -300 })).toBe("In fiscal 2025, $300 million was lost outside the business itself (losses on investments count here). It lowers net income and earnings per share, but is not part of the operating income of $1.00 billion.");
-    expect(plain({ operating_income_shown: 1000, one_off_disposals: -300, operating_income_without_disposals: 1300 })).toBe("In fiscal 2025, a loss of $300 million on things the company sold is not income of the business itself. It lowers net income and earnings per share. Where the company counts it inside operating income, that figure, its margin and EBITDA are lower too; without it there would be an operating income of $1.30 billion.");
+    expect(plain({ operating_income_shown: 1000, one_off_disposals: -300, operating_income_without_disposals: 1300 })).toBe("In fiscal 2025, a loss of $300 million on things the company sold is not income of the business itself. It lowers net income and earnings per share. If the company counts it inside operating income, that figure, its margin and EBITDA are lower too, and without it there would be an operating income of $1.30 billion.");
   });
   it("without a line for the interest paid a gain is said as what is left after it, and a loss, which could be that interest, is not", () => {
     expect(plain({ operating_income_shown: 1000, outside_business_after_interest: 300 })).toContain("$300 million of income, after the interest paid, did not come from the business itself");
     expect(plain({ operating_income_shown: 1000, outside_business_after_interest: -300 })).toBeNull();
     expect(plain({ operating_income_shown: 1000, outside_business: 100, outside_business_after_interest: 300 }), "where the interest is known it decides").toBeNull();
+  });
+  it("a gain on one and a loss on the other are two sales: both are said, each with its own size", () => {
+    const found = find("ZZ", "fiscal year", "2025-12-31", { operating_income_shown: 1000, one_off_disposals: 300, one_off_business_sale: -400, operating_income_without_disposals: 700 });
+    expect(found.map(({ amount, without }) => [amount, without])).toEqual([[-400 * M, null], [300 * M, 700 * M]]);
+    expect(find("ZZ", "fiscal year", "2025-12-31", { operating_income_shown: 1000, one_off_disposals: 300, one_off_business_sale: -150 }).map((f) => f.amount), "the small one is not large").toEqual([300 * M]);
   });
   it("beside an operating loss, and beside zero", () => {
     expect(plain({ operating_income_shown: -1000, outside_business: 300 })).toContain("but is not part of the operating loss of $1.00 billion.");
@@ -121,18 +126,20 @@ describe("the page, on an invented company", () => {
   });
   it("one sentence for the last twelve months and one for the last fiscal year, between the large figures and In short", () => {
     const doc = draw(page);
-    const said = [...doc.querySelectorAll('[data-testid="not-the-business"]')];
+    const box = doc.querySelectorAll('[data-testid="not-the-business"]');
+    expect([box.length, box[0].textContent!.match(/Read the profit with care\./g)!.length], "one box, its bold start once").toEqual([1, 1]);
+    const said = [...box[0].querySelectorAll('[data-testid="not-the-business-period"]')];
     expect(said.map((el) => el.textContent)).toEqual([
       expect.stringContaining("Read the profit with care. In the twelve months to Sep 30, 2026, $1.45 billion of income did not come from the business itself (interest received and gains on investments count here)."),
-      expect.stringContaining("In fiscal 2026, a gain of $860 million on things the company sold is not income of the business itself. It lifts net income and earnings per share. Where the company counts it inside operating income, that figure, its margin and EBITDA are higher too; without it there would be an operating income of $850 million."),
+      expect.stringContaining("In fiscal 2026, a gain of $860 million on things the company sold is not income of the business itself. It lifts net income and earnings per share. If the company counts it inside operating income, that figure, its margin and EBITDA are higher too, and without it there would be an operating income of $850 million."),
     ]);
-    expect(doc.querySelector('[data-testid="tiles"]')!.nextElementSibling).toBe(said[0]);
+    expect(doc.querySelector('[data-testid="tiles"]')!.nextElementSibling).toBe(box[0]);
     expect(said.map((el) => el.querySelectorAll("a").length), "no reason, no source").toEqual([0, 0]);
     expect(said.map((el) => el.textContent).join()).not.toMatch(/[—·]/);
   });
   it("a typed reason brings its source with page and day", () => {
     const reason: Reason = { ticker: "ZZTOOL", period: "fiscal year", end: "2026-06-30", kind: "disposals", inside_operating_income: true, why: "it came mainly from the sale of an invented mill", sources: [{ name: "Invented, annual report 2026", link: "https://invented.example/report.pdf", page: 7, read: "2026-12-30" }] };
-    const [, year] = draw(buildPage(stored(gains), [reason])).querySelectorAll('[data-testid="not-the-business"]');
+    const [, year] = draw(buildPage(stored(gains), [reason])).querySelectorAll('[data-testid="not-the-business-period"]');
     expect(year.textContent).toContain("it came mainly from the sale of an invented mill. It stands inside operating income");
     expect([year.querySelector("a")!.textContent, year.querySelector("a")!.getAttribute("href")]).toEqual(["Invented, annual report 2026, page 7, read on Dec 30, 2026", "https://invented.example/report.pdf"]);
   });
@@ -140,7 +147,7 @@ describe("the page, on an invented company", () => {
     const NET = "Net income of the twelve months to Sep 30, 2026 includes $1.45 billion from outside the business itself, before tax: this figure rests on it.";
     for (const id of ["net_margin", "cash_against_profit"]) expect(notes(page, id, "Last twelve months"), id).toContain(NET);
     expect(notes(page, "operating_margin", "Last twelve months"), "it is not in operating income").not.toContain("rests on it");
-    const OPERATING = "Operating income of fiscal 2026 may include a gain of $860 million on things the company sold: this figure rests on it. Without it there would be an operating income of $850 million.";
+    const OPERATING = "Operating income of fiscal 2026 may include a gain of $860 million on things the company sold: this figure rests on it. If it does, without it there would be an operating income of $850 million.";
     for (const id of ["operating_margin", "ebitda", "ebitda_margin", "return_on_operating_assets", "net_debt_to_ebitda", "cover", "operating_income_growth"]) expect(notes(page, id, "Fiscal 2026"), id).toContain(OPERATING);
     for (const id of ["net_income", "net_margin"]) expect(notes(page, id, "Fiscal 2026"), id).toContain("Net income of fiscal 2026 includes a gain of $860 million");
     for (const id of ["gross_margin", "free_cash_flow", "net_debt", "revenue_shown"]) expect(notes(page, id, "Fiscal 2026"), id).not.toContain("rests on it");
@@ -150,11 +157,51 @@ describe("the page, on an invented company", () => {
   });
   it("a growth that starts from such a year says so in the year after", () => {
     const rows = stored(companiesTables());
-    for (const m of rows.measures) if (m.fiscal_year === 2025 && m.measure_id === "one_off_disposals") Object.assign(m, { value: 900 * M, reason: null });
+    for (const m of rows.measures) if (m.basis === "fiscal year" && m.fiscal_year === 2025 && m.measure_id === "one_off_disposals") Object.assign(m, { value: 900 * M, reason: null });
     const after = buildPage(rows);
     expect(after.notTheBusiness, "not a period of the top").toEqual([]);
     expect(notes(after, "operating_income_growth", "Fiscal 2026")).toContain("Operating income of fiscal 2025 may include a gain of $900 million");
     expect(notes(after, "operating_margin", "Fiscal 2026")).not.toContain("rests on it");
+  });
+  it("two sales of opposite signs in one year are two paragraphs of the box", () => {
+    const rows = stored(companiesTables());
+    for (const m of rows.measures) if (m.basis === "fiscal year" && m.fiscal_year === 2026 && (m.measure_id === "one_off_disposals" || m.measure_id === "one_off_business_sale")) Object.assign(m, { value: (m.measure_id === "one_off_disposals" ? 900 : -800) * M, reason: null });
+    expect(buildPage(rows).notTheBusiness.map((one) => one.sentence.slice(0, 41))).toEqual(["In fiscal 2026, a gain of $900 million on", "In fiscal 2026, a loss of $800 million on"]);
+  });
+
+  describe("the growth over the last twelve months, which starts from the twelve months one year before", () => {
+    const growth = (rows: Stored) => notes(buildPage(rows), "operating_income_growth", "Last twelve months");
+    /** ZZTOOL's growth over the twelve months with a value and the operating income of all the periods it is worked out from, as the job links them. */
+    const withGrowth = () => {
+      const rows = stored(companiesTables());
+      const m = rows.measures.find((one) => one.measure_id === "operating_income_growth" && one.basis === "last twelve months")!;
+      Object.assign(m, { value: 0.2, reason: null });
+      const used = rows.figures.filter((f) => f.line_id === "operating_income" && f.segment === null && ["2025-06-30", "2026-06-30", "2025-09-30", "2026-09-30"].includes(f.period_end));
+      rows.rests.set(m.id, used.map((f) => f.id));
+      return { rows, part: used.find((f) => f.period_end === "2025-09-30")! };
+    };
+    const sold = (rows: Stored, part: Stored["figures"][number], value: number) => rows.figures.push({ ...part, id: 999_990, line_id: "disposal_gain", value });
+
+    it("nothing sold: no note", () => {
+      expect(growth(withGrowth().rows)).not.toContain("starts from");
+    });
+    it("a large gain in the part of the year before that the reports give by itself", () => {
+      const { rows, part } = withGrowth();
+      sold(rows, part, part.value * 0.5);
+      expect(growth(rows)).toMatch(/This growth starts from the twelve months one year before\. In them, from Jul 1, 2025 to Sep 30, 2025, stands a gain of \$\d+ million on things the company sold\./);
+    });
+    it("a small one there is not said", () => {
+      const { rows, part } = withGrowth();
+      sold(rows, part, part.value * 0.1);
+      expect(growth(rows)).not.toContain("starts from");
+    });
+    it("a large one in the fiscal year that ends in them is said as what it is, and a margin does not say it", () => {
+      const { rows } = withGrowth();
+      for (const m of rows.measures) if (m.basis === "fiscal year" && m.fiscal_year === 2025 && m.measure_id === "one_off_disposals") Object.assign(m, { value: 900 * M, reason: null });
+      const page = buildPage(rows);
+      expect(growth(rows)).toContain("This growth starts from the twelve months one year before. Part of fiscal 2025, which held a gain of $900 million on things the company sold, lies in them.");
+      expect(notes(page, "operating_margin", "Last twelve months")).not.toContain("starts from");
+    });
   });
   it("in Peers a peer's figure says it too, from the measures its rows are read with", () => {
     expect(PEER_MEASURES).toEqual(expect.arrayContaining([...RULE_MEASURES]));

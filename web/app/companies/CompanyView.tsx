@@ -120,14 +120,19 @@ export default function CompanyView({ page, note, peers = null }: { page: Page; 
           </div>
         ) : null}
 
-        {page.notTheBusiness.map(({ sentence, sources }) => (
-          <div key={sentence} className={cn(CARD, "type-body flex flex-col gap-1 py-3 sm:py-3")} data-testid="not-the-business">
-            <p className="max-w-3xl">
-              <span className="font-semibold">Read the profit with care.</span> {sentence}
-            </p>
-            {sources.map(({ text, href }) => (href ? <a key={text} href={href} {...SOURCE_LINK} className="type-meta inline-flex min-h-11 items-center self-start text-primary underline underline-offset-2 sm:min-h-6">{text}</a> : <span key={text} className="type-meta text-ink-2">{text}</span>))}
+        {page.notTheBusiness.length ? (
+          <div className={cn(CARD, "type-body flex flex-col gap-3 py-3 sm:py-3")} data-testid="not-the-business">
+            {page.notTheBusiness.map(({ sentence, sources }, i) => (
+              <div key={sentence} className="flex flex-col gap-1" data-testid="not-the-business-period">
+                <p className="max-w-3xl">
+                  {i ? null : <span className="font-semibold">Read the profit with care. </span>}
+                  {sentence}
+                </p>
+                {sources.map(({ text, href }) => (href ? <a key={text} href={href} {...SOURCE_LINK} className="type-meta inline-flex min-h-11 items-center self-start text-primary underline underline-offset-2 sm:min-h-6">{text}</a> : <span key={text} className="type-meta text-ink-2">{text}</span>))}
+              </div>
+            ))}
           </div>
-        ))}
+        ) : null}
 
         {page.checks.failed.map((c) => (
           <p key={`${c.name} ${c.day}`} className={cn(CARD, "type-body py-3 sm:py-3")} data-testid="failed-check">
