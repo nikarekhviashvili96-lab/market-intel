@@ -16,10 +16,14 @@ const notFound = () => no(404, "Not found.");
 // The framework's own answer to another method (405, with the list of methods) would tell a stranger that the route is here.
 export { notFound as DELETE, notFound as GET, notFound as HEAD, notFound as OPTIONS, notFound as PATCH, notFound as PUT };
 
+/** A press comes from this site's own page: a page elsewhere cannot send this type unasked, and a browser says where a call comes from. */
+const fromOwnPage = ({ headers }: Request) =>
+  /^application\/json\s*(;|$)/i.test(headers.get("content-type") ?? "") && ["same-origin", null].includes(headers.get("sec-fetch-site"));
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const role = await roleAnswer(supabase);
-  if (role.error || role.data !== "owner") return notFound();
+  if (role.error || role.data !== "owner" || !fromOwnPage(request)) return notFound();
   const sent: unknown = await request.json().catch(() => null);
   const ticker = isRecord(sent) && Object.keys(sent).length === 1 ? cleanTicker(sent.ticker) : null;
   if (!ticker) return no(400, BAD_TICKER);

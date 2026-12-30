@@ -57,8 +57,9 @@ let calls: { url: string; method: string; redirect?: string; body?: unknown }[];
 let runs: Row[] | Error | number;
 let start: number | Error;
 
-const press = async (sent: unknown = { ticker: "ZZNEW" }) => {
-  const res = await route.POST(new Request("https://site.test/api/companies/add", { method: "POST", body: typeof sent === "string" ? sent : JSON.stringify(sent) }));
+const JSON_TYPE = { "content-type": "application/json" };
+const press = async (sent: unknown = { ticker: "ZZNEW" }, headers: Record<string, string> = JSON_TYPE) => {
+  const res = await route.POST(new Request("https://site.test/api/companies/add", { method: "POST", headers, body: typeof sent === "string" ? sent : JSON.stringify(sent) }));
   return [res.status, (await res.json()) as Row] as const;
 };
 const starts = () => calls.filter((c) => c.method === "POST");
@@ -108,6 +109,14 @@ describe("one press", () => {
     }
     expect([asked, calls]).toEqual([[], []]);
     for (const method of ["GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"] as const) expect(route[method]().status, method).toBe(404);
+  });
+
+  it("the owner's session, but from a page elsewhere: not found, before anything is asked", async () => {
+    const elsewhere: Record<string, string>[] = [{ "content-type": "text/plain" }, { "content-type": "text/plain;application/json" },
+      { ...JSON_TYPE, "sec-fetch-site": "same-site" }, { ...JSON_TYPE, "sec-fetch-site": "cross-site" }];
+    for (const headers of elsewhere) expect(await press(undefined, headers), JSON.stringify(headers)).toEqual([404, { error: "Not found." }]);
+    expect([asked, calls]).toEqual([[], []]);
+    expect((await press(undefined, { "content-type": "application/json; charset=utf-8", "sec-fetch-site": "same-origin" }))[0]).toBe(202);
   });
 
   it("a visitor whose session has ended stores nothing", async () => {
