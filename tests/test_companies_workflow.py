@@ -134,3 +134,19 @@ def test_only_the_proofs_folder_is_kept_and_for_seven_days() -> None:
 def test_read_ends_with_the_reading_and_keeps_nothing() -> None:
     assert STEPS["read"][-1] == READ and READ.rstrip().endswith("""run: '"$(bash scripts/venv_python.sh)" -m ingest.companies.job'""")
     assert "artifact" not in JOB["read"] and len(STEPS["read"]) == 6
+
+
+def test_what_the_site_sends_is_what_the_workflow_takes() -> None:
+    """PLAN-0017 T9: "Add" starts this file, on main, in the mode "read" and with no other input — above all no ticker: `tickers`, where
+    the workflow has it, is for a start by hand. So every input the site leaves out must have a value of its own and be asked of nobody."""
+    site = (ROOT / "web" / "lib" / "companies" / "add.ts").read_text(encoding="utf-8")
+    assert re.findall(r'^const WORKFLOW = "(.+)";$', site, re.MULTILINE) == ["companies.yml"]
+    assert re.findall(r"/dispatches`, (.+)\);$", site, re.MULTILINE) == ['{ ref: "main", inputs: { mode: "read" } }']
+    assert site.count("github(token, ") == 1  # there is no second start
+    _, *parts = re.split(r"^      (\w+):\n", HEAD.split("    inputs:\n")[1].split("\ncache-mode:")[0] + "\n", flags=re.MULTILINE)
+    taken = dict(zip(parts[::2], parts[1::2], strict=True))
+    assert "read" in re.findall(r"options: \[(.+)\]", taken.pop("mode"))[0].split(", ")
+    nothing = {"tickers": '""', "refresh": "false"}  # what each means when it is not sent: no ticker by hand, no reading again
+    assert taken and "required: true" not in HEAD
+    for name, text in taken.items():
+        assert re.findall(r"^        default: (.+)$", text, re.MULTILINE) == [nothing[name]], name

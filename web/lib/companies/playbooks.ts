@@ -33,6 +33,8 @@ export type Playbook = { playbook: string; version: number; status: string; titl
 export const PLAYBOOKS: readonly Playbook[] = [software, retail, semiconductorsAndHardware, industrialsAndAerospace, consumerStaples];
 /** What a company's row names when no playbook fits. */
 export const NONE = "none";
+/** What stands in the place of an industry, on the list and at the head of a company's page. */
+export const noIndustry = (playbook: string | null): string => (playbook === NONE ? "No playbook fits" : "No industry yet");
 export const playbookOf = (name: string | null): Playbook | undefined => PLAYBOOKS.find((book) => book.playbook === name);
 /** Until the owner has read the file, everything taken from it is marked "draft" (REQ-2610). */
 export const isDraft = (book: Pick<Playbook, "status">): boolean => book.status !== "final";

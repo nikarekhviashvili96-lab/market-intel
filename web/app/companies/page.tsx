@@ -1,13 +1,15 @@
-// Companies, /companies (SPEC-0026 REQ-2601, REQ-2625; PLAN-0017 T5): the owner's companies on one list. Not in the menu. Owner only,
+// Companies, /companies (SPEC-0026 REQ-2601, REQ-2625; PLAN-0017 T5, T9): the owner's companies on one list, and the box to add one. Not in the menu. Owner only,
 // decided on the server as Research is: the role is asked first, and anyone else gets "not found" before a row is read. Read on
-// every request under the owner's own session; nothing here starts a run or asks an outside service.
+// every request under the owner's own session; opening it starts no run and asks no outside service; only a press on "Add" does (app/api/companies/add).
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
+import { saidOf } from "@/lib/companies/list";
 import { loadList } from "@/lib/companies/load";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
+import AddCompany from "./AddCompany";
 import CompanyList from "./CompanyList";
 
 export default function CompaniesPage() {
@@ -24,10 +26,12 @@ async function Companies() {
   const role = await roleAnswer(supabase);
   if (role.error || role.data !== "owner") notFound();
   const listed = await loadList(supabase);
+  const now = new Date();
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <PageTitle title="Companies" />
-      <CompanyList listed={listed} />
+      <AddCompany said={listed && saidOf(listed, now)} />
+      <CompanyList listed={listed} now={now} />
     </main>
   );
 }
