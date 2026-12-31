@@ -54,11 +54,13 @@ export function withMine(mine: Mine, field: Field, which: Case, value: string | 
   if (!Object.keys(now).length) delete next[part];
   return next;
 }
-/** A cost of capital typed, or stopped at by the slider, that is the parts' own cost AS IT IS SHOWN sets nothing of the owner's: it is taken
- *  away, and the value is the one of the parts with all their digits (the owner, 2026-12-31: what is shown is what is used). The parts are
- *  the same for all three cases on the page, so this holds for Bear and Bull too. */
-export const asShown = (change: Change, parts: string | null | undefined): Change =>
-  change.field === "wacc_direct" && change.value !== null && parts != null && written(change.value) === written(parts) ? { ...change, value: null } : change;
+/** A cost of capital set directly, typed, stopped at by the slider or arrived in the address, that is the parts' own cost AS IT IS SHOWN
+ *  sets nothing of the owner's: it is taken away, and the value is the one of the parts with all their digits (the owner, 2026-12-31: what
+ *  is shown is what is used). `parts` has to come from an answer for the same other values: a changed part changes it. The parts are the
+ *  same for all three cases on the page, so this holds for Bear and Bull too. */
+export const asShown = (direct: string | undefined, parts: string | null | undefined): boolean => direct !== undefined && parts != null && written(direct) === written(parts);
+/** The same values without a cost of capital set directly. */
+export const withoutDirect = (mine: Mine): Mine => withMine(mine, "wacc_direct", "base", null);
 /** A number as text without the noughts that say nothing, so that 8.270 and 8.27 are one: the texts are compared, nothing is calculated. */
 const written = (text: string): string => (text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text).replace(/^(-?)0+(?=\d)/, "$1");
 /** One change of one assumption; null: back to the suggestion. `which` is the case shown; it counts for a driver alone. */

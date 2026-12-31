@@ -295,6 +295,40 @@ test("a calculation that fails, a value that is refused, a wrong address: words,
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { wacc_direct: "9" } }));
 });
 
+test("a link that holds the parts' own cost of capital as shown is Base: no other value is shown on the way, and the address is cleaned", async ({ page }) => {
+  const its = await service(page);
+  its.wait = 300;
+  // the sample has no answer for this cost set directly: a real answer with a cost set directly stands in, which names the parts' 8.27% too
+  const direct: object[] = [];
+  await page.route("**/api/companies/valuation", async (route) => {
+    const { mine } = route.request().postDataJSON() as { mine: Record<string, Record<string, string>> };
+    if (mine.shared?.wacc_direct !== "8.27") return route.fallback();
+    direct.push(mine);
+    return route.fulfill({ json: sampleAnswer("ZZFORG", { shared: { wacc_direct: "9" } }) });
+  });
+  // every value of Base that stands on the page at any moment
+  await page.addInitScript(() => {
+    const seen = ((window as unknown as { seenBase: string[] }).seenBase = [] as string[]);
+    new MutationObserver(() => {
+      const now = document.querySelector("[data-testid=valuation] [data-case=base] [data-value]")?.textContent;
+      if (now && seen.at(-1) !== now) seen.push(now);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await open(page, "ZZFORG", "?wacc_direct=8.27");
+  await expect(shown(page, "base")).toHaveText(value("ZZFORG"));
+  expect(await page.evaluate(() => (window as unknown as { seenBase: string[] }).seenBase)).toEqual([value("ZZFORG")]);
+  expect(value("ZZFORG", { shared: { wacc_direct: "9" } })).not.toBe(value("ZZFORG"));
+  expect(new URL(page.url()).search).toBe("");
+  await expect(slider(page, "wacc_direct")).not.toContainText("changed by me");
+  await expect(page.getByTestId("valuation-address")).toHaveCount(0);
+  await page.waitForTimeout(1_000);
+  expect([direct, its.asked], "one question more, and no loop").toEqual([[{ shared: { wacc_direct: "8.27" } }], [{}]]);
+  // with a part in the same link the cost of the company's own parts is a value of the owner's, and stays
+  await open(page, "ZZFORG", "?wacc_direct=9&risk_free=2.5");
+  await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { wacc_direct: "9", risk_free: "2.5" } }));
+  expect([...new URL(page.url()).searchParams].sort()).toEqual([["risk_free", "2.5"], ["wacc_direct", "9"]]);
+});
+
 test("two sliders set quickly, one of them refused: the other is used, and the refused one named", async ({ page }) => {
   const its = await service(page);
   await open(page, "ZZFORG");
