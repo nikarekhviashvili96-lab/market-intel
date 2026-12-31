@@ -88,7 +88,7 @@ agent. It needs its decision record (PLAN-0017 T11) and comes after the 12th.
 ### The lab's later parts and "Deep analysis" (the owner's orders of the evening of 31 December, D-772, D-774, D-775)
 
 **The short answer: none of it is promised before 12 January.** The sum above already stands at 29 pieces against about 24. What is added
-here is about 20 more (T9 two, T10 two, T11 four, T12 one, T13 one, T14 two, T15 seven, T16 one): **an estimate** by this week's measure of three
+here is about 19 more (T9 two, T10 two, T11 three, T12 one, T13 one, T14 two, T15 seven, T16 one): **an estimate** by this week's measure of three
 hours a piece. The owner's dates for "Other" and the banks are older and are promises, and his orders of the evening give the lab's later parts no
 date: so the banks keep their place. If he wants the lab first, T9 and T13 are the two small ones to take, and T5 and T6 move by about two days.
 
@@ -118,8 +118,7 @@ place that is not yet built falls first, whole. What the lab builds before the f
 | 14 | The PDF upload | T7 | the order of 31 December: it is cut before the memo |
 
 **Inside a place that stays, these parts go before the place itself does,** in this order: the whole forms of the memo and of "Deep analysis" (the
-small forms stay); the river's movement and "Play" (the still picture and the table stay); in T11, "Money flow" and the own multiples of five
-years; in T5, what the price implies for banks, then the slider for a lasting advantage; in T2, the companies beyond Lion and four large ones.
+small forms stay); the river's movement and "Play" (the still picture and the table stay); in T11, "Money flow"; in T5, what the price implies for banks, then the slider for a lasting advantage; in T2, the companies beyond Lion and four large ones.
 
 **Never cut:** the comparison with printed figures; the audit checks; the equality tests of the engines; both reviews; the test of the deletion; the
 check of every number and quote; the exam and its bar; the test that the river adds up at every point; the test that keeps "How it works" true;
@@ -182,11 +181,11 @@ Everything that calculates or maps is built and reviewed by the strongest model,
 - [ ] T10 — **The cash river on the company's page.** The amounts and their sums in code first, with the test of every point; then the drawing, the
   table, "Play" and pause, less motion, the upright form for a phone. "Where the cash went" stays. (REQ-2849; AC-2845) — verify:
   `tests/test_companies_cash_river.py`, `web/e2e/companies-cash-river.spec.ts`; pictures, computer and phone, for the owner
-- [ ] T11 — **"Multiples", "Money flow" and the methods' own workings in the lab;** four pull requests. (a) The view "Multiples" from what the
-  engine gives already (`ingest/valuation_inputs/beside.py`). (b) Economic profit and "what the price implies" each with a working of their own.
-  (c) "Money flow", the river's component a second time, after T10. (d) The company's own multiples of five years: first the figures of each
-  earlier year's end that the engine names as missing. The correctness review by a session that did not write it. (REQ-2848, REQ-2850, REQ-2854,
-  REQ-2855; AC-2844, AC-2845, AC-2849, AC-2850) — verify: `tests/test_valuation_multiples_view.py`, `tests/test_valuation_own_multiples.py`,
+- [ ] T11 — **"Multiples", "Money flow" and the methods' own workings in the lab;** three pull requests. (a) The view "Multiples" from what the
+  engine gives already (`ingest/valuation_inputs/beside.py`), the company's own multiples of five years among it: they were built with the lab on
+  31 December (REQ-2855), so only their table in this view is left. (b) Economic profit and "what the price implies" each with a working of
+  their own. (c) "Money flow", the river's component a second time, after T10. The correctness review by a session that did not write it. (REQ-2848,
+  REQ-2850, REQ-2854, REQ-2855; AC-2844, AC-2845, AC-2849, AC-2850) — verify: `tests/test_valuation_multiples_view.py`, `tests/test_valuation_beside.py`,
   `web/e2e/companies-lab-views.spec.ts`
 - [ ] T12 — **The whole valuation as PDF.** The print form of the lab, as the company's page has it. After T11. (REQ-2852; AC-2847) — verify:
   `web/e2e/companies-lab-print.spec.ts`; the owner opens one PDF
