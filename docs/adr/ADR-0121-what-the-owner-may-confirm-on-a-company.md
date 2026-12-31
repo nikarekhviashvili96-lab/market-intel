@@ -56,14 +56,19 @@ valuation with its date … Nothing is calculated by itself when I open a compan
 11. **A kept valuation is the owner's choice with the record of its day.** Each press on "Generate" and each "Save my case" adds a row: the
     inputs, the date, the price, and the three values the engine gave then. Rows are only added; a row can be put away, never changed. The card
     on the company's page shows the newest row's values with its date and calculates nothing. The lab reads only the inputs of a row and
-    calculates anew. This narrows [[ADR-0120-valuation-is-calculated-by-python-beside-the-site]], point 4, in the same way as point 7 does for
-    the memo, and waits for the owner's answer to question A of the specification (§9a). If the answer is no, the row holds inputs, date and
-    price alone and the card shows no values.
+    calculates anew.
+    **If the owner answers "no" to question A of the specification (§9a), this point reads instead:** a row holds the inputs, the date and
+    the price alone; the card shows the date, the price of that day and "Open valuation", and no value; point 14 then names the memo alone.
 12. **A result of "Deep analysis" is kept like a memo** (point 6): never rewritten, an update is a new row. Its assumptions are an agent's
     proposals (point 5).
-13. **Whether "Deep analysis" may be started is not the owner's switch and not a developer's:** code sets it from a stored exam result for the
-    present versions of all method files. The exam result is a row that is only added, with the points of the judging session and the owner's
-    own points, which the owner types on the site. The owner's own finished valuation is in no row, file or session.
+13. **Whether "Deep analysis" may be started is not a switch a person sets:** code sets it, for one form, from a stored exam result that matches
+    that form, the model of each session and the present version of every method file. The exam result is a row that is only added, with the
+    points of the judging session and the owner's own points, which the owner types on the site. Nothing asks for the owner's own finished valuation.
+14. **What this record replaces in an accepted one.** [[ADR-0120-valuation-is-calculated-by-python-beside-the-site]] is accepted, and its
+    point 4 says: "Nothing of a result is stored." From the day this record is accepted, that point is replaced by this sentence: *nothing of
+    a result is stored, except the values a memo was written on (point 7) and the three values of a kept valuation with their date and price
+    (point 11); the valuation on the page and in the lab never reads either, and calculates anew.* Every other point of ADR-0120 stays as it
+    is. ADR-0120 is not superseded as a whole; its index line gets a note that points here.
 
 How the memo's and the team's sessions run, what they may see and how they are closed is not decided here: it gets a record of its own before
 anything is built (PLAN-0019, T8a).
@@ -80,6 +85,8 @@ anything is built (PLAN-0019, T8a).
 ## Consequences
 
 - A few more tables that only the owner reads and writes, each with its access test. A migration that only adds.
+- An accepted rule changes in one point (point 14). A stored value can grow old: so each one is shown only with its date and its price, and
+  never where today's valuation stands.
 - A wrong confirmation is the owner's own and can be taken back with a new one.
 - A company deleted from the list keeps its choices, as it keeps its figures.
 
