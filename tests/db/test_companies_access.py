@@ -34,7 +34,7 @@ TABLES = {
     "quarters": "value", "filers": "name", "peer_proposals": "name", "peer_choices": "choice",
 }
 VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures",
-         "peer_proposals_current", "peer_choices_current")
+         "quarters_current", "peer_proposals_current", "peer_choices_current")
 JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks", "peer_choices"}
 CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"},
