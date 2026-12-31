@@ -27,7 +27,7 @@ import { companiesTables, withPeers } from "@/e2e/companies-sample";
 import { loadCompany, type CompanyRow } from "@/lib/companies/load";
 import { best, PEER_ROWS, proposePeers } from "@/lib/companies/peer-rules";
 import { buildPeers, compareHref, type Peers } from "@/lib/companies/peers";
-import { buildPage } from "@/lib/companies/view";
+import { buildShown } from "@/lib/companies/periods";
 
 const ROOT = path.resolve(__dirname, "../..");
 const read = <T,>(name: string) => JSON.parse(readFileSync(path.join(ROOT, name), "utf8")) as T;
@@ -58,7 +58,7 @@ function api(tables: Tables, broken: string[] = []) {
 async function opened(tables: Tables, broken: string[] = []) {
   const found = await loadCompany(api(tables, broken), { ticker: "ZZTOOL" });
   if (found.is !== "company") throw new Error(found.is);
-  const page = buildPage(found.stored);
+  const page = buildShown(found.stored, "year").page;
   const peers = found.peers && buildPeers(found.stored, page, found.peers);
   const doc = new DOMParser().parseFromString(renderToStaticMarkup(<CompanyView page={page} peers={peers} />), "text/html");
   return { page, peers: peers!, doc, block: doc.querySelector('[data-testid="peers"]')! };

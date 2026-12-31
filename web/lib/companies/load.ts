@@ -61,6 +61,34 @@ export type MeasureRow = {
   close_day: string | null;
   close_price: number | null;
 };
+/** One line or one measure in one quarter, as the view companies.quarters_current gives it (20261231000400): a value or the reason why there is none. */
+export type QuarterRow = {
+  kind: "line" | "measure";
+  item_id: string;
+  item_version: number;
+  unit: Unit;
+  fiscal_year: number;
+  /** 1 to 4, within the company's own fiscal year. */
+  quarter: number;
+  quarter_start: string;
+  quarter_end: string;
+  basis: "quarter" | "last twelve months" | "at the quarter's end";
+  /** What the value is really over; no start for what stands at a day. */
+  period_start: string | null;
+  period_end: string | null;
+  value: number | null;
+  currency: string | null;
+  /** How it was made, where no report gives it. */
+  calculated: string | null;
+  reason: string | null;
+  detail: string | null;
+  notes: string[];
+  restated: boolean;
+  failed_checks: string[];
+  figure_ids: number[];
+  close_day: string | null;
+  close_price: number | null;
+};
 export type Definition = { id: string; version: number; label: string; words: string; unit: Unit; places: string[]; /** Which direction is the better one: the rule of "best" (./peer-rules) reads it. */ better: "high" | "low" | "none" };
 export type LineRow = { id: string; version: number; name: string; meaning: string; unit: Unit; statement: string; period: "flow" | "date" };
 
@@ -76,6 +104,8 @@ export type Stored = {
   rests: Map<number, number[]>;
   definitions: Definition[];
   lines: LineRow[];
+  /** Read only for the quarterly view. Empty: the company was read before quarters were stored; null: they could not be read. */
+  quarters?: QuarterRow[] | null;
 };
 /** What the block Peers rests on (REQ-2613): which companies stand there and why, all he may choose from, and the stored rows of the
  *  latest fiscal year of each one shown. */
@@ -173,14 +203,14 @@ export async function loadListFigures(supabase: SupabaseClient, tickers: string[
   return { results: first, definitions: second, closes: third };
 }
 
-export async function loadCompany(supabase: SupabaseClient, wanted: { id: string } | { ticker: string }): Promise<Found> {
+export async function loadCompany(supabase: SupabaseClient, wanted: { id: string } | { ticker: string }, quarterly = false): Promise<Found> {
   const db = schema(supabase);
   try {
     const listed = db.from("company_list").select(COMPANY);
     // two companies can carry one ticker after a renaming: the one with the newer report is meant
     const found = await rows<CompanyRow>("id" in wanted ? listed.eq("id", wanted.id) : listed.eq("ticker", wanted.ticker));
     const company = found.sort((a, b) => (b.latest_filed ?? "").localeCompare(a.latest_filed ?? ""))[0];
-    if (company) return await loadFound(db, company);
+    if (company) return await loadFound(db, company, quarterly);
     if ("id" in wanted) return { is: "nothing" };
     const wishes = await every<Wish>(db, "additions", WISH, ["-created_at", "id"], (query) => query.in("ticker", [...new Set([wanted.ticker, wanted.ticker.replaceAll("-", ".")])]));
     if (!wishes[0]) return { is: "nothing" };
@@ -188,7 +218,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
     // a company renamed since, or asked for by the ticker of another share class: the answer to the wish names it
     const named = answers.find((r) => r.company_id !== null && (r.outcome === "stored" || r.outcome === ALREADY))?.company_id;
     const [renamed] = named ? await rows<CompanyRow>(db.from("company_list").select(COMPANY).eq("id", named)) : [];
-    if (renamed) return await loadFound(db, renamed);
+    if (renamed) return await loadFound(db, renamed, quarterly);
     const reading = answers.find((r) => r.addition_id === wishes[0].id) ?? null;
     return { is: "waiting", ticker: wishes[0].ticker, asked: wishes[0].created_at, reading };
   } catch {
@@ -198,14 +228,15 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
 
 const fits = (company: CompanyRow): boolean => company.kind === "ordinary" && company.accounting_rules === "us_gaap";
 
-async function loadFound(db: Db, company: CompanyRow): Promise<Found> {
+async function loadFound(db: Db, company: CompanyRow, quarterly: boolean): Promise<Found> {
   // peers that cannot be read take nothing from the company's own page
-  const [stored, peers] = await Promise.all([loadStored(db, company), fits(company) ? loadPeers(db, company).catch(() => null) : null]);
+  const [stored, peers] = await Promise.all([loadStored(db, company, quarterly), fits(company) ? loadPeers(db, company).catch(() => null) : null]);
   return { is: "company", stored, peers };
 }
 
 const DOCUMENT = "id, link, form, kind, is_amendment, period_start, period_end, filed";
 const FIGURE = "id, document_id, line_id, segment, period_start, period_end, value, unit, currency, place, note";
+const QUARTER = "kind, item_id, item_version, unit, fiscal_year, quarter, quarter_start, quarter_end, basis, period_start, period_end, value, currency, calculated, reason, detail, notes, restated, failed_checks, figure_ids, close_day, close_price";
 const MEASURE = "id, measure_id, measure_version, unit, segment, basis, fiscal_year, period_start, period_end, value, currency, reason, detail, notes, restated, failed_checks, close_day, close_price";
 
 async function loadLinks(db: Db, measures: { id: number }[]): Promise<Map<number, number[]>> {
@@ -258,12 +289,12 @@ async function yearly(db: Db, companies: string[], measures: string[]): Promise<
   return found.filter((m) => m.fiscal_year === latest.get(m.company_id));
 }
 
-async function loadStored(db: Db, company: CompanyRow): Promise<Stored> {
+async function loadStored(db: Db, company: CompanyRow, quarterly: boolean): Promise<Stored> {
   const [reading = null] = await rows<Reading>(db.from("readings").select(READING).eq("company_id", company.id).neq("outcome", ALREADY).order("ended_at", { ascending: false }).order("id", { ascending: false }).limit(1));
   const empty = { company, reading, industry: null, documents: [], figures: [], checks: [], measures: [], rests: new Map(), definitions: [], lines: [] };
   if (!fits(company)) return empty; // nothing is stored for it, and nothing would fit
   const of = <T,>(table: string, columns: string, order: string[]) => every<T>(db, table, columns, order, (query) => query.eq("company_id", company.id));
-  const [documents, figures, checks, measures, definitions, lines, [industry = null]] = await Promise.all([
+  const [documents, figures, checks, measures, definitions, lines, [industry = null], quarters] = await Promise.all([
     of<DocumentRow>("documents", DOCUMENT, ["filed", "id"]),
     of<FigureRow>("figures_current", FIGURE, ["id"]),
     of<CheckRow>("checks_current", "document_id, name, period_start, period_end, status, difference, because", ["id"]),
@@ -271,8 +302,10 @@ async function loadStored(db: Db, company: CompanyRow): Promise<Stored> {
     every<Definition>(db, "measure_definitions", "id, version, label, words, unit, places, better", ["id", "version"], (query) => query),
     every<LineRow>(db, "lines", "id, version, name, meaning, unit, statement, period", ["version", "id"], (query) => query),
     of<IndustryRow>("industries_current", "company_id, playbook, second_playbook, reason, created_by", ["company_id"]),
+    // quarters that cannot be read take nothing from the page: it says so
+    quarterly ? of<QuarterRow>("quarters_current", QUARTER, ["quarter_end", "kind", "item_id"]).catch(() => null) : undefined,
   ]);
-  return { ...empty, industry, documents, figures, checks, measures, rests: await loadLinks(db, measures), definitions, lines };
+  return { ...empty, quarters, industry, documents, figures, checks, measures, rests: await loadLinks(db, measures), definitions, lines };
 }
 
 /** A ticker he asked for that is not on the site: its name in the SEC's list, how its reading stands, and how long it may still take. */
@@ -303,7 +336,7 @@ async function loadAsked(db: Db, tickers: string[], companies: CompanyRow[], now
  *  order, at most `most` of them: a name the site does not have and nobody asked for is in `unknown`, one that was asked for and is not there
  *  (yet) is in `waiting`, a company named twice counts once, and those beyond `most` are in `over` and are not read. `companies` are those of
  *  his list; one read for a comparison is found by its name all the same. Null when the database did not answer. */
-export async function loadCompared(supabase: SupabaseClient, wanted: readonly string[], most = 4, now = new Date()): Promise<Compared | null> {
+export async function loadCompared(supabase: SupabaseClient, wanted: readonly string[], most = 4, now = new Date(), quarterly = false): Promise<Compared | null> {
   const db = schema(supabase);
   try {
     const companies = await every<CompanyRow>(db, "company_list", COMPANY, ["name", "id"], (query) => query);
@@ -315,7 +348,7 @@ export async function loadCompared(supabase: SupabaseClient, wanted: readonly st
     const [shown, over] = [found.slice(0, most), found.slice(most)];
     const isCompany = (one: CompanyRow | Waiting): one is CompanyRow => "id" in one;
     return {
-      companies: onList(companies), stored: await Promise.all(shown.filter(isCompany).map((company) => loadStored(db, company))), waiting: shown.filter((one): one is Waiting => !isCompany(one)),
+      companies: onList(companies), stored: await Promise.all(shown.filter(isCompany).map((company) => loadStored(db, company, quarterly))), waiting: shown.filter((one): one is Waiting => !isCompany(one)),
       order: shown.map((one) => (isCompany(one) ? (one.ticker ?? one.id) : one.ticker)),
       unknown: wanted.filter((_, i) => each[i] === undefined), over: over.map((one) => one.ticker ?? (isCompany(one) ? one.name : "")),
     };

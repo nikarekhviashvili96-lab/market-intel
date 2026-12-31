@@ -1,28 +1,30 @@
 // A company's page (SPEC-0026 REQ-2603 to REQ-2608, REQ-2617, REQ-2622; the owner's order of 2026-12-29): what the company is and
 // four large figures, a failed audit check in one line, the short summary, then the charts of Business, Quality and debt and
 // "Where the cash went", the line of stage 2, Peers, and everything else whole behind "More detail": all years, the statements,
-// the sources, what was restated or not reported, and every check. The page shows stored rows and calculates nothing
+// the sources, what was restated or not reported, and every check. The switch of the periods stands over all of it: this is Annual, and the
+// other two are ./SheetView. The page shows stored rows and calculates nothing
 // (lib/companies/view.ts) but the shares and one sum of the table of segments (lib/companies/segments.ts); every stored string is a text node, every address passed safeLink.
 import { CARD, CARD_GRID, CardBlock } from "@/app/components/CardBlock";
 import { TickerLogo } from "@/app/components/Logo";
 import { KPI_LABEL, KPI_VALUE, SectionCard } from "@/app/components/SectionCard";
 import { noIndustry, NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
 import type { Peers } from "@/lib/companies/peers";
+import type { Shown } from "@/lib/companies/periods";
 import { PICTURE, type Page, type Tile } from "@/lib/companies/view";
 import { lower, upper } from "@/lib/companies/words";
-import { SOURCE_LINK } from "@/lib/issue-look";
 import { cn } from "@/lib/utils";
 import { ExplainFrame, FigureButton, ReportLine } from "./Explain";
 import { Draft, IndustryBlock, IndustryNotes, PlaybookText } from "./Industry";
 import IndustryChoice from "./IndustryChoice";
 import PeersBlock from "./Peers";
+import PeriodSwitch from "./PeriodSwitch";
 import { CashPicture, Lines, RevenueBars, Spark } from "./Pictures";
 import SegmentsBlock from "./Segments";
-import { FailedNote, YearTable } from "./Tables";
+import SheetView, { FailedChecks, NotTheBusiness } from "./SheetView";
+import { YearTable, FailedNote } from "./Tables";
 
 const SUB = "type-body font-semibold max-sm:px-3";
 const count = (n: number): string => `${n} ${n === 1 ? "check" : "checks"}`;
-const list = (items: string[]): string => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join(""));
 
 /** The owner's own choice of the industry: at the heading "Industry", and in the head of a company that has no figures yet. */
 function Change({ page: { company, industry } }: { page: Page }) {
@@ -68,11 +70,12 @@ function Figure({ tile: { row, text, words, change, points, from, to } }: { tile
   return (
     <FigureButton label={row.label} words={row.words} details={row.details} period={row.details.at(0)?.period} className={cn(CARD, "flex flex-col items-stretch gap-1 text-left hover:bg-ctl-hover max-sm:p-3")} data-testid="tile">
       <span className={KPI_LABEL}>{row.label}</span>
+      {row.over ? <span className="type-meta -mt-1 leading-tight text-ink-2">{row.over}</span> : null}
       <span className={words ? "type-card-title" : KPI_VALUE} data-tile={row.id}>
         {text}
       </span>
       <span className="type-meta min-h-[17px] text-ink-2">{change}</span>
-      <Spark points={points} />
+      {points.length ? <Spark points={points} /> : null}
       <span aria-hidden="true" className="type-meta flex justify-between text-ink-3">
         <span>{from}</span>
         <span>{to}</span>
@@ -81,9 +84,9 @@ function Figure({ tile: { row, text, words, change, points, from, to } }: { tile
   );
 }
 
-export default function CompanyView({ page, note, peers = null }: { page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null }) {
-  const { years, twelve, reports, charts } = page;
-  const all = twelve ? [...years, twelve] : years;
+/** `view`, `said`, `sheet`: the periods the screen stands on (lib/companies/periods.ts); without them the page is Annual. */
+export default function CompanyView({ page, note, peers = null, view = "year", said = "", sheet = null }: Partial<Omit<Shown, "page">> & { page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null }) {
+  const { years, reports, charts } = page;
   const near = years.slice(-2).reverse();
   const last = near[0];
   const head = (
@@ -106,41 +109,44 @@ export default function CompanyView({ page, note, peers = null }: { page: Page; 
       </>
     );
   }
+  const address = (to: string) => `/companies/${encodeURIComponent(page.ticker ?? page.company)}?period=${to}`;
+  const top = (tiles: Tile[]) => (
+    <>
+      {head}
+      <PeriodSwitch view={view} to={address} said={said} replace />
+      {tiles.length ? (
+        <div className="grid grid-cols-2 gap-[var(--card-gap)] lg:grid-cols-4" data-testid="tiles">
+          {tiles.map((tile) => (
+            <Figure key={tile.row.id} tile={tile} />
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+  if (view !== "year") {
+    return (
+      <ExplainFrame reports={reports}>
+        <div className={CARD_GRID}>
+          {top(sheet && typeof sheet !== "string" ? sheet.tiles : [])}
+          {sheet && typeof sheet !== "string" ? <SheetView sheet={sheet} reports={reports} annual={address("year")} /> : (
+            <CardBlock label="Quarterly" data-testid="no-quarters">
+              <p className="type-body">{sheet}</p>
+            </CardBlock>
+          )}
+        </div>
+      </ExplainFrame>
+    );
+  }
   const cash = page.cash.filter((row) => row.cells.some((c) => c.value !== null));
   const against = [charts.cashFlow, charts.profit].flatMap((row) => row ?? []);
   const few = [...page.main, ...page.oneOffs.named];
   return (
     <ExplainFrame reports={peers ? [...reports, ...peers.reports] : reports}>
       <div className={CARD_GRID}>
-        {head}
-        {page.tiles.length ? (
-          <div className="grid grid-cols-2 gap-[var(--card-gap)] lg:grid-cols-4" data-testid="tiles">
-            {page.tiles.map((tile) => (
-              <Figure key={tile.row.id} tile={tile} />
-            ))}
-          </div>
-        ) : null}
+        {top(page.tiles)}
 
-        {page.notTheBusiness.length ? (
-          <div className={cn(CARD, "type-body flex flex-col gap-3 py-3 sm:py-3")} data-testid="not-the-business">
-            {page.notTheBusiness.map(({ sentence, sources }, i) => (
-              <div key={sentence} className="flex flex-col gap-1" data-testid="not-the-business-period">
-                <p className="max-w-3xl">
-                  {i ? null : <span className="font-semibold">Read the profit with care. </span>}
-                  {sentence}
-                </p>
-                {sources.map(({ text, href }) => (href ? <a key={text} href={href} {...SOURCE_LINK} className="type-meta inline-flex min-h-11 items-center self-start text-primary underline underline-offset-2 sm:min-h-6">{text}</a> : <span key={text} className="type-meta text-ink-2">{text}</span>))}
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        {page.checks.failed.map((c) => (
-          <p key={`${c.name} ${c.day}`} className={cn(CARD, "type-body py-3 sm:py-3")} data-testid="failed-check">
-            <span className="font-semibold text-down-text">An audit check failed:</span> “{c.name}” does not hold at {c.day}{c.difference ? `, off by ${c.difference}` : ""}
-            {c.touches.length ? `. It touches the figures of ${list(c.touches)}` : ""}. <ReportLine report={reports[c.reports[0]]} />
-          </p>
-        ))}
+        <NotTheBusiness found={page.notTheBusiness} />
+        <FailedChecks failed={page.checks.failed} reports={reports} />
 
         <CardBlock title="In short" data-testid="summary">
           {page.summary?.length ? <p className="max-w-3xl text-[15px] leading-relaxed">{page.summary.join(" ")}</p> : <p className="type-body text-ink-2">No summary: no sentence put together from the figures passed its check.</p>}
@@ -155,7 +161,7 @@ export default function CompanyView({ page, note, peers = null }: { page: Page; 
             {charts.margins.length ? <Lines title="Margins: what is left of revenue" rows={charts.margins} periods={years} data-testid="margins-picture" /> : null}
           </div>
           <div className="mt-6 max-sm:hidden">
-            <YearTable quiet label="Business" rows={page.businessTable} periods={all} />
+            <YearTable quiet label="Business" rows={page.businessTable} periods={years} />
           </div>
           <SegmentsBlock segments={page.segments} />
         </SectionCard>
@@ -250,8 +256,7 @@ const TEXT = "type-body text-ink-2 max-sm:px-3";
 
 /** What is stored and not needed at a first look; unfolding it asks nothing of anybody. */
 function More({ page }: { page: Page }) {
-  const { industry, more, reports, years, twelve } = page;
-  const all = twelve ? [...years, twelve] : years;
+  const { industry, more, reports, years } = page;
   return (
     <details className={cn(CARD, "group/more")} data-testid="more">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
@@ -261,7 +266,7 @@ function More({ page }: { page: Page }) {
       <div className="mt-3 flex flex-col border-t">
         <Fold title="All measures, all years" data-testid="more-measures">
           <div>
-            <YearTable label="All measures" rows={more.measures} periods={all} />
+            <YearTable label="All measures" rows={more.measures} periods={years} />
             <FailedNote rows={more.measures} />
           </div>
           {more.priced ? (
