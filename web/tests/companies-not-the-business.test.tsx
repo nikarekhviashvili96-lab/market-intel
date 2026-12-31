@@ -8,6 +8,7 @@ import type { PeerRows, Stored } from "@/lib/companies/load";
 import { findIn, isLarge, LARGE, noteOf, REASONS, RULE_MEASURES, sentenceOf, type Basis, type Reason } from "@/lib/companies/not-the-business";
 import { PEER_MEASURES } from "@/lib/companies/peer-rules";
 import { buildPeers } from "@/lib/companies/peers";
+import { annualOnly, buildShown } from "@/lib/companies/periods";
 import { buildPage } from "@/lib/companies/view";
 
 const M = 1e6;
@@ -111,6 +112,8 @@ function stored(tables: ReturnType<typeof companiesTables>, ticker = "ZZTOOL"): 
   for (const link of of("measure_figures") as { measure_id: number; figure_id: number }[]) rests.set(link.measure_id, [...(rests.get(link.measure_id) ?? []), link.figure_id]);
   return structuredClone({ company, rests, reading: null, documents: of("documents"), figures: of("figures_current"), checks: of("checks_current"), measures: of("measures_current"), definitions: tables.measure_definitions, lines: tables.lines, industry: of("industries_current")[0] ?? null }) as unknown as Stored;
 }
+/** The page in Annual, as the site draws it: the fiscal years alone. */
+const annual = (stored: Stored) => buildShown(stored, "year").page;
 const draw = (page: ReturnType<typeof buildPage>) => new DOMParser().parseFromString(renderToStaticMarkup(<CompanyView page={page} />), "text/html");
 const notes = (page: ReturnType<typeof buildPage>, id: string, period: string) => [...page.more.measures, ...(page.more.priced?.rows ?? []), ...page.more.statements.flatMap((s) => s.rows)].filter((r) => r.id === id).flatMap((r) => r.details.find((d) => d.period.startsWith(period))?.notes ?? []).join(" ");
 
@@ -121,25 +124,29 @@ describe("the page, on an invented company", () => {
   it("without a large amount there is no sentence and no note", () => {
     const quiet = buildPage(stored(companiesTables()));
     expect(quiet.notTheBusiness).toEqual([]);
-    expect(draw(quiet).querySelector('[data-testid="not-the-business"]')).toBeNull();
+    expect(draw(annual(stored(companiesTables()))).querySelector('[data-testid="not-the-business"]')).toBeNull();
     expect(JSON.stringify(quiet)).not.toContain("this figure rests on it");
   });
-  it("one sentence for the last twelve months and one for the last fiscal year, between the large figures and In short", () => {
-    const doc = draw(page);
+  it("one sentence for the period on the screen, between the large figures and In short; the last twelve months have theirs on their own", () => {
+    expect(page.notTheBusiness.map(({ year }) => year)).toEqual([null, 2026]);
+    const doc = draw(annual(stored(gains)));
     const box = doc.querySelectorAll('[data-testid="not-the-business"]');
     expect([box.length, box[0].textContent!.match(/Read the profit with care\./g)!.length], "one box, its bold start once").toEqual([1, 1]);
     const said = [...box[0].querySelectorAll('[data-testid="not-the-business-period"]')];
     expect(said.map((el) => el.textContent)).toEqual([
-      expect.stringContaining("Read the profit with care. In the twelve months to Sep 30, 2026, $1.45 billion of income did not come from the business itself (interest received and gains on investments count here)."),
-      expect.stringContaining("In fiscal 2026, a gain of $860 million on things the company sold is not income of the business itself. It lifts net income and earnings per share. If the company counts it inside operating income, that figure, its margin and EBITDA are higher too, and without it there would be an operating income of $850 million."),
+      expect.stringContaining("Read the profit with care. In fiscal 2026, a gain of $860 million on things the company sold is not income of the business itself. It lifts net income and earnings per share. If the company counts it inside operating income, that figure, its margin and EBITDA are higher too, and without it there would be an operating income of $850 million."),
     ]);
     expect(doc.querySelector('[data-testid="tiles"]')!.nextElementSibling).toBe(box[0]);
-    expect(said.map((el) => el.querySelectorAll("a").length), "no reason, no source").toEqual([0, 0]);
+    expect(said.map((el) => el.querySelectorAll("a").length), "no reason, no source").toEqual([0]);
+    const twelve = buildShown(stored(gains), "twelve").sheet;
+    expect(typeof twelve === "object" && twelve?.gains.map((one) => one.sentence)).toEqual([
+      expect.stringContaining("In the twelve months to Sep 30, 2026, $1.45 billion of income did not come from the business itself (interest received and gains on investments count here)."),
+    ]);
     expect(said.map((el) => el.textContent).join()).not.toMatch(/[—·]/);
   });
   it("a typed reason brings its source with page and day", () => {
     const reason: Reason = { ticker: "ZZTOOL", period: "fiscal year", end: "2026-06-30", kind: "disposals", inside_operating_income: true, why: "it came mainly from the sale of an invented mill", sources: [{ name: "Invented, annual report 2026", link: "https://invented.example/report.pdf", page: 7, read: "2026-12-30" }] };
-    const [, year] = draw(buildPage(stored(gains), [reason])).querySelectorAll('[data-testid="not-the-business-period"]');
+    const [year] = draw(buildPage(annualOnly(stored(gains)), [reason])).querySelectorAll('[data-testid="not-the-business-period"]');
     expect(year.textContent).toContain("it came mainly from the sale of an invented mill. It stands inside operating income");
     expect([year.querySelector("a")!.textContent, year.querySelector("a")!.getAttribute("href")]).toEqual(["Invented, annual report 2026, page 7, read on Dec 30, 2026", "https://invented.example/report.pdf"]);
   });

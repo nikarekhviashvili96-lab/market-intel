@@ -39,8 +39,8 @@ export type Period = { key: string; year: number | null; head: string; name: str
 /** What stands behind one value: the figures it rests on, their reports, and all that must be said beside it. A row's details
  *  begin with the newest period. */
 export type Detail = { period: string; text: string; empty: boolean; from: [line: string, value: string][]; reports: number[]; notes: string[] };
-export type Cell = { text: string; full: string; value: number | null; reason: string | null; restated: boolean; failed: string[] };
-export type Row = { id: string; label: string; words: string; cells: Cell[]; details: Detail[] };
+export type Cell = { text: string; full: string; value: number | null; reason: string | null; restated: boolean; failed: string[]; /** A quarter no report gives: made from year-to-date figures. */ calculated?: boolean };
+export type Row = { id: string; label: string; words: string; cells: Cell[]; details: Detail[]; /** In the quarterly view: what the row's values are over, where it is not simply the quarter. */ over?: string };
 export type Report = { text: string; filed: string; amended: boolean; href: string | null };
 export type FailedCheck = { name: string; day: string; difference: string; reports: number[]; /** The fiscal years whose shown figures rest on it. */ touches: string[] };
 /** One of the four large figures on top: the last fiscal year's stored value, what it was the year before, and the five years as a small line. */
@@ -84,7 +84,7 @@ export type Page = {
   filed: string | null;
   tiles: Tile[];
   /** Large gains or losses outside the business in the last twelve months and the last fiscal year, one text each, or two when one sale brought a gain and another a loss. */
-  notTheBusiness: { sentence: string; sources: { text: string; href: string | null }[] }[];
+  notTheBusiness: { /** Its fiscal year; null: the last twelve months. */ year: number | null; sentence: string; sources: { text: string; href: string | null }[] }[];
   /** What the charts draw, each row over the fiscal years; a row without a figure in any year is not here. */
   charts: { revenue: Row | null; growth: Row | null; margins: Row[]; cashFlow: Row | null; profit: Row | null };
   /** Quality and debt on the main view: the last year and the one before. */
@@ -116,13 +116,15 @@ export type Page = {
   };
 };
 
-const place = (order: string[], id: string): number => (order.indexOf(id) + 1 || order.length + 1) - 1;
-const group = <T,>(items: readonly T[], key: (item: T) => string): T[][] => {
+export const place = (order: string[], id: string): number => (order.indexOf(id) + 1 || order.length + 1) - 1;
+export const group = <T,>(items: readonly T[], key: (item: T) => string): T[][] => {
   const found = new Map<string, T[]>();
   for (const item of items) found.set(key(item), [...(found.get(key(item)) ?? []), item]);
   return [...found.values()];
 };
 const newest = (a: DocumentRow, b: DocumentRow): number => a.filed.localeCompare(b.filed) || Number(a.is_amendment) - Number(b.is_amendment) || (a.link ?? "").localeCompare(b.link ?? "");
+/** The reports, the newest first: everything else names one by its place here. */
+export const reportOrder = (stored: Pick<Stored, "documents">): DocumentRow[] => [...stored.documents].sort((a, b) => newest(b, a));
 /** The notes of a figure that only stands in for another, as ingest/companies/figures.py `stand_in` knows them. */
 const STAND_INS = [
   "counted as none", "balance-sheet amount", "cash is taken from a name that would also hold restricted cash",
@@ -132,9 +134,31 @@ const STAND_INS = [
  *  filing does not name, which counts only where there is nothing better for that day. */
 const standIn = ({ note }: FigureRow): number => (note?.includes("not named in this filing") ? 2 : STAND_INS.some((text) => note?.includes(text)) ? 1 : 0);
 
+/** The figures a value rests on, in the order of our lines, one line's newest period first, whatever order they are stored in. */
+export const inOrder = (used: readonly FigureRow[]): FigureRow[] =>
+  [...used].sort((a, b) => place(LINE_ORDER, a.line_id) - place(LINE_ORDER, b.line_id) || a.line_id.localeCompare(b.line_id) || b.period_end.localeCompare(a.period_end) || (b.period_start ?? "").localeCompare(a.period_start ?? "") || a.id - b.id);
+/** These figures written out: the line's name, its period where one line stands there twice, and the amount. */
+export const workedOut = (used: readonly FigureRow[], lineName: (id: string) => string): [string, string][] =>
+  used.map((f) => {
+    const several = used.some((other) => other !== f && other.line_id === f.line_id); // one line at two periods: each says which
+    const when = !several ? "" : f.period_start ? ` (${formatDate(f.period_start)} to ${formatDate(f.period_end)})` : ` (${formatDate(f.period_end)})`;
+    return [`${lineName(f.line_id)}${when}`, long(f.value, f.unit, f.currency)];
+  });
+/** Net debt to EBITDA below zero is no multiple to read: with more cash than debt it says so; with a negative EBITDA it means nothing. */
+export const wordsBelowZero = (id: string, value: number | null | undefined, netDebt: number | null | undefined): string | null =>
+  !/^net_debt_to_ebitda/.test(id) || value === null || value === undefined || value >= 0 ? null : (netDebt ?? 0) < 0 ? NET_CASH : NO_MEANING;
+export const inWords = (cell: Cell, words: string, amount: string): Cell => ({ ...cell, text: words === NET_CASH ? "net cash" : "no meaning", full: `${upper(words)} (${amount})` });
+export const noteBelowZero = (words: string): string => (words === NET_CASH ? "Cash and short-term investments are larger than the debt, so net debt and this ratio are below zero." : "EBITDA is below zero, so the ratio says nothing.");
+/** What a large figure says; `words`: words stand where a number would mislead. */
+export function tileText(now: Cell, dollars: boolean): { text: string; words: boolean } {
+  const words = now.value === null || now.text === "net cash" || now.text === "no meaning";
+  // the minus sign stands before the dollar sign, as in every sentence: −$825M
+  return { words, text: now.value === null ? upper(now.reason === NO_DIVISOR ? NO_MEANING : now.text) : words ? upper(now.full.replace(/ \(.*$/, "")) : dollars ? now.text.replace(/^(−?)/, "$1$$") : now.text };
+}
+
 export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS): Page {
-  // ── the reports, the newest first; everything else names one by its place here
-  const documents = [...stored.documents].sort((a, b) => newest(b, a));
+  // ── the reports
+  const documents = reportOrder(stored);
   const placeOf = new Map(documents.map((d, i) => [d.id, i]));
   const reports = documents.map((d): Report => ({
     text: `${upper(d.kind)} report to ${formatDate(d.period_end)} (${d.form})`,
@@ -193,14 +217,8 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
 
   const detailOf = (m: MeasureRow | undefined, period: Period): Detail => {
     if (!m) return { period: period.name, text: upper(NOT_CALCULATED), empty: true, from: [], reports: [], notes: [] };
-    // in the order of our lines, one line's newest period first, whatever order they are stored in
-    const used = (stored.rests.get(m.id) ?? []).flatMap((id) => figures.get(id) ?? [])
-      .sort((a, b) => place(LINE_ORDER, a.line_id) - place(LINE_ORDER, b.line_id) || a.line_id.localeCompare(b.line_id) || b.period_end.localeCompare(a.period_end) || (b.period_start ?? "").localeCompare(a.period_start ?? "") || a.id - b.id);
-    const from = used.map((f): [string, string] => {
-      const several = used.some((other) => other !== f && other.line_id === f.line_id); // one line at two periods: each says which
-      const when = !several ? "" : f.period_start ? ` (${formatDate(f.period_start)} to ${formatDate(f.period_end)})` : ` (${formatDate(f.period_end)})`;
-      return [`${lineName(f.line_id)}${when}`, long(f.value, f.unit, f.currency)];
-    });
+    const used = inOrder((stored.rests.get(m.id) ?? []).flatMap((id) => figures.get(id) ?? []));
+    const from = workedOut(used, lineName);
     return {
       period: period.name,
       text: m.value === null ? `${upper(m.reason ?? NOT_CALCULATED)}${m.detail ? ` — ${plainDays(m.detail)}` : ""}` : long(m.value, m.unit, m.currency),
@@ -228,16 +246,14 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
       // the words are those of the version the newest value was made with
       const made = stands.findLast((m) => m !== undefined);
       const said = (made && definitions.get(`${d.id} ${made.measure_version}`)) ?? d;
-      // net debt to EBITDA below zero is no multiple to read: with more cash than debt it says so; with a negative EBITDA it means nothing
-      const below = (m: MeasureRow | undefined, p: Period): string | null =>
-        !/^net_debt_to_ebitda/.test(d.id) || !m || m.value === null || m.value >= 0 ? null : (cellOf.get(`${d.id.replace("_to_ebitda", "")}||${p.year ?? "twelve"}`)?.value ?? 0) < 0 ? NET_CASH : NO_MEANING;
+      const below = (m: MeasureRow | undefined, p: Period): string | null => wordsBelowZero(d.id, m?.value, cellOf.get(`${d.id.replace("_to_ebitda", "")}||${p.year ?? "twelve"}`)?.value);
       const cells = stands.map((m, i): Cell => {
         const words = below(m, periods[i]);
-        return words ? { ...measureCell(m), text: words === NET_CASH ? "net cash" : "no meaning", full: `${upper(words)} (${long(m!.value!, m!.unit, m!.currency)})` } : measureCell(m);
+        return words ? inWords(measureCell(m), words, long(m!.value!, m!.unit, m!.currency)) : measureCell(m);
       });
       const details = periods.map((p, i) => {
         const [detail, words] = [detailOf(stands[i], p), below(stands[i], p)];
-        return { end: p.end, detail: words ? { ...detail, text: cells[i].full, notes: [words === NET_CASH ? "Cash and short-term investments are larger than the debt, so net debt and this ratio are below zero." : "EBITDA is below zero, so the ratio says nothing.", ...detail.notes] } : detail };
+        return { end: p.end, detail: words ? { ...detail, text: cells[i].full, notes: [noteBelowZero(words), ...detail.notes] } : detail };
       });
       return { id: d.id, label: said.label, words: said.words, cells, details: details.sort((a, b) => b.end.localeCompare(a.end)).map((one) => one.detail) };
     });
@@ -382,10 +398,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     const [now, was] = [row.cells.at(-1)!, before ? row.cells.at(-2)! : null];
     const m = cellOf.get(`${id}||${lastYear.year}`);
     const grew = cellOf.get(`${id === "revenue_shown" ? "revenue_growth" : `${id}_growth`}||${lastYear.year}`)?.value ?? null;
-    const words = now.value === null || now.text === "net cash" || now.text === "no meaning";
-    // the minus sign stands before the dollar sign, as in every sentence: −$825M
-    const dollars = m?.unit === "money" && m.currency === "USD" ? now.text.replace(/^(−?)/, "$1$$") : now.text;
-    const text = now.value === null ? upper(now.reason === NO_DIVISOR ? NO_MEANING : now.text) : words ? upper(now.full.replace(/ \(.*$/, "")) : dollars;
+    const { text, words } = tileText(now, m?.unit === "money" && m.currency === "USD");
     const change = !before ? null : grew !== null && grew !== 0 ? `${grew > 0 ? "Up" : "Down"} ${percent(Math.abs(grew))} on ${before.head}` : was && was.value !== null ? `${was.text} in ${before.head}` : null;
     return [{ row, text, words, change, points: row.cells.map((c) => (c.text === "no meaning" ? null : c.value)), from: years[0].head, to: lastYear.head }];
   });
@@ -400,6 +413,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     filed: stored.company.latest_filed ? formatDate(stored.company.latest_filed) : null,
     tiles,
     notTheBusiness: [twelve, last].flatMap((p) => (p ? (foundIn.get(p) ?? []).filter((found, _, [first]) => found.kind === first.kind).map((found) => ({
+      year: p.year,
       sentence: sentenceOf(found, { said: said(p) }),
       sources: (found.reason?.sources ?? []).map((s) => ({ text: `${s.name}${s.page === null ? "" : `, page ${s.page}`}, read on ${formatDate(s.read)}`, href: safeLink(s.link) })),
     })) : [])),

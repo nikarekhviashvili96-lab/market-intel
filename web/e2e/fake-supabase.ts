@@ -8,7 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
-import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers } from "./companies-sample";
+import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers, withQuarters } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1210,6 +1210,7 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   ...Object.fromEntries(Object.entries(companiesTables()).map(([table, rows]) => [`companies.${table}`, rows])),
   "companies.peers_current": [],
   "companies.listings_current": [],
+  "companies.quarters_current": [],
   "companies.list_measures": listMeasures(companiesTables().measures_current),
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
@@ -1389,6 +1390,7 @@ function flagForToday(id: string | null): boolean {
 function putCompanies(tables: ReturnType<typeof companiesTables>) {
   for (const [table, rows] of Object.entries(tables)) TABLES[`companies.${table}`] = rows;
   TABLES["companies.peers_current"] = [];
+  TABLES["companies.quarters_current"] = tables.quarters_current ?? [];
   TABLES["companies.list_measures"] = listMeasures(tables.measures_current);
   companyListings = [];
   companyHidden = null;
@@ -1827,6 +1829,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       ...TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ")),
       ...closes.flatMap(([ticker, start, drift, seed, cut]) => demoCloses(start, drift, seed).slice(-400).slice(0, 400 - cut).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" }))),
     ];
+    return send(req, res, 204);
+  }
+  // the owner's order of 2026-12-31, "periods never mix": two more with their quarters; /__fake/reset takes them away
+  if (req.method === "POST" && url.pathname === "/__fake/quarters") {
+    putCompanies(withQuarters(withCompared(companiesTables())));
     return send(req, res, 204);
   }
   // the owner's order of 2026-12-30: ZZTOOL with invented one-off gains; /__fake/reset takes them away

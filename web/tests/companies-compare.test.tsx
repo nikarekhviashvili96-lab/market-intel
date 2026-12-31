@@ -100,7 +100,8 @@ describe("the warnings (AC-2615)", () => {
   });
   it("the last twelve months: the company with a later quarter names them, and one without is said to show its fiscal year", async () => {
     const { compare } = await compared(["ZZTOOL", "ZZFORG"], "twelve");
-    expect(compare.columns.map((c) => c.period)).toEqual(["12m to Sep 2026", "FY2026"]);
+    expect(compare.columns.map((c) => c.period)).toEqual(["12 months", "FY2026"]);
+    expect(compare.columns.map((c) => c.ends)).toEqual(["Sep 30, 2026", "Jun 30, 2026"]);
     expect(compare.warnings).toEqual(["No quarterly report since the year end, so the last twelve months are the fiscal year: ZZFORG."]);
     expect(texts(compare, "profitability", "operating_margin")[0]).toBe("17.0%");
   });
@@ -204,7 +205,7 @@ describe("the cells and the best figure (REQ-2615)", () => {
 });
 
 describe("price over time (REQ-2614)", () => {
-  const columns = [["a", "AAA"], ["b", "BBB"], ["c", null], ["d", "DDD"]].map(([id, ticker], place) => ({ id: id!, key: id!, short: ticker ?? "No ticker", name: "Invented", ticker, href: "/", place, period: null, periodName: null }));
+  const columns = [["a", "AAA"], ["b", "BBB"], ["c", null], ["d", "DDD"]].map(([id, ticker], place) => ({ id: id!, key: id!, short: ticker ?? "No ticker", name: "Invented", ticker, href: "/", place, period: null, periodName: null, ends: null }));
   const days = (from: number, to: number, value: (day: number) => number) => Array.from({ length: to - from + 1 }, (_, i) => ({ date: `2026-11-${String(from + i).padStart(2, "0")}`, value: value(from + i) }));
   it("every line starts at 100 on the first day all of them have; a company without a stored close says so", () => {
     const closes = new Map([["AAA", [{ date: "2026-11-02", value: 50 }, { date: "2026-11-03", value: 55 }, { date: "2026-11-04", value: 60 }]], ["BBB", [{ date: "2026-11-03", value: 200 }, { date: "2026-11-04", value: 190 }]]]);
@@ -293,8 +294,8 @@ describe("the page", () => {
   it("every link of the page carries the whole choice; a company keeps its colour on every angle", async () => {
     const doc = await page(FOUR, "debt");
     const links = [...doc.querySelectorAll('nav[aria-label="Angle"] a, nav[aria-label="Period"] a, [data-testid="compare-glance"] a')].map((a) => a.getAttribute("href")!);
-    expect(links.length).toBe(12);
-    for (const href of links) expect(href).toMatch(/^\/companies\/compare\?companies=ZZTOOL,ZZFORG,ZZMILL,ZZLOSS&angle=[a-z]+&period=(year|twelve)$/);
+    expect(links.length).toBe(13);
+    for (const href of links) expect(href).toMatch(/^\/companies\/compare\?companies=ZZTOOL,ZZFORG,ZZMILL,ZZLOSS&angle=[a-z]+&period=(year|quarter|twelve)$/);
     expect(doc.querySelector('nav[aria-label="Angle"] [aria-current="page"]')?.textContent).toBe("Debt");
     expect([...doc.querySelectorAll('nav[aria-label="Angle"] a')].map((a) => a.textContent)).not.toContain("Industry");
     for (const angle of ["growth", "multiples"] as const) {
