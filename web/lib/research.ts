@@ -70,14 +70,18 @@ export type FigureCell = {
   notReviewed: boolean;
   formula: string | null;
   of: Figure[];
+  /** What stands beside it: another source's figure of the same date that differs, and one adopted for a later date. */
+  also: (Figure & { kind: "another source" | "later" })[];
 };
 export type Labelled = { label: string; cell: FigureCell };
-export type Series = { label: string; scope: string | null; method: string[]; cells: FigureCell[] };
+/** `otherDates`: what no column holds: a mid-year value, and a source whose years end before the table's. */
+export type Series = { label: string; scope: string | null; method: string[]; cells: FigureCell[]; otherDates: Figure[] };
 export type BankRow = { bank: string; assets: FigureCell; share: FigureCell; owner: FigureCell; systemic: FigureCell };
 /** The tables of the topic "Banking Sector Overview" (ingest/research/banking.py `for_page`); no other report has them. */
 export type Banking = {
   keyFigures: Labelled[];
-  banks: { date: string | null; rows: BankRow[]; top: Labelled[] };
+  /** `note`: which banks are of another date, and why no share of the largest was calculated. */
+  banks: { date: string | null; rows: BankRow[]; top: Labelled[]; note: string | null };
   soundness: { years: string[]; rows: Series[]; apart: Series[] };
   note: string;
 };
@@ -179,6 +183,7 @@ const fieldDate = (v: unknown): string | null => {
 function readBanking(raw: unknown, citesOf: (entry: Record<string, unknown>) => Cite[], isPressOnly: (entry: Record<string, unknown>) => boolean): Banking | null {
   if (raw === null || raw === undefined) return null;
   insist(isRecord(raw));
+  const figure = (f: Record<string, unknown>): Figure => ({ label: said(f.label, 300), shown: said(f.shown, 200), date: fieldDate(f.date), cites: citesOf(f) });
   const cell = (c: unknown): FigureCell => {
     insist(isRecord(c) && STATES.includes(c.state as string) && (c.not_reviewed === undefined || c.not_reviewed === true));
     const state = c.state as FigureCell["state"];
@@ -190,7 +195,11 @@ function readBanking(raw: unknown, citesOf: (entry: Record<string, unknown>) => 
       cites: state === "found" ? citesOf(c) : [],
       pressOnly: isPressOnly(c), notReviewed: c.not_reviewed === true,
       formula: state === "calculated" ? said(c.formula, 200) : null,
-      of: state === "calculated" ? each(c.of, 8, (f): Figure => ({ label: said(f.label, 300), shown: said(f.shown, 200), date: fieldDate(f.date), cites: citesOf(f) }), 2) : [],
+      of: state === "calculated" ? each(c.of, 8, figure, 2) : [],
+      also: c.also === undefined ? [] : each(c.also, 6, (f) => {
+        insist(f.kind === "another source" || f.kind === "later");
+        return { ...figure(f), kind: f.kind };
+      }, 1),
     };
   };
   const labelled = (r: Record<string, unknown>): Labelled => ({ label: said(r.label, 120), cell: cell(r.cell) });
@@ -199,11 +208,11 @@ function readBanking(raw: unknown, citesOf: (entry: Record<string, unknown>) => 
   const years = strings(soundness.years, 0, 5, 4);
   const series = (r: Record<string, unknown>): Series => {
     insist(Array.isArray(r.cells) && r.cells.length === years.length);
-    return { label: said(r.label, 120), scope: maybe(r.scope, 60), method: strings(r.method, 0, 10, 400), cells: r.cells.map(cell) };
+    return { label: said(r.label, 120), scope: maybe(r.scope, 60), method: strings(r.method, 0, 10, 400), cells: r.cells.map(cell), otherDates: r.other_dates === undefined ? [] : each(r.other_dates, 3, figure) };
   };
   return {
     keyFigures: each(raw.key_figures, 40, labelled, 1),
-    banks: { date: fieldDate(banks.date), rows: each(banks.rows, 10, (r) => ({ bank: said(r.bank, 200), assets: cell(r.assets), share: cell(r.share), owner: cell(r.owner), systemic: cell(r.systemic) })), top: each(banks.top, 2, labelled) },
+    banks: { date: fieldDate(banks.date), rows: each(banks.rows, 10, (r) => ({ bank: said(r.bank, 200), assets: cell(r.assets), share: cell(r.share), owner: cell(r.owner), systemic: cell(r.systemic) })), top: each(banks.top, 2, labelled), note: maybe(banks.note, 1000) },
     soundness: { years, rows: each(soundness.rows, 12, series), apart: each(soundness.apart, 60, series) },
     note: said(raw.note, 400),
   };

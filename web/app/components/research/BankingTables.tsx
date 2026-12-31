@@ -54,7 +54,13 @@ function Value({ cell, isPlain = false }: { cell: FigureCell; isPlain?: boolean 
       {cell.pressOnly ? <span className={`block ${SMALL}`}>({PRESS_ONLY})</span> : null}
       {cell.notReviewed ? <span className={`block ${SMALL}`}>Not reviewed</span> : null}
       {cell.state === "refused" ? <span className={`block break-all ${SMALL}`}>{cell.hosts.join(", ")}</span> : null}
-      {cell.reason ? <span className={`block ${SMALL}`}>{cell.reason.replace(/^n/, "N")}</span> : null}
+      {cell.reason ? <span className={`block ${SMALL}`}>{cell.reason[0].toUpperCase() + cell.reason.slice(1)}</span> : null}
+      {cell.also.map((f, i) => (
+        <span key={i} className={`block ${SMALL}`} data-testid="research-beside">
+          {f.kind === "later" ? `From ${f.date ? dateSaid(f.date) : "a later date"}: ` : "Another source: "}
+          <Figure shown={f.shown} cites={f.cites} />
+        </span>
+      ))}
       {cell.formula ? (
         <details className="group" data-testid="research-calculated">
           <summary className={`relative flex min-h-6 w-fit cursor-pointer items-center underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] hover:text-primary print:text-xs! print:no-underline ${SMALL}`}>Calculated</summary>
@@ -179,7 +185,7 @@ function Years({ label, years, rows }: { label: string; years: string[]; rows: S
       </thead>
       <tbody role="rowgroup" className="block leading-snug sm:table-row-group normal-nums">
         {rows.map((row, r) => {
-          const isMissing = row.cells.every((c) => c.shown === null);
+          const isMissing = row.cells.every((c) => c.shown === null) && row.otherDates.length === 0;
           const refused = row.cells.find((c) => c.state === "refused");
           return (
             <tr key={r} role="row" className={`grid grid-cols-5 gap-x-2 gap-y-1.5 ${ROW}`} data-testid="research-ratio">
@@ -191,6 +197,11 @@ function Years({ label, years, rows }: { label: string; years: string[]; rows: S
                 {row.method.map((said, i) => (
                   <span key={i} className={`block ${SMALL}`}>
                     Method: {said}
+                  </span>
+                ))}
+                {row.otherDates.map((f, i) => (
+                  <span key={i} className={`block ${SMALL}`} data-testid="research-other-date">
+                    {f.date ? dateSaid(f.date) : "Date not confirmed"}: <Figure shown={f.shown} cites={f.cites} />
                   </span>
                 ))}
               </th>
@@ -243,6 +254,11 @@ export default function BankingTables({ banking: { keyFigures, banks, soundness,
         ) : (
           <p className="text-sm text-muted-foreground">No bank with its figures was found.</p>
         )}
+        {banks.note ? (
+          <p className={`max-w-[620px] ${SMALL}`} data-testid="research-banks-note">
+            {banks.note.replace(/\b(?:19|20)\d\d(?:-\d\d(?:-\d\d)?|-Q[1-4])?(?![\w-])/g, dateSaid)}
+          </p>
+        ) : null}
         <dl className="flex flex-col gap-2 text-sm leading-snug">
           {banks.top.map(({ label, cell }) => (
             <div key={label} className="grid grid-cols-2 gap-x-3 sm:flex sm:gap-x-6">
