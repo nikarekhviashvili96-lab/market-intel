@@ -8,7 +8,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from "r
 import type { Detail, Report } from "@/lib/companies/view";
 import { SOURCE_LINK } from "@/lib/issue-look";
 
-type Asked = { label: string; words: string; details: Detail[]; /** The period whose figure was tapped: it stands first. */ period?: string };
+type Asked = { label: string; /** The exact name, where `label` is an everyday one. */ exact?: string; words: string; details: Detail[]; /** The period whose figure was tapped: it stands first. */ period?: string };
 const Reports = createContext<Report[]>([]);
 const Ask = createContext<(asked: Asked) => void>(() => {});
 
@@ -51,6 +51,7 @@ export function ExplainFrame({ reports, children }: { reports: Report[]; childre
                 Close
               </button>
             </div>
+            {asked.exact ? <p className="type-meta -mt-2 text-ink-2" data-testid="explain-exact">{asked.exact}</p> : null}
             <p>{asked.words}</p>
             <ul className="flex flex-col divide-y divide-[var(--rule)] border-t">
               {[...asked.details.filter((d) => d.period === asked.period), ...asked.details.filter((d) => d.period !== asked.period)].map((d) => (
@@ -96,24 +97,24 @@ function Links({ reports }: { reports: number[] }) {
 /** A figure that a tap opens: the window of its row, with this figure's period first. `className` gives it its look and its room
  *  for a finger; what it shows are its children, and `shown` is their text: the spoken name holds it beside the whole figure, so
  *  that a reader who speaks what he sees reaches it. Without `shown` the children are the name (a large figure says its own). */
-export function FigureButton({ label, words, details, period, shown, className, children, ...rest }: Asked & { shown?: string; className?: string; children: React.ReactNode; "data-testid"?: string }) {
+export function FigureButton({ label, exact, words, details, period, shown, className, children, ...rest }: Asked & { shown?: string; className?: string; children: React.ReactNode; "data-testid"?: string }) {
   const ask = useContext(Ask);
   const whole = details.find((d) => d.period === period)?.text ?? "";
   const name = shown === undefined ? undefined : `${label}${period ? `, ${period}` : ""}: ${whole}${whole.includes(shown) ? "" : `, ${shown}`}`;
   return (
-    <button type="button" aria-haspopup="dialog" aria-label={name} onClick={() => ask({ label, words, details, period })} className={className} data-figure="" {...rest}>
+    <button type="button" aria-haspopup="dialog" aria-label={name} onClick={() => ask({ label, exact, words, details, period })} className={className} data-figure="" {...rest}>
       {children}
     </button>
   );
 }
 
-export function ExplainButton({ label, words, details }: Asked) {
+export function ExplainButton({ label, exact, words, details }: Asked) {
   const ask = useContext(Ask);
   return (
     <button
       type="button"
       aria-haspopup="dialog"
-      onClick={() => ask({ label, words, details })}
+      onClick={() => ask({ label, exact, words, details })}
       className="inline-flex min-h-11 items-center text-left font-medium normal-nums text-foreground underline decoration-ctl-border decoration-dotted underline-offset-4 hover:decoration-solid sm:min-h-9"
     >
       {label}
