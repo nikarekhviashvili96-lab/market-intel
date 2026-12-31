@@ -34,6 +34,7 @@ OTHER_TIES = re.compile(r"\b(?:partner|supplier|supplies|acquired|acquisition|me
 # list must be one of competitors: "we compete on the following factors:" and "despite competition, our customers include:" are not
 INTRODUCES = re.compile(r"\b(?:[Cc]ompetitors?\b[^.:,]{0,60}\b(?:include|includes|are)|[Cc]ompet(?:e|es|ing|ition)\b(?! matters)[^.:,]{0,40}\b(?:with|against|from))\b[^.:,]{0,60}:$")
 OTHER_LIST = re.compile(r"\b(?:factors?|basis|customers?|clients?|suppliers?|vendors?|partners?|products?|services?|features?|areas?|ways?|risks?|rel(?:y|ies))\b[^:]{0,60}:$", re.IGNORECASE)
+OPEN_END = re.compile(r",[^.:]{0,60}\b(?:with|against|from):$")  # "competition in every field, including, but not limited to, from:": of what the list is stays open
 VERSION = 3  # of these rules: a report looked through by older ones is looked through again (peers.py)
 MOST_LETTERS = 12_000  # of one part on competition; without a clear next heading it ends there
 # "compete with", "competitors such as", "competition from": the name follows within one breath
@@ -70,18 +71,22 @@ def _is_heading(text: str) -> bool:
     return len(text) <= 80 and text[0].isupper() and text[-1] not in ".,;:" and not re.search("[,;:]", text)
 
 
-def _items(paragraphs: list[str]) -> set[int]:
-    """The places of the items of every list that is introduced as one of competitors (Nvidia's report names its own in one)."""
+def _items(paragraphs: list[str]) -> tuple[set[int], set[int]]:
+    """The places of the items of every list that is introduced as one of competitors (Nvidia's report names its own in one), and of those
+    introduced as one of something else, such as factors or customers: these are searched for nobody."""
     items: set[int] = set()
+    others: set[int] = set()
     for at, text in enumerate(paragraphs):
         last = _SENTENCE.split(text)[-1]
-        if INTRODUCES.search(last) and not OTHER_LIST.search(last):
+        is_other = bool(OTHER_LIST.search(last))
+        if is_other or last.endswith(":") and SPEAKS.search(last) and not OPEN_END.search(last):
+            is_other = is_other or not INTRODUCES.search(last)
             for place in range(at + 1, len(paragraphs)):
                 one, before = paragraphs[place], paragraphs[place - 1]
                 if not (one[0] in "•·▪◦●" or re.search(r"[;,](?: and| or)?$", one) or place > at + 1 and re.search(r"[;,](?: and| or)?$", before)):
                     break
-                items.add(place)
-    return items
+                (others if is_other else items).add(place)
+    return items, others
 
 
 def parts(paragraphs: list[str]) -> list[str]:
@@ -91,12 +96,14 @@ def parts(paragraphs: list[str]) -> list[str]:
 
 def _parts(paragraphs: list[str]) -> list[tuple[str, bool]]:
     """Each with whether it is an item of a list of competitors."""
-    items = _items(paragraphs)
+    items, others = _items(paragraphs)
     chosen: dict[int, None] = {}
     inside, letters = False, 0
     for at, text in enumerate(paragraphs):
         if len(text) <= 80 and text[-1] not in ".,;:" and HEADING.match(text):
             inside, letters = True, 0
+            continue
+        if at in others:
             continue
         following = paragraphs[at + 1] if at + 1 < len(paragraphs) else ""
         # a short line before a long paragraph is the next heading; one among other short lines is an item of a list

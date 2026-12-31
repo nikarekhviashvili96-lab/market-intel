@@ -68,6 +68,8 @@ def test_every_item_of_a_list_of_competitors_counts_however_long_and_whatever_el
 ])
 def test_a_list_of_something_else_is_none_of_competitors(introduction: str) -> None:
     assert names(introduction, "•our partner Intel Corporation;", "•our supplier Kroger, Coca-Cola and others.", LONG) == []
+    assert names(introduction, "•Intel Corporation;", "•works with Intel and Kroger;", "•Advanced Micro Devices, Inc.", LONG) == [], "without a word such as partner too"
+    assert names("Competition", introduction, "•Intel Corporation.", LONG + "We compete with Kroger Co.") == ["11"], "the text behind the list counts again"
 
 
 @pytest.mark.parametrize("introduction", [
