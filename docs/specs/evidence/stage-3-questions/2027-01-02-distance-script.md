@@ -44,5 +44,9 @@ for ticker, company in t.COMPANIES.items():
           "proposed", [shown(answer, c) for c in ("bear", "base", "bull")])
 ```
 
-For Boeing the script leaves point 5 of the rule out on purpose, to show what the rule would give there. The second best (the lowest
-and the highest of the five years) was run with the same script, `bear` and `bull` set to the lowest and the highest value.
+This is the rule of the first draft, without its later point 4, and for Boeing it leaves out on purpose the point that keeps "Base
+alone", to show what the rule would give there. Two more columns of the page were run with the same script and one changed line each:
+
+- **the rule with point 4** (never beyond the stored years), for Microsoft and Walmart:
+  `bear, bull = max(bear, min(s)), min(bull, max(s))` with `s` the driver's yearly values, before the limits of growth;
+- **the second best** (the lowest and the highest of the five years): `bear, bull = min(s), max(s)`, growth then held within its limits.
