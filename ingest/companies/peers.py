@@ -633,7 +633,7 @@ class Peers:
         for company, own in owns:
             old = propose(own, others, own.named)
             found: list[tuple[Peer, bool, Decimal | None, str | None]] = [(peer, peer.weak, None, None) for peer in old]
-            rule = "old"
+            rule = "old, a fault of the new" if self.scored and facts is None else "old"  # the weights failed: no company is scored
             stored = self.db.proposed(company, True) if self.scored else self.db.proposed(company)
             has_it = self.scored and any(row[9] is not None for row in stored)
             is_kept = False  # a fault of the new rule at a company that has its list: the stored list stays, nothing is written

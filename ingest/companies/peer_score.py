@@ -55,7 +55,15 @@ POINTS = {"names it": 30, "named by it": 20, "named together": 15, "sells": 20, 
 MIN_SHARED = 3  # different words two descriptions share, below which their likeness says nothing. In the proof of run 53003968987 every pair
 # of one trade showed three (vehicle makers, warehouse clubs, chip makers, aircraft makers), and the pairs with two were a marketplace and
 # a payments company ("sellers, seller"), and a software company and two makers of servers ("server, cloud"; "server, computing")
-UNCHANGED = frozenset("series species always perhaps whereas overseas".split())  # they only look like a plural
+# For singular(). They only look like a plural, or without the -s they are another word:
+UNCHANGED = frozenset("series species always perhaps whereas overseas sometimes besides towards afterwards thanks goods customs means savings earnings proceeds premises "
+                      "headquarters clothes chaos atlas canvas corps logistics economics physics mathematics electronics analytics robotics genetics diagnostics "
+                      "therapeutics athletics politics ethics graphics".split())
+# their singular ends in -e where the rule takes -es away ("caches" is "cache", not "cach"; "movies" is "movie", not "movy"):
+KEEPS_E = frozenset("caches niches aches headaches avalanches movies cookies calories zombies selfies rookies brownies smoothies hoodies shoes horseshoes canoes "
+                    "excuses abuses refuses fuses accuses reuses misuses".split())
+PLURAL_IN_IS = frozenset("taxis emojis safaris alibis kiwis".split())  # a plural in -is; every other word in -is is left ("analysis", "basis")
+ODD = {"analyses": "analysis", "crises": "crisis", "theses": "thesis", "diagnoses": "diagnosis", "axes": "axis", "lenses": "lens", "gases": "gas", "biases": "bias"}
 LIKE = Decimal("0.10")  # a likeness below it says nothing: two reports of any trade share some words
 FULL = Decimal("0.30")  # a likeness from which the part counts whole: in the first real run two of one trade measured 0.15 to 0.20, and 0.40 was reached by nobody
 POINTS_APART = Decimal("0.25")  # of margin or growth: further apart counts nothing
@@ -125,16 +133,27 @@ def business(paragraphs: Sequence[str]) -> str:
 
 
 def singular(word: str) -> str:
-    """A word in the form it is counted under, so that a word and its plural are one word: "sellers" as "seller", "companies" as
-    "company", "businesses" as "business". By the letters alone, no list of words: words of fewer than five letters stay as they are, and
-    so do those that end in -ss, -us or -is and the few of UNCHANGED. A singular in -ie ("movie") is not met by its plural: they stay two
-    words, as before. In run 53003968987 "associates, associate" and "sellers, seller" each counted as two shared words."""
-    if len(word) < 5 or word in UNCHANGED or not word.endswith("s") or word.endswith(("ss", "us", "is")):
+    """A word in the form it is counted under, so that a word and its plural are one word, and that word is the singular as a reader
+    writes it, for it is shown in the reason: "sellers" as "seller", "companies" as "company", "businesses" as "business", "caches" as
+    "cache", "viruses" as "virus". By the letters and the short lists above, no package. Words of fewer than five letters stay as they
+    are, and so do those that end in -ss, -us or -is and those of UNCHANGED: a word that only looks like a plural, or whose form without
+    the -s is another word ("goods", "customs"). Where the rule cannot tell, the two forms stay two words, as before; two different
+    words are never made one on purpose. In run 53003968987 "associates, associate" and "sellers, seller" each counted as two shared
+    words."""
+    if word in ODD:
+        return ODD[word]
+    if len(word) < 5 or word in UNCHANGED or not word.endswith("s"):
+        return word
+    if word in KEEPS_E or word.endswith("is") and word in PLURAL_IN_IS:
+        return word[:-1]
+    if word.endswith(("ss", "us", "is")):
         return word
     if word.endswith("ies"):
         return word[:-3] + "y"
-    if word.endswith(("sses", "shes", "ches", "xes")):
+    if word.endswith(("sses", "shes", "ches", "xes", "oes")):
         return word[:-2]
+    if word.endswith("uses") and word[-5] not in "ao" and word != "uses":
+        return word[:-2]  # "viruses", "campuses", "buses"; not "houses", "causes"
     return word[:-1]
 
 
@@ -144,10 +163,10 @@ def counted(text: str, name: str = "") -> Counter[str]:
     never writes in small letters is a name too, of a product, a person or an office ("President", in the list of the officers), and is not
     counted: in the ten reports of run 52956696085 such words were the heaviest of most descriptions and were shared with nobody, or wrongly
     (two retailers were 0.39 alike by the titles of their officers; without them 0.16, and two that sell advertising rose from 0.07 to 0.13)."""
-    own = {singular(word) for word in _WORD.findall(name.lower())}
+    left_out = COMMON | OFFICES | frozenset(_WORD.findall(name.lower()))
+    left_out |= {singular(word) for word in left_out}  # a word is left out as it is written and in the form it is counted under
     small = frozenset(_SMALL.findall(text[:MOST_LETTERS]))
-    return Counter(singular(word) for word in _WORD.findall(text[:MOST_LETTERS].lower())
-                   if word in small and word not in COMMON and word not in OFFICES and singular(word) not in own)
+    return Counter(singular(word) for word in _WORD.findall(text[:MOST_LETTERS].lower()) if word in small and word not in left_out and singular(word) not in left_out)
 
 
 def weights(counts: Mapping[str, Mapping[str, int]]) -> dict[str, dict[str, int]]:

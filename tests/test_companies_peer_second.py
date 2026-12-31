@@ -357,3 +357,52 @@ def test_two_forms_of_one_word_are_one_shared_word_and_fewer_than_three_shared_w
     two = {"1": Facts(words={"gadget": 9, "widget": 8}), "2": Facts(words={"gadget": 9, "widget": 8})}
     assert peer_score.propose(OWN, [filer(2, "2000", 100)], three)[0].peer.evidence == "same business" and peer_score.MIN_SHARED == 3
     assert peer_score.propose(OWN, [filer(2, "2000", 100)], two)[0].peer.evidence == "size"
+
+
+# ── the plural rule before the first words are stored (the verifier, after ce5f1cb5) ───────────────────────────────
+PAIRS = [("service", "services"), ("device", "devices"), ("house", "houses"), ("warehouse", "warehouses"), ("purchase", "purchases"), ("database", "databases"),
+         ("analysis", "analyses"), ("battery", "batteries"), ("movie", "movies"), ("cookie", "cookies"), ("shoe", "shoes"), ("vehicle", "vehicles"), ("glass", "glasses"),
+         ("source", "sources"), ("license", "licenses"), ("business", "businesses"), ("cache", "caches"), ("niche", "niches"), ("virus", "viruses"), ("campus", "campuses"),
+         ("bonus", "bonuses"), ("cause", "causes"), ("launch", "launches"), ("search", "searches"), ("brush", "brushes"), ("index", "indexes"), ("size", "sizes"),
+         ("axle", "axles"), ("axis", "axes"), ("crisis", "crises"), ("potato", "potatoes"), ("video", "videos"), ("photo", "photos"), ("camera", "cameras"),
+         ("company", "companies"), ("technology", "technologies"), ("seller", "sellers"), ("associate", "associates"), ("process", "processes"), ("expense", "expenses"),
+         ("course", "courses"), ("release", "releases"), ("enterprise", "enterprises"), ("store", "stores"), ("club", "clubs"), ("game", "games"), ("gamer", "gamers")]
+SHORT = [("gas", "gases"), ("bus", "buses"), ("lens", "lenses"), ("taxi", "taxis"), ("bias", "biases"), ("hero", "heroes")]  # the singular is too short to be changed
+STAY = ["goods", "customs", "means", "savings", "earnings", "proceeds", "premises", "headquarters", "series", "species", "always", "perhaps", "whereas", "overseas",
+        "logistics", "electronics", "analytics", "graphics", "economics", "robotics", "clothes", "chaos", "atlas", "canvas", "corps", "business", "access", "various",
+        "status", "analysis", "basis", "apps", "news", "gaming", "towards", "sometimes"]
+
+
+def test_a_word_and_its_plural_land_on_the_word_as_a_reader_writes_it() -> None:
+    for one, many in PAIRS + SHORT:
+        assert peer_score.singular(many) == one == peer_score.singular(one), many
+    for same in STAY:
+        assert peer_score.singular(same) == same, same
+
+
+def test_no_two_different_words_of_these_meet() -> None:
+    words = [word for pair in PAIRS + SHORT for word in pair] + STAY + ["good", "custom", "mean", "saving", "earning", "proceed", "premise", "graphic", "axe", "base", "bases"]
+    under: dict[str, list[str]] = {}
+    for word in words:
+        under.setdefault(peer_score.singular(word), []).append(word)
+    together = {frozenset(pair) for pair in PAIRS + SHORT} | {frozenset(("base", "bases"))}
+    assert [found for found in under.values() if len(frozenset(found)) > 1 and frozenset(found) not in together] == []
+
+
+def test_a_word_everybody_uses_is_left_out_in_whichever_form_it_stands() -> None:
+    """Until this repair "companies" was counted as "company", a word of COMMON, and "officers'" own plural forms likewise."""
+    assert "company" in peer_score.COMMON and "director" in peer_score.OFFICES
+    assert peer_score.counted("many companies and their directors make gadgets; other companies sell") == {"many": 1, "make": 1, "gadget": 1, "sell": 1}
+    assert peer_score.counted("gadget makers love gadgets; the maker prevails", "Gadget Makers Inc.") == {"love": 1, "prevail": 1}, "its own name, as written and as counted"
+    assert peer_score.counted("gadget makers love gadgets; the maker prevails", "Gadgets Maker Inc.") == {"love": 1, "prevail": 1}
+
+
+def test_a_fault_of_the_weights_is_counted_for_a_company_without_a_scored_list_too(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    company = town(world)
+
+    def breaks(*_: Any) -> Any:
+        raise ValueError("a text that could hold anything")
+
+    monkeypatch.setattr(peer_score, "weights", breaks)
+    assert world.run() == "NewRuleValueError" and rule(capsys.readouterr().out) == "old, a fault of the new: 1"
+    assert all(row[9] is None for row in world.db.proposed(company, True)), "the older rule's list"
