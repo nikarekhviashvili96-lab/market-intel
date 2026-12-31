@@ -5495,9 +5495,11 @@ def g_wiring(tmp: Path, vault: Path) -> None:
                                "tool_input": {"command": "false"}, "error": "Exit code 1", "is_interrupt": False},
         "UserPromptSubmit": {"session_id": SID, "prompt": "გამარჯობა"},
         "Stop": {"session_id": SID, "stop_hook_active": False},
+        "PermissionRequest": {"session_id": SID, "hook_event_name": "PermissionRequest", "tool_name": "Bash",
+                              "tool_input": {"command": "rm notes.md"}},
     }
     expected = {"SessionStart": 3, "PostCompact": 1, "SessionEnd": 1, "PreToolUse": 1, "PostToolUse": 1,
-                "PostToolUseFailure": 1, "UserPromptSubmit": 1, "Stop": 1}
+                "PostToolUseFailure": 1, "UserPromptSubmit": 1, "Stop": 1, "PermissionRequest": 1}
     for event, n in expected.items():
         cmds = [h["command"] for m in hooks.get(event, []) for h in m.get("hooks", []) if h.get("type") == "command"]
         expect(len(cmds) >= n, f"{event}: {len(cmds)} hook command(s) wired (expected ≥{n})", str(cmds)[:120])
@@ -5507,6 +5509,23 @@ def g_wiring(tmp: Path, vault: Path) -> None:
             ok = rc == 0 and (event != "SessionStart" or '"additionalContext"' in out) and "PY-MISSING" not in out + err
             expect(ok, f"{event}: `{c.split('py.sh')[-1].strip().lstrip(chr(34)).strip()}` runs through py.sh (rc={rc})",
                    (out + err).strip()[-160:])
+    # the night guard (D-763): the wired command itself, in a project folder without and with the owner-away file
+    nights = [(m.get("matcher", ""), h["command"]) for m in hooks.get("PermissionRequest", []) for h in m.get("hooks", [])]
+    home = tmp / "night project"
+    write(home / ".claude/hooks/owner_away.sh", (CODE / ".claude/hooks/owner_away.sh").read_text(encoding="utf-8"))
+    ask_once = lambda: [check([bash, "-c", c], stdin=json.dumps(payloads["PermissionRequest"]),
+                              env={"CLAUDE_PROJECT_DIR": str(home)})[:2] for _, c in nights]
+    here = ask_once()
+    expect(bool(nights) and here == [(0, "")] * len(nights), "control: without .claude/state/owner-away the permission "
+           "window opens as always — the hook says nothing", str(here)[:160], kind="control")
+    write(home / ".claude/state/owner-away", "")
+    away = ask_once()
+    said = [json.loads(out)["hookSpecificOutput"] if out.strip() else {} for _, out in away]
+    expect(bool(said) and all(s.get("hookEventName") == "PermissionRequest" and s["decision"]["behavior"] == "deny"
+                              and s["decision"]["message"].startswith("The owner is away. Do not retry.") for s in said),
+           "seeded: with owner-away every permission window is answered `deny` with the way on", str(away)[:200])
+    expect(bool(nights) and all(m in ("", "*") for m, _ in nights), "the night guard answers for every tool: no matcher "
+           "narrows it", str(nights)[:160])
     starts = [h.get("command", "") for m in hooks.get("SessionStart", []) if "startup" in m.get("matcher", "")
               for h in m.get("hooks", [])]
     expect(any(".claude/hooks/firstrun.py" in c for c in starts) and any("context_graph.py brief" in c for c in starts),

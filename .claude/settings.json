@@ -295,6 +295,17 @@
           }
         ]
       }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_away.sh\"",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }

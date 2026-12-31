@@ -14,9 +14,18 @@ related:
 ეს არის პროექტის დიდი რუკა: რა ეტაპებად მივდივართ და სად ვართ ახლა. ეტაპები ძრავის სამუშაო ციკლია ([[ADR-0001-foundation-and-sdlc-loop]]); სად ხარ, ყოველი სესიის დასაწყისში და სტატუსის ზოლში ჩანს (🧭, [[ADR-0011-idea-first-stage-conductor]]). კონკრეტული ფუნქციის დეტალური გეგმა ცალკე ფაილია — `docs/plans/PLAN-NNNN-…` ([[docs/plans/README]]) — და მხოლოდ დამტკიცებულ სპეციფიკაციაზე დგება; აგენტის კონკრეტული დავალებები — [[todo]]. ქვემოთ, `auto` მარკერებს შორის ბლოკი ყოველ სესიის დაწყებაზე და ყოველი compact-ის შემდეგ ავტომატურად ეწოდება აგენტს, როგორც სამუშაო მეხსიერება — ამიტომ მოკლე და ზუსტი უნდა იყოს. აახლებს `/session-close`.
 
 <!-- auto: current-phase:start -->
-## Current stage: F4 — plan and build (the batch of 25 to 27 December: everything except Companies)
+## Current stage: F4 — plan and build (Companies)
 
-Goal: build the approved plans PLAN-0007 … PLAN-0016; protect the automatic newsletter of 3 January 2027 (freeze from 1 January 12:00 UTC until the owner has seen that issue). Companies is not planned: the owner writes its intent first.
+Goal: Companies with the ten companies before the freeze of 1 January 2027, 12:00 UTC; the automatic newsletter of 3 January protected; stage 3 after it.
+
+- [ ] Companies, stage 1 (PLAN-0017): the three periods (#396), logos and names (D-764), the peers, the daily check
+- [ ] Companies, stage 2, valuation (PLAN-0018): the page waits for the owner's hosting trial
+- [ ] Companies, stage 3 (PLAN-0019): documents wait for the owner, 2 January in the evening
+- [ ] The company's page: the owner chooses version A or B, then the formula panel everywhere (D-762)
+- [ ] Older open items of the batch of 25 to 27 December: the list below this block
+<!-- auto: current-phase:end -->
+
+### Open items of the batch of 25 to 27 December (moved here on 2026-12-31, as they were)
 
 - [ ] Generate (PLAN-0007): #202–#204, #206 merged; owed — one Generate on live by the owner
 - [ ] Today (PLAN-0008): #222 merged; #229's blocks came with the new design (#254); "Market mood" waits for the owner's look at its test
@@ -28,7 +37,6 @@ Goal: build the approved plans PLAN-0007 … PLAN-0016; protect the automatic ne
 - [ ] Euro area, UK, Japan (PLAN-0015): figures #252 and pages #259 merged; the owner's look
 - [ ] Research (PLAN-0016): T1–T6 and the workflow of T7 merged (#245, #246, #248, #253, #260, #264); the one probe (run 52025259792) failed 5 of 14 proofs; the repair (#273) and the PDF limits (#276) merged; the repaired probe (run 52081566114) passed 17 lines and failed one (`plugins`) — stopped, the next step is the owner's (D-699); no Overview, no T8
 - [ ] Older items owed to the owner: the list under "open items carried" below; `/approve live 0002`, `/approve live 0004`
-<!-- auto: current-phase:end -->
 
 ### F4 — open items carried from before 2026-12-26
 
