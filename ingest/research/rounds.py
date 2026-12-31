@@ -275,6 +275,8 @@ def _material(folder: Path, made: plan.Plan, found: findings.Found, country: str
                 asked["fields"] = [{**f, **({"newer_than": old[f["what"]]} if f["what"] in old else {})} for f in asked["fields"] if f["what"] in lacks.get(q["id"], ())]
             if q["id"] == "q2" and "fields" in asked and (bare := banking.banks_without_assets(found.statements)):
                 asked["banks_without_assets"] = bare[:bank_tables.MOST_BANKS]
+            if q["id"] == "q2" and "fields" in asked and (behind := banking.banks_with_old_assets(found.statements, _today(now))):
+                asked["banks_with_old_assets"] = [{"bank": name, "newer_than": date} for name, date in list(behind.items())[:bank_tables.MOST_BANKS]]
             questions.append({**asked, "searches_that_count": gap.searches if gap else 0,
                               "a_search_in_the_official_language_counts": gap.has_local if gap else False,
                               "statements_there": [{"id": s["id"], "text": s["text"], "figure": s["figure"]} for s in found.statements if s["question"] == q["id"]]})

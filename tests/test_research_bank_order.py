@@ -151,7 +151,7 @@ def test_a_figure_of_the_text_fills_the_table_after_the_same_check_as_a_field() 
     checked = fields.Checked()
     made = banking.from_the_text([LIMIT, FOREIGN, LOANS], read_of(), ALL, "reading-1", checked)
     assert [(f["what"], f["amount"], f["date"], f["scope"], f["label"]) for f in checked.fields] == [
-        ("deposit_limit", "50000", "2025", "none", "official"), ("foreign_share", "39.5", "2025", "all banks", "official"), ("loans_fx_share", "41.0", "2025", "all banks", "official")]
+        ("deposit_limit", "50000", "2025", "none", "official"), ("foreign_share", "39.5", "2025-12-31", "all banks", "official"), ("loans_fx_share", "41.0", "2025", "all banks", "official")]
     assert [s["id"] for s in made] == ["f1", "f2", "f3"] and all(s["field"]["quote"] in LINES for s in made)
     tables = bank_tables.tables(checked.fields)
     assert [key(tables, what)["shown"] for what in ("deposit_limit", "foreign_share", "loans_fx_share")] == ["50,000 pesos", "39.5%", "41.0%"]
@@ -239,8 +239,12 @@ def test_no_row_in_which_everything_is_empty() -> None:
 
 # ── 8. the labels ──────────────────────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("name, address, own", [
-    ("Firefly Bank JSC", "https://www.fireflybank.example/reports/2025", True), ("Firefly Bank", "https://ir.firefly.example/annual", True),
-    ("Bank of Teasdale", "https://bankofteasdale.example/", True), ("First National Bank of Freedonia", "https://firstnationalbankoffreedonia-group.example/x", True),
+    ("Firefly Bank JSC", "https://www.fireflybank.example/reports/2025", True), ("Firefly Bank", "https://ir.firefly-bank.example/annual", True),
+    ("Bank of Teasdale", "https://bankofteasdale.example/", True), ("Firefly Bank", "https://fireflybank.co.zz/x", True),
+    # the review of 2026-12-31: nothing less than the whole name as the one label a site is registered under
+    ("Firefly Bank", "https://ir.firefly.example/annual", False), ("Standard Bank", "https://standard.example/", False),
+    ("Firefly Bank", "https://fireflybank.attacker.example/", False), ("Firefly Bank", "https://fireflybankgroup.example/", False),
+    ("Firefly Bank", "https://myfireflybank.example/", False), ("Firefly Bank", "https://fireflybank.co.attacker.example/", False), ("AB", "https://ab.example/", False),
     ("Firefly Bank", "https://fireflynews.example/banks", False), ("Firefly Bank", "https://daily.example/firefly-bank", False),
     ("Bank of Teasdale", "https://teasdaletimes.example/", False), ("ABC Bank", "https://abcd.example/", False), ("Firefly Bank", "not an address", False)])
 def test_a_site_is_a_banks_own_when_it_carries_the_banks_name(name: str, address: str, own: bool) -> None:
@@ -259,8 +263,13 @@ def test_a_banks_figure_from_its_own_site_is_labelled_company_and_never_press() 
     found = fields.check_fields([given("Firefly Bank", "820", 1), given("Sylvania Bank", "300", 2)], read, ["q2"])
     assert [f["label"] for f in found.fields] == ["company", "press"]  # what it says of another bank is no company's own figure
     own, other = (banking.as_statement(f, "reading-1") for f in found.fields)
-    assert own["press"] is False and other["press"] is True
-    assert report.PUBLISHERS["company"] == "Company" and check._RANK["international"] < check._RANK["company"] < check._RANK["press"]
+    assert own["press"] is True and other["press"] is True  # what is calculated from it keeps its "press only" mark
+    assert report.PUBLISHERS["company"] == "Company" and check._RANK["international"] < check._RANK["company"] == check._RANK["press"]  # no better than other press
+    total = {**stored("assets", "8200000000000", "2025-12-31", id="f-t"), "label": "official", "question": "q1", "quote": "x", "translation": None}
+    made = bank_tables.tables([*found.fields, total])
+    page = banking.for_page(made, {f["id"]: banking.as_statement(f, "reading-1") for f in (*found.fields, total)}, lambda entry: entry)
+    firefly = next(r for r in page["largest_banks"]["rows"] if r["bank"] == "Firefly Bank")
+    assert firefly["assets"].get("company") is True and "press_only" not in firefly["assets"] and firefly["share"]["press_only"] is True
 
 
 # ── 7. the form ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -283,3 +292,114 @@ def test_the_editor_and_the_lead_are_told_what_belongs_and_what_comes_first() ->
     editor, lead = skills.compose(roles.EDITOR), skills.compose(roles.LEAD)
     assert "`in_short` begins with the size of the sector" in editor and "does not belong here" in editor
     assert "never about a detail of another body's rules" in lead and "sector as a whole" in lead
+
+
+# ── the two reviews of 7f92803 (2026-12-31) ────────────────────────────────────────────────────────────────────────
+def test_more_refusal_numbers_than_addresses_end_no_report(run: Path) -> None:
+    """Several numbers may name one address: the count is no fault, and what is not the run's own is left out."""
+    result = b.result(run)
+    result["refusal_numbers"] = {**{str(n): b.REFUSED for n in range(1, 400)}, "x": b.REFUSED, "9999": "https://www.imf.org/never", "1234567": b.REFUSED}
+    row = store.judge(result, b.REQUEST, "7")
+    assert row.status == "ok" and row.body and row.body["banking"]["refused_hosts"] == ["www.fsb.org"]
+    assert len(store._refusal_numbers({str(n): b.REFUSED for n in range(5000)}, check.Record({}, [], refused=[b.REFUSED]))) == store.MAX_REFUSAL_NUMBERS
+    with pytest.raises(ValueError):
+        store._refusal_numbers(["x"], check.Record({}, []))
+
+
+@pytest.mark.parametrize("amount, short", [("999960000", "1.0 bn pesos"), ("999940000", "999.9 m pesos"), ("999999999999", "1.00 tn pesos"), ("1" + "0" * 38, None), ("1e38", None),
+                                           ("NaN", None), ("Infinity", None), ("not a number", None), ("9999999999999999", None), ("-2500000", "-2.5 m pesos")])
+def test_the_rounded_amount_never_raises_and_never_grows_long(amount: str, short: str | None) -> None:
+    assert banking.short({**stored("assets", amount, "2025"), "currency_said": "pesos"}) == short
+    assert banking.short({**stored("assets", "5000000", "2025"), "currency_said": "x" * 80}) is None and banking.short({"what": "assets"}) is None
+
+
+GROWTH = """Bank of Freedonia. Review 2025
+Deposits grew by 12 per cent in 2025 and loans to deposits of banks stayed stable.
+Bank credit to GDP of all banks was 61 per cent in 2025.
+Loans to agriculture of all banks were 300 billion pesos in 2025.
+Total loans of all banks were 980 billion pesos on 30 June 2025.
+Total loans of all banks were 995 billion pesos in March 2026.
+The capital adequacy ratio of banks must be at least 12 per cent in 2025.
+"""
+
+
+def of_growth(question: int, text: str, value: str, line: int, date: str | None = "2025") -> dict[str, Any]:
+    return {**told(question, text, value, 1, date), "quotes": [{"document": 1, "text": GROWTH.splitlines()[line], "translation": None}]}
+
+
+@pytest.mark.parametrize("question, text, value, line", [
+    (5, "Deposits grew by 12 per cent in 2025, and the loans to deposits ratio stayed stable.", "12 per cent", 1),
+    (1, "Bank credit to GDP was 61 per cent in 2025.", "61 per cent", 2),
+    (5, "Loans to agriculture were 300 billion pesos in 2025.", "300 billion pesos", 3),
+    (4, "The capital adequacy ratio of banks must be at least 12 per cent.", "12 per cent", 6)])
+def test_a_growth_a_part_or_another_ratio_in_the_text_is_no_figure_of_the_tables(question: int, text: str, value: str, line: int) -> None:
+    checked = fields.Checked()
+    assert banking.from_the_text([of_growth(question, text, value, line)], read_of(GROWTH), ALL, "reading-1", checked) == [] and checked.fields == []
+
+
+@pytest.mark.parametrize("said_as, date", [("31 December 2025", "2025-12-31"), ("December 31, 2025", "2025-12-31"), ("June 2025", "2025-06"), ("Q4 2025", "2025-Q4"), ("2025-Q2", "2025-Q2"),
+                                           ("the end of 2025", "2025-12-31"), ("2025", "2025"), ("2025-06-30", "2025-06-30"), ("early 2025", None), ("2024 and 2025", None), ("FY2025", None), (None, None)])
+def test_the_date_of_a_figure_of_the_text_is_read_whole_or_not_at_all(said_as: str | None, date: str | None) -> None:
+    assert banking.date_of(said_as) == date
+
+
+def test_the_texts_own_day_goes_into_the_field_and_a_date_that_cannot_be_kept_gives_none() -> None:
+    whole = of_growth(5, "Total loans of all banks were 980 billion pesos on 30 June 2025.", "980 billion pesos", 4, "30 June 2025")
+    checked = fields.Checked()
+    banking.from_the_text([whole], read_of(GROWTH), ALL, "reading-1", checked)
+    assert [(f["what"], f["date"]) for f in checked.fields] == [("loans", "2025-06-30")]
+    for date in ("31 December 2025", "early 2025"):  # a day the quotation does not have; a date nobody can read whole
+        again = fields.Checked()
+        assert banking.from_the_text([{**whole, "figure": {**whole["figure"], "date": date}}], read_of(GROWTH), ALL, "reading-1", again) == [] and again.fields == []
+
+
+def test_a_newer_figure_of_the_text_is_kept_beside_an_older_field() -> None:
+    older = of_growth(5, "Total loans of all banks were 980 billion pesos on 30 June 2025.", "980 billion pesos", 4, "30 June 2025")
+    newer = of_growth(5, "Total loans of all banks were 995 billion pesos in March 2026.", "995 billion pesos", 5, "March 2026")
+    checked = fields.Checked()
+    banking.from_the_text([older, newer], read_of(GROWTH), ALL, "reading-1", checked)
+    assert [f["date"] for f in checked.fields] == ["2025-06-30", "2026-03"] and key(bank_tables.tables(checked.fields), "loans")["date"] == "2026-03"
+    again = fields.Checked()
+    banking.from_the_text([newer, older], read_of(GROWTH), ALL, "reading-1", again)
+    assert [f["date"] for f in again.fields] == ["2026-03"]  # an older one of the text adds nothing to a newer field
+
+
+def yearly(pairs: tuple[tuple[str, str], ...], first: int = 1, **more: Any) -> list[dict[str, Any]]:
+    return [{**ratio("npl", value, year), "document": n, "id": f"n{year}-{n}", **more} for n, (year, value) in enumerate(pairs, first)]
+
+
+def test_a_joined_series_never_hides_a_newer_year_and_never_joins_two_methods() -> None:
+    old_site, new_one = yearly((("2021", "5.0"), ("2022", "4.0"), ("2023", "3.6"))), yearly((("2025", "3.1"),), 9)
+    sites = {1: "bank.freedonia.example", 2: "bank.freedonia.example", 3: "bank.freedonia.example", 9: "other.example"}
+    made = bank_tables.tables([*old_site, *new_one], sites=sites)["soundness"]
+    assert "several" not in made["rows"][0] and made["years"] == ["2025"]  # the document with the newest year stays the row
+    methods = [{**f, "method": m} for f, m in zip(yearly((("2023", "3.6"), ("2024", "3.3"), ("2025", "3.1"))), ("90 days past due", "stage 3 loans", "stage 3 loans"), strict=True)]
+    assert "several" not in bank_tables.tables(methods, sites=sites)["soundness"]["rows"][0]
+    one = [{**f, "method": "stage 3 loans"} for f in yearly((("2023", "3.6"), ("2024", "3.3"), ("2025", "3.1")))]
+    assert bank_tables.tables(one, sites=sites)["soundness"]["rows"][0]["several"] is True
+
+
+def test_the_newest_period_stands_first_whatever_its_form_and_a_missing_scope_only_breaks_a_tie() -> None:
+    june, year, quarter = stored("npl", "4.0", "2025-06", id="june"), stored("npl", "3.1", "2025", id="year"), stored("npl", "3.0", "2025-Q4", id="q4")
+    assert [f["id"] for f in sorted([june, year, quarter], key=bank_tables._order)][-1] == "june"
+    no_scope, undated = {**stored("banks", "15", "2026-03-31", id="new"), "scope": None}, stored("banks", "16", None, id="undated")
+    older, same = stored("banks", "17", "2025-12-31", id="older"), {**stored("banks", "14", "2025-12-31", id="same"), "scope": None}
+    assert [f["id"] for f in sorted([undated, same, older, no_scope], key=bank_tables._order)] == ["new", "older", "same", "undated"]
+
+
+def test_the_banks_table_takes_the_newest_date_that_has_enough_banks() -> None:
+    old_many = [bank(f"Bank {c}", str(100 + n), "2024-12-31") for n, c in enumerate("ABCDEFG")]
+    new_five = [{**bank(f"Bank {c}", str(200 + n), "2026-09-30"), "id": f"new-{c}"} for n, c in enumerate("ABCDE")]
+    made = bank_tables.tables([*old_many, *new_five], today=DAY)["largest_banks"]
+    assert made["date"] == "2026-09-30" and [r["bank"] for r in made["rows"][:5]] == ["Bank E", "Bank D", "Bank C", "Bank B", "Bank A"]
+    marks = {r["bank"]: r["assets"].get("newest_found", False) for r in made["rows"]}
+    assert marks["Bank A"] is False and marks["Bank G"] is True  # G has nothing newer than 2024
+    few = bank_tables.tables([*old_many, *new_five[:2]], today=DAY)["largest_banks"]
+    assert few["date"] == "2024-12-31" and "newest_found" not in next(r for r in few["rows"] if r["bank"] == "Bank A")["assets"]  # A has a newer figure, of another date
+
+
+def test_the_age_of_the_banks_assets_is_judged_bank_by_bank(tmp_path: Path) -> None:
+    found = said(bank("Alpha Bank", "900", "2026-09-30"), bank("Beta Bank", "300", "2024-08-31"), {**bank("Beta Bank JSC", "280", "2023-12-31"), "id": "older"})
+    assert banking.banks_with_old_assets(found, DAY) == {"Beta Bank": "2024-08-31"} and banking.old(found, DAY) == {"bank_assets": "2024-08-31"}
+    assert "bank_assets" in banking.missing(found, DAY)["q2"] and "bank_assets" not in banking.missing(found)["q2"]
+    assert banking.banks_with_old_assets(said(bank("Alpha Bank", "900", "2026-09-30")), DAY) == {} and "`banks_with_old_assets`" in skills.compose(roles.AGAIN[0])

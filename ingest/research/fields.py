@@ -38,7 +38,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Any
 
-from ingest.research import check, fetch, figures, form
+from ingest.research import check, fetch, figures, form, hosts
 from ingest.research import text as t
 
 SCALES = {"one": "", "thousand": "thousand", "million": "million", "billion": "billion", "trillion": "trillion"}
@@ -307,20 +307,25 @@ _LEGAL_FORM = frozenset("jsc ojsc cjsc pjsc llc plc ltd inc ag sa nv joint stock
 COMPANY = "company"  # the label of a bank's figure read on the bank's own site
 
 
+_SECOND_LEVEL = frozenset("com co org net gov edu ac".split())  # under a country's two letters these are no name of a site
+
+
 def is_own_site(bank: str, address: str) -> bool:
-    """The site carries the bank's name (the owner's order of 2026-12-31, point 8): one label of its host, hyphens apart, is
-    the name written in one piece, with or without the word "bank" or "group", or holds the whole name of eight letters or
-    more. "Firefly Bank JSC" is at home at fireflybank.example and firefly.example, never at fireflynews.example."""
+    """The site is the bank's own (the owner's order of 2026-12-31, point 8; narrowed after the review of that day): the
+    one label a site is registered under, hyphens apart, IS the bank's whole name as the source writes it, its word "bank"
+    or "group" with it and its legal form without. Nothing less: no part of a label, no name without its "bank"
+    ("Standard Bank" is not at home at standard.example), and no label further left, which anybody may set
+    (fireflybank.another.example). A bank whose site is named otherwise stays "press"."""
     try:
         host = fetch.host(fetch.plain(address))
     except fetch.NotRead:
         return False
-    words = [w for w in re.findall(r"[^\W_]+", t.fold(bank).casefold()) if w not in _LEGAL_FORM]
-    whole = "".join(words)
-    bare = "".join(w for w in words if w not in ("bank", "banks", "the", "of", "group"))
-    names = {whole, *((bare, f"{bare}bank", f"bank{bare}", f"{bare}group") if len(bare) >= 4 else ())}
-    labels = [label.replace("-", "") for label in host.removeprefix("www.").split(".")[:-1]]
-    return bool(whole) and any(label in names or len(whole) >= 8 and whole in label for label in labels)
+    whole = "".join(w for w in re.findall(r"[^\W_]+", t.fold(bank).casefold()) if w not in _LEGAL_FORM)
+    labels = host.split(".")
+    if len(labels) < 2 or len(whole) < 4:
+        return False
+    shared = 2 if ".".join(labels[-2:]) in hosts.SUFFIXES or len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL else 1
+    return len(labels) > shared and labels[-shared - 1].replace("-", "") == whole
 
 
 def _holds_name(name: str, said: str) -> bool:
