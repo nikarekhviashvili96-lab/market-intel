@@ -416,6 +416,55 @@ def as_if_growth(ticker: str) -> tuple[Decimal, Decimal]:
     return last, value(dict(found["cases"]["base"], growth=last))["on_price_day"]
 
 
+def halved(distance: Any, low: Decimal, high: Decimal) -> Decimal | None:
+    """Where `distance` passes through nought between `low` and `high`, by halving; None when it has one sign at both ends."""
+    at_low, at_high = distance(low), distance(high)
+    if at_low * at_high > 0:
+        return None
+    for _ in range(200):
+        middle = (low + high) / 2
+        if distance(middle) * at_low > 0:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2
+
+
+def far_from_the_close(ticker: str) -> dict[str, Any]:
+    """Owner, 2026-12-30, beside the three values: Base if new capital after year 10 kept earning what capital earns in year 10;
+    the cost of capital one point lower, set directly (§4m rule 2); both; the one figure that alone gives the close; and the
+    last year's sales to capital against the median of the five. Plain arithmetic on value() above, nothing of the engine."""
+    company = COMPANIES[ticker]
+    found = drivers(company)
+    base = found["cases"]["base"]
+    result = value(base)
+    close, point = D(company["close"]), D("0.01")
+    earned = result["return_year_10"]
+
+    def at(**changes: Decimal) -> Decimal:
+        return value(dict(base, **changes))["on_price_day"]
+
+    def at_cost(rate: Decimal, **changes: Decimal) -> Decimal:  # set directly: new capital earns it, the value is carried at it
+        return at(**{"wacc": rate, "return_new_capital": rate, "carry_rate": rate, **changes})
+
+    lower = base["wacc"] - point
+    out: dict[str, Any] = {
+        "base": result["on_price_day"], "close": close, "base_from_close_percent": (result["on_price_day"] / close - 1) * 100,
+        "return_year_10": earned, "keeps_return": at(return_new_capital=earned),
+        "cost_of_capital_one_point_lower": at_cost(lower), "both": at_cost(lower, return_new_capital=earned),
+        # searched: the cost of capital no further than three points below Base's, then the margin up to 70%
+        "cost_of_capital_alone": halved(lambda rate: at_cost(rate) - close, base["wacc"] - 3 * point, base["wacc"]),
+        "margin_alone": halved(lambda margin: at(margin=margin) - close, base["margin"], D("0.70")),
+    }
+    yearly = found["history"]["sales_to_capital"]
+    last, median = yearly[-1], sorted(yearly)[2]
+    from_median = last / median - 1
+    far = last in (min(yearly), max(yearly)) and abs(from_median) > D("0.25")
+    out["sales_to_capital"] = {"last": last, "median": median, "from_median_percent": from_median * 100, "far": far,
+                               "value_if_the_last_year_stood": at(sales_to_capital=last) if far else None}
+    return out
+
+
 def fixture() -> dict[str, Any]:
     def text(value_: Any) -> Any:
         if isinstance(value_, Decimal):
@@ -476,6 +525,8 @@ def fixture() -> dict[str, Any]:
             "one_change_on_base": [{"id": m[0], "what": m[1], "value_lower": m[2], "effect_lower": m[2] - base_value, "value_higher": m[3],
                                     "effect_higher": m[3] - base_value} for m in what_moves_it(base)],
         }
+    for ticker in COMPANIES:
+        companies[ticker]["far_from_the_close"] = far_from_the_close(ticker)
     last, held = as_if_growth("BA")
     companies["BA"]["as_if_last_year_growth_held"] = {"growth": last, "value_per_share_price_day": held}
     return text({"about": "SPEC-0027 §4k: the control calculation, made by tests/valuation_control/by_hand.py from the specification alone. "
@@ -492,6 +543,15 @@ def main(argv: list[str]) -> int:
         return 0
     for ticker in COMPANIES:
         print(report(ticker))
+    for ticker, company in COMPANIES.items():
+        far = far_from_the_close(ticker)
+        alone = (f"cost of capital {pct(far['cost_of_capital_alone'])}" if far["cost_of_capital_alone"] is not None
+                 else f"margin {pct(far['margin_alone'])}" if far["margin_alone"] is not None else "none found")
+        sales = far["sales_to_capital"]
+        print(f"{company['name']}, far from the close: Base {shown(far['base'], 2)}; new capital keeps the return of year 10 ({pct(far['return_year_10'], 1)}) "
+              f"{shown(far['keeps_return'], 2)}; cost of capital one point lower {shown(far['cost_of_capital_one_point_lower'], 2)}; both {shown(far['both'], 2)}; "
+              f"alone gives the close: {alone}; sales to capital of the last year {shown(sales['last'], 4)} against a median of {shown(sales['median'], 4)} "
+              f"({shown(sales['from_median_percent'], 1)}%)" + (f": {shown(sales['value_if_the_last_year_stood'], 2)} if it stood." if sales["far"] else ": not far."))
     last, held = as_if_growth("BA")
     print(f"Boeing, if the growth of {pct(last)} of the last year held for five more years: {shown(held, 2)} ({shown(held, 6)}) dollars a share.")
     return 0

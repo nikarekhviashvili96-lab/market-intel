@@ -485,7 +485,11 @@ describe("one definition, in the registry", () => {
     const files = ["app/companies", "app/companies/[company]", "lib/companies"].flatMap((dir) => readdirSync(path.join(ROOT, "web", dir)).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(ROOT, "web", dir, f)));
     expect(files.length).toBeGreaterThan(8);
     const labels = registry("measures.json").measures.flatMap((m) => [m.label, m.short]);
-    for (const file of files) for (const label of labels) expect(readFileSync(file, "utf8").match(new RegExp(`[">]${label.replace(/[()]/g, "\\$&")}["<]`)), `${file}: ${label}`).toBeNull();
+    const held = labels.map((label) => ({ label, written: new RegExp(`[">]${label.replace(/[()]/g, "\\$&")}["<]`) }));
+    for (const file of files) {
+      const text = readFileSync(file, "utf8"); // once a file: read again for each label it took more than the five seconds of a test
+      expect(held.filter(({ written }) => written.test(text)).map(({ label }) => `${file}: ${label}`)).toEqual([]);
+    }
   });
   it("the reasons are those of the job", () => {
     const python = readFileSync(path.join(ROOT, "ingest/companies/measures.py"), "utf8");

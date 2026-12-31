@@ -139,6 +139,47 @@ PEER_NAMES = {"ebitda": "EBITDA", "revenue": "revenue", "net_income": "net incom
               "non_controlling_interests": "the amount of the non-controlling interests",
               "redeemable_interests": "the amount of the redeemable interests", "share_count": "the number of shares"}
 
+# ---- beside the three values (owner, 2026-12-30): what Base would be if new capital kept its return, the
+# assumptions behind a distance of more than 25% from the price, and a last year's sales to capital far from the
+# median. They say what an assumption is and what it does to the value, never which of the two figures is right.
+KEEPS_RETURN = "If new capital after year {n} kept earning the {r}% of year {n} instead of {used}, Base would be {v} ({d})."
+KEEPS_USED = {"rule": "its cost of {m}%", "mine": "the {m}% you set",
+              "setting": "the {m}% of the hand examples' setting"}
+KEEPS_NO_BASE = "Base has no value per share, so there is nothing to compare this figure with."
+KEEPS_FINANCIAL = "A bank or an insurer is not valued by this method, so this figure is not made."
+KEEPS_NO_CAPITAL = "Year {n} of Base opens with invested capital at or below zero, so it shows no return to carry on."
+KEEPS_NOT_ABOVE_ZERO = "Capital earns {r}% in year {n} of Base: not above zero, so this figure is not made."
+KEEPS_BELOW_GROWTH = ("Capital earns {r}% in year {n} of Base, at or below the growth for ever of {g}%: such a "
+                      "return does not pay for that growth, so this figure is not made.")
+GAP_HEAD = "Why Base stands {x}% {side} the price"
+GAP_HOW = ("Each assumption is changed alone, the others as Base uses them. The one that closes most of the distance "
+           "stands first.")
+GAP_HOW_NONE = "None of the assumptions measured, changed alone, brings the value nearer the price."
+GAP_LINE = ("{name}: Base uses {a}{unit}; with {b}{unit}, {what}, the value would be {v} dollars a share, {d} "
+            "dollars {more}{past}.")
+GAP_PAST = ", past the price"
+GAP_TYPED = "Years you typed are left as they are."
+GAP_NAMES = {"return_new_capital": "The return on new capital after year {n}", "wacc_direct": "The cost of capital",
+             "growth": "Revenue growth of years 1 to {m}", "margin": "The operating margin reached",
+             "sales_to_capital": "Sales to capital"}
+GAP_WHAT = {"return_new_capital": "what capital earns in year {n} of Base",
+            "wacc_direct": "one point {lower}, set directly",
+            "growth": "the last fiscal year's own growth",
+            "margin": "the last fiscal year's own margin, in every year from now on",
+            "sales_to_capital": "the last fiscal year's own figure"}
+GAP_TOGETHER = "All of these together: {v} a share."
+GAP_OVERLAP = "The single effects overlap, because the assumptions work on each other: they do not add up."
+GAP_REACH = "{name} of about {x}% alone would give the price of ${p}; Base uses {b}%."
+GAP_REACH_NAMES = {"wacc_direct": "A cost of capital", "margin": "An operating margin reached",
+                   "growth": "Revenue growth of years 1 to {m}"}
+GAP_REACH_NONE = ("Searched one at a time, every other assumption as in Base, none of these gives the price of ${p}: "
+                  "{ranges}. Nothing outside these ranges was searched.")
+GAP_REACH_RANGE = "{name} between {low}% and {high}%"
+GAP_REACH_POINTS = " (three points either side of Base's)"
+SALES_FAR = ("Last year's sales to capital of {l} is the {end} of this company's five years, {x}% {side} their "
+             "median of {m}, which the rule takes; if {l} stood in every forecast year, Base would be {v} instead "
+             "of {w} \u2014 an \u201cas if\u201d figure, not a forecast.")
+
 # The name of each input inside a sentence of part two (§4m's table, "Name on the page", shortened).
 NAMES = {
     "growth": "Revenue growth", "margin": "The operating margin reached", "sales_to_capital": "Sales to capital",

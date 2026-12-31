@@ -13,11 +13,13 @@ import { noFiguresBecause, readingNote, wishState } from "@/lib/companies/list";
 import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
 import { buildShown, parseView, type View } from "@/lib/companies/periods";
+import { hasBlock } from "@/lib/companies/valuation-service";
 import { formatDate } from "@/lib/format";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import AddToList from "../AddToList";
 import CompanyView from "../CompanyView";
+import ValuationBlock from "../lazy-valuation";
 
 type Params = Promise<{ company: string }>;
 type Asked = Promise<Record<string, string | string[] | undefined>>;
@@ -74,9 +76,10 @@ function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view:
   const none = noFiguresBecause(company);
   const note = readingNote(reading);
   // a company with figures draws its own head: logo, name, industry and the five large figures (CompanyView)
+  const valuation = view === "year" && hasBlock(company.ticker) ? <ValuationBlock company={company.id} /> : null;
   if (!none) {
     const shown = buildShown(found.stored, view);
-    return <CompanyView {...shown} formulas={formulasOf(found.stored, shown)} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} />;
+    return <CompanyView {...shown} formulas={formulasOf(found.stored, shown)} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} valuation={valuation} />;
   }
   const facts = [company.ticker, ...checkedLines(checkedOf(company))].filter(Boolean);
   return (
@@ -90,6 +93,7 @@ function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view:
       <CardBlock label="Company" data-testid="company-without-figures">
         <p className="type-body max-w-3xl">{none}</p>
       </CardBlock>
+      {company.kind === "financial" ? valuation : null}
     </>
   );
 }

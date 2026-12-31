@@ -98,12 +98,12 @@ function Figure({ tile: { row, text, words, change, points, from, to } }: { tile
 const PAGE = "flex min-w-0 flex-col gap-[var(--card-gap)]";
 /** Two cards side by side; one alone has the whole width. */
 const PAIR = cn(CARD_GRID, JUMP, "lg:grid-cols-2 [&>:only-child]:col-span-full");
-/** The line's sections, those that are on the page. "Valuation" joins when it is live. */
-const SECTIONS = { summary: "Summary", business: "Business", quality: "Quality and debt", cash: "Cash", peers: "Peers" };
+/** The line's sections, those that are on the page. "Valuation" is one of them where the block is shown. */
+const SECTIONS = { summary: "Summary", business: "Business", quality: "Quality and debt", cash: "Cash", valuation: "Valuation", peers: "Peers" };
 const sectionsOf = (there: Partial<Record<keyof typeof SECTIONS, boolean>>): SectionName[] => (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).flatMap((id) => (there[id] ? [{ id, title: SECTIONS[id] }] : []));
 
 /** `view`, `said`, `sheet`: the periods the screen stands on (lib/companies/periods.ts); without them the page is Annual. */
-export default function CompanyView({ page, note, peers = null, view = "year", said = "", sheet = null, formulas }: Partial<Omit<Shown, "page">> & { /** The formulas of its calculated measures (lib/companies/formula.ts). */ formulas?: Record<string, Formula>; page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null }) {
+export default function CompanyView({ page, note, peers = null, valuation = null, view = "year", said = "", sheet = null, formulas }: Partial<Omit<Shown, "page">> & { /** The formulas of its calculated measures (lib/companies/formula.ts). */ formulas?: Record<string, Formula>; page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null; /** The block "Valuation"; null while it is switched off (lib/companies/valuation-service.ts). */ valuation?: React.ReactNode }) {
   const { years, reports, charts } = page;
   const near = years.slice(-2).reverse();
   const last = near[0];
@@ -173,7 +173,7 @@ export default function CompanyView({ page, note, peers = null, view = "year", s
   return (
     <ExplainFrame reports={peers ? [...reports, ...peers.reports] : reports} formulas={formulas}>
       <div className={PAGE}>
-        {top(sectionsOf({ summary: true, business: true, quality: against.length + few.length > 0, cash: true, peers: true }))}
+        {top(sectionsOf({ summary: true, business: true, quality: against.length + few.length > 0, cash: true, valuation: Boolean(valuation), peers: true }))}
 
         <div id="summary" className={cn(CARD_GRID, JUMP)}>
           {figures(page.tiles)}
@@ -225,8 +225,10 @@ export default function CompanyView({ page, note, peers = null, view = "year", s
           </SectionCard>
         </div>
 
+        {valuation ? <div id="valuation" className={JUMP}>{valuation}</div> : null}
+
         <p className="type-body px-1 text-ink-3" data-testid="stage-two">
-          Conclusion and valuation come in stage 2.
+          {valuation ? "The conclusion comes in stage 2." : "Conclusion and valuation come in stage 2."}
         </p>
 
         <div id="peers" className={JUMP}>
