@@ -4,7 +4,7 @@ type: spec
 title: Companies, stage 3 — companies outside the SEC (structured annual reports), banks with their own page and method, and a public annual report uploaded as a PDF
 status: draft
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 intent: "[[intent]]"
 adrs:
   - "[[ADR-0119-company-figures-one-store-for-three-ways-in]]"
@@ -19,6 +19,9 @@ related:
 ---
 
 # SPEC-0028: Companies, stage 3 — Other, banks, PDF
+
+**The short way in, for 2 January 2027:** [the open questions on one page](evidence/stage-3-questions/2027-01-02-questions.md), each
+with its recommendation and its cost in time and usage, and with what the night of 1 January changed.
 
 **A draft for the owner, documents only.** His orders of 30 December 2026: "the documents of stage 3 of Companies, short,
 all in one spec and one plan … Ask me at most eight questions, each with your recommendation. Build nothing of stage 3
@@ -725,6 +728,7 @@ What filings.xbrl.org covers, asked on 30 December 2026:
 
 ## Change history
 
+- 0.7 — 2027-01-01 — a link at the head to the page of open questions for 2 January; nothing else is changed.
 - 0.6 — 2026-12-31 — after the second review: the DCF is always calculated and kept, the choice of methods decides what is shown, and the choosing stands in REQ-2854; no memo before the passed exam (REQ-2817, AC-2816); the own multiples by the engine's rule (REQ-2855, AC-2850); code calculates again between the Valuation analyst's choices and its opinion; the box says what 12 January leaves empty.
 - 0.5 — 2026-12-31 — after the review of 0.4: the exam's bar read strictly and tied to form, models and versions; one list of nine roles, the "Analyst" and the "Skeptic" gone; Multiples by the DCF's bridge as the lab builds it; REQ-2854, REQ-2855, AC-2849 to AC-2851; Monte Carlo's one number; the exam's cost with judges who read; "What you decide on 2 January".
 - 0.4 — 2026-12-31 — the lab's later parts and "Deep analysis" (the owner's orders of that evening, D-772, D-774, D-775): REQ-2839 to REQ-2853, §4h, §4i, §9a, AC-2837 to AC-2848; REQ-2819 and §4d point to the team.
