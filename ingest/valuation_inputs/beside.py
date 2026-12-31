@@ -80,10 +80,10 @@ NOT_ABOVE_ZERO = "{who}: {name} of the last twelve months is not above zero, so 
 OWN_NOT_ABOVE_ZERO = "The company's own {name} of the last twelve months is not above zero: a multiple of it gives no value."
 MISSING = "Missing: {what}."
 NONE_LEFT = "No confirmed peer has this multiple. {what}."
-OWN_MULTIPLES = ("Not calculated. The daily closes and the share counts of five years are stored, but a multiple of a past day also needs "
-                 "that day's bridge and profit, and the calculation is handed those of year 0 only. Missing for each fiscal year before "
+OWN_MULTIPLES = ("Not calculated. A multiple of a past day needs that day's close, share count, bridge and profit, and the calculation "
+                 "is handed the closes of 52 weeks and the bridge and profit of year 0 only. Missing for each fiscal year before "
                  "year 0: borrowings, cash and investments, non-controlling interests and preferred shares at the year's end, and "
-                 "EBITDA and net income of the year.")
+                 "EBITDA and net income of the year; and the daily closes of the four years before the 52 weeks.")
 
 
 # ---------------------------------------------------------------------------------------------- what is handed over

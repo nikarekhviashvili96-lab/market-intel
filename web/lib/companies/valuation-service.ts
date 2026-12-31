@@ -15,6 +15,8 @@ export const SHOWN_NAME = "VALUATION_COMPANIES";
 const LABEL = "valuation-service/request-signature/v1";
 const LEAST_BASE = 43; // characters: 32 random bytes in base64
 const TIMEOUT_MS = 10_000;
+/** The longest request the calculation reads (web/api/valuation_service.py, LONGEST_BODY), in bytes. */
+export const LONGEST_BODY = 600_000;
 
 function baseValue(): string | null {
   const base = process.env[BASE_NAME]?.trim() ?? "";
@@ -107,7 +109,11 @@ export async function calculate({ origin, cookie, inputs, mine, stop, years = nu
   if (!base) return { ok: false, why: "the calculation is not set up on this site" };
   // `searches`: with what the price implies (0.3 to 0.9 s, not 0.1 s). All in one request: one change of a slider asks once (the owner, 2026-12-31)
   const values = valuesOf(mine, years);
-  const body = JSON.stringify({ ...inputs, settings: settingsOf(lab), ...(Object.keys(values).length ? { values } : {}) });
+  const whole = (given: StoredInputs) => JSON.stringify({ ...given, settings: settingsOf(lab), ...(Object.keys(values).length ? { values } : {}) });
+  // the valuation itself comes first: a request too long for the calculation goes without the peers, then without the closes, and the
+  // football field says of each that it was not handed over
+  const fitting = [inputs, { ...inputs, peers: null }, { ...inputs, peers: null, prices: null }].map(whole).find((one) => Buffer.byteLength(one) <= LONGEST_BODY);
+  const body = fitting ?? whole(inputs);
   const time = String(Math.floor(Date.now() / 1000));
   const headers: Record<string, string> = { "content-type": "application/json", "x-valuation-time": time, "x-valuation-signature": sign(base, time, body) };
   if (cookie) headers.cookie = cookie;

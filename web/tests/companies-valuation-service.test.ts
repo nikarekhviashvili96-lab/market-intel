@@ -45,7 +45,7 @@ vi.mock("@/lib/cached", async (original) => ({
 import * as route from "@/app/api/companies/valuation/route";
 import { SAMPLE, sampleAnswer, wholeAnswer as whole } from "@/e2e/valuation-sample";
 import { readValuation } from "@/lib/companies/valuation";
-import { hasBlock, isCalculation, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
+import { hasBlock, isCalculation, LONGEST_BODY, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
 import { storedInputs } from "@/lib/companies/valuation-inputs";
 
 const VECTOR = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-signature.json"), "utf8")) as { letter: string; times: number; time: string; body: string; signature: string };
@@ -223,6 +223,18 @@ describe("the request and its answer", () => {
       db.tables[table] = null;
       const body = await handedBody();
       expect([body.prices === null, body.peers === null]).toEqual(table === "price_basis_latest" ? [true, false] : [false, true]);
+    });
+    it("a request too long for the calculation goes without the peers, then without the closes: the valuation comes first", async () => {
+      const long = (rows: number) => Array.from({ length: rows }, (_, at) => ({ series_id: "ZZFORG", observation_date: `2025-${String(3 + Math.floor(at / 28) % 10).padStart(2, "0")}-${String(1 + (at % 28)).padStart(2, "0")}`, raw_close: "1".repeat(2000), split_ratio: "1" }));
+      db.tables.price_basis_latest = long(200); // 400,000 characters of closes: with the peers' quarters still under the limit
+      db.tables.quarters_current = Array.from({ length: 150 }, () => ({ company_id: COMPANY, kind: "line", item_id: "revenue", basis: "quarter", quarter_start: "2025-10-01", quarter_end: "2025-12-31", value: "1".repeat(2000), close_day: null, close_price: null }));
+      const first = await handedBody(); // closes 400,000 and quarters 300,000 are too long together: the peers go
+      expect([first.prices?.closes.length, first.peers]).toEqual([200, null]);
+      db.tables.price_basis_latest = long(300); // the closes alone are too long: they go as well
+      const second = await handedBody();
+      expect([second.prices, second.peers]).toEqual([null, null]);
+      expect(Buffer.byteLength(sent[sent.length - 1].body)).toBeLessThanOrEqual(LONGEST_BODY);
+      expect(readFileSync(path.join(import.meta.dirname, "..", "api", "valuation_service.py"), "utf8")).toContain(`LONGEST_BODY = ${LONGEST_BODY.toLocaleString("en-US").replaceAll(",", "_")}`);
     });
     it("nothing of them is read for anyone but the owner", async () => {
       db.role = { data: "viewer", error: null };

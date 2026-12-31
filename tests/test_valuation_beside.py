@@ -284,7 +284,7 @@ def test_peers_of_another_shape_are_refused_whole(peers: Any) -> None:
 def test_own_multiples_and_analysts_targets_stay_without_figures_and_name_what_is_missing() -> None:
     bars = field(asked({"closes": closes()}, handed()))
     own = bars["own_multiples"]
-    assert own["low"] is None and all(word in own["reason"] for word in ("borrowings", "cash and investments", "preferred shares", "EBITDA and net income", "before year 0"))
+    assert own["low"] is None and all(word in own["reason"] for word in ("borrowings", "cash and investments", "preferred shares", "EBITDA and net income", "before year 0", "daily closes of the four years"))
     assert bars["analyst_targets"]["low"] is None and bars["analyst_targets"]["reason"] == "No analysts' targets are stored."
     for bar in bars.values():
         assert set(bar) == {"id", "kind", "low", "middle", "high", "how", "independent_of_dcf", "reason", "figures"}
