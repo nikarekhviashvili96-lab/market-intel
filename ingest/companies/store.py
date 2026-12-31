@@ -130,6 +130,19 @@ class Store:
         return self._read("select distinct on (f.cik) f.cik, f.name, f.revenue, f.revenue_end, f.industry_code, f.industry, f.code_read_on, f.report, f.names"
                           " from companies.filers f order by f.cik, f.as_of desc, f.id desc")
 
+    SCORE = {"filers": ("public_float", "margin", "growth", "words", "read_on", "tried_on"), "peer_proposals": ("score", "parts")}  # of migration 20261231000900
+
+    def has_peer_score(self) -> bool:
+        """Whether the columns of the better choice are there and the job may fill them: the job can run minutes before its migration is applied.
+        The catalogue shows a role only the columns it has a right on."""
+        found = {(table, column) for table, column in self._read("select table_name, column_name from information_schema.columns where table_schema = 'companies'"
+                                                                 " and table_name = any(%s)", list(self.SCORE))}
+        return all((table, column) in found for table, columns in self.SCORE.items() for column in columns)
+
+    def filer_facts(self) -> list[tuple[Any, ...]]:
+        """What the better choice knows of the companies of the SEC's list, the newest row of each; only after has_peer_score()."""
+        return self._read("select distinct on (f.cik) f.cik, f.public_float, f.margin, f.growth, f.words, f.read_on, f.tried_on from companies.filers f order by f.cik, f.as_of desc, f.id desc")
+
     def for_peers(self) -> list[tuple[Any, ...]]:
         """The companies on the site the SEC knows: (company, its number, name, ticker, industry code, revenue of its latest fiscal year,
         that year's last day, the folder of its newest annual report)."""
@@ -142,9 +155,9 @@ class Store:
             " order by z.filed desc, z.source_id desc limit 1) r on true"
             " where c.cik is not null order by c.added_at, c.id")
 
-    def proposed(self, company: uuid.UUID) -> list[tuple[Any, ...]]:
-        """The newest set proposed for a company, in its order."""
-        return self._read("select p.place, p.peer_cik, p.ticker, p.name, p.evidence, p.weak, p.reason, p.quote, p.link from companies.peer_proposals p"
+    def proposed(self, company: uuid.UUID, scored: bool = False) -> list[tuple[Any, ...]]:
+        """The newest set proposed for a company, in its order. `scored`: with the score and its parts (only after has_peer_score())."""
+        return self._read(f"select p.place, p.peer_cik, p.ticker, p.name, p.evidence, p.weak, p.reason, p.quote, p.link{', p.score, p.parts' if scored else ''} from companies.peer_proposals p"
                           " where p.company_id = %s and p.created_at = (select max(n.created_at) from companies.peer_proposals n where n.company_id = p.company_id)"
                           " order by p.place", company)
 
