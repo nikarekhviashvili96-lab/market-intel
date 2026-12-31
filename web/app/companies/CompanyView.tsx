@@ -7,6 +7,7 @@
 import { CARD, CARD_GRID, CardBlock } from "@/app/components/CardBlock";
 import { TickerLogo } from "@/app/components/Logo";
 import { KPI_LABEL, KPI_VALUE, SectionCard } from "@/app/components/SectionCard";
+import { checkedLines } from "@/lib/companies/checked";
 import { noIndustry, NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
 import type { Peers } from "@/lib/companies/peers";
 import type { Shown } from "@/lib/companies/periods";
@@ -31,7 +32,7 @@ function Change({ page: { company, industry } }: { page: Page }) {
   return <IndustryChoice company={company} playbook={industry.playbook} second={industry.second} options={PLAYBOOKS.map((book) => ({ name: book.playbook, title: book.title, about: book.companies }))} none={NONE} />;
 }
 
-/** What the company is: its logo (the site's own tile, as on every page), name, ticker, industry and the day of its newest report. */
+/** What the company is: its logo (the site's own tile, as on every page), name, ticker, industry, its newest report and the day of the last check for a new one. */
 function Head({ page }: { page: Page }) {
   const { industry } = page;
   return (
@@ -57,7 +58,9 @@ function Head({ page }: { page: Page }) {
                 ))
               : noIndustry(industry.playbook)}
           </span>
-          {page.filed ? <span>Latest report filed {page.filed}</span> : null}
+          {checkedLines(page.checked).map((line) => (
+            <span key={line}>{line}</span>
+          ))}
         </div>
       </div>
       {page.years.length ? null : <Change page={page} />}
@@ -96,6 +99,11 @@ export default function CompanyView({ page, note, peers = null, view = "year", s
       {note ? (
         <p className="type-body px-1 text-ink-2" data-testid="reading-note">
           {note}
+        </p>
+      ) : null}
+      {page.checked.waiting ? (
+        <p className="type-body px-1 text-ink-2" data-testid="report-waiting">
+          {page.checked.waiting}
         </p>
       ) : null}
     </>

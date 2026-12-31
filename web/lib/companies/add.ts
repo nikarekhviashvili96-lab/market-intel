@@ -74,8 +74,9 @@ export const askedJustNow = async (supabase: SupabaseClient): Promise<boolean> =
 /** Whether a run is going or waiting. Throws when GitHub does not say. */
 export const isReading = async (token: string): Promise<boolean> => (await listRuns(token, WORKFLOW)).some((run) => run.status !== "completed");
 
-/** Whether a run waits for its turn: it reads every wish stored before it begins. Throws when GitHub does not say. */
-export const isWaiting = async (token: string): Promise<boolean> => (await listRuns(token, WORKFLOW)).some((run) => run.status !== "completed" && run.status !== "in_progress");
+/** Whether a run waits for its turn: it reads every wish stored before it begins. The daily check, which GitHub's schedule starts, reads
+ *  no wish and does not count. Throws when GitHub does not say. */
+export const isWaiting = async (token: string): Promise<boolean> => (await listRuns(token, WORKFLOW)).some((run) => run.status !== "completed" && run.status !== "in_progress" && !run.scheduled);
 
 /** Stores a wish for a comparison only. While a run goes it is stored too: GitHub lets the next run wait for the one that goes
  *  (companies.yml `concurrency`), so two to four companies can be chosen one after another. Throws when it could not be stored. */

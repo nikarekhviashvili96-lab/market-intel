@@ -123,7 +123,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(head.locator("[data-logo]")).toBeVisible();
       await expect(head).toContainText("ZZTOOL");
       await expect(head.getByTestId("head-industry")).toHaveText("Industrials and aerospacedraft");
-      await expect(head).toContainText("Latest report filed Nov 5, 2026");
+      await expect(head).toContainText("Newest report filed Nov 5, 2026");
       const tiles = page.getByTestId("tile");
       await expect(tiles).toHaveCount(4);
       await expect(tiles.nth(0)).toContainText("$10.24bnUp 11.5% on 2025");
