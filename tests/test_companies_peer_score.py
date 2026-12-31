@@ -61,7 +61,7 @@ def test_likeness_is_a_cosine_and_names_the_shared_words() -> None:
 
 # ── the score ──────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_naming_from_either_side_and_the_business_weigh_more_than_code_and_size() -> None:
-    others = [filer(2, "3711", 100), filer(3, "7372", 60), filer(4, "3790", 10), filer(5, "7372", 60)]  # the one that names it shares its wide industry group
+    others = [filer(2, "3711", 100), filer(3, "7372", 60), filer(4, "3714", 10), filer(5, "7372", 60)]  # the one that names it is of a neighbouring code
     facts = {"1": Facts(words=GADGETS, names=(Named("5", "We compete with Invented 5.", LINK),)), "3": Facts(words=GADGETS),
              "4": Facts(names=(Named("1", "Invented 1 is a competitor.", LINK),)), "2": Facts(words={"tractors": 9})}
     assert chosen(others, facts) == [("5", "named"), ("3", "same business"), ("4", "named by it"), ("2", "same code")]
@@ -105,7 +105,7 @@ def test_two_that_other_reports_name_as_competitors_in_one_passage_sell_in_one_m
     assert one.parts["named together"] == Decimal("5.6") and one.peer.evidence == "size" and peer_score.is_weak(one), "a long list holds several markets"
     assert one.peer.reason.startswith("Weak proposal, please check: other reports name both only once, or in long lists. Three other companies name both as competitors.")
     assert peer_score.propose(OWN, [filer(2, "2000", 100)], long | {"9": Facts(names=both(1, 2))})[0].peer.evidence == "named together"
-    [one] = peer_score.propose(OWN, [filer(2, "3790", 100)], {"2": Facts(names=both(1, *range(100, 111)))})
+    [one] = peer_score.propose(OWN, [filer(2, "3714", 100)], {"2": Facts(names=both(1, *range(100, 111)))})
     assert one.parts["named by it"] == Decimal("10.0") and one.peer.evidence == "named by it", "its own naming of the company in a list of twelve counts half"
     near = [filer(4, "2000", 100)]
     [one] = peer_score.propose(OWN, near, facts)
@@ -119,7 +119,7 @@ def test_a_naming_by_a_far_smaller_company_weighs_less_and_the_companys_own_keep
     assert share[:3] == [1, 1, 1] and share[3] > share[4] > share[5] == share[6] == peer_score.LEAST and Decimal("0.7") < share[3] < Decimal("0.8")
     assert peer_score.by_a_smaller(Decimal(100), None) == peer_score.by_a_smaller(None, Decimal(1)) == Decimal("0.5")
     names = (Named("1", "q", LINK),)
-    found = {one.peer.cik: one for one in peer_score.propose(OWN, [filer(2, "2000", "0.1"), filer(3, "3790", 900), filer(4, "3711", 100), filer(5, "2000", "0.1")],
+    found = {one.peer.cik: one for one in peer_score.propose(OWN, [filer(2, "2000", "0.1"), filer(3, "3714", 900), filer(4, "3711", 100), filer(5, "2000", "0.1")],
                                                              {"2": Facts(names=names), "3": Facts(names=names), "1": Facts(names=(Named("5", "q", LINK),))})}
     assert found["3"].parts["named by it"] == Decimal("20.0") and found["5"].parts == {"names it": Decimal("30.0")}
     assert list(found) == ["5", "3", "4"] and found["3"].peer.evidence == "named by it", "a far smaller one of another trade is no proposal by its word alone"
@@ -128,8 +128,10 @@ def test_a_naming_by_a_far_smaller_company_weighs_less_and_the_companys_own_keep
 def test_a_naming_by_a_company_of_another_trade_counts_a_half_and_is_by_itself_weak() -> None:
     names = (Named("1", "Invented 1 is a competitor.", LINK),)
     words = {"1": Facts(words=GADGETS), "2": Facts(names=names), "3": Facts(names=names), "4": Facts(names=names, words=GADGETS), "5": Facts(names=names)}
-    found = {one.peer.cik: one for one in peer_score.propose(OWN, [filer(2, "2000", 100), filer(3, "3790", 100), filer(4, "2000", 100), filer(5, "2000", 5000), filer(6, "3711", 100)], words)}
-    assert [found[cik].parts["named by it"] for cik in "234"] == [Decimal("10.0"), Decimal("20.0"), Decimal("20.0")], "whole with a digit of the code in common, or a likeness"
+    found = {one.peer.cik: one for one in peer_score.propose(OWN, [filer(2, "2000", 100), filer(3, "3714", 100), filer(4, "2000", 100), filer(5, "2000", 5000), filer(6, "3711", 100)], words)}
+    assert [found[cik].parts["named by it"] for cik in "234"] == [Decimal("10.0"), Decimal("20.0"), Decimal("20.0")], "whole with the same or a neighbouring code, or a likeness"
+    [wide] = peer_score.propose(OWN, [filer(7, "3790", 100)], {"7": Facts(names=names)})
+    assert wide.parts["named by it"] == Decimal("10.0") and wide.peer.evidence == "broad code" and peer_score.is_weak(wide), "the wide industry group alone is not one trade"
     assert (found["2"].peer.evidence, peer_score.is_weak(found["2"]), found["2"].peer.quote, found["2"].peer.link) == ("size", True, None, None)
     assert found["2"].peer.reason.startswith(peer_score.WEAK_TRADE + " It names the company as a competitor in its own annual report.")
     assert found["3"].peer.evidence == found["4"].peer.evidence == "named by it" and found["3"].peer.quote == "Invented 1 is a competitor."

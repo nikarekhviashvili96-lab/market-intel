@@ -8,7 +8,7 @@ The score, in points; a pair's score is the sum, and the parts are kept beside i
   named by it   20  it names the company as a competitor in its own report       the same fact seen from the other side; less, for a small company names a large one freely:
                     whole up to LEAGUE times smaller than the company, then falling evenly with the distance in revenue to LEAST of it at FAR times;
                     and in a passage that names more than LIST companies, LIST by their number of it: such a list names customers and suppliers too;
-                    and OUTSIDE of it when the one that names is of another trade (no digit of the code in common, no likeness of the descriptions
+                    and OUTSIDE of it when the one that names is of another trade (neither the same nor a neighbouring code, no likeness of the descriptions
                     that counts): companies of one trade named the largest of another in their reports and stood above its rivals (run 52963185887)
   named together 15 other companies name both as competitors in one passage      a third company's word that the two sell in one market, and the only word there is of two that
                     of their reports: 3.8 a report, four or more 15; a passage    name nobody; one report alone is little, for one list may hold a supplier beside a rival,
@@ -58,6 +58,7 @@ WEAK_WORDS = "Weak proposal, please check: only the industry code and the size s
 WEAK_SIZE = "Weak proposal, please check: only the size speaks for it."
 WEAK_TRADE = "Weak proposal, please check: it names the company, but is of another trade."
 OUTSIDE = Decimal("0.5")  # of its weight keeps a naming by a company of another trade
+NEIGHBOUR = Decimal("0.6")  # of the points of the code for a neighbouring one (three digits the same); from it on two companies are of one trade
 WEAK_ONE = "Weak proposal, please check: other reports name both only once, or in long lists."
 ENOUGH_TOGETHER = 4  # reports that name both, from which the part counts whole; from two on it is evidence that is not weak
 LIST = 6  # companies named in one passage up to which a report counts as one; a longer list counts LIST by their number: it holds several markets
@@ -193,10 +194,10 @@ def parts(own: Filer, other: Filer, mine: Facts, its: Facts, together: Decimal =
     companies name both in one passage, a long list counting as a part of one (witnesses)."""
     like, shared = likeness(mine.words, its.words)
     a, b = (own.industry_code or "").zfill(4), (other.industry_code or "").zfill(4)
-    code = Decimal(1) if a == b else Decimal("0.6") if a[:3] == b[:3] else Decimal("0.3") if a[:2] == b[:2] else Decimal(0)
+    code = Decimal(1) if a == b else NEIGHBOUR if a[:3] == b[:3] else Decimal("0.3") if a[:2] == b[:2] else Decimal(0)
     by_it = next((one for one in its.names if one.cik == own.cik), None)
     share = {"names it": Decimal(any(one.cik == other.cik for one in mine.names)),
-             "named by it": by_a_smaller(own.revenue, other.revenue) * in_a_list(its.names, by_it.places) * (1 if code or like >= LIKE else OUTSIDE) if by_it else Decimal(0),
+             "named by it": by_a_smaller(own.revenue, other.revenue) * in_a_list(its.names, by_it.places) * (1 if code >= NEIGHBOUR or like >= LIKE else OUTSIDE) if by_it else Decimal(0),
              "named together": min(Decimal(1), together / ENOUGH_TOGETHER),
              "sells": min(Decimal(1), like / FULL) if like >= LIKE else Decimal(0), "code": code, "revenue": near(own.revenue, other.revenue),
              "public float": near(mine.public_float, its.public_float), "margin": close(mine.margin, its.margin), "growth": close(mine.growth, its.growth)}
@@ -238,7 +239,7 @@ def propose(own: Filer, others: Iterable[Filer], facts: Mapping[str, Facts]) -> 
         counted_as = sum((one[2] for one in by), Decimal(0))
         found, shared = parts(own, other, mine, its, counted_as)
         old = peers.evidence(own, other)
-        what = NAMED if "names it" in found else NAMED_BY if "named by it" in found and ("code" in found or "sells" in found) else TOGETHER if counted_as >= 2 else SELLS if "sells" in found else old
+        what = NAMED if "names it" in found else NAMED_BY if "named by it" in found and (found.get("code", 0) >= POINTS["code"] * NEIGHBOUR or "sells" in found) else TOGETHER if counted_as >= 2 else SELLS if "sells" in found else old
         if what is None:
             continue  # nothing but a far size, a far code, a single other report or a naming from another trade speaks for it
         weak = what not in STRONG
