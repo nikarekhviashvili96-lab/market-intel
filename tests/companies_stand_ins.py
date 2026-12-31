@@ -67,6 +67,17 @@ def record(name: str = "Invented Company", cik: int = 11, tickers: Sequence[str]
     return {"cik": f"{cik:010d}", "name": name, "tickers": list(tickers), "sic": "7372", "fiscalYearEnd": "1231", **more}
 
 
+def filed(*reports: tuple[str, str, str]) -> dict[str, Any]:
+    """The part of a company's record that lists its filings: (form, day, number), the newest first as the SEC does; a press release stands among them."""
+    rows = sorted([*reports, ("8-K", "2026-05-20", "0000000001-26-000900")], key=lambda row: row[1], reverse=True)
+    return {"filings": {"recent": {"form": [row[0] for row in rows], "filingDate": [row[1] for row in rows], "accessionNumber": [row[2] for row in rows],
+                                   "primaryDocument": ["" for _ in rows]}}}
+
+
+# what filings() holds figures of
+IN_FIGURES = (("10-K", "2025-02-01", "0000000001-25-000001"), ("10-K", "2026-02-01", "0000000001-26-000001"), ("10-Q", "2026-05-01", "0000000001-26-000002"))
+
+
 class Sec:
     """The stand-in: `listed` is its ticker list, `answers` address → JSON, bytes or a status. It keeps what was asked."""
 
@@ -142,6 +153,10 @@ def against_the_rules(table: str, row: Row) -> str | None:
                    "half a revenue": (get("revenue") is None) != (get("revenue_end") is None),
                    "an industry nobody asked for": get("code_read_on") is None and (get("industry_code") or get("industry")) is not None},
         "readings": {"no detail": get("outcome") in ("could not be refreshed", "failed") and get("detail") is None},
+        "report_checks": {"half a waiting report": len({get("waiting_id") is None, get("waiting_form") is None, get("waiting_filed") is None}) != 1,
+                          "nothing new, and one waits": get("outcome") == "nothing new" and get("waiting_id") is not None,
+                          "one is not there, and none waits": get("outcome") == "figures not there yet" and get("waiting_id") is None,
+                          "read, and no number, or a number and not read": (get("outcome") == "new report read") != bool(get("read_ids"))},
     }.get(table, {})
     every = {"a period that ends before it starts": bool(start and end and start > end),
              "a blank text": any(isinstance(value, str) and not value.strip() for value in row.values()),
@@ -154,11 +169,14 @@ class Memory(Store):
 
     def __init__(self) -> None:
         super().__init__(None)
-        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings", "valuation_inputs", "listings", "filers", "peer_proposals")}
+        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings", "valuation_inputs", "listings", "filers", "peer_proposals",
+                                                                  "report_checks", "list_marks")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
         self._numbers = itertools.count(1)
         self._own_numbers = itertools.count(1)  # of the valuation's inputs: the table has its own, as in the database
+        self._check_numbers = itertools.count(1)
+        self._turns: dict[tuple[str, int], int] = {}  # the order in which rows of all tables came: the database compares their times
         self._quarter_numbers = itertools.count(1)  # and so have the quarters: the rows of the older tables keep the numbers they had
 
     def ask(self, *tickers: str) -> None:
@@ -199,9 +217,10 @@ class Memory(Store):
                     continue
                 raise DatabaseRefuses(f"{table}: there already")
             there.add(mark)
-            number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._numbers)
+            number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._check_numbers if table == "report_checks" else self._numbers)
             new = {"id": uuid.uuid4() if table in ("companies", "documents") else number, **row, "number": number}
             self.tables[table].append(new)
+            self._turns[table, number] = len(self._turns)
             found.append(tuple(new[name] for name in returning.split(", ")) if returning else ())
         return found if returning else []
 
@@ -217,6 +236,21 @@ class Memory(Store):
             return max((one["ended_at"] for one in self._of("readings", company_id=row["id"])), default=dt.datetime.min.replace(tzinfo=dt.UTC))
 
         return [Asked(self.details(row["id"], ["ticker"])["ticker"], None, row["id"], int(row["cik"])) for row in sorted(self.tables["companies"], key=read)]
+
+    def on_the_list(self) -> list[Asked]:
+        compared = {row["id"] for row in self.tables["additions"] if row.get("for_comparison")}
+        marked = {row["company_id"] for row in self.tables["list_marks"]}
+        wanted = {row["company_id"] for row in self.tables["readings"] if row["addition_id"] and row["addition_id"] not in compared}
+        on = [row for row in self.tables["companies"] if row["addition_id"] not in compared or row["id"] in marked | wanted]
+        last: dict[uuid.UUID, int] = {}
+        for table in ("report_checks", "readings"):
+            for row in self.tables[table]:
+                last[row["company_id"]] = max(last.get(row["company_id"], 0), self._turns[table, row["number"]])
+        return [Asked(self.details(row["id"], ["ticker"])["ticker"], None, row["id"], int(row["cik"])) for row in sorted(on, key=lambda row: last.get(row["id"], 0))]
+
+    def reports_read(self, company: uuid.UUID) -> set[str]:
+        return {row["source_id"] for row in self._of("documents", company_id=company)} | {
+            number for row in self._of("report_checks", company_id=company) for number in row["read_ids"]}
 
     def company_of(self, cik: int) -> uuid.UUID | None:
         return next((row["id"] for row in self._of("companies", cik=str(cik))), None)

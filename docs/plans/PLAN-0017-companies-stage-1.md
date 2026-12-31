@@ -1025,3 +1025,22 @@ The list as an overview, and Compare's search (the owner's orders of 2026-12-30)
   ("DoW", "Premium", "Cosmos", "CSP"): a single word now counts only right behind the words that say who competes, or beside another company. The job looks through each annual report once (the address
   `peers.REPORT` is given to its reader), asks up to 1,500 industry codes a day, so that one run knows them all, says the year of a peer's revenue, and ends as a fault when no frame can be used.
   Known and left: a company whose code changes so that nothing is found keeps its old set; the owner's removals beyond the twelve stored are not filled up.
+
+The daily update (the owner's order of 2026-12-31, D-758 A6; his yes covers a daily schedule for this job only):
+
+- 2026-12-31 — **once a day at 10:20 UTC (14:20 in Tbilisi) the job asks the SEC of each company on the list whether it has a new report, and reads only those** (branch
+  `companies-daily-check`; for the mode `check` alone this replaces "started by hand only"). One request a company, its record; code compares the SEC's numbers of its annual and
+  quarterly reports, amendments, 10-KT and the foreign annual forms too, with those the stored reading rests on (`ingest/companies/daily.py`). A new one: the usual reading, in one
+  transaction with the row of the check (`companies.report_checks`, migration 20261231000600, only adds). An answered check moves the day of the last check; a failed one is only
+  counted in the log. After a refusal of the SEC those left keep their day and are asked first the next day; the one that was refused gets a line and is asked last. Companies read for a comparison only are left out, so the job may now read
+  that mark (`additions.for_comparison`, `list_marks.company_id`), not who made it.
+  Choices of the builder: (1) **a report too many is read rather than one missed**: of each kind every report filed since the newest one read counts as new, also one of the same day,
+  and one that came late for thirty days; (2) when the SEC's figures do not hold the new report yet, nothing is read, the page says "its figures are not there yet", and every check asks
+  again (two requests). An amendment that never brings figures is asked for in this way until the next report of its kind is read, and the page says so all that time; (3) a bank has no
+  stored report and is read again once for each new one, for its name and kind only; (4) a run by hand of the mode `read` does not move the day of the last check; (5) the check reads no
+  waiting wish, so a choice in Compare no longer counts a waiting check as the run that will read it.
+  Not verified: the SEC's real records (the names of the fields are from memory; `prove.annuals` reads the same ones) and GitHub's schedule itself (it may start late).
+- 2026-12-31 — **the daily check after its two reviews:** a company the SEC cannot answer for no longer keeps the others from being checked; a new annual report whose own file cannot be
+  read is not stored without its segments, it is tried again the next day; every run waits for its turn (`queue: max`, read on GitHub's page that day: "Up to 100 jobs or workflow runs can be
+  `pending`"), so a check never takes the place of a reading the owner asked for; the public log gives one count for all good ends, for the number of new reports a day would tell over time
+  who is on the list. Known and left: a check proposes no new peers; how long a check runs is still a weak hint of how much was read.

@@ -32,7 +32,11 @@ export type OverviewRow = {
   capital: Measured;
   revenue: Measured;
   revenues: Point[];
+  /** The newest report known and the last check for a new one (./checked). */
+  form: string | null;
   filed: string | null;
+  checked: string;
+  waiting: string | null;
   /** In place of the day of the newest report, when there is none. */
   state: string;
 };

@@ -175,8 +175,8 @@ def test_a_row_by_segment_that_is_there_stays_and_costs_the_company_nothing(worl
     given: list[Any] = []
     real = job.Job.segments
 
-    def again(self: job.Job, *of: Any) -> Any:
-        given.append(real(self, *of) or given[0])  # the second reading is handed the rows of the first, as if they had been read anew
+    def again(self: job.Job, *of: Any, **how: Any) -> Any:
+        given.append(real(self, *of, **how) or given[0])  # the second reading is handed the rows of the first, as if they had been read anew
         return given[-1]
 
     monkeypatch.setattr(job.Job, "segments", again)
