@@ -18,7 +18,7 @@ related:
 
 - **Phase and goal:** F4 — Companies: the ten companies ready before the freeze (1 January 2027, 12:00 UTC), stage 3 only as documents; from 3 January, after the newsletter, stage 3 in three parts until 10 January.
 - **Last done** ([[EP-2026-12-31-29b0464f]]): live — Companies in the menu with list, search, logos and Compare by search (#389), Research Part 1 and Part 2 with the Banking Sector Overview (#386, #390, #392, #394, #397), "How it works" (#393). The night guard is on.
-- **Next step:** `tasks/todo.md`, "Batch resume": #396 (three periods) on green, then logos and names (D-764), then the peers.
+- **Next step:** `tasks/todo.md`, "Batch resume": the reading run of the quarters, then logos and names (D-764) and the investment memo in the documents of stage 3 (D-765), then the peers.
 - **Waiting for the owner:** the hosting trial of the valuation (six steps); version A or B of the company's page; the approval of SPEC-0028, ADR-0121 and PLAN-0019 with eight questions by 2 January, evening; `/approve live 0002`, `/approve live 0004`.
 <!-- auto: current-state:end -->
 
@@ -27,7 +27,7 @@ related:
 <!-- auto: log:start -->
 ### 2026-12-31 · [[EP-2026-12-31-29b0464f]] · Companies on the site, Research Part 1 and 2, the night guard
 - Merged on green in the last night and live: #385, #386, #389, #390, #392, #393, #394; in the morning #397, whose probe passed every proof. What was merged before, since 28 December, stands in `tasks/todo.md`.
-- The quarters beside the printed reports of Microsoft, Walmart and Boeing: 208 of 208 figures agree. #396 brings them; its check runs.
+- The quarters beside the printed reports of Microsoft, Walmart and Boeing: 208 of 208 figures agree. #396 brought them to the site.
 - The session stood almost three hours at a permission window ([[L-031]]); a hook now answers such windows with "deny" while the owner is away.
 - Not verified: the pages signed in on live; the peers on the site; the daily check on GitHub.
 ### 2026-12-27 · [[EP-2026-12-27-09974b11]] · The owner's order of 27 December worked to its end; Research still stopped
