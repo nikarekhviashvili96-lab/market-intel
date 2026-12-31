@@ -60,6 +60,16 @@ for the same period than the earlier report did. If the output has none, say so 
 - the lines per share are not in the table: our lines hold no figure per share, and a count of shares is given only where
   a report gives it for the three months.
 
+## What the figures cannot tell
+
+A calculated quarter is the difference of two reports' amounts, and it is right only when both are of one version. The code
+sees a new version in one way: the report that gives the larger amount gives the same line of the year before with another
+amount than an earlier report did (an operation set aside, a new standard); then the quarter is empty. **Where that report
+repeats no amount of the year before that an earlier stored report gave — above all in the company's first stored year —
+this cannot be found out, and the figure's own note says so.** An item the reports name only for the year to date (an
+impairment) is taken as the quarter's when a stored report covers the earlier part of the year and names none; that the
+earlier report held it under another name cannot be found out either, and the figure's note says how it was taken.
+
 ## Not verified
 
 - Everything on real companies: see above.

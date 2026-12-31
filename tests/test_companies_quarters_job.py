@@ -131,6 +131,33 @@ def test_a_new_reading_with_nothing_new_adds_no_quarter(world: World) -> None:
     assert world.run(refresh=True) == 0 and len(world.db.tables["quarters"]) == before
 
 
+def test_a_fault_in_the_quarters_costs_the_company_nothing_else(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def broken(*_: object, **__: object) -> None:
+        raise RuntimeError("INV, 1000 and the address of the database stand in this text")
+
+    monkeypatch.setattr(Q, "last", broken)
+    found = World()
+    assert found.run() == 1  # the run ends red: a fault of the site is never passed over
+    [(outcome, detail)] = found.db.ends()
+    assert outcome == "stored" and detail == job.QUARTERS_NOT_MADE.format(kind="RuntimeError")
+    assert found.db.tables["quarters"] == [] and len(found.db.tables["measures"]) > 100 and len(found.db.tables["figures"]) > 100
+    said = capsys.readouterr().out
+    assert "a fault of this code or of the database (the quarters, RuntimeError): 1" in said and "INV" not in said and "1000" not in said
+
+
+def test_a_quarter_after_an_absent_one_says_which_days_are_missing() -> None:
+    found = World()
+    facts = a_year_of_quarters()
+    for tags in facts["facts"].values():  # without the third quarterly report of 2025: July to September is no quarter, and October to December neither
+        for about in tags.values():
+            about["units"] = {unit: [row for row in rows if row["accn"] != "0000000001-25-000003"] for unit, rows in about["units"].items()}
+    found.sec.company(11, facts=facts)
+    assert found.run() == 0
+    newest = found.of("revenue", "line")["2026-03-31"]
+    assert any(note == job.ABSENT.format(start="2025-07-01", end="2025-12-31") for note in newest["notes"])
+    assert "2025-09-30" not in found.of("revenue", "line") and not any("before this quarter" in note for note in found.of("revenue", "line")["2025-06-30"]["notes"])
+
+
 # ── the text of the migration ──
 FILE = Path(__file__).resolve().parents[1] / "supabase" / "migrations" / "20261231000400_spec0026_quarters.sql"
 CODE = re.sub(r"--[^\n]*", "", FILE.read_text(encoding="utf-8"))

@@ -169,7 +169,8 @@ def test_returns_and_debt_against_profit_are_never_of_one_quarter_by_their_defin
     for measure in ("return_on_operating_assets", "return_on_operating_assets_leases", "return_without_goodwill", "net_debt_to_ebitda",
                     "net_debt_to_ebitda_leases", "ev_to_ebitda", "price_to_earnings", "free_cash_flow_yield", "inventory_share", "lease_interest"):
         assert over[measure] == registry.TWELVE_MONTHS, measure
-    for measure in ("operating_margin", "gross_margin", "net_margin", "revenue_growth", "free_cash_flow", "cover"):
+    assert over["cover"] == registry.TWELVE_MONTHS  # debt against profit, though both are amounts over a period: named in registry.DEBT_AGAINST_PROFIT
+    for measure in ("operating_margin", "gross_margin", "net_margin", "revenue_growth", "free_cash_flow"):
         assert over[measure] == registry.QUARTER, measure
     assert over["net_debt"] == over["market_value"] == registry.AT_END
     assert set(over.values()) == {registry.QUARTER, registry.TWELVE_MONTHS, registry.AT_END}
@@ -230,3 +231,148 @@ def test_the_table_for_the_comparison_marks_what_was_calculated_on_a_cut_of_a_re
     text = quarters_table.table(facts, 104169, REGISTRY, names)
     assert f"{(year.last.value - nine.last.value) / MILLION:,.0f} (c)" in text and f"Q4 FY{fourth.fiscal_year}" in text
     assert "(last twelve months)" in text and quarters_table.main([]) == 2
+
+
+# ── the repairs of the review of 2026-12-31 ──
+K2025 = document("annual-2025", str(ends(2025)[3] + dt.timedelta(days=40)))  # the annual report of 2025, as reports() names it
+
+
+def in_report(of: Any, line: str, value: int, start: str, end: str) -> Figure:
+    return Figure(line, value * MILLION, day(end), of, f"Invented_{line}", day(start))
+
+
+def test_a_year_from_a_report_that_recasts_the_year_before_is_not_set_against_the_old_nine_months() -> None:
+    # the annual report of 2025 gives 2024 again as 760, not 800: an operation was set aside, so its 1000 for 2025 may be without it too,
+    # and the nine months of 690 still hold it. 1000 - 690 = 310 would be of two versions
+    got = amount("revenue", 2025, 4, [in_report(K2025, "revenue", 760, "2024-01-01", "2024-12-31")])
+    assert got.value is None and got.reason == Q.RECAST
+    same = amount("revenue", 2025, 4, [in_report(K2025, "revenue", 800, "2024-01-01", "2024-12-31")])  # the year before as it was: one version
+    assert millions(same.value) == 310 and Q.VERSION_UNKNOWN not in same.note
+
+
+def test_where_the_report_gives_no_year_before_the_figure_says_that_the_version_cannot_be_told() -> None:
+    got = amount("revenue", 2025, 4)  # the invented annual report repeats no earlier year
+    assert millions(got.value) == 310 and Q.VERSION_UNKNOWN in got.note
+    assert any(Q.VERSION_UNKNOWN in note for note in of("operating_margin", 2025, 4).notes)
+
+
+def test_a_cash_flow_to_date_from_a_report_that_recasts_the_year_before_is_not_subtracted() -> None:
+    # the second quarterly report of 2025 gives the six months of 2024 again as 50, not 25 + 40 = 65: its own 80 may be recast too
+    got = amount("operating_cash_flow", 2025, 2, again={((2024, 0, 1), "operating_cash_flow"): 50})
+    assert got.value is None and got.reason == Q.RECAST
+    assert millions(amount("operating_cash_flow", 2025, 2).value) == 50  # 80 - 30, the comparative unchanged
+
+
+def test_a_restated_earlier_quarter_leaves_the_calculated_one_empty() -> None:
+    # the first quarter of 2024 is given again as 150, not 160, by the first report of 2025: the year of 800 less the nine months of 560
+    # would stand beside quarters of another version
+    got = amount("revenue", 2024, 4, again={((2024, 0, 0), "revenue"): 150})
+    assert got.value is None and "restated" in got.reason
+
+
+def test_an_item_named_only_for_the_year_is_the_quarters_only_where_a_report_covers_the_part_before_without_it() -> None:
+    whole = Figures([*reports(), in_report(K2025, "goodwill_impairment", 300, "2025-01-01", "2025-12-31")])
+    got = Q.amount(whole, LINES["goodwill_impairment"], quarter(whole, 2025, 4), where_named=True)
+    assert millions(got.value) == 300 and got.note == Q.NOT_NAMED_BEFORE  # the report of the nine months is stored and names none
+    # the second quarterly report is not stored, and the third names 300 for the nine months: it may have fallen in the second quarter
+    third = document("quarter-2025-3", str(ends(2025)[2] + dt.timedelta(days=30)), "quarterly")
+    found = [one for one in reports(years=(2025,), upto=(2025, 2)) if one.document.id != "quarter-2025-2"]
+    short = Figures([*found, in_report(third, "goodwill_impairment", 300, "2025-01-01", "2025-09-30")])
+    got = Q.amount(short, LINES["goodwill_impairment"], quarter(short, 2025, 3), where_named=True)
+    assert got.value is None and got.reason == Q.NAMED_ONLY_TO_DATE
+    result = calculate(REGISTRY, Company("ordinary", short), "one_off_goodwill", quarter(short, 2025, 3))
+    assert result.value is None and Q.NAMED_ONLY_TO_DATE in result.detail
+
+
+def test_a_reported_fourth_quarter_is_held_against_the_year_too() -> None:
+    # 200 + 230 + 260 + 312 = 1002 against the year of 1000: two units, within the rounding of four amounts: a note
+    near_ = amount("revenue", 2025, 4, [in_report(K2025, "revenue", 312, "2025-10-01", "2025-12-31")])
+    assert millions(near_.value) == 312 and not near_.calculated and not near_.checks and "2000000" in near_.note
+    # 316: six apart. The figure stays as reported, and the check failed is said at it
+    far = [in_report(K2025, "revenue", 316, "2025-10-01", "2025-12-31"), in_report(K2025, "net_income", 40, "2025-10-01", "2025-12-31")]
+    fourth = quarter(Figures([*reports(), *far]), 2025, 4)  # three months in an annual report begin no fiscal year
+    assert (fourth.number, fourth.year_start, fourth.transition) == (4, day("2025-01-01"), False)
+    got = amount("revenue", 2025, 4, far)
+    assert millions(got.value) == 316 and [check.name for check in got.checks] == [Q.QUARTERS_ADD_UP] and got.checks[0].status == "failed"
+    assert [check.name for check in of("operating_margin", 2025, 4, far).failed_checks] == [Q.QUARTERS_ADD_UP]
+    assert not amount("revenue", 2025, 3).note and not amount("revenue", 2025, 3).checks  # 200 + 230 + 260 = 690
+
+
+def weeks_company() -> Figures:
+    """Two fiscal years of 52 weeks from Sunday 2023-12-31, quarters of 16, 12, 12 and 12 weeks; revenue 160, 120, 120, 120 and then
+    200, 150, 150, 150; operating cash flow a tenth of it, given to date only."""
+    found: list[Figure] = []
+    begin = dt.date(2023, 12, 31)
+    for year, amounts in ((1, (160, 120, 120, 120)), (2, (200, 150, 150, 150))):
+        closes = [begin + dt.timedelta(weeks=weeks) - dt.timedelta(days=1) for weeks in (16, 28, 40, 52)]
+        for number, close in enumerate(closes):
+            annual = number == 3
+            of_ = document(f"weeks-{year}-{number + 1}", str(close + dt.timedelta(days=30)), "annual" if annual else "quarterly")
+            first = begin if number == 0 else closes[number - 1] + dt.timedelta(days=1)
+            for start, value in {(first, amounts[number]), (begin, sum(amounts[:number + 1]))} if not annual else {(begin, sum(amounts))}:
+                for line, share in (("revenue", 1), ("net_income", 10), ("operating_cash_flow", 10)):
+                    if line != "operating_cash_flow" or start == begin:
+                        found.append(Figure(line, Decimal(value) * MILLION / share, close, of_, f"Invented_{line}", start))
+        begin = closes[3] + dt.timedelta(days=1)
+    return Figures(found)
+
+
+def test_a_quarter_of_sixteen_weeks_is_a_quarter_and_says_its_weeks() -> None:
+    found = weeks_company()
+    every = Q.quarters(found)
+    assert [(one.number, one.weeks) for one in every] == [(1, 16), (2, 12), (3, 12), (4, 12)] * 2
+    first = every[4]
+    assert millions(Q.amount(found, LINES["revenue"], first).value) == 200
+    growth = calculate(REGISTRY, Company("ordinary", found), "revenue_growth", first)
+    assert growth.value == Decimal("0.25") and any("16 weeks" in note for note in growth.notes)  # 200 / 160 - 1: sixteen weeks against sixteen
+    assert millions(Q.amount(found, LINES["operating_cash_flow"], every[5]).value) == 15  # to date 35 less 20
+    twelve = Q.twelve_months(found, every[5])  # the year before of 52 weeks, plus 28 weeks, less the 28 weeks a year before
+    assert twelve is not None and (twelve.at, twelve.before) == (every[5].end, every[1].end)
+
+
+def test_twelve_months_ended_in_a_quarterly_report_make_no_second_first_quarter() -> None:
+    second = document("quarter-2025-2", str(ends(2025)[1] + dt.timedelta(days=30)), "quarterly")
+    more = [in_report(second, line, 900, "2024-07-01", "2025-06-30") for line in ("revenue", "net_income", "operating_cash_flow")]
+    found = Figures([*reports(), *more])
+    third = quarter(found, 2024, 3)
+    assert (third.number, third.year_start) == (3, day("2024-01-01"))
+    assert millions(Q.amount(found, LINES["operating_cash_flow"], third).value) == 50  # to date 115 less 65
+
+
+def after_a_transition() -> Figures:
+    """Two calendar years, then a year cut short: January to September 2025 in an annual report of its own, and a new fiscal year from
+    October 2025."""
+    found = reports(years=(2023, 2024))
+    first, second = document("t-1", "2025-04-30", "quarterly"), document("t-2", "2025-07-30", "quarterly")
+    short, new = document("t-k", "2025-11-15"), document("n-1", "2026-01-30", "quarterly")
+    for of_, start, end, revenue in ((first, "2025-01-01", "2025-03-31", 200), (second, "2025-04-01", "2025-06-30", 230), (second, "2025-01-01", "2025-06-30", 430),
+                                     (short, "2025-01-01", "2025-09-30", 690), (new, "2025-10-01", "2025-12-31", 310)):
+        found += [in_report(of_, "revenue", revenue, start, end), in_report(of_, "net_income", revenue // 10, start, end)]
+        if start.endswith("01-01") or of_ is new:
+            found.append(in_report(of_, "operating_cash_flow", revenue // 5, start, end))
+    return Figures(found)
+
+
+def test_after_a_transition_period_the_quarters_keep_their_own_year() -> None:
+    found = after_a_transition()
+    third, new = Q.quarters(found)[-2:]
+    assert (third.start, third.end, third.number, third.transition, third.fiscal_year) == (day("2025-07-01"), day("2025-09-30"), 3, True, 2025)
+    assert millions(Q.amount(found, LINES["revenue"], third).value) == 260  # 690 - 430
+    assert (new.number, new.year_start, new.fiscal_year, new.transition) == (1, day("2025-10-01"), 2026, False)
+    company_ = Company("ordinary", found)
+    assert any("transition period" in note for note in M.line_of_quarter(REGISTRY, company_, "revenue", third).notes)
+    debt = calculate(REGISTRY, company_, "net_debt_to_ebitda", new)
+    assert debt.value is None and debt.reason == M.NOT_ENOUGH  # no fiscal year ends where the new one begins
+    assert near(calculate(REGISTRY, company_, "revenue_growth", new).value, Decimal(310) / Decimal(240) - 1)  # by its dates
+
+
+def test_interest_cover_is_of_the_twelve_months() -> None:
+    got = of("cover", 2025, 3)  # operating income 160 + 138 - 108 = 190; interest 20 + 15 - 15 = 20
+    assert got.value == Decimal("9.5") and got.basis == registry.TWELVE_MONTHS
+
+
+def test_a_gap_before_a_quarter_is_named_with_its_dates() -> None:
+    found = [one for one in reports(years=(2025,)) if one.document.id != "quarter-2025-2"]
+    every = Q.quarters(Figures(found))
+    assert [one.number for one in every] == [1, 3, 4]
+    assert Q.gap_before(every, 1) == (day("2025-04-01"), day("2025-06-30")) and Q.gap_before(every, 2) is None and Q.gap_before(every, 0) is None

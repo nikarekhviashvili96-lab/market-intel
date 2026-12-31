@@ -122,7 +122,7 @@ def calculate(registry: Registry, company: Company, measure_id: str, column: Col
     checks = {id(check): check for used in working.used.values() for document in used.documents
               for check in company.failed.get((document.id, used.last.end), ())}
     return Result(measure.id, measure.version, column, value, reason, detail, tuple(dict.fromkeys(working.notes)), tuple(working.used.values()),
-                  tuple(checks.values()), basis, tuple(dict.fromkeys(working.calculated)), over if column else None)
+                  (*checks.values(), *dict.fromkeys(working.failed)), basis, tuple(dict.fromkeys(working.calculated)), over if column else None)
 
 
 def line_of_quarter(registry: Registry, company: Company, line_id: str, quarter: Quarter) -> Result:
@@ -137,7 +137,7 @@ def line_of_quarter(registry: Registry, company: Company, line_id: str, quarter:
     checks = {id(check): check for used in working.used.values() for document in used.documents
               for check in company.failed.get((document.id, used.last.end), ())}
     return Result(line.id, registry.version[0], quarter, value, reason, detail, tuple(dict.fromkeys(working.notes)), tuple(working.used.values()),
-                  tuple(checks.values()), QUARTER if line.period == "flow" else AT_END, tuple(dict.fromkeys(working.calculated)), quarter)
+                  (*checks.values(), *dict.fromkeys(working.failed)), QUARTER if line.period == "flow" else AT_END, tuple(dict.fromkeys(working.calculated)), quarter)
 
 
 class _Working:
@@ -148,6 +148,7 @@ class _Working:
         self.used: dict[tuple[str, dt.date | None, dt.date], Reported] = {}
         self.notes: list[str] = []
         self.calculated: list[str] = []
+        self.failed: list[Check] = []  # of a quarter held against its year to date (quarters.QUARTERS_ADD_UP)
 
     def value(self, node: ast.expr, column: Period, opening: bool = False) -> Decimal:
         match node:
@@ -229,6 +230,8 @@ class _Working:
             same = quarters.same_quarter_before(self.figures, column)
             if same is None:  # never the quarter before it
                 raise _Empty(NOT_ENOUGH, f"the same quarter of the year before {column.end:%Y-%m-%d} is not stored")
+            if same.weeks != column.weeks:
+                self.notes.append(f"a quarter of {column.weeks} weeks against one of {same.weeks} weeks a year before")
             return same
         before = self.figures.prior(column)
         if before is None:
@@ -281,9 +284,16 @@ class _Working:
             raise _Empty(NOT_PUBLISHED, f"{line.name}, {when}: {got.reason}", part_missing=True)
         if got.missing:
             self.stored(line, *got.missing)  # says which period is missing, in the words of every other column
+        if quarter.weeks != quarters.USUAL_WEEKS:
+            self.notes.append(f"a quarter of {quarter.weeks} weeks")
+        if quarter.transition:
+            self.notes.append(quarters.TRANSITION)
+        if got.note:
+            self.notes.append(f"{line.name.lower()}: {got.note}")
+        self.failed += got.checks
         if got.calculated:
             self.calculated.append(f"{line.name.lower()}, {when}: {got.calculated}")
-            self.notes.append(f"{line.name.lower()} of the quarter is {got.calculated}" + (f"; {got.note}" if got.note else ""))
+            self.notes.append(f"{line.name.lower()} of the quarter is {got.calculated}")
         return list(got.parts)
 
     def where_named(self, line: Line, periods: list[tuple[int, dt.date, dt.date | None]]) -> list[tuple[int, Reported]]:
