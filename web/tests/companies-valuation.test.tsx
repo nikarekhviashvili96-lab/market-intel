@@ -198,7 +198,7 @@ describe("the words", () => {
 describe("the page's own code calculates and formats no number (AC-2702)", () => {
   const files = [...readdirSync(path.join(WEB, "app/companies")).filter((f) => /^Valuation.*\.tsx$/.test(f)).map((f) => `app/companies/${f}`), ...["valuation", "valuation-words", "valuation-address", "valuation-picture"].map((f) => `lib/companies/${f}.ts`)];
   it("no formatter is imported or used", () => {
-    expect(files).toHaveLength(10);
+    expect(files).toHaveLength(11);
     for (const file of files) {
       const code = readFileSync(path.join(WEB, file), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       expect(code, file).not.toMatch(/lib\/format|companies\/words|\.\/words"|NumberFormat|toLocaleString|toPrecision|Math\.round|formatValue/);

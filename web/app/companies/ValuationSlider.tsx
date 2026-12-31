@@ -4,19 +4,20 @@
 // it is dragged only its own number moves; the new value is handed on once, when it is let go (or a quarter of a second after the last
 // key). A number typed outside the slider's range is allowed: the engine warns of it, or refuses it in words.
 import { useEffect, useId, useRef } from "react";
+import { FOREVER } from "@/lib/companies/lab-words";
 import type { Num } from "@/lib/companies/valuation";
 import { RANGE, typed, type Slider } from "@/lib/companies/valuation-address";
 import { onSlider } from "@/lib/companies/valuation-picture";
-import { SAY, SLIDER_NAMES } from "@/lib/companies/valuation-words";
+import { FIELD_NAMES, SAY, SLIDER_NAMES } from "@/lib/companies/valuation-words";
 import { Back, NumberField, useDraft } from "./ValuationField";
 
 const PAUSE_MS = 250;
 
-type Props = { slider: Slider; own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void; cleared: number; stands: () => boolean };
+type Props = { slider: Slider | "growth_forever"; /** Between the slider and the line on the suggestion: the lab shows the three cases there. */ children?: React.ReactNode; own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void; cleared: number; stands: () => boolean };
 
-export default function ValuationSlider({ slider, own, suggestion, refused, onSet, cleared, stands }: Props) {
-  const { name, about, unit, said } = SLIDER_NAMES[slider];
-  const range = RANGE[slider];
+export default function ValuationSlider({ slider, own, suggestion, refused, onSet, cleared, stands, children }: Props) {
+  const { name, about, unit, said } = slider === "growth_forever" ? { ...FIELD_NAMES[slider], ...FOREVER.names } : SLIDER_NAMES[slider];
+  const range = slider === "growth_forever" ? FOREVER.range : RANGE[slider];
   const id = useId();
   const draft = useDraft({ field: slider, own, now: suggestion?.text ?? "", back: suggestion, onSet, cleared, old: false, stands });
   const bar = useRef<HTMLInputElement | null>(null);
@@ -68,6 +69,7 @@ export default function ValuationSlider({ slider, own, suggestion, refused, onSe
         {/* the suggestion's mark: the middle of the thumb runs from 8 px inside one end to 8 px inside the other */}
         {suggestion ? <span aria-hidden="true" data-testid="suggestion-mark" className="pointer-events-none absolute top-[31px] h-2 w-0.5 -translate-x-1/2 bg-ink-2" style={{ left: `calc(8px + (100% - 16px) * ${onSlider(suggestion, range) / 100})` }} /> : null}
       </div>
+      {children}
       <div className="type-meta flex min-h-6 flex-wrap items-center gap-x-3 text-ink-2">
         <span id={`${id}note`}>
           {suggestion ? `${SAY.suggested} ${suggestion.text}${unit}` : SAY.noSuggestion}

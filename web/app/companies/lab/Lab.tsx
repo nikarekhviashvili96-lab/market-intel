@@ -1,0 +1,178 @@
+"use client";
+
+// The valuation lab (D-772 to D-774), in the form the owner accepted on 2026-12-31: "Generate valuation" with the methods and the depth, the
+// strip that stays on top, the rail of today's Assumptions, and the views as tabs. Nothing is asked before Generate; then one question for
+// each change (../useValuation). It calculates, rounds and stores nothing: every figure is the engine's text.
+import { useRef, useState } from "react";
+import { CARD } from "@/app/components/CardBlock";
+import { TickerLogo } from "@/app/components/Logo";
+import { buttonClass } from "@/app/portfolio/ui";
+import { askLab } from "@/lib/companies/lab-ask";
+import { isDrawn } from "@/lib/companies/lab-picture";
+import { LAB, METHOD_WORDS, methodOf, type Method, type Tab } from "@/lib/companies/lab-words";
+import type { Bar, Num } from "@/lib/companies/valuation";
+import { missingLines, SAY, whole } from "@/lib/companies/valuation-words";
+import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { fromAddress, useValuation } from "../useValuation";
+import Dcf from "./Dcf";
+import Field from "./Field";
+import Forecast from "./Forecast";
+import Generate from "./Generate";
+import Rail from "./Rail";
+import Scenarios from "./Scenarios";
+import Sensitivity from "./Sensitivity";
+import Strip from "./Strip";
+import Summary from "./Summary";
+import Tabs from "./Tabs";
+import Wacc from "./Wacc";
+import { WorkingFrame } from "./Working";
+
+type Company = { company: string; name: string; ticker: string | null; bank: boolean; /** The owner has confirmed peers of it. */ confirmed: boolean };
+type Chosen = { methods: Method[]; /** The day it was made. */ day: string; /** One more after each "Generate". */ run: number };
+
+export default function Lab({ company, name, ticker, bank, confirmed }: Company) {
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [choosing, setChoosing] = useState(true);
+  const top = useRef<HTMLHeadingElement | null>(null);
+  return (
+    <>
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 items-center gap-3">
+          {ticker ? <TickerLogo ticker={ticker} name={name} size={40} /> : null}
+          <h1 ref={top} tabIndex={-1} className="type-page-title min-w-0 break-words outline-none max-sm:text-[22px]">
+            {name}, valuation
+          </h1>
+          <span className="type-meta text-ink-2 max-sm:hidden">{[ticker, "dollars a share"].filter(Boolean).join(" \u00b7 ")}</span>
+        </div>
+        {chosen && !choosing ? (
+          <button type="button" onClick={() => setChoosing(true)} className={buttonClass("primary")} data-testid="lab-generate-again">
+            {LAB.generate}
+          </button>
+        ) : null}
+      </header>
+      {choosing ? (
+        <Generate
+          name={name}
+          bank={bank}
+          confirmed={confirmed}
+          before={chosen?.methods ?? null}
+          onCancel={chosen ? () => setChoosing(false) : null}
+          onGenerate={(methods) => {
+            setChosen({ methods, day: formatDate(new Date().toISOString().slice(0, 10)), run: (chosen?.run ?? 0) + 1 });
+            setChoosing(false);
+            top.current?.focus({ preventScroll: true });
+          }}
+        />
+      ) : chosen ? (
+        <p className="type-body -mt-1 flex flex-wrap items-center gap-x-5 gap-y-1 text-ink-2" data-testid="lab-chosen">
+          <span>
+            Methods: <span className="font-semibold text-foreground">{chosen.methods.map((one) => METHOD_WORDS[one].name).join(", ")}</span>
+          </span>
+          <span>
+            {LAB.depth}: <span className="font-semibold text-foreground">{LAB.calculation.name}</span>
+          </span>
+          <span>
+            Made on <span className="font-semibold text-foreground">{chosen.day}</span>
+          </span>
+          <button type="button" onClick={() => setChoosing(true)} className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline underline-offset-2 sm:min-h-6">
+            Change
+          </button>
+        </p>
+      ) : null}
+      {chosen ? <Generated key={chosen.run} company={company} methods={chosen.methods} /> : null}
+    </>
+  );
+}
+
+function Generated({ company, methods }: { company: string; methods: Method[] }) {
+  const v = useValuation(company, askLab);
+  const [tab, setTab] = useState<Tab>("summary");
+  const { shown, phase, which } = v;
+  const old = phase === "asking";
+  const notUsed = fromAddress(v.refused);
+  const views = shown?.lab?.views;
+  const field = views?.football_field ?? [];
+  const peers = field.filter((bar) => methodOf(bar) === "peers");
+  // a method he did not choose is not shown; one that has no figures stands grey with its reason, chosen or not
+  const bars = field.filter((bar) => {
+    const method = methodOf(bar);
+    return method === null || methods.includes(method) || (method === "peers" && !isDrawn(bar));
+  });
+  const implied = methods.includes("implied");
+  return (
+    <WorkingFrame>
+      <div className="flex flex-col gap-[var(--card-gap)] max-lg:pb-20" data-testid="lab" data-phase={phase} aria-busy={old}>
+        {v.wrong.length || notUsed.length ? (
+          <p className="type-body text-down-text" role="alert" data-testid="lab-address">
+            {SAY.address(v.wrong, notUsed)}
+          </p>
+        ) : null}
+        {shown?.cases ? <Strip valuation={shown} which={which} implied={implied} old={old} /> : null}
+        <p role="status" className={cn("type-body text-ink-2", !old && "sr-only")} data-testid="lab-status">
+          {old ? `${SAY.asking}${shown ? ` ${SAY.old}` : ""}` : ""}
+        </p>
+        {phase === "failed" ? (
+          <div className={cn(CARD, "flex flex-wrap items-center gap-3")} role="alert" data-testid="lab-failed">
+            <p className="type-body">{SAY.failed(v.why)}</p>
+            <button type="button" onClick={v.again} className={buttonClass("outline")}>
+              {SAY.again}
+            </button>
+          </div>
+        ) : null}
+        {shown && !shown.cases ? (
+          <div className={cn(CARD, "type-body")} data-testid="lab-no-value">
+            {shown.noFigures ? (
+              <>
+                <p>{SAY.noFigures}</p>
+                <ul className="mt-1.5 flex list-disc flex-col gap-1.5 pl-4">
+                  {missingLines(shown).map((one) => (
+                    <li key={one}>{one}</li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>{whole(shown.refusals.at(0)?.sentence ?? shown.kind.sentence)}</p>
+            )}
+          </div>
+        ) : null}
+        {shown?.cases && views ? (
+          <div className="grid min-w-0 gap-[var(--card-gap)] lg:grid-cols-[372px_minmax(0,1fr)] lg:items-start">
+            <Rail v={v} valuation={shown} old={old} />
+            <div className="flex min-w-0 flex-col gap-[var(--card-gap)]">
+              <Tabs tab={tab} onTab={setTab} multiples={peers.some(isDrawn)}>
+                {tab === "summary" ? <Summary valuation={shown} views={views} which={which} bars={bars} implied={implied} old={old} /> : null}
+                {tab === "forecast" ? <Forecast valuation={shown} views={views} which={which} old={old} /> : null}
+                {tab === "wacc" ? <Wacc valuation={shown} views={views} which={which} old={old} /> : null}
+                {tab === "dcf" ? <Dcf valuation={shown} views={views} which={which} old={old} /> : null}
+                {tab === "scenarios" ? <Scenarios valuation={shown} views={views} bars={bars} old={old} /> : null}
+                {tab === "sensitivity" ? <Sensitivity valuation={shown} old={old} /> : null}
+                {tab === "multiples" ? <Multiples bars={peers} price={shown.price} old={old} /> : null}
+                {tab === "monte-carlo" || tab === "money-flow" ? (
+                  <p className={cn(CARD, "type-body text-ink-2")} data-testid="lab-later">
+                    {LAB.later[tab]}
+                  </p>
+                ) : null}
+              </Tabs>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </WorkingFrame>
+  );
+}
+
+/** The bars of the peers and of the company's own multiples, or the reasons why there is none. */
+function Multiples({ bars, price, old }: { bars: Bar[]; price: Num | null; old: boolean }) {
+  if (bars.some(isDrawn)) return <Field title="Multiples" bars={bars} price={price} old={old} />;
+  return (
+    <div className={cn(CARD, "type-body text-ink-2")} data-testid="lab-no-multiples">
+      <p>No multiples can be shown for this company yet:</p>
+      <ul className="mt-1.5 flex list-disc flex-col gap-1.5 pl-4">
+        {[...new Set(bars.flatMap(({ reason }) => (reason ? [reason] : [])))].map((one) => (
+          <li key={one}>{one}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
