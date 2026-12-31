@@ -31,7 +31,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ingest.companies import audit, industries, measures, own_file, playbooks, registry, sec, segments
+from ingest.companies import audit, industries, listings, measures, own_file, playbooks, registry, sec, segments
 from ingest.companies.figures import (
     CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, until)
 from ingest.companies.prove import MAX_SEGMENT_BYTES, annuals, data_file
@@ -41,7 +41,9 @@ from ingest.valuation_inputs import document as inputs_document
 from ingest.valuation_inputs import rules as inputs_rules
 from ingest.valuation_inputs import stored as inputs_stored
 
-MOST_A_DAY = 10  # companies added (REQ-2602), asked for on the site and given by hand together; a new reading of one that is there does not count
+# companies added (REQ-2602), for the list, for a comparison and by hand together; a new reading of one that is there does not count. The site
+# has the same number (web/lib/companies/ask.ts); web/tests/companies-add.test.ts holds the two together
+MOST_A_DAY = 20
 MOST_BY_HAND = 10  # tickers in one start
 # The only companies a start by hand may add: the first ten, named by the owner (PLAN-0017 T10; his order of 2026-12-29). Any other
 # company needs his press on the site, so whoever else could start the run cannot choose what is stored.
@@ -87,7 +89,8 @@ OUR_FAULT = "The reading failed through a fault of the site, not of the company;
 # estate operators (65) are ordinary companies here.
 FINANCIAL = {"60": "bank", "63": "insurer", "61": "other", "62": "other", "64": "other", "67": "other"}
 NOT_FINANCIAL = ("6794",)  # patent owners and lessors
-DETAILS = ("name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code")
+DETAILS = ("name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code", "business_country",
+           "registered_country")
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,14}")  # as the tables take it
 
 
@@ -151,6 +154,7 @@ class Job:
         self.store, self.reader, self.registry, self.names, self.now = store, reader, found, names, now
         self.industries = industries.load(found)  # a playbook that is not whole stops the run before the SEC is asked
         self.numbers: dict[str, int] | None = None  # ticker → the SEC's number, asked once in a run
+        self.listed: Any = None  # the answer they are from
         self.faults: Counter[str] = Counter()  # the kinds of our own failures
         self.by_segment: Counter[str] = Counter()  # how the reading of the segments ended, company by company
         self.segment_bytes = 0  # of the reports' own files read in this start
@@ -302,7 +306,8 @@ class Job:
     def number(self, ticker: str) -> int | None:
         if self.numbers is None:
             self.numbers = {}
-            self.numbers = sec.ticker_numbers(sec.parsed(self.reader.get(sec.TICKERS)))
+            self.listed = sec.parsed(self.reader.get(sec.TICKERS))
+            self.numbers = sec.ticker_numbers(self.listed)
         if not self.numbers:
             raise Refused(NO_LIST)
         return self.numbers.get(ticker)
@@ -336,7 +341,8 @@ class Job:
             raise Refused(NO_YEAR_END)
         if one.company and ticker not in record.tickers:  # it was renamed; a ticker the owner has just typed is his word
             ticker = next((name for name in record.tickers if _TICKER.fullmatch(name)), ticker)
-        return dict(zip(DETAILS, (record.name, ticker or None, month, "financial" if financial else "ordinary", financial, rules, record.industry_code),
+        return dict(zip(DETAILS, (record.name, ticker or None, month, "financial" if financial else "ordinary", financial, rules, record.industry_code,
+                                  record.business_country, record.registered_country),
                         strict=True)), found, late
 
     # ── its segments ──
@@ -571,7 +577,13 @@ def main() -> int:
         found = registry.load()
         names = registry.mapping(found.lines)
         with connect(url) as conn:
-            return Job(Store(conn), reader, found, names).run(os.environ.get("COMPANIES_REFRESH") == "true", hand)
+            store = Store(conn)
+            one = Job(store, reader, found, names)
+            code = one.run(os.environ.get("COMPANIES_REFRESH") == "true", hand)
+            fault = listings.refresh(store, reader, one.listed)  # last: a refusal here takes nothing from the companies
+            if fault:
+                print(f"companies: a fault of this code or of the database (the list for the search, {fault}): 1")
+            return 1 if fault else code
     except (sec.NoContact, Stop) as exc:
         print(f"companies: stopped, nothing was read: {exc}")
     except Exception as exc:  # noqa: BLE001 — its text could hold the database's address, and the log is public

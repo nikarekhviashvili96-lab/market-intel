@@ -962,3 +962,21 @@ The menu entry (Q24; the owner's order of 2026-12-30):
   and below 375 px the names are 11 px instead of 12. The letters keep their true width on every system: rounded up to whole pixels, as on GitHub's machine, the sixth name ran past the edge at 375 px (the check of #385). In the header the site's name stands beside the mark from 1024 px (it was 768), so that six fit from 640 px.
 - 2026-12-31 — a choice of the builder: **Compare with fewer than two companies chosen** shows the choice from the owner's list as the page itself; with fewer than two on the list
   it says so and leads there.
+
+The list as an overview, and Compare's search (the owner's orders of 2026-12-30):
+
+- 2026-12-31 — **the owner's word: Compare is no longer held to the companies on the site** (this replaces "only companies on the site" of REQ-2614 and AC-2614, and of T8; for peers
+  the same word holds and is built later). He chooses two to four companies with the site's one search field, those of his list first. One that is not on the site is
+  read when he chooses it, by the same run and under the same checks as "Add", and must stand in the SEC's stored list. It is kept **for comparisons only**: in no list, count,
+  filter or choice of another page; its own page opens, and one press "Add to my list", or "Add" on the list, puts it there without a new reading
+  (`supabase/migrations/20261231000300_spec0026_comparison.sql`: `additions.for_comparison`, `list_marks`, `company_list.for_comparison`; all that is there stays on the list).
+- 2026-12-31 — the owner's word: **twenty new companies a day**, of both kinds and those by hand together (it was ten). The number stands in `ingest/companies/job.py` and
+  `web/lib/companies/ask.ts`; a test fails when they differ. The site counts those on their way too; two presses of one moment can both pass there, and the job, one run at a time, decides.
+- 2026-12-31 — a choice of the builder: a wish for a comparison is stored while a run goes, and the next run waits for it at GitHub, so that several can be chosen one after another; "Add"
+  still waits two minutes and for the last run. Compare looks again every 15 seconds for at most 15 minutes and then says so, with "Try again". An address with a company nobody asked for starts nothing.
+- 2026-12-31 — **the list is an overview** (REQ-2625): a table from 1280 px, cards below it. The return on capital is the site's plain return on operating assets. The sector is the
+  title of the company's playbook (from the SEC's industry code, or his choice); a bank or an insurer is its own. The price and the day's change are the last two stored closes, none older than
+  ten days. Revenue is a column of its own with its five years. The group "Other" holds what does not report under US accounting rules.
+- 2026-12-31 — **the country** is that of the business address in the SEC's record; another country of registration is said beside it. The codes of `ingest/companies/sec.py` `country_of`
+  are from memory: a foreign one counts only when the record's own words name the same country, else the page says "not known yet". Not verified against a real record. A company that was
+  there before gets its country with its next reading (`refresh`). A flag stands only where the site has one.

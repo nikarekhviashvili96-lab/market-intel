@@ -243,10 +243,16 @@ def run(db: Memory, sec: Sec) -> None:
         assert job.Job(db, sec.reader(), REGISTRY, NAMES, lambda: NOW).run(False) == 0
 
 
+def place(business: str, its_name: str, registered: str, that_name: str) -> dict[str, Any]:
+    """Where the SEC's record says a company sits and where it is registered."""
+    return {"addresses": {"business": {"stateOrCountry": business, "stateOrCountryDescription": its_name}},
+            "stateOfIncorporation": registered, "stateOfIncorporationDescription": that_name}
+
+
 def made() -> str:
     """The text of the file, the same every time for the same code."""
     sec, db = Sec(), Memory()
-    sec.company(990001, "ZZTOOL", tools(), name="Invented Tools Company", sic="3490", fiscalYearEnd="0630")
+    sec.company(990001, "ZZTOOL", tools(), name="Invented Tools Company", sic="3490", fiscalYearEnd="0630", **place("WA", "WA", "DE", "DE"))
     sec.company(990002, "ZZBANK", name="Invented Savings Bank", sic="6022")
     db.closes["ZZTOOL"] = Close(dt.date(2026, 12, 24), Decimal("61.40"))
     db.ask("ZZTOOL", "ZZBANK", "ZZNONE")
@@ -263,8 +269,9 @@ def made_beside() -> str:
     no operating income by segment for 2023; ZZMILL has two with a gross profit in place of an operating income; ZZLOSS has none."""
     sec, db = Sec(), Memory()
     sec.company(990011, "ZZFORG", beside(990011, 3, 6, 30, 2026, richer), name="Invented Forge Works", sic="3490", fiscalYearEnd="0630")
-    sec.company(990012, "ZZMILL", beside(990012, 2, 12, 31, 2025), name="Invented Rolling Mills", sic="3490", fiscalYearEnd="1231")
-    sec.company(990013, "ZZLOSS", beside(990013, 1, 9, 30, 2026, losing), name="Invented Outlet Stores", sic="5311", fiscalYearEnd="0930")
+    sec.company(990012, "ZZMILL", beside(990012, 2, 12, 31, 2025), name="Invented Rolling Mills", sic="3490", fiscalYearEnd="1231",
+                **place("L2", "Ireland", "D0", "Bermuda"))
+    sec.company(990013, "ZZLOSS", beside(990013, 1, 9, 30, 2026, losing), name="Invented Outlet Stores", sic="5311", fiscalYearEnd="0930", **place("TX", "TX", "NV", "NV"))
     with_segments(sec.answers, 990011, 6, 30, forge_segments(), ("OpenDieAndClosedDieForging", "RingsSegment", "RestOfWorks"), OPERATING)
     with_segments(sec.answers, 990012, 12, 31, mill_segments(), ("PlateAndSheet", "Rod"), GROSS)
     db.closes["ZZFORG"] = Close(dt.date(2026, 12, 24), Decimal("148.20"))

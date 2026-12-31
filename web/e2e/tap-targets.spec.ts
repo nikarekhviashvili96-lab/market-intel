@@ -219,6 +219,17 @@ test("REQ-1624: at 375 px every control takes the finger over at least 44 × 44 
     await post("/__fake/peers?n=6"); // the peers of an invented company, on request too
     await logIn(page);
     for (const path of OWNER_PAGES) await visit("owner", path);
+    // Compare with a company that waits and one whose reading never came ("Try again"), and the page of one that is not on the list ("Add to my list")
+    const companies = (body: object) => fetch(`${FAKE_URL}/__fake/companies`, { method: "POST", body: JSON.stringify(body) });
+    await post("/__fake/compare"); // the companies of Compare, ZZMILL among them
+    await companies({ hide: "ZZMILL", listings: [["ZZMILL", "INVENTED ROLLING MILLS", "NYSE", "990003"], ["ZZOTC", "INVENTED OVER THE COUNTER INC", null, "990502"]] });
+    await companies({ wish: "ZZOTC", comparison: true, minutes: 20 });
+    await companies({ wish: "ZZMILL", comparison: true });
+    await visit("owner", "/companies/compare?companies=ZZTOOL,ZZMILL,ZZOTC");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await companies({ revealed: true, reading: { outcome: "stored" } });
+    await visit("owner", "/companies/ZZMILL");
+    await expect(page.getByRole("button", { name: "Add to my list" })).toBeVisible();
     await post("/__fake/today?role=viewer");
     for (const path of VIEWER_PAGES) await visit("viewer", path);
   } finally {

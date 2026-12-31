@@ -5877,8 +5877,8 @@
   ["00000000-0000-4000-8000-0000d0000001","industrials-and-aerospace",null,"The SEC lists the company under industry code 3490 (valves and other metal products), which fits the playbook “Industrials and aerospace”.",null],
   ["00000000-0000-4000-8000-0000d0000008","industrials-and-aerospace",null,"The SEC lists the company under industry code 3490 (valves and other metal products), which fits the playbook “Industrials and aerospace”.",null],
   ["00000000-0000-4000-8000-0000d000000e","retail",null,"The SEC lists the company under industry code 5311 (general merchandise shops), which fits the playbook “Retail”.",null]]},
- "company_list": {"columns": ["id", "cik", "name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code", "latest_filed"], "rows": [
-  ["00000000-0000-4000-8000-0000d0000001","990011","Invented Forge Works","ZZFORG",6,"ordinary",null,"us_gaap","3490","2026-08-14"],
-  ["00000000-0000-4000-8000-0000d0000008","990012","Invented Rolling Mills","ZZMILL",12,"ordinary",null,"us_gaap","3490","2026-02-14"],
-  ["00000000-0000-4000-8000-0000d000000e","990013","Invented Outlet Stores","ZZLOSS",9,"ordinary",null,"us_gaap","5311","2026-11-14"]]}
+ "company_list": {"columns": ["id", "cik", "name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code", "business_country", "registered_country", "latest_filed"], "rows": [
+  ["00000000-0000-4000-8000-0000d0000001","990011","Invented Forge Works","ZZFORG",6,"ordinary",null,"us_gaap","3490",null,null,"2026-08-14"],
+  ["00000000-0000-4000-8000-0000d0000008","990012","Invented Rolling Mills","ZZMILL",12,"ordinary",null,"us_gaap","3490","IE","BM","2026-02-14"],
+  ["00000000-0000-4000-8000-0000d000000e","990013","Invented Outlet Stores","ZZLOSS",9,"ordinary",null,"us_gaap","5311","US","US","2026-11-14"]]}
 }

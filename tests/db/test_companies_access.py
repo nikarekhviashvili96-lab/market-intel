@@ -30,16 +30,16 @@ NO_GRANT = ("anon", "ai_reader")
 TABLES = {
     "additions": "ticker", "companies": "country", "company_details": "name", "readings": "outcome", "lines": "name", "measure_definitions": "label",
     "documents": "form", "figures": "value", "document_events": "event", "checks": "status", "measures": "value", "measure_figures": "company_id",
-    "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint",
+    "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name", "list_marks": "company_id",
 }
-VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current")
-JOB_ADDS = set(TABLES) - {"additions", "document_events"}
-CHOICES = {"additions": {"ticker", "created_by"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
-           "peers": {"company_id", "created_by", "place", "peer_id"}}
+VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures")
+JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks"}
+CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
+           "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"}}
 # what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
-       "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}}
+       "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}, "listings": {"id", "as_of", "words"}}
 LINES, MAPPING, RULES = REGISTRY.version[0], 1, 1
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.UTC)
 WAYS = ("sec", "xbrl_org", "pdf")
@@ -207,9 +207,11 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
     put(s, "industries", {"company_id": company, "playbook": "software", "reason": "Its industry code is that of software."})
     put(s, "peers", {"company_id": company, "place": 1, "peer_id": peer})
     put(s, "valuation_inputs", inputs_row(company))
+    put(s, "listings", {"source": "sec", "ticker": "INV", "cik": "11", "name": "Invented", "list_order": 1, "listed": True})
     put(s, "readings", {"addition_id": addition, "company_id": company, "started_at": NOW, "ended_at": NOW, "outcome": "stored"})
     s.admin()
     put(s, "document_events", {"company_id": company, "document_id": paper, "event": "confirmed", "mapping_version": 1, "created_by": owner})
+    put(s, "list_marks", {"company_id": company, "created_by": owner})
     s.conn.execute("set constraints all immediate")
     s.conn.execute("set constraints all deferred")
     return owner, company
@@ -252,6 +254,8 @@ def test_an_outsider_reads_no_row_and_writes_nothing(s, who: str) -> None:
         s.refused(f"insert into companies.{table} default values")
     for named in (uid or owner, owner, None):
         s.refused(*insert("additions", {"ticker": "NEW", "created_by": named}))
+        s.refused(*insert("additions", {"ticker": "NEW", "created_by": named, "for_comparison": True}))
+        s.refused(*insert("list_marks", {"company_id": company, "created_by": named}))
         s.refused(*insert("industries", {"company_id": company, "created_by": named, "playbook": "retail"}))
         s.refused(*insert("peers", {"company_id": company, "created_by": named, "place": 2, "peer_id": uuid.uuid4()}))
     assert counts(s) == before
@@ -286,7 +290,7 @@ def test_the_owner_writes_only_his_choices_and_only_in_his_own_name(s) -> None:
     for table in set(TABLES) - set(CHOICES):
         s.refused(f"insert into companies.{table} default values")
     good = {"additions": {"ticker": "MSFT"}, "industries": {"company_id": company, "playbook": "retail", "second_playbook": "software"},
-            "peers": {"company_id": company, "place": 1, "peer_id": peer}}
+            "peers": {"company_id": company, "place": 1, "peer_id": peer}, "list_marks": {"company_id": peer}}
     for table, row in good.items():
         s.refused(*insert(table, {**row, "created_by": uuid.uuid4()}))
         s.refused(*insert(table, {**row, "created_by": None}))  # not in the system's name either
@@ -302,6 +306,9 @@ def test_the_job_reads_what_it_needs_and_makes_no_choice_for_the_owner(s) -> Non
         assert s.rows(f"select * from companies.{name}") != [], name
     assert [ticker for _, ticker in s.rows("select id, ticker from companies.additions")] == ["INV"]
     s.refused("select created_by from companies.additions")
+    s.refused("select for_comparison from companies.additions")  # it reads both kinds the same way
+    s.refused("select * from companies.list_marks")
+    s.refused(*insert("list_marks", {"company_id": company, "created_by": owner}))
     s.refused("select * from companies.document_events")
     s.refused("insert into companies.document_events default values")
     s.refused(*insert("additions", {"ticker": "NEW", "created_by": owner}))
@@ -350,12 +357,15 @@ def test_every_table_has_its_row_rules_and_no_view_goes_around_them(s) -> None:
         *((table, "SELECT", f"{{{JOB}}}") for table in JOB_ADDS | {"additions"}), *((table, "INSERT", f"{{{JOB}}}") for table in JOB_ADDS)}
 
 
-def test_the_function_runs_with_no_more_than_the_callers_rights_and_nobody_may_call_it(s) -> None:
+def test_the_functions_run_with_no_more_than_the_callers_rights_and_only_the_search_may_be_called(s) -> None:
     s.admin()
-    found = s.rows("select p.oid, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'companies'::regnamespace")
-    assert [(definer, settings) for _, definer, settings in found] == [(False, ['search_path=""'])]
-    for role in ("anon", "authenticated", "ai_reader", "service_role", JOB):
-        assert s.rows("select has_function_privilege(%s, %s::oid, 'EXECUTE')", (role, found[0][0])) == [(False,)], role
+    found = s.rows("select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'companies'::regnamespace order by p.proname")
+    assert [(name, definer, settings) for _, name, definer, settings in found] == [
+        ("measure_has_its_figures", False, ['search_path=""']), ("search_listings", False, ['search_path=""'])]
+    for number, name, *_ in found:
+        for role in ("anon", "authenticated", "ai_reader", "service_role", JOB):
+            may = (name, role) == ("search_listings", "authenticated")
+            assert s.rows("select has_function_privilege(%s, %s::oid, 'EXECUTE')", (role, number)) == [(may,)], (name, role)
 
 
 # ---------------------------------------------------------------- the three shapes of document
@@ -544,6 +554,12 @@ def test_the_newest_result_and_the_newest_details_are_shown(s) -> None:
     put(s, "documents", document_row(company))
     assert shown(s, "select name, year_end_month, financial_kind, latest_filed from companies.company_list where id = %s", (company,)) == [
         ("New name", 6, "bank", day("2026-02-01"))]
+    assert shown(s, "select business_country, registered_country from companies.company_list where id = %s", (company,)) == [(None, None)]
+    put(s, "company_details", {"company_id": company, "name": "New name", "year_end_month": 6, "kind": "financial", "financial_kind": "bank",
+                               "accounting_rules": "ifrs", "business_country": "IE", "registered_country": "BM"})
+    assert shown(s, "select business_country, registered_country from companies.company_list where id = %s", (company,)) == [("IE", "BM")]
+    s.refused(*insert("company_details", {"company_id": company, "name": "x", "year_end_month": 6, "kind": "ordinary", "accounting_rules": "ifrs",
+                                          "business_country": "ie"}), error=E.CheckViolation)
     twelve = {"basis": "last twelve months"}
     for number, changed in enumerate(({}, {"value": Decimal(1001)}, {**twelve, "period_end": day("2026-03-31")}, {**twelve, "period_end": day("2026-06-30")},
                                       {"fiscal_year": 2024})):
@@ -551,6 +567,36 @@ def test_the_newest_result_and_the_newest_details_are_shown(s) -> None:
     assert shown(s, "select basis, fiscal_year, value, period_end from companies.measures_current where company_id = %s order by 1, 2", (company,)) == [
         ("fiscal year", 2024, 1000, day("2025-12-31")), ("fiscal year", 2025, 1001, day("2025-12-31")),
         ("last twelve months", 2025, 1000, day("2026-06-30"))]
+
+
+def test_a_company_read_for_a_comparison_is_off_the_list_until_he_marks_it_or_asks_for_it(s) -> None:
+    owner = become(s, "owner")
+
+    def wish(ticker: str, **kind: Any) -> uuid.UUID:
+        s.user(owner)
+        return put(s, "additions", {"ticker": ticker, "created_by": owner, **kind})["id"]
+
+    def answered(addition: uuid.UUID, company: uuid.UUID, outcome: str) -> None:
+        s.role(JOB)
+        put(s, "readings", {"addition_id": addition, "company_id": company, "started_at": NOW, "ended_at": NOW, "outcome": outcome})
+
+    def off_the_list() -> list[str]:
+        s.user(owner)
+        return [name for name, in s.rows("select name from companies.company_list where for_comparison order by name")]
+
+    normal, first, second = wish("AAA"), wish("BBB", for_comparison=True), wish("CCC", for_comparison=True)
+    s.role(JOB)
+    ids = {name: new_company(s, name, **more) for name, more in (("A", {"addition_id": normal}), ("B", {"addition_id": first}), ("C", {"addition_id": second}), ("D", {}))}
+    for addition, name in ((normal, "A"), (first, "B"), (second, "C")):
+        answered(addition, ids[name], "stored")
+    assert off_the_list() == ["B", "C"]  # one that was there before, and one given by hand, are on the list
+    answered(wish("BBB", for_comparison=True), ids["B"], "already on the site")
+    assert off_the_list() == ["B", "C"]  # asked for again for a comparison
+    put(s, "list_marks", {"company_id": ids["B"], "created_by": owner})
+    s.refused(*insert("list_marks", {"company_id": ids["B"], "created_by": owner}), error=E.UniqueViolation)
+    assert off_the_list() == ["C"]
+    answered(wish("CCC"), ids["C"], "already on the site")
+    assert off_the_list() == []
 
 
 def test_the_owners_choice_wins_over_a_later_proposal(s) -> None:

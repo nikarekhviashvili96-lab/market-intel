@@ -5,12 +5,15 @@
 // one too, is a button that opens its source, its formula and its notes, or the reason why there is none.
 import Link from "next/link";
 import { useState } from "react";
+import { TickerLogo } from "@/app/components/Logo";
 import ScrollHint from "@/app/components/ScrollHint";
 import type { PeerCell, PeerColumn, PeerRow } from "@/lib/companies/peers";
 import { cn } from "@/lib/utils";
 import { ExplainButton, FigureButton } from "./Explain";
 
 const TAP = "inline-flex min-h-11 min-w-11 items-center justify-end text-right sm:min-h-9 hover:underline hover:decoration-ctl-border hover:underline-offset-4";
+/** The company's tile; one without a ticker has its initials. */
+const Tile = ({ column }: { column: PeerColumn }) => <TickerLogo ticker={column.ticker ?? column.short} name={column.name} size={24} pictured={column.ticker !== null} />;
 const HEAD = "type-meta py-2 pl-2 text-right align-bottom font-semibold text-ink-2 sm:w-[11%] sm:pl-4";
 
 function Figure({ cell, row, column }: { cell: PeerCell; row: PeerRow; column: PeerColumn }) {
@@ -41,7 +44,8 @@ export default function PeersTable({ columns, rows, named }: { columns: PeerColu
       {columns.length > 2 ? (
         <div role="group" aria-label="The peer shown beside this company" className="flex flex-wrap gap-2 px-3 sm:hidden" data-testid="peers-beside">
           {columns.slice(1).map((column, i) => (
-            <button key={column.id} type="button" aria-pressed={i + 1 === beside} title={column.name} onClick={() => setAsked(column.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-ctl border border-ctl-border bg-ctl px-3 text-[13px] text-ink-2 aria-pressed:border-foreground aria-pressed:font-semibold aria-pressed:text-foreground">
+            <button key={column.id} type="button" aria-pressed={i + 1 === beside} title={column.name} onClick={() => setAsked(column.id)} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-ctl border border-ctl-border bg-ctl px-3 text-[13px] text-ink-2 aria-pressed:border-foreground aria-pressed:font-semibold aria-pressed:text-foreground">
+              <Tile column={column} />
               {column.short}
             </button>
           ))}
@@ -57,9 +61,13 @@ export default function PeersTable({ columns, rows, named }: { columns: PeerColu
               {columns.map((column, i) => (
                 <th key={column.id} scope="col" className={cn(HEAD, off(i))} title={column.name}>
                   {i === 0 ? (
-                    <span className="block text-foreground">{column.short}</span>
+                    <span className="flex flex-col items-end gap-1 text-foreground">
+                      <Tile column={column} />
+                      {column.short}
+                    </span>
                   ) : (
-                    <Link href={column.href} aria-label={`${column.short}, ${column.name}`} className="inline-flex min-h-11 min-w-11 items-end justify-end text-primary underline underline-offset-2 sm:min-h-6">
+                    <Link href={column.href} title={column.name} className="inline-flex min-h-11 min-w-11 flex-col items-end justify-end gap-1 text-primary underline underline-offset-2 sm:min-h-6">
+                      <Tile column={column} />
                       {column.short}
                     </Link>
                   )}

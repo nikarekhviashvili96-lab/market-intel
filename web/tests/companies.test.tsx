@@ -583,8 +583,8 @@ describe("the list (AC-2625)", () => {
     expect(listRows(listed(), NOW).find((r) => r.id === bank.id)!.facts, "a bank waits for no industry").toEqual(["ZZBANK", "bank"]);
   });
   it("empty and unread are two sentences", () => {
-    expect(renderToStaticMarkup(<CompanyList listed={{ companies: [], readings: [], wishes: [], industries: [] }} now={NOW} />)).toContain("No company yet.");
-    expect(renderToStaticMarkup(<CompanyList listed={null} now={NOW} />)).toContain("could not be read");
+    expect(renderToStaticMarkup(<CompanyList overview={{ rows: [], open: [], headings: {} as never }} />)).toContain("No company yet.");
+    expect(renderToStaticMarkup(<CompanyList overview={null} />)).toContain("could not be read");
   });
   it("a bank and a company under other rules get their sentence (REQ-2622)", () => {
     expect(noFiguresBecause({ kind: "financial", accounting_rules: "us_gaap" })).toContain("comes with the banks’ method");

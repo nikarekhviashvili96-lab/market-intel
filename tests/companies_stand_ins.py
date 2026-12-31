@@ -140,7 +140,7 @@ class Memory(Store):
 
     def __init__(self) -> None:
         super().__init__(None)
-        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings", "valuation_inputs")}
+        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings", "valuation_inputs", "listings")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
         self._numbers = itertools.count(1)
@@ -216,6 +216,10 @@ class Memory(Store):
 
     def rows(self, table: str, columns: Sequence[str], version: str, value: int) -> list[Row]:
         return [{name: row[name] for name in columns} for row in self._of(table, **{version: value})]
+
+    def listings(self, source: str) -> list[tuple[Any, ...]]:
+        newest = {row["ticker"]: row for row in self._of("listings", source=source)}
+        return [tuple(row[name] for name in ("ticker", "cik", "name", "exchange")) for row in newest.values() if row["listed"]]
 
     def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
         found = self._of("company_details", company_id=company)

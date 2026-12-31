@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { choosePeers } from "@/app/companies/actions";
+import { addToList, choosePeers } from "@/app/companies/actions";
 import CompanyView from "@/app/companies/CompanyView";
 import { companiesTables, withPeers } from "@/e2e/companies-sample";
 import { loadCompany, type CompanyRow } from "@/lib/companies/load";
@@ -125,6 +125,17 @@ describe("the block on the page", () => {
     expect(peers.failed).toEqual(["ZZTOOL: Revenue growth over one year, Return on operating assets, plain", "ZZBOLT: Operating margin"]);
     expect(block.querySelector('[data-testid="peers-failed"]')!.textContent).toContain("never marked as best");
   });
+  it("every company has its tile, in the table's heads and on the phone's buttons; one without a ticker has initials and no picture", async () => {
+    const { block } = await opened({ ...six, company_list: six.company_list.map((c) => (c.ticker === "ZZPUMP" ? { ...c, ticker: null } : c)) });
+    const tiles = (all: NodeListOf<Element>) => [...all].map((el) => [el.querySelectorAll("[data-logo]").length, el.querySelectorAll("img").length]);
+    const heads = tiles(block.querySelectorAll('thead th[scope="col"]:not(:first-child)'));
+    expect(heads).toHaveLength(7);
+    expect(heads.filter(([tile]) => tile !== 1)).toEqual([]);
+    expect(heads.filter(([, picture]) => picture === 0)).toHaveLength(1);
+    const buttons = tiles(block.querySelectorAll("button[aria-pressed]"));
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.filter(([tile]) => tile !== 1)).toEqual([]);
+  });
   it("every value is a stored one, with its own report; an empty cell gives its reason behind a tap", async () => {
     const { peers, page, block } = await opened(six);
     const stored = new Set(six.measures_current.map((m) => m.value));
@@ -144,10 +155,10 @@ describe("the block on the page", () => {
     const { peers, block } = await opened(six);
     expect(peers.period).toBeNull();
     expect(peers.columns.map((c) => c.end).slice(0, 4)).toEqual(["Jun 2026", "Jun 2026", "Dec 2025", "Sep 2026"]);
-    expect(block.querySelectorAll("thead th")[3].textContent).toBe("ZZBOLTDec 2025");
+    expect(block.querySelectorAll("thead th")[3].textContent).toBe("IBZZBOLTDec 2025");
     const same = await opened(chosen("ZZGEAR", "ZZPUMP"));
     expect(same.peers.period).toBe("Fiscal 2026, ended Jun 30, 2026");
-    expect(same.block.querySelectorAll("thead th")[2].textContent).toBe("ZZGEAR");
+    expect(same.block.querySelectorAll("thead th")[2].textContent).toBe("IGZZGEAR");
   });
   it("three on the site: those three, and that one is missing; none: the sentence, no table", async () => {
     const three = await opened(withPeers(companiesTables(), 3));
@@ -211,9 +222,42 @@ describe("the owner's choice, on the server", () => {
     expect(await choosePeers(idOf("ZZBANK"), [gear])).toMatchObject({ ok: false });
     expect([db.inserts, db.refreshed]).toEqual([[], 0]);
   });
+  it("a company read for a comparison only is no peer: neither offered nor taken, until it is on his list", async () => {
+    const compared = six.company_list.map((c) => (c.id === gear ? { ...c, for_comparison: true } : c));
+    Object.assign(db, { companies: compared });
+    expect(await choosePeers(own, [gear])).toMatchObject({ ok: false, message: expect.stringContaining("not one of the list") });
+    const offered = async (company_list: Row[]) => {
+      const found = await loadCompany(api({ ...six, company_list }), { ticker: "ZZTOOL" });
+      return found.is === "company" ? [...found.peers!.others.map((one) => one.company.id), ...found.peers!.peers] : [];
+    };
+    expect(await offered(six.company_list)).toContain(gear);
+    expect(await offered(compared)).not.toContain(gear);
+  });
   it("the database's own refusal is said", async () => {
     db.refusal = { code: "42501" };
     expect(await choosePeers(own, [gear])).toMatchObject({ ok: false, message: expect.stringContaining("only the site's owner") });
     expect(db.refreshed).toBe(0);
+  });
+});
+
+describe("“Add to my list” (the owner's order of 2026-12-30)", () => {
+  beforeEach(() => Object.assign(db, { role: "owner", user: "owner-id", refusal: null, companies: [], inserts: [], asked: [], refreshed: 0 }));
+  it("sets one mark in his own name; one that is there already is no error", async () => {
+    expect(await addToList(OWNER)).toEqual({ ok: true });
+    expect(db.inserts).toEqual([["list_marks", { company_id: OWNER, created_by: "owner-id" }]]);
+    db.refusal = { code: "23505" };
+    expect(await addToList(OWNER)).toEqual({ ok: true });
+    db.refusal = { code: "42501" };
+    expect(await addToList(OWNER)).toMatchObject({ ok: false });
+    expect(db.refreshed).toBe(2);
+  });
+  it.each([["a viewer", { role: "viewer" }], ["no role", { role: null }], ["nobody", { user: null }]])("%s writes nothing", async (_, who) => {
+    Object.assign(db, who);
+    expect(await addToList(OWNER)).toEqual({ ok: false, message: "Not saved: only the site's owner can do this." });
+    expect(db.inserts).toEqual([]);
+  });
+  it("what is no id is refused", async () => {
+    for (const id of ["", "x", null, 5, `${OWNER}'`]) expect(await addToList(id as string)).toMatchObject({ ok: false });
+    expect(db.inserts).toEqual([]);
   });
 });

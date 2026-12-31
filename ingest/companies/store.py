@@ -99,6 +99,11 @@ class Store:
         return bool(self._read("select 1 from companies.readings where addition_id = %s and outcome = 'day limit reached' and ended_at >= %s limit 1",
                                addition, moment))
 
+    def listings(self, source: str) -> list[tuple[Any, ...]]:
+        """The tickers a source's list holds now: (ticker, cik, name, exchange), as the view listings_current shows them."""
+        return self._read("select n.ticker, n.cik, n.name, n.exchange from (select distinct on (l.ticker) l.* from companies.listings l where l.source = %s"
+                          " order by l.ticker, l.as_of desc, l.id desc) n where n.listed", source)
+
     # ── what is stored ──
     def rows(self, table: str, columns: Sequence[str], version: str, value: int) -> list[Row]:
         """The rows of one of the two registries."""

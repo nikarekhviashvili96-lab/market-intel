@@ -1,17 +1,19 @@
 // Compare (SPEC-0026 REQ-2614, REQ-2615, REQ-2621; PLAN-0017 T8), built as one page with a company's own: who is compared, with logo and
 // colour; small pictures that answer at a glance who earns more, who grows, who owes and what costs more; then one angle at a time,
-// its chart beside its small table. Every choice is a link or a plain form, so the address alone holds the view. Sources, restated
+// its chart beside its small table. The companies are chosen with the search field; every choice ends in the address, which alone holds the view. Sources, restated
 // figures and notes stand behind a tap on a figure; the reports stand under "More detail". The page shows stored rows and calculates
 // nothing (lib/companies/compare.ts).
 import Link from "next/link";
 import { CARD } from "@/app/components/CardBlock";
 import { TickerLogo } from "@/app/components/Logo";
 import { KPI_LABEL, SectionCard } from "@/app/components/SectionCard";
-import { buttonClass } from "@/app/portfolio/ui";
-import { ANGLES, compareAddress, FEWEST, PERIODS, type AngleId, type Choice, type Column, type Compare, type CompareCell, type CompareRow, type PriceLines } from "@/lib/companies/compare";
-import type { CompanyRow } from "@/lib/companies/load";
+import { ANGLES, compareAddress, FEWEST, MOST, PERIODS, type AngleId, type Choice, type Column, type Compare, type CompareCell, type CompareRow, type PriceLines } from "@/lib/companies/compare";
+import type { CompanySuggestion } from "@/lib/companies/ask";
+import { linkOf } from "@/lib/companies/list";
+import type { CompanyRow, Waiting } from "@/lib/companies/load";
 import { cn } from "@/lib/utils";
 import { ExplainButton, ExplainFrame, FigureButton, ReportLine } from "../Explain";
+import CompareChoice, { ReadAgain } from "./CompareChoice";
 import CompareNotes from "./CompareNotes";
 import { Bars, PricePicture, Swatch } from "./ComparePictures";
 
@@ -50,6 +52,7 @@ function NarrowTable({ title, rows, columns, periods }: { title: string; rows: C
           {columns.map((column) => (
             <th key={column.id} scope="col" title={column.name} className="type-meta px-1 py-2 text-right align-bottom font-semibold">
               <span className="flex flex-col items-end gap-0.5">
+                <TickerLogo ticker={column.ticker ?? column.short} name={column.name} size={20} pictured={column.ticker !== null} />
                 <Swatch place={column.place} />
                 <span className="max-w-full break-words text-foreground">{column.short}</span>
                 {column.period && periods ? <span className="font-normal text-ink-2" data-period="">{column.period}</span> : null}
@@ -92,6 +95,7 @@ function Table({ title, rows, columns, periods }: { title: string; rows: Compare
             {columns.map((column) => (
               <th key={column.id} scope="col" title={column.name} className={cn("type-meta py-2 pl-1 text-right align-bottom font-semibold sm:w-[17%]", WIDTH[columns.length])}>
                 <span className="flex flex-col items-end gap-0.5">
+                  <TickerLogo ticker={column.ticker ?? column.short} name={column.name} size={20} pictured={column.ticker !== null} />
                   <Swatch place={column.place} />
                   <span className="max-w-full break-words text-foreground">{column.short}</span>
                   {column.period && periods ? <span className="font-normal text-ink-2" data-period="">{column.period}</span> : null}
@@ -119,52 +123,67 @@ function Table({ title, rows, columns, periods }: { title: string; rows: Compare
   );
 }
 
-/** The companies he may choose from: a plain form, so that the choice goes into the address and nowhere else. */
-function ChooseForm({ companies, choice, className, children }: { companies: CompanyRow[]; choice: Choice; className?: string; /** What the choice is called. */ children: React.ReactNode }) {
+/** Nothing to compare yet. */
+const Few = ({ waits }: { waits: boolean }) => (
+  <p className={cn(CARD, "type-body")} data-testid="compare-few">
+    {waits ? "The comparison opens here by itself as soon as two companies are read." : "Choose two to four companies to compare."}
+  </p>
+);
+
+const AWAY = "inline-flex size-11 shrink-0 items-center justify-center rounded-ctl text-ink-2 hover:bg-hover hover:text-foreground";
+
+/** Who is chosen, in the order of the address: each with logo and name, and a press that takes it away. One that is still read, or could not
+ *  be, says so in its place. */
+function Chosen({ columns, waiting, choice }: { columns: Column[]; waiting: Waiting[]; choice: Choice }) {
+  const away = (key: string, name: string) => (
+    <Link href={compareAddress({ ...choice, companies: choice.companies.filter((one) => one !== key) })} aria-label={`Take ${name} away`} className={AWAY}>
+      <span aria-hidden="true" className="text-lg leading-none">×</span>
+    </Link>
+  );
   return (
-    <form method="get" action="/companies/compare" className={cn("flex flex-col gap-2", className)}>
-      <input type="hidden" name="angle" value={choice.angle} />
-      <input type="hidden" name="period" value={choice.period} />
-      <fieldset className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
-        {children}
-        {companies.map((company) => {
-          const key = company.ticker ?? company.id;
+    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" data-testid="compare-companies">
+      {choice.companies.map((key) => {
+        const column = columns.find((one) => one.key === key);
+        const one = waiting.find(({ ticker }) => ticker === key);
+        if (column) {
           return (
-            <label key={company.id} className="type-body flex min-h-11 items-center gap-2">
-              <input type="checkbox" name="companies" value={key} defaultChecked={choice.companies.includes(key)} className="size-5 shrink-0 accent-[var(--accent)]" />
-              <span className="min-w-0 break-words">{company.ticker ? `${company.ticker}, ${company.name}` : company.name}</span>
-            </label>
+            <li key={key} className={cn(CARD, "flex min-w-0 items-center gap-1 py-1.5 pr-1 max-sm:pl-2.5 sm:py-1.5 sm:pr-1")} data-company={column.short}>
+              <Link href={column.href} title={column.name} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 hover:underline">
+                <Swatch place={column.place} />
+                <TickerLogo ticker={column.ticker ?? column.short} name={column.name} size={28} pictured={column.ticker !== null} />
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm leading-tight font-semibold">{column.short}</span>
+                  <span className="type-meta truncate text-ink-2">{column.name}</span>
+                </span>
+              </Link>
+              {away(key, column.name)}
+            </li>
           );
-        })}
-      </fieldset>
-      <button type="submit" className={buttonClass("primary", "self-start")}>
-        Compare
-      </button>
-    </form>
+        }
+        return one ? (
+          <li key={key} className={cn(CARD, "flex min-w-0 items-start gap-1 py-1.5 pr-1 max-sm:pl-2.5 sm:py-1.5 sm:pr-1")} data-waiting={one.ticker}>
+            <span className="flex min-w-0 flex-1 items-start gap-2 py-1.5">
+              <TickerLogo ticker={one.ticker} name={one.name ?? undefined} size={28} pictured={false} />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-sm leading-tight font-semibold">{one.ticker}</span>
+                {one.name ? <span className="type-meta truncate text-ink-2">{one.name}</span> : null}
+                <span role="status" className="type-meta break-words text-ink-2">{one.text}</span>
+                {one.left === null ? <ReadAgain ticker={one.ticker} /> : null}
+              </span>
+            </span>
+            {away(key, one.name ?? one.ticker)}
+          </li>
+        ) : null;
+      })}
+    </ul>
   );
 }
 
-/** Nothing to compare yet: the choice is the page itself. With fewer than two companies on the list there is none to make. */
-function Few({ companies, choice }: { companies: CompanyRow[]; choice: Choice }) {
-  return (
-    <section aria-label="Choose companies" className={cn(CARD, "flex flex-col gap-3")} data-testid="compare-few">
-      {companies.length < FEWEST ? (
-        <p className="type-body">
-          Compare needs two companies, and your list has {companies.length ? "one company so far" : "no company yet"}.{" "}
-          <Link href="/companies" className="inline-flex min-h-11 items-center text-primary underline underline-offset-2 sm:min-h-6">
-            Add one on the list
-          </Link>
-        </p>
-      ) : (
-        <ChooseForm companies={companies} choice={choice}>
-          <legend className="type-body pb-2">Choose two to four companies from your list, then press Compare.</legend>
-        </ChooseForm>
-      )}
-    </section>
-  );
-}
+/** The companies of his list as the search field offers them. */
+const mineOf = (companies: CompanyRow[]): CompanySuggestion[] =>
+  companies.map((company) => ({ source: "list", symbol: company.ticker ?? company.id, name: company.name, exchange: null, site: { href: linkOf(company).href, ticker: company.ticker } }));
 
-export default function CompareView({ compare, choice, companies, notes, price }: { compare: Compare; choice: Choice; companies: CompanyRow[]; notes: string[]; /** Only on the angle "Price over time"; "unread" when the closes could not be read. */ price?: { lines: PriceLines | null; row: CompareRow } | "unread" }) {
+export default function CompareView({ compare, choice, companies, waiting = [], notes, price }: { compare: Compare; /** Its companies are those that are shown: read, or on their way. */ choice: Choice; /** Those on his list. */ companies: CompanyRow[]; waiting?: Waiting[]; notes: string[]; /** Only on the angle "Price over time"; "unread" when the closes could not be read. */ price?: { lines: PriceLines | null; row: CompareRow } | "unread" }) {
   const { columns } = compare;
   const to = (changed: Partial<Choice>): string => compareAddress({ ...choice, ...changed });
   const angle = ANGLES.find(({ id }) => id === choice.angle)!;
@@ -174,38 +193,16 @@ export default function CompareView({ compare, choice, companies, notes, price }
   const shown = (id: AngleId): boolean => id !== "industry" || compare.industry !== null;
   return (
     <ExplainFrame reports={compare.reports}>
-      {columns.length ? (
-        <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="compare-companies">
-          {columns.map((column) => (
-            <li key={column.id} className="min-w-0">
-              <Link href={column.href} title={column.name} className={cn(CARD, "flex h-full min-h-11 items-center gap-2 hover:bg-ctl-hover max-sm:p-2.5")} data-company={column.short}>
-                <Swatch place={column.place} />
-                {column.ticker ? <TickerLogo ticker={column.ticker} name={column.name} size={28} /> : null}
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-sm leading-tight font-semibold">{column.short}</span>
-                  <span className="type-meta truncate text-ink-2">{column.name}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {choice.companies.length ? <Chosen columns={columns} waiting={waiting} choice={choice} /> : null}
+      <CompareChoice chosen={choice.companies} tail={`&angle=${choice.angle}&period=${choice.period}`} mine={mineOf(companies)} most={MOST} left={waiting.reduce<number | null>((most, { left }) => (left === null ? most : Math.max(left, most ?? 0)), null)} />
       {few ? null : (
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <nav aria-label="Period" className="flex gap-1">
-            {PERIODS.map(({ id, title }) => (
-              <Link key={id} href={to({ period: id })} aria-current={id === choice.period ? "page" : undefined} className={PILL}>
-                {title}
-              </Link>
-            ))}
-          </nav>
-          <details className="min-w-0" data-testid="compare-choose">
-            <summary className={buttonClass("outline", "cursor-pointer transition-none")}>Change companies</summary>
-            <ChooseForm companies={companies} choice={choice} className={cn(CARD, "mt-2")}>
-              <legend className="type-meta pb-1 text-ink-2">Two to four companies</legend>
-            </ChooseForm>
-          </details>
-        </div>
+        <nav aria-label="Period" className="flex gap-1">
+          {PERIODS.map(({ id, title }) => (
+            <Link key={id} href={to({ period: id })} aria-current={id === choice.period ? "page" : undefined} className={PILL}>
+              {title}
+            </Link>
+          ))}
+        </nav>
       )}
       <CompareNotes
         lines={[
@@ -215,7 +212,7 @@ export default function CompareView({ compare, choice, companies, notes, price }
         ]}
       />
       {few ? (
-        <Few companies={companies} choice={choice} />
+        <Few waits={waiting.some(({ left }) => left !== null)} />
       ) : (
         <>
           {compare.glance.length ? (

@@ -49,8 +49,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import * as route from "@/app/api/companies/add/route";
-import { MOST_A_DAY } from "@/lib/companies/add";
-import { BAD_TICKER, cleanTicker } from "@/lib/companies/ask";
+import { BAD_TICKER, cleanTicker, MOST_A_DAY } from "@/lib/companies/ask";
 
 const NOW = "2026-12-29T18:00:00Z"; // 22:00 in Tbilisi, whose day began at 20:00 UTC the day before
 let calls: { url: string; method: string; redirect?: string; body?: unknown }[];
@@ -70,7 +69,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(NOW));
   vi.stubEnv("GITHUB_DISPATCH_TOKEN", "test-value-not-real");
   [role, user, broken, asked, calls, runs, start, onInsert] = [{ data: "owner", error: null }, { id: "u-1" }, [], [], [], [], 204, () => {}];
-  tables = { additions: [], readings: [], company_list: [{ id: "c-1", name: "Invented Tools Company", ticker: "ZZ-T" }] };
+  tables = { additions: [], readings: [], list_marks: [], listings_current: [{ ticker: "ZZNEW" }, { ticker: "ZZTWO" }, { ticker: "ZZ-B" }], company_list: [{ id: "c-1", name: "Invented Tools Company", ticker: "ZZ-T" }] };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, method: init?.method ?? "GET", redirect: init?.redirect, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const answer = url.endsWith("/dispatches") ? start : runs;
@@ -145,32 +144,45 @@ describe("one press", () => {
 });
 
 describe("the limits", () => {
-  const FULL = "Ten new companies a day is the limit, those added by hand included. Add the next one after midnight in Tbilisi.";
+  const FULL = "20 new companies a day is the limit, those for a comparison and those added by hand included. Add the next one after midnight in Tbilisi.";
   /** Companies stored at that moment: `way` tells those asked for here from those given by hand, which have no wish behind them. */
   const stored = (n: number, ended_at: string, way: "asked" | "hand" = "asked", name = `${way}-${ended_at}`) =>
     Array.from({ length: n }, (_, i) => ({ addition_id: way === "asked" ? `a-${name}-${i}` : null, company_id: `c-${name}-${i}`, outcome: "stored", ended_at }));
 
-  it("ten new companies a day in Tbilisi, as the job counts them; the eleventh is refused and not stored (AC-2603)", async () => {
+  it("twenty new companies a day in Tbilisi, as the job counts them; the next one is refused and not stored (AC-2603)", async () => {
     const job = readFileSync(path.join(__dirname, "../../ingest/companies/job.py"), "utf8");
     expect(Number(/^MOST_A_DAY = (\d+)\b/m.exec(job)?.[1])).toBe(MOST_A_DAY);
-    tables.readings = stored(10, "2026-12-28T20:00:00Z"); // midnight in Tbilisi
+    expect(MOST_A_DAY).toBe(20);
+    tables.readings = stored(20, "2026-12-28T20:00:00Z"); // midnight in Tbilisi
     expect(await press()).toEqual([429, { error: FULL }]);
     nothingStoredOrStarted();
   });
 
   it("the companies asked for here and those given by hand are counted together, as the job does", async () => {
-    tables.readings = [...stored(4, "2026-12-29T08:00:00Z"), ...stored(5, "2026-12-29T09:00:00Z", "hand")];
-    expect((await press())[0], "nine").toBe(202);
+    tables.readings = [...stored(14, "2026-12-29T08:00:00Z"), ...stored(5, "2026-12-29T09:00:00Z", "hand")];
+    expect((await press())[0], "nineteen").toBe(202);
     tables.additions = [];
     calls = [];
     asked = [];
     tables.readings.push(...stored(1, "2026-12-29T10:00:00Z", "hand"));
-    expect(await press(), "ten").toEqual([429, { error: FULL }]);
+    expect(await press(), "twenty").toEqual([429, { error: FULL }]);
     nothingStoredOrStarted();
   });
 
   it("yesterday's companies, a new reading of one that is there, and what did not end well do not count", async () => {
-    tables.readings = [...stored(9, "2026-12-29T08:00:00Z"), ...stored(9, "2026-12-28T19:59:59Z"), ...stored(9, "2026-12-29T11:00:00Z", "hand", "asked-2026-12-28T19:59:59Z"), ...stored(9, "2026-12-29T12:00:00Z", "hand", "asked-2026-12-29T08:00:00Z"), { addition_id: "x", company_id: null, outcome: "failed", ended_at: "2026-12-29T09:00:00Z" }];
+    tables.readings = [...stored(19, "2026-12-29T08:00:00Z"), ...stored(9, "2026-12-28T19:59:59Z"), ...stored(9, "2026-12-29T11:00:00Z", "hand", "asked-2026-12-28T19:59:59Z"), ...stored(9, "2026-12-29T12:00:00Z", "hand", "asked-2026-12-29T08:00:00Z"), { addition_id: "x", company_id: null, outcome: "failed", ended_at: "2026-12-29T09:00:00Z" }];
+    expect((await press())[0]).toBe(202);
+  });
+
+  it("those still on their way count too, of either kind; an answered one and an old one do not, and the same ticker asked again is one", async () => {
+    tables.readings = stored(19, "2026-12-29T08:00:00Z");
+    const asked = (id: string, ticker: string, created_at: string) => ({ id, ticker, created_at, for_comparison: true });
+    tables.additions = [asked("o-1", "ZZ-B", "2026-12-29T17:50:00Z")];
+    expect(await press()).toEqual([429, { error: FULL }]);
+    expect(await press({ ticker: "ZZTWO", comparison: true })).toEqual([429, { error: FULL }]);
+    expect((await press({ ticker: "ZZ.B", comparison: true }))[0]).toBe(202);
+    tables.additions = [asked("o-1", "ZZ-B", "2026-12-29T17:44:00Z"), asked("o-2", "ZZOLD", "2026-12-29T17:50:00Z")];
+    tables.readings.push({ addition_id: "o-2", company_id: null, outcome: "unknown ticker", ended_at: "2026-12-29T17:52:00Z" });
     expect((await press())[0]).toBe(202);
   });
 
@@ -246,5 +258,50 @@ describe("what fails", () => {
     broken = ["insert additions"];
     expect(await press()).toEqual([502, { error: "ZZNEW could not be saved, so nothing was started. Try again in a few minutes." }]);
     expect(starts()).toEqual([]);
+  });
+});
+
+describe("for a comparison only (the owner's order of 2026-12-30)", () => {
+  const ask = (ticker = "ZZNEW") => press({ ticker, comparison: true });
+  it("the wish is marked, and its run starts once; a wish for the list carries no mark", async () => {
+    expect(await ask()).toEqual([202, { started: true }]);
+    expect(tables.additions).toEqual([{ id: "w-5", created_at: new Date(NOW).toISOString(), ticker: "ZZNEW", created_by: "u-1", for_comparison: true }]);
+    expect(starts().map((c) => c.body)).toEqual([{ ref: "main", inputs: { mode: "read" } }]);
+    tables.additions = [];
+    await press();
+    expect(tables.additions[0]).not.toHaveProperty("for_comparison");
+  });
+  it("companies are chosen one after another: a run that goes holds nobody back, and one that waits reads this one too", async () => {
+    runs = [{ id: 1, status: "in_progress", created_at: NOW }];
+    expect((await ask())[0]).toBe(202);
+    expect((await ask("ZZTWO"))[0], "within two minutes").toBe(202);
+    expect([wishes(), starts().length]).toEqual([["ZZNEW", "ZZTWO"], 2]);
+    runs = [{ id: 1, status: "in_progress", created_at: NOW }, { id: 2, status: "pending", created_at: NOW }];
+    expect((await ask("ZZ-B"))[0]).toBe(202);
+    expect([wishes().length, starts().length]).toEqual([3, 2]);
+  });
+  it("the same checks: the owner alone, from his own page, and only a ticker of the SEC's stored list", async () => {
+    role = { data: "viewer", error: null };
+    expect(await ask()).toEqual([404, { error: "Not found." }]);
+    role = { data: "owner", error: null };
+    expect((await press({ ticker: "ZZNEW", comparison: true }, { ...JSON_TYPE, "sec-fetch-site": "cross-site" }))[0]).toBe(404);
+    for (const comparison of [false, 1, "true", null]) expect((await press({ ticker: "ZZNEW", comparison }))[0], String(comparison)).toBe(400);
+    expect(await ask("ZZNOPE")).toEqual([400, { error: "The site’s copy of the SEC’s list has no company with the ticker ZZNOPE. Nothing was asked for." }]);
+    broken = ["select listings_current"];
+    expect((await ask())[0]).toBe(502);
+    nothingStoredOrStarted();
+  });
+  it("one that is on the site needs no reading", async () => {
+    expect(await ask("zz.t")).toEqual([200, { there: true }]);
+    nothingStoredOrStarted();
+  });
+  it("Add on the list puts a company read for a comparison on the list: one mark, no wish and no run; twice is once", async () => {
+    tables.company_list[0].for_comparison = true;
+    const listed = { listed: { href: "/companies/ZZ-T", name: "Invented Tools Company" } };
+    expect(await press({ ticker: "ZZ.T" })).toEqual([200, listed]);
+    expect(tables.list_marks).toMatchObject([{ company_id: "c-1", created_by: "u-1" }]);
+    nothingStoredOrStarted();
+    broken = ["insert list_marks"];
+    expect((await press({ ticker: "ZZ.T" }))[0]).toBe(502);
   });
 });

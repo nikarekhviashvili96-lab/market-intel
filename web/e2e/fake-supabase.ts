@@ -8,7 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
-import { companiesTables, withCompared, withOneOffGains, withPeers } from "./companies-sample";
+import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1209,6 +1209,8 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   // security answers (readableRows: nothing for a viewer or an account without a role)
   ...Object.fromEntries(Object.entries(companiesTables()).map(([table, rows]) => [`companies.${table}`, rows])),
   "companies.peers_current": [],
+  "companies.listings_current": [],
+  "companies.list_measures": listMeasures(companiesTables().measures_current),
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [
@@ -1387,7 +1389,15 @@ function flagForToday(id: string | null): boolean {
 function putCompanies(tables: ReturnType<typeof companiesTables>) {
   for (const [table, rows] of Object.entries(tables)) TABLES[`companies.${table}`] = rows;
   TABLES["companies.peers_current"] = [];
+  TABLES["companies.list_measures"] = listMeasures(tables.measures_current);
+  companyListings = [];
+  companyHidden = null;
+  TABLES["companies.listings_current"] = [];
 }
+/** A company taken out of the site until a check says that it has been read for a comparison. */
+let companyHidden: Record<string, unknown> | null = null;
+/** The stored list of the search ([ticker, name, exchange, cik]); empty, as before the job's first run, until a check puts one here. */
+let companyListings: [string, string, string | null, string][] = [];
 function resetTables() {
   flagForToday(null);
   TABLES["core.series"] = [...PRISTINE.series];
@@ -1737,22 +1747,32 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // wish ({wish: ticker, minutes: how long ago}), the job's answer to the newest wish ({reading}), a company ({company}). The site's
   // own insert is answered below. /__fake/reset puts the sample back.
   if (req.method === "POST" && url.pathname === "/__fake/companies") {
-    const { wish, minutes = 0, reading, company } = (await readBody(req)) as { wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
+    const { wish, minutes = 0, reading, company, listings, closes, hide, revealed, comparison = false } = (await readBody(req)) as { comparison?: boolean; hide?: string; revealed?: boolean; closes?: [string, string, number][]; listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
     const [additions, readings] = [TABLES["companies.additions"], TABLES["companies.readings"]];
-    if (wish) additions.unshift(companyWish(wish, new Date(Date.now() - minutes * 60_000).toISOString())!);
+    if (wish) additions.unshift({ ...companyWish(wish, new Date(Date.now() - minutes * 60_000).toISOString())!, for_comparison: comparison });
     if (company) TABLES["companies.company_list"].push(company);
+    if (listings) {
+      companyListings = listings;
+      TABLES["companies.listings_current"] = listings.map(([ticker, name, exchange, cik]) => ({ source: "sec", ticker, name, exchange, cik }));
+    }
+    if (hide) {
+      companyHidden = TABLES["companies.company_list"].find((row) => row.ticker === hide)!;
+      TABLES["companies.company_list"] = TABLES["companies.company_list"].filter((row) => row !== companyHidden);
+    }
+    if (revealed && companyHidden) TABLES["companies.company_list"] = [...TABLES["companies.company_list"], { ...companyHidden, for_comparison: true }];
+    if (closes) TABLES["markets.observations_latest"] = [...TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ")), ...closes.map(([series_id, observation_date, value]) => ({ series_id, observation_date, value, as_of: observation_date + "T23:00:00Z" }))];
     const at = new Date().toISOString();
-    if (reading) readings.unshift({ id: 9_000 + readings.length, addition_id: additions[0].id, company_id: null, started_at: at, ended_at: at, detail: null, ...reading });
-    return send(req, res, 200, { additions: additions.map((r) => r.ticker) });
+    if (reading) readings.unshift({ id: 9_000 + readings.length, addition_id: additions[0].id, company_id: revealed ? companyHidden!.id : null, started_at: at, ended_at: at, detail: null, ...reading });
+    return send(req, res, 200, { additions: additions.map((r) => r.ticker), tool: TABLES["companies.company_list"][0].cik });
   }
   // "Add": only the owner's insert, under the owner's own name and of these two columns, reaches the table (grants and row rule)
   if (req.method === "POST" && url.pathname === "/rest/v1/additions" && req.headers["content-profile"] === "companies") {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
     const asked = await readBody(req);
-    if (fakeRole !== "owner" || asked.created_by !== USER.id || Object.keys(asked).some((k) => k !== "ticker" && k !== "created_by")) return send(req, res, 403, { code: "42501", message: "new row violates row-level security policy" });
+    if (fakeRole !== "owner" || asked.created_by !== USER.id || Object.keys(asked).some((k) => !["ticker", "created_by", "for_comparison"].includes(k))) return send(req, res, 403, { code: "42501", message: "new row violates row-level security policy" });
     const row = companyWish(asked.ticker);
     if (!row) return send(req, res, 400, { code: "23514", message: "new row violates a check constraint" });
-    TABLES["companies.additions"].unshift(row);
+    TABLES["companies.additions"].unshift({ ...row, for_comparison: asked.for_comparison === true });
     return send(req, res, 201, String(req.headers.accept ?? "").includes("vnd.pgrst.object") ? row : [row]);
   }
   if (researchMissing && /^\/rest\/v1\/research_/.test(url.pathname)) {
@@ -1861,6 +1881,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return send(req, res, 200, answer);
   }
 
+  // companies.search_listings (20261231000100): the ticker, the start of the name, the start of a word of it; the owner's alone
+  if (req.method === "POST" && url.pathname === "/rest/v1/rpc/search_listings" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const typed = String((await readBody(req)).p_query);
+    const plain = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+    const rank = ([ticker, name]: (typeof companyListings)[number]) => (plain(ticker) === typed ? 1 : plain(ticker).startsWith(typed) ? 2 : plain(name).startsWith(typed) ? 3 : ` ${plain(name)}`.includes(` ${typed}`) ? 4 : 0);
+    const found = fakeRole === "owner" ? companyListings.filter((one) => rank(one)).sort((a, b) => rank(a) - rank(b)).slice(0, 8) : [];
+    return send(req, res, 200, found.map(([ticker, name, exchange, cik]) => {
+      const site = TABLES["companies.company_list"].find((row) => row.cik === cik);
+      return { source: "sec", ticker, name, exchange, site_id: site?.id ?? null, site_ticker: site?.ticker ?? null };
+    }));
+  }
+
   // the add flow's writes (SPEC-0010 REQ-1011): register a checked ticker and put it in a list
   if (req.method === "POST" && (url.pathname === "/rest/v1/rpc/watch_symbol" || url.pathname === "/rest/v1/rpc/track_symbol")) {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
@@ -1951,6 +1984,15 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (refusal) return send(req, res, 400, { ...(REFUSED_CHECK as object), message: refusal });
     TABLES["portfolio.sales"] = after;
     return send(req, res, req.method === "POST" ? 201 : 204);
+  }
+
+  // the owner's order of 2026-12-30: a company read for a comparison is put on his list (companies.list_marks), his alone and in his own name
+  if (req.method === "POST" && url.pathname === "/rest/v1/list_marks" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table list_marks" });
+    const row = await readBody(req);
+    if (fakeRole !== "owner" || row.created_by !== USER.id || Object.keys(row).sort().join() !== "company_id,created_by") return send(req, res, 403, { code: "42501", message: "new row violates row-level security policy" });
+    TABLES["companies.company_list"] = TABLES["companies.company_list"].map((one) => (one.id === row.company_id ? { ...one, for_comparison: false } : one));
+    return send(req, res, 201);
   }
 
   // PLAN-0017 T6: the owner's choice of a playbook, as companies.industries and its rule decide it: his alone and in his own name, with
