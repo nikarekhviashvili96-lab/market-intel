@@ -5,7 +5,7 @@
 /** RGBA, row by row, as a canvas gives it. */
 export type Pixels = { data: ArrayLike<number>; width: number; height: number };
 /** `tile`: the ground it is read on. `place`: where the whole picture is drawn, in parts of the tile's side, so that the mark sits in the middle. */
-export type LogoLook = { tile: "light" | "dark"; place: { left: number; top: number; width: number; height: number }; /** The tile takes this colour, the picture's own ground, where the picture does not reach. */ ground?: string };
+export type LogoLook = { tile: "light" | "dark"; place: { left: number; top: number; width: number; height: number }; };
 
 /** Under this alpha a pixel is not seen; so far from the ground (0 to 441) it is told apart from it. */
 const SEEN = 40;
@@ -58,8 +58,8 @@ export function lookOf({ data, width, height }: Pixels): LogoLook | null {
   // its own coloured ground is part of the mark (an app's icon): it fills the whole tile, and no edge of the picture is seen
   if (!clear && Math.min(...ground) < 250) {
     const over = Math.max(zoom, 1 / Math.min(width, height));
-    // a wide mark on a picture that is not square would be cut: then the tile carries the ground on
-    if (Math.max(w, h) * over > 1.001) return { tile: "light", place: middled, ground: `rgb(${ground.join(" ")})` };
+    // a wide mark on a picture that is not square would be cut: then the whole mark is shown, and the picture does not fill the tile
+    if (Math.max(w, h) * over > 1.001) return { tile: "light", place: middled };
     const from = (middleOfMark: number, side: number): number => Math.min(0, Math.max(1 - side * over, 0.5 - middleOfMark * over));
     return { tile: "light", place: { left: from(left + w / 2, width), top: from(top + h / 2, height), width: width * over, height: height * over } };
   }

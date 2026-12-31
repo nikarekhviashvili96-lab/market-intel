@@ -48,7 +48,7 @@ function Circle({ label, srcs, size, judgeShape, className, from }: { label: str
     <span
       aria-hidden="true"
       className={cn("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-tile border border-rule font-semibold text-ink-2 select-none", look && "transition-colors duration-300 motion-reduce:transition-none", look === null ? "bg-[var(--logo-tile)]" : look.tile === "dark" ? "bg-[var(--logo-dark)]" : "bg-[var(--logo-light)]", className)}
-      style={{ width: size, height: size, backgroundColor: look?.ground, fontSize: Math.round(size * (label.length > 1 ? 0.36 : 0.42)), letterSpacing: label.length > 1 ? "-0.02em" : undefined }}
+      style={{ width: size, height: size, fontSize: Math.round(size * (label.length > 1 ? 0.36 : 0.42)), letterSpacing: label.length > 1 ? "-0.02em" : undefined }}
       data-logo={look ? "picture" : "initials"}
       data-logo-tile={look?.tile}
       data-logo-from={from}
