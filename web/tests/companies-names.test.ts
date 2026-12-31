@@ -35,7 +35,8 @@ describe("the search finds both", () => {
   // as companies.search_listings compares: the start of a word of the name, letters and digits only
   const finds = (typed: string, legal: string) => queriesOf(typed).some((query) => ` ${legal.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim()}`.includes(` ${query}`));
   it.each([["Boeing", "BOEING CO"], ["boeing co", "BOEING CO"], ["Procter & Gamble", "PROCTER & GAMBLE Co"], ["McDonald’s", "MCDONALDS CORP"], ["McDonald's", "MCDONALDS CORP"], ["Coca-Cola", "COCA COLA CO"], ["Amazon", "AMAZON COM INC"],
-    ["O’Reilly", "O REILLY AUTOMOTIVE INC"], ["O'Reilly", "O REILLY AUTOMOTIVE INC"], ["Dillard's", "DILLARD'S, INC."], ["Dillards", "DILLARDS INC"], ["ExxonMobil", "EXXON MOBIL CORP"], ["Exxon", "EXXON MOBIL CORP"], ["Charles Schwab", "SCHWAB CHARLES CORP"], ["charles s", "SCHWAB CHARLES CORP"], ["Estée Lauder", "ESTEE LAUDER COMPANIES INC"]])("%s in %s", (typed, legal) => expect(finds(typed, legal)).toBe(true));
+    ["O’Reilly", "O REILLY AUTOMOTIVE INC"], ["O'Reilly", "O REILLY AUTOMOTIVE INC"], ["Dillard's", "DILLARD'S, INC."], ["Dillards", "DILLARDS INC"], ["ExxonMobil", "EXXON MOBIL CORP"], ["Exxon", "EXXON MOBIL CORP"], ["Charles Schwab", "SCHWAB CHARLES CORP"], ["charles s", "SCHWAB CHARLES CORP"], ["Estée Lauder", "ESTEE LAUDER COMPANIES INC"],
+    ["D.R. Horton", "HORTON D R INC /DE/"], ["DR Horton", "HORTON D R INC /DE/"], ["J.B. Hunt", "HUNT J B TRANSPORT SERVICES INC"], ["J.B. Hunt Transport", "HUNT J B TRANSPORT SERVICES INC"]])("%s in %s", (typed, legal) => expect(finds(typed, legal)).toBe(true));
   it("every name of the list of exceptions finds the spelling it came from", () => {
     expect(Object.entries(EXCEPTIONS).filter(([listed, shown]) => !finds(shown, listed)).map(([, shown]) => shown)).toEqual([]);
   });

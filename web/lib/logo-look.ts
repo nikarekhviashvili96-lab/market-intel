@@ -59,7 +59,7 @@ export function lookOf({ data, width, height }: Pixels): LogoLook | null {
   if (!clear && Math.min(...ground) < 250) {
     const over = Math.max(zoom, 1 / Math.min(width, height));
     // a wide mark on a picture that is not square would be cut: then the tile carries the ground on
-    if (Math.max(w, h) * over > LONGEST) return { tile: "light", place: middled, ground: `rgb(${ground.join(" ")})` };
+    if (Math.max(w, h) * over > 1.001) return { tile: "light", place: middled, ground: `rgb(${ground.join(" ")})` };
     const from = (middleOfMark: number, side: number): number => Math.min(0, Math.max(1 - side * over, 0.5 - middleOfMark * over));
     return { tile: "light", place: { left: from(left + w / 2, width), top: from(top + h / 2, height), width: width * over, height: height * over } };
   }

@@ -26,7 +26,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await page.goto("/company/BGEO.L");
         await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
         await expect(page.getByTestId("company-header")).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lion Finance Group PLC");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lion Finance Group");
         // GBp → £: Yahoo's 12,560 pence is £125.60; the USD value at the stored official rate; the as-of line
         await expect(page.getByTestId("quote")).toContainText("£125.60");
         await expect(page.getByTestId("quote")).toContainText("−1.41%");
