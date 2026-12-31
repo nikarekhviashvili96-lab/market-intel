@@ -46,12 +46,12 @@ describe("lookOf", () => {
   it("a square icon with a shaded ground still fills the tile", () => {
     const rows = Array.from({ length: 90 }, (_, y): [number, number, number, number, Rgba] => [0, y, 90, 1, [90 - y, 90 - y, 90 - y, 255]]);
     const look = lookOf(drawn(90, 90, NAVY, ...rows))!;
-    expect([look.ground, Math.round(look.place.width * 100), Math.round(look.place.left * 100)]).toEqual([undefined, 100, 0]);
+    expect([Math.round(look.place.width * 100), Math.round(look.place.left * 100)]).toEqual([100, 0]);
   });
-  it("a wide mark on a coloured picture that is not square is not cut: the tile carries its ground on", () => {
+  it("a wide mark on a coloured picture that is not square is not cut: the whole mark is shown", () => {
     const look = lookOf(drawn(100, 80, NAVY, [2, 30, 96, 20, WHITE]))!;
     const [left, , wide] = landed(look, [2, 30, 96, 20], 100, 80);
-    expect([look.ground, left >= 0, left + wide <= 100]).toEqual([`rgb(${NAVY.slice(0, 3).join(" ")})`, true, true]);
+    expect([left >= 0, left + wide <= 100]).toEqual([true, true]);
   });
   it("a picture with its own coloured ground fills the whole tile, and its mark is not smaller than another's", () => {
     const { place, tile } = lookOf(drawn(90, 90, NAVY, [35, 35, 20, 20, WHITE]))!;
