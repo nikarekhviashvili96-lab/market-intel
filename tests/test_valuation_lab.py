@@ -223,14 +223,18 @@ def test_a_corner_that_has_no_value_is_left_out_with_its_reason() -> None:
 
 @pytest.mark.parametrize("ticker", ["MSFT", "WMT"])
 def test_economic_profit_agrees_with_the_cash_flows_under_the_same_timing(ticker: str) -> None:
-    got = lab_of(ticker, ("views",))
-    bar = bars(got)["economic_profit"]
-    figures = bar["figures"]
-    assert figures["agrees"] is True and figures["timing"] == "end" and figures["base_timing"] == "middle"
-    assert abs(bar["middle"].exact - figures["discounted_cash_flows"].exact) < D("1e-20") and bar["low"] == bar["middle"] == bar["high"]
-    # like with like: a whole valuation with the cash flows counted at the year's end gives this very figure
-    at_end = with_mine(ticker, {"shared": {"timing": "end"}}).cases["base"]
-    assert abs(bar["middle"].exact - shown(at_end)) < D("1e-20") and bar["middle"].text != figures["base"].text
+    """The whole proof is tests/test_valuation_economic_profit.py; here the entry of the football field."""
+    for timing in ("middle", "end"):
+        got = lab_of(ticker, ("views",), document={"shared": {"timing": timing}})
+        bar = bars(got)["economic_profit"]
+        figures = bar["figures"]
+        assert figures["agrees"] is True and figures["timing"] == figures["base_timing"] == timing
+        assert abs(bar["middle"].exact - shown(got.cases["base"])) < D("1e-20") and bar["low"] == bar["middle"] == bar["high"]
+        assert bar["middle"].text == figures["base"].text == figures["discounted_cash_flows"].text and figures["apart"].text == "0.00"
+        # the figure with every year counted at its end is a whole valuation with that timing
+        at_end = with_mine(ticker, {"shared": {"timing": "end"}}).cases["base"]
+        assert abs(figures["at_year_end"].exact - shown(at_end)) < D("1e-20")
+        assert "same timing" in bar["how"] and "end of each year" not in bar["how"]
 
 
 def peers_of(count: int) -> PeerFigures:

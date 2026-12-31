@@ -218,8 +218,9 @@ LAB_HOW = {
     "dcf_cost_and_growth": "Base again with the cost of capital and growth for ever each moved by half a point up and down: the "
                            "lowest and the highest of the nine valuations; the middle is Base. The value is carried to the day of "
                            "the price at Base's own rate.",
-    "economic_profit": "Capital in place plus the present value of the returns above its cost, counted at the end of each year. "
-                       "It must equal the discounted cash flows under the same assumptions and the same timing.",
+    "economic_profit": "Capital in place plus the present value of the returns above its cost, the years after the forecast "
+                       "included, with the same timing of the cash flows as the discounted cash flows. Under the same "
+                       "assumptions the two must be equal; the difference between them is shown.",
     "peers_quartiles": "The company's own figure times the confirmed peers' multiple: lower quartile, median, upper quartile.",
     "own_multiples": "The company's own multiples of the last five years.",
     "orientation": "For orientation only: no valuation.",

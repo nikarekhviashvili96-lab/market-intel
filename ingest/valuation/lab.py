@@ -226,6 +226,36 @@ def scenario(case: CaseAnswer, at_suggestions: Num | None) -> dict[str, Any]:
         "refusals": list(case.refusals)}
 
 
+# ------------------------------------------------------------------------------------------- by economic profit
+def by_profit(case: CaseAnswer) -> core.ByEconomicProfit:
+    """The case's operating assets by economic profit, with the case's own timing of the cash flows. It reads the
+    profits after tax, the capital and the rates of the case; never a cash flow, a terminal value or a present value
+    of the discounted cash flows, so the two can be held against each other."""
+    rows = case.inputs
+    return core.by_economic_profit(
+        case.economic_profit.capital_invested.exact, [line.nopat.exact for line in case.years],
+        [line.invested_capital.exact for line in case.years], case.terminal.nopat.exact,
+        rows["growth_forever"].used.exact / HUNDRED, rows["return_new_capital"].used.exact / HUNDRED,
+        case.cost_of_capital.wacc.exact / HUNDRED, timing_of(case) == "middle")
+
+
+def economic_profit(case: CaseAnswer) -> dict[str, Any] | None:
+    """One case by economic profit beside its discounted cash flows: the parts in millions of dollars, the two values
+    of one share on the day of the value, and their difference. Nothing is fitted: a difference stays a difference."""
+    if shown_value(case) is None:
+        return None
+    got = by_profit(case)
+    profit, flows = per_share_of(case, got.total), shown_value(case)
+    at_end = per_share_of(case, case.economic_profit.total.exact)
+    return {"timing": timing_of(case), "capital_invested": num(got.capital, 0),
+            "returns_in_forecast_years": num(got.in_years, 0), "returns_after_forecast": num(got.after, 0),
+            "returns_above_cost": num(got.in_years + got.after, 0), "operating_assets": num(got.total, 0),
+            "value": num(profit, PER_SHARE_DIGITS), "discounted_cash_flows": num(flows, PER_SHARE_DIGITS),
+            "agrees": text(profit, PER_SHARE_DIGITS) == text(flows, PER_SHARE_DIGITS), "apart": apart(profit, flows),
+            # the figure with every year counted at its end, whatever the case's timing: what this entry showed before
+            "at_year_end": num(at_end, PER_SHARE_DIGITS)}
+
+
 # ---------------------------------------------------------------------------------------------- the football field
 def bar(rid: str, how: str, independent: bool, low: Decimal | None = None, middle: Decimal | None = None,
         high: Decimal | None = None, reason: str | None = None, kind: str = "method", **figures: Any) -> dict[str, Any]:
@@ -274,13 +304,10 @@ def football_field(around: Around, peer_multiples: Any) -> list[dict[str, Any]]:
         values = [cell["value"].exact for cell in cells]
         bars.append(bar("dcf_cost_and_growth", HOW["dcf_cost_and_growth"], False, min(values), base, max(values), cells=cells,
                         left_out=left_out, step=num(HALF_A_POINT, 2), carried_at=base_case.cost_of_capital.carried_at))
-        profit = per_share_of(base_case, base_case.economic_profit.total.exact)
-        flows = per_share_of(base_case, base_case.operating.year_end.exact)
-        bars.append(bar("economic_profit", HOW["economic_profit"], False, profit, profit, profit, timing="end",
-                        discounted_cash_flows=num(flows, PER_SHARE_DIGITS), agrees=text(profit, PER_SHARE_DIGITS) == text(flows, PER_SHARE_DIGITS),
-                        apart=apart(profit, flows), base_timing=timing_of(base_case), base=num(base, PER_SHARE_DIGITS),
-                        capital_invested=base_case.economic_profit.capital_invested,
-                        returns_above_cost=base_case.economic_profit.returns_above_cost))
+        figures = economic_profit(base_case)
+        profit = figures.pop("value").exact
+        bars.append(bar("economic_profit", HOW["economic_profit"], False, profit, profit, profit, **figures,
+                        base_timing=timing_of(base_case), base=num(base, PER_SHARE_DIGITS)))
     lines = None if peer_multiples is None else peer_multiples.lines
     for multiple in ("ev_to_ebitda", "ev_to_ebit", "price_to_earnings", "ev_to_revenue"):
         bars.append(peer_bar(multiple, None if lines is None or multiple not in MULTIPLES else lines.get(multiple))
@@ -380,6 +407,7 @@ def build(around: Around, answer: Any, parts: tuple[str, ...]) -> dict[str, Any]
             "cases": {name: {
                 "summary": walk(case, split), "forecast": forecast(case, opening), "cost_of_capital": cost_of_capital(case),
                 "discounting": discounting(case) if case.cost_of_capital is not None else None,
+                "economic_profit": economic_profit(case),
             } for name, case in cases.items()},
             "scenarios": {"cases": {name: scenario(case, None if at is None else at.get(name)) for name, case in cases.items()},
                           "mine": None if mine is None else {"changes": list(mine.changes), "together": mine.together, "line": mine.line}},
