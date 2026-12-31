@@ -104,7 +104,9 @@ for (const width of [375, 1440]) {
       await expect(field.locator("[data-bar]")).toHaveCount(10);
       await expect(field.locator("[data-shape], [data-point]")).toHaveCount(3);
       const peers = field.locator("[data-bar=peers_ev_to_ebitda]");
-      await expect(peers.locator("[data-reason]")).toHaveText("No confirmed peers are given.");
+      const why = SAMPLE.whole.lab.views.football_field.find((bar) => bar.id === "peers_ev_to_ebitda")?.reason;
+      expect(why, "the engine gives a reason").toBeTruthy();
+      await expect(peers.locator("[data-reason]")).toHaveText(why!);
       await expect(peers.locator("[data-shape], [data-point], [data-price-line]")).toHaveCount(0);
       await expect(peers.getByRole("checkbox")).toBeDisabled();
       await field.getByRole("checkbox", { name: "Show Economic profit" }).uncheck();
@@ -140,7 +142,7 @@ for (const width of [375, 1440]) {
       await tab(page, "Monte Carlo").click();
       await expect(page.getByTestId("lab-later")).toContainText("comes later");
       await tab(page, "Multiples").click();
-      await expect(page.getByTestId("lab-no-multiples")).toContainText("No confirmed peers are given.");
+      await expect(page.getByTestId("lab-no-multiples")).toContainText(why!);
       await page.keyboard.press("Home");
       await expect(page.getByTestId("lab-cases")).toBeVisible();
       expect(its.asked, "no view asks again").toHaveLength(1);
