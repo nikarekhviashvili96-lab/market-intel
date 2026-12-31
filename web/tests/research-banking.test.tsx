@@ -104,6 +104,17 @@ describe("the page of a banking sector overview", () => {
     expect(screen.getByTestId("research-refused").textContent).toContain("www.fsb.org");
   });
 
+  it("a report stored before 2026-12-31 names every site that refused, whichever table's cell holds it", () => {
+    const old = structuredClone(BODY);
+    delete old.banking.refused_hosts;
+    const gone = (host: string) => ({ state: "refused", shown: null, date: null, scope: null, reason: null, hosts: [host] });
+    old.banking.largest_banks.rows[0].owner = gone("owners.example");
+    old.banking.largest_banks.top[0].cell = gone("top.example");
+    old.banking.soundness.apart[0].cells[0] = gone("ratios.example");
+    show(old);
+    expect(screen.getByTestId("research-refused").textContent).toBe("Sites that refused us while a figure was sought there: www.fsb.org, top.example, owners.example, ratios.example.");
+  });
+
   it("the banks: ten at most, each with assets, share, owner and whether it is systemically important; another date is told", () => {
     show();
     const banks = screen.getAllByTestId("research-bank");

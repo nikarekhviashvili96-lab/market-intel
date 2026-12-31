@@ -295,7 +295,9 @@ const isEmpty = (row: Series) => row.cells.every((c) => c.shown === null) && row
 export default function BankingTables({ banking: { keyFigures, banks, soundness: all, refusedHosts, note }, sources, title, part }: { banking: Banking; sources: Source[]; title: string; part: string }) {
   const [figures, largest, sound] = BANKING_PARTS;
   const soundness = { ...all, rows: all.rows.filter((r) => !isEmpty(r)), missing: [...all.missing, ...all.rows.filter(isEmpty).map((r) => r.label)] };
-  const refused = [...new Set([...refusedHosts, ...keyFigures.flatMap((r) => r.cell.hosts)])];
+  // a report stored before 2026-12-31 has no list of its own: every cell of every table names its site
+  const cells = [...keyFigures, ...banks.top].map((r) => r.cell).concat(banks.rows.flatMap((r) => [r.assets, r.share, r.owner, r.systemic]), [...all.rows, ...all.apart].flatMap((r) => r.cells));
+  const refused = [...new Set([...refusedHosts, ...cells.flatMap((c) => c.hosts)])];
   const hasGaps = soundness.rows.some((r) => r.cells.some((c) => c.shown !== null) && r.cells.some((c) => c.shown === null));
   return (
     <>

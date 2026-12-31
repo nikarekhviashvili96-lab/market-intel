@@ -114,7 +114,26 @@ def newest(statements: Iterable[Mapping[str, Any]]) -> dict[str, str]:
 def old(statements: Iterable[Mapping[str, Any]], today: str | None) -> dict[str, str]:
     """The figures published month by month of which the newest one found is more than twelve months old at the run's day,
     each with that date: they are looked for again (the owner's order of 2026-12-31, point 1)."""
-    return {what: date for what, date in newest(statements).items() if what in fields.CURRENT and fields.is_old(date, today)}
+    statements = list(statements)
+    found = {what: date for what, date in newest(statements).items() if what in fields.CURRENT and what != "bank_assets" and fields.is_old(date, today)}
+    if behind := banks_with_old_assets(statements, today):  # judged bank by bank: one bank's new figure makes no other's new
+        found["bank_assets"] = min(behind.values(), key=lambda date: fields.period_end(date) or (0, 0, 0))
+    return found
+
+
+def banks_with_old_assets(statements: Iterable[Mapping[str, Any]], today: str | None) -> dict[str, str]:
+    """A bank's name → the date of its newest assets, for the banks of which that is more than twelve months old at the run's
+    day: the later rounds are handed them."""
+    names: dict[str, str] = {}
+    dates: dict[str, str] = {}
+    for s in statements:
+        f = s.get("field")
+        if f and f["what"] == "bank_assets" and f["bank"] and f["date"]:
+            key = bank_tables._bank_key(f["bank"])
+            names.setdefault(key, f["bank"])
+            if key not in dates or fields.period_end(f["date"]) > fields.period_end(dates[key]):  # type: ignore[operator]
+                dates[key] = f["date"]
+    return {names[key]: date for key, date in dates.items() if fields.is_old(date, today)}
 
 
 def missing(statements: Iterable[Mapping[str, Any]], today: str | None = None) -> dict[str, list[str]]:
@@ -163,18 +182,32 @@ def shown(f: Mapping[str, Any]) -> str:
 _SIZES = ((Decimal(10) ** 12, "tn", "0.01"), (Decimal(10) ** 9, "bn", "0.1"), (Decimal(10) ** 6, "m", "0.1"))
 
 
+MOST_SHORT = 40  # characters; the page takes 60
+_SANE = Decimal(10) ** 16  # above it an amount of money is a fault of its source or its reading: it is not rounded
+
+
 def short(f: Mapping[str, Any]) -> str | None:
     """An amount of money rounded for the eye, "FRP 79.2 bn" or "79.2 bn pesos" (the owner's order of 2026-12-31, point 7);
-    the exact one stays in "shown", one press away. None for what is short already: a share, a count, less than a million."""
-    if fields.BY_ID[f["what"]].unit != "currency" or f["amount"] is None:
+    the exact one stays in "shown", one press away. None for what is short already (a share, a count, less than a million),
+    for an amount beyond every budget and for whatever cannot be rounded: it never raises. What rounds up to a thousand
+    of its word takes the next word: 999,960,000 is "1.0 bn"."""
+    try:
+        if fields.BY_ID[f["what"]].unit != "currency" or f["amount"] is None:
+            return None
+        number = Decimal(f["amount"])
+        if not number.is_finite() or not Decimal(10) ** 6 <= abs(number) < _SANE:
+            return None
+        rounded = None
+        for size, word, places in reversed(_SIZES):  # millions first
+            value = (number / size).quantize(Decimal(places), ROUND_HALF_EVEN)
+            if abs(value) < 1000:
+                rounded = f"{value:,f} {word}"
+                break
+        named = latin.shown(f["currency_said"]) or f["currency_said"]
+        said = f"{named} {rounded}" if re.fullmatch(r"[A-Z]{3}", named) else f"{rounded} {named}"
+        return said if rounded and len(said) <= MOST_SHORT else None
+    except (ArithmeticError, ValueError, TypeError, KeyError):
         return None
-    number = Decimal(f["amount"])
-    size = next(((n, word, places) for n, word, places in _SIZES if abs(number) >= n), None)
-    if size is None:
-        return None
-    rounded = f"{(number / size[0]).quantize(Decimal(size[2]), ROUND_HALF_EVEN):,f} {size[1]}"
-    named = latin.shown(f["currency_said"]) or f["currency_said"]
-    return f"{named} {rounded}" if re.fullmatch(r"[A-Z]{3}", named) else f"{rounded} {named}"
 
 
 def dollars(value: str) -> str:
@@ -190,7 +223,7 @@ def as_statement(f: Mapping[str, Any], session: str) -> dict[str, Any]:
     about = [f["date"] or "date not confirmed", *([] if figure.per_bank or f["scope"] == fields.NO_SCOPE else [f["scope"] or "scope not confirmed"])]
     of = f" of {latin.shown(f['bank']) or f['bank']}" if f["bank"] else ""
     return {"id": f["id"], "session": session, "question": f["question"], "text": f"{figure.label}{of}: {shown(f)} ({', '.join(about)}).",
-            "level": None, "documents": [f["document"]], "article": None, "figure": None, "row": None, "press": f["label"] == "press",
+            "level": None, "documents": [f["document"]], "article": None, "figure": None, "row": None, "press": f["label"] in ("press", fields.COMPANY),  # what is calculated from a company's own figure says "press" as before
             "quotes": [{"document": f["document"], "text": f["quote"], "translation": f["translation"], "in_article": False}], "field": dict(f)}
 
 
@@ -212,48 +245,97 @@ _A_YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
 IN_THE_TEXT = "the text gives a figure for this with its source; it did not pass the table's own check, so it is not repeated here"
 
 
-def _names(figure: fields.Figure, said: str) -> bool:
-    return bool(re.search(rf"(?<![^\W_])(?:{figure.named})", said, re.IGNORECASE))
+# By which words a SENTENCE says that its figure is this kind of figure and no other (the review of 2026-12-31): narrower than
+# the words by which a source's row names it (fields.Figure.named), for a sentence may speak of a part, a growth or another
+# ratio with the same words. A kind that has no line here is never taken from the text.
+_SAID_AS = {
+    "banks": r"\bnumber\s+of\s+(?:commercial\s+|licensed\s+)?banks\b|\bthere\s+(?:are|were)\s+\d+\s+(?:commercial\s+|licensed\s+)?banks\b|^\d+\s+(?:commercial\s+|licensed\s+)?banks\s+(?:operate|are\s+licensed)",
+    "assets": r"\btotal\s+assets\s+of\s+(?:the\s+|all\s+)?(?:commercial\s+)?bank(?:s|ing)\b|\bbanking\s+(?:sector|system)(?:'s)?\s+total\s+assets\b|\b(?:the\s+)?assets\s+of\s+all\s+banks\b",
+    "gdp": r"^(?:nominal\s+)?(?:gdp|gross\s+domestic\s+product)\s+(?:was|stood|amounted)",
+    "assets_to_gdp": r"\bassets[- ]to[- ]gdp\b|\b(?:total\s+)?assets\s+of\s+(?:the\s+|all\s+)?bank\w*[^.;]{0,40}\bof\s+gdp\b|\bbank\w*\s+assets[^.;]{0,40}\bof\s+gdp\b",
+    "financial_system_share": r"\bbanks?\b[^.;]{0,60}\bof\s+(?:the\s+)?(?:total\s+)?(?:assets\s+of\s+the\s+)?financial\s+(?:system|sector)\b",
+    "state_share": r"\b(?:state|government|publicly)[- ]owned\s+banks\b",
+    "foreign_share": r"\bforeign[- ](?:owned|controlled)\s+banks\b|\bbanks\s+(?:owned|controlled)\s+by\s+foreign\b",
+    "private_share": r"\b(?:privately|private\s+domestic|domestically)[- ]?\s?owned\s+banks\b|\bprivate\s+domestic\s+banks\b",
+    "car": r"\bcapital\s+adequacy\s+ratio\b|\btotal\s+(?:regulatory\s+)?capital\s+ratio\b",
+    "tier1": r"\btier\s?1\s+(?:capital\s+)?ratio\b",
+    "cet1": r"\bcet\s?1\s+ratio\b|\bcommon\s+equity\s+tier\s?1\s+(?:capital\s+)?ratio\b",
+    "npl": r"\bnon-?performing\s+loans?\b|\bnpl\s+ratio\b",
+    "provisions": r"\bprovisions?\b[^.;]{0,40}\bnon-?performing\b|\bcoverage\s+of\s+non-?performing\b",
+    "roa": r"\breturn\s+on\s+(?:average\s+)?assets\b",
+    "roe": r"\breturn\s+on\s+(?:average\s+)?equity\b",
+    "lcr": r"\bliquidity\s+coverage\s+ratio\b",
+    "nsfr": r"\bnet\s+stable\s+funding\s+ratio\b",
+    "loans": r"\btotal\s+loans\s+of\s+(?:the\s+|all\s+)?(?:commercial\s+)?bank(?:s|ing)\b|\b(?:total\s+|gross\s+)?loan\s+portfolio\s+of\s+(?:the\s+|all\s+)?(?:commercial\s+)?bank(?:s|ing)\b",
+    "deposits": r"\btotal\s+deposits\s+(?:of|in|at|with)\s+(?:the\s+|all\s+)?(?:commercial\s+)?bank(?:s|ing)\b",
+    "loans_to_deposits": r"\bloans?[- ]to[- ]deposits?\s+ratio\b",
+    "loans_fx_share": r"\b(?:loans|lending)\s+in\s+foreign\s+currenc|\bforeign[- ]currency\s+(?:loans|lending)\b|\bdollari[sz]ation\s+of\s+(?:loans|lending)\b",
+    "deposits_fx_share": r"\bdeposits\s+in\s+foreign\s+currenc|\bforeign[- ]currency\s+deposits\b|\bdollari[sz]ation\s+of\s+deposits\b",
+    "deposit_limit": r"\binsured\s+up\s+to\b|\b(?:insurance|coverage|guarantee)\s+limit\b|\bguaranteed\s+up\s+to\b",
+}
+# A growth, a change, a comparison or a target is no level, whatever it is of
+_NO_LEVEL = re.compile(r"\b(?:gr[eo]w\w*|rose|rising|rise|increas\w+|fell|fall\w*|declin\w+|decreas\w+|dropp?\w*|shr[au]nk|chang\w+|up\s+by|down\s+by|by\s+\d|year[- ]on[- ]year|annual\s+rate|compared|"
+                       r"against\s+\d|faster|slower|more\s+than|less\s+than|above|below|at\s+least|at\s+most|minimum|maximum|required|requirement|target\w*|forecast\w*|expected|percentage\s+points?)\b", re.IGNORECASE)
+_MONTH_NAMES = "january february march april may june july august september october november december".split()
+_ANY_MONTH = "|".join(_MONTH_NAMES)
+_DATES = (
+    (re.compile(r"((?:19|20)\d\d)(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?"), lambda m: "-".join(x for x in m.groups() if x)),
+    (re.compile(r"((?:19|20)\d\d)-q([1-4])|q([1-4])\s+((?:19|20)\d\d)"), lambda m: f"{m[1] or m[4]}-Q{m[2] or m[3]}"),
+    (re.compile(rf"(?:(\d{{1,2}})\s+)?({_ANY_MONTH})\s+((?:19|20)\d\d)"), lambda m: f"{m[3]}-{_MONTH_NAMES.index(m[2]) + 1:02d}" + (f"-{int(m[1]):02d}" if m[1] else "")),
+    (re.compile(rf"({_ANY_MONTH})\s+(\d{{1,2}}),?\s+((?:19|20)\d\d)"), lambda m: f"{m[3]}-{_MONTH_NAMES.index(m[1]) + 1:02d}-{int(m[2]):02d}"),
+    (re.compile(r"(?:the\s+)?(?:end|close)\s+of\s+((?:19|20)\d\d)|(?:year-?end|end-)\s?((?:19|20)\d\d)"), lambda m: f"{m[1] or m[2]}-12-31"),
+)
+
+
+def date_of(said: str | None) -> str | None:
+    """The date of a statement's figure in the form of a field's, whole: "31 December 2025" → "2025-12-31", "June 2025" →
+    "2025-06", "Q4 2025" → "2025-Q4", "the end of 2025" → "2025-12-31". None for whatever is not read to its last word: a date
+    is never cut to its year here, for a figure of June must not stand as the year's."""
+    words = " ".join((said or "").casefold().replace(",", ", ").split())
+    for pattern, written in _DATES:
+        if found := pattern.fullmatch(words):
+            date = written(found)
+            return date if fields.parsed(date) else None
+    return None
 
 
 def _fits(figure: fields.Figure, s: Mapping[str, Any]) -> bool:
-    """The statement's figure may be this figure of the tables: of its question, named in the sentence, and a share where
-    this is one."""
+    """The statement's figure may be this figure of the tables: of its question, said in the sentence by this kind's own
+    words, a level and no growth, change or comparison, and a share where this is one. In doubt it is not."""
     value = (s.get("figure") or {}).get("value") or ""
-    alike = [f for f in fields.for_question(figure.question) if f.named == figure.named]
-    if len(alike) > 1 and not re.search(rf"\b{re.escape(figure.label.split()[0].casefold().rstrip('s'))}", s["text"].casefold()):
-        return False  # two figures that a source names with the same words: the sentence must say which one it is
-    return (not figure.per_bank and figure.unit in ("%", "currency", "number") and figure.id != "usd_rate" and figure.question == number_of(s["question"])
-            and _names(figure, s["text"]) and (figure.unit == "%") == bool(re.search(r"%|per\s?cent", value, re.IGNORECASE)))
+    said = _SAID_AS.get(figure.id)
+    return bool(said and not figure.per_bank and figure.question == number_of(s["question"]) and re.search(said, s["text"], re.IGNORECASE)
+                and not _NO_LEVEL.search(s["text"]) and (figure.unit == "%") == bool(re.search(r"%|per\s?cent", value, re.IGNORECASE)))
 
 
 def _as_fields(figure: fields.Figure, s: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The statement's figure written as a field of this kind, once for each quotation and scope it may have. Only what the
-    statement itself gives: its number, scale and currency, the year of its date, its own quotation."""
+    statement itself gives: its number, scale and currency, its date whole (`date_of`), its own quotation. A date that is
+    not read whole gives no field at all."""
     value = t.flat(t.fold(s["figure"]["value"]))
     found = figures.amounts(value)
-    if len(found) != 1 or found[0].scale not in _SCALE_NAMES:
+    date = date_of(s["figure"]["date"])
+    if len(found) != 1 or found[0].scale not in _SCALE_NAMES or s["figure"]["date"] is not None and date is None:
         return []
     a = found[0]
     currency = " ".join(figures._SCALE.sub(" ", value[:a.number_start] + " " + value[a.number_end:]).split()) or None if figure.unit == "currency" else None
     if figure.unit == "currency" and currency is None:
         return []
-    year = _A_YEAR.search(s["figure"]["date"] or "")
     return [{"question": s["question"], "what": figure.id, "bank": None, "value": value[a.number_start:a.number_end], "scale": _SCALE_NAMES[a.scale], "unit": figure.unit,
-             "currency": currency, "date": year[0] if year else None, "scope": scope, "document": q["document"], "quote": q["text"], "translation": q["translation"], "method": None}
+             "currency": currency, "date": date, "scope": scope, "document": q["document"], "quote": q["text"], "translation": q["translation"], "method": None}
             for q in s["quotes"] for scope in figure.scopes]
 
 
 def from_the_text(statements: Sequence[Mapping[str, Any]], read: check._Read, questions: Sequence[str], session: str, checked: fields.Checked) -> list[dict[str, Any]]:
     """The figures that a session wrote into a statement and not into a field (the owner's order of 2026-12-31, point 3): each
-    goes through THE SAME check as a field (fields.check_fields) and stands only when it passes it whole, with its scope, as
-    exactly one figure of the tables. Where two kinds of figure would pass, nobody can say which it is, and it stays in the
-    text alone (`tables` then says so in the cell)."""
+    goes through THE SAME check as a field (fields.check_fields) and stands only when it passes it whole, with its scope and
+    with every part of its date, as exactly one figure of the tables. Where two kinds of figure would pass, nobody can say
+    which it is, and it stays in the text alone (`tables` then says so in the cell). A field of the same kind that is as
+    new or newer keeps it out; an older one does not: the newer figure is not thrown away."""
     made: list[dict[str, Any]] = []
     for s in statements:
         if not s.get("figure") or s["figure"]["applies"] != "now":
             continue
-        there = {f["what"] for f in checked.fields}
         passing: dict[str, dict[str, Any]] = {}
         for figure in (f for f in fields.for_question(number_of(s["question"])) if _fits(f, s)):
             for entry in _as_fields(figure, s):
@@ -261,11 +343,16 @@ def from_the_text(statements: Sequence[Mapping[str, Any]], read: check._Read, qu
                     trial = fields.check_fields([entry], read, questions)
                 except check.FAULTS:
                     continue
-                if trial.fields and trial.fields[0]["scope"] is not None:
+                if trial.fields and trial.fields[0]["scope"] is not None and trial.fields[0]["date"] == entry["date"]:
                     passing.setdefault(figure.id, entry)
                     break
-        if len(passing) == 1 and not set(passing) & there:
-            made += check_fields(list(passing.values()), read, questions, session, checked)
+        if len(passing) != 1:
+            continue
+        [(what, entry)] = passing.items()
+        there = [f for f in checked.fields if f["what"] == what]
+        ends = fields.period_end(entry["date"])
+        if not there or ends and all(f["date"] is None or fields.period_end(f["date"]) < ends for f in there):  # type: ignore[operator]
+            made += check_fields([entry], read, questions, session, checked)
     return made
 
 
@@ -377,7 +464,8 @@ def for_page(made: Mapping[str, Any], known: Mapping[str, Mapping[str, Any]], ci
             whole |= {"formula": how["formula"], "of": [figure(i) for i in how["of"]]}
         behind = [c["field"]] if c["field"] else calculated[c["calculation"]]["of"] if c["calculation"] else []
         whole.pop("press_only", None)
-        if any(known[i]["press"] for i in behind):
+        own = bool(c["field"]) and known[c["field"]]["field"]["label"] == fields.COMPANY  # its own cell says "Company" by its source
+        if any(known[i]["press"] for i in behind) and not own:
             whole["press_only"] = True  # a calculated figure is as good as its worse source
         if any(known[i].get("not_reviewed") for i in behind):
             whole["not_reviewed"] = True

@@ -185,14 +185,20 @@ def _refused_by(value: Any, given: Mapping[str, Any], record: check.Record) -> d
     return {session: addresses for session, addresses in value.items() if session in given}
 
 
+MAX_REFUSAL_NUMBERS = 2_000  # far above what a run's requests allow; what stands beyond is left out, never a fault
+
+
 def _refusal_numbers(value: Any, record: check.Record) -> dict[int, str]:
-    """A refusal's number → its address: numbers as the reader counts them and addresses of the run's own list. A result
-    sealed before 2026-12-31 has none: then no figure says that a site refused."""
-    if not isinstance(value, dict) or len(value) > check.MAX_REFUSED or not all(isinstance(n, str) and n.isascii() and n.isdigit() and len(n) <= 6 for n in value):
+    """A refusal's number → its address: numbers as the reader counts them and addresses of the run's own list. Several
+    numbers may name one address, so their count is no fault: the first MAX_REFUSAL_NUMBERS are kept, and one whose number or
+    address is not the run's own is left out. A result sealed before 2026-12-31 has none: then no figure says that a site
+    refused."""
+    if not isinstance(value, dict):
         raise ValueError("not the numbers of the refusals")
-    if any(not isinstance(address, str) or address not in record.refused for address in value.values()):
-        raise ValueError("a refusal nobody met")
-    return {int(number): address for number, address in value.items()}
+    known = set(record.refused)
+    kept = sorted((int(n), address) for n, address in value.items()
+                  if isinstance(n, str) and n.isascii() and n.isdigit() and len(n) <= 6 and isinstance(address, str) and address in known)
+    return dict(kept[:MAX_REFUSAL_NUMBERS])
 
 
 def _usage(value: Any, ran: Mapping[str, Any]) -> dict[str, dict[str, Any]]:

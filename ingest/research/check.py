@@ -31,8 +31,9 @@ from ingest.research import form
 from ingest.research import text as t
 
 GOOD_PRACTICE = "good-practice"  # the "standard" without a stored list: the model chooses the requirements
-# "company": a figure of a bank read on that bank's own site (fields.is_own_site); a document's own label is never that
-_RANK = {"official": 0, "international": 1, "company": 2, "press": 3}
+# "company": a figure of a bank read on that bank's own site (fields.is_own_site); a document's own label is never that. It
+# ranks with the press: the name of a site makes no figure better than another one's
+_RANK = {"official": 0, "international": 1, "company": 2, "press": 2}
 # the fixed sentences the page puts at a statement or under the title; every other sentence is written into the body whole
 PAGE_TEXTS = ("none_stated", "not_original", "ai_translation", "press_only", "chosen_by_ai", "method")
 TABLE_QUOTE = "quote from a table that could not be read"  # the rule's fixed word in `Report.problems`

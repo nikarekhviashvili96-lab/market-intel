@@ -331,7 +331,8 @@ def test_the_key_figure_is_the_newest_of_the_best_source_and_the_others_are_name
     made = bank_tables.tables([press, stored("banks", "17", "2025-12-31", id="f2"), stored("banks", "19", "2024-12-31", id="f3"), stored("banks", "16", None, id="f4"),
                                {**stored("banks", "15", "2026-03-31", id="f5"), "scope": None}])
     row = key(made, "banks")
-    assert (row["field"], row["shown"], row["source_label"], row["others"]) == ("f2", "17", "official", ["f1", "f3", "f5", "f4"])
+    # the review of 2026-12-31: the newest period stands first; a missing scope only breaks a tie within one date
+    assert (row["field"], row["shown"], row["scope"], row["others"]) == ("f5", "15", None, ["f2", "f1", "f3", "f4"])
     assert key(bank_tables.tables([press]), "banks")["source_label"] == "press"
     calculated = bank_tables.tables([{**stored("loans", "1", "2025", id="f1"), "label": "press"}, stored("deposits", "2", "2025", id="f2")])
     assert key(calculated, "loans_to_deposits")["source_label"] == "press"  # as good as its worse source
