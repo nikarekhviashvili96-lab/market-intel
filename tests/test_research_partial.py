@@ -55,17 +55,17 @@ def test_two_of_nine_main_questions_answered_is_a_partial_report(tmp_path: Path,
     run.rounds((), silent_on=tuple(q for q in MAIN if q not in ("q2", "q5")))
     assert session.main(["draft", "reviewers", str(tmp_path)]) == 0  # it was refused here
     reviewed(tmp_path)
-    assert session.main(["draft", "correct", str(tmp_path)]) == session.main(["draft", "editor", str(tmp_path)]) == 0
+    assert session.main(["draft", "editor", str(tmp_path)]) == 0
     found = ids_of(tmp_path, "q2", "q5")
     run.keep(roles.EDITOR, text(found, glance=[{"question": "q2", "answer": "The Bank supervises them", "rests_on": found[:1]}]), 0.65)
     capsys.readouterr()
     assert session.main(["seal", str(tmp_path), str(tmp_path / "out")]) == 0
-    assert "partial report yes, main questions answered 2 of 9, of them without a figure of today 0" in capsys.readouterr().out
+    assert "partial report yes, main questions answered 2 of 9, partly answered 0, open 7" in capsys.readouterr().out
     row = store.judge(json.loads((tmp_path / "out").read_text(encoding="utf-8")), REQUEST, "77")
     assert (row.status, row.reason) == ("ok", None) and row.body is not None
     names = [f"Matter {n}" for n in (0, 2, 3, 5, 6, 7, 8)]
-    assert row.body["partial"] == {"answered": 2, "main": 9, "without_figure": 0, "open": names}
-    assert row.body["not_covered"].startswith("Not covered: " + "; ".join(names) + "; ")
+    assert row.body["partial"] == {"answered": 2, "main": 9, "partly": [], "open": names}
+    assert row.body["not_covered"]["lines"] == names[:6] and row.body["not_covered"]["more"][0] == names[6]
     page = {name: value for name, value in row.body.items() if name not in ("record", "methods", "review")}
     assert json.loads(SAMPLE.read_text(encoding="utf-8")) == page, "the page's test reads what the code stores"
 
@@ -75,7 +75,7 @@ def test_two_of_nine_main_questions_answered_is_a_partial_report(tmp_path: Path,
 def test_exactly_half_open_is_a_whole_report_and_one_more_a_partial_one(folder: Path, open_ones: tuple[str, ...], partial: int | None) -> None:  # noqa: F811
     silent(folder, *open_ones)
     row = stored(folder, text(ids_of(folder, *(q for q in MAIN[:8] if q not in open_ones))))
-    assert row.body is not None and row.body["not_covered"].startswith("Not covered: Matter 0; Matter 2; ")
+    assert row.body is not None and row.body["not_covered"]["lines"][:2] == ["Matter 0", "Matter 2"]
     assert (row.body["partial"] or {}).get("answered") == partial
     assert any(x.startswith(f"partial report {'yes' if partial else 'no'}, main questions answered {8 - len(open_ones)} of 8") for x in row.log)
 
@@ -83,28 +83,28 @@ def test_exactly_half_open_is_a_whole_report_and_one_more_a_partial_one(folder: 
 def test_none_answered_and_one_statement_on_a_side_question_is_a_partial_report(folder: Path) -> None:  # noqa: F811
     silent(folder, *(f"q{n}" for n in range(1, 19) if n != 9))
     row = stored(folder, text(ids_of(folder, "q9")))
-    assert row.body is not None and row.body["partial"] == {"answered": 0, "main": 8, "without_figure": 0, "open": [f"Matter {n}" for n in range(8)]}
+    assert row.body is not None and row.body["partial"] == {"answered": 0, "main": 8, "partly": [], "open": [f"Matter {n}" for n in range(8)]}
 
 
-def test_what_is_shown_nowhere_is_not_answered_for_the_reader(folder: Path) -> None:  # noqa: F811
+def test_what_stands_only_under_also_found_is_not_answered(folder: Path) -> None:  # noqa: F811
     """Eight main questions with a statement each, and a text that uses three of them."""
     silent(folder)
     row = stored(folder, text(ids_of(folder, "q1", "q2", "q3")))
     assert row.body is not None and row.body["partial"]["answered"] == 3
-    listed = row.body["not_covered"].removeprefix("Not covered: ").split("; ")
-    assert listed[:5] == [f"{name} ({report.NOTHING_SHOWN})" for name in row.body["partial"]["open"]]
+    assert row.body["not_covered"]["lines"][:5] == [f"{name} ({report.NOTHING_SHOWN})" for name in row.body["partial"]["partly"]] and row.body["partial"]["open"] == []
 
 
 def test_an_answer_without_its_figure_of_today_is_told_as_that(folder: Path) -> None:  # noqa: F811
     marked(folder, "q1", "q2")
     silent(folder, "q4", "q5", "q6", "q7", "q8")
     row = stored(folder, text(ids_of(folder, "q1", "q3")))
-    assert row.body is not None and row.body["partial"] == {"answered": 2, "main": 8, "without_figure": 1, "open": [f"Matter {n}" for n in (1, 3, 4, 5, 6, 7)]}
-    assert "Matter 0 (no figure of today with its date was confirmed: the assets today)" in row.body["not_covered"]
+    assert row.body is not None and row.body["partial"] == {"answered": 1, "main": 8, "partly": ["Matter 0", "Matter 1"], "open": [f"Matter {n}" for n in (3, 4, 5, 6, 7)]}
+    assert any(x.startswith("Matter 0 (no figure of today was found: the assets today; no search ") for x in a.missing(row.body))
 
 
-def test_a_figure_that_was_found_and_is_shown_nowhere_is_told(folder: Path) -> None:  # noqa: F811
-    """q1 asks for a figure: one statement holds today's, another only words, and the text uses the words (review, C3)."""
+def test_a_figure_that_was_found_and_is_in_no_text_stands_under_also_found(folder: Path) -> None:  # noqa: F811
+    """q1 asks for a figure: one statement holds today's, another only words, and the text uses the words (review, C3). Until the
+    owner's order of that evening the page only said that the figure was found."""
     figure_text = "Total assets were 250 billion lari."
     marked(folder, "q1")
     silent(folder, given={"q1": [statement("q1"), figure()]})
@@ -113,12 +113,12 @@ def test_a_figure_that_was_found_and_is_shown_nowhere_is_told(folder: Path) -> N
     [words] = [i for said, i in found.items() if said != figure_text]
     row = stored(folder, text([words, *others]))
     assert row.body is not None and row.body["partial"] is None
-    assert f"Matter 0 ({report.FIGURE_NOT_SHOWN}: the assets today)" in row.body["not_covered"]
-    assert any("of them without a figure of today 1" in line for line in row.log)
+    assert not any("Matter 0" in x for x in a.missing(row.body)) and figure_text in [s["text"] for q in row.body["plain"] for s in q["statements"]]
+    assert any("partly answered 2, open 0" in line for line in row.log)
     with_it = text([words, *others])
     with_it["in_short"].append(sentence(figure_text, found[figure_text]))
     shown = stored(folder, with_it)
-    assert shown.body is not None and report.FIGURE_NOT_SHOWN not in (shown.body["not_covered"] or "")
+    assert shown.body is not None and not any(report.FIGURE_NOT_SHOWN in x for x in a.missing(shown.body))
 
 
 def test_the_figure_counts_as_shown_by_what_the_text_says(folder: Path) -> None:  # noqa: F811
@@ -130,11 +130,11 @@ def test_the_figure_counts_as_shown_by_what_the_text_says(folder: Path) -> None:
     with_field, without = (next(s["id"] for s in rounds.found_so_far(folder).statements if s["question"] == "q1" and bool(s["figure"]) is given) for given in (True, False))
     others = ids_of(folder, *(f"q{n}" for n in range(2, 7)))
     for said, rests_on, is_told in ((amount, without, False), (words, with_field, True)):
-        answer = text(others)
+        answer = text([*others, without] if is_told else others)  # what no sentence rests on stands under "Also found", with its amount
         answer["in_short"].append(sentence(said, rests_on))
         row = stored(folder, answer)
         assert row.body is not None and said in [x["text"] for x in row.body["in_short"]]
-        assert (report.FIGURE_NOT_SHOWN in (row.body["not_covered"] or "")) is is_told, said
+        assert any(report.FIGURE_NOT_SHOWN in x for x in a.missing(row.body)) is is_told, said
 
 
 def test_the_log_says_when_the_text_is_shorter_than_the_task_asks_for(folder: Path) -> None:  # noqa: F811
@@ -158,8 +158,9 @@ def test_everything_named_as_open_stands_under_not_covered_too(folder: Path) -> 
     silent(folder, "q2", "q4", "q9")
     row = stored(folder, text(ids_of(folder, "q1")))
     assert row.body is not None
-    listed = [x.split(" (")[0] for x in row.body["not_covered"].removeprefix("Not covered: ").split("; ")]
-    assert sorted(row.body["partial"]["open"]) == sorted(listed[:7]) and row.body["partial"]["open"] == [f"Matter {n}" for n in range(1, 8)]
+    listed = [x.split(" (")[0] for x in a.missing(row.body)]
+    left = [*row.body["partial"]["open"], *row.body["partial"]["partly"]]
+    assert left == listed[:7] and row.body["partial"]["open"] == ["Matter 1", "Matter 3"] and sorted(left) == [f"Matter {n}" for n in range(1, 8)]
 
 
 # ── the doubts ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -169,7 +170,7 @@ def test_a_doubt_makes_a_report_partial(folder: Path) -> None:  # noqa: F811
     assert stored(folder, whole).body["partial"] is None  # type: ignore[index]
     [taken] = ids_of(folder, "q5")
     row = stored(folder, text(ids_of(folder, "q6", "q7", "q8")), doubt(taken))
-    assert row.body is not None and row.body["partial"] == {"answered": 3, "main": 8, "without_figure": 0, "open": [f"Matter {n}" for n in range(5)]}
+    assert row.body is not None and row.body["partial"] == {"answered": 3, "main": 8, "partly": [], "open": [f"Matter {n}" for n in range(5)]}
 
 
 def test_a_doubt_that_takes_the_last_statement_leaves_no_report(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:  # noqa: F811
@@ -184,8 +185,8 @@ def test_a_doubt_that_takes_the_last_statement_leaves_no_report(folder: Path, ca
 WRONG = statement("q9", "The Bank supervises 4321 banks.")
 
 
-@pytest.mark.parametrize(("wrong", "right", "reason"), [(0, 0, "no_answer"), (3, 0, "too_many_failed"), (2, 1, "too_many_failed"), (1, 1, None)])
-def test_no_statement_and_the_limit_on_statements_refuse_as_before(folder: Path, wrong: int, right: int, reason: str | None) -> None:  # noqa: F811
+@pytest.mark.parametrize(("wrong", "right", "reason"), [(0, 0, "no_answer"), (3, 0, "no_answer"), (2, 1, None), (1, 1, None)])
+def test_only_no_statement_that_stands_refuses(folder: Path, wrong: int, right: int, reason: str | None) -> None:  # noqa: F811
     silent(folder, *(f"q{n}" for n in range(1, 19)), given={"q9": [WRONG] * wrong + [statement("q9")] * right})
     if reason is None:
         assert len(rounds._final(folder)[0].statements) == 1
@@ -194,7 +195,7 @@ def test_no_statement_and_the_limit_on_statements_refuse_as_before(folder: Path,
             rounds._final(folder)
 
 
-def test_no_sentence_left_refuses_and_one_anywhere_does_not(folder: Path) -> None:  # noqa: F811
+def test_no_sentence_left_is_the_plain_list_and_one_anywhere_does_not(folder: Path) -> None:  # noqa: F811
     silent(folder, *(f"q{n}" for n in range(2, 19)))
     [s] = ids_of(folder, "q1")
     fallen, stands = sentence("The ECB.", s), sentence("The Bank supervises commercial banks.", s)
@@ -202,7 +203,8 @@ def test_no_sentence_left_refuses_and_one_anywhere_does_not(folder: Path) -> Non
     table = {"heading": "Who", "blocks": [{"kind": "table", "sentences": [], "columns": ["Who", "Whom"], "rows": [{"cells": ["The Bank", "banks"], "rests_on": [s]}]}]}
     line = [{"question": "q1", "answer": "The Bank", "rests_on": [s]}]
     nothing = stored(folder, text([s], in_short=[fallen], sections=[section, table], glance=line))
-    assert (nothing.status, nothing.reason) == ("refused", "conclusion_basis")
+    assert nothing.body is not None and nothing.body["in_short"] == nothing.body["glance"] == nothing.body["sections"] == []
+    assert [x["rests_on"] for q in nothing.body["plain"] for x in q["statements"]] == [[s]]
     alone = stored(folder, text([s], in_short=[stands], sections=[section]))
     assert alone.body is not None and alone.body["sections"] == [] and len(alone.body["in_short"]) == 1 and alone.body["partial"]["answered"] == 1
     assert stored(folder, text([s], in_short=[fallen])).status == "ok"  # it stands in a section
@@ -210,16 +212,6 @@ def test_no_sentence_left_refuses_and_one_anywhere_does_not(folder: Path) -> Non
     [s] = ids_of(folder, "q1")
     theirs = [{"by": "the IMF", "text": "The IMF assessed the Bank.", "rests_on": [s]}]
     assert stored(folder, text([s], in_short=[sentence("The ECB.", s)], sections=[{"heading": "Who", "blocks": [text_block(sentence("The ECB.", s))]}], international=theirs)).status == "ok"
-
-
-@pytest.mark.parametrize("name", ["reviewer-1", roles.EDITOR])
-def test_a_part_that_ended_without_an_answer_refuses_as_before(folder: Path, name: str) -> None:  # noqa: F811
-    """What nobody reviewed, or nobody wrote, is no partial report."""
-    silent(folder, "q1")
-    reviewed(folder)
-    write(folder, roles.EDITOR, text(ids_of(folder, "q2")))
-    write(folder, name, None)
-    assert store.judge(joined.join(folder, REQUEST, "77"), REQUEST, "77").reason == "no_answer"
 
 
 def test_the_machine_that_stores_takes_no_word_of_the_run_for_it(folder: Path) -> None:  # noqa: F811

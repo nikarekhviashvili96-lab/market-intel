@@ -25,12 +25,13 @@ describe("a partial report", () => {
   it("two of nine: the label, the count and the names of the open questions stand on top, before anything else", () => {
     show(PARTIAL);
     const top = screen.getByTestId("research-partial");
-    expect(top.querySelector("p")!.textContent).toBe("Partial report: 2 of 9 main questions are answered. Not answered:");
+    expect(top.querySelector("p")!.textContent).toBe("Partial report: 2 of 9 main questions are answered.");
     expect(within(top).getAllByRole("listitem").map((li) => li.textContent)).toEqual(OPEN);
     expect(top.closest("header")!.contains(screen.getByRole("heading", { level: 1 })), "under the title").toBe(true);
     expect(top.compareDocumentPosition(screen.getByTestId("research-in-short")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId("research-in-short").textContent).toContain("The Bank supervises commercial");
     expect(screen.getByTestId("research-glance").textContent).toContain("Matter 1");
+    expect(within(top).getByText("Not answered:")).toBeTruthy();
     for (const name of OPEN) expect(screen.getByTestId("research-not-covered").textContent, "and the end says the same").toContain(name);
   });
 
@@ -56,20 +57,55 @@ describe("a partial report", () => {
   });
 
   it("the count in words", () => {
-    const line = (answered: number, withoutFigure = 0) => partialLine({ answered, main: 9, withoutFigure, open: [] });
+    const line = (answered: number, withoutFigure = 0) => partialLine({ answered, main: 9, withoutFigure, partly: [], open: [], why: [] });
     expect([line(0), line(1), line(1, 1), line(3), line(3, 1)]).toEqual([
       "None of the 9 main questions is answered.", "1 of 9 main questions is answered.", "1 of 9 main questions is answered, but its figure of today is not in this report.",
       "3 of 9 main questions are answered.", "3 of 9 main questions are answered, for 1 of them the figure of today is not in this report.",
     ]);
+    const parts = (answered: number, partly: string[]) => partialLine({ answered, main: 9, withoutFigure: 0, partly, open: [], why: [] });
+    expect([parts(2, ["a", "b", "c"]), parts(0, ["a"])]).toEqual(["2 of 9 main questions are answered, and 3 in part.", "None of the 9 main questions is answered in full, and 1 in part."]);
+  });
+
+  it("partly answered is a word of its own, neither answered nor open", () => {
+    show({ ...PARTIAL, partial: { answered: 2, main: 9, partly: OPEN.slice(0, 3), open: OPEN.slice(3) } });
+    const top = screen.getByTestId("research-partial");
+    expect(top.textContent).toContain("2 of 9 main questions are answered, and 3 in part.");
+    expect(within(top).getAllByRole("list").map((ul) => [ul.previousElementSibling!.textContent, ul.children.length])).toEqual([["Not answered:", 4], ["Partly answered:", 3]]);
+  });
+
+  it("a report stored before that word is read as it was", () => {
+    const before = { answered: 2, main: 9, without_figure: 1, open: OPEN };
+    expect(parseReportBody({ ...PARTIAL, partial: before })!.partial).toMatchObject({ partly: [], withoutFigure: 1 });
+    show({ ...PARTIAL, partial: before, not_covered: "Not covered: Matter 0; Matter 2." });
+    expect(screen.getByTestId("research-partial").textContent).not.toContain("Partly");
+    expect(screen.getByTestId("research-not-covered").textContent).toBe("Not covered: Matter 0; Matter 2.");
   });
 
   it.each<[string, unknown]>([
     ["no record", "yes"], ["a count that is no number", { ...PARTIAL.partial, answered: "2" }], ["a count that does not add up", { ...PARTIAL.partial, answered: 3 }],
     ["below nothing", { ...PARTIAL.partial, without_figure: -1 }], ["more without a figure than answered", { ...PARTIAL.partial, without_figure: 3 }],
-    ["half open only", { answered: 1, main: 2, without_figure: 0, open: ["Matter 0"] }], ["a number in place of names", { ...PARTIAL.partial, open: 7 }],
+    ["half open only", { answered: 1, main: 2, without_figure: 0, open: ["Matter 0"] }], ["partly that is no list", { ...PARTIAL.partial, partly: 0 }],
+    ["one counted twice", { ...PARTIAL.partial, partly: ["Matter 0"] }], ["a number in place of names", { ...PARTIAL.partial, open: 7 }],
     ["an empty name", { ...PARTIAL.partial, open: [...OPEN.slice(1), " "] }],
   ])("%s refuses the body", (_what, partial) => {
     expect(parseReportBody({ ...PARTIAL, partial })).toBeNull();
+  });
+
+  it("Not covered is six lines at most, and the rest is behind More", () => {
+    show(PARTIAL);
+    const end = screen.getByTestId("research-not-covered");
+    const more = end.querySelector("details")!;
+    expect([...end.querySelectorAll(":scope > ul > li")].map((li) => li.textContent)).toEqual(OPEN.slice(0, 6));
+    expect(more.open).toBe(false);
+    expect(more.querySelector("summary")!.textContent).toBe(`More (${more.querySelectorAll("li").length})`);
+    expect(more.querySelector("li")!.textContent).toBe("Matter 8");
+  });
+
+  it.each<[string, unknown]>([
+    ["seven lines", { lines: OPEN, more: [] }], ["nothing in it", { lines: [], more: [] }], ["no list", { lines: "a", more: [] }], ["an empty line", { lines: [" "], more: [] }],
+    ["a line too long", { lines: ["x".repeat(301)], more: [] }], ["a number", 7],
+  ])("Not covered with %s refuses the body", (_what, not_covered) => {
+    expect(parseReportBody({ ...PARTIAL, not_covered })).toBeNull();
   });
 
   it("a name with markup is text", () => {

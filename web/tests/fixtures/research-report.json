@@ -1078,7 +1078,6 @@
   "not_found": [
    "RECORD ONLY: not found."
   ],
-  "sessions": [],
-  "measure": null
+  "sessions": []
  }
 }

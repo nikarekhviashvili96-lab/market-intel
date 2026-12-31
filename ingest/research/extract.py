@@ -3,7 +3,7 @@
 A page or a PDF is outside data that a large library takes apart, so it is read in a process of its own (copied from
 `ingest/newsletter_pdf.py`, which stays as it is): only there can the time limit really stop it and memory be limited.
 The process gets the bytes and nothing else, no secret from the environment. This file is also that process's program
-(run by its path), so it imports the standard library and pypdf only.
+(run by its path), so it imports the standard library and pypdf only, and sheets.py beside it for a spreadsheet.
 
 - Hidden and control characters are taken out here, once: what a session reads, quotes and searches is the same text.
 - What a page hides from its reader (`hidden`, `display:none`, a size of zero, scripts, comments) is left out. Text
@@ -35,6 +35,7 @@ MAX_TEXT = 3_000_000  # characters of a document; the rest is cut and the reader
 MAX_PAGES = 1_500
 PDF_SECONDS = 300.0  # the owner's order of 2026-12-27; the reader gives no more than its session has left (reader._taken_apart)
 HTML_SECONDS = 30.0  # plain text too
+SHEET_SECONDS = 120.0  # an .xlsx workbook or a CSV file
 MAX_MEMORY = 1_500_000_000  # bytes of address space of the reading process; on Linux, where the run is
 MAX_TITLE = 200
 MAX_ENTRY = 100  # characters of an outline entry and of a link's words
@@ -54,7 +55,7 @@ class TimeOver(NoText):
 
 
 def seconds_for(kind: str) -> float:
-    return PDF_SECONDS if kind == "pdf" else HTML_SECONDS
+    return PDF_SECONDS if kind == "pdf" else SHEET_SECONDS if kind in ("xlsx", "csv") else HTML_SECONDS
 
 
 def _run(command: list[str], data: bytes, environment: dict[str, str], seconds: float) -> bytes:
@@ -93,7 +94,7 @@ def take_apart(data: bytes, kind: str, charset: str | None) -> dict[str, Any]:
     """{"title", "language", "text", "is_cut", "outline": [[place, words]], "links": [[place, address, words]], "base",
     "empty_pages", "tables": [[from, to]]}, or {"reason"}."""
     try:
-        found = _pdf(data) if kind == "pdf" else _html(_decoded(data, charset)) if kind == "html" else _plain(_decoded(data, charset))
+        found = _sheets(data, kind, charset) if kind in ("xlsx", "csv") else _pdf(data) if kind == "pdf" else _html(_decoded(data, charset)) if kind == "html" else _plain(_decoded(data, charset))
     except NoText as exc:
         return {"reason": str(exc)}
     except Exception as exc:  # noqa: BLE001 — a broken file can make a parser raise anything
@@ -684,6 +685,39 @@ def _pdf_text(data: bytes) -> dict[str, Any]:
         title, language = "", None
     return _document(text, outline, title=title, language=str(language) if language else None, is_cut=size > MAX_TEXT + 1,
                      empty_pages=empty_pages, tables=table_stretches(text))
+
+
+# ── a spreadsheet ──────────────────────────────────────────────────────────────────────────────────────────────────
+def _sheets(data: bytes, kind: str, charset: str | None) -> dict[str, Any]:
+    """The rows of a workbook or a CSV file as lines (sheets.py): each sheet is an entry of the outline. No stretch is marked
+    as an unsafe table, as in a PDF, for here each value stands with its own row and heading. The file beside this one is loaded by its path, for this process sees no other module of ours."""
+    import importlib.util
+
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sheets.py")
+    spec = importlib.util.spec_from_file_location("research_sheets", path)
+    assert spec and spec.loader
+    sheets = importlib.util.module_from_spec(spec)
+    sys.modules["research_sheets"] = sheets  # a dataclass looks for its own module
+    spec.loader.exec_module(sheets)
+    lines: list[str] = []
+    outline: list[list[Any]] = []
+    size, is_cut = 0, False
+    try:
+        found, hidden = sheets.workbook(data) if kind == "xlsx" else ([sheets.table(_decoded(data, charset))], 0)
+        for line, is_start in sheets.lines(found, hidden, lambda said: _spaced(clean(said).replace("\n", " "))):
+            if not line:
+                continue
+            if size + len(line) > MAX_TEXT:
+                is_cut = True
+                break
+            if is_start and len(outline) < MAX_ENTRIES:
+                outline.append([size, line[:MAX_ENTRY]])
+            lines.append(line)
+            size += len(line) + 1
+    except sheets.NotRead as exc:
+        raise NoText(str(exc)) from None
+    text = "\n".join(lines)
+    return _document(text, outline, is_cut=is_cut or any(sheet.is_cut for sheet in found))
 
 
 # ── the process ────────────────────────────────────────────────────────────────────────────────────────────────────

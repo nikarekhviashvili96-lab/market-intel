@@ -23,7 +23,7 @@ FINE = "A breach costs up to 1,500 lari a day under Article 15."
 
 
 LISTS: dict[str, Any] = {"international": [], "changes": [], "standard_ideas": [], "bodies": []}  # empty ones hold
-NOBODY = "what the IMF, the World Bank and the FSB found"  # what "Not covered" says when no finding of theirs is there
+NOBODY = "What the IMF, the World Bank and the FSB found"  # what "Not covered" says when no finding of theirs is there
 
 
 def sentence(text: str = PLAIN, *rests_on: str) -> dict[str, Any]:
@@ -102,7 +102,6 @@ def test_the_editors_method_and_task_say_nothing_of_the_old_form() -> None:
     ("The Bank and the Ministry of Finance supervise banks.", ["s3"], check.OTHER_NAME), ("The ECB supervises banks.", ["s3"], check.OTHER_NAME),
     ("There is no law on the Bank.", ["s3"], "absence wording"),
     ("The Bank was graded materially non-compliant.", ["s3"], "grade in prose"),
-    ("A ministry plans a new act in 2027.", ["s2"], check.PRESS_NOT_SAID),
 ])
 def test_a_sentence_that_breaks_a_rule_is_left_out_and_the_report_stays(ready: Path, text: str, rests_on: list[str], rule: str) -> None:
     found = judged(ready, edited(text_block(sentence(text, *rests_on), sentence())))
@@ -110,7 +109,7 @@ def test_a_sentence_that_breaks_a_rule_is_left_out_and_the_report_stays(ready: P
 
 
 @pytest.mark.parametrize(("text", "rests_on"), [
-    (FINE, ["s1"]), ("According to press reports, a ministry plans a new act in 2027.", ["s2"]), ("A ministry reportedly plans it for 2027.", ["s2"]),
+    (FINE, ["s1"]), ("According to press reports, a ministry plans a new act in 2027.", ["s2"]), ("A ministry plans a new act in 2027.", ["s2"]),  # the press alone: marked, not left out
     ("The plan of a ministry is new, and the Bank supervises banks.", ["s2", "s3"]),  # not the press alone
     ("In Georgia the Georgian Bank supervises banks from January on.", ["s3"]),  # the request and the months
     ("Supervision is the task of one body: The Bank. Banks pay for it.", ["s3"]), ("The Bank's law is the Law on the National Bank.", ["s3"]),
@@ -164,16 +163,15 @@ def test_a_heading_that_does_not_hold_becomes_the_questions_title(ready: Path) -
     assert found.sections[0]["heading"] == title and found.headings == 1
 
 
-def test_an_empty_section_falls_and_a_report_without_sentences_is_refused(ready: Path) -> None:
+def test_an_empty_section_falls_and_a_text_without_sentences_is_none(ready: Path) -> None:
     wrong = text_block(sentence("The ECB.", "s3"))
     assert len(judged(ready, edited(wrong)).sections) == 5
     answer = edited()
     answer["sections"] = [{"heading": "Who", "blocks": [wrong]} for _ in range(6)]
     assert judged(ready, answer).sections == []  # "In short" has its sentences
     answer["in_short"] = [sentence("The ECB.", "s3")]
-    with pytest.raises(check.Refused) as refused:
-        judged(ready, answer)
-    assert refused.value.reason == "conclusion_basis"
+    found = judged(ready, answer)
+    assert found.no_text == "conclusion_basis" and not (found.in_short or found.glance or found.sections) and "ECB" not in str(found.plain)
 
 
 @pytest.mark.parametrize("line", [
@@ -193,10 +191,10 @@ def test_the_glance_stands_in_the_plans_order_each_question_once(ready: Path) ->
 
 
 @pytest.mark.parametrize("answer", [None, {}, {**edited(), "sections": []}, {**edited(), "in_short": []}, "SECRET"])
-def test_an_answer_of_another_form_is_no_report(ready: Path, answer: Any) -> None:
-    with pytest.raises(check.Refused) as refused:
-        judged(ready, answer)
-    assert refused.value.reason == ("no_answer" if answer is None else "shape") and "SECRET" not in str(refused.value)
+def test_an_answer_of_another_form_is_no_text(ready: Path, answer: Any) -> None:
+    found = judged(ready, answer)
+    assert found.no_text == ("no_answer" if answer is None else "shape") and not (found.in_short or found.glance or found.sections)
+    assert sum(len(q["statements"]) for q in found.plain) == len(found.settled.statements) and "SECRET" not in str(found.plain)
 
 
 # ── the stored body, through the join and `store` ──────────────────────────────────────────────────────────────────
@@ -215,18 +213,19 @@ def test_from_the_folder_to_the_stored_report(ready: Path) -> None:
     stored = row(result(ready))
     assert (stored.status, stored.reason) == ("ok", None)
     body = stored.body
-    assert body is not None and set(body) == {"form", "mode", "language", "in_short", "glance", "sections", "evidence", "sources", "partial", "not_covered", "methods", "review", "record"}
+    assert body is not None and set(body) == {"form", "mode", "language", "in_short", "glance", "sections", "plain", "evidence", "sources", "partial", "not_covered", "methods", "review", "record"}
     assert (body["form"], body["language"], body["review"]) == (2, "en", [])
     assert body["in_short"][0]["cites"] == [1] and body["sources"] == [
         {"n": 1, "title": "Law on the National Bank", "publisher": "Official", "date": None, "address": "https://bank.gov.uz/1"}]
-    assert body["evidence"] == {"s3": [{"source": 1, "article": None, "text": a.Q_LAW, "translation": None}],
+    assert {i: body["evidence"][i] for i in ("s1", "s3")} == {"s3": [{"source": 1, "article": None, "text": a.Q_LAW, "translation": None}],
                                 "s1": [{"source": 1, "article": "Article 15", "text": a.Q_FINE, "translation": None}]}
     titles = {q["id"]: q["title"] for q in rounds.the_plan(ready).questions}
-    assert body["not_covered"] == "Not covered: " + "; ".join([*(titles[q] for q in ("q2", "q7", "q8")), *(f"{titles[q]} ({report.NOTHING_SHOWN})" for q in ("q3", "q4", "q5", "q6")), titles["q14"], NOBODY]) + "."  # the main ones first
+    main = [*(titles[q] for q in ("q2", "q7", "q8")), *(f"{titles[q]} ({report.NOTHING_SHOWN})" for q in ("q3", "q4", "q5", "q6"))]
+    assert body["not_covered"] == {"lines": main[:6], "more": [main[6], titles["q14"], NOBODY]}  # the main ones first
     counts = body["record"]["counts"]
-    assert (counts["questions"], counts["questions_answered"], counts["doubted"], counts["lost_to_doubts"], counts["corrected"]) == (18, 14, 1, 1, 0)
+    assert (counts["questions"], counts["questions_answered"], counts["doubted"], counts["lost_to_doubts"]) == (18, 14, 1, 1)
     assert counts["usd"] == pytest.approx(0.5 * len(rounds.answers(ready))) and counts["words"] > 50
-    assert body["record"]["doubts"][0]["id"] == "s2" and body["record"]["measure"] is None
+    assert body["record"]["doubts"][0]["id"] == "s2" and "measure" not in body["record"]
     page = json.dumps({name: value for name, value in body.items() if name not in ("record", "methods")})
     assert not re.search(r"doubt|left_out|SECRET|ministry", page)  # what was lost stands under `record` only
     assert {m["name"] for m in body["methods"]} >= {"lead-researcher", "passage-reviewer", "report-editor"}
@@ -250,8 +249,8 @@ def test_sources_are_numbered_as_a_reader_meets_them_and_never_a_raw_address(rea
     body = row(result(ready)).body
     assert body is not None and [(s["n"], s["address"], s["publisher"]) for s in body["sources"]] == [
         (1, "https://daily.example/4", "Press"), (2, "https://bank.gov.uz/1", "Official")]
-    assert body["in_short"][0]["cites"] == [1] and body["in_short"][1]["cites"] == [2] and body["not_covered"] == "Not covered: " + "; ".join(
-        [*(f"Matter {n} ({report.NOTHING_SHOWN})" for n in (1, 2, 3, 4, 5, 7)), NOBODY]) + "."
+    assert body["in_short"][0]["cites"] == [1] and body["in_short"][1]["cites"] == [2] and a.missing(body) == (
+        [*(f"Matter {n} ({report.NOTHING_SHOWN})" for n in (1, 2, 3, 4, 5, 7)), NOBODY])
 
 
 def shape(value: Any) -> Any:
@@ -269,7 +268,7 @@ def test_the_pages_sample_has_the_shape_a_run_stores(ready: Path) -> None:
     sample = json.loads((Path(__file__).parent.parent / "web" / "tests" / "fixtures" / "research-report.json").read_text(encoding="utf-8"))
     write(ready, roles.EDITOR, edited(text_block(sentence(FINE, "s1"), sentence()), table(["Fine", "1,500 lari"])))
     real = row(result(ready)).body
-    assert real is not None and set(sample) == set(real) and set(sample["record"]) == set(real["record"])
+    assert real is not None and {*sample, "plain"} == set(real) and set(sample["record"]) == set(real["record"])
     for name in ("in_short", "glance", "sources"):
         assert shape(sample[name]) == shape(real[name]), name
     assert {json.dumps(shape(e)) for e in sample["evidence"].values()} == {json.dumps(shape(e)) for e in real["evidence"].values()}
@@ -309,9 +308,9 @@ def test_a_source_without_a_readable_title_gets_its_publisher() -> None:
 
 def test_which_reasons_a_run_ends_with(ready: Path) -> None:
     write(ready, roles.EDITOR, None)
+    assert result(ready)["reason"] is None and result(ready)["at_limit"] is False
+    joined.keep_refusal(ready, "no_answer")
     assert result(ready) == {"request": "x", "run": "77", "reason": "no_answer"}
-    joined.keep_refusal(ready, "too_many_failed")
-    assert result(ready)["reason"] == "too_many_failed"
     joined.keep_answer(ready, "again-1", {"answer": None, "model": None, "limit": True, "usage": {"usd": None, "turns": None, "ms": None}})
     assert result(ready)["reason"] == "plan_limit"
 
@@ -335,7 +334,7 @@ def changed(found: dict[str, Any], *path: Any, to: Any) -> dict[str, Any]:
     (("given", "again-1"), ["q99"]), (("given", "again-1"), ["q1", "q1"]), (("given", "law"), ["q1"]), (("given",), {}),
     (("queries",), {"reading-1": ["x" * 401]}), (("queries",), {"reading-1": ["x"] * 501}), (("queries",), {"editor": ["x"]}), (("queries",), []),
     (("usage", "reading-1", "usd"), "SECRET"), (("usage", "reading-1", "usd"), float("nan")), (("usage", "reading-1", "turns"), True), (("usage",), {}),
-    (("answers", "law"), {}), (("model",), ""), (("unreadable",), ["https://bank.gov.uz/x"] * 251),
+    (("answers", "law"), {}), (("model",), None), (("at_limit",), None), (("at_limit",), 1), (("unreadable",), ["https://bank.gov.uz/x"] * 251),
 ])
 def test_a_result_that_is_not_as_a_run_makes_it_is_refused(ready: Path, path: tuple[Any, ...], to: Any) -> None:
     good = result(ready)
@@ -350,7 +349,7 @@ def test_methods_of_another_checkout_are_refused(ready: Path) -> None:
 
 
 def test_no_part_of_a_comparison_and_the_bounds(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert (store.MAX_PLANNED_DOCUMENTS, store.MAX_PLANNED_BODY) == (225, 4_920_000)
+    assert (store.MAX_PLANNED_DOCUMENTS, store.MAX_PLANNED_BODY) == (200, 4_680_000)
     good = result(ready)
     assert store.judge(good, {**REQUEST, "mode": "comparison"}, "77").reason == "check_fault"
     monkeypatch.setattr(store, "MAX_PLANNED_BODY", 100)

@@ -1,7 +1,8 @@
 {
   "legal-analyst": [
     {"version": 1, "sha256": "2c6f0b6ca72630b999073c94fd07d32f5d8eda8191e49489c20566705ad645eb"},
-    {"version": 2, "sha256": "2622f09770d643342db7d4c7245d94e5a3882059830756d32c6e00c7be544492"}
+    {"version": 2, "sha256": "2622f09770d643342db7d4c7245d94e5a3882059830756d32c6e00c7be544492"},
+    {"version": 3, "sha256": "465196df5d2f3eeb7cb06dd3ab39fa4ae62911dad3d264e4b9bf394c875e72e3"}
   ],
   "standards-assessor": [
     {"version": 1, "sha256": "1be11fca80d9f463ed62fb96d5062c551a777be1127d0eec7bea83b04a90b6f2"},
@@ -17,15 +18,18 @@
   ],
   "lead-researcher": [
     {"version": 1, "sha256": "144399f53b10c578310170f2abff25f11d0c61ac9d571ab903b1c37f427f023e"},
-    {"version": 2, "sha256": "514a7c0a8355696cf3b32a523a091bea26db0d6ac00a7a679fbed61f8b32b6f4"}
+    {"version": 2, "sha256": "514a7c0a8355696cf3b32a523a091bea26db0d6ac00a7a679fbed61f8b32b6f4"},
+    {"version": 3, "sha256": "4421bd975917f73607b3e54a2b38849dca9eca7fd9695c5d899def760ba34faa"}
   ],
   "passage-reviewer": [
     {"version": 1, "sha256": "5b11b455b855bf5b437b0af5e368f7471d81d3f01daabe2850cc722642348550"},
-    {"version": 2, "sha256": "13e045383ddf3c4ccb78bb7b0fd079767313219de5b9d8fb3dbee9d05b6eac2c"}
+    {"version": 2, "sha256": "13e045383ddf3c4ccb78bb7b0fd079767313219de5b9d8fb3dbee9d05b6eac2c"},
+    {"version": 3, "sha256": "eab7476c8133d2b69d37c30166188d602425503a408243739c0a7ea3a3bfb7ae"}
   ],
   "report-editor": [
     {"version": 1, "sha256": "f7cade0b969a5c97717d31882e613363fc8f6456f3f7e48a7c864b06c3dff621"},
-    {"version": 2, "sha256": "cf7338a3edc685264cc709b96c34a802bad1b2c7da46723841fc679bcd2e678e"}
+    {"version": 2, "sha256": "cf7338a3edc685264cc709b96c34a802bad1b2c7da46723841fc679bcd2e678e"},
+    {"version": 3, "sha256": "f86c0e625b008ffe9e88ef33ea9ba171c22d93db7c323344263d5ad580b7ddc5"}
   ],
   "editor": [
     {"version": 1, "sha256": "544d9f80995070a911f48831a0e69d249b86feed91a78b2ed4b73075603917ab"}

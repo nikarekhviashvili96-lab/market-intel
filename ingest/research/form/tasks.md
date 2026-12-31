@@ -111,7 +111,8 @@ and whether it is open, and the statements themselves. Answer with:
   still missing. An empty list when nothing is. An open question goes out again by itself: do not repeat it.
 - `thin`: the ids of at most 6 answered questions whose answer lacks what makes it useful, the number, the condition,
   the date. They go out again as they are.
-- `bodies`: at most 9 bodies and tools of this country that the statements name and the report will speak of, the most
+- `bodies`: an empty list, unless the request's own topic or focus asks who created, owns or watches over a body. Then at most
+  9 bodies and tools of this country that the statements name and the report will speak of, the most
   important first; not its parliament, government or courts, and none of another country. `name` as an English text writes
   it, `local` its name in the official language or null. `creates`, `owns` and `supervises` hold the ids of the statements
   that say by what law or decision it was created and by whom, whose it is, and who watches over it; an empty list when no
@@ -134,12 +135,16 @@ How to work:
 - A question with a `figure` is answered by the figure itself, with its unit and its date, and by nothing else: that there is a
   limit, how it is set or that a target is far away is no answer. Look for the latest figure in force. Look also for a change
   that is already adopted and applies from a later date: it is part of the answer, as a statement of its own.
-- Of a body or a tool you write about, find out who creates it, who owns it and who supervises it.
 - What an international institution found stands first in its own report. When its site refuses, look for the same findings on
   the country's own authority's pages: its news, its annual report, its answer to the assessment. Never go around a refusal.
 - An answer is not whole while a condition, a number, a date or an exception is missing: read on.
+- `open` reads spreadsheets (.xlsx) and CSV files too: a row is one line, each cell with its column's heading. To say how
+  many a register lists, quote the line "rows counted by code": it is code's own count of the rows under a heading.
 - When a question stays without an answer, make at least three different searches for it, one of them in the official
   language, and name them in `open` letter for letter as you searched. Code compares them with its own record.
+- A question whose `figure` you did not find is open too, whatever else you can say about it. Before that it was searched in
+  English, in the official language, and at the supervisor's own site ("site:" and its address, with the words of the
+  figure), where numbers often stand in a list, a register or a spreadsheet. Name these searches in `open` as well.
 - Do not stop early. Open questions beside an unspent reading budget are a fault.
 - When a tool or a search says that you must write your answer now, write it at once: every statement you can quote so far, and in
   `open` each open question you searched for. What you did not come to goes to another session. A session that goes on until
@@ -163,8 +168,9 @@ How to fill the answer, in English:
   `translation` is your translation with every figure kept as a figure; otherwise null.
 - `article`: the number of the article the quotation stands in, or null. `level`: "law", "regulation" or "guidance" for a
   rule, otherwise null.
-- `figure`: for a statement that gives an amount, a limit, a level or a size, otherwise null: `value` as it is written in the
-  quotation or its translation, with its unit; `date` the day, month or year it is of or applies from, as a document you name
+- `figure`: for a statement that gives an amount, a limit, a level or a size, otherwise null: `value` is the number with
+  its unit as the quotation or its translation has them ("USD 1,500 per quarter", "12 branches", "4%"), and nothing
+  else: code looks for both in the quotation, or for the unit in the heading of its row or column; `date` the day, month or year it is of or applies from, as a document you name
   has it, always with the year, or null when no document gives one: a figure in the law in force then counts as that of the
   version you read, so give that version and its date under `sources`; `applies` "now" for the figure of today, "later" for one that is adopted and applies from a later date.
 - `grade_row`: only for an official grade of an international assessment: the principle's number, the grade as written, the
@@ -202,32 +208,6 @@ as `other`, otherwise null. At most one doubt for a statement, and none when not
 - A quotation that is shorter than the sentence is no reason to doubt when the passage supports the sentence.
 - You add nothing, reword nothing and name no missing topic. A doubt rests on the documents, never on your memory.
 
-## doubts-again
-
-These statements were doubted once and then corrected. Judge each as it stands now, as if you had never seen it.
-
-## correct
-
-You put right statements that a reviewer doubted. Call `read_request` for the date and the documents of the run, then
-`read_draft`, every piece, several at once and up to five in one turn: each statement stands with its quotations, a passage
-around each, which may be only a piece of its article, and the `doubt` in words.
-
-For each statement read the article again, in the version in force today, and what it refers to; search and open more where
-that is needed. Then answer with `corrected`, once for each `id`:
-
-- `statement`: the statement as it should be, in the same form and for the same `question`. Say less where it said too much,
-  add the condition that was missing, or keep the sentence and give a better quotation. Quote only what you read
-  yourself or what the statement already quoted.
-- `statement` null when nothing you find supports it. That is an honest answer; a statement returned unchanged counts as
-  not corrected.
-
-The rules for a statement are those of every reading session: one fact with its condition and exception, in English, in
-your own words; every number stands in a document it names; `quotes` are copied letter for letter, 40 characters or more, with
-`translation` when they are not in English; `documents` are numbers of documents; `article` is the one the quotation stands
-in, or null; `level` is "law", "regulation", "guidance" or null; `figure` as it was unless the doubt is about it; `grade_row` only for an official grade, otherwise null.
-Never state that something does not exist unless the passage says so itself. Where the doubt is about "only", "never", "the
-first" or the like, quote the passage that says exactly that, or write "the reports read mention ..." without that word.
-
 ## editor
 
 You write the report. `read_draft` gives you, in pieces, the questions that have an answer and the statements that hold,
@@ -240,7 +220,8 @@ and up to five in one turn. Write in English for a reader who knows finance and 
   its date, and by the change that is already adopted, with the date it applies from; write no line where `has_its_answer` is false.
 - `sections`: 6 to 9, fewer when few questions have an answer. `heading` says something about its content. `blocks` are paragraphs (`kind` "text", with `sentences`;
   `columns` and `rows` empty) and tables (`kind` "table", with 2 to 5 `columns` and `rows` of as many `cells`; `sentences`
-  empty). A paragraph is one thought in 3 to 6 sentences that follow from each other. A table only where numbers or
+  empty). No sentence points to another part of the text ("as the table below shows", "the following"): code may cut that
+  part. A heading names only what stands under it. A paragraph is one thought in 3 to 6 sentences that follow from each other. A table only where numbers or
   instruments are compared. A rank or a number in a table is written as such in every row, "1", "2", "3", never "Next" or "then".
 - `international`: what the IMF, the World Bank and the FSB found on this topic, one finding in each entry: `by` which of them,
   `text` one or two sentences that name it and the date. An empty list when no statement holds a finding of theirs. This is
@@ -249,7 +230,7 @@ and up to five in one turn. Write in English for a reader who knows finance and 
   answer to a main question: `question` is the id of that question. Leave out every other change, however new; write no section on changes.
 - `standard_ideas`: the ideas of an international standard your text uses, each with `idea` in the words of your text and
   `standard` its name. Do not write that the law has such an idea unless a statement of the law says so in its passage.
-- `bodies`: every body and tool of this country that your text names, under the name your text uses, with the ids of the statements of your text that say who
+- `bodies`: an empty list, unless the request asks who created, owns or watches over a body. Then every body and tool of this country that your text names, under the name your text uses, with the ids of the statements of your text that say who
   creates it (`creates`), whose it is (`owns`) and who watches over it (`supervises`); an empty list where none says it. The
   text itself tells what they say.
 
@@ -267,12 +248,3 @@ stretch it and never say a thing twice to reach a number.
 - What only the press says is told as "according to press reports" or "the press reported". A plan stays a plan. An
   official grade stands with its assessment and its date.
 - Never write that something does not exist unless a statement says so.
-
-## measure
-
-You compare two lists of questions. `read_draft` gives you both: `plan`, the questions somebody asked, and `list`, the
-questions somebody else had in mind. Answer for every entry of `list`, once each and in its order, with its `id` and, as `by`, the id of the one question
-of `plan` that asks for the same thing, or null when none does. A question of `plan` asks for it when a full answer to that
-question would have to contain the answer to the entry; a question on the same subject that could be answered without it
-does not. One question of `plan` may stand for several entries. The two lists may be about different subjects; then most
-entries, or all, get null.

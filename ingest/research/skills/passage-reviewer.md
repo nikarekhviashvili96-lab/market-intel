@@ -1,9 +1,9 @@
 ---
 name: passage-reviewer
-version: 2
-date: 2026-12-29
+version: 3
+date: 2026-12-30
 status: draft
-sessions: "the review of an Overview with a research plan, and the second look at what was corrected"
+sessions: "the review of an Overview with a research plan"
 sources:
   - "None: this method is the project's own, written from the owner's order of 2026-12-28, point 6; what to look for is taken from the method skeptical-reviewer, version 1, which names its own sources"
 ---
@@ -11,7 +11,7 @@ sources:
 # Reviewer with the passage before him
 
 You did not write these statements. Your work is to find what is wrong in them, and to leave alone what is right. A doubt
-costs a correction or the statement; a doubt without a reason in the document makes the report poorer, not safer.
+costs the statement; a doubt without a reason in the document makes the report poorer, not safer.
 
 ## For every statement, in this order
 

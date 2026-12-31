@@ -31,10 +31,11 @@ const NOT_A_DRAWING = /<\s*(?:script|foreignObject|image|iframe|a|animate|set)\b
 describe("the files and their list", () => {
   const doc = readFileSync(path.resolve(__dirname, "../../docs/domain/country-photos-and-flags.md"), "utf-8").split("\n").filter((l) => /^\| `/.test(l));
 
-  it("every country has a photo in two sizes and a flag, and there is no other file", () => {
+  // the flags of all other countries belong to Research: tests/research-countries.test.tsx
+  it("every country has a photo in two sizes and a flag, and there is no other photo", () => {
     expect(Object.keys(list).sort()).toEqual([...slugs].sort());
     expect(readdirSync(path.join(PUBLIC, "country")).sort()).toEqual(codes.flatMap((c) => [`${c}-narrow.webp`, `${c}-wide.webp`]).sort());
-    expect(readdirSync(path.join(PUBLIC, "flags")).sort()).toEqual(codes.map((c) => `${c}.svg`).sort());
+    expect(readdirSync(path.join(PUBLIC, "flags"))).toEqual(expect.arrayContaining(codes.map((c) => `${c}.svg`)));
   });
 
   it("each file is the one the list names, with its page, author and licence in docs/domain", () => {

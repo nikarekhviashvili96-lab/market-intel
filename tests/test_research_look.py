@@ -31,7 +31,7 @@ def stored() -> tuple[dict[str, Any], list[dict[str, Any]]]:
     out = [{"session": "reading-2", "question": "q2", "text": "Zebra: at most 1000 dollars.", "rules": ["numbers", "zebra rule"]}]
     record = {
         "statements": statements, "left_out": out, "refused": ["https://zebra.example/list.xlsx"], "unreadable": ["https://zebra.example/page"],
-        "doubts": [{"id": "s8", "session": "reviewer-2", "reason": doubts.REASONS[0], "other": None, "outcome": doubts.NOT_CORRECTED},
+        "doubts": [{"id": "s8", "session": "reviewer-2", "reason": doubts.REASONS[0], "other": None, "outcome": "not corrected"},
                    {"id": "s9", "session": "zebra", "reason": "zebra", "other": None, "outcome": "zebra"},
                    {"id": "s7", "session": "reviewer-1", "reason": "zebra words", "other": None, "outcome": "zebra words"}],
         "plan": {"questions": [{"id": "q1", "figure": "zebra", "main": True}, {"id": "q2", "figure": "zebra", "main": False}, {"id": "q9", "figure": None, "main": True}]},

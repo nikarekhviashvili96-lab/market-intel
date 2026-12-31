@@ -86,11 +86,11 @@ const starts = () => calls.filter((c) => c.method === "POST");
 const body = (sent: unknown) => ({ method: "POST", body: typeof sent === "string" ? sent : JSON.stringify(sent) });
 const answered = async (res: Response) => [res.status, (await res.json()) as Row] as const;
 const look = async () => answered(await stateRoute.GET());
-const ASKED = { country: "Sampleland", topic: "aml", focus: "" };
+const ASKED = { country: "Georgia", topic: "aml", focus: "" };
 const press = async (sent: unknown = ASKED) => answered(await startRoute.POST(new Request("https://site.test/api/research/start", body(sent))));
 const remove = async (sent: unknown = { request: ID }) => answered(await deleteRoute.POST(new Request("https://site.test/api/research/delete", body(sent))));
 
-const stored = (id: string, created_at: string, more: Row = {}): Row => ({ id, created_at, country: "Oldland", topic: "payments", own_topic: null, focus: "Who pays?", ...more });
+const stored = (id: string, created_at: string, more: Row = {}): Row => ({ id, created_at, country: "Armenia", topic: "payments", own_topic: null, focus: "Who pays?", ...more });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -191,8 +191,8 @@ describe("the limits (AC-2510), the same as ingest/research/prepare.py", () => {
 
 describe("one press", () => {
   it("stores the checked request as the owner's and starts research.yml with its id, nothing else, and follows no redirect", async () => {
-    expect(await press({ country: " Sampleland ", topic: "Rules for small banks", focus: "Which ones?\nWho decides?" })).toEqual([202, { started: true }]);
-    expect(tables.research_requests.at(-1)).toEqual({ id: NEW, created_at: "2026-12-28T12:00:00.000Z", created_by: "u-1", mode: "overview", language: "en", country: "Sampleland", topic: null, own_topic: "Rules for small banks", focus: "Which ones? Who decides?", standards: [] });
+    expect(await press({ country: " Georgia ", topic: "Rules for small banks", focus: "Which ones?\nWho decides?" })).toEqual([202, { started: true }]);
+    expect(tables.research_requests.at(-1)).toEqual({ id: NEW, created_at: "2026-12-28T12:00:00.000Z", created_by: "u-1", mode: "overview", language: "en", country: "Georgia", topic: null, own_topic: "Rules for small banks", focus: "Which ones? Who decides?", standards: [] });
     expect(calls.map((c) => [c.method, c.redirect])).toEqual([["GET", "error"], ["POST", "error"]]);
     const list = new URL(calls[0].url);
     expect(list.origin + list.pathname).toBe("https://api.github.com/repos/nikarekhviashvili96-lab/market-intel/actions/workflows/research.yml/runs");
@@ -205,11 +205,21 @@ describe("one press", () => {
 
   it("Try again: the same country, topic and question as a new request, started at once", async () => {
     expect(await press({ again: ID })).toEqual([202, { started: true }]);
-    expect(tables.research_requests.at(-1)).toMatchObject({ id: NEW, country: "Oldland", topic: "payments", own_topic: null, focus: "Who pays?" });
+    expect(tables.research_requests.at(-1)).toMatchObject({ id: NEW, country: "Armenia", topic: "payments", own_topic: null, focus: "Who pays?" });
     expect(starts().map((c) => c.body)).toEqual([{ ref: "main", inputs: { mode: "overview", request: NEW } }]);
     tables.research_requests = [stored(ID, "2026-12-27T10:00:00Z", { topic: null, own_topic: "Shadow banks", focus: null })];
     await press({ again: ID });
     expect(tables.research_requests.at(-1)).toMatchObject({ topic: null, own_topic: "Shadow banks", focus: null });
+  });
+
+  it("a country outside the list starts nothing; Try again of a name stored with a mistake starts with the list's name", async () => {
+    expect(await press({ ...ASKED, country: "Sampleland" })).toEqual([400, { error: "No country found. Check the spelling." }]);
+    expect(await press({ ...ASKED, country: "Kazakhtstan" })).toEqual([400, { error: "Choose the country from the list." }]);
+    tables.research_requests = [stored(ID, "2026-12-27T10:00:00Z", { country: "Sampleland" }), stored(OTHER, "2026-12-26T10:00:00Z", { country: "Kazakhtstan" })];
+    expect(await press({ again: ID })).toEqual([400, { error: "The country of this request is not in the list. Start the report from the form." }]);
+    expect([tables.research_requests.length, calls]).toEqual([2, []]);
+    expect((await press({ again: OTHER }))[0]).toBe(202);
+    expect(tables.research_requests.map((r) => r.country), "the stored row stays as it is").toEqual(["Sampleland", "Kazakhtstan", "Kazakhstan"]);
   });
 
   it("Try again holds the same limits, and a request that is gone or cannot be read starts nothing", async () => {
@@ -311,7 +321,7 @@ describe("the state on top of the page", () => {
 
   it("a run that is going: its stage from the names of its own steps, since its start", async () => {
     github([going], 204, [{ name: "The research plan — the session", status: "completed", conclusion: "success" }, { name: "Reading 2 of 5 — the session", status: "in_progress", conclusion: null }]);
-    expect((await look())[1]).toMatchObject({ now: { kind: "running", title: "Oldland — Payments", since: "2026-12-28T11:30:05.000Z", stage: "reading" }, asked: true, usual: 45 });
+    expect((await look())[1]).toMatchObject({ now: { kind: "running", title: "Armenia — Payments", since: "2026-12-28T11:30:05.000Z", stage: "reading" }, asked: true, usual: 45 });
     expect(calls.at(-1)!.url).toBe("https://api.github.com/repos/nikarekhviashvili96-lab/market-intel/actions/runs/77/jobs?per_page=100");
     expect(JSON.stringify((await look())[1]), "no id where a run goes").not.toContain(NEW);
   });
@@ -329,7 +339,7 @@ describe("the state on top of the page", () => {
     expect((await look())[1]).toMatchObject({ now: { kind: "failed", request: NEW, reason: expect.stringContaining("The plan's usage limit was reached") } });
     const report = JSON.parse(readFileSync(path.join(__dirname, "fixtures/research-report.json"), "utf8")) as Row;
     tables.research_reports = [{ id: 4, request_id: NEW, status: "ok", created_at: "2026-12-28T11:59:00Z", ...report }];
-    expect((await look())[1]).toMatchObject({ now: { kind: "ready", title: "Oldland — Payments", href: "/regulatory/research/4" } });
+    expect((await look())[1]).toMatchObject({ now: { kind: "ready", title: "Armenia — Payments", href: "/regulatory/research/4" } });
   });
 
   it("while that run tidies up nothing says that another report is being made, on the page or at a press", async () => {

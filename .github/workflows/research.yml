@@ -14,8 +14,7 @@
 # "NOTE clean-room: …" with four counts, at times one "NOTE beyond-clean-room: …" with three counts, and three
 # "NOTE failed-session: …" lines in fixed words
 # (ingest/research/session.py). The probe also starts the client once by itself, in a new empty folder (the clean
-# room), and it runs the lead researcher's session on a fixed public request and measures the plan ("NOTE measure: …",
-# counts and the ids of a public test file). The clean room is the one step outside the model steps that holds the model's token, and it holds nothing else.
+# room), and it runs the lead researcher's session on a fixed public request. The clean room is the one step outside the model steps that holds the model's token, and it holds nothing else.
 #
 # Every model step switches the client's own loading of files named with "@" in a prompt off, in two places: the
 # step's `env:` and the `env` of its `settings` (CLAUDE_CODE_DISABLE_FILE_MENTIONS; PLAN-0016, deviation of
@@ -326,7 +325,7 @@ jobs:
           EXECUTION_FILE: ${{ steps.probe_fail.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-fail-check "${EXECUTION_FILE:-missing}"'
 
-      # ── overview: the plan, five reading sessions, what is missing, the review, the corrections, the text ─────────────
+      # ── overview: the plan, five reading sessions, what is missing, the review, the text ─────────────
       # The owner's order of 2026-12-28 (PLAN-0016, deviations): a lead researcher writes the questions, the reading
       # sessions answer them, code decides what goes out again (ingest/research/rounds.py). One session after another in
       # one job: a further machine would need the request's key after it had read outside pages.
@@ -334,11 +333,13 @@ jobs:
       # that fails the session does not start. The tools, caps and settings are literals here and do not depend on a
       # method's text or on an answer; tests/test_research_workflow.py holds them equal to ingest/research/roles.py.
       # The reader starts with an empty environment and is given the session's name by this file.
-      # A session that others can make up for may fail (continue-on-error): `keep` right after it notes that it has no
-      # answer, and ends the job only when the plan's usage limit was reached. Without the lead researcher's plan, a
-      # reviewer's answer or the editor's text there is no report, so those steps fail the job.
-      # The first session and the last run in a probe too: its request is a fixed public text, so it can say in the open
-      # how good a plan is. The lead researcher sees search results and opens no page.
+      # Every session but the first may fail (continue-on-error): `keep` right after it notes that it has no answer, and
+      # ends the job only when the plan's usage limit was reached. A session that the step's time limit cut off before its
+      # start message was written leaves no tool list to check: `keep` records its tools as "not checked", says so in
+      # the log, and uses no answer of it. A reviewer or the editor that fails skips no other: what
+      # was not reviewed, or not put into a text, is shown as that. Without the lead researcher's plan there is no report.
+      # The first session runs in a probe too: its request is a fixed public text. The lead researcher sees search results
+      # and opens no page.
       - name: The research plan — the instructions
         id: compose_lead
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose lead "$RUNNER_TEMP/research-instructions-lead.md"'
@@ -733,7 +734,9 @@ jobs:
           EXECUTION_FILE: ${{ steps.third.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep third "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      # The reviewers: new sessions with no search and no `open` (the reader refuses it too). Each gets its own statements.
+      # The reviewers: new sessions with no search and no `open` (the reader refuses it too). Each gets its own statements:
+      # they share them out (28, 31 and 31 of 90 in the run of 2026-12-30), and none repeats another, so all three stay.
+      # What they doubt is left out; no session corrects it (the owner's order of 2026-12-30, point 9).
       - name: The check by code, then the drafts for the reviewers (counts only in the log)
         id: reviewers
         if: inputs.mode == 'overview'
@@ -746,6 +749,7 @@ jobs:
       - name: Review 1 of 3 — the session
         id: reviewer_1
         if: inputs.mode == 'overview' && steps.reviewers.outputs.reviewer_1 == 'yes'
+        continue-on-error: true
         timeout-minutes: 20
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
@@ -783,6 +787,7 @@ jobs:
       - name: Review 2 of 3 — the session
         id: reviewer_2
         if: inputs.mode == 'overview' && steps.reviewers.outputs.reviewer_2 == 'yes'
+        continue-on-error: true
         timeout-minutes: 20
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
@@ -820,6 +825,7 @@ jobs:
       - name: Review 3 of 3 — the session
         id: reviewer_3
         if: inputs.mode == 'overview' && steps.reviewers.outputs.reviewer_3 == 'yes'
+        continue-on-error: true
         timeout-minutes: 20
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
@@ -850,92 +856,6 @@ jobs:
           EXECUTION_FILE: ${{ steps.reviewer_3.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reviewer-3 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      - name: What was doubted, for the session that corrects (counts only in the log)
-        id: corrections
-        if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft correct "$RUNNER_TEMP/research"'
-
-      - name: Corrections — the instructions
-        id: compose_correct
-        if: inputs.mode == 'overview' && steps.corrections.outputs.correct == 'yes'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose correct "$RUNNER_TEMP/research-instructions-correct.md"'
-      - name: Corrections — the session
-        id: correct
-        if: inputs.mode == 'overview' && steps.corrections.outputs.correct == 'yes'
-        continue-on-error: true
-        timeout-minutes: 20
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
-        env:
-          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          show_full_output: "false"
-          display_report: "false"
-          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research correct 10","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research correct"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"10","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
-          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
-          claude_args: >-
-            --model opus
-            --max-turns 60
-            --max-budget-usd 1.00
-            --permission-mode default
-            --setting-sources user
-            --strict-mcp-config
-            --append-system-prompt-file ${{ runner.temp }}/research-instructions-correct.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","correct"]}}}'
-            --tools "WebSearch"
-            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__read_draft,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
-            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
-            --json-schema '${{ steps.compose_correct.outputs.schema }}'
-      - name: Corrections — the answer into the reader's folder
-        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_correct.outcome == 'success' }}
-        env:
-          EXECUTION_FILE: ${{ steps.correct.outputs.execution_file }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep correct "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
-
-      - name: The corrections, checked by code, for a second look (counts only in the log)
-        id: second_look
-        if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft reviewer-again "$RUNNER_TEMP/research"'
-
-      - name: Second look — the instructions
-        id: compose_reviewer_again
-        if: inputs.mode == 'overview' && steps.second_look.outputs.reviewer_again == 'yes'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reviewer-again "$RUNNER_TEMP/research-instructions-reviewer_again.md"'
-      - name: Second look — the session
-        id: reviewer_again
-        if: inputs.mode == 'overview' && steps.second_look.outputs.reviewer_again == 'yes'
-        continue-on-error: true
-        timeout-minutes: 10
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
-        env:
-          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          show_full_output: "false"
-          display_report: "false"
-          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
-          prompt: Do the task of your instructions. Call the tool read_draft first and read every piece. Answer with the structured output only.
-          claude_args: >-
-            --model sonnet
-            --max-turns 30
-            --max-budget-usd 0.25
-            --permission-mode default
-            --setting-sources user
-            --strict-mcp-config
-            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reviewer_again.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reviewer-again"]}}}'
-            --tools=
-            --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
-            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
-            --json-schema '${{ steps.compose_reviewer_again.outputs.schema }}'
-      - name: Second look — the answer into the reader's folder
-        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reviewer_again.outcome == 'success' }}
-        env:
-          EXECUTION_FILE: ${{ steps.reviewer_again.outputs.execution_file }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reviewer-again "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
-
       # The editor: only `read_draft`, which holds nothing of a doubted statement.
       - name: What stands, for the editor (counts only in the log)
         if: inputs.mode == 'overview'
@@ -947,6 +867,7 @@ jobs:
       - name: The text — the session
         id: editor
         if: inputs.mode == 'overview'
+        continue-on-error: true
         timeout-minutes: 25
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
@@ -977,65 +898,19 @@ jobs:
           EXECUTION_FILE: ${{ steps.editor.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep editor "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      # How many of the owner's own questions the plan has (ingest/research/measure.py): a test file that only this step
-      # is given, after the report is written. Nothing here can harm the report, and an Overview's log says the same for
-      # every topic; the probe prints the counts.
-      - name: Measure — the plan beside the owner's own questions
-        continue-on-error: true
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session measure-draft "$RUNNER_TEMP/research" tests/research_measure/bank-resolution.json'
-      - name: Measure — the instructions
-        id: compose_measure
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose measure "$RUNNER_TEMP/research-instructions-measure.md"'
-      - name: Measure — the session
-        id: measure
-        continue-on-error: true
-        timeout-minutes: 5
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
-        env:
-          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          show_full_output: "false"
-          display_report: "false"
-          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
-          prompt: Do the task of your instructions. Call the tool read_draft first and read every piece. Answer with the structured output only.
-          claude_args: >-
-            --model sonnet
-            --max-turns 6
-            --max-budget-usd 0.10
-            --permission-mode default
-            --setting-sources user
-            --strict-mcp-config
-            --append-system-prompt-file ${{ runner.temp }}/research-instructions-measure.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","measure"]}}}'
-            --tools=
-            --allowedTools "mcp__reader__read_draft"
-            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
-            --json-schema '${{ steps.compose_measure.outputs.schema }}'
-      - name: Measure — the answer into the reader's folder
-        if: ${{ !cancelled() && steps.compose_measure.outcome == 'success' }}
-        env:
-          EXECUTION_FILE: ${{ steps.measure.outputs.execution_file }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep measure "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
-
-      - name: Measure — counted by code
-        if: ${{ !cancelled() && steps.compose_measure.outcome == 'success' }}
-        continue-on-error: true
-        env:
-          RESEARCH_MODE: ${{ inputs.mode }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session measured "$RUNNER_TEMP/research"'
-
       # Whatever the sessions did, what there is gets joined and sealed, so that `store` can store the report or the
       # reason why there is none. Sealed with the public certificate: this machine cannot open it again.
+      # `always()`, so that a job GitHub cuts off at its own time limit still seals what was found: a cut-off job counts as
+      # cancelled, and `!cancelled()` skipped both steps. NOT proved on GitHub: how much time it leaves such a step is not
+      # known here. A run the owner cancels may seal too; `store` does not run then, and the file is gone after a day.
       - name: Join, check once more and seal the result (a probe seals a fixed text)
         id: seal
-        if: ${{ !cancelled() && steps.request.outcome == 'success' }}
+        if: ${{ always() && steps.request.outcome == 'success' }}
         env:
           RESEARCH_MODE: ${{ inputs.mode }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session seal "$RUNNER_TEMP/research" "$RUNNER_TEMP/result.sealed"'
       - name: Hand on the sealed result (the reader's folder is never uploaded)
-        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
+        if: ${{ always() && steps.seal.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: research-result
@@ -1045,7 +920,7 @@ jobs:
       - name: Remove what was read and Claude's output from the runner
         if: always()
         env:
-          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.probe_fail.outputs.execution_file }} ${{ steps.lead.outputs.execution_file }} ${{ steps.reading_1.outputs.execution_file }} ${{ steps.reading_2.outputs.execution_file }} ${{ steps.reading_3.outputs.execution_file }} ${{ steps.reading_4.outputs.execution_file }} ${{ steps.reading_5.outputs.execution_file }} ${{ steps.lead_second.outputs.execution_file }} ${{ steps.again_1.outputs.execution_file }} ${{ steps.again_2.outputs.execution_file }} ${{ steps.third.outputs.execution_file }} ${{ steps.reviewer_1.outputs.execution_file }} ${{ steps.reviewer_2.outputs.execution_file }} ${{ steps.reviewer_3.outputs.execution_file }} ${{ steps.correct.outputs.execution_file }} ${{ steps.reviewer_again.outputs.execution_file }} ${{ steps.editor.outputs.execution_file }} ${{ steps.measure.outputs.execution_file }}
+          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.probe_fail.outputs.execution_file }} ${{ steps.lead.outputs.execution_file }} ${{ steps.reading_1.outputs.execution_file }} ${{ steps.reading_2.outputs.execution_file }} ${{ steps.reading_3.outputs.execution_file }} ${{ steps.reading_4.outputs.execution_file }} ${{ steps.reading_5.outputs.execution_file }} ${{ steps.lead_second.outputs.execution_file }} ${{ steps.again_1.outputs.execution_file }} ${{ steps.again_2.outputs.execution_file }} ${{ steps.third.outputs.execution_file }} ${{ steps.reviewer_1.outputs.execution_file }} ${{ steps.reviewer_2.outputs.execution_file }} ${{ steps.reviewer_3.outputs.execution_file }} ${{ steps.editor.outputs.execution_file }}
         run: |
           for file in $EXECUTION_FILES; do rm -f "$file"; done
           rm -rf "$RUNNER_TEMP/research" "$RUNNER_TEMP/research-in" "$RUNNER_TEMP"/research-instructions-*.md "$RUNNER_TEMP/research-probe-marker.txt" ./research-probe-marker.txt "$RUNNER_TEMP/result.sealed" "$RUNNER_TEMP"/research-clean-room.*

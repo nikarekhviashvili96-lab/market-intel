@@ -19,7 +19,7 @@
 #
 # The first block is built only from bodies the approved documents name. Nothing was added from memory:
 # - A national central bank, supervisory authority, deposit insurer, parliament or legal database whose address does not
-#   end in .gov.xx counts as "Press, blog or other" unless it has a line in the block "National sites" below.
+#   end in .gov.xx counts as "Press, blog or other" unless it has a line in a block below.
 # - The government endings of other countries (for example gouv.fr, go.jp, gob.mx) are not taken as a rule; a Japanese
 #   site is official only by its own line.
 # - ADR-0116 also names the OECD, the FATF and the EU authorities ESMA and EIOPA; no document here holds an address of the
@@ -46,8 +46,8 @@ finma.ch | official | finma | SPEC-0025 section 1; address in ingest/newsletter_
 # - the two sites NEVER OPENED because their own terms forbid it (the FCA, the FSCS): the block "forbidden" below;
 # - the three state legal databases and the parliament the owner called official on 2026-12-26 in the evening (lex.uz,
 #   adilet.zan.kz, kenesh.kg, e-qanun.az): the block "Legal databases and a parliament" below;
-# - the sites looked at and only NOT LABELLED official (the UK Parliament, the National Bank of Kazakhstan, Japan's
-#   deposit insurer and law translations, Azerbaijan's deposit insurer): no line and on no "no" list. The reader would
+# - the sites looked at and only NOT LABELLED official (the UK Parliament, Japan's law translations; until 2026-12-30 also
+#   three authorities that are members of the BIS or IADI, now in their block below): on no "no" list. The reader would
 #   open them if a search showed them; in the run of 2026-12-26 they turned the reader away, closed their pages in
 #   robots.txt or did not answer, and the reader obeys that on every request;
 # - what could not be verified (the parliaments of Georgia and Kazakhstan, Armenia's and Japan's legal databases).
@@ -81,6 +81,273 @@ lex.uz | official | uz-adolat-legal-information-centre | docs/domain/research-of
 adilet.zan.kz | official | kz-institute-of-legislation-and-legal-information | docs/domain/research-official-hosts.md; user agreement read on the site
 kenesh.kg | official | kg-parliament | docs/domain/research-official-hosts.md; robots.txt read, terms not found
 e-qanun.az | official | az-legal-acts-database | docs/domain/research-official-hosts.md; no robots.txt, terms not found
+
+# Central banks, supervisors of banks and markets, and deposit insurers of every country alike: the member lists of the BIS,
+# IOSCO and IADI (the owner's order of 2026-12-30). Taken by code from the lists' own links, none from memory; how, what
+# was left out and why, and the lists' terms: docs/domain/research-authorities-of-all-countries.md. The label is a name on
+# the report and opens nothing: the reader asks for each site's robots.txt before every site and obeys it, and a site on a
+# "no" list stays closed. The authorities that end in .gov or .gov.xx need no line.
+afa.ad | official | ad-autoritat-financera-andorrana | IOSCO ordinary members, 2026-12-30
+adgm.com | official | ae-abu-dhabi-global-market-financial-services-regulatory-authority | IOSCO ordinary members, 2026-12-30
+centralbank.ae | official | ae-central-bank-of-the-united-arab-emirates | BIS members; BIS, Basel Committee members; Bank of Japan, page of overseas central banks, 2026-12-30
+dfsa.ae | official | ae-dubai-financial-services-authority | IOSCO ordinary members, 2026-12-30
+vara.ae | official | ae-virtual-assets-regulatory-authority | IOSCO associate members, 2026-12-30
+bna.ao | official | ao-banco-nacional-de-angola | Bank of Japan, page of overseas central banks, 2026-12-30
+cmc.ao | official | ao-comissao-do-mercado-de-capitais | IOSCO ordinary members, 2026-12-30
+fgd.ao | official | ao-fundo-de-garantia-de-depositos | IADI members, 2026-12-30
+bcra.gob.ar | official | ar-central-bank-of-argentina | BIS members; BIS, Basel Committee members; BIS, CPMI members, 2026-12-30
+cnv.gob.ar | official | ar-comision-nacional-de-valores | IOSCO ordinary members, 2026-12-30
+sedesa.com.ar | official | ar-seguro-de-depositos-sociedad-anonima | IADI members, 2026-12-30
+oenb.at | official | at-central-bank-of-the-republic-of-austria | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+fma.gv.at | official | at-financial-market-authority | IOSCO ordinary members, 2026-12-30
+adif.az | official | az-azerbaijan-deposit-insurance-fund | IADI members, 2026-12-30
+cbbh.ba | official | ba-central-bank-of-bosnia-and-herzegovina | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+aod.ba | official | ba-deposit-insurance-agency | IADI members, 2026-12-30
+bdic.org.bb | official | bb-barbados-deposit-insurance-corporation | IADI members, 2026-12-30
+centralbank.org.bb | official | bb-central-bank-of-barbados | Bank of Japan, page of overseas central banks, 2026-12-30
+bb.org.bd | official | bd-bangladesh-bank | IADI members, 2026-12-30
+fsma.be | official | be-financial-services-and-markets-authority | IOSCO ordinary members, 2026-12-30
+nbb.be | official | be-national-bank-of-belgium | BIS members; BIS, Basel Committee members; BIS, CPMI members, 2026-12-30
+dif.bg | official | bg-bulgarian-deposit-insurance-fund | IADI members, 2026-12-30
+bnb.bg | official | bg-bulgarian-national-bank | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+fsc.bg | official | bg-financial-supervision-commission | IOSCO ordinary members, 2026-12-30
+bdic.bm | official | bm-bermuda-deposit-insurance-corporation | IADI members, 2026-12-30
+bma.bm | official | bm-bermuda-monetary-authority | IOSCO ordinary members; IADI associates, 2026-12-30
+asfi.gob.bo | official | bo-autoridad-de-supervision-del-sistema-financiero | IOSCO ordinary members, 2026-12-30
+bcb.gob.bo | official | bo-banco-central-de-bolivia | Bank of Japan, page of overseas central banks, 2026-12-30
+fgc.org.br | official | br-fundo-garantidor-de-creditos | IADI members, 2026-12-30
+fgcoop.coop.br | official | br-guarantee-fund-of-credit-cooperatives-fgcoop | IADI members, 2026-12-30
+centralbankbahamas.com | official | bs-central-bank-of-the-bahamas | front page of scb.gov.bs (IOSCO ordinary members), 2026-12-30
+dic.bs | official | bs-deposit-insurance-corporation-of-the-bahamas | IADI members, 2026-12-30
+bankofbotswana.bw | official | bw-bank-of-botswana | Bank of Japan, page of overseas central banks, 2026-12-30
+nbfira.org.bw | official | bw-non-bank-financial-institutions-regulatory-authority | IOSCO associate members, 2026-12-30
+adc.by | official | by-agency-of-deposit-compensation | IADI members, 2026-12-30
+nbrb.by | official | by-national-bank-of-the-republic-of-belarus | front page of minfin.gov.by (IOSCO associate members), 2026-12-30
+belizefsc.org.bz | official | bz-financial-services-commission | IOSCO ordinary members, 2026-12-30
+albertasecurities.com | official | ca-alberta-securities-commission | IOSCO ordinary members, 2026-12-30
+asc.ca | official | ca-alberta-securities-commission | where albertasecurities.com leads (IOSCO ordinary members), 2026-12-30
+lautorite.qc.ca | official | ca-autorite-des-marches-financiers-quebec | IOSCO ordinary members; IADI members, 2026-12-30
+bankofcanada.ca | official | ca-bank-of-canada | BIS members; BIS, Basel Committee members; BIS, CPMI members, 2026-12-30
+cudicbc.ca | official | ca-british-columbia-financial-services-authority | IADI members, 2026-12-30
+bcsc.bc.ca | official | ca-british-columbia-securities-commission | IOSCO ordinary members, 2026-12-30
+cdic.ca | official | ca-canada-deposit-insurance-corporation | IADI members, 2026-12-30
+fsrao.ca | official | ca-financial-services-regulatory-authority-of-ontario | IADI members, 2026-12-30
+osfi-bsif.gc.ca | official | ca-office-of-the-superintendent-of-financial-institutions | BIS, Basel Committee members, 2026-12-30
+osc.ca | official | ca-ontario-securities-commission | IOSCO ordinary members, 2026-12-30
+cosumaf.org | official | cemac-commission-de-surveillance-du-marche-financier-de-l-afrique-centrale | IOSCO ordinary members, 2026-12-30
+fogadac.com | official | cemac-deposit-guarantee-fund | IADI members, 2026-12-30
+esisuisse.ch | official | ch-esisuisse | IADI members, 2026-12-30
+snb.ch | official | ch-swiss-national-bank | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+bcentral.cl | official | cl-central-bank-of-chile | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+cmfchile.cl | official | cl-comision-para-el-mercado-financiero | IOSCO ordinary members, 2026-12-30
+bccr.fi.cr | official | cr-banco-central-de-costa-rica | Bank of Japan, page of overseas central banks; IADI members, 2026-12-30
+sugeval.fi.cr | official | cr-superintendencia-general-de-valores | IOSCO ordinary members, 2026-12-30
+bcv.cv | official | cv-banco-de-cabo-verde | Bank of Japan, page of overseas central banks; IOSCO ordinary members, 2026-12-30
+centralbank.cw | official | cw-centrale-bank-van-curacao-en-sint-maarten | IOSCO associate members; IADI members, 2026-12-30
+centralbank.cy | official | cy-central-bank-of-cyprus | Bank of Japan, page of overseas central banks, 2026-12-30
+cnb.cz | official | cz-czech-national-bank | BIS members; Bank of Japan, page of overseas central banks; IOSCO ordinary members, 2026-12-30
+garancnisystem.cz | official | cz-financial-market-guarantee-system | where gsft.cz leads (IADI members), 2026-12-30
+gsft.cz | official | cz-financial-market-guarantee-system | IADI members, 2026-12-30
+edb-banken.de | official | de-compensation-scheme-of-german-private-banks | IADI members, 2026-12-30
+bundesbank.de | official | de-deutsche-bundesbank | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+bafin.de | official | de-federal-financial-supervisory-authority | BIS, Basel Committee members; IOSCO ordinary members, 2026-12-30
+banque-centrale.dj | official | dj-banque-centrale-de-djibouti | Bank of Japan, page of overseas central banks, 2026-12-30
+finanstilsynet.dk | official | dk-danish-financial-supervisory-authority | IOSCO ordinary members, 2026-12-30
+nationalbanken.dk | official | dk-danmarks-nationalbank | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+fs.dk | official | dk-finansiel-stabilitet | IADI members, 2026-12-30
+simv.gob.do | official | do-superintendencia-del-mercado-de-valores | IOSCO ordinary members, 2026-12-30
+bank-of-algeria.dz | official | dz-bank-of-algeria | BIS members, 2026-12-30
+cosob.dz | official | dz-commission-d-organisation-et-de-surveillance-des-operations-de-bourse | where cosob.org leads (IOSCO ordinary members), 2026-12-30
+cosob.org | official | dz-commission-d-organisation-et-de-surveillance-des-operations-de-bourse | IOSCO ordinary members, 2026-12-30
+bce.fin.ec | official | ec-banco-central-del-ecuador | Bank of Japan, page of overseas central banks, 2026-12-30
+cosede.gob.ec | official | ec-corporacion-del-seguro-de-depositos-fondo-de-liquidez-y-fondo-de-seguros-privados-cosede | IADI members, 2026-12-30
+supercias.gob.ec | official | ec-superintendencia-de-companias-valores-y-seguros | IOSCO ordinary members, 2026-12-30
+ecsrc.com | official | eccu-eastern-caribbean-securities-regulatory-commission | IOSCO associate members, 2026-12-30
+eestipank.ee | official | ee-bank-of-estonia | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+fi.ee | official | ee-finantsinspektsioon | IOSCO ordinary members, 2026-12-30
+cbe.org.eg | official | eg-central-bank-of-egypt | Bank of Japan, page of overseas central banks, 2026-12-30
+bde.es | official | es-bank-of-spain | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+cnmv.es | official | es-comision-nacional-del-mercado-de-valores | IOSCO ordinary members, 2026-12-30
+fgd.es | official | es-fondo-de-garantia-de-depositos-de-entidades-de-credito | IADI members, 2026-12-30
+suomenpankki.fi | official | fi-bank-of-finland | BIS members, 2026-12-30
+talletussuoja.fi | official | fi-financial-stability-authority | IADI members, 2026-12-30
+finanssivalvonta.fi | official | fi-financial-supervision-authority | IOSCO ordinary members, 2026-12-30
+amf-france.org | official | fr-autorite-des-marches-financiers | IOSCO ordinary members, 2026-12-30
+banque-france.fr | official | fr-bank-of-france | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+garantiedesdepots.fr | official | fr-fonds-de-garantie-des-depots-et-de-resolution | IADI members, 2026-12-30
+acpr.banque-france.fr | official | fr-prudential-supervision-and-resolution-authority | BIS, Basel Committee members, 2026-12-30
+gfsc.gg | official | gg-guernsey-financial-services-commission | IOSCO ordinary members, 2026-12-30
+fsc.gi | official | gi-gibraltar-financial-services-commission | IOSCO ordinary members, 2026-12-30
+bankofgreece.gr | official | gr-bank-of-greece | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+hcmc.gr | official | gr-hellenic-capital-market-commission | IOSCO ordinary members, 2026-12-30
+teke.gr | official | gr-hellenic-deposit-and-investment-guarantee-fund | IADI members, 2026-12-30
+banguat.gob.gt | official | gt-banco-de-guatemala | Bank of Japan, page of overseas central banks; IADI members, 2026-12-30
+rmvm.gob.gt | official | gt-securities-and-commodities-market-registry | IOSCO associate members, 2026-12-30
+bankofguyana.org.gy | official | gy-bank-of-guyana | Bank of Japan, page of overseas central banks, 2026-12-30
+dps.org.hk | official | hk-hong-kong-deposit-protection-board | IADI members, 2026-12-30
+sfc.hk | official | hk-securities-and-futures-commission | IOSCO ordinary members, 2026-12-30
+bch.hn | official | hn-banco-central-de-honduras | Bank of Japan, page of overseas central banks, 2026-12-30
+cnbs.gob.hn | official | hn-comision-nacional-de-bancos-y-seguros | IOSCO associate members, 2026-12-30
+fosede.hn | official | hn-fondo-de-seguro-de-depositos | IADI members, 2026-12-30
+haod.hr | official | hr-croatian-deposit-insurance-agency | IADI members, 2026-12-30
+hanfa.hr | official | hr-croatian-financial-services-supervisory-agency | IOSCO ordinary members, 2026-12-30
+hnb.hr | official | hr-croatian-national-bank | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+mnb.hu | official | hu-central-bank-of-hungary | BIS members; Bank of Japan, page of overseas central banks; IOSCO ordinary members, 2026-12-30
+oba.hu | official | hu-orszagos-betetbiztositasi-alap | IADI members, 2026-12-30
+bi.go.id | official | id-bank-indonesia | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+ojk.go.id | official | id-indonesia-financial-services-authority | BIS, Basel Committee members; IOSCO ordinary members, 2026-12-30
+lps.go.id | official | id-lembaga-penjamin-simpanan | IADI members, 2026-12-30
+centralbank.ie | official | ie-central-bank-of-ireland | BIS members; Bank of Japan, page of overseas central banks; IOSCO ordinary members, 2026-12-30
+boi.org.il | official | il-bank-of-israel | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+iomfsa.im | official | im-isle-of-man-financial-services-authority | IOSCO ordinary members, 2026-12-30
+dicgc.org.in | official | in-deposit-insurance-and-credit-guarantee-corporation | IADI members, 2026-12-30
+rbi.org.in | official | in-reserve-bank-of-india | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+cbi.iq | official | iq-central-bank-of-iraq | front pages of isc.gov.iq (IOSCO associate members) and icdi.iq (IADI members), 2026-12-30
+icdi.iq | official | iq-iraqi-company-for-deposit-insurance | IADI members, 2026-12-30
+cbi.ir | official | ir-central-bank-of-the-islamic-republic-of-iran | front page of idgf.ir (IADI members), 2026-12-30
+idgf.ir | official | ir-iran-deposit-guarantee-fund | IADI members, 2026-12-30
+seo.ir | official | ir-securities-and-exchange-organization | IOSCO ordinary members, 2026-12-30
+cb.is | official | is-central-bank-of-iceland | BIS members; IOSCO ordinary members, 2026-12-30
+tvf.is | official | is-the-icelandic-financial-institutions-guarantee-fund | IADI members, 2026-12-30
+bancaditalia.it | official | it-bank-of-italy | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+consob.it | official | it-commissione-nazionale-per-le-societa-e-la-borsa | IOSCO ordinary members, 2026-12-30
+fitd.it | official | it-fondo-interbancario-di-tutela-dei-depositi | IADI members, 2026-12-30
+jerseyfsc.org | official | je-jersey-financial-services-commission | IOSCO ordinary members, 2026-12-30
+boj.org.jm | official | jm-bank-of-jamaica | Bank of Japan, page of overseas central banks, 2026-12-30
+fscjamaica.org | official | jm-financial-services-commission | IOSCO ordinary members, 2026-12-30
+jdic.org | official | jm-jamaica-deposit-insurance-corporation | IADI members, 2026-12-30
+dic.go.jp | official | jp-deposit-insurance-corporation-of-japan | IADI members, 2026-12-30
+maff.go.jp | official | jp-ministry-of-agriculture-forestry-and-fisheries | IOSCO ordinary members, 2026-12-30
+meti.go.jp | official | jp-ministry-of-economy-trade-and-industry | IOSCO ordinary members, 2026-12-30
+cma.or.ke | official | ke-capital-markets-authority | IOSCO ordinary members, 2026-12-30
+centralbank.go.ke | official | ke-central-bank-of-kenya | Bank of Japan, page of overseas central banks, 2026-12-30
+kdic.go.ke | official | ke-kenya-deposit-insurance-corporation | IADI members, 2026-12-30
+bok.or.kr | official | kr-bank-of-korea | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+fsc.go.kr | official | kr-financial-services-commission | IOSCO ordinary members, 2026-12-30
+fss.or.kr | official | kr-financial-supervisory-service | BIS, Basel Committee members; IOSCO ordinary members, 2026-12-30
+kdic.or.kr | official | kr-korea-deposit-insurance-corporation | IOSCO associate members; IADI members, 2026-12-30
+cima.ky | official | ky-cayman-islands-monetary-authority | IOSCO ordinary members, 2026-12-30
+afsa.aifc.kz | official | kz-astana-financial-services-authority | where afsa.kz leads (IOSCO associate members), 2026-12-30
+afsa.kz | official | kz-astana-financial-services-authority | IOSCO associate members, 2026-12-30
+aifc.kz | official | kz-astana-international-financial-centre | the site afsa.aifc.kz stands under, where afsa.kz leads (IOSCO associate members), 2026-12-30
+nationalbank.kz | official | kz-national-bank-of-kazakhstan | Bank of Japan, page of overseas central banks, 2026-12-30
+fma-li.li | official | li-financial-market-authority | IOSCO ordinary members, 2026-12-30
+centralbank.org.ls | official | ls-central-bank-of-lesotho | Bank of Japan, page of overseas central banks; IOSCO associate members; IADI associates, 2026-12-30
+lb.lt | official | lt-bank-of-lithuania | BIS members; Bank of Japan, page of overseas central banks; IOSCO ordinary members, 2026-12-30
+bcl.lu | official | lu-central-bank-of-luxembourg | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+cssf.lu | official | lu-surveillance-commission-for-the-financial-sector | BIS, Basel Committee members; IOSCO ordinary members, 2026-12-30
+bank.lv | official | lv-bank-of-latvia | BIS members; Bank of Japan, page of overseas central banks; IOSCO ordinary members, 2026-12-30
+ammc.ma | official | ma-autorite-marocaine-du-marche-des-capitaux | IOSCO ordinary members, 2026-12-30
+bkam.ma | official | ma-bank-al-maghrib | BIS members; Bank of Japan, page of overseas central banks; IADI associates, 2026-12-30
+sgfg.ma | official | ma-societe-marocaine-de-gestion-des-fonds-de-garantie-des-depots-bancaires | IADI members, 2026-12-30
+ccaf.mc | official | mc-commission-de-controle-des-activites-financieres | IOSCO ordinary members, 2026-12-30
+scmn.me | official | me-capital-market-authority-of-montenegro | IOSCO ordinary members, 2026-12-30
+fzdcg.org | official | me-deposit-protection-fund | IADI members, 2026-12-30
+fodsk.org.mk | official | mk-deposit-insurance-fund | IADI members, 2026-12-30
+nbrm.mk | official | mk-national-bank-of-the-republic-of-north-macedonia | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+dicom.mn | official | mn-deposit-insurance-corporation-of-mongolia | IADI members, 2026-12-30
+frc.mn | official | mn-financial-regulatory-commission | IOSCO ordinary members, 2026-12-30
+mongolbank.mn | official | mn-the-bank-of-mongolia | Bank of Japan, page of overseas central banks, 2026-12-30
+armf.mr | official | mr-autorite-de-regulation-des-marches-financiers | IOSCO associate members, 2026-12-30
+centralbankmalta.org | official | mt-central-bank-of-malta | Bank of Japan, page of overseas central banks, 2026-12-30
+compensationschemes.org.mt | official | mt-depositor-compensation-scheme | IADI members, 2026-12-30
+mfsa.mt | official | mt-malta-financial-services-authority | IOSCO ordinary members, 2026-12-30
+bom.mu | official | mu-bank-of-mauritius | Bank of Japan, page of overseas central banks; IADI associates, 2026-12-30
+fscmauritius.org | official | mu-financial-services-commission | IOSCO ordinary members, 2026-12-30
+rbm.mw | official | mw-reserve-bank-of-malawi | IOSCO ordinary members, 2026-12-30
+banxico.org.mx | official | mx-bank-of-mexico | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+cnbv.gob.mx | official | mx-comision-nacional-bancaria-y-de-valores | BIS, Basel Committee members; IOSCO ordinary members, 2026-12-30
+ipab.org.mx | official | mx-instituto-para-la-proteccion-al-ahorro-bancario | IADI members, 2026-12-30
+sc.com.my | official | my-securities-commission | IOSCO ordinary members, 2026-12-30
+bancomoc.mz | official | mz-banco-de-mocambique | Bank of Japan, page of overseas central banks; IOSCO associate members, 2026-12-30
+bon.com.na | official | na-bank-of-namibia | Bank of Japan, page of overseas central banks, 2026-12-30
+namfisa.com.na | official | na-namibia-financial-institutions-supervisory-authority | IOSCO associate members, 2026-12-30
+ndic.org.ng | official | ng-nigeria-deposit-insurance-corporation | IADI members, 2026-12-30
+bcn.gob.ni | official | ni-banco-central-de-nicaragua | Bank of Japan, page of overseas central banks, 2026-12-30
+fogade.gob.ni | official | ni-fondo-de-garantia-de-depositos-de-las-instituciones-financieras | IADI members, 2026-12-30
+dnb.nl | official | nl-de-nederlandsche-bank | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks; IADI members, 2026-12-30
+afm.nl | official | nl-the-dutch-authority-for-the-financial-markets | IOSCO ordinary members, 2026-12-30
+bankenessikringsfond.no | official | no-bankenes-sikringsfond | IADI members, 2026-12-30
+norges-bank.no | official | no-central-bank-of-norway | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+finanstilsynet.no | official | no-finanstilsynet | IOSCO ordinary members, 2026-12-30
+nrb.org.np | official | np-nepal-rastra-bank | Bank of Japan, page of overseas central banks, 2026-12-30
+fma.govt.nz | official | nz-financial-markets-authority | IOSCO ordinary members, 2026-12-30
+rbnz.govt.nz | official | nz-reserve-bank-of-new-zealand | BIS members; Bank of Japan, page of overseas central banks; IADI members, 2026-12-30
+superbancos.gob.pa | official | pa-superintendencia-de-bancos-de-panama | front page of supervalores.gob.pa (IOSCO ordinary members), 2026-12-30
+supervalores.gob.pa | official | pa-superintendencia-del-mercado-de-valores | IOSCO ordinary members, 2026-12-30
+bcrp.gob.pe | official | pe-central-reserve-bank-of-peru | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+fsd.org.pe | official | pe-fondo-de-seguro-de-depositos | IADI members, 2026-12-30
+smv.gob.pe | official | pe-superintendencia-del-mercado-de-valores | IOSCO ordinary members, 2026-12-30
+dpc.org.pk | official | pk-deposit-protection-corporation | IADI members, 2026-12-30
+sbp.org.pk | official | pk-state-bank-of-pakistan | Bank of Japan, page of overseas central banks, 2026-12-30
+bfg.pl | official | pl-bankowy-fundusz-gwarancyjny | IADI members, 2026-12-30
+nbp.pl | official | pl-narodowy-bank-polski | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+pcma.ps | official | ps-palestine-capital-market-authority | IOSCO ordinary members, 2026-12-30
+pdic.ps | official | ps-palestine-deposit-insurance-corporation | IADI members, 2026-12-30
+pma.ps | official | ps-palestine-monetary-authority | front page of pdic.ps (IADI members), 2026-12-30
+bportugal.pt | official | pt-banco-de-portugal | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+cmvm.pt | official | pt-comissao-do-mercado-de-valores-mobiliarios | IOSCO ordinary members, 2026-12-30
+fgd.pt | official | pt-fundo-de-garantia-de-depositos | IADI members, 2026-12-30
+qfcra.com | official | qa-qatar-financial-centre-regulatory-authority | IOSCO associate members, 2026-12-30
+fgdb.ro | official | ro-bank-deposit-guarantee-fund | IADI members, 2026-12-30
+asfromania.ro | official | ro-financial-supervisory-authority | IOSCO ordinary members, 2026-12-30
+bnro.ro | official | ro-national-bank-of-romania | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+aod.rs | official | rs-deposit-insurance-agency-of-serbia | IADI members, 2026-12-30
+nbs.rs | official | rs-national-bank-of-serbia | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+cbr.ru | official | ru-central-bank-of-the-russian-federation | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks; IOSCO ordinary members, 2026-12-30
+asv.org.ru | official | ru-deposit-insurance-agency | IADI members, 2026-12-30
+cma.rw | official | rw-capital-market-authority | IOSCO associate members, 2026-12-30
+bnr.rw | official | rw-national-bank-of-rwanda | Bank of Japan, page of overseas central banks; IADI members, 2026-12-30
+fsaseychelles.sc | official | sc-financial-services-authority | IOSCO associate members, 2026-12-30
+fi.se | official | se-finansinspektionen | BIS, Basel Committee members; IOSCO ordinary members, 2026-12-30
+riksgalden.se | official | se-riksgalden | IADI members, 2026-12-30
+riksbank.se | official | se-sveriges-riksbank | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks, 2026-12-30
+bsi.si | official | si-banka-slovenije | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+atvp.si | official | si-securities-market-agency-agencija-za-trg-vrednostnih-papirjev | IOSCO ordinary members, 2026-12-30
+nbs.sk | official | sk-national-bank-of-slovakia | BIS members; Bank of Japan, page of overseas central banks; IOSCO ordinary members, 2026-12-30
+bcsm.sm | official | sm-banca-centrale-della-repubblica-di-san-marino | Bank of Japan, page of overseas central banks, 2026-12-30
+cbvs.sr | official | sr-centrale-bank-van-suriname | Bank of Japan, page of overseas central banks, 2026-12-30
+bcr.gob.sv | official | sv-banco-central-de-reserva-de-el-salvador | Bank of Japan, page of overseas central banks, 2026-12-30
+igd.gob.sv | official | sv-instituto-de-garantia-de-depositos | IADI members, 2026-12-30
+ssf.gob.sv | official | sv-superintendencia-del-sistema-financiero | IOSCO ordinary members, 2026-12-30
+scfms.sy | official | sy-syrian-commission-on-financial-markets-and-securities | IOSCO ordinary members, 2026-12-30
+centralbank.org.sz | official | sz-central-bank-of-eswatini | IADI associates, 2026-12-30
+fsra.co.sz | official | sz-financial-services-regulatory-authority | IOSCO associate members, 2026-12-30
+tcifsc.tc | official | tc-turks-caicos-islands-financial-services-commission | IOSCO ordinary members, 2026-12-30
+bot.or.th | official | th-bank-of-thailand | BIS members; Bank of Japan, page of overseas central banks, 2026-12-30
+dpa.or.th | official | th-deposit-protection-agency-of-thailand | IADI members, 2026-12-30
+sec.or.th | official | th-securities-and-exchange-commission | IOSCO ordinary members, 2026-12-30
+cmf.tn | official | tn-conseil-du-marche-financier | IOSCO ordinary members, 2026-12-30
+bddk.org.tr | official | tr-banking-regulation-and-supervision-agency | BIS, Basel Committee members, 2026-12-30
+tmsf.org.tr | official | tr-savings-deposit-insurance-fund | IADI members, 2026-12-30
+central-bank.org.tt | official | tt-central-bank-of-trinidad-and-tobago | Bank of Japan, page of overseas central banks, 2026-12-30
+dictt.org | official | tt-deposit-insurance-corporation-trinidad-and-tobago | IADI members, 2026-12-30
+ttsec.org.tt | official | tt-trinidad-and-tobago-securities-and-exchange-commission | IOSCO ordinary members, 2026-12-30
+cmsa.go.tz | official | tz-capital-markets-and-securities-authority | front page of cma.rw (IOSCO associate members), 2026-12-30
+bou.or.ug | official | ug-bank-of-uganda | Bank of Japan, page of overseas central banks; IADI associates, 2026-12-30
+cmauganda.co.ug | official | ug-capital-markets-authority | IOSCO ordinary members, 2026-12-30
+dpf.or.ug | official | ug-deposit-protection-fund-of-uganda | IADI members, 2026-12-30
+newyorkfed.org | official | us-federal-reserve-bank-of-new-york | BIS, Basel Committee members; BIS, CPMI members, 2026-12-30
+msic.org | official | us-massachusetts-credit-union-share-insurance-corporation | IADI members, 2026-12-30
+bcu.gub.uy | official | uy-banco-central-del-uruguay | Bank of Japan, page of overseas central banks; IOSCO ordinary members, 2026-12-30
+copab.org.uy | official | uy-corporacion-de-proteccion-del-ahorro-bancario | IADI members, 2026-12-30
+napp.uz | official | uz-national-agency-of-perspective-projects-of-the-republic-of-uzbekistan | IOSCO ordinary members, 2026-12-30
+bcv.org.ve | official | ve-banco-central-de-venezuela | Bank of Japan, page of overseas central banks, 2026-12-30
+bvifsc.vg | official | vg-british-virgin-islands-financial-services-commission | IOSCO ordinary members, 2026-12-30
+vfsc.vu | official | vu-vanuatu-financial-services-commission | IOSCO associate members, 2026-12-30
+amf-umoa.org | official | waemu-autorite-des-marches-financiers-de-l-umoa | named by the certificate of crepmf.org (IOSCO ordinary members), 2026-12-30
+crepmf.org | official | waemu-autorite-des-marches-financiers-de-l-umoa | IOSCO ordinary members, 2026-12-30
+bceao.int | official | waemu-banque-centrale-des-etats-de-l-afrique-de-l-ouest | Bank of Japan, page of overseas central banks, 2026-12-30
+cb-umoa.org | official | waemu-commission-bancaire-de-l-umoa | front page of fgd-umoa.org (IADI members), 2026-12-30
+fgd-umoa.org | official | waemu-fonds-de-garantie-des-depots-et-de-resolution-dans-l-umoa | IADI members, 2026-12-30
+fsdk.org | official | xk-deposit-insurance-fund-of-kosovo | IADI members, 2026-12-30
+fsca.co.za | official | za-financial-sector-conduct-authority | IOSCO ordinary members, 2026-12-30
+resbank.co.za | official | za-south-african-reserve-bank | BIS members; BIS, Basel Committee members; BIS, CPMI members; Bank of Japan, page of overseas central banks; IOSCO associate members; IADI members, 2026-12-30
+boz.zm | official | zm-bank-of-zambia | Bank of Japan, page of overseas central banks; IADI members, 2026-12-30
+seczambia.org.zm | official | zm-securities-and-exchange-commission | IOSCO ordinary members, 2026-12-30
+dpcorp.co.zw | official | zw-deposit-protection-corporation | IADI members, 2026-12-30
+rbz.co.zw | official | zw-reserve-bank-of-zimbabwe | Bank of Japan, page of overseas central banks, 2026-12-30
+seczim.co.zw | official | zw-securities-and-exchange-commission-of-zimbabwe | IOSCO associate members, 2026-12-30
 
 # Research's own "no" entries: NEVER OPENED, because the site's own terms forbid such reading (SPEC-0025: a site whose
 # recorded terms forbid such use is not read). The line and everything under it is refused before any request is sent,

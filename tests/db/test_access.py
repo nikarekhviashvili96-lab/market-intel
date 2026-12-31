@@ -130,7 +130,8 @@ def test_registry_holds_dgs10_with_its_credit_line(s) -> None:
             "Daily",
             "none",
             2,
-            "Source: U.S. Treasury via Federal Reserve H.15; retrieved from FRED, Federal Reserve Bank of St. Louis",
+            "Source: Board of Governors of the Federal Reserve System, release H.15 (yields of the U.S. Treasury); values stored before 31 December 2026 were"
+            " retrieved from FRED, Federal Reserve Bank of St. Louis",
             True,
         )
     ]

@@ -4,15 +4,15 @@
 // could not be read. Every stored string is a text node.
 import FlagMark from "@/app/components/FlagMark";
 import IssueCard, { CARD_GRID } from "@/app/components/issues/IssueCard";
-import { flagOfName } from "@/lib/country-faces";
 import { dayOf, PARTIAL, requestTitle, STOPPED, type Entry } from "@/lib/research";
+import { countryNamed } from "@/lib/research-countries";
 import DeleteResearch from "./DeleteResearch";
 
 function Country({ name }: { name: string }) {
-  const flag = flagOfName(name);
+  const flag = countryNamed(name)?.flag;
   return (
     <span className="inline-flex min-h-5 min-w-0 items-center gap-2 text-foreground">
-      {flag ? <FlagMark flag={flag} height={14} /> : null}
+      {flag ? <FlagMark flag={flag} height={14} lazy /> : null}
       <span className="min-w-0 break-words">{name}</span>
     </span>
   );

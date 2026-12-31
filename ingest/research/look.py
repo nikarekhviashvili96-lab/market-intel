@@ -18,6 +18,8 @@ from ingest.research import check, doubts, fetch, hosts, prepare, roles
 SQL_READ_ONLY = "set transaction read only"
 SQL_NEWEST = """select body, documents from markets.research_reports
                 where status = 'ok' and body ->> 'form' = '2' order by created_at desc, id desc limit 1"""
+# of reports made before 31 December 2026, when doubted statements were still corrected
+OLD_OUTCOMES = ("corrected", "not corrected", "the correction failed the check", "doubted again")
 
 
 def _shown(body: Mapping[str, Any]) -> set[str]:
@@ -42,7 +44,7 @@ def lines(body: Mapping[str, Any], documents: Sequence[Mapping[str, Any]]) -> li
                 f"figures {sum(bool(s['figure']) for s in last)}")
 
     by = Counter((d["session"], d["reason"], d["outcome"]) for d in doubted)
-    known, outcomes = {*roles.REVIEWERS, doubts.BY_CODE}, {doubts.CORRECTED, doubts.NOT_CORRECTED, doubts.FAILED, doubts.AGAIN, doubts.MARKED}
+    known, outcomes = {*roles.REVIEWERS, doubts.BY_CODE}, {*OLD_OUTCOMES, doubts.LEFT_OUT, doubts.MARKED}
     said += [f"doubted by {who}: {why if why in {*doubts.REASONS, 'exclusive_wording'} else 'other'}, {outcome if outcome in outcomes else 'other'}: {n}"
              for (who, why, outcome), n in sorted(by.items(), key=str) if who in known]
 
