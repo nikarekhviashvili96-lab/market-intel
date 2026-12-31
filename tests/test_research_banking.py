@@ -3,6 +3,7 @@ country and invented banks (tests/research_banking.py); and that every other top
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 from pathlib import Path
@@ -189,6 +190,15 @@ def test_the_result_says_which_session_met_a_refusal(run: Path) -> None:
 def test_a_refusal_nobody_met_is_a_fault(run: Path, wrong: Any) -> None:
     row = store.judge({**b.result(run), "refused_by": wrong}, b.REQUEST, "7")
     assert (row.status, row.reason) == ("refused", "check_fault")
+
+
+def test_the_tables_get_the_runs_day_the_day_its_last_document_was_opened(run: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A figure dated after it is one for later (bank_tables.tables)."""
+    real, days = bank_tables.tables, []
+    monkeypatch.setattr(bank_tables, "tables", lambda found, refused=None, today=None: days.append(today) or real(found, refused, today))
+    body(run)
+    opened = max(dt.datetime.fromisoformat(d["opened_at"]).astimezone(dt.UTC) for d in b.result(run)["documents"])
+    assert days == [opened.date().isoformat()] and days[0] is not None
 
 
 # ── the review ─────────────────────────────────────────────────────────────────────────────────────────────────────
