@@ -104,6 +104,27 @@ class Store:
         return self._read("select n.ticker, n.cik, n.name, n.exchange from (select distinct on (l.ticker) l.* from companies.listings l where l.source = %s"
                           " order by l.ticker, l.as_of desc, l.id desc) n where n.listed", source)
 
+    # ── the peers (peers.py; supabase/migrations/20261231000500_spec0026_peers.sql) ──
+    def filers(self) -> list[tuple[Any, ...]]:
+        """What is known of the companies of the SEC's list, the newest row of each."""
+        return self._read("select distinct on (f.cik) f.cik, f.name, f.revenue, f.revenue_end, f.industry_code, f.industry, f.code_read_on"
+                          " from companies.filers f order by f.cik, f.as_of desc, f.id desc")
+
+    def for_peers(self) -> list[tuple[Any, ...]]:
+        """The companies on the site the SEC knows: (company, its number, name, ticker, industry code, revenue of its latest fiscal year)."""
+        return self._read(
+            "select c.id, c.cik, d.name, d.ticker, d.industry_code, m.value from companies.companies c"
+            " join lateral (select * from companies.company_details x where x.company_id = c.id order by x.as_of desc, x.id desc limit 1) d on true"
+            " left join lateral (select y.value from companies.measures y where y.company_id = c.id and y.measure_id = 'revenue_shown' and y.segment is null"
+            " and y.basis = 'fiscal year' and y.value is not null order by y.fiscal_year desc, y.calculated_at desc, y.id desc limit 1) m on true"
+            " where c.cik is not null order by c.added_at, c.id")
+
+    def proposed(self, company: uuid.UUID) -> list[tuple[Any, ...]]:
+        """The newest set proposed for a company, in its order."""
+        return self._read("select p.place, p.peer_cik, p.ticker, p.name, p.evidence, p.weak, p.reason, p.quote, p.link from companies.peer_proposals p"
+                          " where p.company_id = %s and p.created_at = (select max(n.created_at) from companies.peer_proposals n where n.company_id = p.company_id)"
+                          " order by p.place", company)
+
     # ── what is stored ──
     def rows(self, table: str, columns: Sequence[str], version: str, value: int) -> list[Row]:
         """The rows of one of the two registries."""

@@ -31,9 +31,10 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ingest.companies import audit, industries, listings, measures, own_file, playbooks, quarters, registry, sec, segments
+from ingest.companies import audit, industries, listings, measures, own_file, peers, playbooks, quarters, registry, sec, segments
 from ingest.companies.figures import (
     CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, until)
+from ingest.companies.industries import financial_kind
 from ingest.companies.prove import MAX_SEGMENT_BYTES, annuals, data_file
 from ingest.companies.prove import names as names_only
 from ingest.companies.store import Asked, Row, Store
@@ -91,10 +92,6 @@ INPUTS_NOT_MADE = "The figures are stored, but the inputs of the valuation could
 INPUTS_FAULT = "the inputs of the valuation, {kind}"  # the kind of a fault in the log: fixed words and the name of the error's class
 OUR_FAULT = "The reading failed through a fault of the site, not of the company; nothing of it was stored."
 
-# SIC codes of finance: the first two digits → what it is. From memory, like every name of the SEC's data until T0's run. Real
-# estate operators (65) are ordinary companies here.
-FINANCIAL = {"60": "bank", "63": "insurer", "61": "other", "62": "other", "64": "other", "67": "other"}
-NOT_FINANCIAL = ("6794",)  # patent owners and lessors
 DETAILS = ("name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code", "business_country",
            "registered_country")
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,14}")  # as the tables take it
@@ -114,11 +111,6 @@ NOT_NAMED = "a ticker given by hand is not one of the ten companies the owner na
 
 class Stop(Exception):
     """The run does not go on; the text is one of our own fixed sentences, so the public log may hold it."""
-
-
-def financial_kind(industry_code: str) -> str | None:
-    code = industry_code.zfill(4)
-    return None if code in NOT_FINANCIAL else FINANCIAL.get(code[:2])
 
 
 def by_hand(path: str | None) -> list[str]:
@@ -638,7 +630,10 @@ def main() -> int:
             fault = listings.refresh(store, reader, one.listed)  # last: a refusal here takes nothing from the companies
             if fault:
                 print(f"companies: a fault of this code or of the database (the list for the search, {fault}): 1")
-            return 1 if fault else code
+            unpeered = peers.refresh(store, reader, dt.datetime.now(dt.UTC).date())  # after the list: a peer is one of its companies
+            if unpeered:
+                print(f"companies: a fault of this code or of the database (the peers, {unpeered}): 1")
+            return 1 if fault or unpeered else code
     except (sec.NoContact, Stop) as exc:
         print(f"companies: stopped, nothing was read: {exc}")
     except Exception as exc:  # noqa: BLE001 — its text could hold the database's address, and the log is public
