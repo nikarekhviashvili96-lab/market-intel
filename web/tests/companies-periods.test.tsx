@@ -7,6 +7,7 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import CompanyView from "@/app/companies/CompanyView";
+import { Bars } from "@/app/companies/compare/ComparePictures";
 import CompareView from "@/app/companies/compare/CompareView";
 import { companiesTables, withCompared, withQuarters } from "@/e2e/companies-sample";
 import { buildCompare, compareAddress, NONE_NEAR, parseChoice, type AngleId } from "@/lib/companies/compare";
@@ -280,6 +281,30 @@ describe("Compare", () => {
     const cell = compare.angles.growth![0].cells[1];
     expect([cell.value, cell.reason, cell.detail.text]).toEqual([null, NONE_NEAR, "No quarter end within 45 days of ZZGRID’s Sep 30, 2026."]);
     expect(compare.quarters!.angles.growth![0].places[1].ends).toEqual(["2026-06-30", "2026-07-31"]);
+  });
+  it("the cards on top say what a figure is over; a place names whose quarter it is; a figure made by the job says so in the bars", async () => {
+    const doc = await page(TWO, "growth");
+    const card = doc.querySelector('[data-glance="net_debt_to_ebitda"]')!.textContent!;
+    expect(card).toContain("over the last twelve months");
+    expect(doc.querySelector('[data-quarters="revenue_growth"] [data-place="2026-09-30"]')!.textContent).toContain("ZZGRID Q3 FY2026");
+    const { compare } = await compared(TWO);
+    const row = Object.values(compare.angles).flat().find((one) => one!.cells.some((cell) => cell.note?.includes("calculated")));
+    expect(parsed(<Bars row={row!} columns={compare.columns} />).body.textContent).toContain("calculated");
+    const q4 = without("ZZGRID", (q) => q.quarter_end < "2026-01-01");
+    const tiles = draw(await stored("ZZGRID", true, q4), "quarter").querySelectorAll('[data-testid="tile"]');
+    expect([...tiles].some((tile) => tile.textContent!.includes("calculated"))).toBe(true);
+  });
+  it("a check that fails in an older quarter only is named under the table all the same", async () => {
+    const { compare } = await compared(TWO);
+    const older = Object.values(compare.quarters!.angles).flat().some((one) => one!.places.slice(1).some((place) => place.row.cells.some((cell) => cell.reason === "audit check failed")));
+    expect([older, compare.failed !== null]).toEqual([true, true]);
+  });
+  it("the others are matched against all their stored quarters, also when they have more than eight", async () => {
+    const id = tables.company_list.find((c) => c.ticker === "ZZVALE")!.id;
+    const newer = tables.quarters_current.filter((q) => q.company_id === id && q.quarter_end === "2026-10-31").map((q) => ({ ...q, id: `${q.id}-later`, quarter_end: "2027-01-31", quarter_start: "2026-11-01", quarter: 4 }));
+    const { compare } = await compared(TWO, "quarter", { ...tables, quarters_current: [...tables.quarters_current, ...newer] });
+    expect(compare.quarters!.angles.growth![0].places.at(-1)!.ends).toEqual(["2024-12-31", "2025-01-31"]);
+    expect(compare.quarters!.angles.growth![0].places).toHaveLength(8);
   });
   it("a company without quarters is empty and named; the first one that has them leads; none at all: the sentence and no table", async () => {
     const { compare } = await compared(["ZZMILL", ...TWO]);

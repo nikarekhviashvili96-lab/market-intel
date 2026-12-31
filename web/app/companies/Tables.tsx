@@ -15,10 +15,10 @@ export const TAP = "inline-flex min-h-11 min-w-11 items-center justify-end text-
 function Value({ cell, row, period, quiet }: { cell: Cell; row: Row; period: Period; quiet: boolean }) {
   if (cell.reason !== null) {
     return (
-      <span className="type-meta inline-block font-sans leading-tight whitespace-normal text-ink-3 max-sm:py-2" data-reason={cell.reason} title={cell.reason}>
+      <span className="type-meta inline-block font-sans leading-tight whitespace-normal text-ink-3 max-sm:py-2" data-reason={cell.reason} title={cell.full}>
         {/* a ratio that would divide by a loss has something to say; every other reason waits behind the row's name */}
         <span aria-hidden="true">{!quiet ? cell.text : cell.reason === NO_DIVISOR ? NO_MEANING : "no figure"}</span>
-        <span className="sr-only">{cell.reason}</span>
+        <span className="sr-only">{cell.full}</span>
       </span>
     );
   }

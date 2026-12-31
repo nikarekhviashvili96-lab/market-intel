@@ -10,7 +10,12 @@ import { logIn } from "./session";
 const BOTH = ["light", "dark"];
 const PAGE = "/companies/ZZTOOL";
 const be = (role: "owner" | "viewer" | "none") => fetch(`${FAKE_URL}/__fake/today?role=${role}&quiet=1`, { method: "POST" });
-const dress = (page: Page, theme: string) => page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+/** The theme, and the end of the colour fades it starts: half-way through one a text is paler than it is in either theme. */
+const dress = (page: Page, theme: string) => page.evaluate(async (t) => {
+  document.documentElement.dataset.theme = t;
+  await new Promise((painted) => requestAnimationFrame(painted));
+  await Promise.allSettled(document.getAnimations().flatMap((a) => (a instanceof CSSTransition ? [a.finished] : [])));
+}, theme);
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 /** Both looks: no sideways scroll, the accessibility scan (once per view: everything unfolded at 1440 px in light, the rest at 375 px in both), and on the
