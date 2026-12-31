@@ -90,6 +90,8 @@ NO_LIST = "The list of what is missing could not be made for this report."
 # Why the editor's text is not there, by the reason its check ended with (`written`)
 NO_TEXT = {"no_answer": "No text was written", "shape": "The written text came back in a form that cannot be used",
            "conclusion_basis": "No sentence of the written text could be proved", "check_fault": "The written text could not be checked"}
+NO_SEARCH = "we have no record of a search for it {}"  # the ways follow; never "not searched": another search may have been made
+NOT_ASKED = "not looked into in this run"
 NOTHING_SHOWN = 'what was found stands under "Also found"'
 FIGURE_NOT_SHOWN = "its figure of today was found, but is not in this report"
 ELSEWHERE = "its figure stands in another part of this report"
@@ -822,8 +824,11 @@ def _international(report: Report, basis: Basis, given: Sequence[Mapping[str, An
             own.search(x) for x in [*(s["text"] for s in known), *claims.passages(known)])
         text = e["text"] if own.search(e["text"]) else f"{e['by'][0].upper()}{e['by'][1:]}: {e['text']}"
         if _kept(report, basis, [text], e["rests_on"], extra=[] if is_theirs else [check.BASIS]):
-            kept.append({**e, "text": _marked(report, basis, text, e["rests_on"])})
+            kept.append({**e, "named": text})
     report.international = tuple(name for name in INSTITUTIONS if any(e["by"] == name for e in kept))
+    for n, e in enumerate(kept):  # the heading names the one body, and a finding right after one of the same body is plainly its own
+        said = e["text"] if len(report.international) == 1 or n and kept[n - 1]["by"] == e["by"] else e.pop("named")
+        kept[n] = {**{k: v for k, v in e.items() if k != "named"}, "text": _marked(report, basis, said, e["rests_on"])}
     if kept:
         report.sections.append({"heading": INTERNATIONAL_HEADING.format(_listed(report.international)),
                                 "blocks": [{"kind": "text", "sentences": [{"text": e["text"], "rests_on": e["rests_on"]} for e in kept]}]})
@@ -886,7 +891,7 @@ def not_covered(report: Report, record: check.Record) -> dict[str, list[str]] | 
         state, missing = states[q["id"]]
         ways = report.ways_left.get(q["id"], ()) if missing not in (ELSEWHERE, NOTHING_SHOWN, FIGURE_NOT_SHOWN, NO_DATE, NOT_CONFIRMED, ONLY_LATER) else ()
         # Only the searches a session named for a question are known to be its own: another one may have been made (the review of Part 1)
-        more = [*([missing] if missing else []), *([f"no search {_listed(ways)} was named for it"] if ways else []), *([] if q["id"] in report.asked else ["not asked"])]
+        more = [*([missing] if missing else []), *([NO_SEARCH.format(_listed(ways))] if ways else []), *([] if q["id"] in report.asked else [NOT_ASKED])]
         return q["title"] + (f" ({'; '.join(more)})" if more else "")
 
     def order(q: Mapping[str, Any]) -> int:
@@ -962,7 +967,8 @@ def _title(document: check.Document, said: Mapping[str, Any]) -> str:
     for title in (said.get("title"), document.title):
         if is_readable(title) and latin.is_latin(said_so := latin.written(" ".join(str(title).split()))):
             return said_so
-    return f"{hosts.body(fetch.host(fetch.plain(document.address))) or PUBLISHERS[document.label]}: document"
+    host = fetch.host(fetch.plain(document.address))  # no title a person would write: whose it is, or where it stands, said plainly
+    return f"{body}, untitled document" if (body := hosts.body(host)) else f"Untitled document at {host}"
 
 
 def _said_in(entry: Mapping[str, Any]) -> list[str]:

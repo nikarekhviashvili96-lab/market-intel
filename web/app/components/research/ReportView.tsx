@@ -36,7 +36,8 @@ function Said({ sentence }: { sentence: Sentence }) {
       <Cites cites={sentence.cites} word={sentence.text.slice(last)} />
       {sentence.pressOnly ? (
         <>
-          {" "}
+          {/* a space that does not break: the mark never begins a line or a page, away from its sentence */}
+          {"\u00a0"}
           <span className="text-xs whitespace-nowrap text-muted-foreground" data-testid="research-press-only">
             ({PRESS_ONLY})
           </span>

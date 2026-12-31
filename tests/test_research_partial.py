@@ -99,7 +99,7 @@ def test_an_answer_without_its_figure_of_today_is_told_as_that(folder: Path) -> 
     silent(folder, "q4", "q5", "q6", "q7", "q8")
     row = stored(folder, text(ids_of(folder, "q1", "q3")))
     assert row.body is not None and row.body["partial"] == {"answered": 1, "main": 8, "partly": ["Matter 0", "Matter 1"], "open": [f"Matter {n}" for n in (3, 4, 5, 6, 7)]}
-    assert any(x.startswith("Matter 0 (no figure of today was found: the assets today; no search ") for x in a.missing(row.body))
+    assert any(x.startswith("Matter 0 (no figure of today was found: the assets today; we have no record of a search for it ") for x in a.missing(row.body))
 
 
 def test_a_figure_that_was_found_and_is_in_no_text_stands_under_also_found(folder: Path) -> None:  # noqa: F811

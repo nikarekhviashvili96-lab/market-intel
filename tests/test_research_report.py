@@ -303,7 +303,7 @@ def test_a_title_a_reader_can_read(title: str | None, is_good: bool) -> None:
 
 def test_a_source_without_a_readable_title_gets_its_publisher() -> None:
     document = check.Document(1, "https://daily.example/4", "x_1.pdf", "press", 10)
-    assert report._title(document, {"title": None}) == "Press: document"
+    assert report._title(document, {"title": None}) == "Untitled document at daily.example"  # never "Press: document" (the owner's PDF, 2026-12-31)
 
 
 def test_which_reasons_a_run_ends_with(ready: Path) -> None:

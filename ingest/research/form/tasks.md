@@ -293,7 +293,7 @@ before your text. Then:
 - `in_short` begins with the size of the sector, and the first section is the one on the sector as a whole: how many banks, how large,
   how concentrated. What is least important comes last, never first.
 - The report is about the banks as a sector. A detail that is not, such as a change to the rules of procedure of another body or one
-  amended point of an article about a committee, does not belong here, however new it is: leave it out.
+  amended point of an article about a committee, does not belong here, however new it is: leave it out. Every paragraph stands by itself: none begins with words that point back at another paragraph ("Beyond these", "The same", "In addition to this"), for a paragraph may be moved or left out by the check.
 - `sections` follow the order of the questions, one for each question or for two that belong together; those on who supervises and on
   the safety net are short. The section on failures, rescues, mergers and withdrawn licences is one table with the columns "Date",
   "Bank" and "What happened", the newest first; the one on what changes next is one table with "Law or reform", "Stage" and

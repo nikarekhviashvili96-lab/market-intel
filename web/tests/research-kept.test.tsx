@@ -30,6 +30,7 @@ describe("a whole report: the run of 2026-12-30 by its numbers", () => {
     for (const mark of marks) {
       expect(mark.textContent!.trim()).toBe(`(${PRESS_ONLY})`);
       expect(mark.parentElement!.textContent).toMatch(/ministry plans/);
+      expect(mark.previousSibling!.textContent).toBe("\u00a0"); // glued to its sentence: it never begins a line or a page
     }
     expect(text.map((part) => part.textContent).join(" ").match(/The Bank supervises/g)!.length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toContain("ECB");
