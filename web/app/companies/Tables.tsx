@@ -34,8 +34,8 @@ function Value({ cell, row, period, quiet }: { cell: Cell; row: Row; period: Per
             </>
           ) : null}
         </span>
-        {cell.restated && !quiet ? <span className="type-meta block font-sans leading-tight text-ink-2">restated</span> : null}
-        {cell.calculated && !quiet ? <span className="type-meta block font-sans leading-tight text-ink-2" data-calculated="">calculated</span> : null}
+        {cell.restated && !quiet ? <span className="type-meta block font-sans leading-tight text-ink-2"> restated</span> : null}
+        {cell.calculated && !quiet ? <span className="type-meta block font-sans leading-tight text-ink-2" data-calculated=""> calculated</span> : null}
       </span>
     </FigureButton>
   );
@@ -52,7 +52,7 @@ export function FailedNote({ rows }: { rows: Row[] }) {
 }
 
 /** The first column of a table whose other columns move under it. */
-const STILL = "sticky left-0 z-10 bg-card pr-2 max-sm:w-[132px] max-sm:min-w-[132px] max-sm:pl-3 sm:min-w-44 after:absolute after:inset-y-0 after:right-0 after:border-r after:content-['']";
+const STILL = "sticky left-0 z-10 bg-card pr-2 max-sm:w-[132px] max-sm:min-w-[132px] max-sm:pl-3 sm:min-w-44 after:absolute after:inset-y-0 after:right-0 after:border-r after:border-rule sm:after:hidden after:content-['']";
 export const HEAD = "type-meta font-semibold text-ink-2";
 
 /** One measure a row, the periods side by side. With more than two periods the name takes a line of its own on a phone, so that
@@ -67,8 +67,10 @@ export function YearTable({ label, rows, periods, under, quiet = false, still = 
   const longest = Math.max(50, ...rows.flatMap((row) => row.cells.map((c) => (c.reason === null ? Math.ceil(c.text.length * (wide ? 7.2 : 7.8)) + 8 : 0))));
   const columns = { "--columns": periods.length, "--column": `${longest}px` } as React.CSSProperties;
   const line = wide ? "max-sm:grid max-sm:grid-cols-[repeat(var(--columns),minmax(var(--column),1fr))]" : "";
+  // the † hangs to the right of its figure: in the last column it needs room, or the box cuts it off
+  const hangs = !quiet && rows.some((row) => row.cells.at(-1)?.failed.length);
   return (
-    <ScrollHint className={still ? "max-sm:pr-3 [direction:rtl]" : "max-sm:px-3"} fromRight={still}>
+    <ScrollHint className={cn(still ? "max-sm:pr-3 [direction:rtl]" : "max-sm:px-3", hangs && "sm:pr-2.5")} fromRight={still}>
       <table role="table" aria-label={label} className={cn("relative w-full text-sm [direction:ltr]", wide ? "max-sm:text-xs" : "max-sm:text-[13px]")} style={columns}>
         <thead role="rowgroup">
           <tr role="row" className={cn("border-b", line)}>
@@ -79,7 +81,7 @@ export function YearTable({ label, rows, periods, under, quiet = false, still = 
               <th key={key} role="columnheader" title={name} className={cn("py-2 pl-1 text-right align-bottom sm:pl-4", HEAD)}>
                 <span className="block whitespace-nowrap">{head}</span>
                 {/* every column names the day its period ended */}
-                <span className={cn("block font-normal", still && "whitespace-nowrap")} data-ends="">{formatDate(end)}</span>
+                <span className={cn("block font-normal normal-nums", still && "whitespace-nowrap")} data-ends="">{formatDate(end)}</span>
               </th>
             ))}
           </tr>
@@ -90,7 +92,7 @@ export function YearTable({ label, rows, periods, under, quiet = false, still = 
             return (
               <Fragment key={row.id}>
                 <tr role="row" data-row={row.id} className={cn(!under && "border-b last:border-b-0", line)}>
-                  <th role="rowheader" scope="row" className={cn("py-0.5 text-left font-normal", wide && "max-sm:col-span-full", still && STILL)}>
+                  <th role="rowheader" scope="row" className={cn("py-0.5 text-left font-normal", wide && "max-sm:col-span-full", still && STILL, still && n % 2 === 1 && "bg-[image:linear-gradient(var(--zebra),var(--zebra))]")}>
                     <ExplainButton label={row.label} words={row.words} details={row.details} />
                     {row.over ? <span className="type-meta block pb-1.5 leading-tight text-ink-2" data-over="">{row.over}</span> : null}
                   </th>

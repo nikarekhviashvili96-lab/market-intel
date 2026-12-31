@@ -230,6 +230,12 @@ test("REQ-1624: at 375 px every control takes the finger over at least 44 × 44 
     await companies({ revealed: true, reading: { outcome: "stored" } });
     await visit("owner", "/companies/ZZMILL");
     await expect(page.getByRole("button", { name: "Add to my list" })).toBeVisible();
+    // the quarters: eight columns beside a name that stays, and two companies' quarters side by side
+    await post("/__fake/quarters");
+    for (const path of ["/companies/ZZGRID?period=quarter", "/companies/ZZGRID?period=twelve", "/companies/compare?companies=ZZGRID,ZZVALE,ZZTOOL,ZZMILL&angle=growth&period=quarter"]) {
+      await visit("owner", path);
+      await expect(page.locator(`[data-testid="period-switch"][data-view="${path.split("period=")[1]}"]`)).toBeVisible();
+    }
     await post("/__fake/today?role=viewer");
     for (const path of VIEWER_PAGES) await visit("viewer", path);
   } finally {

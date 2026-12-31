@@ -209,6 +209,17 @@ def test_one_quarter_is_matched_to_one_quarter_only() -> None:
     assert Q.match([day("2025-03-31"), day("2025-06-28")], [day("2025-05-15")]) == [None, day("2025-05-15")]
 
 
+def test_the_cases_the_site_reads_too() -> None:
+    import json
+    from pathlib import Path
+
+    cases = json.loads((Path(__file__).parent / "fixtures" / "companies_quarters_match.json").read_text(encoding="utf-8"))["cases"]
+    assert len(cases) > 10
+    for case in cases:
+        beside = Q.match([day(one) for one in case["first"]], [day(one) for one in case["other"]])
+        assert [one and one.isoformat() for one in beside] == case["beside"], case["name"]
+
+
 def test_the_days_apart_are_given_with_both_dates() -> None:
     assert Q.apart(day("2025-09-30"), day("2025-10-31")) == 31 and Q.MOST_APART == dt.timedelta(days=45)
 

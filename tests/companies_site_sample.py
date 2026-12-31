@@ -1,7 +1,8 @@
 """The INVENTED companies of the site's browser tests (PLAN-0017 T5): python -m tests.companies_site_sample
 
 Runs the real job (ingest/companies/job.py) on an invented SEC and writes what the tables would then hold to
-web/tests/fixtures/companies-sample.json (and three more companies for Compare to companies-compare-sample.json), so that the pages are tested on rows as the job makes them. No company, number or filing
+web/tests/fixtures/companies-sample.json (three more companies for Compare to companies-compare-sample.json, and two with every quarterly
+report to companies-quarters-sample.json), so that the pages are tested on rows as the job makes them. No company, number or filing
 in it is a real one. Run this one command again after a change of the lines, the measures, the checks or the job:
 tests/test_companies_site_sample.py is red until then. The file is read by web/e2e/fake-supabase.ts and by the site's unit tests.
 """
@@ -25,6 +26,7 @@ from tests.test_companies_segments import CORPORATE, ELIMINATION, ITEM, SEG, fac
 
 OUT = Path(__file__).parent.parent / "web" / "tests" / "fixtures" / "companies-sample.json"
 BESIDE = OUT.with_name("companies-compare-sample.json")
+BY_QUARTER = OUT.with_name("companies-quarters-sample.json")
 NOW = dt.datetime(2026, 12, 28, 9, tzinfo=dt.UTC)
 YEARS = range(2021, 2027)
 COLUMNS = {
@@ -40,6 +42,9 @@ COLUMNS = {
     "additions": ("id", "created_at", "ticker"),
     "industries_current": ("company_id", "playbook", "second_playbook", "reason", "created_by"),
 }
+QUARTERS = {"quarters_current": (
+    "company_id", "kind", "item_id", "item_version", "unit", "fiscal_year", "quarter", "quarter_start", "quarter_end", "basis", "period_start", "period_end", "value",
+    "currency", "calculated", "reason", "detail", "notes", "restated", "failed_checks", "figure_ids", "close_day", "close_price")}
 
 
 def year_of(year: int) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -136,6 +141,61 @@ def beside(cik: int, scale: int, month: int, day: int, last: int, change: Any = 
     return facts
 
 
+def by_quarter(cik: int, scale: int, month: int, first: int, upto: tuple[int, int], change: Any = None, lag: int = 0) -> Facts:
+    """A company with every quarterly report since the fiscal year `first`, which ends on the last day of `month`; `upto` is the last report,
+    a year and how many of its quarters; `lag` takes the invented amounts of so many years before. A quarterly report gives the three months and the year to date of the income statement, the cash
+    flow for the year to date alone, the balance sheet, and the same of the year before. `change` alters what one report says of a period."""
+    facts: Facts = {"cik": cik, "entityName": "Invented", "facts": {}}
+
+    def end(year: int, quarter: int) -> dt.date:  # of quarter 1 to 4; 0 is the end of the year before
+        months = year * 12 + month - 1 - 3 * (4 - quarter)
+        return dt.date(months // 12 + (months % 12 == 11), (months + 1) % 12 + 1, 1) - dt.timedelta(days=1)
+
+    def three_months(year: int, quarter: int) -> dict[str, Any]:
+        flows = {name: value for name, value in year_of(year - lag)[0].items() if name not in ("litigation", "restructuring", "goodwill_impairment", "weighted_shares", "change_in_cash")}
+        parts = {name: [round(value * share) for share in (0.22, 0.24, 0.26)] for name, value in flows.items()}
+        out = {name: [*three, flows[name] - sum(three)][quarter - 1] for name, three in parts.items()}
+        return out | {"gross_profit": out["revenue"] - out["cost_of_revenue"], "change_in_cash": out["operating_cash_flow"] + out["investing_cash_flow"] + out["financing_cash_flow"]}
+
+    def report(year: int, quarter: int) -> None:
+        about = (f"{cik:010d}-{year - 2000:02d}-{quarter:06d}", (end(year, quarter) + dt.timedelta(days=35)).isoformat(), "10-K" if quarter == 4 else "10-Q")
+        for of in (year, year - 1):
+            to_date: dict[str, Any] = {}
+            for one in range(1, quarter + 1):
+                to_date = {name: to_date.get(name, 0) + value for name, value in three_months(of, one).items()}
+            shares = {"weighted_shares": year_of(of - lag)[0]["weighted_shares"]}
+            held = year_of(of - lag)[1]
+            cash = year_of(of - lag - 1)[1]["cash"] + to_date["change_in_cash"]
+            held |= {"cash": cash, "cash_flow_cash": cash, "cash_and_investments": cash + 260, "inventory": held["inventory"] - 25 * (4 - quarter)}
+            balanced(held)
+            cash_flow = {name for name in to_date if REGISTRY.lines[name].statement == "cash flow"}
+            now = {name: value for name, value in three_months(of, quarter).items() if name not in cash_flow}
+            periods = [(to_date | shares, end(of, 0)), *([(now | shares, end(of, quarter - 1))] if 1 < quarter < 4 else [])]
+            for flows, before in periods:
+                if change:
+                    change((year, quarter), of, flows, held)
+                put(facts, {name: value * scale for name, value in flows.items()}, (before + dt.timedelta(days=1)).isoformat(), end(of, quarter).isoformat(), *about)
+            put(facts, {name: value if isinstance(value, str) else value * scale for name, value in held.items()}, "", end(of, quarter).isoformat(), *about)
+        put(facts, {"shares_outstanding": (410 - 4 * (year - lag - 2021)) * scale}, "", (end(year, quarter) + dt.timedelta(days=30)).isoformat(), *about)
+
+    for year in range(first, upto[0] + 1):
+        for quarter in range(1, 5 if year < upto[0] else upto[1] + 1):
+            report(year, quarter)
+    return facts
+
+
+def moved_and_short(report: tuple[int, int], of: int, flows: dict[str, Any], held: dict[str, Any]) -> None:
+    """The report to September 2026 moves 40 million between two parts of the cash flow of the first nine months of 2025: what is made of
+    them stays empty. The report to March 2026 gives the research of the first quarter of 2025 anew: a restated figure. And in the report
+    to June 2026 the balance sheet is 12 million out: a failed check."""
+    if report == (2026, 1) and of == 2025 and "research_development" in flows:
+        flows["research_development"] += 3
+    if report == (2026, 3) and of == 2025 and "operating_cash_flow" in flows:
+        flows |= {"operating_cash_flow": flows["operating_cash_flow"] - 40, "investing_cash_flow": flows["investing_cash_flow"] + 40}
+    if report == (2026, 2) and of == 2026:
+        held["equity"] = held["total_assets"] - held["total_liabilities"] + 12
+
+
 def balanced(held: dict[str, Any]) -> None:
     """Without the tools company's failed check of 2025: assets equal liabilities and equity in every year."""
     held["equity"] = held["total_assets"] - held["total_liabilities"]
@@ -219,6 +279,8 @@ def written(db: Memory, wanted: dict[str, tuple[str, ...]], first: int = 0xC0000
             return int(value) if value == value.to_integral_value() else float(round(value, 10))
         if after and column in ("id", "measure_id", "figure_id") and isinstance(value, int) and not isinstance(value, bool):
             return value + after
+        if column == "figure_ids":
+            return [number + after for number in value]
         return value.isoformat() if isinstance(value, dt.date) else value
 
     asked = {row["id"]: row for row in db.tables["additions"]}
@@ -281,8 +343,21 @@ def made_beside() -> str:
     return written(db, {name: columns for name, columns in COLUMNS.items() if name not in ("measure_definitions", "lines")}, 0xD0000000, 500_000)
 
 
+def made_by_quarter() -> str:
+    """Two companies with their quarters (SPEC-0026, "periods never mix"), in a file of their own: ZZGRID, whose fiscal year is the calendar
+    year, with a restated cash flow and a failed check, and ZZVALE, whose year ends in January: its quarters end a month later."""
+    sec, db = Sec(), Memory()
+    sec.company(990021, "ZZGRID", by_quarter(990021, 2, 12, 2024, (2026, 3), moved_and_short), name="Invented Grid Works", sic="3490", fiscalYearEnd="1231")
+    sec.company(990022, "ZZVALE", by_quarter(990022, 1, 1, 2025, (2027, 3), lag=2), name="Invented Vale Machines", sic="3490", fiscalYearEnd="0131")
+    db.closes["ZZGRID"] = Close(dt.date(2026, 12, 24), Decimal("88.10"))
+    db.closes["ZZVALE"] = Close(dt.date(2026, 12, 24), Decimal("52.30"))
+    db.ask("ZZGRID", "ZZVALE")
+    run(db, sec)
+    return written(db, {name: columns for name, columns in (COLUMNS | QUARTERS).items() if name not in ("measure_definitions", "lines")}, 0xE0000000, 1_000_000)
+
+
 def main() -> None:
-    for out, text in ((OUT, made()), (BESIDE, made_beside())):
+    for out, text in ((OUT, made()), (BESIDE, made_beside()), (BY_QUARTER, made_by_quarter())):
         out.write_text(text, encoding="utf-8", newline="\n")
         print(out.name, {name: len(table["rows"]) for name, table in json.loads(text).items()}, len(text))
 

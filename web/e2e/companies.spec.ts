@@ -181,8 +181,8 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       const more = page.getByTestId("more");
       await more.locator("> summary").click();
       for (const part of await more.locator("details > summary").all()) await part.click();
-      await page.getByRole("table", { name: "All measures" }).getByRole("button", { name: "Revenue growth over one year", exact: true }).click();
-      await expect(open.getByTestId("explain-period").first()).toContainText("Not enough history");
+      await page.getByRole("table", { name: "All measures" }).getByRole("button", { name: "Revenue growth a year on average over five years", exact: true }).click();
+      await expect(open.getByTestId("explain-period").last()).toContainText("Not enough history");
       await open.getByRole("button", { name: "Close" }).click();
       await expect(page.getByTestId("check-not-run")).toHaveCount(5);
       await expect(page.getByTestId("check-not-run").first()).toBeVisible();
@@ -613,24 +613,26 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
     test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
     test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
 
-    test(`one-off gains at ${width} px: a sentence for each period near the large figures, and again behind a figure that rests on it`, async ({ page }) => {
+    test(`one-off gains at ${width} px: the sentence of the chosen period near the large figures, and again behind a figure that rests on it`, async ({ page }) => {
       await fetch(`${FAKE_URL}/__fake/one-off-gains`, { method: "POST" });
       await logIn(page);
       await page.goto(PAGE);
-      await expect(page.getByTestId("not-the-business"), "one box for both periods").toHaveCount(1);
+      await expect(page.getByTestId("not-the-business"), "one box").toHaveCount(1);
       const said = page.getByTestId("not-the-business-period");
-      await expect(said).toHaveCount(2);
-      await expect(said.nth(0)).toContainText("In the twelve months to Sep 30, 2026, $1.45 billion of income did not come from the business itself");
-      await expect(said.nth(1)).toContainText("In fiscal 2026, a gain of $860 million on things the company sold is not income of the business itself.");
+      await expect(said, "Annual names the fiscal year alone").toHaveCount(1);
+      await expect(said.nth(0)).toContainText("In fiscal 2026, a gain of $860 million on things the company sold is not income of the business itself.");
       await expect(said.nth(0)).toBeVisible(); // the page comes in parts: its text is there before it is shown
       expect((await said.nth(0).boundingBox())!.y, "right under the large figures").toBeGreaterThan((await page.getByTestId("tiles").boundingBox())!.y);
-      expect((await said.nth(1).boundingBox())!.y).toBeLessThan((await page.getByTestId("summary").boundingBox())!.y);
+      expect((await said.nth(0).boundingBox())!.y).toBeLessThan((await page.getByTestId("summary").boundingBox())!.y);
       expect(await faults(page, phone)).toBe("");
       await look(page, "one-off-gains", width, { scan: phone ? BOTH : [], whole: false });
       await part(page, "not-the-business", "one-off-gains-box", width);
       await page.getByTestId("tile").nth(1).click();
       await expect(page.getByTestId("explain").getByTestId("explain-period").first()).toContainText("Operating income of fiscal 2026 may include a gain of $860 million on things the company sold: this figure rests on it.");
       await look(page, "one-off-gains-words", width, { whole: false });
+      await page.goto(`${PAGE}?period=twelve`);
+      await expect(said).toHaveCount(1);
+      await expect(said).toContainText("In the twelve months to Sep 30, 2026, $1.45 billion of income did not come from the business itself");
     });
   });
 }

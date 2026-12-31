@@ -95,8 +95,9 @@ function quarterly(stored: Stored, page: Page): Pick<Shown, "said" | "sheet"> {
   const newest = periods.at(-1)!;
   const priced = new Set([...rows.keys()].filter((id) => stands(id, newest.end)?.close_day));
   const closes = new Set([...priced].map((id) => stands(id, newest.end)!.close_day!));
-  const same = periods.length - 5; // the same quarter of the year before, four columns to the left where all of them are there
-  const before = same >= 0 && periods[same].head.slice(0, 2) === newest.head.slice(0, 2) ? periods[same] : null;
+  // the same quarter of the year before, by its name: a quarter between them may be missing
+  const same = periods.findIndex((p) => p.head === newest.head.replace(/\d+$/, (year) => String(Number(year) - 1)));
+  const before = same >= 0 ? periods[same] : null;
   const ends = new Set(periods.map((p) => formatDate(p.end)));
   const { withClose, ...parts } = blocks(stored, page, rows, priced);
   return {
