@@ -37,6 +37,9 @@ REPORT = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/[1-9][0-9]{0,9}/
 REVENUE = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax")
 FEWEST_IN_FRAME = 100  # companies; a frame of a whole year holds thousands
 MOST_REVENUE = Decimal("1.5e12")  # dollars a year; above it somebody filed in the wrong unit
+MOST_FLOAT = Decimal("2e13")  # dollars of a public float; the largest of 2026 are near 4e12
+# the public float of a quarter's day, for this job's reader and the proof's: no other may ask it
+FLOAT = re.compile(r"https://data\.sec\.gov/api/xbrl/frames/dei/EntityPublicFloat/USD/CY20[0-9]{2}Q[1-4]I\.json")
 NEAR = 25  # times as large or as small: still a similar size. The largest companies have few of their own size
 SIZE_ONLY = 3  # times, when nothing but the size speaks for it
 ENOUGH = 8  # good peers of a company after which no more industries are asked for it: six to show and two in place of removed ones
@@ -159,15 +162,21 @@ def propose(own: Filer, others: Iterable[Filer], named: Sequence[Named] = ()) ->
 
 
 # ── what is known of the others ────────────────────────────────────────────────────────────────────────────────────
-def of_frame(answer: Any) -> dict[str, tuple[Decimal, dt.date]]:
-    """The SEC's number → (amount, last day); nothing when the answer has another shape or is too short to be a year of everybody."""
+def float_frame(year: int, quarter: int) -> str:
+    """The public float every company states for one day of a quarter (peer_score.py). FROM MEMORY: the form of the address; the proof shows it."""
+    return f"https://data.sec.gov/api/xbrl/frames/dei/EntityPublicFloat/USD/CY{year}Q{quarter}I.json"
+
+
+def of_frame(answer: Any, *, most: Decimal = MOST_REVENUE, signed: bool = False) -> dict[str, tuple[Decimal, dt.date]]:
+    """The SEC's number → (amount, last day); nothing when the answer has another shape or is too short to be a year of everybody. `signed`:
+    a loss is an amount too (an income); `most`: the largest amount believed."""
     rows = answer.get("data") if isinstance(answer, dict) else None
     found: dict[str, tuple[Decimal, dt.date]] = {}
     for row in rows if isinstance(rows, list) else ():
         if not isinstance(row, dict) or type(row.get("cik")) is not int or type(row.get("val")) not in (int, Decimal) or not isinstance(row.get("end"), str):
             continue
         value = Decimal(row["val"])
-        if not 0 < row["cik"] < 10**10 or not 0 < value <= MOST_REVENUE or not re.fullmatch(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}", row["end"]):
+        if not 0 < row["cik"] < 10**10 or not (-most if signed else 0) < value <= most or value == 0 or not re.fullmatch(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}", row["end"]):
             continue
         try:
             found[str(row["cik"])] = (value, dt.date.fromisoformat(row["end"]))
