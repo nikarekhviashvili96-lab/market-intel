@@ -60,6 +60,7 @@ class Database:
         self.basis: list[tuple] = []  # series, date, raw close, split ratio, dividend, as_of, source, run id
         self.runs: list[tuple] = []
         self.known_sources: set[str] = set()  # of READ_FROM's: none, as before their migration
+        self.companies: set[str] | None = set()  # the tickers of the page Companies; None: before their migration
 
     def __enter__(self) -> "Database":
         return self
@@ -112,6 +113,11 @@ class Database:
                            for sid, private in self.registry])
         if "quote_currency from core.series" in sql:
             return Result([])
+        if sql == "select * from companies.track_prices()":
+            if self.companies is None:  # the code is deployed before the migration
+                raise psycopg.errors.UndefinedFunction("function companies.track_prices() does not exist")
+            self.registry.extend((sid, True) for sid in sorted(self.companies) if sid not in dict(self.registry))
+            return Result([(sid,) for sid in sorted(self.companies)])
         if "portfolio.tracked_symbols" in sql:
             return Result([(sid,) for sid in sorted(self.tracked)])
         if "max(o.observation_date) from markets.observations o join" in sql:
@@ -397,3 +403,48 @@ def test_a_database_without_the_function_does_not_fail_the_daily_run_and_starts_
     assert asked == [(("HID", "PUB"), ago(30), TODAY)], f"the window only: {asked}"
     assert "PUB: success via yahoo" in out.out, out.out
     assert all(len(r) == 7 for r in db.runs[1:]), db.runs
+
+
+# --- the companies of the page Companies (the owner's order of 2026-12-31, "the list with daily prices")
+
+
+def test_every_company_of_the_site_gets_its_daily_close_and_its_history_and_the_log_names_none(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list = []
+    db = daily(monkeypatch, {"PUB": PUB, "HID": HID, "INVCO": HID}, asked)
+    db.companies = {"INVCO"}
+    assert M.main(["--no-feeds"]) == 0
+    out = capsys.readouterr()
+    began = {sid: start for symbols, start, _ in reversed(asked) for sid in symbols}  # the first question for each
+    assert began["INVCO"] == history_start(TODAY, "Daily", "yahoo", True) and began["PUB"] == ago(30), asked
+    assert sorted(r[1] for r in db.obs if r[0] == "INVCO") == sorted(HID)
+    assert "companies: a daily close is asked for 1 tickers" in out.out and "INVCO" not in out.out + out.err, out.out
+
+
+def test_without_the_function_of_the_companies_the_daily_run_goes_on_as_before(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list = []
+    daily(monkeypatch, {"PUB": PUB, "HID": HID}, asked).companies = None
+    assert M.main(["--no-feeds"]) == 0
+    assert asked == [(("HID", "PUB"), ago(30), TODAY)]
+    assert "no price is fetched for them alone (UndefinedFunction)" in capsys.readouterr().out
+
+
+def test_a_company_yahoo_has_no_price_for_does_not_make_every_day_a_full_check(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list = []
+    db = daily(monkeypatch, {"PUB": PUB, "HID": HID}, asked)  # Yahoo does not know GONECO
+    db.companies = {"GONECO"}
+    a_pass(db, KIND_BASIS_BACKFILL, 8)
+    assert M.main(["--no-feeds"]) == 0
+    out = capsys.readouterr()
+    assert "weekly full check: success; 3 price series, 0 failed" in out.out and "GONECO" not in out.out + out.err, out.out
+    assert [r[4] for r in db.runs if len(r) == 8 and r[7] == KIND_FULL_CHECK] == ["success"]
+    db.tracked = {"HID", "GONECO"}  # one the owner follows himself still counts: he can take it off his list
+    db.runs.clear()
+    a_pass(db, KIND_BASIS_BACKFILL, 8)
+    assert M.main(["--no-feeds"]) == 0
+    assert "weekly full check: failed; 3 price series, 1 failed" in capsys.readouterr().out
