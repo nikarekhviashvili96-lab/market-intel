@@ -67,8 +67,8 @@ describe("the stored rows on the page", () => {
     expect(page.years.map((p) => p.head)).toEqual(["2022", "2023", "2024", "2025", "2026"]);
     expect(page.years.at(-1)!.name).toBe("Fiscal 2026, ended Jun 30, 2026");
     expect(page.twelve!.head).toBe("12 months to Sep 2026");
-    expect(texts(row(page.business, "revenue_shown"))).toEqual(["7.81bn", "8.46bn", "8.29bn", "9.18bn", "10.24bn", "10.62bn"]);
-    expect(texts(row(page.business, "revenue_growth"))).toEqual(["9.7%", "8.3%", "−2.0%", "10.7%", "11.5%", "too little history"]);
+    expect(texts(row(page.more.measures, "revenue_shown"))).toEqual(["7.81bn", "8.46bn", "8.29bn", "9.18bn", "10.24bn", "10.62bn"]);
+    expect(texts(row(page.more.measures, "revenue_growth"))).toEqual(["9.7%", "8.3%", "−2.0%", "10.7%", "11.5%", "too little history"]);
   });
 
   it("the last twelve months that are the fiscal year itself are no column of their own", () => {
@@ -80,7 +80,7 @@ describe("the stored rows on the page", () => {
   it("every shown value is a stored one, and every one that has a value names its figures and a report with a link", () => {
     const stored = tool();
     const values = new Set([...stored.measures.map((m) => m.value), ...stored.figures.map((f) => f.value)]);
-    const rows = [...page.business, ...page.quality, ...page.debt, ...page.oneOffs.named, ...page.cash, ...page.more.measures, ...page.more.statements.flatMap((s) => s.rows)];
+    const rows = [...page.quality, ...page.debt, ...page.oneOffs.named, ...page.cash, ...page.more.measures, ...page.more.statements.flatMap((s) => s.rows)];
     expect(rows.length).toBeGreaterThan(80);
     const names = page.years.map((p) => p.name).reverse();
     for (const r of rows) {
@@ -102,7 +102,7 @@ describe("the stored rows on the page", () => {
   });
 
   it("a restated value is the last reported one, is marked, and the first one stands under More detail (AC-2604)", () => {
-    const revenue = row(page.business, "revenue_shown").cells[3];
+    const revenue = row(page.more.measures, "revenue_shown").cells[3];
     expect([revenue.text, revenue.restated]).toEqual(["9.18bn", true]);
     const found = page.more.restated.find((r) => r.what === "Revenue, Jul 1, 2024 to Jun 30, 2025")!;
     expect([found.first, found.last]).toEqual(["$9.11 billion", "$9.18 billion"]);
@@ -135,7 +135,7 @@ describe("the stored rows on the page", () => {
   it("the failed check is named with its difference and marks the values that rest on it; checks not run are said and not counted (AC-2605)", () => {
     expect(page.checks.failed).toEqual([{ name: "the balance sheet balances", day: "Jun 30, 2025", difference: "$12 million", reports: expect.any(Array), touches: ["fiscal 2025", "fiscal 2026"] }]);
     expect(page.checks.failed[0].reports).toHaveLength(2);
-    expect(row(page.business, "revenue_shown").cells[3].failed).toEqual(["the balance sheet balances"]);
+    expect(row(page.more.measures, "revenue_shown").cells[3].failed).toEqual(["the balance sheet balances"]);
     expect(page.checks.notRun).toHaveLength(5);
     expect(page.checks.notRun[0].because).toMatch(/ is not in this document$/);
     expect(dom(html).querySelector('[data-testid="checks"]')!.textContent).toContain(`${page.checks.passed} checks passed and 5 checks could not run`);
@@ -298,7 +298,7 @@ describe("the page as a reader meets it (the owner's order of 2026-12-29, a to e
   });
   it("b: revenue as bars with its growth, the margins as lines, cash flow against profit, and where the cash went", () => {
     const bars = [...main.querySelectorAll('[data-testid="revenue-picture"] [data-bar]')].map((b) => Number(b.getAttribute("data-value")));
-    expect(bars).toEqual(row(page.business, "revenue_shown").cells.slice(0, 5).map((c) => c.value));
+    expect(bars).toEqual(row(page.more.measures, "revenue_shown").cells.slice(0, 5).map((c) => c.value));
     expect([...main.querySelectorAll('[data-testid="revenue-picture"] [data-growth]')].map((g) => g.textContent)).toEqual(["+9.7%", "+8.3%", "−2.0%", "+10.7%", "+11.5%"]);
     const margins = main.querySelector('[data-testid="margins-picture"]')!;
     expect([...margins.querySelectorAll("[data-line]")].map((l) => l.getAttribute("data-line"))).toEqual(MARGINS);
@@ -438,7 +438,7 @@ describe("what the review of the new page found (2026-12-30, C1 to C8)", () => {
     expect(amounts.map((b) => b.textContent)).toEqual(["7.81bn", "8.46bn", "8.29bn", "9.18bn", "10.24bn"]);
     expect(amounts.at(-1)!.getAttribute("aria-label")).toBe("Revenue, Fiscal 2026, ended Jun 30, 2026: $10.24 billion, 10.24bn"); // the whole figure, and the words a reader sees
     expect(growths.map((b) => b.textContent)).toEqual(["2022 +9.7%", "2023 +8.3%", "2024 −2.0%", "2025 +10.7%", "2026 +11.5%"]);
-    expect(growths[2].getAttribute("aria-label")).toBe(`${row(page.business, "revenue_growth").label}, ${page.years[2].name}: −2.0%, 2024 −2.0%`);
+    expect(growths[2].getAttribute("aria-label")).toBe(`${row(page.more.measures, "revenue_growth").label}, ${page.years[2].name}: −2.0%, 2024 −2.0%`);
     for (const button of [...amounts, ...growths]) {
       expect(button.closest('[aria-hidden="true"]'), "a button is never hidden from a screen reader").toBeNull();
       expect(button.className, "as wide as its column; the browser test measures the 44 px").toContain("w-full");

@@ -6,8 +6,8 @@
 import { formatDate } from "@/lib/format";
 import type { Definition, FigureRow, MeasureRow, QuarterRow, Stored } from "./load";
 import type { Shown } from "./periods";
-import { reportOrder, type Period } from "./view";
-import { long, percent, plainDays, short, type Unit } from "./words";
+import { NET_CASH, reportOrder, wordsBelowZero, type Period } from "./view";
+import { long, percent, plainDays, short, upper, type Unit } from "./words";
 
 export type Op = "+" | "-" | "*" | "/";
 export type Node = { is: "number"; value: number } | { is: "name"; name: string } | { is: "call"; fn: string; args: Node[] } | { is: "minus"; of: Node } | { is: "op"; op: Op; left: Node; right: Node };
@@ -75,7 +75,7 @@ export type Filled = {
   /** The reports it stands in, by their place in the page's list. */
   reports: number[];
 };
-export type InPeriod = { result: string; parts: Filled[] } | { why: string };
+export type InPeriod = { result: string; /** The page's words beside a multiple below zero: "More cash than debt". */ said?: string; parts: Filled[] } | { why: string };
 export type Formula = {
   id: string;
   /** The everyday name, and the exact one of the registry. */
@@ -162,7 +162,7 @@ export function buildFormulas(stored: Stored, periods: readonly Period[], view: 
   // ── the drawing: one for each definition, without any figure ──
   const nameOf = ({ name, kind }: Pick<Leaf, "name" | "kind">): string => {
     const measure = newest.get(name);
-    return kind === "close" ? "Stored closing price" : kind === "line" ? (lines.get(name)?.name ?? name) : measure ? everyday(measure) : name;
+    return kind === "close" ? "Last closing price" : kind === "line" ? (lines.get(name)?.name ?? name) : measure ? everyday(measure) : name;
   };
   function draw(expression: string): { tree: Drawn; leaves: Leaf[] } {
     const leaves: Leaf[] = [];
@@ -207,7 +207,7 @@ export function buildFormulas(stored: Stored, periods: readonly Period[], view: 
   }
 
   // ── the figures of one period ──
-  const missing = (leaf: Pick<Leaf, "name" | "kind">): Why => new Why(`“${nameOf(leaf)}” is not stored by itself for a period this formula needs.`);
+  const missing = (leaf: Pick<Leaf, "name" | "kind">): Why => new Why(`We do not have “${nameOf(leaf)}” for one of the periods this formula needs.`);
   function lineValue(name: string, stand: Standing, when: When, period: Period): Value | null {
     const line = lines.get(name)!;
     const used = stand.figures.filter((f) => f.line_id === name && f.segment === null);
@@ -294,6 +294,7 @@ export function buildFormulas(stored: Stored, periods: readonly Period[], view: 
     } catch (error) {
       if (error instanceof Why) never = error.message;
     }
+    const below = (value: number, period: Period) => wordsBelowZero(id, value, standing(id.replace("_to_ebitda", ""), period)?.value);
     const fill = (stand: Standing, value: number, period: Period): InPeriod => {
       if (!drawing) return { why: never };
       const its = stored.definitions.find((d) => d.id === id && d.version === stand.version);
@@ -301,8 +302,9 @@ export function buildFormulas(stored: Stored, periods: readonly Period[], view: 
       try {
         const values = drawing.leaves.map((leaf) => leafValue(leaf, stand, leaf.when, period));
         const again = evaluate(drawing.tree, values.map((v) => v.value));
-        if (!(Math.abs(again - value) <= 1e-6 * Math.max(Math.abs(value), Math.abs(again), 1e-3))) return { why: "The figures stored by themselves do not lead to exactly this result, so no formula is drawn." };
-        return { result: write(value, stand.unit, stand.currency), parts: values.map(({ text, period, place, made, documents }) => ({ text, period, place, made, reports: documents.flatMap((d) => placeOf.get(d) ?? []).sort((a, b) => a - b) })) };
+        if (!(Math.abs(again - value) <= 1e-6 * Math.max(Math.abs(value), Math.abs(again), 1e-3))) return { why: "Our figures do not add up to exactly this result, so no formula is shown." };
+        const said = below(value, period);
+        return { result: write(value, stand.unit, stand.currency), ...(said ? { said: upper(said) } : {}), parts: values.map(({ text, period, place, made, documents }) => ({ text, period, place, made, reports: documents.flatMap((d) => placeOf.get(d) ?? []).sort((a, b) => a - b) })) };
       } catch (error) {
         if (error instanceof Why) return { why: error.message };
         throw error;
@@ -323,8 +325,11 @@ export function buildFormulas(stored: Stored, periods: readonly Period[], view: 
       // an empty cell has a reason of its own, and today's window says it
       at: Object.fromEntries(stands.flatMap((stand, i) => (stand && stand.value !== null ? [[periods[i].name, fill(stand, stand.value, periods[i])] as const] : []))),
       history: periods.length < 2 || stands.some((s) => s?.close) ? [] : periods.map((p, i) => {
-        const stand = stands[i];
-        return stand && stand.value !== null ? { name: p.name, head: p.head, value: stand.value, text: short(stand.value, stand.unit) } : { name: p.name, head: p.head, value: null, text: null };
+        const [stand, { name, head }] = [stands[i], p];
+        if (!stand || stand.value === null) return { name, head, value: null, text: null };
+        // as in the row: a multiple below zero is told in words, and one that means nothing has no point
+        const said = below(stand.value, p);
+        return { name, head, value: said && said !== NET_CASH ? null : stand.value, text: said ? (said === NET_CASH ? "net cash" : "no meaning") : short(stand.value, stand.unit) };
       }),
     };
   }

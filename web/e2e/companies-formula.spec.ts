@@ -181,6 +181,58 @@ for (const [width, height, phone] of [[375, 812, true], [768, 1024, false], [144
       await expect(page.getByTestId("explain")).toContainText("Revenue as the company reports it.");
     });
 
+    if (phone) {
+      test("the sheet at the end of the page: a row low on the screen stays free when a part is opened; the page is given back as it was", async ({ page }) => {
+        await logIn(page);
+        await page.goto("/companies/ZZGRID?period=twelve");
+        const panel = panelOf(page);
+        await page.getByTestId("more").locator("> summary").click();
+        // a company with one report: its last formulas stand less than a sheet's height above the end of the page
+        await page.addStyleTag({ content: '[data-testid="more"] li + li { display: none }' });
+        const row = page.getByTestId("more").locator("tr:has([data-testid='formula-sign'])").filter({ hasText: /^Market value/ }).last(); // its sheet has room to grow
+        const figure = row.locator("[data-figure]").first();
+        const state = () => page.evaluate(() => [document.body.style.paddingBottom, document.documentElement.scrollHeight]);
+        await bring(figure, 0.8);
+        expect(await row.evaluate((el) => document.documentElement.scrollHeight - window.scrollY - el.getBoundingClientRect().bottom), "near the end").toBeLessThan(400);
+        const [before, was] = [await scrolled(page), await state()];
+        await figure.tap();
+        await clear(page, [figure], "a low row");
+        expect(parseFloat((await state())[0] as string), "room was added").toBeGreaterThan(0);
+        const parts = panel.getByTestId("formula-parts").getByRole("button");
+        for (let i = 0; i < (await parts.count()); i++) {
+          await parts.nth(i).tap();
+          await expect(panel.getByTestId("formula-part").nth(i)).toBeVisible();
+          await clear(page, [figure], `a low row, part ${i} opened`);
+        }
+        await page.keyboard.press("Escape");
+        await expect(figure).toBeFocused();
+        expect([await scrolled(page), await state()]).toEqual([before, was]);
+      });
+    } else {
+      test(`the formula panel at ${width} px with the keyboard alone: focus goes in, and Tab past either end leads back to the figure`, async ({ page }) => {
+        await logIn(page);
+        await page.goto(PAGE, { waitUntil: "networkidle" }); // a key pressed before the page listens opens nothing
+        const panel = panelOf(page);
+        const tile = page.locator('button[data-testid="tile"][data-of="operating_margin"]');
+        await tile.focus();
+        await page.keyboard.press("Enter");
+        await expect(panel).toBeFocused();
+        const stops = await panel.locator("button:visible, a[href]:visible").count();
+        for (let i = 0; i < stops; i++) {
+          await page.keyboard.press("Tab");
+          expect(await panel.evaluate((el) => el.contains(document.activeElement)), `stop ${i}`).toBe(true);
+        }
+        await page.keyboard.press("Tab");
+        await expect(panel).toHaveCount(0);
+        await expect(tile).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(panel).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await expect(panel).toHaveCount(0);
+        await expect(tile).toBeFocused();
+      });
+    }
+
     test(`the formula panel at ${width} px in Quarterly and Last 12 months`, async ({ page }) => {
       test.setTimeout(90_000);
       await logIn(page);
