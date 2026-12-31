@@ -19,6 +19,9 @@ export type Field = Driver | Shared;
 /** `cost_of_debt_from`: which of the cost of debt and its spread counts, "cost" or "spread", when both are his (§4m, rule 5). */
 export type Mine = { shared?: { [S in Shared | "cost_of_debt_from"]?: string } } & { [C in Case]?: { [D in Driver]?: string } };
 
+/** Years of a driver the owner typed, for one case: the year as text, "1" to "10", and its value as text. */
+export type TypedYears = { case: Case; years: { [D in Driver]?: Record<string, string> } };
+
 export type Num = { exact: string; text: string };
 export type Line = { id: string; case: string; sentence: string };
 const ORIGINS = ["suggestion", "mine", "follows", "not used", "not counted", "missing"] as const;
@@ -292,6 +295,124 @@ export function readValuation(raw: unknown): Valuation {
       cut: atLimit(asIf && asIf.growth, arr(all.growth_cut_cases, "growth_cut_cases")),
     },
   };
+}
+
+// ------------------------------------------------------------------------------------------------ the valuation lab (D-772)
+/** The parts of the lab a request may ask for (ingest/valuation/lab.py). "views" is light; the other two are asked for alone. */
+export const LAB_PARTS = ["views", "one_at_a_time", "growth_by_margin"] as const;
+export type LabPart = (typeof LAB_PARTS)[number];
+export const readLabParts = (raw: unknown): LabPart[] | null =>
+  Array.isArray(raw) && raw.length > 0 && raw.every((one) => LAB_PARTS.some((known) => known === one)) ? LAB_PARTS.filter((known) => raw.includes(known)) : null;
+
+type Origin = string;
+/** One part of the value of one share, in dollars a share on the day of the value; the parts add up to `value`. */
+export type WalkPart = { id: string; amount: Num; per_share: Num };
+export type Walk = { day: "price" | "balance sheet"; timing: string; years_first: [number, number]; years_later: [number, number]; parts: WalkPart[]; sum: Num; value: Num; /** The value as shown less the parts as shown: a cent or two. */ rounding: Num };
+export type ForecastYear = {
+  year: number; revenue: Num; growth: Num; growth_origin: Origin; margin: Num; margin_origin: Origin; operating_profit: Num; tax_rate: Num; tax: Num; nopat: Num;
+  sales_to_capital: Num; sales_to_capital_origin: Origin; reinvestment: Num; free_cash_flow: Num; invested_capital: Num; return_on_capital: Num | null; return_on_capital_reason: string | null;
+};
+/** A step of the cost of capital: its value and the ids of the steps its formula takes. An input carries where it comes from. */
+export type CostStep = { id: string; value: Num | string | null; operands: string[]; origin: Origin; source: string | null; date: string | null };
+export type CostOfCapital = { direct: boolean; line: string | null; carried_at: Num | null; steps: CostStep[] };
+export type BridgeLine = { step: number; id: string; sign: string; amount: Num | null; origin: Origin };
+export type Discounting = {
+  timing: string;
+  years: { year: number; free_cash_flow: Num; factor: Num; present_value: Num }[];
+  years_sum: Num;
+  terminal: Record<"operating_profit_last_year" | "growth_forever" | "tax_rate" | "nopat" | "return_new_capital" | "reinvestment" | "free_cash_flow" | "cost_of_capital" | "value" | "factor" | "present_value" | "share", Num> & { reinvestment_rate: Num | null };
+  operating_assets: Num; bridge: BridgeLine[]; equity: Num; shares: Num | null; per_share_balance_day: Num | null;
+  carry: { rate: Num; days: number; factor: Num; per_share_price_day: Num } | null;
+};
+export type LabCase = { summary: Walk | null; forecast: { years: ForecastYear[] } | null; cost_of_capital: CostOfCapital | null; discounting: Discounting | null };
+export type Scenario = {
+  assumptions: Record<string, { used: Num | string | null; suggestion: Num | string | null; origin: Origin }>;
+  value: Num | null; at_suggestions: Num | null; difference: Num | null; cost_of_capital: Num | null; operating_assets: Num | null; equity: Num | null; terminal_share: Num | null; refusals: Line[];
+};
+/** One bar of the football field: a range with its middle, or the reason why there is none. Nothing is averaged. */
+export type Bar = { id: string; kind: "method" | "orientation"; low: Num | null; middle: Num | null; high: Num | null; how: string; independent_of_dcf: boolean; reason: string | null; figures: Record<string, unknown> };
+/** A cell of history: null with its reason under the same name and "_reason". */
+export type HistoryYear = { fiscal_year: number; end: string } & Record<string, Num | string | number | null>;
+export type LabViews = {
+  return_on_capital_basis: { name: string; said: string };
+  /** Under the table of the cost of capital against growth for ever: it moves the cost of capital alone, the slider lets the return on new capital follow. */
+  cost_and_growth_said: string;
+  cases: Partial<Record<Case, LabCase>>;
+  scenarios: { cases: Partial<Record<Case, Scenario>>; mine: { changes: unknown[]; together: unknown; line: string | null } | null };
+  football_field: Bar[];
+  history: { years: HistoryYear[]; free_cash_flow_said: string };
+};
+export type MovedEnd = { to: Num | null; value: Num | null; dollars: Num | null; reason: string | null };
+export type OneAtATime = { base: Num; lines: { id: string; unit: string; used: Num | null; moved_to: string; low: MovedEnd; high: MovedEnd }[] };
+export type GrowthByMargin = { reason: string | null; growth_rates: Num[]; margins: Num[]; step: Num; rows: { growth: Num; margin: Num; value: Num | null; reason: string | null }[][] };
+export type Lab = { parts: LabPart[]; views?: LabViews; one_at_a_time?: OneAtATime | null; growth_by_margin?: GrowthByMargin | null };
+
+/** A difference in dollars between two figures: its text is that of the two as they are shown, so it may stand a cent beside its exact value. */
+const APART = ["dollars", "apart"];
+/** Every number anywhere in the lab is the engine's pair of exact value and text, and one number. */
+function everyNumber(raw: unknown, where: string, loose = false): void {
+  if (Array.isArray(raw)) return raw.forEach((one, at) => everyNumber(one, `${where}.${at}`));
+  if (typeof raw !== "object" || raw === null) return;
+  if ("exact" in raw || "text" in raw) {
+    const { exact, text } = raw as Rec;
+    if (!loose) return void num(raw, where);
+    if (typeof exact !== "string" || typeof text !== "string" || !EXACT.test(exact) || !TEXT.test(text)) wrong(where);
+    return;
+  }
+  for (const [name, value] of Object.entries(raw)) everyNumber(value, `${where}.${name}`, APART.includes(name));
+}
+/** A value, or the reason why there is none: never both, never neither. */
+const oneOfTwo = (value: unknown, reason: unknown, where: string): void => {
+  if ((value === null) === (reason === null) || (reason !== null && typeof reason !== "string")) wrong(where);
+};
+
+/** The lab beside the answer, read strictly: the shape of each part, every number, a bar and a cell with a value or its reason. The page
+ *  shows the texts and calculates nothing. */
+export function readLab(raw: unknown): Lab {
+  const lab = rec(raw, "lab");
+  const parts = readLabParts(lab.parts) ?? wrong("lab.parts");
+  everyNumber(lab, "lab");
+  if (parts.some((part) => !(part in lab)) || Object.keys(lab).some((name) => name !== "parts" && !parts.some((part) => part === name))) wrong("lab.parts");
+  if (parts.includes("views")) {
+    const views = rec(lab.views, "lab.views");
+    str(rec(views.return_on_capital_basis, "lab.views.return_on_capital_basis").name, "lab.views.return_on_capital_basis");
+    str(views.cost_and_growth_said, "lab.views.cost_and_growth_said");
+    for (const [name, one] of Object.entries(rec(views.cases, "lab.views.cases"))) {
+      if (!CASES.some((known) => known === name)) wrong("lab.views.cases");
+      const { summary, forecast, cost_of_capital: cost, discounting } = rec(one, `lab.views.cases.${name}`);
+      if (summary !== null) arr(rec(summary, `${name}.summary`).parts, `${name}.summary.parts`).forEach((part) => str(rec(part, `${name}.summary.parts`).id, `${name}.summary.parts`));
+      if (forecast !== null)
+        arr(rec(forecast, `${name}.forecast`).years, `${name}.forecast.years`).forEach((year) => oneOfTwo(rec(year, `${name}.forecast`).return_on_capital, rec(year, `${name}.forecast`).return_on_capital_reason, `${name}.forecast.return_on_capital`));
+      if (cost !== null) arr(rec(cost, `${name}.cost_of_capital`).steps, `${name}.cost_of_capital.steps`).forEach((step) => arr(rec(step, `${name}.cost_of_capital.steps`).operands, `${name}.cost_of_capital.steps`));
+      if (discounting !== null) arr(rec(discounting, `${name}.discounting`).years, `${name}.discounting.years`);
+    }
+    rec(rec(views.scenarios, "lab.views.scenarios").cases, "lab.views.scenarios.cases");
+    arr(rec(views.history, "lab.views.history").years, "lab.views.history.years");
+    for (const one of arr(views.football_field, "lab.views.football_field")) {
+      const bar = rec(one, "lab.views.football_field");
+      str(bar.id, "football_field.id");
+      str(bar.how, "football_field.how");
+      yes(bar.independent_of_dcf, "football_field.independent_of_dcf");
+      rec(bar.figures, "football_field.figures");
+      if (bar.kind !== "method" && bar.kind !== "orientation") wrong("football_field.kind");
+      oneOfTwo(bar.low, bar.reason, "football_field.low");
+      if ((bar.low === null) !== (bar.high === null) || (bar.low === null) !== (bar.middle === null)) wrong("football_field.range");
+    }
+  }
+  const one = maybe(lab.one_at_a_time ?? null, "lab.one_at_a_time", rec);
+  for (const each of one ? arr(one.lines, "lab.one_at_a_time.lines") : []) {
+    const line = rec(each, "lab.one_at_a_time.lines");
+    str(line.id, "lab.one_at_a_time.lines");
+    for (const end of [rec(line.low, "lab.one_at_a_time.low"), rec(line.high, "lab.one_at_a_time.high")]) oneOfTwo(end.value, end.reason, "lab.one_at_a_time.value");
+  }
+  const table = maybe(lab.growth_by_margin ?? null, "lab.growth_by_margin", rec);
+  if (table) {
+    const rows = arr(table.rows, "lab.growth_by_margin.rows").map((row) => arr(row, "lab.growth_by_margin.rows"));
+    const whole = [rows, ...rows, arr(table.growth_rates, "lab.growth_by_margin"), arr(table.margins, "lab.growth_by_margin")].every((all) => all.length === STEPS);
+    if (table.reason === null ? !whole : typeof table.reason !== "string" || rows.length > 0) wrong("lab.growth_by_margin");
+    rows.flat().forEach((cell) => oneOfTwo(rec(cell, "lab.growth_by_margin.rows").value, rec(cell, "lab.growth_by_margin.rows").reason, "lab.growth_by_margin.rows"));
+  }
+  return lab as unknown as Lab;
 }
 
 export const VALUATION_PATH = "/api/companies/valuation";

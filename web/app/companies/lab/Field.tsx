@@ -1,0 +1,139 @@
+"use client";
+
+// The football field (D-774; the owner's repairs of 2026-12-31): one bar for each method from low to high with its middle marked, and the price
+// as one line through all. A method without figures shows its name in grey and the reason, and no shape. What is there for orientation has the
+// second line colour. A bar opens its working, and in the full form each can be switched off. Nothing is averaged.
+import { useId, useState, type CSSProperties } from "react";
+import { SectionCard } from "@/app/components/SectionCard";
+import { field, isDrawn, isPoint, type Drawn, type Placed } from "@/lib/companies/lab-picture";
+import { barAbout, barName, LAB, notHanded } from "@/lib/companies/lab-words";
+import type { Bar, Num } from "@/lib/companies/valuation";
+import { dollars, whole } from "@/lib/companies/valuation-words";
+import { cn } from "@/lib/utils";
+import BarWorking from "./BarWorking";
+
+const ROOM = 2; // percent free at both ends
+const PLOT = "relative sm:mx-[68px]"; // a figure stands beside each end of a bar, whatever the width of the card
+const COLUMNS = { full: "sm:grid-cols-[minmax(0,230px)_minmax(0,1fr)]", small: "sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]" };
+
+export default function Field({ title, caption, bars, price, old, small = false }: { title: string; caption?: string; bars: Bar[]; price: Num | null; old: boolean; /** Summary: only the bars that have figures, no switches. */ small?: boolean }) {
+  const [off, setOff] = useState<string[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const id = useId();
+  const columns = small ? COLUMNS.small : COLUMNS.full;
+  const there = small ? bars.filter(isDrawn) : bars;
+  const drawn = there.filter(isDrawn).filter((bar) => !off.includes(bar.id));
+  const placed = field(drawn, price, ROOM);
+  return (
+    <SectionCard label={title} title={title} caption={caption}>
+      <div className={cn("flex flex-col max-sm:px-3", old && "text-ink-3")} data-testid={small ? "lab-field-small" : "lab-field"} data-old={old}>
+        {there.map((bar) => {
+          const at = isDrawn(bar) ? placed.bars[drawn.indexOf(bar)] : undefined;
+          const shown = open === bar.id;
+          return (
+            <div key={bar.id} data-bar={bar.id}>
+              <div className={cn("grid items-center gap-x-3 border-t max-sm:gap-y-0", columns)}>
+                <div className="flex min-w-0 items-center gap-2">
+                  {small ? null : (
+                    <span className="inline-flex size-11 shrink-0 items-center justify-center sm:-ml-3 sm:w-9">
+                      <input
+                        type="checkbox"
+                        aria-label={`Show ${barName(bar)}`}
+                        checked={isDrawn(bar) && !off.includes(bar.id)}
+                        disabled={!isDrawn(bar)}
+                        onChange={(event) => setOff(event.target.checked ? off.filter((one) => one !== bar.id) : [...off, bar.id])}
+                        className="size-[18px] accent-[var(--accent)]"
+                      />
+                    </span>
+                  )}
+                  {isDrawn(bar) ? (
+                    <button type="button" aria-expanded={shown} aria-controls={`${id}${bar.id}`} onClick={() => setOpen(shown ? null : bar.id)} className="group min-h-11 min-w-0 flex-1 py-1.5 text-left">
+                      <span className="type-body block leading-snug font-semibold underline decoration-ctl-border decoration-dotted underline-offset-4 group-hover:decoration-solid">{barName(bar)}</span>
+                      {/* nine bars stay small on Summary: there only what is no valuation says so; the rest stands under Scenarios */}
+                      {small && bar.kind === "method" ? null : <span className={cn("type-meta block", !old && "text-ink-2")}>{barAbout(bar)}</span>}
+                    </button>
+                  ) : (
+                    <span className="min-w-0 py-1.5 text-ink-3">
+                      <span className="type-body block leading-snug font-semibold">{barName(bar)}</span>
+                    </span>
+                  )}
+                  {isDrawn(bar) ? <Range bar={bar} /> : null}
+                </div>
+                {isDrawn(bar) ? <Plot bar={bar} at={at} price={placed.price} old={old} small={small} /> : <p className="type-meta py-2 text-ink-3 max-sm:pt-0" data-reason="">{whole(bar.reason ?? "There are no figures.")}</p>}
+              </div>
+              {isDrawn(bar) ? (
+                <div id={`${id}${bar.id}`} hidden={!shown}>
+                  {shown ? <BarWorking bar={bar} /> : null}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+        {price && placed.price !== null ? (
+          <div className={cn("border-t sm:grid sm:gap-x-3", columns)}>
+            <span />
+            <p className={cn(PLOT, "h-7")}>
+              <span className="type-meta absolute top-1.5 left-[clamp(48px,var(--at),calc(100%-48px))] -translate-x-1/2 font-semibold whitespace-nowrap sm:left-[var(--at)]" style={{ "--at": `${placed.price}%` } as CSSProperties} data-testid="lab-field-price">
+                Price {dollars(price)}
+              </span>
+            </p>
+          </div>
+        ) : null}
+        <p className={cn("type-meta mt-1", !old && "text-ink-2")}>
+          {small ? "" : "Press a name for its working. "}
+          {LAB.neverAveraged}
+        </p>
+        {there.some(notHanded) ? (
+          <p className={cn("type-meta mt-1", !old && "text-ink-2")} data-testid="lab-not-handed">
+            {LAB.notHanded}
+          </p>
+        ) : null}
+      </div>
+    </SectionCard>
+  );
+}
+
+/** On a phone the two ends stand beside the name: beside the bar there is no room. */
+function Range({ bar }: { bar: Drawn }) {
+  return (
+    <span className="type-body text-right font-semibold whitespace-nowrap sm:hidden" aria-hidden="true">
+      {isPoint(bar) ? bar.low.text : `${bar.low.text} to ${bar.high.text}`}
+    </span>
+  );
+}
+
+function Plot({ bar, at, price, old, small }: { bar: Drawn; at: Placed | undefined; price: number | null; old: boolean; small: boolean }) {
+  const colour = old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-b" : "bg-accent";
+  const point = isPoint(bar);
+  const beside = "absolute bg-card top-1/2 -translate-y-1/2 text-[13px] font-semibold whitespace-nowrap max-sm:hidden";
+  return (
+    <div className={cn(PLOT, "h-12 max-sm:h-9", !small && "sm:min-h-14")}>
+      <span className="sr-only">{point ? dollars(bar.low) : `from ${dollars(bar.low)} to ${dollars(bar.high)}, the middle ${dollars(bar.middle)}`}</span>
+      {price !== null ? <span aria-hidden="true" className="absolute inset-y-0 w-[1.5px] bg-[repeating-linear-gradient(to_bottom,var(--ink-2)_0_4px,transparent_4px_7px)]" style={{ left: `${price}%` }} data-price-line="" /> : null}
+      {at ? (
+        <span aria-hidden="true" data-from={at.low} data-to={at.high}>
+          {point ? (
+            <>
+              <span className={cn("absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45", old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-b" : "bg-ink")} style={{ left: `${at.low}%` }} data-point="" />
+              <span className={beside} style={{ left: `calc(${at.low}% + 16px)` }}>
+                {bar.low.text}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className={beside} style={{ right: `calc(${100 - at.low}% + 8px)` }}>
+                {bar.low.text}
+              </span>
+              <span className={cn("absolute top-1/2 h-5 -translate-y-1/2 rounded-[3px]", colour)} style={{ left: `${at.low}%`, width: `max(3px, ${at.high - at.low}%)` }} data-shape="" />
+              {/* a price range has two ends and no middle that says anything */}
+              {bar.kind === "orientation" ? null : <span className="absolute top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 bg-ink" style={{ left: `${at.middle}%` }} data-middle="" />}
+              <span className={beside} style={{ left: `calc(${at.high}% + 8px)` }}>
+                {bar.high.text}
+              </span>
+            </>
+          )}
+        </span>
+      ) : null}
+    </div>
+  );
+}

@@ -770,6 +770,15 @@ def test_a_typed_year_exactly_at_its_limit_is_refused_like_its_slider():
         assert c.years == ()
 
 
+def test_a_number_is_limited_in_its_length_as_a_text_not_only_in_its_size():
+    """A small number may be written with any count of digits: the text is capped, as a number of a stored document is (80)."""
+    assert numbers.to_decimal("1." + "0" * 78) == 1 and numbers.to_decimal("1." + "0" * 79) is None
+    assert numbers.to_decimal("0" * 81) is None and numbers.to_decimal(" " * 100 + "5") is None
+    assert numbers.to_decimal("1." + "0" * 100000) is None and numbers.to_decimal("0." + "3" * 5000) is None
+    c = e2(("cash", "1." + "0" * 200)).cases["base"]
+    assert [(r.id, r.sentence) for r in c.refusals] == [("cash", "cash is not an input.")]
+
+
 def test_digits_grouped_with_an_underscore_are_not_a_number():
     assert numbers.to_decimal("1_0") is None and numbers.to_decimal("10") == 10
     c = e2(("cash", "1_000")).cases["base"]

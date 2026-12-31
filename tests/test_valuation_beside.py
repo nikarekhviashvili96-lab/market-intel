@@ -1,0 +1,540 @@
+"""What the football field shows from the site's own store (the owner, 2026-12-31; ingest/valuation_inputs/beside.py): the closes of
+52 weeks and the confirmed peers' multiples. Every company here is INVENTED (ZZFORG of tests/valuation_page_sample.py and peers made
+in this file); each expected figure is worked by hand in the test, from the bridge and the share count of the answer itself."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from ingest.valuation.numbers import exact
+from ingest.valuation_inputs import beside
+from ingest.valuation_inputs.document import answer as service_answer
+from tests import valuation_page_sample as sample
+
+D = Decimal
+SAMPLE = json.loads(sample.OUT.read_text(encoding="utf-8"))["companies"]
+KNOWN = sample.held()
+DAY = dt.date(2026, 2, 27)  # the day of ZZFORG's price, 195.20; its year 0 ends on 2025-12-31
+QUARTERS = [("2025-01-01", "2025-03-31"), ("2025-04-01", "2025-06-30"), ("2025-07-01", "2025-09-30"), ("2025-10-01", "2025-12-31")]
+M = 1_000_000
+
+
+@pytest.fixture(autouse=True)
+def _the_engines_own_arithmetic() -> Any:
+    with exact():
+        yield
+
+
+def asked(prices: Any = "absent", peers: Any = "absent", ticker: str = "ZZFORG", lab: Any = ("views",), own: Any = "absent", counts: Any = None,
+          market: Any = None) -> dict[str, Any]:
+    plain = {**SAMPLE[ticker]["request"], "settings": {"searches": False, **({"lab": list(lab)} if lab else {})}}
+    plain |= {} if own == "absent" else {"own": own}
+    if counts is not None:
+        plain["document"] = {**plain["document"], "counts": counts}
+    if market is not None:
+        plain["market"] = {**plain["market"], **market}
+    plain |= {} if prices == "absent" else {"prices": prices}
+    plain |= {} if peers == "absent" else {"peers": peers}
+    return service_answer(plain, KNOWN)
+
+
+def stands(got: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """A fault in an optional part costs no value of the three cases (the review of 2026-12-31): the answer is the one without that
+    part, and the lab is there. Gives the football field."""
+    assert got["answer"] == asked()["answer"] and got["answer"]["cases"]["base"]["per_share_price_day"] is not None
+    return field(got)
+
+
+def field(got: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {bar["id"]: bar for bar in got["lab"]["views"]["football_field"]}
+
+
+# ------------------------------------------------------------------------------------------------------- 52 weeks
+def closes(first: dt.date = dt.date(2025, 2, 20), last: dt.date = DAY, **said: str) -> list[list[str]]:
+    """A close on every weekday: 150 and a little more each day, 195.20 on the day of the price; `said` replaces a day's close
+    (a day as d20250815)."""
+    out, day, at = [], first, 0
+    while day <= last:
+        if day.weekday() < 5:
+            close = said.get(f"d{day:%Y%m%d}", "195.20" if day == DAY else str(D(150) + D(at) / 100))
+            out.append([day.isoformat(), close, "1"])
+            at += 1
+        day += dt.timedelta(days=1)
+    return out
+
+
+def test_the_lowest_and_the_highest_close_of_52_weeks_with_their_days() -> None:
+    rows = closes(d20250815="120.10", d20251103="251.75", d20250225="99.00")  # the last one is before the 52 weeks: Feb 28, 2025 on
+    bar = field(asked({"closes": rows}))["price_range_52_weeks"]
+    assert [bar[key]["text"] for key in ("low", "middle", "high")] == ["120.10", "195.20", "251.75"] and bar["reason"] is None
+    assert bar["kind"] == "orientation" and bar["independent_of_dcf"] is True and "closing price" in bar["how"] and "not adjusted for dividends" in bar["how"]
+    figures = bar["figures"]
+    assert (figures["low_day"], figures["high_day"], figures["from"], figures["to"]) == ("2025-08-15", "2025-11-03", "2025-02-28", "2026-02-27")
+    assert figures["closes"] == len([row for row in rows if row[0] >= "2025-02-28"]) and figures["splits"] == []
+
+
+def test_a_close_before_a_split_is_put_on_the_share_count_of_the_day_of_the_price() -> None:
+    rows = closes(d20250815="120.10", d20250610="480.00")
+    for row in rows:
+        if row[0] == "2025-07-01":
+            row[2] = "4"  # four for one on that day: every close before it is a quarter of itself on today's count
+        elif row[0] < "2025-07-01":
+            row[1] = str(D(row[1]) * 4) if row[0] != "2025-06-10" else row[1]
+    bar = field(asked({"closes": rows}))["price_range_52_weeks"]
+    # 480.00 on June 10 is 120.00 of today's shares: the lowest; the highest is the close of the price's own day
+    assert bar["low"]["text"] == "120.00" and bar["figures"]["low_day"] == "2025-06-10"
+    assert bar["figures"]["splits"] == [{"day": "2025-07-01", "ratio": "4"}] and bar["high"]["text"] == "195.20" and bar["figures"]["high_day"] == "2026-02-27"
+
+
+@pytest.mark.parametrize(("prices", "words"), [
+    ("absent", ["not handed"]),
+    (None, ["not handed"]),
+    ({"closes": []}, ["No daily closes are stored for ZZFORG"]),
+    ({"closes": closes(last=dt.date(2026, 2, 26))}, ["ZZFORG", "the close of Feb 27, 2026", "is not among the stored daily closes"]),
+    ({"closes": closes(first=dt.date(2025, 6, 2))}, ["ZZFORG", "begin on Jun 2, 2025", "from Feb 28, 2025 to Jun 1, 2025 are missing"]),
+    ({"closes": closes(d20260227="195.30")}, ["ZZFORG", "Feb 27, 2026", "195.30", "195.20"]),
+])
+def test_without_the_closes_the_entry_names_exactly_what_is_missing(prices: Any, words: list[str]) -> None:
+    bar = field(asked(prices))["price_range_52_weeks"]
+    assert bar["low"] is None and bar["middle"] is None and bar["high"] is None and bar["figures"] == {}
+    assert all(word in bar["reason"] for word in words), bar["reason"]
+
+
+@pytest.mark.parametrize("prices", [
+    {"closes": [["2026-02-27", "195.20"]]}, {"closes": [["2026-02-27", "0", "1"]]}, {"closes": [["2026-02-27", 195.2, "1"]]},
+    {"closes": [["2026-02-27", "195.20", "1"], ["2026-02-27", "195.20", "1"]]}, {"closes": [["27.02.2026", "195.20", "1"]]},
+    {"closes": [["2026-02-27", "195.20", "-2"]]}, {"closes": "all"}, {"rows": []}, [], {"closes": [["2020-01-01", "1", "1"]] * (beside.MOST_CLOSES + 1)},
+])
+def test_prices_of_another_shape_cost_only_their_own_entry_which_says_why(prices: Any) -> None:
+    bars = stands(asked(prices, handed(), own=own_handed(), counts=COUNTS))
+    bar = bars["price_range_52_weeks"]
+    assert bar["low"] is None and bar["reason"].startswith("The stored daily closes handed to the calculation could not be read: The prices")
+    assert bars["peers_ev_to_ebitda"]["reason"] is None and bars["own_multiples"]["reason"] is None  # the other parts are read by themselves
+
+
+# ---------------------------------------------------------------------------------------------------------- peers
+def quarters(revenue: list[int], income: list[int], depreciation: list[int], net: list[int], whole: int | None = None, market: int | None = None,
+             close_day: str = "2026-02-27", close: str = "50.00") -> list[dict[str, Any]]:
+    """Stage 1's rows of four quarters, in dollars: the four lines of each, and the two values at a close for the newest."""
+    rows = []
+    for at, (start, end) in enumerate(QUARTERS):
+        for item, values in (("revenue", revenue), ("operating_income", income), ("depreciation_amortisation", depreciation), ("net_income", net)):
+            rows.append({"item": item, "basis": "quarter", "quarter_start": start, "quarter_end": end, "value": str(values[at] * M), "close_day": None, "close": None})
+    for item, value in (("enterprise_value", whole), ("market_value", market)):
+        if value is not None:
+            rows.append({"item": item, "basis": "at the quarter's end", "quarter_start": QUARTERS[-1][0], "quarter_end": QUARTERS[-1][1], "value": str(value * M),
+                         "close_day": close_day, "close": close})
+    return rows
+
+
+# the company's own last twelve months, in millions: revenue 7,610, operating income 1,350, EBITDA 1,570, net income 1,000
+OWN = quarters([1800, 1850, 1950, 2010], [300, 320, 350, 380], [50, 50, 60, 60], [220, 240, 260, 280])
+TIMES = [8, 10, 13, 17, 22]  # each peer's enterprise value over its EBITDA of 1,000
+
+
+def peer(at: int, **changes: Any) -> dict[str, Any]:
+    """A peer with EBITDA 1,000, operating income 800, revenue 4,000 and net income 500 in its last twelve months; an enterprise value
+    of TIMES x 1,000 and a market value 2,000 below it."""
+    rows = quarters([1000] * 4, [200] * 4, [50] * 4, [125] * 4, TIMES[at] * 1000, TIMES[at] * 1000 - 2000)
+    return {"name": f"PEER{at + 1}", "quarters": rows, "closes": [], **changes}
+
+
+def handed(count: int = 5, **changes: Any) -> dict[str, Any]:
+    return {"confirmed": True, "own": OWN, "peers": [peer(at) for at in range(count)], **changes}
+
+
+def base_of(got: dict[str, Any]) -> tuple[Decimal, Decimal]:
+    """Base's bridge (what is added to the operating assets, less what is taken off) and its share count: the discounted cash flows' own."""
+    base = got["answer"]["cases"]["base"]
+    bridge = sum((D(line["amount"]["exact"]) * (1 if line["sign"] == "+" else -1) for line in base["bridge"] if line["step"] > 1 and line["sign"] in "+-"), D(0))
+    assert D(base["equity"]["exact"]) == D(base["bridge"][0]["amount"]["exact"]) + bridge  # it is the bridge of the value itself
+    return bridge, D(base["shares"]["exact"])
+
+
+def test_five_peers_give_quartiles_by_the_bridge_and_the_count_of_the_discounted_cash_flows() -> None:
+    got = asked(peers=handed())
+    bridge, shares = base_of(got)
+    bars = field(got)
+    want = {"peers_ev_to_ebitda": ([D(10), D(13), D(17)], D(1570), True), "peers_ev_to_ebit": ([D("12.5"), D("16.25"), D("21.25")], D(1350), True),
+            "peers_ev_to_revenue": ([D("2.5"), D("3.25"), D("4.25")], D(7610), True), "peers_price_to_earnings": ([D(16), D(22), D(30)], D(1000), False)}
+    for rid, (multiples, figure, enterprise) in want.items():
+        bar = bars[rid]
+        for key, multiple in zip(("low", "middle", "high"), multiples):
+            by_hand = (multiple * figure + bridge) / shares if enterprise else multiple * figure / shares
+            assert abs(D(bar[key]["exact"]) - by_hand) < D("1e-30"), (rid, key)
+        figures = bar["figures"]
+        assert bar["reason"] is None and figures["range"] == "quartiles" and "quartile" in bar["how"] and bar["independent_of_dcf"] is True
+        assert [D(figures[key]["exact"]) for key in ("multiple_low", "multiple_middle", "multiple_high")] == multiples
+        assert D(figures["figure"]["exact"]) == figure and figures["twelve_months_to"] == "2025-12-31" and figures["day"] == "2026-02-27"
+        assert figures["shares"] == got["answer"]["cases"]["base"]["shares"] and len(figures["peers"]) == 5 and figures["left_out"] == []
+        assert all((one["twelve_months_to"], one["stored_close"]) == ("2025-12-31", "2026-02-27") for one in figures["peers"])
+        assert ("bridge" in figures) == enterprise and (not enterprise or D(figures["bridge"]["exact"]) == bridge)
+        assert "last twelve months" in bar["how"] and "discounted cash flows" in figures["basis"]
+    assert bars["peers_ev_to_ebitda"]["low"]["text"] == f"{(10 * D(1570) + bridge) / shares:,.2f}"
+
+
+def test_asking_with_prices_and_peers_changes_no_value_of_the_answer() -> None:
+    plain, with_them = asked(), asked({"closes": closes()}, handed())
+    assert with_them["answer"] == plain["answer"]
+    rest = lambda got: [bar for bar in got["lab"]["views"]["football_field"] if not bar["id"].startswith(("peers_", "price_range", "own_"))]  # noqa: E731
+    assert rest(with_them) == rest(plain)
+    assert "lab" not in asked({"closes": closes()}, handed(), lab=None)
+
+
+def test_fewer_than_four_peers_run_from_the_lowest_to_the_highest_and_say_so() -> None:
+    got = asked(peers=handed(3))
+    bridge, shares = base_of(got)
+    bar = field(got)["peers_ev_to_ebitda"]
+    assert [D(bar["figures"][key]["exact"]) for key in ("multiple_low", "multiple_middle", "multiple_high")] == [D(8), D(10), D(13)]
+    assert abs(D(bar["high"]["exact"]) - (13 * D(1570) + bridge) / shares) < D("1e-30")
+    assert bar["figures"]["range"] == "lowest to highest" and "fewer than four" in bar["how"]
+    one = field(asked(peers=handed(1)))["peers_ev_to_ebitda"]
+    assert one["low"] == one["middle"] == one["high"] and one["reason"] is None
+
+
+def without(rows: list[dict[str, Any]], item: str, end: str) -> list[dict[str, Any]]:
+    return [row for row in rows if not (row["item"] == item and row["quarter_end"] == end)]
+
+
+def test_a_peer_with_a_missing_figure_is_left_out_and_named_with_that_figure() -> None:
+    peers = [peer(at) for at in range(5)]
+    peers[0]["quarters"] = without(peers[0]["quarters"], "depreciation_amortisation", "2025-06-30")
+    peers[1]["quarters"] = None  # not on the site
+    peers[2]["quarters"] = without(peers[2]["quarters"], "enterprise_value", "2025-12-31")
+    peers[3]["quarters"] = [{**row, "value": None} if row["item"] == "net_income" and row["quarter_end"] == "2025-03-31" else row for row in peers[3]["quarters"]]
+    bars = field(asked(peers=handed(peers=peers)))
+    ebitda = bars["peers_ev_to_ebitda"]
+    assert {one["name"]: one["reason"] for one in ebitda["figures"]["left_out"]} == {
+        "PEER1": "Missing: PEER1: depreciation and amortisation of the quarter that ends on Jun 30, 2025.",
+        "PEER2": "PEER2: no figures are stored (the company is not on the site).",
+        "PEER3": "Missing: PEER3: enterprise value at a stored close, for the quarter that ends on Dec 31, 2025."}
+    assert [one["name"] for one in ebitda["figures"]["peers"]] == ["PEER4", "PEER5"] and ebitda["figures"]["range"] == "lowest to highest"
+    assert [one["name"] for one in bars["peers_ev_to_ebit"]["figures"]["peers"]] == ["PEER1", "PEER4", "PEER5"]  # PEER1 has its operating income
+    earnings = bars["peers_price_to_earnings"]
+    assert [one["name"] for one in earnings["figures"]["peers"]] == ["PEER1", "PEER3", "PEER5"]  # PEER3 has its market value
+    assert "PEER4: net income of the quarter that ends on Mar 31, 2025" in {one["name"]: one["reason"] for one in earnings["figures"]["left_out"]}["PEER4"]
+
+
+def test_a_peer_whose_profit_is_not_above_zero_has_no_multiple_of_it() -> None:
+    peers = [peer(at) for at in range(5)]
+    peers[4]["quarters"] = quarters([1000] * 4, [-300] * 4, [50] * 4, [-400] * 4, 22000, 20000)
+    bars = field(asked(peers=handed(peers=peers)))
+    assert "PEER5: EBITDA of the last twelve months is not above zero" in bars["peers_ev_to_ebitda"]["figures"]["left_out"][0]["reason"]
+    assert len(bars["peers_ev_to_revenue"]["figures"]["peers"]) == 5 and len(bars["peers_price_to_earnings"]["figures"]["peers"]) == 4
+
+
+def test_a_peers_value_of_another_day_is_moved_to_the_day_of_the_price_by_its_own_stored_closes() -> None:
+    peers = [peer(at) for at in range(5)]
+    # PEER1: enterprise value 8,000 and market value 6,000 at its close of 50.00 on Feb 20; on Feb 27 it closed at 55.00, so its market value
+    # is 6,600 and its enterprise value 8,600: 8.6 times its EBITDA
+    peers[0] = peer(0, quarters=quarters([1000] * 4, [200] * 4, [50] * 4, [125] * 4, 8000, 6000, close_day="2026-02-20"),
+                    closes=[["2026-02-20", "50.00", "1"], ["2026-02-23", "52.00", "1"], ["2026-02-27", "55.00", "1"]])
+    # PEER2: its close of the day of the price is not stored. PEER3: a split between the two days
+    peers[1] = peer(1, quarters=quarters([1000] * 4, [200] * 4, [50] * 4, [125] * 4, 10000, 8000, close_day="2026-02-20"), closes=[["2026-02-20", "50.00", "1"]])
+    peers[2] = peer(2, quarters=quarters([1000] * 4, [200] * 4, [50] * 4, [125] * 4, 13000, 11000, close_day="2026-02-20"),
+                    closes=[["2026-02-20", "50.00", "1"], ["2026-02-24", "25.00", "2"], ["2026-02-27", "25.00", "1"]])
+    bars = field(asked(peers=handed(peers=peers)))
+    ebitda = bars["peers_ev_to_ebitda"]["figures"]
+    assert {one["name"]: one["multiple"]["exact"] for one in ebitda["peers"]} == {"PEER1": "8.6", "PEER4": "17", "PEER5": "22"}
+    assert {one["name"]: one["stored_close"] for one in ebitda["peers"]} == {"PEER1": "2026-02-20", "PEER4": "2026-02-27", "PEER5": "2026-02-27"}
+    left = {one["name"]: one["reason"] for one in ebitda["left_out"]}
+    assert left["PEER2"] == "Missing: PEER2: the close of Feb 27, 2026 is not among the stored daily closes."
+    assert left["PEER3"] == "PEER3: a share split on Feb 24, 2026 lies between its stored close of Feb 20, 2026 and Feb 27, 2026."
+    earnings = {one["name"]: one["multiple"]["exact"] for one in bars["peers_price_to_earnings"]["figures"]["peers"]}
+    assert earnings["PEER1"] == "13.2"  # 6,600 over 500
+
+
+@pytest.mark.parametrize(("peers", "words"), [
+    ("absent", ["not handed"]),
+    (None, ["not handed"]),
+    ({"confirmed": False, "own": OWN, "peers": []}, ["No confirmed peers", "not confirmed yet"]),
+    ({"confirmed": True, "own": OWN, "peers": []}, ["No confirmed peers"]),
+    (handed(own=without(OWN, "operating_income", "2025-09-30")), ["Missing: ZZFORG: operating income of the quarter that ends on Sep 30, 2025."]),
+    (handed(own=[row for row in OWN if row["quarter_end"] != "2025-03-31"]), ["ZZFORG: operating income of the quarter that ends on Mar 31, 2025"]),
+    (handed(own=[]), ["ZZFORG: no quarter is stored"]),
+    (handed(own=[row for row in OWN if row["quarter_end"] != "2025-12-31"]), ["ZZFORG: the newest stored quarter ends on Sep 30, 2025", "Dec 31, 2025"]),
+])
+def test_without_peers_or_the_companys_own_quarters_the_entry_names_what_is_missing(peers: Any, words: list[str]) -> None:
+    """Never the fiscal year in the place of the last twelve months: a quarter that is not stored is named."""
+    bar = field(asked(peers=peers))["peers_ev_to_ebit"]
+    assert bar["low"] is None and bar["middle"] is None and bar["high"] is None
+    assert all(word in bar["reason"] for word in words), bar["reason"]
+
+
+def test_an_entry_names_only_what_its_own_multiple_needs_and_says_when_no_peer_is_left() -> None:
+    own = without(OWN, "depreciation_amortisation", "2025-06-30")
+    bars = field(asked(peers=handed(own=own)))
+    assert bars["peers_ev_to_ebitda"]["reason"] == "Missing: ZZFORG: depreciation and amortisation of the quarter that ends on Jun 30, 2025."
+    assert all(bars[f"peers_{rid}"]["reason"] is None for rid in ("ev_to_ebit", "ev_to_revenue", "price_to_earnings"))
+    loss = quarters([1800, 1850, 1950, 2010], [300, 320, 350, 380], [50, 50, 60, 60], [-220, -240, -260, -280])
+    assert field(asked(peers=handed(own=loss)))["peers_price_to_earnings"]["reason"] == "The company's own net income of the last twelve months is not above zero: a multiple of it gives no value."
+    none = field(asked(peers=handed(peers=[peer(0, quarters=None), peer(1, quarters=None)])))["peers_ev_to_revenue"]
+    assert none["low"] is None and none["reason"].startswith("No confirmed peer has this multiple. PEER1: no figures are stored")
+    assert [one["name"] for one in none["figures"]["left_out"]] == ["PEER1", "PEER2"]
+
+
+def test_a_company_without_a_value_of_base_has_no_peer_entry_and_says_why() -> None:
+    plain = {**SAMPLE["ZZFORG"]["request"], "settings": {"searches": False, "lab": ["views"]}, "values": {"shared": {"share_count": "0"}}, "peers": handed()}
+    got = service_answer(plain, KNOWN)
+    if "lab" in got:
+        assert all(bar["low"] is None and bar["reason"] for rid, bar in field(got).items() if rid.startswith("peers_"))
+
+
+@pytest.mark.parametrize("peers", [
+    {"confirmed": "yes", "own": [], "peers": []}, {"confirmed": True, "peers": []},
+    {"confirmed": False, "own": OWN, "peers": [peer(0)]}, {"confirmed": True, "own": OWN, "peers": [peer(at % 5, name=f"P{at}") for at in range(7)]},
+    {"confirmed": True, "own": [{**OWN[0], "item": "goodwill"}], "peers": []}, {"confirmed": True, "own": [{**OWN[0], "value": 5}], "peers": []},
+    {"confirmed": True, "own": OWN + OWN[:1], "peers": []}, {"confirmed": True, "own": [{**OWN[0], "extra": "1"}], "peers": []},
+    {"confirmed": True, "own": [{**OWN[0], "close": "5.00"}], "peers": []}, "all",
+])
+def test_peers_of_another_shape_cost_only_the_peers_entries_which_say_why(peers: Any) -> None:
+    bars = stands(asked({"closes": closes()}, peers, own=own_handed(), counts=COUNTS))
+    for multiple in beside.MULTIPLES:
+        bar = bars[f"peers_{multiple}"]
+        assert bar["low"] is None and bar["reason"].startswith("The confirmed peers handed to the calculation could not be read: The peers"), bar["reason"]
+    assert bars["price_range_52_weeks"]["reason"] is None and bars["own_multiples"]["reason"] is None
+
+
+def test_one_peer_that_cannot_be_read_is_left_out_by_itself_with_the_reason() -> None:
+    broken = [{"name": "", "quarters": None, "closes": []}, {"name": "LOST", "quarters": None},
+              peer(2, name="ROW", quarters=peer(2)["quarters"] + [{"item": "goodwill"}]), peer(3, name="CLOSE", closes=[["2026-02-27", "0", "1"]])]
+    bars = stands(asked(peers=handed(peers=[peer(0), peer(1), *broken])))
+    figures = bars["peers_ev_to_ebitda"]["figures"]
+    assert [one["name"] for one in figures["peers"]] == ["PEER1", "PEER2"]
+    left = {one["name"]: one["reason"] for one in figures["left_out"]}
+    assert list(left) == ["Peer 3", "LOST", "ROW", "CLOSE"]
+    assert all(why.startswith(f"{name}: what was handed over could not be read: The peers, peer ") for name, why in left.items()), left
+
+
+def test_two_peers_of_one_name_stay_two_peers_and_are_told_apart() -> None:
+    """Two companies of the SEC's list may carry one ticker: both are the owner's confirmed peers, and both count."""
+    twice = [peer(0, name="SAME"), peer(4, name="SAME"), peer(1, name="SAME")]
+    bars = stands(asked(peers=handed(peers=twice)))
+    figures = bars["peers_ev_to_ebitda"]["figures"]
+    assert {one["name"]: one["multiple"]["exact"] for one in figures["peers"]} == {"SAME": "8", "SAME (2)": "22", "SAME (3)": "10"}
+    assert [D(figures[key]["exact"]) for key in ("multiple_low", "multiple_middle", "multiple_high")] == [8, 10, 22]
+
+
+def test_a_fault_in_a_required_part_is_refused_as_before() -> None:
+    plain = SAMPLE["ZZFORG"]["request"]
+    for wrong in ({**plain, "market": "none"}, {**plain, "document": {**plain["document"], "shape": 99}}, {**plain, "more": {}},
+                  {key: value for key, value in plain.items() if key != "market"}):
+        got = service_answer({**wrong, "peers": handed()}, KNOWN)
+        assert "lab" not in got and got["answer"]["cases"] == {} and got["answer"]["refusals"][0]["id"] == "request"
+
+
+# ------------------------------------------------------------------------------ twelve months that are too old (E5)
+def moved_back(rows: list[dict[str, Any]], quarters_back: int) -> list[dict[str, Any]]:
+    """The same rows, every quarter a number of quarters earlier."""
+    ends = ["2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"]
+    starts = ["2024-01-01", "2024-04-01", "2024-07-01", "2024-10-01", "2025-01-01", "2025-04-01", "2025-07-01", "2025-10-01"]
+    return [{**row, "quarter_end": ends[ends.index(row["quarter_end"]) - quarters_back], "quarter_start": starts[starts.index(row["quarter_start"]) - quarters_back]}
+            for row in rows]
+
+
+def test_a_peer_whose_newest_quarter_is_too_old_is_left_out_with_that_quarter_and_a_late_filer_is_kept() -> None:
+    peers = [peer(at) for at in range(5)]
+    peers[0]["quarters"] = moved_back(peers[0]["quarters"], 1)  # to Sep 30, 2025: 150 days before the price of Feb 27, 2026
+    peers[1]["quarters"] = moved_back(peers[1]["quarters"], 2)  # to Jun 30, 2025: 242 days
+    peers[2]["quarters"] = moved_back(peers[2]["quarters"], 4)  # to Dec 31, 2024
+    bars = stands(asked(peers=handed(peers=peers)))
+    for multiple in beside.MULTIPLES:
+        figures = bars[f"peers_{multiple}"]["figures"]
+        assert [one["name"] for one in figures["peers"]] == ["PEER1", "PEER4", "PEER5"]
+        assert figures["peers"][0]["twelve_months_to"] == "2025-09-30"
+        assert {one["name"]: one["reason"] for one in figures["left_out"]} == {
+            "PEER2": "PEER2: its newest stored quarter ends on Jun 30, 2025, more than 200 days before the day of the price (Feb 27, 2026): its last twelve months are too old to compare.",
+            "PEER3": "PEER3: its newest stored quarter ends on Dec 31, 2024, more than 200 days before the day of the price (Feb 27, 2026): its last twelve months are too old to compare."}
+    assert beside.MOST_DAYS_OLD == 200
+
+
+def test_the_companys_own_twelve_months_too_old_give_no_peer_entry_and_no_own_multiples() -> None:
+    late = {"close_day": "2026-07-20", "risk_free_day": "2026-07-20", "today": "2026-07-21"}  # 201 days after Dec 31, 2025
+    rows = closes(last=dt.date(2026, 7, 20), d20260720="195.20")
+    got = asked({"closes": rows}, handed(), own=own_handed(), counts=COUNTS, market=late)
+    assert got["answer"]["cases"]["base"]["per_share_price_day"] is not None
+    bars = field(got)
+    want = ("ZZFORG: its newest stored quarter ends on Dec 31, 2025, more than 200 days before the day of the price (Jul 20, 2026): its last twelve months are "
+            "too old for a multiple of them.")
+    assert [bars[f"peers_{multiple}"]["reason"] for multiple in beside.MULTIPLES] == [want] * 4 and bars["own_multiples"]["reason"] == want
+    assert bars["own_multiples"]["low"] is None and bars["price_range_52_weeks"]["reason"] is None
+    on_time = {"close_day": "2026-07-17", "risk_free_day": "2026-07-17", "today": "2026-07-20"}  # 198 days: a company that files late
+    kept = field(asked(peers=handed(peers=[peer(0, quarters=quarters([1000] * 4, [200] * 4, [50] * 4, [125] * 4, 8000, 6000, close_day="2026-07-17"))]),
+                       own=own_handed(), counts=COUNTS, market=on_time))
+    assert kept["peers_ev_to_ebitda"]["reason"] is None and kept["own_multiples"]["reason"] is None
+
+
+# -------------------------------------------------------------- what Base's bridge counts and stage 1's does not (E6)
+def test_the_basis_says_in_dollars_a_share_what_bases_bridge_counts_beyond_stage_1s_enterprise_value() -> None:
+    got = asked(peers=handed(), own=own_handed(), counts=COUNTS)
+    base, bars = got["answer"]["cases"]["base"], field(got)
+    lines = {line["id"]: line for line in base["bridge"]}
+    assert lines["pension_deficit"]["sign"] == "-" and lines["long_term_investments"]["sign"] == "+"  # ZZFORG: Base adds the one and takes off the other
+    by_hand = (D(lines["long_term_investments"]["amount"]["exact"]) - D(lines["pension_deficit"]["amount"]["exact"])) / D(base["shares"]["exact"])
+    does, side = ("adds", "to") if by_hand > 0 else ("takes", "off")
+    assert D(lines["long_term_investments"]["amount"]["exact"]) == 0  # a line of nought is not named
+    said = (f"Base also takes off the pension deficit, which the site's stored enterprise values behind these multiples "
+            f"do not count: that {does} {abs(by_hand):,.2f} dollars a share {side} each value here.")
+    assert by_hand != 0 and bars["peers_ev_to_ebitda"]["figures"]["basis"] == beside.BASIS_ENTERPRISE + " " + said
+    assert bars["peers_ev_to_revenue"]["figures"]["basis"].endswith(said) and bars["own_multiples"]["figures"]["weakness"] == beside.OWN_WEAKNESS + " " + said
+    assert bars["peers_price_to_earnings"]["figures"]["basis"] == beside.BASIS_EQUITY  # a multiple of the market value has no bridge
+
+
+def test_the_basis_names_only_the_line_base_counts_and_says_nothing_where_the_two_do_not_differ() -> None:
+    plain = SAMPLE["ZZFORG"]["request"]
+    both = {**plain, "values": {"shared": {"long_term_investments": "500"}}, "settings": {"searches": False, "lab": ["views"]}, "peers": handed()}
+    got = service_answer(both, KNOWN)
+    by_hand = (500 - 60) / D(got["answer"]["cases"]["base"]["shares"]["exact"])  # 500 added, the deficit of 60 taken off
+    assert field(got)["peers_ev_to_ebit"]["figures"]["basis"] == beside.BASIS_ENTERPRISE + (
+        " Base also adds long-term investments and takes off the pension deficit, which the site's stored enterprise values behind these multiples "
+        f"do not count: that adds {by_hand:,.2f} dollars a share to each value here.")
+    values = {"shared": {"long_term_investments": "0", "pension_deficit": "0"}}
+    without_deficit = {**plain, "values": values, "settings": {"searches": False, "lab": ["views"]},
+                       "peers": handed(), "own": own_handed()}
+    without_deficit["document"] = {**plain["document"], "counts": COUNTS}
+    bars = field(service_answer(without_deficit, KNOWN))
+    assert bars["peers_ev_to_ebitda"]["reason"] is None and bars["peers_ev_to_ebitda"]["figures"]["basis"] == beside.BASIS_ENTERPRISE
+    assert bars["own_multiples"]["figures"]["weakness"] == beside.OWN_WEAKNESS
+
+
+def test_own_multiples_and_analysts_targets_stay_without_figures_and_name_what_is_missing() -> None:
+    bars = field(asked({"closes": closes()}, handed()))
+    own = bars["own_multiples"]
+    assert own["low"] is None and "not handed" in own["reason"]
+    assert bars["analyst_targets"]["low"] is None and bars["analyst_targets"]["reason"] == "No analysts' targets are stored."
+    for bar in bars.values():
+        assert set(bar) == {"id", "kind", "low", "middle", "high", "how", "independent_of_dcf", "reason", "figures"}
+        assert (bar["low"] is None) == (bar["reason"] is not None) == (bar["middle"] is None) == (bar["high"] is None)
+    json.dumps(bars)
+
+
+# ------------------------------------------------------------------------------------- the company's own five years
+# Worked by hand, in millions. A four-for-one split on Jan 10, 2023. Share counts from covers: 25 on Jan 28, 2022; 100 on each later one.
+#   year  close on           close   count used         market value  bridge  enterprise  EBITDA  times
+#   2021  Dec 31, 2021       400     25                 10,000        500     10,500      1,050   10
+#   2022  Dec 30, 2022       480     100 / 4 = 25       12,000        400     12,400      1,550    8   (the count is of after the split)
+#   2023  Dec 29, 2023       150     100                15,000        300     15,300      1,275   12
+#   2024  Dec 31, 2024       160     100                16,000        280     16,280      1,480   11
+#   2025  Dec 31, 2025       190     100                19,000        260     19,260      1,605   12
+COUNTS = [{"day": "2022-01-28", "shares": "25"}, {"day": "2023-01-27", "shares": "100"}, {"day": "2024-01-26", "shares": "100"},
+          {"day": "2025-01-31", "shares": "100"}, {"day": "2026-01-30", "shares": "100"}]
+YEAR_CLOSES = [["2021-12-30", "395.00", "1"], ["2021-12-31", "400.00", "1"], ["2022-12-30", "480.00", "1"], ["2023-12-29", "150.00", "1"],
+               ["2024-12-31", "160.00", "1"], ["2025-12-31", "190.00", "1"]]
+BRIDGES = {2021: 500, 2022: 400, 2023: 300, 2024: 280, 2025: 260}
+YEARLY = {"ebitda": {2021: 1050, 2022: 1550, 2023: 1275, 2024: 1480, 2025: 1605},
+          "operating_income_shown": {2021: 840, 2022: 1240, 2023: 1020, 2024: 1100, 2025: 1284},
+          "revenue_shown": {2021: 5250, 2022: 6200, 2023: 5100, 2024: 6512, 2025: 7704}}
+
+
+def own_years(**changes: Any) -> list[dict[str, Any]]:
+    """Stage 1's yearly rows, in dollars. Its market value of a past year is at today's price (19,520 here); only its enterprise value
+    less that, the bridge of the year, is used. `changes`: ebitda_2023=None leaves the row's value out, "gone" the row itself."""
+    rows = []
+    for year, bridge in BRIDGES.items():
+        values = {"enterprise_value": 19520 + bridge, "market_value": 19520, **{measure: of[year] for measure, of in YEARLY.items()}}
+        for measure, value in values.items():
+            said = changes.get(f"{measure}_{year}", value)
+            if said != "gone":
+                rows.append({"measure": measure, "fiscal_year": year, "period_end": f"{year}-12-31", "value": None if said is None else str(said * M)})
+    return rows
+
+
+def own_handed(years: Any = None, closes: Any = None, splits: Any = None, quarters: Any = None) -> dict[str, Any]:
+    return {"years": own_years() if years is None else years, "closes": YEAR_CLOSES if closes is None else closes,
+            "splits": [["2023-01-10", "4"]] if splits is None else splits, "quarters": OWN if quarters is None else quarters}
+
+
+def test_the_companys_own_multiples_of_five_fiscal_year_ends_worked_by_hand() -> None:
+    got = asked(own=own_handed(), counts=COUNTS)
+    assert got["answer"] == asked()["answer"]  # the older share counts and the years change no value
+    bridge, shares = base_of(got)
+    bar = field(got)["own_multiples"]
+    for key, times in (("low", 8), ("middle", 11), ("high", 12)):  # of 10, 8, 12, 11, 12; times the EBITDA of the last twelve months, 1,570
+        assert abs(D(bar[key]["exact"]) - (times * D(1570) + bridge) / shares) < D("1e-30"), key
+    figures = bar["figures"]
+    assert bar["reason"] is None and bar["kind"] == "method" and figures["shown"] == "ev_to_ebitda" and figures["order"] == ["ev_to_ebitda", "ev_to_ebit", "ev_to_revenue"]
+    assert "EV/EBITDA" in bar["how"] and "last twelve months" in bar["how"] and "share count" in figures["weakness"] and "cover" in figures["weakness"]
+    ebitda = figures["multiples"]["ev_to_ebitda"]
+    assert [(one["fiscal_year"], D(one["multiple"]["exact"])) for one in ebitda["years"]] == [(2025, 12), (2024, 11), (2023, 12), (2022, 8), (2021, 10)]
+    split_year = ebitda["years"][3]  # the close is of before the split, the nearest count of after it: the count is put on the close's day
+    assert (split_year["close_day"], split_year["count_day"], D(split_year["count"]["exact"]), D(split_year["close"]["exact"])) == ("2022-12-30", "2023-01-27", 25, 480)
+    assert (D(split_year["market_value"]["exact"]), D(split_year["bridge"]["exact"]), split_year["year_end"]) == (12000, 400, "2022-12-31")
+    assert ebitda["years"][4]["close_day"] == "2021-12-31" and ebitda["left_out"] == [] and ebitda["twelve_months_to"] == "2025-12-31"
+    assert [D(ebitda[key]["exact"]) for key in ("multiple_low", "multiple_middle", "multiple_high")] == [8, 11, 12] and ebitda["value_low"] == bar["low"]
+    # the other two are handed too: 12.5, 10, 15, 14.8, 15 of operating income; 2, 2, 3, 2.5, 2.5 of revenue
+    assert [D(figures["multiples"]["ev_to_ebit"][key]["exact"]) for key in ("multiple_low", "multiple_middle", "multiple_high")] == [10, D("14.8"), 15]
+    sales = figures["multiples"]["ev_to_revenue"]
+    assert [D(sales[key]["exact"]) for key in ("multiple_low", "multiple_middle", "multiple_high")] == [2, D("2.5"), 3]
+    assert abs(D(sales["value_high"]["exact"]) - (3 * D(7610) + bridge) / shares) < D("1e-30")
+
+
+def test_a_year_with_a_missing_figure_is_left_out_and_named() -> None:
+    closes = [row for row in YEAR_CLOSES if not row[0].startswith("2021")] + []
+    closes = [["2021-12-23", "400.00", "1"], *closes]  # eight days before the year's end: outside the seven
+    bar = field(asked(own=own_handed(own_years(ebitda_2023=None, enterprise_value_2024="gone"), closes), counts=COUNTS[1:]))["own_multiples"]
+    figures = bar["figures"]
+    ebitda = figures["multiples"]["ev_to_ebitda"]
+    assert {one["fiscal_year"]: one["reason"] for one in ebitda["left_out"]} == {
+        2024: "Missing: enterprise value of fiscal year 2024.", 2023: "Missing: EBITDA of fiscal year 2023.",
+        2021: "Missing: a stored close on Dec 31, 2021 or in the seven days before it (fiscal year 2021)."}
+    assert ebitda["reason"].startswith("EV/EBITDA: fewer than three fiscal years have it.") and "EBITDA of fiscal year 2023" in ebitda["reason"] and len(ebitda["years"]) == 2
+    # operating income has its 2023: three years are left for it (2024 and 2021 fall for every multiple), and the entry shows it
+    assert figures["multiples"]["ev_to_ebit"]["reason"] is None and [one["fiscal_year"] for one in figures["multiples"]["ev_to_ebit"]["years"]] == [2025, 2023, 2022]
+    assert bar["reason"] is None and figures["shown"] == "ev_to_ebit" and "Shown is EV/EBIT" in bar["how"] and bar["low"] == figures["multiples"]["ev_to_ebit"]["value_low"]
+
+
+def test_a_share_count_too_far_from_the_year_end_is_named() -> None:
+    bar = field(asked(own=own_handed(), counts=[COUNTS[0], COUNTS[-1]]))["own_multiples"]  # counts of Jan 2022 and Jan 2026 only
+    left = {one["fiscal_year"]: one["reason"] for one in bar["figures"]["multiples"]["ev_to_ebitda"]["left_out"]}
+    assert left[2023] == "Missing: a stored share count within 120 days of Dec 29, 2023 (fiscal year 2023)." and set(left) == {2022, 2023, 2024}
+    assert bar["low"] is None and "fewer than three fiscal years" in bar["reason"] and "EV/Sales" in bar["reason"]
+
+
+def test_a_negative_ebitda_gives_no_multiple_and_the_entry_falls_back_in_its_stated_order() -> None:
+    years = own_years(ebitda_2021=-50, ebitda_2022=-10, ebitda_2023=0)
+    bar = field(asked(own=own_handed(years), counts=COUNTS))["own_multiples"]
+    figures = bar["figures"]
+    assert figures["shown"] == "ev_to_ebit" and bar["reason"] is None and "Shown is EV/EBIT" in bar["how"]
+    ebitda = figures["multiples"]["ev_to_ebitda"]
+    assert [one["reason"] for one in ebitda["left_out"]][-1] == "EBITDA of fiscal year 2021 is not above zero, so a multiple of it says nothing."
+    assert len(ebitda["years"]) == 2 and "fewer than three" in ebitda["reason"] and "multiple_low" not in ebitda
+    assert abs(D(bar["high"]["exact"]) - (15 * D(1350) + base_of(asked())[0]) / base_of(asked())[1]) < D("1e-30")
+
+
+@pytest.mark.parametrize(("own", "words"), [
+    ("absent", ["not handed"]), (None, ["not handed"]),
+    (own_handed(years=[]), ["EV/EBITDA: fewer than three fiscal years have it. ZZFORG: no fiscal year is stored.", "EV/EBIT:", "EV/Sales:"]),
+    (own_handed(quarters=[]), ["EV/EBITDA: Missing: ZZFORG: no quarter is stored."]),
+    (own_handed(quarters=without(OWN, "revenue", "2025-06-30")), ["EV/Sales: Missing: ZZFORG: revenue of the quarter that ends on Jun 30, 2025."]),
+])
+def test_without_three_years_or_the_last_twelve_months_there_is_no_entry_and_the_reason_names_it(own: Any, words: list[str]) -> None:
+    bar = field(asked(own=own, counts=COUNTS))["own_multiples"]
+    if own not in ("absent", None) and own["quarters"] and own["years"]:
+        assert bar["low"] is not None and bar["figures"]["multiples"]["ev_to_revenue"]["reason"] == words[0]  # the other two stand
+        return
+    assert bar["low"] is None and bar["middle"] is None and all(word in bar["reason"] for word in words), bar["reason"]
+
+
+@pytest.mark.parametrize("own", [
+    {"years": [], "closes": [], "splits": []}, own_handed(years=[{"measure": "net_income", "fiscal_year": 2025, "period_end": "2025-12-31", "value": "1"}]),
+    own_handed(years=own_years() + own_years()[:1]), own_handed(years=[{**own_years()[0], "fiscal_year": "2025"}]), own_handed(years=[{**own_years()[0], "value": 5}]),
+    own_handed(splits=[["2023-01-10", "0"]]), own_handed(splits=[["2023-01-10", "4"], ["2023-01-10", "2"]]), own_handed(splits=[["2023-01-10"]]),
+    own_handed(years=[own_years()[0] | {"fiscal_year": 2025 - at} for at in range(0)] + [{**own_years()[0], "fiscal_year": 1900 + at} for at in range(beside.MOST_YEAR_ROWS + 1)]), "all",
+])
+def test_own_years_of_another_shape_cost_only_their_own_entry_which_says_why(own: Any) -> None:
+    bars = stands(asked({"closes": closes()}, handed(), own=own))
+    bar = bars["own_multiples"]
+    assert bar["low"] is None and bar["reason"].startswith("The company's yearly figures and year-end closes handed to the calculation could not be read: The company's own years")
+    assert bars["peers_ev_to_ebitda"]["reason"] is None and bars["price_range_52_weeks"]["reason"] is None
+
+
+def test_two_hundred_days_are_kept_and_one_more_is_too_old() -> None:
+    day = dt.date(2026, 7, 19)
+    assert not beside.too_old(day - dt.timedelta(days=beside.MOST_DAYS_OLD), day)
+    assert beside.too_old(day - dt.timedelta(days=beside.MOST_DAYS_OLD + 1), day)
+    assert not beside.too_old(None, day)  # no quarter at all has a reason of its own

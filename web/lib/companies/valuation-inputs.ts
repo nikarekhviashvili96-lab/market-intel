@@ -1,14 +1,40 @@
 // What one company's valuation is calculated from (SPEC-0027 REQ-2701, REQ-2703; ADR-0120 point 2): the document the Companies job stored
 // of the company's filings, the stored close its page uses, and the stored ten-year Treasury yield the site shows. Read only through
 // `ownerOnly()`, and `keep` says no, so nothing of them stays between requests. The numbers go on as text: nothing is rounded here.
+//
+// For the lab's football field (the owner, 2026-12-31) it also hands on what is stored already: the company's own daily closes of 52
+// weeks, and the stored quarters of the peers he confirmed. Rows as the database holds them: nothing is calculated, summed or chosen
+// here but which rows to read; the calculation (ingest/valuation_inputs/beside.py) makes every figure and names every missing one.
+// These two reads take nothing from the valuation itself: when one fails, its entries say that they were not handed over.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cachedMany, ownerOnly } from "@/lib/cached";
+import { readAllRows } from "@/lib/paged";
 import { DGS10 } from "@/lib/registry";
-import { every, loadClose, schema } from "./load";
-import type { StoredInputs } from "./valuation-service";
+import { every, fits, loadClose, loadPeerSet, schema, type CompanyRow, type Db } from "./load";
+import type { HandedClose, HandedOwn, HandedPeers, HandedPrices, HandedQuarter, StoredInputs } from "./valuation-service";
 
 const DAY_MS = 86_400_000;
 const iso = (at: number) => new Date(at).toISOString().slice(0, 10);
+const daysFrom = (day: string, days: number) => iso(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS);
+
+/** The 52 weeks before the day of the price, and a week more: the calculation wants to see that the closes reach back that far. */
+const RANGE_DAYS = 53 * 7;
+/** A peer's stored close further than this from the day of the price is not moved to it: its closes between are not read. */
+const FURTHEST_CLOSE_DAYS = 120;
+/** The stored quarters read: the newest four are used; eight are stored. */
+const QUARTERS_DAYS = 800;
+/** The characters of a registered ticker (lib/load-portfolio.ts): the only text that goes into a filter of the prices. */
+const TICKER = /^[A-Za-z0-9.^=_-]{1,20}$/;
+/** What a multiple is made of (beside.py, LINES and AT_CLOSE): four lines of a quarter, and two values that stand at a stored close. */
+const LINES = ["revenue", "operating_income", "depreciation_amortisation", "net_income"];
+const AT_CLOSE = ["enterprise_value", "market_value"];
+/** Stage 1's measures of a fiscal year that the company's own multiples of five years are made of (beside.py, AT_YEAR and OWN). */
+const YEARLY = ["enterprise_value", "market_value", "ebitda", "operating_income_shown", "revenue_shown"];
+const YEARS = 5;
+/** The last close on or before a fiscal year's end is looked for in this many days before it (beside.py, CLOSE_SLACK). */
+const YEAR_END_DAYS = 7;
+/** A share count up to this far before the oldest year end may be the nearest (beside.py, COUNT_SLACK): splits are read from there on. */
+const COUNT_DAYS = 120;
 
 /** null: no document of this company is stored. Throws for anyone but the owner, and when the database does not answer. */
 export const storedInputs = (supabase: SupabaseClient, company: string): Promise<StoredInputs | null> =>
@@ -19,10 +45,19 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
       loadClose(supabase, company),
     ]);
     if (!stored) return null;
-    const rate = await rateOf(supabase, close?.day ?? today);
+    const ticker = (stored.document as { ticker?: unknown } | null)?.ticker;
+    const [rate, prices, peers, own] = await Promise.all([
+      rateOf(supabase, close?.day ?? today),
+      close && typeof ticker === "string" ? ownCloses(supabase, ticker, close.day).catch(() => null) : null,
+      confirmedPeers(supabase, company, close?.day ?? null).catch(() => null),
+      typeof ticker === "string" ? ownYears(supabase, company, ticker, close?.day ?? today).catch(() => null) : null,
+    ]);
     return {
       document: stored.document,
       market: { close: close?.close ?? null, close_day: close?.day ?? null, risk_free: rate?.value ?? null, risk_free_day: rate?.day ?? null, today },
+      prices,
+      peers,
+      own,
     };
   });
 
@@ -34,4 +69,127 @@ async function rateOf(supabase: SupabaseClient, day: string): Promise<{ value: s
   const series = loaded.kind === "readable" ? loaded.series.get(DGS10.id) : undefined;
   const newest = series?.row.units === DGS10.units ? series.points.findLast((point) => point.date <= day) : undefined;
   return newest && Number.isFinite(newest.value) ? { value: String(newest.value), day: newest.date } : null;
+}
+
+type CloseRow = { series_id: string; observation_date: string; raw_close: string | number; split_ratio: string | number };
+/** The stored daily closes of some tickers between two days, as quoted (markets.price_basis_latest: the newest word on each day), oldest
+ *  first for each. The owner reads them through the table's own row rules. */
+async function closesOf(supabase: SupabaseClient, tickers: string[], from: string, to: string): Promise<Map<string, HandedClose[]>> {
+  const out = new Map<string, HandedClose[]>(tickers.map((ticker) => [ticker, []]));
+  if (!tickers.length) return out;
+  const rows = await readAllRows<CloseRow>(
+    (first, last, counted) =>
+      supabase.schema("markets").from("price_basis_latest").select("series_id, observation_date, raw_close::text, split_ratio::text", counted ? { count: "exact" } : undefined)
+        .in("series_id", tickers).gte("observation_date", from).lte("observation_date", to).order("series_id", { ascending: true }).order("observation_date", { ascending: true }).range(first, last),
+    "the daily closes",
+  );
+  for (const row of rows) out.get(row.series_id)?.push([row.observation_date, String(row.raw_close), String(row.split_ratio)]);
+  return out;
+}
+
+/** The company's own closes of the 52 weeks up to the day of its price. null: its ticker is no text a filter may hold. */
+async function ownCloses(supabase: SupabaseClient, ticker: string, day: string): Promise<HandedPrices | null> {
+  if (!TICKER.test(ticker)) return null;
+  return { closes: (await closesOf(supabase, [ticker], daysFrom(day, -RANGE_DAYS), day)).get(ticker) ?? [] };
+}
+
+type YearRow = { measure_id: string; fiscal_year: number | null; period_end: string | null; value: string | number | null; segment: string | null };
+/** The company's own past for its multiples of five fiscal year ends: stage 1's yearly measures of the five newest years, for each year
+ *  end the stored closes of the week up to it (one close a year is all the rule needs, so no year of daily closes is read), every split
+ *  from a little before the oldest of them, and its own quarters. null: its ticker is no text a filter may hold. */
+async function ownYears(supabase: SupabaseClient, company: string, ticker: string, day: string): Promise<HandedOwn | null> {
+  if (!TICKER.test(ticker)) return null;
+  const db = schema(supabase);
+  const [yearly, quarters] = await Promise.all([
+    every<YearRow>(db, "measures_current", "measure_id, fiscal_year, period_end, value::text, segment", ["id"], (query) => query.eq("company_id", company).eq("basis", "fiscal year").in("measure_id", YEARLY)),
+    every<QuarterRow>(db, "quarters_current", "company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text", ["quarter_end", "kind", "item_id"],
+      (query) => query.eq("company_id", company).eq("kind", "line").eq("basis", "quarter").in("item_id", LINES).gte("quarter_end", daysFrom(day, -QUARTERS_DAYS))),
+  ]);
+  const whole = yearly.filter((row): row is YearRow & { fiscal_year: number; period_end: string } => row.segment === null && row.fiscal_year !== null && row.period_end !== null);
+  const newest = [...new Set(whole.map((row) => row.fiscal_year))].sort((a, b) => b - a).slice(0, YEARS);
+  const years = whole.filter((row) => newest.includes(row.fiscal_year)).map((row) => ({ measure: row.measure_id, fiscal_year: row.fiscal_year, period_end: row.period_end, value: row.value === null ? null : String(row.value) }));
+  const ends = [...new Set(years.map((row) => row.period_end))].sort();
+  if (!ends.length) return { years, closes: [], splits: [], quarters: quarters.map(handed) };
+  const [closes, splits] = await Promise.all([
+    Promise.all(ends.map(async (end) => (await closesOf(supabase, [ticker], daysFrom(end, -YEAR_END_DAYS), end)).get(ticker) ?? [])),
+    readAllRows<CloseRow>(
+      (first, last, counted) =>
+        supabase.schema("markets").from("price_basis_latest").select("series_id, observation_date, raw_close::text, split_ratio::text", counted ? { count: "exact" } : undefined)
+          .eq("series_id", ticker).neq("split_ratio", 1).gte("observation_date", daysFrom(ends[0], -COUNT_DAYS - YEAR_END_DAYS)).order("observation_date", { ascending: true }).range(first, last),
+      "the splits",
+    ),
+  ]);
+  return {
+    years, closes: closes.flat(), quarters: quarters.map(handed),
+    // the filter is repeated here: a row with the ratio 1 is no split, whatever answered
+    splits: splits.filter((row) => Number(row.split_ratio) !== 1).map((row) => [row.observation_date, String(row.split_ratio)]),
+  };
+}
+
+type Company = Pick<CompanyRow, "id" | "name" | "ticker" | "kind" | "accounting_rules"> & { cik: string | null };
+type QuarterRow = { company_id: string; kind: string; item_id: string; basis: string; quarter_start: string; quarter_end: string; value: string | number | null; close_day: string | null; close_price: string | number | null };
+
+/** The peers the owner confirmed, never a proposed one, as the company's page decides the set (./peer-set, ./load): his own words on the
+ *  SEC's list, and his set of before it. Not confirmed: no peer. A peer that is not on the site is named, with no figures; one that has
+ *  become a bank or files under other rules is not of the set, as on the page. */
+async function hisPeers(db: Db, company: string): Promise<{ confirmed: boolean; peers: { name: string; site: Company | null }[] } | null> {
+  const companies = await every<Company>(db, "company_list", "id, cik, name, ticker, kind, accounting_rules", ["name", "id"], (query) => query);
+  const fitting = (one: Company) => fits(one as CompanyRow);
+  const own = companies.find(({ id }) => id === company);
+  if (!own || !fitting(own)) return null;
+  const old = await every<{ place: number; peer_id: string; created_by: string | null }>(db, "peers_current", "place, peer_id, created_by", ["place", "peer_id"], (query) => query.eq("company_id", company));
+  const byId = new Map(companies.map((one) => [one.id, one]));
+  const before = old.filter((row) => row.created_by !== null).sort((a, b) => a.place - b.place).flatMap((row) => {
+    const peer = byId.get(row.peer_id);
+    return peer && fitting(peer) && peer.cik ? [peer.cik] : [];
+  });
+  const { set } = await loadPeerSet(db, company, before);
+  if (!set.confirmed) return { confirmed: false, peers: [] };
+  const byCik = new Map(companies.flatMap((one) => (one.cik ? [[one.cik, one] as const] : [])));
+  const peers = set.peers.filter(({ his }) => his).flatMap(({ cik, proposed }) => {
+    const site = byCik.get(cik) ?? null;
+    if (site && !fitting(site)) return [];
+    return [{ name: site?.ticker ?? site?.name ?? proposed?.ticker ?? proposed?.name ?? `SEC number ${cik}`, cik, site }];
+  });
+  return { confirmed: true, peers: toldApart(peers) };
+}
+
+/** Two companies of the SEC's list may carry one ticker. Both stay the owner's peers: each of them is then named with its SEC number, so
+ *  that a reader can tell them apart and the calculation does not have to number them. */
+export function toldApart<T extends { name: string; cik: string }>(peers: T[]): Omit<T, "cik">[] {
+  const times = new Map<string, number>();
+  for (const { name } of peers) times.set(name, (times.get(name) ?? 0) + 1);
+  return peers.map(({ cik, ...rest }) => ({ ...rest, name: (times.get(rest.name) ?? 0) > 1 ? `${rest.name} (SEC number ${cik})` : rest.name }));
+}
+
+const handed = (row: QuarterRow): HandedQuarter => ({
+  item: row.item_id, basis: row.basis, quarter_start: row.quarter_start, quarter_end: row.quarter_end, value: row.value === null ? null : String(row.value),
+  close_day: row.close_day, close: row.close_price === null ? null : String(row.close_price),
+});
+
+/** His confirmed peers with their stored quarters, and the company's own. `day`: the day of the company's price, or null without one. */
+async function confirmedPeers(supabase: SupabaseClient, company: string, day: string | null): Promise<HandedPeers | null> {
+  const db = schema(supabase);
+  const his = await hisPeers(db, company);
+  if (!his) return null;
+  if (!his.confirmed || !his.peers.length) return { confirmed: his.confirmed, own: [], peers: [] };
+  const onSite = his.peers.flatMap(({ site }) => (site ? [site] : []));
+  const since = daysFrom(day ?? iso(Date.now()), -QUARTERS_DAYS);
+  const rows = await every<QuarterRow>(db, "quarters_current", "company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text", ["company_id", "quarter_end", "kind", "item_id"],
+    (query) => query.in("company_id", [company, ...onSite.map(({ id }) => id)]).in("item_id", [...LINES, ...AT_CLOSE]).gte("quarter_end", since));
+  // a line of the quarter itself, or a measure that stands at a day: nothing else carries one of these names
+  const wanted = rows.filter((row) => (row.kind === "line" && LINES.includes(row.item_id) && row.basis === "quarter") || (row.kind === "measure" && AT_CLOSE.includes(row.item_id)));
+  const of = (id: string) => wanted.filter((row) => row.company_id === id).map(handed);
+  // a peer's values stand at its own stored close: where that is another day, its closes from the one to the other
+  const stored = new Map(onSite.map(({ id }) => [id, [...new Set(wanted.filter((row) => row.company_id === id && row.close_day !== null).map((row) => row.close_day!))]]));
+  const apart = day === null ? [] : onSite.filter(({ id, ticker }) => ticker !== null && TICKER.test(ticker) && stored.get(id)!.some((one) => one !== day));
+  const days = day === null ? [] : [day, ...apart.flatMap(({ id }) => stored.get(id)!)].filter((one) => Math.abs(Date.parse(one) - Date.parse(day)) <= FURTHEST_CLOSE_DAYS * DAY_MS).sort();
+  // closes that cannot be read take no peer away: the calculation then names the close it lacks
+  const none = new Map<string, HandedClose[]>();
+  const closes = days.length ? await closesOf(supabase, apart.map(({ ticker }) => ticker!), days[0], days[days.length - 1]).catch(() => none) : none;
+  return {
+    confirmed: true,
+    own: of(company),
+    peers: his.peers.map(({ name, site }) => ({ name, quarters: site ? of(site.id) : null, closes: (site?.ticker ? closes.get(site.ticker) : undefined) ?? [] })),
+  };
 }

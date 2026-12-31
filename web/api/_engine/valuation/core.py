@@ -143,6 +143,53 @@ def economic_profit(nopat: Decimal, capital_opening: Decimal, cost_of_capital: D
     return nopat - cost_of_capital * capital_opening
 
 
+@dataclass(frozen=True)
+class ByEconomicProfit:
+    """The value of the operating assets read as capital in place and what it earns above its cost."""
+
+    capital: Decimal  # the capital in place at the start, at its book value
+    in_years: Decimal  # the present value of the returns above the cost in the forecast years
+    after: Decimal  # the present value of the returns above the cost after the last forecast year
+    total: Decimal
+
+
+def by_economic_profit(capital_0: Decimal, profits: list[Decimal], capital: list[Decimal], profit_after: Decimal,
+                       growth_forever: Decimal, return_new_capital: Decimal, cost_of_capital: Decimal,
+                       middle: bool) -> ByEconomicProfit:
+    """The operating assets by economic profit, with the cash flows' own timing; no cash flow and no terminal value
+    is read here. `profits` and `capital` are each forecast year's operating profit after tax and its closing
+    capital; `profit_after` is the profit after tax of the year after the last.
+
+    Year-end timing: the profit of a year arrives at its end, and the year is charged the cost of capital on its
+    opening capital. Mid-year timing: the profit and the new investment of a year arrive at its middle, so the
+    opening capital is in place for the first half and the closing capital for the second; each half is charged
+    the half-year cost, (1 + WACC)^0.5 - 1, on the capital then in place, at that half's end. The capital in place
+    stands at its book value in both.
+
+    After the last year: the capital then in place earns `profit_after` for ever, worth profit / WACC at year-end
+    timing; each later year invests profit x g / R, and an investment I earns R x I for ever from a year later,
+    worth I x R / WACC against its cost I. Summed for ever at growth g that is profit x (g / R) x (R - WACC) /
+    (WACC x (WACC - g)). Mid-year, each of these arrives half a year earlier: x (1 + WACC)^0.5.
+    """
+    rate = cost_of_capital
+    half = (ONE + rate) ** HALF - ONE
+    in_years, opening = ZERO, capital_0
+    for index, profit in enumerate(profits):
+        year = index + 1
+        if middle:
+            in_years += (profit - half * opening) * factor(rate, year - HALF) - half * capital[index] * factor(rate, year)
+        else:
+            in_years += (profit - rate * opening) * factor(rate, year)
+        opening = capital[index]
+    earned = profit_after / rate
+    if growth_forever != 0:
+        earned += profit_after * growth_forever / return_new_capital * (return_new_capital - rate) / (rate * (rate - growth_forever))
+    if middle:
+        earned *= (ONE + rate) ** HALF
+    after = (earned - opening) * factor(rate, len(profits))
+    return ByEconomicProfit(capital=capital_0, in_years=in_years, after=after, total=capital_0 + in_years + after)
+
+
 # ---------------------------------------------------------------------------------------------- the bridge
 def per_share(equity: Decimal, shares: Decimal) -> Decimal:
     return equity / shares

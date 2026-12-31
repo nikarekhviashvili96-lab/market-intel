@@ -94,7 +94,8 @@ def test_microsoft_s_last_year_of_sales_to_capital_and_no_sentence_for_the_other
 def test_the_sentences_word_for_word_on_microsoft() -> None:
     answer = value(asked_whole("MSFT"))
     assert answer.keeps_return.sentence == (
-        "If new capital after year 10 kept earning the 36.6% of year 10 instead of its cost of 10.79%, Base would be $390.15 (+$49.39).")
+        "If new capital after year 10 kept earning the 36.6% that year 10 earns on the capital at its start instead of its cost of 10.79%, "
+        "Base would be $390.15 (+$49.39).")  # the lab's chart shows 36.1% for that year, on its average capital: the sentence names its own basis
     # what the short line leaves out stands beside it, as figures
     assert (answer.keeps_return.base.text, answer.keeps_return.from_base.text, answer.keeps_return.from_price.text) == ("340.76", "+49.39", "\u221271.69")
     gap = answer.gap

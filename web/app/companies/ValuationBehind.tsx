@@ -15,16 +15,50 @@ const PARTNER: Partial<Record<Field, Field>> = { debt_weight: "equity_weight", e
 /** The two ways to the cost of debt: of both, the one set last counts (§4m, rule 5). */
 const OTHER: Partial<Record<Field, Field>> = { debt_spread: "cost_of_debt", cost_of_debt: "debt_spread" };
 
-type Props = { which: Case; valuation: Valuation; mine: Mine; refusedAt: (field: Field) => string | null; onSet: (field: Field, value: string | null) => void; cleared: number; stands: () => boolean; /** A calculation runs: the figures shown are from before it. */ old: boolean };
+type Rest = { which: Case; valuation: Valuation; mine: Mine; refusedAt: (field: Field) => string | null; onSet: (field: Field, value: string | null) => void; cleared: number; stands: () => boolean; /** A calculation runs: the figures shown are from before it. */ old: boolean };
 
-export default function ValuationBehind({ which, valuation, mine, refusedAt, onSet, cleared, stands, old }: Props) {
-  const { cases, cost, warnings, table } = valuation;
+/** These inputs, one under the other, each with its suggestion, why, where from, his own value and the way back. */
+export function InputRows({ fields, which, valuation, mine, refusedAt, onSet, cleared, stands, old }: Rest & { fields: readonly Field[] }) {
+  const { cases, warnings } = valuation;
   if (!cases) return null;
   const { inputs } = cases[which];
   const notesOf = (id: Field) => warningLines({ warnings: warnings.filter((one) => one.id === id && (one.case === which || one.case === "all three")) });
   const his = (field?: Field) => field !== undefined && mineOf(mine, field, which) !== undefined;
   // with a weight of his own the filing's debt sets no weight
   const filed = inputs.debt_weight.origin !== "mine" && inputs.equity_weight.origin !== "mine" && inputs.debt.origin === "mine" && inputs.debt.suggestion !== null && typeof inputs.debt.suggestion !== "string" ? inputs.debt.suggestion : null;
+  return (
+    <div className="flex flex-col divide-y divide-[var(--rule)]">
+      {fields.map((field) => (
+        <ValuationField
+          key={field}
+          field={field}
+          own={mineOf(mine, field, which) ?? null}
+          input={inputs[field]}
+          {...reasonOf(field, which, valuation)}
+          notes={field === "debt" && filed ? [...notesOf(field), SAY.bridgeDebt(filed.text)] : notesOf(field)}
+          refused={field in SLIDER_NAMES ? null : refusedAt(field)}
+          follows={his(PARTNER[field])}
+          counts={his(OTHER[field])}
+          fixed={field in SLIDER_NAMES}
+          onSet={(value) => onSet(field, value)}
+          cleared={cleared}
+          old={old}
+          stands={stands}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** What the parts of the cost of capital give. */
+export function CostFollows({ cost, old }: { cost: Valuation["cost"]; old: boolean }) {
+  return <Follows old={old} rows={[["beta", SAY.beta, cost.beta, ""], ["cost_of_equity", SAY.equity, cost.equity, "%"], ["wacc_parts", SAY.parts, cost.parts, "%"], ["wacc", SAY.used, cost.used, "%"]]} />;
+}
+
+export default function ValuationBehind(rest: Rest) {
+  const { which, valuation, old } = rest;
+  const { cases, cost, table } = valuation;
+  if (!cases) return null;
   const group = ({ title, fields }: (typeof GROUPS)[number]) => (
     <section key={title} aria-label={title}>
       <h4 className={TITLE}>{title}</h4>
@@ -33,27 +67,8 @@ export default function ValuationBehind({ which, valuation, mine, refusedAt, onS
           {cost.line}
         </p>
       ) : null}
-      <div className="flex flex-col divide-y divide-[var(--rule)]">
-        {fields.map((field) => (
-          <ValuationField
-            key={field}
-            field={field}
-            own={mineOf(mine, field, which) ?? null}
-            input={inputs[field]}
-            {...reasonOf(field, which, valuation)}
-            notes={field === "debt" && filed ? [...notesOf(field), SAY.bridgeDebt(filed.text)] : notesOf(field)}
-            refused={field in SLIDER_NAMES ? null : refusedAt(field)}
-            follows={his(PARTNER[field])}
-            counts={his(OTHER[field])}
-            fixed={field in SLIDER_NAMES}
-            onSet={(value) => onSet(field, value)}
-            cleared={cleared}
-            old={old}
-            stands={stands}
-          />
-        ))}
-      </div>
-      {title === "Cost of capital" ? <Follows old={old} rows={[["beta", SAY.beta, cost.beta, ""], ["cost_of_equity", SAY.equity, cost.equity, "%"], ["wacc_parts", SAY.parts, cost.parts, "%"], ["wacc", SAY.used, cost.used, "%"]]} /> : null}
+      <InputRows {...rest} fields={fields} />
+      {title === "Cost of capital" ? <CostFollows cost={cost} old={old} /> : null}
     </section>
   );
   return (

@@ -116,7 +116,7 @@ def test_boeing_2025_is_valued_without_the_gain_of_9672_in_all_five_places() -> 
     assert found.drivers["margin"].values[-1] == margin  # the series of yearly margins
     assert found.kind.name == "losses or a turn-round" and "2025 \u22125,391" in found.kind.reasons[0]  # the kind test
     assert found.cost_of_capital.cover is None and found.cost_of_capital.rating is None  # the interest cover: a loss, so no rating
-    assert found.warned("gain_inside") == ["Operating income of 2025 holds a gain of 9,672 on disposals; the valuation uses \u22125,391 without it."]
+    assert found.warned("gain_inside") == ["Operating income of 2025 holds a gain of 9,672 million dollars on disposals; the valuation uses \u22125,391 million dollars without it."]
     reported = inputs(dataclasses.replace(boeing_like(), years=(*boeing_like().years[:-1], dataclasses.replace(boeing_like().years[-1], disposal_gains_inside=D(0)))), CONFIRMED)
     assert reported.year0["return_on_capital_median"] != found.year0["return_on_capital_median"]  # the return on invested capital
 
@@ -124,7 +124,7 @@ def test_boeing_2025_is_valued_without_the_gain_of_9672_in_all_five_places() -> 
 def test_example_f_a_gain_of_50_inside_makes_the_margin_15_not_20() -> None:
     inside = made(years=years(["900", "1000"] * 3, operating_income=D(200), disposal_gain=D(50), disposal_gains_inside=D(50)))
     assert inside.figures["operating_margin"] == D(15) and inside.year0["operating_income_reported"] == D(200)
-    assert "holds a gain of 50 on disposals; the valuation uses 150 without it" in inside.warned("gain_inside")[0]
+    assert "holds a gain of 50 million dollars on disposals; the valuation uses 150 million dollars without it" in inside.warned("gain_inside")[0]
 
 
 def test_a_gain_outside_operating_income_changes_nothing_and_says_what_the_sum_cannot_see() -> None:
@@ -136,12 +136,12 @@ def test_a_gain_outside_operating_income_changes_nothing_and_says_what_the_sum_c
 def test_a_gain_that_cannot_be_placed_leaves_the_reported_figure_and_is_named() -> None:
     untold = made(years=years(["900", "1000"] * 3, operating_income=D(200), disposal_gain=D(50), disposal_gains_inside=None))
     assert untold.figures["operating_margin"] == D(20)
-    assert "may hold a gain or loss of 50 on disposals" in untold.warned("gain_untold")[0]
+    assert "may hold a gain or loss of 50 million dollars on disposals" in untold.warned("gain_untold")[0]
 
 
 def test_a_loss_on_disposals_inside_is_taken_out_too() -> None:
     loss = made(years=years(["900", "1000"] * 3, operating_income=D(200), disposal_gain=D(-30), disposal_gains_inside=D(-30)))
-    assert loss.figures["operating_margin"] == D(23) and "holds a loss of 30 on disposals; the valuation uses 230" in loss.warned("gain_inside")[0]
+    assert loss.figures["operating_margin"] == D(23) and "holds a loss of 30 million dollars on disposals; the valuation uses 230" in loss.warned("gain_inside")[0]
 
 
 def test_year_0_missing_figures_are_named_never_filled() -> None:
@@ -380,10 +380,10 @@ def test_a_company_without_borrowings_sends_a_debt_weight_of_nought_and_a_debt_o
 
 def test_an_interest_expense_stored_as_nought_or_below_is_said_as_it_is() -> None:
     nought, below, absent = made(interest_expense=D(0)), made(interest_expense=D(-5)), made(interest_expense=None)
-    assert "an interest expense of 0 is stored" in nought.warned("debt_stand_in")[0] and "no stored interest expense" not in nought.warned("debt_stand_in")[0]
-    assert "an interest expense of \u22125 is stored" in below.warned("debt_stand_in")[0]
+    assert "an interest expense of 0 million dollars is stored" in nought.warned("debt_stand_in")[0] and "no stored interest expense" not in nought.warned("debt_stand_in")[0]
+    assert "an interest expense of \u22125 million dollars is stored" in below.warned("debt_stand_in")[0]
     assert "no stored interest expense" in absent.warned("debt_stand_in")[0]
-    assert nought.of("debt_spread").why.startswith("An interest expense of 0 is stored, which gives no cover;") and absent.of("debt_spread").why.startswith("No interest expense is stored;")
+    assert nought.of("debt_spread").why.startswith("An interest expense of 0 million dollars is stored, which gives no cover;") and absent.of("debt_spread").why.startswith("No interest expense is stored;")
     assert [value(found, "debt_spread") for found in (nought, below, absent)] == [D("1.11")] * 3
 
 
@@ -420,7 +420,7 @@ def test_equity_method_income_proven_outside_adds_the_whole_line() -> None:
     assert step3(found) == D(1048) and found.warned("equity_method_left_out") == [] and one_asset_in_one_place(found, "3000")
     # The sum proves that no line inside is theirs, never that nothing is netted in a cost: said as a warning, as for a gain.
     assert found.warned("equity_method_outside") == [
-        "Equity-method investments of 997 are added with the long-term investments: their income is no line of operating income in the filing's own sum; "
+        "Equity-method investments of 997 million dollars are added with the long-term investments: their income is no line of operating income in the filing's own sum; "
         "an amount netted inside one of those costs would not be seen."]
     assert not any("proven" in x.words for x in found.bridge)
     assert value(found, "long_term_investments") == D(1048) and found.figures["invested_capital"] == D(1952)
@@ -430,14 +430,14 @@ def test_equity_method_income_inside_adds_the_line_less_that_amount_boeing_51() 
     found = made(years=invested("3000", long_term_investments=D(1048), equity_method_investments=D(997)), equity_method_income_inside=D(33))
     assert step3(found) == D(51) and found.figures["invested_capital"] == D(2949) and one_asset_in_one_place(found, "3000")
     assert found.warned("equity_method_left_out") == [
-        "Long-term investments of 1,048 are added without the equity-method investments of 997: its income stands inside operating income, so that amount "
-        "stays in the capital of the operations and 51 is added, until a way proves the income outside."]
+        "Long-term investments of 1,048 million dollars are added without the equity-method investments of 997 million dollars: its income stands inside operating income, so that amount "
+        "stays in the capital of the operations and 51 million dollars is added, until a way proves the income outside."]
 
 
 def test_where_it_cannot_be_told_the_amount_is_left_out_too_microsoft_12000_of_36348() -> None:
     found = made(years=invested("90000", long_term_investments=D(36348), equity_method_investments=D(12000)), equity_method_income_inside=None)
     assert step3(found) == D(24348) and one_asset_in_one_place(found, "90000")
-    assert "added without the equity-method investments of 12,000: whether its income stands inside operating income cannot be told" in found.warned("equity_method_left_out")[0]
+    assert "added without the equity-method investments of 12,000 million dollars: whether its income stands inside operating income cannot be told" in found.warned("equity_method_left_out")[0]
 
 
 def test_a_line_with_no_equity_method_amount_is_added_whole() -> None:
@@ -453,7 +453,7 @@ def test_unlisted_shares_are_a_part_of_the_line_and_never_added_to_it_nvidia() -
 def test_with_the_line_empty_unlisted_shares_count_and_the_equity_method_amount_follows_its_rule_meta_and_amazon() -> None:
     meta = made(years=invested("90000", unlisted_equity_investments=D(20076), equity_method_investments=D(7448)), equity_method_income_inside=None)
     assert step3(meta) == D(20076) and one_asset_in_one_place(meta, "90000")
-    assert "Equity-method investments of 7,448 are left out and stay in the capital of the operations" in meta.warned("investments_from_parts")[0]
+    assert "Equity-method investments of 7,448 million dollars are left out and stay in the capital of the operations" in meta.warned("investments_from_parts")[0]
     outside = made(years=invested("90000", unlisted_equity_investments=D(16200), equity_method_investments=D(659)), equity_method_income_inside=D(0))
     assert step3(outside) == D(16859) and one_asset_in_one_place(outside, "90000") and "left out" not in outside.warned("investments_from_parts")[0]
     assert len(outside.warned("equity_method_outside")) == 1 and meta.warned("equity_method_outside") == []
@@ -464,7 +464,7 @@ def test_no_line_at_all_is_counted_as_nothing_with_the_warning_and_stays_in_capi
     assert step3(found) is None and value(found, "long_term_investments") is None and found.figures["invested_capital"] == D(3000)
     assert found.warned("investments_not_counted")[0].startswith("long-term investments are not counted")
     beside = made(years=invested("3000", equity_method_investments=D(40)))
-    assert step3(beside) is None and "equity-method investments of 40 are stored beside it and are left in the capital" in beside.warned("investments_not_counted")[0]
+    assert step3(beside) is None and "equity-method investments of 40 million dollars are stored beside it and are left in the capital" in beside.warned("investments_not_counted")[0]
 
 
 def test_a_line_taken_from_a_name_of_one_kind_says_so() -> None:
@@ -475,8 +475,8 @@ def test_a_line_taken_from_a_name_of_one_kind_says_so() -> None:
 def test_the_pension_deficit_is_taken_off_a_surplus_is_named_and_not_added() -> None:
     found = made(pension_deficit=D(2940), pension_surplus=D(6205), pension_deficit_current=D(130))  # Procter & Gamble's printed amounts
     assert value(found, "pension_deficit") == D(3070)  # the part due within a year is on the balance sheet too (SPEC-0027 §4f step 6)
-    assert "2,940 after a year and 130 due within a year" in found.of("pension_deficit").why
-    assert found.warned("pension_surplus") == ["Pension plans with more than they owe show a surplus of 6,205: it is named here and not added."]
+    assert "2,940 million dollars after a year and 130 million dollars due within a year" in found.of("pension_deficit").why
+    assert found.warned("pension_surplus") == ["Pension plans with more than they owe show a surplus of 6,205 million dollars: it is named here and not added."]
     assert found.warned("pension_current") == []
     assert value(made(pension_deficit=None, pension_deficit_current=D(130)), "pension_deficit") == D(130)
     assert made(pension_deficit=D(2940)).of("pension_deficit").why.startswith("Pension and other retirement deficits in the balance sheet of")
@@ -514,15 +514,15 @@ def test_a_steady_company_with_everything_stored_has_no_warning_but_the_missing_
     ("few_values", {"years": years(STEADY[:5])}, "Revenue growth rests on four values"),
     ("premium_rate_apart", {"risk_free": D("4.45")}, "Today's risk-free rate, 4.45%, is more than 0.50 point from the 4.96% the premium of 4.62% was solved against on Dec 1, 2026; "
                                                       "if the implied return on shares of 9.58% were held instead, the cost of equity would be"),
-    ("typed_from_print", {"preferred_shares": D(30), "preferred_source": "typed from print"}, "The amount of the preferred shares, 30, is typed from print."),
+    ("typed_from_print", {"preferred_shares": D(30), "preferred_source": "typed from print"}, "The amount of the preferred shares, 30 million dollars, is typed from print."),
     ("audit_failed", {"failed_checks": (("the balance sheet adds up", dt.date(2023, 12, 31)),)}, "A check of the stored figures failed for a period the valuation uses: the balance sheet adds up, the period to Dec 31, 2023."),
     ("debt_stand_in", {"interest_expense": None}, "The cost of debt is set by a stand-in"),
     ("pension_not_counted", {"pension_deficit": None}, "pension and other retirement deficits are not taken off"),
     ("average_count", {"cover_refused": True}, "The cover's count may be one class of several and is not taken; the diluted weighted average of fiscal 2025, 102 million, stands in: "
                                                "the share count is an average of the period, not the count of a day."),
-    ("loss_no_dilution", {"net_income": D(-7)}, "Fiscal 2025 was a loss (net income \u22127), so the company reports no dilution"),
+    ("loss_no_dilution", {"net_income": D(-7)}, "Fiscal 2025 was a loss (net income \u22127 million dollars), so the company reports no dilution"),
     ("no_dilution_read", {"diluted_average": None}, "the basic count is used"),
-    ("preferred_large", {"preferred_shares": D(140)}, "Preferred shares of 140 are 5.3% of the capital"),
+    ("preferred_large", {"preferred_shares": D(140)}, "Preferred shares of 140 million dollars are 5.3% of the capital"),
     ("old_report", {"today": dt.date(2027, 3, 1)}, "The last annual report is for the year to Dec 31, 2025: more than 14 months old on Mar 1, 2027."),
     ("old_price", {"price_day": dt.date(2026, 2, 20)}, "The price is the close of Feb 20, 2026: 6 business days old, more than 5."),
     ("old_risk_free", {"risk_free_day": dt.date(2026, 2, 19)}, "The risk-free rate is of Feb 19, 2026, 8 days before Feb 27, 2026: older than 7 days."),

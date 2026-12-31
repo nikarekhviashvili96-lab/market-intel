@@ -6,7 +6,7 @@
 // commas, or "all") the page is as it was and the route says "not found".
 import { createHmac } from "node:crypto";
 import { formatDate } from "@/lib/format";
-import { readValuation, type Mine } from "./valuation";
+import { readLab, readValuation, type LabPart, type Mine, type TypedYears } from "./valuation";
 
 export const SERVICE_PATH = "/api/valuation_service";
 /** The base value's name in the hosting account; the same in the Python file. */
@@ -15,6 +15,8 @@ export const SHOWN_NAME = "VALUATION_COMPANIES";
 const LABEL = "valuation-service/request-signature/v1";
 const LEAST_BASE = 43; // characters: 32 random bytes in base64
 const TIMEOUT_MS = 10_000;
+/** The longest request the calculation reads (web/api/valuation_service.py, LONGEST_BODY), in bytes. */
+export const LONGEST_BODY = 600_000;
 
 function baseValue(): string | null {
   const base = process.env[BASE_NAME]?.trim() ?? "";
@@ -48,7 +50,17 @@ export function ownOrigin(address: string): string | null {
 
 /** What the calculation needs of a company (ingest/valuation_inputs/document.py, `answer`): the stored document of its filings, passed on
  *  as it is, and the day's market, each a text or null. */
-export type StoredInputs = { document: unknown; market: Record<"close" | "close_day" | "risk_free" | "risk_free_day" | "today", string | null> };
+export type StoredInputs = { document: unknown; market: Record<"close" | "close_day" | "risk_free" | "risk_free_day" | "today", string | null>; prices: HandedPrices | null; peers: HandedPeers | null; own: HandedOwn | null };
+/** The company's own past for its multiples of five fiscal year ends (beside.py, `read_own`): stage 1's yearly measures in dollars, the closes of the week up to each year end, every split since, and its own quarters. */
+export type HandedOwn = { years: { measure: string; fiscal_year: number; period_end: string; value: string | null }[]; closes: HandedClose[]; splits: [day: string, ratio: string][]; quarters: HandedQuarter[] };
+/** A stored daily close as the calculation reads it (ingest/valuation_inputs/beside.py): the day, the close as quoted, and the ratio of a split on that day (1 on any other), each a text. */
+export type HandedClose = [day: string, close: string, split: string];
+/** The company's own stored daily closes, oldest first; null: they could not be read, or the company has no ticker. */
+export type HandedPrices = { closes: HandedClose[] };
+/** One line or one measure of one quarter, as companies.quarters_current stores it; the value in dollars, a text. */
+export type HandedQuarter = { item: string; basis: string; quarter_start: string; quarter_end: string; value: string | null; close_day: string | null; close: string | null };
+/** The owner's confirmed peers with their stored quarters (null: the peer is not on the site) and their closes between their stored close and the day of the price. Never a proposed peer. */
+export type HandedPeers = { confirmed: boolean; own: HandedQuarter[]; peers: { name: string; quarters: HandedQuarter[] | null; closes: HandedClose[] }[] };
 
 /** What of the engine's answer this page does not show: it is not sent to the browser. The last four are of an input: the page has the
  *  owner's value already, and source and day stand with the suggestion. */
@@ -76,16 +88,34 @@ export function forPage(raw: unknown): object {
   const { kind, missing, price_day, growth_cut_cases, suggestions, reasons: without, answer } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   // the values of the suggestions stand in the answer, as the engine's text; their reasons stand here alone, with those of what has none
   const reasons = Array.isArray(suggestions) && Array.isArray(without) ? [...suggestions, ...without].map(({ id, case: of, why, source, date = null }: Record<string, unknown>) => ({ id, case: of, why, source, date })) : null;
-  return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer) };
+  // the lab stands beside the answer, whole: its views show the working that the block on the company's page leaves out
+  const { lab } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer), ...(lab === undefined ? {} : { lab }) };
 }
+
+/** The owner's values as the calculation takes them (SPEC-0027 §4m): typed years stand under their case, beside its sliders. */
+export function valuesOf(mine: Mine, years: TypedYears | null): Record<string, unknown> {
+  if (!years || Object.keys(years.years).length === 0) return mine;
+  return { ...mine, [years.case]: { ...mine[years.case], years: years.years } };
+}
+
+/** The settings of a request. The searches stay on for the lab too: the page's strict reading of the answer refuses one without them
+ *  (`readValuation`, "the site always asks for it"). The calculation alone, measured on 2026-12-31 for Microsoft: the answer with the
+ *  searches 0.15 s, without 0.03 s; on top of it the views under 0.01 s, one input at a time 0.01 s, growth against margin 0.05 s. */
+export const settingsOf = (lab: LabPart[] | null): Record<string, unknown> => (lab ? { searches: true, lab } : { searches: true });
 
 export type Calculated = { ok: true; answer: object } | { ok: false; why: string };
 
-export async function calculate({ origin, cookie, inputs, mine, stop }: { origin: string; cookie: string; inputs: StoredInputs; mine: Mine; /** The page asked again or went away. */ stop: AbortSignal }): Promise<Calculated> {
+export async function calculate({ origin, cookie, inputs, mine, stop, years = null, lab = null }: { origin: string; cookie: string; inputs: StoredInputs; mine: Mine; /** The page asked again or went away. */ stop: AbortSignal; /** Years typed for one case. */ years?: TypedYears | null; /** The parts of the lab asked for; none: the block's own answer, with the searches. */ lab?: LabPart[] | null }): Promise<Calculated> {
   const base = baseValue();
   if (!base) return { ok: false, why: "the calculation is not set up on this site" };
   // `searches`: with what the price implies (0.3 to 0.9 s, not 0.1 s). All in one request: one change of a slider asks once (the owner, 2026-12-31)
-  const body = JSON.stringify({ ...inputs, settings: { searches: true }, ...(Object.keys(mine).length ? { values: mine } : {}) });
+  const values = valuesOf(mine, years);
+  const whole = (given: StoredInputs) => JSON.stringify({ ...given, settings: settingsOf(lab), ...(Object.keys(values).length ? { values } : {}) });
+  // the valuation itself comes first: a request too long for the calculation goes without the peers, then without the company's own years, then without the closes, and the
+  // football field says of each that it was not handed over
+  const fitting = [inputs, { ...inputs, peers: null }, { ...inputs, peers: null, own: null }, { ...inputs, peers: null, own: null, prices: null }].map(whole).find((one) => Buffer.byteLength(one) <= LONGEST_BODY);
+  const body = fitting ?? whole(inputs);
   const time = String(Math.floor(Date.now() / 1000));
   const headers: Record<string, string> = { "content-type": "application/json", "x-valuation-time": time, "x-valuation-signature": sign(base, time, body) };
   if (cookie) headers.cookie = cookie;
@@ -100,6 +130,7 @@ export async function calculate({ origin, cookie, inputs, mine, stop }: { origin
   const answer = forPage(raw);
   try {
     readValuation(answer); // the same strict reading as in the browser: a wrong shape stops here
+    if ("lab" in answer) readLab(answer.lab);
   } catch {
     return { ok: false, why: "the answer was not in the expected form" };
   }

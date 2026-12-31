@@ -1,9 +1,10 @@
 // One calculation for the valuation block (SPEC-0027 REQ-2701 to REQ-2703; ADR-0120), the owner's alone: the role is asked of the
-// database before anything else, and anyone else gets "not found", as on the pages. {company, mine} is all the page sends. The stored
+// database before anything else, and anyone else gets "not found", as on the pages. {company, mine} is all the block sends; the lab adds `years` and `lab`. The stored
 // inputs are read through `ownerOnly()`, the calculation is asked with a signed request, and nothing is written or kept.
 import { NextResponse } from "next/server";
 import { UUID } from "@/lib/companies/load";
-import { readMine } from "@/lib/companies/valuation-address";
+import { readLabParts } from "@/lib/companies/valuation";
+import { readMine, readYears } from "@/lib/companies/valuation-address";
 import { storedInputs } from "@/lib/companies/valuation-inputs";
 import { calculate, isSetUp, otherCookies, ownOrigin } from "@/lib/companies/valuation-service";
 import { isRecord } from "@/lib/issues";
@@ -30,6 +31,11 @@ export async function POST(request: Request) {
   if (!isRecord(sent) || typeof sent.company !== "string" || !UUID.test(sent.company)) return no(400, "the request names no company");
   const mine = readMine(sent.mine);
   if (!mine) return no(400, "one of the assumptions is not a number of the list");
+  // the lab's two additions, each checked as the values above are: years typed for one case, and the parts of the lab wanted
+  const years = sent.years === undefined ? null : readYears(sent.years);
+  if (sent.years !== undefined && !years) return no(400, "one of the typed years is not a number of the list");
+  const lab = sent.lab === undefined ? null : readLabParts(sent.lab);
+  if (sent.lab !== undefined && !lab) return no(400, "the request names a part of the lab that is not one");
   const origin = ownOrigin(request.url);
   if (!origin) return no(400, "this address is not the site's own");
   let inputs;
@@ -39,6 +45,6 @@ export async function POST(request: Request) {
     return no(502, "the stored figures could not be read");
   }
   if (!inputs) return no(409, "the inputs of this company are not ready yet");
-  const done = await calculate({ origin, cookie: otherCookies(request.headers.get("cookie") ?? ""), inputs, mine, stop: request.signal });
+  const done = await calculate({ origin, cookie: otherCookies(request.headers.get("cookie") ?? ""), inputs, mine, years, lab, stop: request.signal });
   return done.ok ? NextResponse.json(done.answer, { headers: HEADERS }) : no(502, done.why);
 }

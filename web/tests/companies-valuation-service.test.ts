@@ -13,15 +13,22 @@ vi.mock("@/lib/supabase/server", () => ({
     // reads only: any other verb is no function here, so a write would fail the test
     schema: (schema: string) => ({
       from: (table: string) => {
-        const wanted: [string, unknown][] = [];
+        const wanted: ((row: Record<string, unknown>) => boolean)[] = [];
+        const found = () => {
+          const rows = db.tables[table]?.filter((row) => wanted.every((fits) => fits(row as Record<string, unknown>)));
+          return rows ? { data: rows, error: null, count: rows.length } : { data: null, error: { message: "down" }, count: null };
+        };
         const query = {
           select: (columns: string) => (db.asked.push(`${schema}.${table}: ${columns}`), query),
-          eq: (column: string, value: unknown) => (wanted.push([column, value]), query),
+          eq: (column: string, value: unknown) => (wanted.push((row) => row[column] === value), query),
+          neq: (column: string, value: unknown) => (wanted.push((row) => String(row[column]) !== String(value)), query),
+          in: (column: string, values: unknown[]) => (wanted.push((row) => values.includes(row[column])), query),
+          gte: (column: string, value: string) => (wanted.push((row) => String(row[column]) >= value), query),
+          lte: (column: string, value: string) => (wanted.push((row) => String(row[column]) <= value), query),
           order: () => query,
-          range: async () => {
-            const rows = db.tables[table]?.filter((row) => wanted.every(([column, value]) => (row as Record<string, unknown>)[column] === value));
-            return rows ? { data: rows, error: null, count: rows.length } : { data: null, error: { message: "down" }, count: null };
-          },
+          limit: () => query,
+          range: async () => found(),
+          then: (done: (answer: ReturnType<typeof found>) => unknown) => Promise.resolve(found()).then(done), // a read that is awaited as it stands
         };
         return query;
       },
@@ -39,8 +46,8 @@ vi.mock("@/lib/cached", async (original) => ({
 import * as route from "@/app/api/companies/valuation/route";
 import { SAMPLE, sampleAnswer, wholeAnswer as whole } from "@/e2e/valuation-sample";
 import { readValuation } from "@/lib/companies/valuation";
-import { hasBlock, isCalculation, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
-import { storedInputs } from "@/lib/companies/valuation-inputs";
+import { hasBlock, isCalculation, LONGEST_BODY, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
+import { storedInputs, toldApart } from "@/lib/companies/valuation-inputs";
 
 const VECTOR = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-signature.json"), "utf8")) as { letter: string; times: number; time: string; body: string; signature: string };
 const BASE = VECTOR.letter.repeat(VECTOR.times);
@@ -117,17 +124,143 @@ describe("the request and its answer", () => {
     const asked = JSON.parse(body);
     // the very request that tests/test_valuation_service.py signs and hands to the real calculation, but for today's date
     const { document, market } = SAMPLE.ZZFORG.request;
-    expect(asked).toEqual({ document, market: { ...market, today: new Date().toISOString().slice(0, 10) }, settings: { searches: true }, values: { base: { growth: "12" } } });
+    // the closes and the peers could not be read here (no such tables in this test): they go on as "not handed", and the valuation is whole
+    expect(asked).toEqual({ document, market: { ...market, today: new Date().toISOString().slice(0, 10) }, prices: null, peers: null, own: null, settings: { searches: true }, values: { base: { growth: "12" } } });
     const said = await got.json();
     expect(said).toEqual(sampleAnswer("ZZFORG", { base: { growth: "12" } }));
     expect(JSON.stringify(said)).not.toContain(BASE);
+  });
+  it("the lab's parts and typed years are checked, sent on under the same signature, and the lab comes back beside the answer (D-772)", async () => {
+    const lab = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-lab-sample.json"), "utf8")) as { whole: { lab: object } };
+    answer = () => Response.json(lab.whole);
+    const years = { case: "base", years: { margin: { "10": "19" } } };
+    const got = await press({ company: COMPANY, mine: { base: { growth: "12" } }, years, lab: ["growth_by_margin", "views"] });
+    expect(got.status).toBe(200);
+    const [{ headers, body }] = sent;
+    expect(headers.get("x-valuation-signature")).toBe(sign(BASE, headers.get("x-valuation-time")!, body));
+    const asked = JSON.parse(body);
+    expect(asked.settings).toEqual({ searches: true, lab: ["views", "growth_by_margin"] });
+    expect(asked.values).toEqual({ base: { growth: "12", years: { margin: { "10": "19" } } } });
+    expect(Object.keys(asked).sort()).toEqual(["document", "market", "own", "peers", "prices", "settings", "values"]);
+    expect((await got.json()).lab).toEqual(lab.whole.lab);
+    // a lab that is not in the expected form stops at the site's server
+    answer = () => Response.json({ ...lab.whole, lab: { parts: ["views"] } });
+    expect((await press({ company: COMPANY, mine: {}, lab: ["views"] })).status).toBe(502);
+    sent = [];
+    for (const wrong of [{ lab: ["everything"] }, { lab: [] }, { lab: "views" }, { years: { case: "base", years: { cash: { "1": "5" } } } }, { years: { case: "base", years: { growth: { "11": "5" } } } }, { years: [] }])
+      expect((await press({ company: COMPANY, mine: {}, ...wrong })).status).toBe(400);
+    expect(sent).toEqual([]); // refused before anything is asked
   });
   it("keeps nothing between requests, and reads the document, the close and the yield alone", async () => {
     await press();
     await press();
     expect(sent).toHaveLength(2);
     expect(db.kept).toBe(0);
-    expect(new Set(db.asked)).toEqual(new Set(["companies.valuation_inputs_current: document", "companies.measures_current: close_day, close_price::text", "series: DGS10"]));
+    expect(new Set(db.asked)).toEqual(new Set(["companies.valuation_inputs_current: document", "companies.measures_current: close_day, close_price::text", "series: DGS10",
+      "markets.price_basis_latest: series_id, observation_date, raw_close::text, split_ratio::text", "companies.company_list: id, cik, name, ticker, kind, accounting_rules", "companies.measures_current: measure_id, fiscal_year, period_end, value::text, segment",
+      "companies.quarters_current: company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text"]));
+  });
+  describe("what is stored already goes to the football field (the owner, 2026-12-31)", () => {
+    const [P1, P2, BANK] = ["00000000-0000-4000-8000-0000d0000002", "00000000-0000-4000-8000-0000d0000003", "00000000-0000-4000-8000-0000d0000004"];
+    const quarter = (company_id: string, kind: string, item_id: string, quarter_end: string, more: object = {}) =>
+      ({ company_id, kind, item_id, basis: kind === "line" ? "quarter" : "at the quarter's end", quarter_start: `${quarter_end.slice(0, 5)}10-01`, quarter_end, value: "1000000", close_day: null, close_price: null, ...more });
+    const handedBody = async () => {
+      expect((await press()).status).toBe(200); // every request carries them, the lab's and the block's alike
+      return JSON.parse(sent[sent.length - 1].body) as { own: { years: object[]; closes: string[][]; splits: string[][]; quarters: { item: string }[] } | null; prices: { closes: string[][] } | null; peers: { confirmed: boolean; own: { item: string }[]; peers: { name: string; quarters: object[] | null; closes: string[][] }[] } | null };
+    };
+    beforeEach(() => {
+      Object.assign(db.tables, {
+        price_basis_latest: [
+          { series_id: "ZZFORG", observation_date: "2025-02-10", raw_close: "90.0000", split_ratio: "1" }, // before the 53 weeks: not read
+          { series_id: "ZZFORG", observation_date: "2025-03-03", raw_close: "150.0000", split_ratio: "1" }, { series_id: "ZZFORG", observation_date: "2026-02-27", raw_close: "195.2000", split_ratio: "1" },
+          { series_id: "ZZFORG", observation_date: "2026-03-02", raw_close: "200.0000", split_ratio: "1" }, // after the day of the price: not read
+          { series_id: "PONE", observation_date: "2026-02-20", raw_close: "50.0000", split_ratio: "1" }, { series_id: "PONE", observation_date: "2026-02-27", raw_close: "55.0000", split_ratio: "1" },
+          { series_id: "OTHER", observation_date: "2026-02-27", raw_close: "1.0000", split_ratio: "1" },
+        ],
+        company_list: [
+          { id: COMPANY, cik: "1", name: "Forge", ticker: "ZZFORG", kind: "ordinary", accounting_rules: "us_gaap" }, { id: P1, cik: "11", name: "Peer One", ticker: "PONE", kind: "ordinary", accounting_rules: "us_gaap" },
+          { id: P2, cik: "12", name: "Peer Two", ticker: "PTWO", kind: "ordinary", accounting_rules: "us_gaap" }, { id: BANK, cik: "13", name: "A Bank", ticker: "BNK", kind: "financial", accounting_rules: "us_gaap" },
+        ],
+        peers_current: [],
+        peer_proposals_current: [{ company_id: COMPANY, place: 1, peer_cik: "12", ticker: "PTWO", name: "Peer Two", evidence: "named", weak: false, reason: "r", quote: null, link: null },
+          { company_id: COMPANY, place: 2, peer_cik: "99", ticker: "PROP", name: "Only Proposed", evidence: "named", weak: false, reason: "r", quote: null, link: null }],
+        peer_choices_current: [
+          { company_id: COMPANY, peer_cik: "11", choice: "confirmed", created_at: "2026-01-02" }, { company_id: COMPANY, peer_cik: "12", choice: "added", created_at: "2026-01-03" },
+          { company_id: COMPANY, peer_cik: "13", choice: "confirmed", created_at: "2026-01-04" }, { company_id: COMPANY, peer_cik: "77", choice: "added", created_at: "2026-01-05" },
+          { company_id: COMPANY, peer_cik: "55", choice: "removed", created_at: "2026-01-06" }, { company_id: "another", peer_cik: "56", choice: "confirmed", created_at: "2026-01-06" },
+        ],
+        peer_choices: [{ company_id: COMPANY, peer_cik: "11", choice: "confirmed" }],
+        listings_current: [],
+        quarters_current: [
+          quarter(COMPANY, "line", "revenue", "2025-12-31"), quarter(COMPANY, "line", "revenue", "2025-12-31", { basis: "last twelve months" }), quarter(COMPANY, "measure", "revenue", "2025-12-31"),
+          quarter(COMPANY, "line", "net_income", "2023-06-30"), // older than the quarters read
+          quarter(P1, "line", "operating_income", "2025-12-31", { value: null }), quarter(P1, "measure", "market_value", "2025-12-31", { close_day: "2026-02-20", close_price: "50.0000" }),
+          quarter(P2, "measure", "enterprise_value", "2025-12-31", { close_day: "2026-02-27", close_price: "20.0000" }), quarter("another", "line", "revenue", "2025-12-31"),
+          quarter(P1, "line", "goodwill", "2025-12-31"),
+        ],
+      });
+    });
+    it("the company's own closes of 52 weeks, as quoted, and no other day", async () => {
+      expect((await handedBody()).prices).toEqual({ closes: [["2025-03-03", "150.0000", "1"], ["2026-02-27", "195.2000", "1"]] });
+    });
+    it("the company's own five fiscal years: the yearly measures, the closes of the week up to each year end, the splits, the quarters", async () => {
+      const year = (measure_id: string, fiscal_year: number, more: object = {}) => ({ company_id: COMPANY, basis: "fiscal year", measure_id, fiscal_year, period_end: `${fiscal_year}-12-31`, value: "5000000", segment: null, close_day: null, close_price: null, ...more });
+      db.tables.measures_current = [
+        ...db.tables.measures_current!, ...[2020, 2021, 2022, 2023, 2024, 2025].map((at) => year("ebitda", at)), year("enterprise_value", 2025), year("ebitda", 2025, { segment: "Cloud" }),
+        year("ebitda", 2025, { basis: "last twelve months" }), year("net_debt", 2025), year("ebitda", 2025, { company_id: "another" }), year("revenue_shown", 2024, { value: null }),
+      ];
+      const basis = (observation_date: string, raw_close: string, split_ratio = "1") => ({ series_id: "ZZFORG", observation_date, raw_close, split_ratio });
+      (db.tables.price_basis_latest as object[]).push(basis("2021-12-23", "1.0000"), basis("2021-12-24", "2.0000"), basis("2021-12-31", "3.0000"), basis("2022-01-03", "4.0000"), basis("2023-01-10", "5.0000", "4"),
+        basis("2021-01-05", "6.0000", "2"), basis("2024-12-31", "7.0000"));
+      const { own } = await handedBody();
+      expect(own?.years).toHaveLength(7); // five years of EBITDA, the enterprise value and the empty revenue; not 2020, no segment, no other basis, measure or company
+      expect(own?.years).toContainEqual({ measure: "revenue_shown", fiscal_year: 2024, period_end: "2024-12-31", value: null });
+      expect(own?.years).not.toContainEqual(expect.objectContaining({ fiscal_year: 2020 }));
+      expect(own?.closes).toEqual([["2021-12-24", "2.0000", "1"], ["2021-12-31", "3.0000", "1"], ["2024-12-31", "7.0000", "1"]]); // the week up to each year end, and no other day
+      expect(own?.splits).toEqual([["2023-01-10", "4"]]); // not the one long before the oldest year
+      expect(own?.quarters.map(({ item }) => item)).toEqual(["revenue"]);
+    });
+    it("only the peers he confirmed or added, never a proposed one; a bank is not of the set; one that is not on the site is named without figures", async () => {
+      const { peers } = await handedBody();
+      expect(peers?.confirmed).toBe(true);
+      expect(peers?.peers.map(({ name }) => name)).toEqual(["PONE", "PTWO", "SEC number 77"]);
+      expect(peers?.own).toEqual([{ item: "revenue", basis: "quarter", quarter_start: "2025-10-01", quarter_end: "2025-12-31", value: "1000000", close_day: null, close: null }]);
+      const [one, two, away] = peers!.peers;
+      expect(one.quarters).toEqual([
+        { item: "operating_income", basis: "quarter", quarter_start: "2025-10-01", quarter_end: "2025-12-31", value: null, close_day: null, close: null },
+        { item: "market_value", basis: "at the quarter's end", quarter_start: "2025-10-01", quarter_end: "2025-12-31", value: "1000000", close_day: "2026-02-20", close: "50.0000" },
+      ]);
+      // its values stand at a close of another day: its closes from that day to the day of the price go with it
+      expect(one.closes).toEqual([["2026-02-20", "50.0000", "1"], ["2026-02-27", "55.0000", "1"]]);
+      expect([two.quarters?.length, two.closes, away.quarters, away.closes]).toEqual([1, [], null, []]);
+    });
+    it("a set that he has not confirmed hands over no peer, proposals or not", async () => {
+      Object.assign(db.tables, { peer_choices_current: [], peer_choices: [] });
+      expect((await handedBody()).peers).toEqual({ confirmed: false, own: [], peers: [] });
+    });
+    it.each(["price_basis_latest", "quarters_current", "company_list"])("when %s cannot be read, the valuation is asked all the same, without that part", async (table) => {
+      db.tables[table] = null;
+      const body = await handedBody();
+      expect([body.prices === null, body.peers === null]).toEqual(table === "price_basis_latest" ? [true, false] : [false, true]);
+      expect(body.own === null).toBe(table === "quarters_current"); // without year ends no close is asked for; the company's list is not its concern
+    });
+    it("a request too long for the calculation goes without the peers, then without the closes: the valuation comes first", async () => {
+      const long = (rows: number) => Array.from({ length: rows }, (_, at) => ({ series_id: "ZZFORG", observation_date: `2025-${String(3 + Math.floor(at / 28) % 10).padStart(2, "0")}-${String(1 + (at % 28)).padStart(2, "0")}`, raw_close: "1".repeat(2000), split_ratio: "1" }));
+      db.tables.price_basis_latest = long(200); // 400,000 characters of closes: with the peers' quarters still under the limit
+      db.tables.quarters_current = Array.from({ length: 150 }, () => ({ company_id: COMPANY, kind: "line", item_id: "revenue", basis: "quarter", quarter_start: "2025-10-01", quarter_end: "2025-12-31", value: "1".repeat(2000), close_day: null, close_price: null }));
+      const first = await handedBody(); // closes 400,000 and quarters 300,000 are too long together: the peers go
+      expect([first.prices?.closes.length, first.peers]).toEqual([200, null]);
+      db.tables.price_basis_latest = long(300); // the closes alone are too long: they go as well
+      const second = await handedBody();
+      expect([second.prices, second.peers, second.own]).toEqual([null, null, null]);
+      expect(Buffer.byteLength(sent[sent.length - 1].body)).toBeLessThanOrEqual(LONGEST_BODY);
+      expect(readFileSync(path.join(import.meta.dirname, "..", "api", "valuation_service.py"), "utf8")).toContain(`LONGEST_BODY = ${LONGEST_BODY.toLocaleString("en-US").replaceAll(",", "_")}`);
+    });
+    it("nothing of them is read for anyone but the owner", async () => {
+      db.role = { data: "viewer", error: null };
+      expect((await press({ company: COMPANY, mine: {}, lab: ["views"] })).status).toBe(404);
+      expect(db.asked).toEqual([]);
+    });
   });
   it("what the page does not show yet does not go to the browser", async () => {
     answer = () => Response.json({ ...whole("ZZFORG"), far_outside: [1], answer: { ...whole("ZZFORG").answer, effects: { secret: 1 } } });
@@ -232,5 +365,12 @@ describe("the signature and the switch", () => {
     expect(hasBlock("ZZTOOL")).toBe(true);
     vi.stubEnv("VALUATION_BASE_KEY", "");
     expect([hasBlock("ZZFORG"), isCalculation("/api/valuation_service")]).toEqual([false, false]);
+  });
+});
+
+describe("two confirmed peers of one name (the review of 2026-12-31)", () => {
+  it("both stay peers, each named with its SEC number; a name that stands once stays as it is", () => {
+    const peers = [{ name: "SAME", cik: "0000000011", site: null }, { name: "ALONE", cik: "0000000012", site: null }, { name: "SAME", cik: "0000000013", site: null }];
+    expect(toldApart(peers)).toEqual([{ name: "SAME (SEC number 0000000011)", site: null }, { name: "ALONE", site: null }, { name: "SAME (SEC number 0000000013)", site: null }]);
   });
 });
