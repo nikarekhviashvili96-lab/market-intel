@@ -12,7 +12,7 @@ import { sampleAnswer } from "./valuation-sample";
 
 type Sent = { mine: object; lab?: string[] };
 type Bar = { id: string; low: { text: string } | null; middle: object | null; high: object | null; reason: string | null };
-type Sample = { answer: object; lab: { views: { football_field: Bar[]; cost_and_growth_said: string } } };
+type Sample = { answer: object; lab: { views: { football_field: Bar[] } } };
 const SAMPLE = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-sample.json"), "utf8")) as { whole: Sample };
 const BARS = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-bars-sample.json"), "utf8")) as { whole: Sample };
 const TYPED = "?growth_base=12"; // the sample's own question
@@ -95,6 +95,37 @@ for (const width of [375, 1440]) {
       const small = page.getByTestId("lab-field-small");
       await expect(small.locator("[data-bar]")).toHaveCount(3);
       await expect(small.getByRole("checkbox")).toHaveCount(0);
+      // no figure beside a bar touches the price line, wherever the line stands: it is put through each figure in turn, and the figure steps aside
+      if (!phone) {
+        const near = () => small.evaluate((el) => [...el.querySelectorAll("[data-beside]")].filter((one) => {
+          const box = one.getBoundingClientRect(), line = one.parentElement!.parentElement!.querySelector("[data-price-line]")!.getBoundingClientRect();
+          return line.right > box.left - 7.5 && line.left < box.right + 7.5;
+        }).map((one) => one.textContent));
+        await expect(small.locator("[data-beside]")).toHaveCount(5); // two ends of two bars, and one beside the point of economic profit
+        expect(await near()).toEqual([]);
+        for (const part of [0, 0.5, 1]) {
+          for (let which = 0; which < 5; which += 1) {
+            await small.evaluate((el, [which, part]) => {
+              for (const one of el.querySelectorAll<HTMLElement>("[data-beside]")) one.style.marginLeft = one.style.marginRight = "";
+              const one = [...el.querySelectorAll("[data-beside]")][which], plot = one.parentElement!.parentElement!;
+              const box = one.getBoundingClientRect(), frame = plot.getBoundingClientRect();
+              const to = `${box.left + box.width * part - frame.left}px`;
+              for (const line of el.querySelectorAll<HTMLElement>("[data-price-line]")) {
+                line.dataset.was ??= line.style.left;
+                line.style.left = to;
+              }
+              const card = el.closest("section") as HTMLElement; // a change of width has every figure measured again
+              card.style.paddingRight = `${24 + which + part}px`;
+            }, [which, part]);
+            await expect.poll(near).toEqual([]);
+          }
+        }
+        await small.evaluate((el) => { // and back as it was
+          for (const line of el.querySelectorAll<HTMLElement>("[data-price-line]")) line.style.left = line.dataset.was!;
+          (el.closest("section") as HTMLElement).style.paddingRight = "";
+        });
+        await expect.poll(near).toEqual([]);
+      }
       await look(page, "summary", phone);
       // it stays in view while the page scrolls
       await page.evaluate(() => window.scrollTo(0, 900));
@@ -256,7 +287,8 @@ for (const width of [375, 1440]) {
       await look(page, "own multiples open", phone);
 
       await tab(page, "Sensitivity").click();
-      await expect(page.getByTestId("lab-cost-and-growth-said")).toHaveText(whole.lab.views.cost_and_growth_said);
+      await expect(page.getByTestId("lab-cost-and-growth-said")).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: /cost of capital against growth for ever|sensitivity: the value of one share/i })).toHaveCount(1);
       await look(page, "sensitivity", phone);
       await tab(page, "Scenarios").click();
       await expect(page.getByTestId("lab-field").locator("[data-bar]")).toHaveCount(bars.length);

@@ -380,7 +380,7 @@ class Around:
 
             def gap(x: Decimal, rid: str = rid) -> Decimal | None:
                 if rid == "wacc_direct":
-                    worth = None if x <= state.forever or x <= 0 else self.again(cost=x, direct=True)
+                    worth = None if x <= state.forever or x <= 0 else self.again(cost=x)
                 else:
                     worth = self.again(**{rid: x})
                 return None if worth is None else worth - price
@@ -434,22 +434,30 @@ class Around:
 
     # ------------------------------------------------- §4g: Base again, with a driver or a rate replaced
     def again(self, growth: Decimal | None = None, margin: Decimal | None = None, cost: Decimal | None = None,
-              forever: Decimal | None = None, direct: bool = False) -> Decimal | None:
+              forever: Decimal | None = None) -> Decimal | None:
         """Base's shown value per share with one slider, the cost of capital or growth for ever replaced, by the
-        same formulas of `core` and without the answer's lines. Typed years stay typed; the return on new capital
-        stays what Base uses. With `direct`, `cost` is the cost of capital set directly (§4m rule 2): the value is
-        carried at it, and a return on new capital that neither the owner nor a setting fixed follows it. A test
-        holds it equal to a whole run of the engine."""
+        same formulas of `core` and without the answer's lines. Typed years stay typed. One rule for a moved cost of
+        capital (the owner, 2026-12-31): it counts as the cost of capital set directly (§4m rule 2), so a return on
+        new capital that neither the owner nor a setting fixed follows it, and the value is carried as the engine
+        carries it. A test holds it equal to a whole run of the engine."""
         state = self.base.state
         if state is None or not state.each:
             return None
         try:
-            return self._again(state, growth, margin, cost, forever, direct)
+            return self._again(state, growth, margin, cost, forever)
         except ArithmeticError:
             return None
 
+    def return_at(self, cost: Decimal) -> Decimal:
+        """The return on new capital Base uses when its cost of capital is `cost`: the owner's own or a setting's stays,
+        the rule's is the cost of capital (§4d)."""
+        state = self.base.state
+        if self.settings[3] is None and self.cases["base"].inputs["return_new_capital"].origin != "mine":
+            return cost
+        return state.new_return
+
     def _again(self, state: Any, growth: Decimal | None, margin: Decimal | None, cost: Decimal | None,
-               forever: Decimal | None, direct: bool = False) -> Decimal:
+               forever: Decimal | None) -> Decimal:
         f, years, growth_years = self.facts, self.base.years, self.base.growth_years
         cost = state.cost if cost is None else cost
         forever = state.forever if forever is None else forever
@@ -472,10 +480,7 @@ class Around:
                 else:
                     path.append(sliders[driver])
             paths[driver] = path
-        new_return = state.new_return
-        if direct and self.settings[3] is None \
-                and self.cases["base"].inputs["return_new_capital"].origin != "mine":
-            new_return = cost
+        new_return = self.return_at(cost)
         rate = cost / HUNDRED
         rows, _ = core.forecast(
             f.revenue, f.capital, [g / HUNDRED for g in paths["growth"]], [m / HUNDRED for m in paths["margin"]],
@@ -495,7 +500,8 @@ class Around:
                   - amounts["pension_deficit"] - amounts["preferred_shares"] - amounts["minority_interests"])
         each = core.per_share(equity, state.count)
         if state.priced:
-            carry = cost if state.direct or direct else state.carry_rate
+            equity = self.cases["base"].cost_of_capital.cost_of_equity  # the engine's rule: the parts' cost of equity,
+            carry = cost if equity is None else state.carry_rate  # and without one the cost of capital set directly
             each = core.carried(each, carry / HUNDRED, state.days)
         return each
 
@@ -578,7 +584,7 @@ class Around:
                     line.append((None, GROWTH_FOREVER.format(g=text(forever, 2), w=text(cost, 2))))
                 elif forever <= -HUNDRED:
                     line.append((None, REVENUE_FALL))
-                elif state.new_return == 0 and forever != 0:
+                elif self.return_at(cost) == 0 and forever != 0:
                     line.append((None, RETURN_ZERO))
                 else:
                     worth = self.again(cost=cost, forever=forever)

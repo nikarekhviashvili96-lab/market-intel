@@ -26,13 +26,8 @@ export default function Sensitivity({ valuation, old }: { valuation: LabValuatio
         {lab?.one_at_a_time ? <OneByOne its={lab.one_at_a_time} old={old} /> : none}
       </SectionCard>
       <div className="grid min-w-0 gap-[var(--card-gap)] xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <SectionCard label="Cost of capital against growth for ever" title="Cost of capital against growth for ever">
-          <div className="max-sm:px-3 [&>section]:border-t-0 [&>section]:pt-0 xl:[&_td]:px-2 xl:[&_th]:px-2">{table ? <CostTable table={table} price={price} old={old} /> : none}</div>
-          {table && lab?.views ? (
-            <p className={cn("type-meta max-w-3xl pt-2 max-sm:px-3", old ? "text-ink-3" : "text-ink-2")} data-testid="lab-cost-and-growth-said">
-              {lab.views.cost_and_growth_said}
-            </p>
-          ) : null}
+        <SectionCard label="Cost of capital against growth for ever" title="Cost of capital against growth for ever" caption="The value of one share in Base, in dollars">
+          <div className="max-sm:px-3 [&>section]:border-t-0 [&>section]:pt-0 xl:[&_td]:px-2 xl:[&_th]:px-2">{table ? <CostTable table={table} price={price} old={old} headed={false} /> : none}</div>
         </SectionCard>
         <SectionCard label="Growth against margin" title="Growth against margin">
           {lab?.growth_by_margin ? <Margins its={lab.growth_by_margin} old={old} /> : none}

@@ -326,11 +326,11 @@ describe("the block", () => {
     expect(within(gap).getByRole("heading").textContent).toBe("Why Base stands 53.8% below the price");
     expect(gapRows()).toEqual([
       ["The return on new capital after year 10what capital earns in year 10 of Base", "Base uses 8.30%", "changed to 29.4%", "Value of a share $235.25+$45.81"],
-      ["The cost of capitalone point lower, set directly", "Base uses 8.30%", "changed to 7.30%", "Value of a share $220.20+$30.76"],
+      ["The cost of capitalone point lower, set directly", "Base uses 8.30%", "changed to 7.30%", "Value of a share $220.56+$31.12"],
       ["The operating margin reachedthe last fiscal year's own margin, in every year from now on", "Base uses 16.9%", "changed to 17.8%", "Value of a share $199.72+$10.28"],
     ]);
     expect(within(gap).getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Assumption", "Base uses", "Changed to", "Value of a share"]);
-    expect(gap.textContent).toContain("All of these together: $309.37 a share.");
+    expect(gap.textContent).toContain("All of these together: $309.88 a share.");
     expect(gap.textContent).toContain("they do not add up.");
     expect(screen.getByTestId("valuation-reach").textContent).toBe("An operating margin reached of about 36.2% alone would give the price of $410.00; Base uses 16.9%.");
     expect(asked).toEqual([{}]);
@@ -338,7 +338,7 @@ describe("the block", () => {
   it("Base far above the price: one assumption is one row, without a line of all together", async () => {
     await open("FARABOVE");
     expect(screen.getByTestId("valuation-gap").textContent).toContain("Why Base stands 99.2% above the price");
-    expect(gapRows()).toEqual([["The cost of capitalone point higher, set directly", "Base uses 8.21%", "changed to 9.21%", "Value of a share $167.49\u2212$24.54"]]);
+    expect(gapRows()).toEqual([["The cost of capitalone point higher, set directly", "Base uses 8.21%", "changed to 9.21%", "Value of a share $167.35\u2212$24.68"]]);
     expect(screen.getByTestId("valuation-gap").textContent).not.toMatch(/together|overlap/);
   });
   it("a change that passes the price says so at its row, and years he typed are named in one line", async () => {
@@ -347,7 +347,7 @@ describe("the block", () => {
     all.answer.gap.typed = "Years you typed are left as they are.";
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(all)));
     await open("FARBELOW");
-    expect(gapRows().map((parts) => parts[3])).toEqual(["Value of a share $235.25+$45.81", "Value of a share $220.20+$30.76, past the price", "Value of a share $199.72+$10.28"]);
+    expect(gapRows().map((parts) => parts[3])).toEqual(["Value of a share $235.25+$45.81", "Value of a share $220.56+$31.12, past the price", "Value of a share $199.72+$10.28"]);
     expect(screen.getByTestId("valuation-gap").textContent).toContain("Years you typed are left as they are.");
   });
   it("no assumption brings Base nearer: the engine's words, and no table", async () => {

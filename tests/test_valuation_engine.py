@@ -399,7 +399,7 @@ def test_rule_8_case_value_beats_value_for_all_beats_suggestion():
     assert a.cases["bull"].terminal.nopat.exact == D("266.2") * D("1.03") * D("0.65")
 
 
-def test_rule_2_wacc_direct_beats_the_parts_and_carries_at_its_own_rate():
+def test_rule_2_wacc_direct_beats_the_parts_and_is_carried_at_the_cost_of_equity_as_ever():
     # example (b) of §4m: 8.00% set directly
     c = base(e2(("wacc_direct", "8")))
     # SPEC-0027 prints 106.482 for the first year; 115 / 1.08 = 106.48148..., which the one rounding rule shows
@@ -409,16 +409,20 @@ def test_rule_2_wacc_direct_beats_the_parts_and_carries_at_its_own_rate():
     assert c.terminal.value.text == "3,084.593" and c.terminal.present_value_year_end.text == "2,448.649"
     assert c.operating.year_end.text == "2,774.046" and c.operating.mid_year.text == "2,882.873"
     assert c.per_share_balance_day.text == "25.33"
-    assert c.per_share_price_day.text == "25.98"  # at 8.00%, not at the cost of equity of 10% (26.13)
+    # One rule (the owner, 2026-12-31): carried at the parts' cost of equity of 10%, as without a cost set directly; at 8.00% it was 25.98
+    assert c.per_share_price_day.text == "26.13"
     k = c.cost_of_capital
-    assert k.direct is True and k.carried_at.exact == D("8") and k.wacc_parts.exact == D("9")
+    assert k.direct is True and k.carried_at.exact == k.cost_of_equity.exact == D("10") and k.wacc_parts.exact == D("9")
+    # so the cost of capital set at what the parts give is the value of the parts
+    assert base(e2(("wacc_direct", "9"))).per_share_price_day.exact == base(e2()).per_share_price_day.exact
     assert k.line == ("The cost of capital is set directly at 8.00%. The parts below are not used; they would "
                       "give 9.00%. The value is carried from the balance-sheet day to the day of the price at "
-                      "this same 8.00%.")
-    # a part changed while it is set is kept and moves no value
+                      "the cost of equity of the parts, 10.00%, as it is when the cost of capital is not set directly.")
+    # a part changed while it is set is kept and moves no value at the balance-sheet day; it moves only the rate of carrying
     d = base(e2(("wacc_direct", "8"), ("beta_unlevered", "1.7")))
     assert d.inputs["beta_unlevered"].used.exact == D("1.7") and d.inputs["beta_unlevered"].origin == "mine"
-    assert d.per_share_price_day.exact == c.per_share_price_day.exact
+    assert d.per_share_balance_day.exact == c.per_share_balance_day.exact
+    assert d.cost_of_capital.carried_at.exact == d.cost_of_capital.cost_of_equity.exact != D("10")
     assert base(e2()).cost_of_capital.line is None
 
 
@@ -432,7 +436,8 @@ def test_rule_8_wacc_direct_for_one_case_alone():
 
 def test_no_part_is_needed_when_the_cost_of_capital_is_set_directly():
     c = base(e2(("wacc_direct", "8"), drop=("beta_unlevered", "equity_premium", "debt_spread", "debt_weight")))
-    assert c.per_share_price_day.text == "25.98" and c.cost_of_capital.wacc_parts is None
+    # no part, so no cost of equity: carried at the cost set directly
+    assert c.per_share_price_day.text == "25.98" and c.cost_of_capital.wacc_parts is None and c.cost_of_capital.carried_at.exact == D("8")
 
 
 def test_rule_3_weights_one_follows_both_must_add_up():

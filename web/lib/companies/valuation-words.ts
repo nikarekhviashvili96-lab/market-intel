@@ -184,7 +184,7 @@ export const SAY = {
   ends: (at: { rate: Num; value: Num | null }[]) => at.map(({ rate, value }) => `At ${rate.text}% a year ${value ? `the value of a share is ${dollars(value)}` : "there is no value"}.`).join(" "),
   table: {
     title: "Sensitivity: the value of one share in Base, in dollars",
-    about: "Down: the cost of capital. Across: growth for ever; Base stands first, and no column is above it. Everything else is as in Base.",
+    about: "Down: the cost of capital, as its slider sets it. Across: growth for ever; Base stands first, and no column is above it. Everything else is as in Base.",
     corner: "Cost of capital",
     across: "Growth for ever",
     base: "Bold: Base.",

@@ -284,8 +284,10 @@ def what_moves_it(case: dict[str, Any]) -> list[tuple[str, str, Decimal, Decimal
     def with_(**changes: Decimal) -> Decimal:
         return value(dict(case, **changes))["on_price_day"]
 
-    def with_wacc(rate: Decimal) -> Decimal:  # §4m rule 2: set directly, new investment earns it, the value is carried at it
-        return with_(wacc=rate, return_new_capital=rate, carry_rate=rate)
+    # §4m rule 2: set directly, new investment earns it. The value is carried at the cost of equity of the parts, as Base is
+    # (the owner's one rule of 2026-12-31: a cost set at what the parts give is Base's own value).
+    def with_wacc(rate: Decimal) -> Decimal:
+        return with_(wacc=rate, return_new_capital=rate)
 
     return [
         ("growth", "revenue growth of years 1 to 5, one point", with_(growth=case["growth"] - point), with_(growth=case["growth"] + point)),
@@ -444,8 +446,8 @@ def far_from_the_close(ticker: str) -> dict[str, Any]:
     def at(**changes: Decimal) -> Decimal:
         return value(dict(base, **changes))["on_price_day"]
 
-    def at_cost(rate: Decimal, **changes: Decimal) -> Decimal:  # set directly: new capital earns it, the value is carried at it
-        return at(**{"wacc": rate, "return_new_capital": rate, "carry_rate": rate, **changes})
+    def at_cost(rate: Decimal, **changes: Decimal) -> Decimal:  # set directly: new capital earns it; carried at the cost of equity, as Base
+        return at(**{"wacc": rate, "return_new_capital": rate, **changes})
 
     lower = base["wacc"] - point
     out: dict[str, Any] = {

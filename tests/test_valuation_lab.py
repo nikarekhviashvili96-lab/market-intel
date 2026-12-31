@@ -135,19 +135,90 @@ def test_the_forecasts_return_is_the_rows_own_profit_after_tax_over_average_capi
     assert losses > 0  # the sample holds such years
 
 
-def test_the_moves_of_the_cost_of_capital_say_that_the_return_on_new_capital_stays_bases() -> None:
-    """SPEC-0027 §4g: the bar, the table and "one input at a time" keep the return on new capital at Base's; the slider lets it follow."""
+def plain_of(ticker: str, settings: dict[str, Any], mine: Any = None) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """The answer and the lab as plain figures: of a company of the control calculation, or of an invented one through the service."""
+    if ticker in COMPANIES:
+        got = to_plain(value(replace(asked(COMPANIES[ticker]), settings=Settings(**settings), document=mine)))
+        return got, got["lab"]
+    got = asked_of(ticker, settings, mine)
+    return got["answer"], got.get("lab")
+
+
+OWN_RETURN = ({}, {"base": {"return_new_capital": "12"}}, {"shared": {"return_new_capital": "14.5"}})
+
+
+@pytest.mark.parametrize("ticker", ["MSFT", "WMT", "ZZLOSS"])
+@pytest.mark.parametrize("own", OWN_RETURN, ids=["the rule's return", "my return for Base", "my return for all"])
+def test_one_rule_for_the_cost_of_capital_the_table_the_bar_and_one_at_a_time_are_the_slider_to_the_cent(ticker: str, own: dict[str, Any]) -> None:
+    """The owner, 2026-12-31: the same assumptions give the same value everywhere. Each cell that moves the cost of capital is a WHOLE run of
+    the engine with that cost set as the slider sets it, with all its digits: the return on new capital follows it unless the owner set his
+    own, and the value is carried to the day of the price by the one rule of the engine."""
+    answer, lab = plain_of(ticker, {"searches": False, "lab": ["views", "one_at_a_time"]}, own)
+    base = answer["cases"]["base"]
+    cost, forever = D(base["cost_of_capital"]["wacc"]["exact"]), D(base["inputs"]["growth_forever"]["used"]["exact"])
+
+    def slider(at: dict[str, Any], growth: dict[str, Any]) -> dict[str, Any]:
+        mine = {**own, "base": {**own.get("base", {}), "wacc_direct": at["exact"]}}
+        if D(growth["exact"]) != forever:
+            mine["base"]["growth_forever"] = growth["exact"]
+        return plain_of(ticker, {"searches": False}, mine)[0]["cases"]["base"]
+
+    def same(cell: dict[str, Any], where: str) -> None:
+        whole = slider(cell["cost_of_capital"], cell["growth_forever"])
+        assert cell["value"] is not None and whole["per_share_price_day"] is not None, (where, cell)
+        assert abs(D(cell["value"]["exact"]) - D(whole["per_share_price_day"]["exact"])) < APART, (where, cell["cost_of_capital"]["text"], cell["growth_forever"]["text"])
+        assert cell["value"]["text"] == whole["per_share_price_day"]["text"]
+        if where == "football field":
+            assert cell["return_new_capital"] == whole["inputs"]["return_new_capital"]["used"], where  # the opened bar names what the cell used
+
+    # the slider set exactly at Base's own cost of capital is Base: no jump
+    assert slider(base["cost_of_capital"]["wacc"], base["inputs"]["growth_forever"]["used"])["per_share_price_day"] == base["per_share_price_day"]
+    table = answer["sensitivity"]["rows"]
+    assert [D(row[0]["cost_of_capital"]["exact"]) - cost for row in table] == [D(step) / 2 for step in (-2, -1, 0, 1, 2)]
+    for row in table:
+        for cell in row[:1] + row[4:]:  # Base's growth for ever, and the far column: growth for ever moved with the cost
+            same(cell, "table")
+    bar = next(one for one in lab["views"]["football_field"] if one["id"] == "dcf_cost_and_growth")
+    assert len(bar["figures"]["cells"]) == 9 and not bar["figures"]["left_out"]
+    for cell in bar["figures"]["cells"]:
+        same(cell, "football field")
+    assert bar["figures"]["carried_at"] == base["cost_of_capital"]["carried_at"]
+    wacc = next(line for line in lab["one_at_a_time"]["lines"] if line["id"] == "wacc")
+    for end in ("low", "high"):
+        same({"cost_of_capital": wacc[end]["to"], "growth_forever": base["inputs"]["growth_forever"]["used"], **wacc[end]}, "one at a time")
+        assert D(wacc[end]["to"]["exact"]) - cost == (D("-0.5") if end == "low" else D("0.5"))
+    # and the return on new capital of a moved cell: the owner's own stays, the rule's follows the cost
+    low = bar["figures"]["cells"][0]
+    mine = own.get("base", own.get("shared", {})).get("return_new_capital")
+    assert D(low["return_new_capital"]["exact"]) == (D(mine) if mine else D(low["cost_of_capital"]["exact"]))
+
+
+def test_the_control_values_stay_and_the_moved_costs_are_the_sliders() -> None:
+    for ticker, three in (("MSFT", ["310.09", "340.76", "383.86"]), ("WMT", ["39.48", "40.18", "43.27"])):
+        got = lab_of(ticker, ("views", "one_at_a_time"))
+        assert [got.cases[name].per_share_price_day.text for name in ("bear", "base", "bull")] == three
+        assert bars(got)["dcf_cost_and_growth"]["middle"].text == three[1] and got.sensitivity.rows[2][0].value.text == three[1]
+
+
+def test_no_note_explains_a_difference_between_the_slider_and_the_table_any_more() -> None:
+    from ingest.valuation import sentences
+
+    assert not [name for name in vars(sentences) if name.startswith("LAB_COST_MOVED")]
     got = lab_of("MSFT", ("views", "one_at_a_time"))
-    words = "the return on new capital after the last forecast year stays at Base's"
-    bar = bars(got)["dcf_cost_and_growth"]
-    assert words in bar["how"] and "slightly different value" in bar["how"]
-    said = got.lab["views"]["cost_and_growth_said"]
-    assert words in said and "slider" in said and "slightly different value" in said
+    assert "cost_and_growth_said" not in got.lab["views"]
+    said = json.dumps(to_plain(got.lab))
+    for gone in ("slightly different value", "stays at Base's", "moved alone"):
+        assert gone not in said, gone
     by_id = {line["id"]: line for line in got.lab["one_at_a_time"]["lines"]}
-    assert words in by_id["wacc"]["moved_to"] and "slightly different value" in by_id["wacc"]["moved_to"] and by_id["wacc"]["moved_to"].startswith("half a point down and up")
-    assert by_id["growth_forever"]["moved_to"] == "half a point down and up"
-    assert [by_id["wacc"][end]["value"].text for end in ("low", "high")] == ["365.62", "318.93"]  # the specification's values stay
-    assert (bar["low"].text, bar["high"].text) == ("316.49", "370.40")
+    assert by_id["wacc"]["moved_to"] == by_id["growth_forever"]["moved_to"] == "half a point down and up"
+
+
+def test_a_fixed_return_of_the_settings_stays_when_the_cost_of_capital_moves() -> None:
+    request = replace(asked(COMPANIES["MSFT"]), settings=Settings(searches=False, lab=["views"], return_new_capital=D(15)))
+    got = value(request)
+    cell = bars(got)["dcf_cost_and_growth"]["figures"]["cells"][0]
+    whole = value(replace(request, document={"base": {"wacc_direct": str(cell["cost_of_capital"].exact), "growth_forever": str(cell["growth_forever"].exact)}})).cases["base"]
+    assert abs(cell["value"].exact - shown(whole)) < APART and cell["return_new_capital"].exact == D(15)
 
 
 def test_every_step_of_the_cost_of_capital_follows_from_its_operands() -> None:
@@ -233,15 +304,16 @@ def test_the_football_field_names_every_method_and_averages_nothing() -> None:
     assert "EV/EBIT" in field["peers_ev_to_ebit"]["reason"]
 
 
-def test_the_bar_of_cost_and_growth_has_base_in_its_middle_and_base_s_own_carrying() -> None:
+def test_the_bar_of_cost_and_growth_has_base_in_its_middle() -> None:
     got = lab_of("MSFT", ("views",))
     bar, base = bars(got)["dcf_cost_and_growth"], got.cases["base"]
-    assert bar["middle"].exact == shown(base)  # not 340.46: the cost of capital is moved, the rate that carries the value stays Base's
+    assert bar["middle"].exact == shown(base)
     cells = bar["figures"]["cells"]
     assert len(cells) == 9 and not bar["figures"]["left_out"] and cells[4]["value"].exact == shown(base)
     assert bar["low"].exact == min(cell["value"].exact for cell in cells) and bar["high"].exact == max(cell["value"].exact for cell in cells)
     assert bar["figures"]["carried_at"] == base.cost_of_capital.carried_at
-    # the same moves as the table of §4g, which stands on main: its cells are these
+    assert cells[4]["return_new_capital"].exact == base.inputs["return_new_capital"].used.exact
+    # the same moves as the table of §4g: its cells are these
     table = {(cell.cost_of_capital.text, cell.growth_forever.text): cell.value.text for row in got.sensitivity.rows for cell in row}
     for cell in cells:
         key = (cell["cost_of_capital"].text, cell["growth_forever"].text)
@@ -360,7 +432,7 @@ def test_the_service_hands_the_lab_out_beside_the_answer_and_only_when_asked() -
     assert "lab" not in plain and "lab" not in plain["answer"]
     got = asked_of("ZZFORG", {"searches": False, "lab": ["views"]})
     assert got["answer"] == plain["answer"] and set(got["lab"]) == {"parts", "views"}
-    assert set(got["lab"]["views"]) == {"return_on_capital_basis", "cases", "scenarios", "football_field", "history", "cost_and_growth_said"}
+    assert set(got["lab"]["views"]) == {"return_on_capital_basis", "cases", "scenarios", "football_field", "history"}
     json.dumps(got)  # plain all the way down
     alone = asked_of("ZZFORG", {"searches": False, "lab": ["one_at_a_time", "growth_by_margin"]})
     assert set(alone["lab"]) == {"parts", "one_at_a_time", "growth_by_margin"}

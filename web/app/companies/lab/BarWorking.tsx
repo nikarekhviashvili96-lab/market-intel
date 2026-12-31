@@ -168,14 +168,19 @@ function Listed({ bar: { figures } }: { bar: Drawn }) {
   const texts = (id: string) => [...new Set(cells.flatMap((cell) => (isNum(cell[id]) ? [cell[id].text] : [])))];
   const growths = texts("growth_forever");
   const is = (raw: unknown, text: string) => isNum(raw) && raw.text === text;
+  const returns = cells.some((cell) => isNum(cell.return_new_capital)); // what each cost of capital's valuations used after the last forecast year
   return (
     <>
       <Lines rows={rows} />
       {cells.length ? (
         <Table
           title="Value a share by WACC and growth for ever"
-          head={["WACC", ...growths.map((one) => `${one}%`)]}
-          rows={texts("cost_of_capital").map((cost) => [`${cost}%`, ...growths.map((growth) => figure(cells.find((cell) => is(cell.cost_of_capital, cost) && is(cell.growth_forever, growth))?.value))])}
+          head={["WACC", ...growths.map((one) => `${one}%`), ...(returns ? ["Return on new capital"] : [])]}
+          rows={texts("cost_of_capital").map((cost) => [
+            `${cost}%`,
+            ...growths.map((growth) => figure(cells.find((cell) => is(cell.cost_of_capital, cost) && is(cell.growth_forever, growth))?.value)),
+            ...(returns ? [figure(cells.find((cell) => is(cell.cost_of_capital, cost))?.return_new_capital, "%")] : []),
+          ])}
         />
       ) : null}
     </>

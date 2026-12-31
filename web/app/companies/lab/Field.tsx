@@ -3,7 +3,7 @@
 // The football field (D-774; the owner's repairs of 2026-12-31): one bar for each method from low to high with its middle marked, and the price
 // as one line through all. A method without figures shows its name in grey and the reason, and no shape. What is there for orientation has the
 // second line colour. A bar opens its working, and in the full form each can be switched off. Nothing is averaged.
-import { useId, useState, type CSSProperties } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { field, isDrawn, isPoint, type Drawn, type Placed } from "@/lib/companies/lab-picture";
 import { barAbout, barName, LAB, notHanded } from "@/lib/companies/lab-words";
@@ -105,7 +105,6 @@ function Range({ bar }: { bar: Drawn }) {
 function Plot({ bar, at, price, old, small }: { bar: Drawn; at: Placed | undefined; price: number | null; old: boolean; small: boolean }) {
   const colour = old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-b" : "bg-accent";
   const point = isPoint(bar);
-  const beside = "absolute bg-card top-1/2 -translate-y-1/2 text-[13px] font-semibold whitespace-nowrap max-sm:hidden";
   return (
     <div className={cn(PLOT, "h-12 max-sm:h-9", !small && "sm:min-h-14")}>
       <span className="sr-only">{point ? dollars(bar.low) : `from ${dollars(bar.low)} to ${dollars(bar.high)}, the middle ${dollars(bar.middle)}`}</span>
@@ -115,25 +114,50 @@ function Plot({ bar, at, price, old, small }: { bar: Drawn; at: Placed | undefin
           {point ? (
             <>
               <span className={cn("absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45", old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-b" : "bg-ink")} style={{ left: `${at.low}%` }} data-point="" />
-              <span className={beside} style={{ left: `calc(${at.low}% + 16px)` }}>
-                {bar.low.text}
-              </span>
+              <Beside left={`calc(${at.low}% + 16px)`}>{bar.low.text}</Beside>
             </>
           ) : (
             <>
-              <span className={beside} style={{ right: `calc(${100 - at.low}% + 8px)` }}>
-                {bar.low.text}
-              </span>
+              <Beside right={`calc(${100 - at.low}% + 8px)`}>{bar.low.text}</Beside>
               <span className={cn("absolute top-1/2 h-5 -translate-y-1/2 rounded-[3px]", colour)} style={{ left: `${at.low}%`, width: `max(3px, ${at.high - at.low}%)` }} data-shape="" />
               {/* a price range has two ends and no middle that says anything */}
               {bar.kind === "orientation" ? null : <span className="absolute top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 bg-ink" style={{ left: `${at.middle}%` }} data-middle="" />}
-              <span className={beside} style={{ left: `calc(${at.high}% + 8px)` }}>
-                {bar.high.text}
-              </span>
+              <Beside left={`calc(${at.high}% + 8px)`}>{bar.high.text}</Beside>
             </>
           )}
         </span>
       ) : null}
     </div>
+  );
+}
+
+const CLEAR = 8; // px between a figure and the price line
+
+/** A figure beside an end of a bar. Where the price line would run through it or closer than eight pixels to it, the figure moves to the far
+ *  side of the line, whatever the figures and the width of the card: it is measured as it stands, and again when the card changes its width. */
+function Beside({ left, right, children }: { left?: string; right?: string; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const plot = el?.parentElement?.parentElement;
+    if (!el || !plot) return;
+    const place = () => {
+      el.style.marginLeft = el.style.marginRight = "";
+      const box = el.getBoundingClientRect();
+      const line = plot.querySelector("[data-price-line]")?.getBoundingClientRect();
+      if (!line || !box.width || line.right <= box.left - CLEAR || line.left >= box.right + CLEAR) return;
+      if (left !== undefined) el.style.marginLeft = `${line.right + CLEAR - box.left}px`;
+      else el.style.marginRight = `${box.right - (line.left - CLEAR)}px`;
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(place);
+    watch.observe(plot);
+    return () => watch.disconnect();
+  }, [left, right, children]);
+  return (
+    <span ref={ref} className="absolute top-1/2 -translate-y-1/2 bg-card text-[13px] font-semibold whitespace-nowrap max-sm:hidden" style={{ left, right }} data-beside="">
+      {children}
+    </span>
   );
 }

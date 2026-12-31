@@ -22,8 +22,6 @@ from .engine import DIGITS, FACTOR_DIGITS, HUNDRED, PER_SHARE_DIGITS, _Book, _Ca
 from .model import CASES, DRIVERS, MULTIPLES, CaseAnswer, PeerLine
 from .numbers import Num, num, text
 from .sentences import COST_ABOVE_ZERO, GROWTH_FOREVER, NO_RESULT, RETURN_ZERO, REVENUE_FALL
-from .sentences import LAB_COST_MOVED as COST_MOVED
-from .sentences import LAB_COST_MOVED_SHORT as COST_MOVED_SHORT
 from .sentences import LAB_HOW as HOW
 from .sentences import LAB_NO_CAPITAL as NO_CAPITAL
 from .sentences import LAB_NO_PEERS as NO_PEERS
@@ -61,9 +59,9 @@ def full(around: Around, book: _Book, name: str = "base") -> tuple[Decimal | Non
 
 
 def moved(around: Around, cost: Decimal, forever: Decimal) -> tuple[Decimal | None, str | None]:
-    """Base with the cost of capital and growth for ever replaced, as the table of §4g does it: every other
-    assumption, the return on new capital and the rate that carries the value to the day of the price stay Base's.
-    Where nothing is moved it is Base's own figure."""
+    """Base with the cost of capital and growth for ever replaced, as the table of §4g and the slider of the cost of
+    capital do it (`Around.again`): the same value as a whole run with that cost set directly. Where nothing is moved
+    it is Base's own figure."""
     state = around.base.state
     if cost == state.cost and forever == state.forever:
         return shown_value(around.cases["base"]), None
@@ -73,7 +71,7 @@ def moved(around: Around, cost: Decimal, forever: Decimal) -> tuple[Decimal | No
         return None, GROWTH_FOREVER.format(g=text(forever, 2), w=text(cost, 2))
     if forever <= -HUNDRED:
         return None, REVENUE_FALL
-    if state.new_return == 0 and forever != 0:
+    if around.return_at(cost) == 0 and forever != 0:
         return None, RETURN_ZERO
     worth = around.again(cost=cost, forever=forever)
     return worth, None if worth is not None else NO_RESULT
@@ -303,7 +301,8 @@ def football_field(around: Around, peer_multiples: Any) -> list[dict[str, Any]]:
         for cost in (state.cost - HALF_A_POINT, state.cost, state.cost + HALF_A_POINT):
             for forever in (state.forever - HALF_A_POINT, state.forever, state.forever + HALF_A_POINT):
                 value, reason = moved(around, cost, forever)
-                cell = {"cost_of_capital": num(cost, 2), "growth_forever": num(forever, 2), "value": maybe(value), "reason": reason}
+                cell = {"cost_of_capital": num(cost, 2), "growth_forever": num(forever, 2), "value": maybe(value), "reason": reason,
+                        "return_new_capital": num(around.return_at(cost), 2)}
                 (cells if value is not None else left_out).append(cell)
         values = [cell["value"].exact for cell in cells]
         bars.append(bar("dcf_cost_and_growth", HOW["dcf_cost_and_growth"], False, min(values), base, max(values), cells=cells,
@@ -326,7 +325,7 @@ def football_field(around: Around, peer_multiples: Any) -> list[dict[str, Any]]:
 def one_at_a_time(around: Around) -> dict[str, Any] | None:
     """Base with one input moved and the rest as Base uses them, the largest effect first. A driver is moved to the
     rules' Bear and Bull values, by a whole run of the engine; the cost of capital and growth for ever by half a
-    point down and up, with Base's own rate of carrying."""
+    point down and up, as the table of §4g and the slider of the cost of capital move them."""
     state, base = around.base.state, shown_value(around.cases.get("base"))
     if state is None or base is None:
         return None
@@ -354,7 +353,7 @@ def one_at_a_time(around: Around) -> dict[str, Any] | None:
     for rid, used, run in (("wacc", state.cost, lambda to: moved(around, to, state.forever)),
                            ("growth_forever", state.forever, lambda to: moved(around, state.cost, to))):
         lines.append({"id": rid, "unit": "%", "used": num(used, 2),
-                      "moved_to": "half a point down and up" + (f"; {COST_MOVED_SHORT}" if rid == "wacc" else ""),
+                      "moved_to": "half a point down and up",
                       "low": end(used - HALF_A_POINT, 2, run), "high": end(used + HALF_A_POINT, 2, run)})
 
     def size(line: dict[str, Any]) -> Decimal:
@@ -409,8 +408,6 @@ def build(around: Around, answer: Any, parts: tuple[str, ...]) -> dict[str, Any]
         mine = answer.effects
         out["views"] = {
             "return_on_capital_basis": {"name": RETURN_BASIS, "said": RETURN_BASIS_SAID},
-            # under the table of the cost of capital against growth for ever (§4g), which moves the cost of capital alone
-            "cost_and_growth_said": COST_MOVED,
             "cases": {name: {
                 "summary": walk(case, split), "forecast": forecast(case, opening), "cost_of_capital": cost_of_capital(case),
                 "discounting": discounting(case) if case.cost_of_capital is not None else None,

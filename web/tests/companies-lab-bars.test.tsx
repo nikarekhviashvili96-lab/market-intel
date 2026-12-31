@@ -74,7 +74,8 @@ describe("a bar opened", () => {
 describe("what the engine says beside the figures", () => {
   it("stands on the page: under WACC by growth for ever, under the line it belongs to, and under each bar of multiples", () => {
     const { container } = render(<Sensitivity valuation={valuation} old={false} />);
-    expect(screen.getByTestId("lab-cost-and-growth-said").textContent).toBe(views.cost_and_growth_said);
+    expect(screen.queryByTestId("lab-cost-and-growth-said")).toBeNull(); // one rule since 2026-12-31: no note explains a difference
+    expect(screen.getAllByRole("heading").filter((one) => /cost of capital against growth for ever|sensitivity: the value/i.test(one.textContent ?? ""))).toHaveLength(1);
     for (const { id, moved_to: movedTo } of valuation.lab!.one_at_a_time!.lines) {
       const line = container.querySelector(`[data-moved="${id}"]`)!.textContent!.toLowerCase();
       for (const part of movedTo.split("; ")) expect(line).toContain(part.toLowerCase());

@@ -18,19 +18,21 @@ export function Implies({ implied, old }: { implied: Implied | null; old: boolea
 
 const BASE_ROW = 2; // two costs below Base's, two above; Base's growth is the first column
 
-export function Sensitivity({ table: { costs, growths, rows }, price, old }: { table: Table; price: Num | null; old: boolean }) {
+export function Sensitivity({ table: { costs, growths, rows }, price, old, headed = true }: { table: Table; price: Num | null; old: boolean; /** false where the card around it has the heading already (the lab) */ headed?: boolean }) {
   const id = "valuation-table";
   const reasons = [...new Set(rows.flat().flatMap(({ reason }) => (reason ? [reason] : [])))];
   const quiet = !old && "text-ink-2";
   return (
-    <section aria-labelledby={id} className={cn("flex max-w-3xl flex-col gap-2 border-t pt-4", old && "text-ink-3")} data-testid="valuation-sensitivity" data-old={old}>
-      <h3 id={id} className="type-body font-semibold">
-        {SAY.table.title}
-      </h3>
+    <section aria-labelledby={headed ? id : undefined} aria-label={headed ? undefined : SAY.table.title} className={cn("flex max-w-3xl flex-col gap-2 border-t pt-4", old && "text-ink-3")} data-testid="valuation-sensitivity" data-old={old}>
+      {headed ? (
+        <h3 id={id} className="type-body font-semibold">
+          {SAY.table.title}
+        </h3>
+      ) : null}
       <p className={cn("type-meta", quiet)}>{SAY.table.about}</p>
       {/* five columns fit a phone up to 999.99 dollars; beyond that the table scrolls inside its card */}
       <ScrollHint className="relative">
-        <table aria-labelledby={id} className="w-full border-collapse tabular-nums">
+        <table aria-labelledby={headed ? id : undefined} aria-label={headed ? undefined : SAY.table.title} className="w-full border-collapse tabular-nums">
           <thead>
             <tr>
               <td />
