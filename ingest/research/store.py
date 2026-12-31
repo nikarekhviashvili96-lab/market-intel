@@ -207,7 +207,9 @@ def _planned(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     given, queries, usage = _given(result["given"], made), _queries(result["queries"], answers), _usage(result["usage"], answers)
     record = _record(result, MAX_PLANNED_DOCUMENTS)
     if banking.is_asked(request):
-        record = dataclasses.replace(record, refused_by=_refused_by(result["refused_by"], given, record))
+        opened = [dt.datetime.fromisoformat(_time(d["opened_at"])).astimezone(dt.UTC) for d in result["documents"]]
+        # the run's day, for a figure dated after it is one for later (bank_tables.tables)
+        record = dataclasses.replace(record, refused_by=_refused_by(result["refused_by"], given, record), day=max(opened).date().isoformat() if opened else None)
     if type(result["at_limit"]) is not bool:
         raise ValueError("at the limit or not")
     try:

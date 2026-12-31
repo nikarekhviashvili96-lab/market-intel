@@ -1072,14 +1072,16 @@ def counts(report: Report, record: check.Record, given: Mapping[str, Sequence[st
     }
 
 
+OF_ONE_TOPIC = ("figures", "figures_left_out", "figures_calculated", "figure_rules")  # stand in the record only: a line of them would tell the topic
+
+
 def counted(body_: Mapping[str, Any]) -> list[str]:
-    """The same for the run's public log: fixed words and numbers only."""
+    """The same for the run's public log: fixed words and numbers only, and the same lines for every topic."""
     found = body_["record"]["counts"]
     # Not the page's count (Standing), which is of what a reader finds: two counts, two names
     names = {"main_questions_answered": "main questions with a confirmed answer"}
-    lines = [f"{names.get(name, name.replace('_', ' '))}: {value}" for name, value in found.items() if name not in ("rules", "figure_rules")]
+    lines = [f"{names.get(name, name.replace('_', ' '))}: {value}" for name, value in found.items() if name not in ("rules", *OF_ONE_TOPIC)]
     lines += [f"short text {'yes' if len(body_['in_short']) < LEAST_ASKED[0] or len(body_['sections']) < LEAST_ASKED[1] else 'no'}"]
     lines += [f"rule broken, {rule}: {count}" for rule, count in found["rules"].items() if rule in form.RULES]
-    lines += [f"figure, {rule}: {count}" for rule, count in found.get("figure_rules", {}).items()]  # the check's own fixed names
     return lines + [f"{s['session']}: " + ", ".join(f"{name} {s[name]}" for name in ("questions", "documents", "characters", "searches", "usd", "turns"))
                     for s in body_["record"]["sessions"]]

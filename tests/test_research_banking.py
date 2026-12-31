@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from ingest.research import bank_tables, banking, fields, findings, joined, plan, reader, roles, rounds, skills, store
+from ingest.research import bank_tables, banking, fields, findings, joined, plan, reader, roles, rounds, session, skills, store
 from tests import research_banking as b
 from tests.test_research_plan import answer as other_plan
 from tests.test_research_rounds import REQUEST as OTHER
@@ -249,11 +249,33 @@ def test_a_question_without_the_figure_it_needs_is_partly_answered() -> None:
 
 
 # ── what the log says, and the limits ──────────────────────────────────────────────────────────────────────────────
-def test_the_log_has_counts_and_no_word_of_a_figure(run: Path) -> None:
-    row = judged(run)
+def names_of(row: store.Row) -> set[str]:
+    return {re.sub(r" \d+", "", line.rpartition(":")[0]) for line in row.log if not line.startswith(("rule broken", "partial report", "review", "editor"))}  # what hangs on the answers and the sessions that ran
+
+
+def test_the_log_has_the_same_lines_for_every_topic(tmp_path_factory: pytest.TempPathFactory, other_folder: Path) -> None:  # noqa: F811
+    """The log is public: a line that only this topic has would tell what the run is about."""
+    row = judged(b.whole(tmp_path_factory.mktemp("bank")))
+    answer_all(other_folder)
+    other = store.judge(json.loads(json.dumps(joined.join(other_folder, OTHER, "7"))), OTHER, "7")
     said = "\n".join((*row.log, row.counts))
-    assert "figures: 56" in said and "figures calculated: 11" in said
+    assert row.body and row.body["record"]["counts"]["figures"] == 56  # the record has them
+    assert names_of(row) == names_of(other) != set() and not re.search(r"figures|^figure|\nfigure", said)
     assert not re.search(r"Freedonia|pesos|Sylvania|Banking Sector", said)
+
+
+def test_the_log_does_not_say_that_a_plan_had_fixed_questions(run: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    made = plan.Plan("Freedonian", ({"id": "q1", "main": True},), (f"{plan.PUT_BACK}: 2", f"{plan.TOO_MANY}: 1", f"{plan.MOVED}: 3"))
+    monkeypatch.setattr(rounds, "first", lambda *_: made)
+    assert session.make_plan(str(run)) == 0
+    said = capsys.readouterr().out
+    assert f"{plan.MOVED}: 3" in said and plan.PUT_BACK not in said and plan.TOO_MANY not in said
+
+
+def test_the_rows_of_other_sources_are_no_more_than_the_page_takes(monkeypatch: pytest.MonkeyPatch, run: Path) -> None:
+    monkeypatch.setattr(bank_tables, "MOST_APART", 0)
+    assert body(run)["banking"]["soundness"]["apart"] == []
+    assert "each(soundness.apart, 60, series)" in Path("web/lib/research.ts").read_text(encoding="utf-8")
 
 
 def test_the_topic_costs_no_more_than_any_other() -> None:

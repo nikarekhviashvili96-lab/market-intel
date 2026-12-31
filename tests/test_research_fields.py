@@ -249,7 +249,8 @@ def test_the_largest_banks_are_ranked_on_one_date_and_at_most_ten() -> None:
     names = [f"Bank {chr(65 + n)}" for n in range(12)]
     made = bank_tables.tables([*(bank(name, str(100 + n)) for n, name in enumerate(names)), bank("Old Bank", "900", "2024-12-31"),
                                stored("bank_owner", "Rufus Holding", "2025", "one bank", 3, bank="JSC Bank L", id="f-owner")])["largest_banks"]
-    assert [r["bank"] for r in made["rows"]] == ["JSC Bank L", *reversed(names[2:11])]  # the fullest name a source gives; "JSC Bank L" and "Bank L" are one bank
+    # the fullest name a source gives: "JSC Bank L" and "Bank L" are one bank; the largest bank is of another date and stands below, never cut off
+    assert [r["bank"] for r in made["rows"]] == ["JSC Bank L", *reversed(names[3:11]), "Old Bank"]
     assert made["date"] == "2025-12-31" and len(made["rows"]) == bank_tables.MOST_BANKS and made["rows"][0]["owner"]["shown"] == "Rufus Holding"
     assert made["rows"][0]["systemic"]["state"] == bank_tables.NOT_FOUND and made["rows"][1]["owner"]["state"] == bank_tables.NOT_FOUND
     few = bank_tables.tables([bank("Bank A", "100"), bank("Bank B", "90"), bank("Old Bank", "900", "2024-12-31")])["largest_banks"]

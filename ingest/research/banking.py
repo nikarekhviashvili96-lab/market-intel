@@ -167,7 +167,7 @@ def refused(record: check.Record, given: Mapping[str, Sequence[str]]) -> dict[in
 
 def tables(statements: Iterable[Mapping[str, Any]], record: check.Record, given: Mapping[str, Sequence[str]]) -> dict[str, Any]:
     """The tables from the figures that stand after the review."""
-    return bank_tables.tables([s["field"] for s in statements if "field" in s], refused(record, given))
+    return bank_tables.tables([s["field"] for s in statements if "field" in s], refused(record, given), record.day)
 
 
 def _cells(made: Mapping[str, Any]) -> Iterable[Mapping[str, Any]]:
@@ -177,12 +177,13 @@ def _cells(made: Mapping[str, Any]) -> Iterable[Mapping[str, Any]]:
     yield from made["largest_banks"]["top"]
     for row in (*made["soundness"]["rows"], *made["soundness"]["apart"]):
         yield from row["cells"].values()
+        yield from row["other_dates"]
 
 
 def rests_on(made: Mapping[str, Any]) -> list[str]:
     """The figures a reader finds in the tables, in their own cell or behind a calculated one."""
     of = {c["id"]: c["of"] for c in made["calculated"]}
-    return list(dict.fromkeys(i for cell in _cells(made) for i in ([cell["field"]] if cell["field"] else of.get(cell["calculation"], []))))
+    return list(dict.fromkeys(i for cell in _cells(made) for i in (*([cell["field"]] if cell["field"] else of.get(cell["calculation"], [])), *(b["field"] for b in cell.get("also", ())))))
 
 
 def lacking(made: Mapping[str, Any]) -> dict[str, list[str]]:
@@ -224,16 +225,23 @@ def for_page(made: Mapping[str, Any], known: Mapping[str, Mapping[str, Any]], ci
             whole["press_only"] = True  # a calculated figure is as good as its worse source
         if any(known[i].get("not_reviewed") for i in behind):
             whole["not_reviewed"] = True
+        if c.get("also"):  # another source's figure of the same date, and one for later: each with its own source
+            whole["also"] = [{"kind": b["kind"], **figure(b["field"])} for b in c["also"]]
         return whole
 
     def series(row: Mapping[str, Any]) -> dict[str, Any]:
-        return {"label": row["label"], "scope": row["scope"], "method": list(row["method"]), "cells": [cell(row["cells"][year]) for year in made["soundness"]["years"]]}
+        return {"label": row["label"], "scope": row["scope"], "method": list(row["method"]), "cells": [cell(row["cells"][year]) for year in made["soundness"]["years"]],
+                "other_dates": [figure(c["field"]) for c in row["other_dates"]]}
+
+    def named(row: Mapping[str, Any]) -> str:
+        first, *more = (latin.shown(name) or name for name in (row["bank"], *row["also_named"]))
+        return first + (f" (also: {', '.join(more)})" if more else "")
 
     banks = made["largest_banks"]
     return {
         "key_figures": [{"label": row["label"], "cell": cell(row)} for row in made["key_figures"]],
-        "largest_banks": {"date": banks["date"], "rows": [{"bank": latin.shown(r["bank"]) or r["bank"], **{name: cell(r[name]) for name in ("assets", "share", "owner", "systemic")}} for r in banks["rows"]],
-                          "top": [{"label": row["label"], "cell": cell(row)} for row in banks["top"]]},
+        "largest_banks": {"date": banks["date"], "rows": [{"bank": named(r), **{name: cell(r[name]) for name in ("assets", "share", "owner", "systemic")}} for r in banks["rows"]],
+                          "top": [{"label": row["label"], "cell": cell(row)} for row in banks["top"]], "note": banks["note"]},
         "soundness": {"years": list(made["soundness"]["years"]), "rows": [series(r) for r in made["soundness"]["rows"]], "apart": [series(r) for r in made["soundness"]["apart"]]},
         "note": NOTE}
 

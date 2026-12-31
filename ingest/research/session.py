@@ -238,6 +238,8 @@ def make_plan(folder_name: str) -> int:
         return 1
     print(f"research: the research plan: questions {len(made.questions)}, main {len(made.main())}")
     for note in made.notes:
+        if note.startswith((plan.PUT_BACK, plan.TOO_MANY)):
+            continue  # only one topic has fixed questions: the line would tell it to the public log
         print(f"research: the research plan: {note}")
     return 0
 

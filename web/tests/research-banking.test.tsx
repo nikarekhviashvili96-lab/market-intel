@@ -116,6 +116,6 @@ describe("the topic in the form", () => {
     fireEvent.focus(screen.getByRole("combobox"));
     fireEvent.click(screen.getByRole("combobox"));
     expect(screen.getAllByRole("option")[0].textContent).toBe(BANKING);
-    expect(readRequest({ country: "Georgia", topic: BANKING, focus: "" })).toMatchObject({ topic: null, own_topic: BANKING });
+    expect(readRequest({ country: "Ireland", topic: BANKING, focus: "" })).toMatchObject({ topic: null, own_topic: BANKING });
   });
 });
