@@ -376,15 +376,19 @@ def test_every_table_has_its_row_rules_and_no_view_goes_around_them(s) -> None:
         *((table, "SELECT", f"{{{JOB}}}") for table in JOB_ADDS | {"additions", "list_marks"}), *((table, "INSERT", f"{{{JOB}}}") for table in JOB_ADDS)}
 
 
-def test_the_functions_run_with_no_more_than_the_callers_rights_and_only_the_search_may_be_called(s) -> None:
+def test_the_functions_run_with_no_more_than_the_callers_rights_but_one_and_each_may_be_called_by_one_role_at_most(s) -> None:
+    """`track_prices` alone runs with its owner's rights: it adds registry rows for the companies on the site, takes no argument, and spares the
+    job the right to add rows to core.series (migration 20261231000750). Only the job may call it."""
     s.admin()
     found = s.rows("select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'companies'::regnamespace order by p.proname")
     assert [(name, definer, settings) for _, name, definer, settings in found] == [
-        ("measure_has_its_figures", False, ['search_path=""']), ("search_listings", False, ['search_path=""'])]
+        ("measure_has_its_figures", False, ['search_path=""']), ("search_listings", False, ['search_path=""']), ("track_prices", True, ['search_path=""'])]
     for number, name, *_ in found:
         for role in ("anon", "authenticated", "ai_reader", "service_role", JOB):
-            may = (name, role) == ("search_listings", "authenticated")
+            may = (name, role) in {("search_listings", "authenticated"), ("track_prices", JOB)}
             assert s.rows("select has_function_privilege(%s, %s::oid, 'EXECUTE')", (role, number)) == [(may,)], (name, role)
+    assert s.rows("select pronargs from pg_proc where oid = 'companies.track_prices()'::regprocedure") == [(0,)]
+    assert s.rows("select has_any_column_privilege(%s, 'core.series', 'INSERT')", (JOB,)) == [(False,)]
 
 
 # ---------------------------------------------------------------- the three shapes of document

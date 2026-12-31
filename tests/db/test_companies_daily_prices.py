@@ -48,11 +48,13 @@ def test_a_row_that_is_there_stays_and_what_is_no_dollar_price_is_not_fetched(s)
     company(s, "9000003", "TESTHIS")
     company(s, "9000004", "TESTEUR")
     company(s, "9000005", "DGS10")  # the id of an economic series
+    company(s, "9000006", "NBGGELQQQ")  # an id kept for an exchange rate that is not registered yet
     s.role(JOB)
     assert company_symbols(s.conn) == {"TESTHIS"}
     s.admin()
     assert s.rows("select title, exchange from core.series where id = 'TESTHIS'") == [("The name he saw", "NYQ")]
     assert s.rows("select source_id from core.series where id = 'DGS10'") != [("yahoo",)]
+    assert s.rows("select id from core.series where id = 'NBGGELQQQ'") == []
 
 
 def test_nobody_but_the_job_may_ask(s) -> None:

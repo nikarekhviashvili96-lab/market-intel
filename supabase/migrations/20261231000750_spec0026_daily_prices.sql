@@ -4,7 +4,8 @@
 -- Only adds: one function the daily job calls before it reads the registry (ingest/__main__.py, company_symbols). It gives each company of
 -- companies.companies the registry row portfolio.track_symbol writes for a US share, `owner_only` included and the exchange left empty (the
 -- filings do not say it as Yahoo does), and says which tickers are to be fetched. It takes nothing from outside, writes nothing in `portfolio`, and changes no row that is there: a ticker the owner added
--- before keeps its row, and one that is the id of an economic series, or is not quoted in dollars, is not fetched for a company.
+-- before keeps its row, and one that is the id of an economic series, or is not quoted in dollars, is not fetched for a company; the ids kept for
+-- exchange rates (core.register_fx) are never taken.
 -- Only a company with an SEC number: its newest ticker is that of a US exchange, in dollars.
 --
 -- Undo: a later migration that drops the function; the job then says so in one line and fetches as before. The rows may stay: a ticker
@@ -25,7 +26,7 @@ begin
   join lateral (
     select x.name, x.ticker, x.as_of from companies.company_details x where x.company_id = c.id order by x.as_of desc, x.id desc limit 1
   ) d on true
-  where c.cik is not null and d.ticker is not null
+  where c.cik is not null and d.ticker !~ '^(NBGGEL|ECBEUR)[A-Z]{3}$' and d.ticker is not null
   order by d.ticker, d.as_of desc
   on conflict (id) do nothing;
 
@@ -36,7 +37,7 @@ begin
     select x.ticker from companies.company_details x where x.company_id = c.id order by x.as_of desc, x.id desc limit 1
   ) d on true
   join core.series s on s.id = d.ticker
-  where c.cik is not null and s.source_id in ('yahoo', 'fmp') and s.currency = 'USD';
+  where c.cik is not null and d.ticker !~ '^(NBGGEL|ECBEUR)[A-Z]{3}$' and s.source_id in ('yahoo', 'fmp') and s.currency = 'USD';
 end
 $$;
 revoke all on function companies.track_prices() from public, anon, authenticated, service_role, ai_reader, ingest_writer;
