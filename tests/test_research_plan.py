@@ -57,6 +57,35 @@ def test_sessions_are_evened_out_and_noted_never_refused(sessions: list[int]) ->
     assert plan.first(given) == found  # and it is the same every time
 
 
+@pytest.mark.parametrize("words", ["site:bank.example deposit fund size", "deposit fund size site:bank.gov.ge", "size (site:bank.gov.ge OR site:fund.example.org)", "site:https://bank.gov.ge/en size", "საკითხი site:bank.gov.ge"])
+def test_the_words_of_a_search_may_name_a_site(words: str) -> None:
+    """The lead researcher is asked for it (the probe of 31 December 2026 lost its plan here)."""
+    given = answer()
+    given["questions"][0]["search_en"], given["questions"][1]["search_local"] = [words], [words]
+    found = plan.first(given)
+    assert found.questions[0]["search_en"] == [words] and found.questions[1]["search_local"] == [words]
+    assert plan.read(json.loads(json.dumps(found.kept()))) == found
+    assert plan.more(found, {"questions": [question(90, search_en=[words])]}).questions[-1]["search_en"] == [words]
+
+
+@pytest.mark.parametrize("words", ["site:bank.example", "bank.gov.ge fund size", "https://bank.gov.ge size", "size <b>", "two\nlines site:bank.example", "site:bank.example/../x size", "mysite:bank.example size", "site:bank.example size www.other.example"])
+def test_other_addresses_and_marks_are_no_words_for_a_search(words: str) -> None:
+    given = answer()
+    given["questions"][0]["search_en"] = [words]
+    with pytest.raises(plan.PlanError):
+        plan.first(given)
+    given["questions"][0]["search_en"] = [words, "fund size"]  # with others beside it the plan is not lost for it
+    assert plan.first(given).questions[0]["search_en"] == ["fund size"]
+
+
+@pytest.mark.parametrize("name", ["question", "title", "figure"])
+def test_a_question_itself_names_no_site(name: str) -> None:
+    given = answer()
+    given["questions"][0][name] = "What is on site:bank.example today?"
+    with pytest.raises(plan.PlanError):
+        plan.first(given)
+
+
 def test_what_is_moved_is_the_last_of_the_fullest() -> None:
     given = answer(18)
     for n, q in enumerate(given["questions"]):
