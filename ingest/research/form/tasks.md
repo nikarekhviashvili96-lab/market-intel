@@ -171,7 +171,7 @@ When a question has `fields`, its figures go into tables that code makes, and yo
 - `date`: "2025", "2025-12", "2025-12-31" or "2025-Q4", as the source has it, or null. `scope`: whom the figure covers in the source, "all
   banks" or "commercial banks" and so on, as given with the question; "one bank" for a figure of one bank.
 - `quote`: the row of the table or the sentence, letter for letter as `read` gave it, one row and not the table; it may be short.
-  `translation`: into English when it is not, every figure kept. `method`: the source's own sentence on a change of its method, else null.
+  `translation`: into English when it is not, every figure kept; of several rows of a table, one line for each row, in their order. `method`: the source's own sentence on a change of its method, else null.
 - Never work a figure out yourself and never estimate: code calculates shares and ratios from two figures of one date. A figure you did
   not find is left out, and the table says so.
 - What the World Bank says is told only as another source quotes it, and as that.

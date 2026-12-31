@@ -310,6 +310,36 @@ def test_the_end_of_a_year_is_its_last_day_and_an_average_of_a_year_is_no_day() 
 
 
 # ── 12. a sentence of one bank ─────────────────────────────────────────────────────────────────────────────────────
+def test_a_translation_of_several_rows_names_a_number_only_by_its_own_row() -> None:
+    text = ("Banking sector of Freedonia, per cent\nBeholdning | 2023 | 2024 | 2025\nKapitaldekning | 17.1% | 17.9% | 18.4%\nMisligholdte | 4.2% | 3.6% | 3.1%\n\n" + "The words of the page go on here. " * 8)
+    rows = ("Kapitaldekning | 17.1% | 17.9% | 18.4%", "Misligholdte | 4.2% | 3.6% | 3.1%")
+    quote = "\n".join(rows)
+    one_line = "Capital adequacy ratio 17.1% 17.9% 18.4%, non-performing loans 4.2% 3.6% 3.1%"
+    by_row = one_line.replace(", ", "\n")
+    assert judged(text, "npl", "18.4", ("Kapital",), "2025", quote=quote, translation=one_line)["rules"] == [fields.WHAT]
+    assert judged(text, "npl", "18.4", ("Kapital",), "2025", quote=quote, translation=by_row)["rules"] == [fields.WHAT]
+    assert judged(text, "npl", "3.1", ("Kapital",), "2025", quote=quote, translation=by_row)["amount"] == "3.1"
+    assert judged(text, "npl", "3.1", ("Kapital",), "2025", quote=rows[1], translation="Non-performing loans 4.2% 3.6% 3.1%")["amount"] == "3.1"
+
+
+@pytest.mark.parametrize("beside", ["Table 2.1", "Section 4.12 of the law", "31.12", "12.2025", "It opens at 10.30."])
+def test_a_number_that_is_no_amount_shows_nothing_about_the_decimal_mark(beside: str) -> None:
+    assert fields._decimal_marks(f"{beside}\nLoans of banks | 2.345") == frozenset()
+
+
+@pytest.mark.parametrize(("text", "marks"), [("a ratio of 17.1 per cent", "."), ("17,1 %", ","), ("loans of USD 2,5 only", ","), ("12.25 billion pesos", ".")])
+def test_an_amount_shows_the_decimal_mark(text: str, marks: str) -> None:
+    assert fields._decimal_marks(text) == frozenset(marks)
+
+
+def test_a_year_that_belongs_to_another_amount_is_never_this_ones() -> None:
+    text = "Deposits of banks were 400 billion pesos, up from 350 billion pesos at the end of 2024. " + "The words of the page go on here. " * 8
+    found = judged(text, "deposits", "400", ("Deposits",), "2024-12-31", scale="billion", currency="pesos")
+    assert (found["amount"], found["date"]) == ("400000000000", None)
+    text = "In 2025 the deposits of banks were 400 billion pesos, up from 350 billion pesos at the end of 2024. " + "The words of the page go on here. " * 8
+    assert judged(text, "deposits", "400", ("In 2025",), "2025", scale="billion", currency="pesos")["date"] == "2025"
+
+
 def test_a_sentence_that_names_one_bank_is_no_figure_of_all_banks() -> None:
     assert judged(REVIEW, "assets", "300", ("Assets of Firefly",), "2025", scale="billion")["rules"] == [fields.ONE_BANK_SAID]
     assert fields.amount(judged(REVIEW, "bank_assets", "300", ("Assets of Firefly",), "2025", scale="billion", bank="Firefly Bank", scope="one bank")) == 300 * 10 ** 9

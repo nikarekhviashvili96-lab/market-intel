@@ -35,6 +35,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import lru_cache
 from typing import Any
 
 from ingest.research import check, figures, form
@@ -194,13 +195,21 @@ def _table_head(folded: str, at: int) -> list[str]:
 _DATE_WORDS = r"the|end|close|start|beginning|of|year|fiscal|financial|early|late|mid|first|second|third|fourth|quarter|half|q[1-4]|\d{1,2}(?:st|nd|rd|th)?|jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*"
 # "… per cent in 2024", "… pesos from 1 January 2028", "… at the end of 2025": the year behind an amount, before any other number
 _YEAR_BEHIND = re.compile(rf"[^\d;|\n()]{{0,40}}?\b(?:in|at|of|from|on|for)\s+(?:(?:{_DATE_WORDS})[\s-]+){{0,5}}((?:19|20)\d\d)(?![.,]?\d)", re.IGNORECASE)
+_AGAINST = re.compile(r"\b(?:from|against|compared|versus|vs|than|after|previous|earlier|instead)\b", re.IGNORECASE)
 _ONE_BANK = re.compile(r"\b(?:[A-Z][\w'&-]*\s+){1,4}Bank\b(?!\s+of\b)|\bBank\s+of\s+[A-Z]")
 _MANY_BANKS = re.compile(r"\bbanks\b|\bbanking\s+(?:sector|system|industry)|\bcredit\s+institutions\b|\bdeposit[\s-]takers\b", re.IGNORECASE)
 
 
+_WITH_A_MARK = re.compile(r"(?<![\d.,])\d+([.,])(?:\d{1,2}|\d{4,})(?![\d.,]*\d)")
+
+
+@lru_cache(maxsize=64)
 def _decimal_marks(folded: str) -> frozenset[str]:
-    """The marks this document writes before one, two, or four and more digits: its decimal marks. A date is none."""
-    return frozenset(mark for mark in ".," if re.search(rf"(?<![\d.,])\d+{re.escape(mark)}(?:\d{{1,2}}|\d{{4,}})(?![\d.,])", folded))
+    """The marks this document writes before one, two, or four and more digits of an AMOUNT, a number with its unit, scale or
+    currency beside it: its decimal marks. "Table 2.1", "31.12" and "12.2025" show nothing about the way it writes amounts."""
+    text = t.flat(folded)
+    return frozenset(m[1] for m in _WITH_A_MARK.finditer(text) if any(p.match(text, m.end() + (text[m.end():m.end() + 1] == " ")) for p in (figures._SHARE, figures._SCALE, figures._CURRENCY))
+                     or any(re.fullmatch(r"\s?", text[c.end():m.start()]) for c in figures._CURRENCY.finditer(text, max(0, m.start() - 15), m.start())))
 
 
 def _reads(mark: str, folded: str, has_scale_word: bool) -> str | None:
@@ -248,8 +257,16 @@ def _year_stands(year: int, numbers: Sequence[tuple[int, int]], folded: str, sta
                 return True
             continue
         near: dict[int, int] = {}
-        for y, place in _years(text[start:end]):
+        # "400 billion, up from 350 billion at the end of 2024": that year is of the 350, and never of the 400. In "3.1 per cent and 18.4
+        # per cent in 2025" it is of both: no word sets one against the other, and there is no second year
+        quoted, told_there = text[start:end], _years(text[start:end])
+        is_one_year = len({y for y, _ in told_there}) == 1
+        taken = {start + m.start(1) for x in figures.amounts(quoted) if start + x.number_start != at and (m := _YEAR_BEHIND.match(quoted, x.number_end))
+                 and not (is_one_year and not _AGAINST.search(quoted[max(0, x.start - 40):x.start]))}
+        for y, place in told_there:
             place += start
+            if place in taken:
+                continue
             if not (place >= at and place < to):
                 near[y] = min(near.get(y, 1 << 30), at - place - 4 if place < at else place - to)
         if near:
@@ -257,7 +274,7 @@ def _year_stands(year: int, numbers: Sequence[tuple[int, int]], folded: str, sta
             if [y for y, far in near.items() if far == best] == [year]:
                 return True
             continue
-        if any(year == y for said in others for y, _ in _years(said)):
+        if not told_there and any(year == y for said in others for y, _ in _years(said)):
             return True
     return False
 
@@ -337,6 +354,13 @@ def _judge(given: Mapping[str, Any], read: check._Read, questions: Sequence[str]
     if translated:
         places.append((translated, 0, len(translated)))
     lost: list[str] = []
+    # of a quotation of several rows of a table the translation counts row by row: all of it would name every number of it
+    many = max((len(rows) for folded, i, j in places if folded is not translated and " | " in folded[i:j] and len(rows := folded[i:j].strip().split("\n")) > 1), default=1)
+    lines = translated.split("\n")
+
+    def row_of_translation(place: int) -> str:
+        return translated if many == 1 else lines[place] if len(lines) == many else ""
+
     for folded, start, end in places:
         text = t.flat(folded)
         if said is not None:
@@ -362,8 +386,8 @@ def _judge(given: Mapping[str, Any], read: check._Read, questions: Sequence[str]
         if not numbers:
             missed = [names(around)]
         else:  # a number of a table is named by its own row and column, never by another row of the quotation
-            in_translation = " ".join(line for line in translated.split("\n") if "\n" not in translated or given["value"] in line) if folded != translated else ""
-            missed = [names(f"{own} {in_translation}" if (own := _own(folded, at, to)) is not None else around) for at, to in numbers]
+            owns = [(_own(folded, at, to), row_of_translation(folded.count("\n", start, at))) for at, to in numbers]
+            missed = [names(f"{own or ''} {line}" if own is not None or many > 1 else around) for own, line in owns]
             if not figure.per_bank and given["scope"] in _OF_BANKS:
                 missed = [rule or (ONE_BANK_SAID if _own(folded, at, to) is None and _ONE_BANK.search(said_one := _sentence(text, at, to, start, end)) and not _MANY_BANKS.search(said_one) else None)
                           for rule, (at, to) in zip(missed, numbers, strict=True)]
