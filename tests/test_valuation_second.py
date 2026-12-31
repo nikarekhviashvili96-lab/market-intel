@@ -53,7 +53,7 @@ def test_example_b_the_cost_of_capital_set_directly():
     c = base(e2(("wacc_direct", "8")))
     assert (c.per_share_balance_day.text, c.per_share_price_day.text) == ("25.33", "26.13")  # carried at the cost of equity (the one rule, 2026-12-31)
     assert c.terminal.value.text == "3,084.593"  # the return on new capital stays 12% while the cost is 8%
-    assert c.cost_of_capital.line.startswith("The cost of capital is set directly at 8.00%. The parts below are not")
+    assert c.cost_of_capital.line.startswith("The cost of capital is set directly at 8.00%. The parts below do not make it; they would give")
 
 
 def test_example_c_a_year_typed_then_the_slider_moved():

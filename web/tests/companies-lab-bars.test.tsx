@@ -114,19 +114,37 @@ describe("the bars' names", () => {
   });
 });
 
+describe("the rate that carries the bar of cost and growth", () => {
+  it("is one line for all nine, and a column of its own where a part is missing and each cost carries its own", () => {
+    const one = bar("dcf_cost_and_growth");
+    expect(opened(one).textContent).toContain("Grown from the balance-sheet day to the day of the price at");
+    expect(screen.queryByRole("columnheader", { name: "Grown to the day of the price at" })).toBeNull();
+    cleanup();
+    const its = structuredClone(one);
+    for (const cell of its.figures.cells as { cost_of_capital: { text: string }; carried_at: unknown }[]) cell.carried_at = cell.cost_of_capital;
+    const open = opened(its);
+    expect(within(open).getByRole("columnheader", { name: "Grown to the day of the price at" })).toBeTruthy();
+    expect(open.textContent).not.toContain("Grown from the balance-sheet day to the day of the price at");
+    cleanup();
+  });
+});
+
 describe("the way to one share", () => {
-  const words = (name: string, direct: boolean) => {
+  const words = (name: string, direct: boolean, equity = true) => {
     HTMLDialogElement.prototype.showModal = vi.fn();
     const its = structuredClone(views);
     its.cases.base!.cost_of_capital!.direct = direct;
+    if (!equity) its.cases.base!.cost_of_capital!.steps.find((one) => one.id === "cost_of_equity")!.value = null;
     render(<WorkingFrame><Dcf valuation={valuation} views={its} which="base" old={false} /></WorkingFrame>);
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
     return screen.getByTestId("lab-working").textContent;
   };
-  it("grows at the cost of equity, and at the cost of capital only where that is set directly", () => {
-    expect(words("One share on the day of the price", false)).toContain("grows at the cost of equity");
+  it("grows at the cost of equity, also with a cost of capital set directly, and at that cost only where a part is missing", () => {
+    expect(words("One share on the day of the price", false)).toContain("grows at the cost of equity from");
     cleanup();
-    expect(words("One share on the day of the price", true)).toContain("grows at the cost of capital I set directly");
+    expect(words("One share on the day of the price", true)).toContain("grows at the cost of equity from"); // the one rule of 2026-12-31: the figures use it
+    cleanup();
+    expect(words("One share on the day of the price", true, false)).toContain("grows at the cost of capital I set directly, since a part is missing and there is then no cost of equity, from");
   });
   it("tells where the share count is from in the rules' own words", () => {
     const { why } = reasonOf("share_count", "base", valuation);

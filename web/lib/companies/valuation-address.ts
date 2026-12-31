@@ -54,6 +54,13 @@ export function withMine(mine: Mine, field: Field, which: Case, value: string | 
   if (!Object.keys(now).length) delete next[part];
   return next;
 }
+/** A cost of capital typed, or stopped at by the slider, that is the parts' own cost AS IT IS SHOWN sets nothing of the owner's: it is taken
+ *  away, and the value is the one of the parts with all their digits (the owner, 2026-12-31: what is shown is what is used). The parts are
+ *  the same for all three cases on the page, so this holds for Bear and Bull too. */
+export const asShown = (change: Change, parts: string | null | undefined): Change =>
+  change.field === "wacc_direct" && change.value !== null && parts != null && written(change.value) === written(parts) ? { ...change, value: null } : change;
+/** A number as text without the noughts that say nothing, so that 8.270 and 8.27 are one: the texts are compared, nothing is calculated. */
+const written = (text: string): string => (text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text).replace(/^(-?)0+(?=\d)/, "$1");
 /** One change of one assumption; null: back to the suggestion. `which` is the case shown; it counts for a driver alone. */
 export type Change = { field: Field; which: Case; value: string | null };
 export const sameField = (a: Omit<Change, "value">, b: Omit<Change, "value">): boolean => a.field === b.field && (!isDriver(a.field) || a.which === b.which);
@@ -80,8 +87,8 @@ const CAUSES: Record<string, readonly Field[]> = {
   relever_debt_weight: ["relever_debt_weight", "debt_weight", "equity_weight"],
   return_new_capital: ["return_new_capital", "growth_forever"],
 };
-/** The same with what `mine` rules out: a cost of capital set directly uses none of the parts (of them the risk-free rate alone still sets
- *  growth for ever), and a debt weight for beta of his own follows no other weight. */
+/** The same with what `mine` rules out: a cost of capital set directly is made by none of the parts, so no refusal of growth for ever comes
+ *  from one of them (the risk-free rate alone still sets growth for ever), and a debt weight for beta of his own follows no other weight. */
 function causes(id: string, { shared }: Mine): readonly Field[] {
   if (id === "relever_debt_weight" && shared?.relever_debt_weight !== undefined) return [id];
   const all = CAUSES[id] ?? [id as Field];

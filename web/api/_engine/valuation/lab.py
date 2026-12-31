@@ -298,11 +298,11 @@ def football_field(around: Around, peer_multiples: Any) -> list[dict[str, Any]]:
         bars.append(bar("economic_profit", HOW["economic_profit"], False, reason=NO_VALUE))
     else:
         cells, left_out = [], []
-        for cost in (state.cost - HALF_A_POINT, state.cost, state.cost + HALF_A_POINT):
-            for forever in (state.forever - HALF_A_POINT, state.forever, state.forever + HALF_A_POINT):
+        for cost in (around.off(state.cost, by) for by in (-HALF_A_POINT, ZERO, HALF_A_POINT)):
+            for forever in (around.off(state.forever, by) for by in (-HALF_A_POINT, ZERO, HALF_A_POINT)):
                 value, reason = moved(around, cost, forever)
                 cell = {"cost_of_capital": num(cost, 2), "growth_forever": num(forever, 2), "value": maybe(value), "reason": reason,
-                        "return_new_capital": num(around.return_at(cost), 2)}
+                        "return_new_capital": num(around.return_at(cost), 2), "carried_at": maybe(around.carry_at(cost), 2)}
                 (cells if value is not None else left_out).append(cell)
         values = [cell["value"].exact for cell in cells]
         bars.append(bar("dcf_cost_and_growth", HOW["dcf_cost_and_growth"], False, min(values), base, max(values), cells=cells,
@@ -354,7 +354,7 @@ def one_at_a_time(around: Around) -> dict[str, Any] | None:
                            ("growth_forever", state.forever, lambda to: moved(around, state.cost, to))):
         lines.append({"id": rid, "unit": "%", "used": num(used, 2),
                       "moved_to": "half a point down and up",
-                      "low": end(used - HALF_A_POINT, 2, run), "high": end(used + HALF_A_POINT, 2, run)})
+                      "low": end(around.off(used, -HALF_A_POINT), 2, run), "high": end(around.off(used, HALF_A_POINT), 2, run)})
 
     def size(line: dict[str, Any]) -> Decimal:
         return max((abs(one["value"].exact - base) for one in (line["low"], line["high"]) if one["value"] is not None), default=-ONE)

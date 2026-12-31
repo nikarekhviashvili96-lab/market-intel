@@ -415,9 +415,9 @@ def test_rule_2_wacc_direct_beats_the_parts_and_is_carried_at_the_cost_of_equity
     assert k.direct is True and k.carried_at.exact == k.cost_of_equity.exact == D("10") and k.wacc_parts.exact == D("9")
     # so the cost of capital set at what the parts give is the value of the parts
     assert base(e2(("wacc_direct", "9"))).per_share_price_day.exact == base(e2()).per_share_price_day.exact
-    assert k.line == ("The cost of capital is set directly at 8.00%. The parts below are not used; they would "
-                      "give 9.00%. The value is carried from the balance-sheet day to the day of the price at "
-                      "the cost of equity of the parts, 10.00%, as it is when the cost of capital is not set directly.")
+    assert k.line == ("The cost of capital is set directly at 8.00%. The parts below do not make it; they would give 9.00%. "
+                      "Their cost of equity, 10.00%, still carries the value from the balance-sheet day to the day of the "
+                      "price, as it does when the cost of capital is not set directly.")
     # a part changed while it is set is kept and moves no value at the balance-sheet day; it moves only the rate of carrying
     d = base(e2(("wacc_direct", "8"), ("beta_unlevered", "1.7")))
     assert d.inputs["beta_unlevered"].used.exact == D("1.7") and d.inputs["beta_unlevered"].origin == "mine"

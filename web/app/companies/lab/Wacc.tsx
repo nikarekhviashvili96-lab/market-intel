@@ -45,7 +45,7 @@ export default function Wacc({ valuation, views, which, old }: { valuation: LabV
       cost_of_debt: ["Risk-free rate + spread.", `${v("risk_free")} + ${v("debt_spread")} = ${v("cost_of_debt")}`],
       cost_of_debt_after_tax: ["Cost of debt \u00d7 (100% \u2212 tax rate): interest lowers the tax.", `${v("cost_of_debt")} \u00d7 (100% \u2212 ${v("tax_capital")}) = ${v("cost_of_debt_after_tax")}`],
       wacc_parts: ["Weight of equity \u00d7 cost of equity + weight of debt \u00d7 cost of debt after tax.", `${v("equity_weight")} \u00d7 ${v("cost_of_equity")} + ${v("debt_weight")} \u00d7 ${v("cost_of_debt_after_tax")} = ${v("wacc_parts")}`],
-      wacc: cost.direct ? ["Set directly by me: the parts are not used.", `${v("wacc_direct")}`] : ["What the parts give: no cost of capital is set directly.", `${v("wacc_parts")}`],
+      wacc: cost.direct ? [step("cost_of_equity")?.value == null ? "Set directly by me: the parts do not make it, and one of them is missing, so there is no cost of equity; the value is carried to the day of the price at this cost." : "Set directly by me: the parts do not make it. Their cost of equity still carries the value to the day of the price.", `${v("wacc_direct")}`] : ["What the parts give: no cost of capital is set directly.", `${v("wacc_parts")}`],
     };
     const its = said[one.id];
     return its && one.operands.length && one.value !== null ? { name: nameOf(one.id), value: v(one.id), words: its[0], figures: its[1], lines, notes: ["The engine calculates with every digit; the figures here are rounded for reading."] } : null;

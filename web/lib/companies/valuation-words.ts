@@ -70,7 +70,7 @@ export function reasonOf(field: Field, which: Case, { cases, cost, reasons }: Pi
     relever_debt_weight: [`The same debt weight as in the cost of capital${weight ? `, ${weight}` : ""}.`, ["debt_weight"]],
     cost_of_debt: [origin === "mine" ? "Without your value: the risk-free rate plus the spread." : "The risk-free rate plus the spread.", ["risk_free", "debt_spread"]],
     equity_weight: [of("debt_weight")?.why ?? "What the weight of debt leaves of 100%.", ["debt_weight"]],
-    growth_forever: [`The lower of the risk-free rate${rate ? ` (${rate})` : ""} and 3%: no company outgrows the economy for ever.${direct ? " The risk-free rate still sets this suggestion, although the parts are not used for the cost of capital." : ""}`, ["risk_free"]],
+    growth_forever: [`The lower of the risk-free rate${rate ? ` (${rate})` : ""} and 3%: no company outgrows the economy for ever.${direct ? " The risk-free rate still sets this suggestion, although the parts do not make the cost of capital." : ""}`, ["risk_free"]],
     return_new_capital: ["New investment earns exactly its cost: growth after year 10 adds no value.", []],
     timing: ["Cash comes in through the year, so each year's cash is counted from its middle.", []],
   };

@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import replace
-from decimal import Context, Decimal, localcontext
+from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 from typing import Any
 
 import pytest
@@ -147,24 +147,45 @@ def plain_of(ticker: str, settings: dict[str, Any], mine: Any = None) -> tuple[d
 OWN_RETURN = ({}, {"base": {"return_new_capital": "12"}}, {"shared": {"return_new_capital": "14.5"}})
 
 
+def test_where_a_part_is_missing_each_cell_of_the_bar_names_its_own_rate_of_carrying() -> None:
+    """Without a cost of equity the value is carried at the cost of capital set directly, so the nine cells have three rates."""
+    whole = lab_of("MSFT", ("views",))
+    cells = bars(whole)["dcf_cost_and_growth"]["figures"]["cells"]
+    assert {cell["carried_at"].exact for cell in cells} == {whole.cases["base"].cost_of_capital.carried_at.exact}
+    from tests.test_valuation_engine import E2_SETTINGS, e2, e2_figures
+
+    lacking = e2(("wacc_direct", "8"), drop=("equity_premium",), figures=e2_figures(price="25"), settings=replace(E2_SETTINGS, searches=False, lab=["views"]))
+    assert lacking.cases["base"].cost_of_capital.cost_of_equity is None and lacking.cases["base"].per_share_price_day is not None
+    cells = bars(lacking)["dcf_cost_and_growth"]["figures"]["cells"]
+    assert [cell["carried_at"].exact for cell in cells] == [cell["cost_of_capital"].exact for cell in cells] and len({cell["carried_at"].text for cell in cells}) == 3
+
+
 @pytest.mark.parametrize("ticker", ["MSFT", "WMT", "ZZLOSS"])
 @pytest.mark.parametrize("own", OWN_RETURN, ids=["the rule's return", "my return for Base", "my return for all"])
 def test_one_rule_for_the_cost_of_capital_the_table_the_bar_and_one_at_a_time_are_the_slider_to_the_cent(ticker: str, own: dict[str, Any]) -> None:
     """The owner, 2026-12-31: the same assumptions give the same value everywhere. Each cell that moves the cost of capital is a WHOLE run of
-    the engine with that cost set as the slider sets it, with all its digits: the return on new capital follows it unless the owner set his
-    own, and the value is carried to the day of the price by the one rule of the engine."""
+    the engine with that cost set as the page sends it: the number AS IT IS SHOWN, two digits, for all three cases. The return on new capital
+    follows it unless the owner set his own, and the value is carried to the day of the price by the one rule of the engine. Base's own row
+    is Base, with every digit of its cost."""
     answer, lab = plain_of(ticker, {"searches": False, "lab": ["views", "one_at_a_time"]}, own)
     base = answer["cases"]["base"]
     cost, forever = D(base["cost_of_capital"]["wacc"]["exact"]), D(base["inputs"]["growth_forever"]["used"]["exact"])
 
-    def slider(at: dict[str, Any], growth: dict[str, Any]) -> dict[str, Any]:
-        mine = {**own, "base": {**own.get("base", {}), "wacc_direct": at["exact"]}}
+    def slider(at: dict[str, Any], growth: dict[str, Any], digits: str = "text") -> dict[str, Any]:
+        shared = dict(own.get("shared", {}))
+        if D(at["exact"]) != cost or digits == "exact":  # Base's own cost as shown sets nothing: the page sends none
+            shared["wacc_direct"] = at[digits]
         if D(growth["exact"]) != forever:
-            mine["base"]["growth_forever"] = growth["exact"]
-        return plain_of(ticker, {"searches": False}, mine)[0]["cases"]["base"]
+            shared["growth_forever"] = growth[digits]
+        return plain_of(ticker, {"searches": False}, {**own, **({"shared": shared} if shared else {})})[0]["cases"]["base"]
+
+    def shown_is_used(figure: dict[str, Any], base: Decimal) -> None:
+        assert D(figure["exact"]) == base or D(figure["exact"]) == D(figure["text"]), figure  # off Base: calculated at exactly what is shown
 
     def same(cell: dict[str, Any], where: str) -> None:
         whole = slider(cell["cost_of_capital"], cell["growth_forever"])
+        shown_is_used(cell["cost_of_capital"], cost)
+        shown_is_used(cell["growth_forever"], forever)
         assert cell["value"] is not None and whole["per_share_price_day"] is not None, (where, cell)
         assert abs(D(cell["value"]["exact"]) - D(whole["per_share_price_day"]["exact"])) < APART, (where, cell["cost_of_capital"]["text"], cell["growth_forever"]["text"])
         assert cell["value"]["text"] == whole["per_share_price_day"]["text"]
@@ -172,11 +193,16 @@ def test_one_rule_for_the_cost_of_capital_the_table_the_bar_and_one_at_a_time_ar
             assert cell["return_new_capital"] == whole["inputs"]["return_new_capital"]["used"], where  # the opened bar names what the cell used
 
     # the slider set exactly at Base's own cost of capital is Base: no jump
-    assert slider(base["cost_of_capital"]["wacc"], base["inputs"]["growth_forever"]["used"])["per_share_price_day"] == base["per_share_price_day"]
+    assert slider(base["cost_of_capital"]["wacc"], base["inputs"]["growth_forever"]["used"], "exact")["per_share_price_day"] == base["per_share_price_day"]
     table = answer["sensitivity"]["rows"]
-    assert [D(row[0]["cost_of_capital"]["exact"]) - cost for row in table] == [D(step) / 2 for step in (-2, -1, 0, 1, 2)]
+    two = D("0.01")
+    assert [D(row[0]["cost_of_capital"]["exact"]) for row in table] == [
+        cost if not step else (cost + D(step) / 2).quantize(two, rounding=ROUND_HALF_UP) for step in (-2, -1, 0, 1, 2)]
+    assert [D(cell["growth_forever"]["exact"]) for cell in table[0]] == [
+        forever if not step else (forever - D(step) / 2).quantize(two, rounding=ROUND_HALF_UP) for step in range(5)]
+    assert len({row[0]["cost_of_capital"]["text"] for row in table}) == 5
     for row in table:
-        for cell in row[:1] + row[4:]:  # Base's growth for ever, and the far column: growth for ever moved with the cost
+        for cell in row:
             same(cell, "table")
     bar = next(one for one in lab["views"]["football_field"] if one["id"] == "dcf_cost_and_growth")
     assert len(bar["figures"]["cells"]) == 9 and not bar["figures"]["left_out"]
@@ -186,7 +212,10 @@ def test_one_rule_for_the_cost_of_capital_the_table_the_bar_and_one_at_a_time_ar
     wacc = next(line for line in lab["one_at_a_time"]["lines"] if line["id"] == "wacc")
     for end in ("low", "high"):
         same({"cost_of_capital": wacc[end]["to"], "growth_forever": base["inputs"]["growth_forever"]["used"], **wacc[end]}, "one at a time")
-        assert D(wacc[end]["to"]["exact"]) - cost == (D("-0.5") if end == "low" else D("0.5"))
+        assert D(wacc[end]["to"]["exact"]) == (cost + (D("-0.5") if end == "low" else D("0.5"))).quantize(two, rounding=ROUND_HALF_UP)
+    grown = next(line for line in lab["one_at_a_time"]["lines"] if line["id"] == "growth_forever")
+    for end in ("low", "high"):
+        same({"cost_of_capital": base["cost_of_capital"]["wacc"], "growth_forever": grown[end]["to"], **grown[end]}, "one at a time")
     # and the return on new capital of a moved cell: the owner's own stays, the rule's follows the cost
     low = bar["figures"]["cells"][0]
     mine = own.get("base", own.get("shared", {})).get("return_new_capital")
@@ -217,7 +246,7 @@ def test_a_fixed_return_of_the_settings_stays_when_the_cost_of_capital_moves() -
     request = replace(asked(COMPANIES["MSFT"]), settings=Settings(searches=False, lab=["views"], return_new_capital=D(15)))
     got = value(request)
     cell = bars(got)["dcf_cost_and_growth"]["figures"]["cells"][0]
-    whole = value(replace(request, document={"base": {"wacc_direct": str(cell["cost_of_capital"].exact), "growth_forever": str(cell["growth_forever"].exact)}})).cases["base"]
+    whole = value(replace(request, document={"shared": {"wacc_direct": cell["cost_of_capital"].text, "growth_forever": cell["growth_forever"].text}})).cases["base"]
     assert abs(cell["value"].exact - shown(whole)) < APART and cell["return_new_capital"].exact == D(15)
 
 

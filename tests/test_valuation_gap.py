@@ -42,7 +42,7 @@ def control(ticker: str) -> dict[str, Any]:
 
 
 # ── the control figures ──────────────────────────────────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("ticker, keeps, lower, both", [("MSFT", "390.15", "385.20", "455.92"), ("WMT", "47.19", "47.42", "59.26"), ("BA", "81.38", "77.94", "117.11")])
+@pytest.mark.parametrize("ticker, keeps, lower, both", [("MSFT", "390.15", "384.99", "455.59"), ("WMT", "47.19", "47.41", "59.24"), ("BA", "81.38", "77.99", "117.20")])
 def test_the_control_figures_of_the_three_companies(ticker: str, keeps: str, lower: str, both: str) -> None:
     answer, want = value(asked_whole(ticker)), control(ticker)
     got = answer.keeps_return
@@ -59,13 +59,13 @@ def test_the_control_figures_of_the_three_companies(ticker: str, keeps: str, low
     assert abs(answer.gap.percent.exact - D(want["base_from_close_percent"])) < APART and answer.gap.direction == "below"
     near = around_of(asked_whole(ticker))
     with exact():
-        book = near.put(near.put(near.book, "return_new_capital", got.return_on_capital.exact), "wacc_direct", near.base.state.cost - 1)
+        book = near.put(near.put(near.book, "return_new_capital", got.return_on_capital.exact), "wacc_direct", near.off(near.base.state.cost, D(-1)))
         together = near.run(book, "base")
     assert abs(together - D(want["both"])) < APART and f"{together:.2f}" == both
 
 
 def test_walmart_and_boeing_name_two_and_their_line_of_all_together_is_the_controls() -> None:
-    for ticker, both in (("WMT", "59.26"), ("BA", "117.11")):
+    for ticker, both in (("WMT", "59.24"), ("BA", "117.20")):
         gap = value(asked_whole(ticker)).gap
         assert len(gap.lines) == 2 and gap.together.text == both and gap.together_line == f"All of these together: ${both} a share."
         assert abs(gap.together.exact - D(control(ticker)["both"])) < APART
@@ -106,12 +106,12 @@ def test_the_sentences_word_for_word_on_microsoft() -> None:
     assert [line.what for line in gap.lines] == ["what capital earns in year 10 of Base", "one point lower, set directly", "the last fiscal year's own growth"]
     assert [line.sentence for line in gap.lines] == [
         "The return on new capital after year 10: Base uses 10.79%; with 36.6%, what capital earns in year 10 of Base, the value would be 390.15 dollars a share, 49.39 dollars more.",
-        "The cost of capital: Base uses 10.79%; with 9.79%, one point lower, set directly, the value would be 385.20 dollars a share, 44.44 dollars more.",
+        "The cost of capital: Base uses 10.79%; with 9.79%, one point lower, set directly, the value would be 384.99 dollars a share, 44.23 dollars more.",
         "Revenue growth of years 1 to 5: Base uses 15.7%; with 17.8%, the last fiscal year's own growth, the value would be 375.26 dollars a share, 34.50 dollars more."]
     assert gap.overlap == "The single effects overlap, because the assumptions work on each other: they do not add up."
     assert gap.reach.sentence == "A cost of capital of about 8.46% alone would give the price of $461.84; Base uses 10.79%."
     first = gap.lines[1]
-    assert (first.name, first.unit, first.used.text, first.changed_to.text, first.dollars.text, first.closes.text) == ("The cost of capital", "%", "10.79", "9.79", "+44.44", "44.44")
+    assert (first.name, first.unit, first.used.text, first.changed_to.text, first.dollars.text, first.closes.text) == ("The cost of capital", "%", "10.79", "9.79", "+44.23", "44.23")
     assert gap.dollars.text == "+121.08"  # 461.84 less 340.76, as the two stand on the page
 
 
@@ -343,7 +343,7 @@ def test_the_rules_pass_the_last_year_and_the_service_answers_with_the_sentence_
     steady = answered(sample.request(sample.asked_of(found["ZZFORG"][0]), {}), known)["answer"]
     assert steady["as_if"]["sales_to_capital"] is None  # its five values lie within a quarter of their median
     below, above = (answered(sample.request(sample.asked_of(found[ticker][0]), {}), known)["answer"]["gap"] for ticker in ("FARBELOW", "FARABOVE"))
-    assert (below["direction"], [line["id"] for line in below["lines"]], below["together"]["text"]) == ("below", ["return_new_capital", "wacc_direct", "margin"], "309.88")
+    assert (below["direction"], [line["id"] for line in below["lines"]], below["together"]["text"]) == ("below", ["return_new_capital", "wacc_direct", "margin"], "309.77")
     assert (above["direction"], [line["id"] for line in above["lines"]], above["together"]) == ("above", ["wacc_direct"], None)
     assert (below["reach"]["outcome"], below["reach"]["id"], below["reach"]["figure"]["text"], below["reach"]["used"]["text"]) == ("one", "margin", "36.2", "16.9")
     alone = answered({**sample.request(sample.asked_of(found["FARBELOW"][0]), {}), "settings": {"searches": False}}, known)["answer"]["gap"]
