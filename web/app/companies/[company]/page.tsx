@@ -1,6 +1,7 @@
 // One company, /companies/<ticker or id> (SPEC-0026 REQ-2601, REQ-2605, REQ-2622; PLAN-0017 T5). Owner only, decided on the server, as
 // the list is. "?period=" is the switch of the periods (lib/companies/periods.ts). The address is checked before anything of it reaches a query; one that names no company is "not found". Read on
 // every request, never kept: only the database is asked, and nothing is started.
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import BackLink from "@/app/components/BackLink";
@@ -15,6 +16,7 @@ import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
 import { buildShown, parseView, type View } from "@/lib/companies/periods";
 import { hasBlock } from "@/lib/companies/valuation-service";
+import { buttonClass } from "@/app/portfolio/ui";
 import { formatDate } from "@/lib/format";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
@@ -81,7 +83,16 @@ function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view:
   const none = noFiguresBecause(company);
   const note = readingNote(reading);
   // a company with figures draws its own head: logo, name, industry and the five large figures (CompanyView)
-  const valuation = view === "year" && hasBlock(company.ticker) ? <ValuationBlock company={company.id} /> : null;
+  const valuation = view === "year" && hasBlock(company.ticker) ? (
+    <div className="flex flex-col items-start gap-2">
+      <div className="w-full min-w-0">
+        <ValuationBlock company={company.id} />
+      </div>
+      <Link href={`/companies/${encodeURIComponent(company.ticker ?? company.id)}/valuation`} prefetch={false} className={buttonClass("outline", "print:hidden")} data-testid="open-valuation">
+        Open valuation
+      </Link>
+    </div>
+  ) : null;
   if (!none) {
     const shown = buildShown(found.stored, view);
     return <CompanyView {...shown} formulas={formulasOf(found.stored, shown)} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} valuation={valuation} />;
