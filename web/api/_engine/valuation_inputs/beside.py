@@ -330,10 +330,13 @@ def peer_range(given: Peers | None, multiple: str, price_day: dt.date | None, ba
         return {"reason": MISSING.format(what="; ".join(missing))}
     if figure <= 0:
         return {"reason": OWN_NOT_ABOVE_ZERO.format(name=name)}
-    used, left = [], []
+    used, left, periods = [], [], {}
     for peer in given.peers:
         worth, why = peer_multiples(peer, price_day)[multiple]
         (used if worth is not None else left).append((peer.name, worth if worth is not None else why))
+        if worth is not None:  # what the peer's multiple is of: its own twelve months, and the close its stored values stand at
+            last = twelve_months(peer.quarters, lines, peer.name)[1]
+            periods[peer.name] = (last, at_close(peer.quarters, "market_value", last).close_day)
     left_out = [{"name": peer, "reason": why} for peer, why in left]
     if not used:
         return {"reason": NONE_LEFT.format(what=" ".join(why for _, why in left).rstrip(".")), "left_out": left_out}
@@ -342,7 +345,7 @@ def peer_range(given: Peers | None, multiple: str, price_day: dt.date | None, ba
     points = [ordered[0], quartile(ordered, 2), ordered[-1]] if few else [quartile(ordered, quarter) for quarter in (1, 2, 3)]
     each = [(point * figure + bridge) / shares if enterprise else point * figure / shares for point in points]
     return {"low": each[0], "middle": each[1], "high": each[2], "few": few, "points": points, "peers": used, "left_out": left_out,
-            "figure": figure, "figure_name": name, "twelve_months_to": end, "enterprise": enterprise}
+            "figure": figure, "figure_name": name, "twelve_months_to": end, "enterprise": enterprise, "periods": periods}
 
 
 # ------------------------------------------------------------------------------------------------- into the football field
@@ -384,7 +387,8 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
                 how = HOW_ENDS if got["few"] else HOW_QUARTILES
                 low, middle, high = (num(point, MULTIPLE_DIGITS) for point in got["points"])
                 figures |= {"range": "lowest to highest" if got["few"] else "quartiles", "multiple_low": low, "multiple_middle": middle,
-                            "multiple_high": high, "peers": [{"name": peer, "multiple": num(worth, MULTIPLE_DIGITS)} for peer, worth in got["peers"]],
+                            "multiple_high": high, "peers": [{"name": peer, "multiple": num(worth, MULTIPLE_DIGITS), "twelve_months_to": got["periods"][peer][0].isoformat(),
+                                       "stored_close": got["periods"][peer][1].isoformat()} for peer, worth in got["peers"]],
                             "figure": num(got["figure"], 0), "figure_name": name, "twelve_months_to": got["twelve_months_to"].isoformat(),
                             "day": price_day.isoformat(), "shares": base["shares"], **({"bridge": num(bridge, 0)} if enterprise else {})}
             put(f"peers_{multiple}", how.format(figure=name), got, **figures)

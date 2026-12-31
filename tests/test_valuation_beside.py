@@ -157,6 +157,7 @@ def test_five_peers_give_quartiles_by_the_bridge_and_the_count_of_the_discounted
         assert [D(figures[key]["exact"]) for key in ("multiple_low", "multiple_middle", "multiple_high")] == multiples
         assert D(figures["figure"]["exact"]) == figure and figures["twelve_months_to"] == "2025-12-31" and figures["day"] == "2026-02-27"
         assert figures["shares"] == got["answer"]["cases"]["base"]["shares"] and len(figures["peers"]) == 5 and figures["left_out"] == []
+        assert all((one["twelve_months_to"], one["stored_close"]) == ("2025-12-31", "2026-02-27") for one in figures["peers"])
         assert ("bridge" in figures) == enterprise and (not enterprise or D(figures["bridge"]["exact"]) == bridge)
         assert "last twelve months" in bar["how"] and "discounted cash flows" in figures["basis"]
     assert bars["peers_ev_to_ebitda"]["low"]["text"] == f"{(10 * D(1570) + bridge) / shares:,.2f}"
@@ -225,6 +226,7 @@ def test_a_peers_value_of_another_day_is_moved_to_the_day_of_the_price_by_its_ow
     bars = field(asked(peers=handed(peers=peers)))
     ebitda = bars["peers_ev_to_ebitda"]["figures"]
     assert {one["name"]: one["multiple"]["exact"] for one in ebitda["peers"]} == {"PEER1": "8.6", "PEER4": "17", "PEER5": "22"}
+    assert {one["name"]: one["stored_close"] for one in ebitda["peers"]} == {"PEER1": "2026-02-20", "PEER4": "2026-02-27", "PEER5": "2026-02-27"}
     left = {one["name"]: one["reason"] for one in ebitda["left_out"]}
     assert left["PEER2"] == "Missing: PEER2: the close of Feb 27, 2026 is not among the stored daily closes."
     assert left["PEER3"] == "PEER3: a share split on Feb 24, 2026 lies between its stored close of Feb 20, 2026 and Feb 27, 2026."
