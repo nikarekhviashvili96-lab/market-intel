@@ -1,0 +1,150 @@
+---
+id: PLAN-0019
+type: plan
+title: Companies, stage 3 — build plan for SPEC-0028 (what a company is; companies outside the SEC; banks' measures and page; banks' valuation; Compare; the PDF way last)
+status: draft
+created: 2026-12-31
+updated: 2026-12-31
+spec: "[[SPEC-0028-companies-stage-3-other-banks-pdf]]"
+adrs:
+  - "[[ADR-0119-company-figures-one-store-for-three-ways-in]]"
+  - "[[ADR-0120-valuation-is-calculated-by-python-beside-the-site]]"
+  - "[[ADR-0121-what-the-owner-may-confirm-on-a-company]]"
+---
+
+# PLAN-0019: Companies, stage 3 — Other, banks, PDF
+
+**A draft for the owner.** It cannot be approved before `/approve spec 0028`. Nothing is built before `/approve adr 0121` and
+`/approve plan 0019`,
+and nothing is merged before the owner has seen the newsletter of 3 January 2027.
+
+## 1. Approach
+
+Two proofs come first, because two things are not known: which figures of US banks the SEC's data holds, and whether the
+source for "Other" can be read every night without breaking off. Then what every part rests on: the kind and the countries of
+a company. Then "Other" and the banks' page, side by side, for they meet in Lion Finance. The banks' valuation is built like
+stage 2's: the engine alone first, proved by the equality of dividends and residual income, the page after it. The PDF way is
+last, because everything before it is useful without it.
+
+ADR-0119 already holds the ways in, the tables and the one deletion, ADR-0120 where a valuation is calculated. What the owner
+may confirm and correct on the site is more than ADR-0119 lists: [[ADR-0121-what-the-owner-may-confirm-on-a-company]] adds it.
+The model session that reads a PDF gets its own record before T7, as ADR-0119, point 5 asks.
+
+### What fits, said honestly
+
+The owner's dates: a and b until 7 January, c until the 10th, then checks only. From 4 January his usage is about half.
+
+**What we know from this week.** One task here is one builder's run of 35 to 80 minutes, one or two reviews, usually one
+round of repairs, and 22 to 30 minutes of GitHub's check: about three hours until it is merged. Two run side by side. On the
+large plan six to eight such pieces went through in a night. How many the smaller plan carries a day was not measured; this
+plan reckons with **three a day**. That is an assumption, not a fact.
+
+**What else wants the same days** (all promised for before the 12th): the rest of the valuation's page (PLAN-0018 T5 to T10),
+the first Saturday letter (PLAN-0011 T9, T16, T10), the agents of Companies in their smallest form (PLAN-0017 T11 to T15), and
+whatever of the orders of 30 and 31 December is not on the site by the freeze.
+
+| When | Stage 3 | Beside it | Confidence |
+|---|---|---|---|
+| 3 to 4 January, after the newsletter is seen | T0 (two proofs), T1 (kind and countries) | what waits on branches from the freeze is merged first, one by one | fits |
+| 5 to 7 January | T2 (Other), T3 (banks' measures and page), T4 (the banks' engine) | the valuation's sliders | **tight.** T2 and T3 fit; T4 probably ends on the 8th |
+| 8 to 10 January | T5 (the banks' valuation on the page), T6 (Compare, peers, list) | **Saturday the 9th: the first Weekly**, started by hand, facts only, no automatic start | T5 fits, T6 fits in its small form |
+| 10 to 12 January | checks and repairs only | the ten companies and Lion once more against print | must stay free |
+| does not fit | **T7, the PDF way** | **the agents of Companies** (one agent, one text a company, on a press) | see below |
+
+**The sum.** In pieces of about three hours: T0 one, T1 two, T2 three (the reader; the mapping with the confirmation; five printed
+reports typed by hand), T3 two, T4 two, T5 two, T6 one: 13. Beside them: the rest of the valuation six, the Saturday letter three,
+branches waiting from the freeze about four: 26 in all, against about 24 that seven days carry. The PDF way (three or four) and the
+agents (five) are not in that sum.
+
+**My honest view:** a and b fit by the 10th, not by the 7th. **The PDF way does not fit before the 12th together with the
+Saturday letter and the agents.** One of the three has room. *Recommendation:* the Saturday letter, for it is almost built. If
+the owner wants the PDF way first, the Saturday letter starts on the 16th and the agents later. **Without the PDF way, CET1 and
+non-performing loans stay empty for Lion and the other banks outside the US on 12 January.**
+
+**The smallest useful forms.** *Saturday Weekly:* the facts and tables, one letter started by hand on Saturday 9 January; the
+automatic start only after he has read that one. *Agents of Companies:* one text, "What changed since the last report", made on
+a press for one company from the figures code gives it, with every number checked by code; no reading of filings, no other
+agent. It needs its decision record (PLAN-0017 T11) and comes after the 12th.
+
+**What falls first, in this order:** (1) T7, the PDF way; (2) in T5, what the price implies for banks; (3) in T5, the slider
+for a lasting advantage; (4) in T6, peers for "Other" companies; (5) in T2, the companies beyond Lion and four large ones.
+**What never falls:** the comparison with printed figures, the audit checks, the equality test of the engine, both reviews, the
+test of the deletion.
+
+## 2. Tasks
+
+Each task writes its failing test first, is one pull request, is merged on green after its review. No task installs a package.
+Everything that calculates or maps is built and reviewed by the strongest model, the rest by the second.
+
+- [ ] T0 — **Two proofs, on GitHub.** (a) Two or three US banks from the SEC (one large, one regional): which names exist for
+  net interest income, interest-earning assets, deposits, loans, credit losses, CET1 and non-accrual loans, in the figures
+  service and in the report's own data file. (b) Do the site's present sources hold Lion's London close and the lari's rate?
+  (c) Lion Finance and four other companies from filings.xbrl.org at the site's
+  own pace: does the job get through? Lion's reports of 2021 to 2024 are opened too. The findings go into `docs/domain/`. If (a) finds no loans or no deposits, the banks'
+  page starts with "Other" and the owner is told. (REQ-2802, REQ-2808) — verify: the two logs, the domain note
+- [ ] T1 — **What a company is.** Group, both countries, sector, currency, rules, kind; the evidence beside each; confirm and
+  correct; the repair of "every code with 60 is a bank"; Visa as a payment network; insurers "comes later"; the suggestions.
+  A migration that only adds. (REQ-2801, REQ-2806, REQ-2807, REQ-2815; AC-2801, AC-2806, AC-2807, AC-2815) — verify: `tests/test_companies_kind.py`, the
+  table of AC-2806 seen by the owner
+- [ ] T2 — **Way in (a), "Other".** The reader, the choice among several reports, the IFRS mapping file, the owner's
+  confirmation of own-name lines, the checks, the page's sentence on what is missing. (REQ-2802 to REQ-2805, REQ-2814,
+  REQ-2816; AC-2802 to AC-2805, AC-2814) — verify: `tests/test_companies_other.py`; the comparison with five printed reports
+- [ ] T3 — **The banks' measures and page**, US and Other. (REQ-2808; AC-2808) — verify: `tests/test_companies_banks.py`; hand-worked cases;
+  one US bank and Lion against print
+- [ ] T4 — **The banks' engine, alone.** Residual income, dividends beside it, cost of equity with the countries' risk, fade,
+  Bear, Base and Bull, warnings. Its formulas are worked a second time by somebody who has not seen the code. (REQ-2809,
+  REQ-2810; AC-2809, AC-2810) — verify: `tests/test_valuation_banks.py`
+- [ ] T5 — **The banks' valuation on the page**, with the working and the sliders. Waits for PLAN-0018 T4 and T5, whose page and
+  service it uses. (REQ-2809, REQ-2810; AC-2809) — verify:
+  `web/e2e/companies-banks.spec.ts`; the owner reads Lion and one US bank before it is called finished
+- [ ] T6 — **Compare and peers.** Banks with banks; the line for unlike rules, currencies and kinds; the group filter.
+  (REQ-2811; AC-2811) — verify: `web/tests/companies-compare-kinds.test.tsx`
+- [ ] T7 — **Way in (c), the PDF.** The decision record on the closed session that reads it first, for the owner's approval; private storage; the reading with page and quote; the checks by code; the confirmation page; the deletion.
+  Security review before anything is uploaded; the first upload is the owner's. (REQ-2812 to REQ-2814; AC-2812 to AC-2814) —
+  verify: `tests/test_companies_pdf.py`, `tests/db/test_companies_upload_deletion.py`
+
+## 2a. What needs the owner's yes, and when it is asked
+
+| What | When |
+|---|---|
+| `/approve spec 0028`, `/approve adr 0121`, `/approve plan 0019`, the eight answers | 2 January, evening |
+| The contact line for filings.xbrl.org as a secret, set by the owner, never in the chat | before T0 (c) |
+| Lion's main country, and its own-name lines (customer loans, cost of risk) | in T1 and T2, on the page |
+| The beta and the country weights, seen on Lion and one US bank | in T5 |
+| A decision record on the session that reads PDFs; a private storage place; the first automatic deletion | before T7 |
+
+## 3. Gates, tests and evals
+
+- Green before every merge: `bash .claude/hooks/py.sh tools/gates/gate.py`, and CI.
+- Each hard rule gets its failing case in the same change (L-013): a bank asked for a DCF; EBITDA on a bank's page; an own-name
+  line without confirmation; a year taken from the source's label; capital ratios of two banks added up; a dollar rate on lari
+  profits; a quote that is not on its page; a deletion that reaches a second file.
+- No test calls an outside service or a model. No gate is loosened.
+
+## 4. Orchestration
+
+One builder and one other reviewer for each task; two builders at most at one time, 90 minutes at most each. The correctness
+review of T1 to T5 by the strongest model, the security review of T2 and T7 always.
+
+## 5. Risks and rollback
+
+| Risk | Mitigation | Rollback |
+|---|---|---|
+| The source breaks off or closes | stored figures; a slow job; T0 first | the page keeps what is stored; the PDF way is the substitute |
+| A US bank's figures are missing at the SEC | T0 first; the report's own data file | the place is empty with its reason |
+| A wrong mapping gives a right-looking figure | printed figures typed in by another; checks; own names confirmed by the owner | the line's mapping gets a new version; old rows stay |
+| The rule calls a company a bank that is none | code and accounts must agree; otherwise the owner confirms | he corrects it on the page |
+| Time | the order of section 1 | scope falls in that order; no check falls |
+
+## 6. Done when
+
+Every task that did not fall is ticked and the fallen ones are named below with the date; every gate is green; the owner has
+opened Lion Finance and one US bank on the site and found no unexplained difference from the printed reports.
+
+## გადახრები
+
+(none yet)
+
+## Change history
+
+- 0.1 — 2026-12-31 — draft for the owner; the points of the specification's review are worked in.

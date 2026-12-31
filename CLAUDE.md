@@ -58,6 +58,10 @@ New skills only after the owner's yes to a proposal in `memory/PROPOSALS.md`.
 - The pre-commit hook runs the fast gates; the pre-push hook runs the drill; CI runs everything. A red gate is fixed,
   never bypassed.
 
+- `owner_away.sh` (the night guard, D-763) — while `.claude/state/owner-away` exists in the main folder, every permission
+  window is answered "deny" at once, builders included. The owner writes "I am away": make that file. "I am back": `mv` it
+  to `.claude/state/owner-here`. After a denial take another allowed way or the next item, never the same command again.
+
 ### Subagents
 `spec-reviewer` (before a spec goes to the owner) · `verifier` (before calling anything done) · the
 `critic-correctness` / `critic-security` / `critic-quality` lenses and `refuter` for code and claims — all six in

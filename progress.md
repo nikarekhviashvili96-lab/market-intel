@@ -16,16 +16,20 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — "finish everything except Companies" by 27 December (owner, 2026-12-25); PLAN-0007 … PLAN-0016 approved and being built; the newsletter freeze starts 1 January 2027 12:00 UTC.
-- **Last done** ([[EP-2026-12-26-6f1d5fc3]]): on `main` (head f9f4089, `gates` green) and live — the new design on every page (#249, #254, #258), the pages of the Euro area, the United Kingdom and Japan (#252, #259), Armenia's page with its dram rate (#265), the Emerging Markets analysis job (#251), Research's code, migration and workflow (#245, #246, #248, #253, #260, #264). The one Research probe failed 5 of 14 proofs, so Research is stopped: no Overview.
-- **Done since, on 2026-12-27** ([[EP-2026-12-27-09974b11]]): the owner's order of that day worked to its end — merged on green #269 … #277: the analysis block on the country pages, the Weekly's portfolio sentence, the Research probe's repair, the PDF limits, the design leftovers with the block's pictures. The repaired probe (run 52081566114) printed 17 PASS and one FAIL (`no-project-skills-or-agents`, reason `plugins`), so Research stays stopped.
-- **Next step:** the owner's decisions in `tasks/todo.md`, "Batch resume": D-699 (the plug-in the Research session lists), D-703 (FRED's terms on storing), D-702 (REQ-2511), D-700 (GitHub's check at its 30-minute limit).
-- **Waiting for the owner:** D-699, D-703, D-702, D-700; the first Overview (only after every proof passes); the look at the new pages signed in; the first real Generate on a country page; `/approve live 0002`, `/approve live 0004`.
+- **Phase and goal:** F4 — Companies: the ten companies ready before the freeze (1 January 2027, 12:00 UTC), stage 3 only as documents; from 3 January, after the newsletter, stage 3 in three parts until 10 January.
+- **Last done** ([[EP-2026-12-31-29b0464f]]): live — Companies in the menu with list, search, logos and Compare by search (#389), Research Part 1 and Part 2 with the Banking Sector Overview (#386, #390, #392, #394, #397), "How it works" (#393). The night guard is on.
+- **Next step:** `tasks/todo.md`, "Batch resume": the reading run of the quarters, then logos and names (D-764) and the investment memo in the documents of stage 3 (D-765), then the peers.
+- **Waiting for the owner:** the hosting trial of the valuation (six steps); version A or B of the company's page; the approval of SPEC-0028, ADR-0121 and PLAN-0019 with eight questions by 2 January, evening; `/approve live 0002`, `/approve live 0004`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-31 · [[EP-2026-12-31-29b0464f]] · Companies on the site, Research Part 1 and 2, the night guard
+- Merged on green in the last night and live: #385, #386, #389, #390, #392, #393, #394; in the morning #397, whose probe passed every proof. What was merged before, since 28 December, stands in `tasks/todo.md`.
+- The quarters beside the printed reports of Microsoft, Walmart and Boeing: 208 of 208 figures agree. #396 brought them to the site.
+- The session stood almost three hours at a permission window ([[L-031]]); a hook now answers such windows with "deny" while the owner is away.
+- Not verified: the pages signed in on live; the peers on the site; the daily check on GitHub.
 ### 2026-12-27 · [[EP-2026-12-27-09974b11]] · The owner's order of 27 December worked to its end; Research still stopped
 - Merged on green and live: #270 (the analysis block), #271 (the Weekly's portfolio sentence, security review: no finding), #272 (the second timing test on GitHub only), #273 (the probe's repair), #275 (design leftovers and 28 pictures), #276 (PDF: 300 seconds, a table never quoted, a refused document named; two security rounds), and the records #269, #274, #277. Nothing reverted.
 - The one probe run of the day, 52081566114: 17 PASS, `no-project-skills-or-agents: FAIL (plugins)`. The marker word of the session made to fail is not in the public log. No Overview, no T8. The lines: [[research-first-run]].
