@@ -511,7 +511,10 @@ def for_page(made: Mapping[str, Any], known: Mapping[str, Mapping[str, Any]], ci
             whole |= {"formula": how["formula"], "of": [figure(i) for i in how["of"]]}
         behind = [c["field"]] if c["field"] else calculated[c["calculation"]]["of"] if c["calculation"] else []
         whole.pop("press_only", None)
-        if any(known[i]["press"] for i in behind):  # a bank's own site too: its name proves no owner (the second review, S4)
+        # the owner's order of 2026-12-31, point 8: a bank's own report says "Company", not "Press". The site's name alone proves no owner (the
+        # second review, S4), so the label gives no better rank, and what is calculated from such a figure keeps "press only"
+        own = bool(c["field"]) and known[c["field"]]["field"]["label"] == fields.COMPANY
+        if any(known[i]["press"] for i in behind) and not own:
             whole["press_only"] = True  # a calculated figure is as good as its worse source
         if any(known[i].get("not_reviewed") for i in behind):
             whole["not_reviewed"] = True

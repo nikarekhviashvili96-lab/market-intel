@@ -271,8 +271,8 @@ def test_a_banks_figure_from_its_own_site_is_labelled_company_and_never_press() 
     made = bank_tables.tables([*found.fields, total])
     page = banking.for_page(made, {f["id"]: banking.as_statement(f, "reading-1") for f in (*found.fields, total)}, lambda entry: entry)
     firefly = next(r for r in page["largest_banks"]["rows"] if r["bank"] == "Firefly Bank")
-    # the second review, S4: the name of a site proves no owner, so the cell keeps "press only" as every source that is not official
-    assert firefly["assets"].get("company") is True and firefly["assets"]["press_only"] is True and firefly["share"]["press_only"] is True
+    # its own cell says "Company" and nothing of the press (the owner's point 8); what is calculated from it keeps the caution
+    assert firefly["assets"].get("company") is True and "press_only" not in firefly["assets"] and firefly["share"]["press_only"] is True
 
 
 # ── 7. the form ────────────────────────────────────────────────────────────────────────────────────────────────────
