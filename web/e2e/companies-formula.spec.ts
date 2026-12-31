@@ -204,6 +204,22 @@ for (const [width, height, phone] of [[375, 812, true], [768, 1024, false], [144
           await expect(panel.getByTestId("formula-part").nth(i)).toBeVisible();
           await clear(page, [figure], `a low row, part ${i} opened`);
         }
+        // free in the very turn in which the sheet grows, not only once the screen is drawn again
+        await page.keyboard.press("Escape");
+        await bring(figure, 0.8);
+        await figure.tap();
+        const over = await figure.evaluate(async (el) => {
+          const sheet = document.querySelector('[data-testid="formula-panel"]')!;
+          const lies = () => Math.round(el.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top);
+          const found = [lies()];
+          for (const part of sheet.querySelectorAll<HTMLElement>('[data-testid="formula-parts"] button')) {
+            part.click();
+            for (let turn = 0; turn < 5; turn++) await null;
+            found.push(lies());
+          }
+          return found;
+        });
+        expect(Math.max(...over), over.join(", ")).toBeLessThanOrEqual(0);
         await page.keyboard.press("Escape");
         await expect(figure).toBeFocused();
         expect([await scrolled(page), await state()]).toEqual([before, was]);
