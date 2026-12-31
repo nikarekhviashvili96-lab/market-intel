@@ -251,6 +251,8 @@ function changed(id: string, change: Partial<MeasureRow>, only?: number): Stored
 }
 const NOT_REPORTED = { value: null, reason: "not reported by the company" };
 
+/** The head's one line on the daily question to the SEC (D-758 A6): the same word, and not an audit check. */
+const LAST_CHECKED = "Last checked: not yet";
 describe("the page as a reader meets it (the owner's order of 2026-12-29, a to e)", () => {
   let main: Document;
   beforeAll(() => {
@@ -264,7 +266,8 @@ describe("the page as a reader meets it (the owner's order of 2026-12-29, a to e
     const head = main.querySelector('[data-testid="company-head"]')!;
     expect(head.querySelector("[data-logo]"), "the site's own logo tile").not.toBeNull();
     expect([head.querySelector("h1")!.textContent, head.querySelector('[data-testid="head-ticker"]')!.textContent, head.querySelector('[data-testid="head-industry"]')!.textContent]).toEqual(["Invented Tools Company", "ZZTOOL", "Industrials and aerospacedraft"]);
-    expect(head.textContent).toContain("Latest report filed Nov 5, 2026");
+    expect(head.textContent).toContain("Newest report filed Nov 5, 2026");
+    expect(head.textContent).toContain(LAST_CHECKED);
     const tiles = [...main.querySelectorAll('[data-testid="tile"]')];
     expect(tiles.map((t) => t.querySelector("[data-tile]")!.getAttribute("data-tile"))).toEqual(TILES);
     expect(tiles.map((t) => t.querySelector("[data-tile]")!.textContent)).toEqual(["$10.24bn", "16.7%", "$825M", "0.37×"]);
@@ -329,7 +332,7 @@ describe("the page as a reader meets it (the owner's order of 2026-12-29, a to e
     for (const m of stored.measures) m.failed_checks = [];
     const clean = mainView(drawn(stored));
     expect(clean.querySelector('[data-testid="failed-check"]')).toBeNull();
-    expect(clean.body.textContent).not.toMatch(/audit|check/i);
+    expect(clean.body.textContent!.replace(LAST_CHECKED, "")).not.toMatch(/audit|check/i);
     expect(clean.querySelector('[data-testid="tiles"]')!.nextElementSibling!.getAttribute("data-testid"), "In short follows the figures").toBe("summary");
   });
   it("e: a row with no figure in any year is not on the main view, and stands with its reason under More detail", () => {
