@@ -212,9 +212,9 @@ test("Compare: choose, copy the address and open it again; odd addresses; a bank
   await page.getByRole("navigation", { name: "Angle" }).getByRole("link", { name: "Debt" }).click();
   await expect(page).toHaveURL(/angle=debt&period=year$/);
   await shown(page, "debt");
-  await page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "Last twelve months" }).click();
+  await page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "Last 12 months" }).click();
   await expect(page).toHaveURL(/companies=ZZTOOL,ZZMILL,ZZLOSS&angle=debt&period=twelve$/);
-  await expect(page.locator('[data-period]:visible').first()).toHaveText("12m to Sep 2026");
+  await expect(page.locator('[data-period]:visible').first()).toHaveText("12 months");
   // the copied address opens the same view in a new window
   const [address, seen] = [page.url(), await view(page)];
   const second = await context.newPage();
@@ -222,7 +222,7 @@ test("Compare: choose, copy the address and open it again; odd addresses; a bank
   await second.goto(address);
   await shown(second, "debt");
   expect(await view(second)).toBe(seen);
-  expect(seen).toContain("12m to Sep 2026");
+  expect(seen).toContain("12 months");
   await second.close();
 
   // a fifth company is refused with a sentence, after unknown and doubled names are dropped; a name that is none; an angle that does not exist

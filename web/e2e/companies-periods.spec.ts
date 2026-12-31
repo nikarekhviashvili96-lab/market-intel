@@ -20,10 +20,15 @@ const faults = (page: Page, phone: boolean) =>
     for (const el of document.querySelectorAll("main td [data-value] .whitespace-nowrap, main td [data-day], main th [data-ends]")) {
       if (!el.checkVisibility()) continue;
       const text = document.createRange();
-      text.selectNodeContents(el);
+      text.selectNodeContents(el.matches(".whitespace-nowrap:not([data-day], [data-ends])") ? el.firstChild! : el); // a figure without its †
       const [its, room] = [text.getBoundingClientRect(), el.closest("td, th")!.getBoundingClientRect()];
       if (its.left < room.left + (el.matches("[data-day], [data-ends]") ? -0.5 : 2) || its.right > room.right + 0.5) found.push(`too wide: ${el.textContent} in ${el.closest("table")!.getAttribute("aria-label")}`);
-      if (el.matches(".whitespace-nowrap") && text.getClientRects().length > 1) found.push(`wrapped: ${el.textContent}`);
+      if (el.closest("[data-value]") && text.getClientRects().length > 1) found.push(`wrapped: ${el.textContent}`);
+    }
+    // the † hangs beside its figure: in the last column the box must not cut it off
+    for (const mark of document.querySelectorAll("main .overflow-x-auto td:last-child [data-value] [aria-hidden]")) {
+      const box = mark.closest(".overflow-x-auto")!;
+      if (mark.checkVisibility() && Math.abs(box.scrollLeft) < 1 && mark.getBoundingClientRect().right > box.getBoundingClientRect().right) found.push(`† cut off in ${box.querySelector("table")!.getAttribute("aria-label")}`);
     }
     if (phone) for (const el of document.querySelectorAll("main a, main button, main summary")) {
       if (!el.checkVisibility()) continue;
@@ -68,14 +73,15 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       const table = page.getByRole("table", { name: "Business", exact: true });
       await expect(table.getByRole("columnheader")).toHaveText([/^Measure$/, /^Q4 FY2024/, /^Q1 FY2025/, /^Q2 FY2025/, /^Q3 FY2025/, /^Q4 FY2025/, /^Q1 FY2026/, /^Q2 FY2026/, /^Q3 FY2026\s*Sep 30, 2026$/]);
       // the newest is in sight at once, and the first column stays while the others move under it
-      await expect(table.getByRole("columnheader").last()).toBeInViewport({ ratio: 0.9 });
+      const across = (n: number) => table.getByRole("columnheader").nth(n).evaluate((el) => [el.getBoundingClientRect().left, window.innerWidth - el.getBoundingClientRect().right].every((room) => room >= 0));
+      expect(await across(8), "the newest quarter is inside the screen").toBe(true);
       const name = table.locator("tbody th").first();
       const left = () => name.evaluate((el) => Math.round(el.getBoundingClientRect().left));
       const [start, box] = [await left(), table.locator("..")];
       expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth), "it scrolls on a phone alone").toBe(phone);
       if (phone) {
         await box.evaluate((el) => { el.scrollLeft = -el.scrollWidth; });
-        await expect(table.getByRole("columnheader").nth(1)).toBeInViewport({ ratio: 0.9 });
+        expect(await across(1), "the oldest one too, after the move").toBe(true);
         expect(await left()).toBe(start);
         const edge = await name.evaluate((el) => el.getBoundingClientRect().right);
         expect(await table.getByRole("columnheader").nth(1).evaluate((el) => el.getBoundingClientRect().left), "the oldest quarter is not under the name").toBeGreaterThanOrEqual(edge - 1);
@@ -115,7 +121,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await at(page, "quarter");
       const newest = page.locator('[data-quarters="revenue_growth"] [data-place="2026-09-30"]');
       await expect(newest.locator("[data-day]")).toHaveText(["Sep 30, 2026", "Oct 31, 2026"]);
-      await expect(page.locator('[data-quarters="revenue_growth"] tbody tr')).toHaveCount(8);
+      await expect(page.locator('[data-quarters="revenue_growth"] [data-place]')).toHaveCount(8);
       await expect(page.getByRole("region", { name: "Growth", exact: true })).toContainText("matched to Invented Grid Works’ quarters, at most 45 days apart");
       expect(await faults(page, phone), "two").toBe("");
       await look(page, "compare-two", width);

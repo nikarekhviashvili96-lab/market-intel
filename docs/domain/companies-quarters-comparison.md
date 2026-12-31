@@ -1,7 +1,7 @@
 ---
 id: companies-quarters-comparison
 type: domain
-title: Companies — how the quarters are laid beside the printed reports of three companies before they go live (prepared 2026-12-31, not yet done)
+title: Companies — how the quarters are laid beside the printed reports of three companies before they go live (done 2026-12-31: 208 of 208 printed figures agree)
 status: living
 updated: 2026-12-31
 related:
@@ -11,13 +11,38 @@ related:
   - "[[companies-sources]]"
 ---
 
-# The quarters against the printed reports: prepared, NOT YET DONE
+# The quarters against the printed reports
+
+## The result, 2026-12-31: 208 printed figures, 208 agree
+
+Our side: run 52877886940 of the workflow `companies` in the mode `prove`, and `ingest.companies.quarters_table` on its answers. The
+printed side was typed by somebody else, who had not seen ours, from the companies' own results releases (Microsoft's and Boeing's
+investor pages, Walmart's releases as PDF, and for Walmart's three-month depreciation and capital expenditure its quarterly reports
+on its own site). Eight quarters each: Microsoft December 2024 to September 2026, Walmart January 2025 to October 2026, Boeing
+December 2024 to September 2026.
+
+| Company | Lines laid side by side | Agree | Differ | Printed nowhere for the three months | Our quarters add up to the printed year to date |
+|---|---|---|---|---|---|
+| Microsoft | revenue, cost of revenue, operating income, net income, operating cash flow, capital expenditure, cash and short-term investments, total assets, equity | 72 | 0 | 0 | not needed: three months are printed |
+| Walmart | the same, and depreciation | 70 | 0 | 10 | 21 of 21 |
+| Boeing | the same without cash, and depreciation | 66 | 0 | 6 | 7 of 7 |
+
+- **The calculated ones are among them:** both fourth quarters of Microsoft and Walmart, Boeing's of 2024 and 2025, and the cash flow
+  quarters: Microsoft and Boeing print those three months, and ours, made by subtraction, are the printed ones.
+- **Microsoft's depreciation is not in the count.** It prints one line "Depreciation, amortization, and other" (9,198 for December
+  2025), in two versions for the year before; ours is depreciation and amortisation of its notes (9,100), as for the years
+  ([[companies-first-comparison]]). Its notes round to tenths of a billion, and our check of the sums took that for an error;
+  the unit of rounding is now read from the amounts themselves.
+- **No quarter of these three, nor of Apple's, was left empty for a restatement.** So the case "restated, therefore empty" is proven on
+  invented reports only.
+- Not laid side by side: cost of revenue under Boeing's own two lines (their sum was), borrowings, share counts, growth and the ratios
+  (made of the amounts above). The printed figures were read once; 62 of 63 sums of typed figures match printed totals, the other is
+  Microsoft's own rounding.
+
+# How it was prepared
 
 The owner's order of 2026-12-31 (D-761 point 2): "Compare three companies' quarters with their printed reports before it goes
-live." This page says how, in the way the years were done ([[companies-first-comparison]]). **No printed figure stands here
-yet, and none was taken from memory.** Until the table below is filled in by somebody who did not write the code, the
-quarters are not proven on real companies; the code is tested on an invented company only (`tests/test_companies_quarters.py`),
-and on small cuts of real answers only for its arithmetic.
+live." This is how, in the way the years were done ([[companies-first-comparison]]); written before it was done.
 
 ## What our side is
 
@@ -72,6 +97,4 @@ earlier report held it under another name cannot be found out either, and the fi
 
 ## Not verified
 
-- Everything on real companies: see above.
-- That the results releases print every line of our table for the fourth quarter. Where one does not, the cell is
-  "not printed", as for the years.
+- The other seven of the ten companies, and a real company with a restated quarter.

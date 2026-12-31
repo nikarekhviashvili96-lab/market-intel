@@ -67,15 +67,17 @@ export function buildQuarters(stored: Stored): Quarters | null {
   const foundIn = new Map(periods.map((p) => [p.end, findIn((id) => measure(id, p.end)?.value ?? null, { ticker: stored.company.ticker, period: "last twelve months", end: p.end }, [])]));
   const said = (p: Period): string => `the quarter to ${formatDate(p.end)}`;
 
+  /** A quarter the company does not give and the job would not calculate either (its detail says "not calculated: …") is told as that. */
+  const whyEmpty = (q: QuarterRow | undefined): string => (q?.detail?.includes("not calculated: ") ? "not calculated" : (q?.reason ?? NOT_CALCULATED));
   const cellOf = (q: QuarterRow | undefined): Cell => {
     if (!q || q.value === null) {
-      const reason = q?.reason ?? NOT_CALCULATED;
-      return { text: SHORT_REASONS[reason] ?? reason, full: reason, value: null, reason, restated: false, failed: [] };
+      const said = whyEmpty(q);
+      return { text: SHORT_REASONS[said] ?? said, full: said, value: null, reason: q?.reason ?? NOT_CALCULATED, restated: false, failed: [] };
     }
     return { text: short(q.value, q.unit), full: long(q.value, q.unit, q.currency), value: q.value, reason: null, restated: q.restated, failed: q.failed_checks, calculated: q.calculated !== null };
   };
   const detailOf = (q: QuarterRow | undefined, p: Period): Detail => {
-    if (!q || q.value === null) return { period: p.name, text: `${upper(q?.reason ?? NOT_CALCULATED)}${q?.detail ? ` — ${plainDays(q.detail)}` : ""}`, empty: true, from: [], reports: [], notes: [] };
+    if (!q || q.value === null) return { period: p.name, text: `${upper(whyEmpty(q))}${q?.detail ? ` — ${plainDays(q.detail)}` : ""}`, empty: true, from: [], reports: [], notes: [] };
     const used = inOrder(q.figure_ids.flatMap((id) => figures.get(id) ?? []));
     const about = q.basis === "quarter" ? [...new Set(used.map((f) => f.line_id))].flatMap((line) => (line === "net_income" || line === "operating_income" ? foundIn.get(p.end)!.flatMap((found) => noteOf(found, line, { said: said(p) }) ?? []) : [])) : [];
     return {
