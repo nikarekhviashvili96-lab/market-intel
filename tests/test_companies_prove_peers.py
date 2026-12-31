@@ -22,7 +22,7 @@ def run(tmp_path: Path, capsys: pytest.CaptureFixture[str], **more: Any) -> tupl
     given |= {sec.frame(tag, year): frame({cik: 5 * cik for cik in NUMBERS.values()}) for tag in (*peers.REVENUE, *prove_peers.INCOME) for year in (YEAR, YEAR - 1)}
     given |= {peers.float_frame(YEAR, quarter): frame({cik: 9 * cik for cik in NUMBERS.values()}) for quarter in (1, 2, 3, 4)}
     for cik in NUMBERS.values():
-        trade = "gadgets and widgets" if cik < 40 else "tractors and ploughs" if cik < 80 else "nothing told"
+        trade = "gadgets and widgets and sprockets" if cik < 40 else "tractors and ploughs and harrows" if cik < 80 else "nothing told here"
         given |= {sec.submissions(cik): record(cik) | {"name": f"Invented{cik} Inc."}, own(cik, "inv-1.htm"): f"<p>Item 1. Business</p><p>We make {trade}.</p><p>Item 1A. Risk Factors</p>"
                                                                            "<h2>Competition</h2><p>We compete with Invented22 and Invented33.</p>"}
     given |= more
@@ -78,7 +78,7 @@ def test_the_lists_of_both_rules_stand_side_by_side_in_the_files_and_not_in_the_
     old, new = kept["MSFT"]["old rule"], kept["MSFT"]["new rule"]
     assert [peer["evidence"] for peer in old[:3]] == ["named", "named", "same code"] and len(old) == 9
     assert [(peer["ticker"], peer["evidence"]) for peer in new[:2]] == [("WMT", "named"), ("BA", "named")], "both make gadgets too, and the nearer in size is first"
-    assert new[0]["parts"]["names it"] == "30.0" and new[0]["parts"]["sells"] == "20.0" and "Both describe gadgets, widgets." in new[0]["reason"]
+    assert new[0]["parts"]["names it"] == "30.0" and new[0]["parts"]["sells"] == "20.0" and "Both describe gadget, sprocket, widget." in new[0]["reason"]
     assert new[0]["quote"] == "We compete with Invented22 and Invented33." and new[0]["link"] == own(11, "inv-1.htm")
     seen = {peer["ticker"]: peer for peer in kept["WMT"]["new rule"]}
     assert seen["MSFT"]["evidence"] == "named by it" and seen["MSFT"]["link"] == own(11, "inv-1.htm") and seen["BA"]["evidence"] == "named"

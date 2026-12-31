@@ -8,8 +8,10 @@ from __future__ import annotations
 import datetime as dt
 import itertools
 import json
+import re
 import uuid
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -263,7 +265,7 @@ def test_a_second_report_without_a_heading_we_know_keeps_the_older_words_and_is_
     assert world.run() is None
     assert "read: 6, tried without a text: 1" in capsys.readouterr().out
     kept = newest(world, 10)
-    assert json.loads(kept["words"])["gadgets"] == 2 and kept["read_on"] == read_on and kept["tried_on"] == world.today
+    assert json.loads(kept["words"])["gadget"] == 2 and kept["read_on"] == read_on and kept["tried_on"] == world.today
     world.today += dt.timedelta(days=peers.RETRY_DAYS - 1)
     assert world.run() is None and reports_asked(world) == 0
     world.today += dt.timedelta(days=1)
@@ -302,3 +304,56 @@ def test_a_refusal_at_a_report_that_was_tried_before_leaves_the_day_of_that_atte
     world.today += dt.timedelta(days=peers.RETRY_DAYS)
     world.sec.answers[sec.report_file(12, f"{12:010d}-26-000001", "inv-12.htm")] = 403
     assert world.run() is None and newest(world, 12)["tried_on"] == before
+
+
+# ── after the proof on GitHub (run 53003968987) ────────────────────────────────────────────────────────────────────
+MIGRATIONS = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
+
+
+def test_no_constraint_the_migration_names_is_a_name_postgresql_has_given_by_itself() -> None:
+    """PostgreSQL names the check of a column <table>_<column>_check and a check of the table <table>_check, _check1, …; the first migration
+    of the peers names none of its own. Run 53003968987's database job stopped at a constraint named like the check of the column `quote`."""
+    first = re.sub(r"--[^\n]*", "", (MIGRATIONS / "20261231000500_spec0026_peers.sql").read_text(encoding="utf-8"))
+    later = re.sub(r"--[^\n]*", "", (MIGRATIONS / "20261231000900_spec0026_peer_score.sql").read_text(encoding="utf-8"))
+    assert " constraint " not in first, "every name of the first migration is PostgreSQL's own"
+    for table in ("peer_proposals", "filers"):
+        body = re.search(rf"create table companies\.{table} \((.*?)\n\);", first, re.DOTALL)
+        assert body is not None
+        lines = [line.strip() for line in body[1].splitlines() if line.strip()]
+        given = {f"{table}_{line.split()[0]}_check" for line in lines if " check (" in line and not line.startswith("check")}
+        given |= {f"{table}_check{n or ''}" for n in range(sum(line.startswith("check") for line in lines))}
+        dropped = frozenset(re.findall(rf"alter table companies\.{table} drop constraint (\w+)", later))
+        assert dropped <= given, "only a name that is there can be dropped"
+        change = "".join(re.findall(rf"alter table companies\.{table}\s+add .*?;", later, re.DOTALL))
+        named = re.findall(r"add constraint (\w+)", change)
+        columns = {f"{table}_{name}_check" for name in re.findall(r"add column (\w+) [^,;]*?check \(", change)}
+        assert len(named) == len(frozenset(named)) and not columns & frozenset(named), "nor the name of a check of a column this migration adds"
+        assert not (given - dropped) & frozenset(named), table
+        assert not columns & given and all(not re.fullmatch(rf"{table}_check\d*", name) for name in named)
+    assert "add constraint peer_proposals_quote_check" not in later
+
+
+def test_a_word_and_its_plural_are_one_word_and_a_word_that_only_looks_like_one_stays() -> None:
+    for plural, one in (("sellers", "seller"), ("associates", "associate"), ("vehicles", "vehicle"), ("companies", "company"), ("businesses", "business"), ("boxes", "box"),
+                        ("launches", "launch"), ("sizes", "size"), ("licenses", "license")):
+        assert peer_score.singular(plural) == one == peer_score.singular(one), plural
+    for same in ("business", "access", "various", "status", "analysis", "series", "species", "always", "apps", "news", "gaming"):
+        assert peer_score.singular(same) == same
+    counts = peer_score.counted("our sellers sell here, and a seller sells more; other sellers come")
+    assert counts["seller"] == 3 and "sellers" not in counts
+
+
+def test_two_forms_of_one_word_are_one_shared_word_and_fewer_than_three_shared_words_are_no_same_business() -> None:
+    """Run 53003968987: a payroll company was "the same business" as a retailer by "associates, associate, founders", and a payments company
+    as a marketplace by "sellers, seller"."""
+    texts = {"1": "our sellers and each seller list gadgets", "2": "sellers pay a fee, and a seller is paid", "3": "we drill wells", "4": "we lend money"}
+    words = peer_score.weights({cik: peer_score.counted(text) for cik, text in texts.items()})
+    like, shared = peer_score.likeness(words["1"], words["2"])
+    assert shared == ("seller",) and like >= peer_score.LIKE, "alike by one word in two forms"
+    facts = {cik: Facts(words=its) for cik, its in words.items()}
+    [one] = peer_score.propose(OWN, [filer(2, "2000", 100)], facts)
+    assert one.peer.evidence == "size" and peer_score.is_weak(one) and "sells" not in one.parts and "Both describe" not in one.peer.reason
+    three = {"1": Facts(words={"gadget": 9, "widget": 8, "sprocket": 7}), "2": Facts(words={"gadget": 9, "widget": 8, "sprocket": 7})}
+    two = {"1": Facts(words={"gadget": 9, "widget": 8}), "2": Facts(words={"gadget": 9, "widget": 8})}
+    assert peer_score.propose(OWN, [filer(2, "2000", 100)], three)[0].peer.evidence == "same business" and peer_score.MIN_SHARED == 3
+    assert peer_score.propose(OWN, [filer(2, "2000", 100)], two)[0].peer.evidence == "size"

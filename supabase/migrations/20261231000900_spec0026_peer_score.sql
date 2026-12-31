@@ -30,7 +30,8 @@ alter table companies.peer_proposals
     check ((not weak or evidence not in ('named', 'named by it', 'named together', 'same business')) and (weak or evidence not in ('same code, other size', 'broad code', 'size'))),
   -- the quote is the naming, from whichever report it stands in: the company's, the peer's, or for 'named together' a third company's that
   -- names both (its sentence on the peer, with the link to that report)
-  add constraint peer_proposals_quote_check
+  -- not "peer_proposals_quote_check": that is the name PostgreSQL gave the check of the column `quote` in 20261231000500, which stays
+  add constraint peer_proposals_quote_evidence_check
     check ((evidence in ('named', 'named by it', 'named together')) = (quote is not null) and (quote is null) = (link is null)),
   add column score numeric check (score >= 0 and score <= 115),  -- the sum of the parts; empty: proposed by the older rule
   -- {"names it": "30.0", "sells": "12.5", …}: the points of each part that spoke, as text

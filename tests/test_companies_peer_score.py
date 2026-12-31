@@ -46,7 +46,7 @@ def test_the_description_is_the_part_between_item_1_and_the_next_item_and_not_th
 def test_a_word_weighs_by_its_rarity_and_one_that_a_single_report_uses_is_dropped() -> None:
     counts = {str(n): peer_score.counted(text) for n, text in enumerate(("Gadgets gadgets WIDGETS services <b>x</b> 123", "gadgets services onlyhere", "services tractors", "services tractors"))}
     found = peer_score.weights(counts)
-    assert set(found["0"]) == {"gadgets"} and "services" not in found["1"] and "onlyhere" not in found["1"], "everybody's word and a lone word say nothing"
+    assert set(found["0"]) == {"gadget"} and "services" not in found["1"] and "onlyhere" not in found["1"], "everybody's word and a lone word say nothing"
     assert found == peer_score.weights(dict(reversed(counts.items()))) and all(type(value) is int for value in found["0"].values())
     many = {str(n): peer_score.counted(" ".join(f"word{chr(97 + n % 3)}{chr(97 + m // 26)}{chr(97 + m % 26)}" for m in range(200))) for n in range(6)}
     assert all(len(words) == peer_score.WORDS for words in peer_score.weights(many).values())
@@ -167,10 +167,10 @@ def test_size_margin_and_growth_only_order_those_that_already_fit() -> None:
 def test_a_likeness_below_the_threshold_says_nothing() -> None:
     faint = {"gadgets": 100, **{f"other{chr(97 + n)}": 900 for n in range(20)}}
     assert peer_score.likeness(GADGETS, faint)[0] < peer_score.LIKE
-    assert peer_score.counted("Gadgetry Corp makes gadgets; Gadgetry leads.", "GADGETRY CORP /DE/") == {"makes": 1, "gadgets": 1, "leads": 1}, "its own name is not what it sells"
-    assert peer_score.counted("Our Gizmox and iGadget lines: gadgets. President Smithson leads. Gadgets sell; gizmoxes too.") == {"lines": 1, "gadgets": 2, "leads": 1, "sell": 1, "gizmoxes": 1}, \
+    assert peer_score.counted("Gadgetry Corp makes gadgets; Gadgetry leads.", "GADGETRY CORP /DE/") == {"make": 1, "gadget": 1, "lead": 1}, "its own name is not what it sells"
+    assert peer_score.counted("Our Gizmox and iGadget lines: gadgets. President Smithson leads. Gadgets sell; gizmoxes too.") == {"line": 1, "gadget": 2, "lead": 1, "sell": 1, "gizmox": 1}, \
         "a word never written in small letters is a name"
-    assert peer_score.counted("Our chief executive officer and senior vice president have served since then; we sell gadgets.") == {"then": 1, "sell": 1, "gadgets": 1}, \
+    assert peer_score.counted("Our chief executive officer and senior vice president have served since then; we sell gadgets.") == {"then": 1, "sell": 1, "gadget": 1}, \
         "the list of the officers says who leads it"
     [alone] = peer_score.propose(OWN, [filer(2, "2000", 100)], {})
     assert alone.peer.reason.startswith("Weak proposal, please check: only the size speaks for it. Another industry at the SEC: Trade 2000.")

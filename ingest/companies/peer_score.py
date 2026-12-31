@@ -15,6 +15,8 @@ The score, in points; a pair's score is the sum, and the parts are kept beside i
                     that names more than LIST companies counts LIST by their      and a long list holds several markets (one of seventeen named chip makers beside their
                     number                                                        customers in run 52960103375)
   sells         20  likeness of the two descriptions of the business (Item 1)    what they sell is what an analyst asks first; a count of words, so it never outweighs a naming
+                    and nothing with fewer than MIN_SHARED different shared words,
+                    a word and its plural being one word (singular)
   code          10  the SEC's industry code: the same 10, three digits 6, two 3   one code holds makers of very different things, and near things have far codes
   revenue        8  how near the revenues of a year are, 0 beyond NEAR times      size makes two companies comparable, it does not make them rivals
   public float   7  how near the public floats are (the SEC's dei figure)         market value is the second face of size; its day differs from company to company
@@ -50,6 +52,10 @@ from ingest.companies.peers import NAMED, Filer, Named, Peer
 NAMED_BY, TOGETHER, SELLS = "named by it", "named together", "same business"  # three more words of evidence; the table takes them after migration 20261231000900
 STRONG = (NAMED, NAMED_BY, TOGETHER, SELLS)  # never weak
 POINTS = {"names it": 30, "named by it": 20, "named together": 15, "sells": 20, "code": 10, "revenue": 8, "public float": 7, "margin": 3, "growth": 2}
+MIN_SHARED = 3  # different words two descriptions share, below which their likeness says nothing. In the proof of run 53003968987 every pair
+# of one trade showed three (vehicle makers, warehouse clubs, chip makers, aircraft makers), and the pairs with two were a marketplace and
+# a payments company ("sellers, seller"), and a software company and two makers of servers ("server, cloud"; "server, computing")
+UNCHANGED = frozenset("series species always perhaps whereas overseas".split())  # they only look like a plural
 LIKE = Decimal("0.10")  # a likeness below it says nothing: two reports of any trade share some words
 FULL = Decimal("0.30")  # a likeness from which the part counts whole: in the first real run two of one trade measured 0.15 to 0.20, and 0.40 was reached by nobody
 POINTS_APART = Decimal("0.25")  # of margin or growth: further apart counts nothing
@@ -118,15 +124,30 @@ def business(paragraphs: Sequence[str]) -> str:
     return " ".join(best)[:MOST_LETTERS]
 
 
+def singular(word: str) -> str:
+    """A word in the form it is counted under, so that a word and its plural are one word: "sellers" as "seller", "companies" as
+    "company", "businesses" as "business". By the letters alone, no list of words: words of fewer than five letters stay as they are, and
+    so do those that end in -ss, -us or -is and the few of UNCHANGED. A singular in -ie ("movie") is not met by its plural: they stay two
+    words, as before. In run 53003968987 "associates, associate" and "sellers, seller" each counted as two shared words."""
+    if len(word) < 5 or word in UNCHANGED or not word.endswith("s") or word.endswith(("ss", "us", "is")):
+        return word
+    if word.endswith("ies"):
+        return word[:-3] + "y"
+    if word.endswith(("sses", "shes", "ches", "xes")):
+        return word[:-2]
+    return word[:-1]
+
+
 def counted(text: str, name: str = "") -> Counter[str]:
     """The words of a description. `name`: the company's own, whose words say who it is and not what it sells; the heaviest words of the
     first real run were such, and another company that uses them names it, which is the evidence of a naming. A word that the description
     never writes in small letters is a name too, of a product, a person or an office ("President", in the list of the officers), and is not
     counted: in the ten reports of run 52956696085 such words were the heaviest of most descriptions and were shared with nobody, or wrongly
     (two retailers were 0.39 alike by the titles of their officers; without them 0.16, and two that sell advertising rose from 0.07 to 0.13)."""
-    own = set(_WORD.findall(name.lower()))
-    small = set(_SMALL.findall(text[:MOST_LETTERS]))
-    return Counter(word for word in _WORD.findall(text[:MOST_LETTERS].lower()) if word in small and word not in COMMON and word not in OFFICES and word not in own)
+    own = {singular(word) for word in _WORD.findall(name.lower())}
+    small = frozenset(_SMALL.findall(text[:MOST_LETTERS]))
+    return Counter(singular(word) for word in _WORD.findall(text[:MOST_LETTERS].lower())
+                   if word in small and word not in COMMON and word not in OFFICES and singular(word) not in own)
 
 
 def weights(counts: Mapping[str, Mapping[str, int]]) -> dict[str, dict[str, int]]:
@@ -199,6 +220,8 @@ def parts(own: Filer, other: Filer, mine: Facts, its: Facts, together: Decimal =
     """The points of each part that speaks for the pair, and the words both descriptions share. `together`: how many reports of other
     companies name both in one passage, a long list counting as a part of one (witnesses)."""
     like, shared = likeness(mine.words, its.words)
+    if sum(word in its.words for word in mine.words or ()) < MIN_SHARED if its.words else True:
+        like, shared = Decimal(0), ()  # too few different words in common to say what the two sell
     a, b = (own.industry_code or "").zfill(4), (other.industry_code or "").zfill(4)
     code = Decimal(1) if a == b else NEIGHBOUR if a[:3] == b[:3] else Decimal("0.3") if a[:2] == b[:2] else Decimal(0)
     by_it = next((one for one in its.names if one.cik == own.cik), None)

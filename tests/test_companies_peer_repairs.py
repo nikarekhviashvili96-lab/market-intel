@@ -321,7 +321,7 @@ def test_a_failed_second_reading_keeps_the_older_words_and_is_asked_again_after_
     world.today += dt.timedelta(days=peers.YEAR)
     report(world, 10, 404, "3790")
     assert world.run() is None and reports_asked(world) == 7
-    assert json.loads(newest(world, 10)["words"])["gadgets"] == 2 and newest(world, 10)["tried_on"] == world.today != newest(world, 10)["read_on"]
+    assert json.loads(newest(world, 10)["words"])["gadget"] == 2 and newest(world, 10)["tried_on"] == world.today != newest(world, 10)["read_on"]
     world.today += dt.timedelta(days=peers.RETRY_DAYS - 1)
     assert world.run() is None and reports_asked(world) == 0
     world.today += dt.timedelta(days=1)

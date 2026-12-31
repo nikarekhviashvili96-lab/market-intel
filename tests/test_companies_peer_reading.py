@@ -75,10 +75,10 @@ def test_the_new_rule_takes_over_when_the_reports_are_read_and_a_second_run_asks
     assert "Invented" not in out and "gadgets" not in out and "T10" not in out, "the log is public: counts only"
     found = world.db.proposed(company, True)
     assert [(row[1], row[4], row[5]) for row in found[:3]] == [("12", "same business", False), ("11", "same business", False), ("10", "same business", False)]
-    assert found[0][6].startswith("Both describe gadgets") and found[0][9] > 20 and json.loads(found[0][10])["sells"] == "20.0"
+    assert found[0][6].startswith("Both describe gadget, ") and found[0][9] > 20 and json.loads(found[0][10])["sells"] == "20.0"
     assert ("13", "broad code", True) in [(row[1], row[4], row[5]) for row in found] and all(row[9] is not None for row in found)
     kept = next(row for row in reversed(world.db.tables["filers"]) if row["cik"] == "10")
-    assert json.loads(kept["words"])["gadgets"] == 2 and kept["read_on"] == world.today and len(kept["words"]) <= peers.WORDS_LETTERS and "make gadgets" not in kept["words"]
+    assert json.loads(kept["words"])["gadget"] == 2 and kept["read_on"] == world.today and len(kept["words"]) <= peers.WORDS_LETTERS and "make gadgets" not in kept["words"]
     before = world.db.count()
     assert world.run() is None and reports_asked(world) == 0 and world.db.count() == before, "a report is read once a year"
     world.today += dt.timedelta(days=peers.YEAR - 1)

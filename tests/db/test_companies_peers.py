@@ -133,7 +133,7 @@ def test_the_checks_of_the_better_choice_carry_their_names_and_the_three_older_o
     applied at all. NOT RUN on the author's machine."""
     s.admin()
     names = {name for (name,) in s.rows("select conname from pg_constraint where conrelid = 'companies.peer_proposals'::regclass and contype = 'c'")}
-    assert {"peer_proposals_evidence_check", "peer_proposals_weak_check", "peer_proposals_quote_check", "peer_proposals_score_check", "peer_proposals_parts_check",
+    assert {"peer_proposals_evidence_check", "peer_proposals_weak_check", "peer_proposals_quote_check", "peer_proposals_quote_evidence_check", "peer_proposals_score_check", "peer_proposals_parts_check",
             "peer_proposals_score_parts_check"} <= names and not {"peer_proposals_check", "peer_proposals_check1"} & names
     columns = {(table, column) for table, column in s.rows("select table_name, column_name from information_schema.columns where table_schema = 'companies'"
                                                            " and table_name in ('filers', 'peer_proposals', 'peer_proposals_current')")}
