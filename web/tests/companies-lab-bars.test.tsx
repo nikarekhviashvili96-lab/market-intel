@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+// The working of each bar, on the INVENTED company with every bar drawn (tests/valuation_lab_bars_sample.py): what the page shows is what
+// the engine handed over, under plain names, and no text of the engine is typed here.
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import BarWorking from "../app/companies/lab/BarWorking";
+import Dcf from "../app/companies/lab/Dcf";
+import { WorkingFrame } from "../app/companies/lab/Working";
+import { readLabValuation } from "../lib/companies/lab-ask";
+import type { Drawn } from "../lib/companies/lab-picture";
+import { isDrawn } from "../lib/companies/lab-picture";
+import { barAbout, isMultiple, methodOf, notHanded } from "../lib/companies/lab-words";
+import { reasonOf } from "../lib/companies/valuation-words";
+import { forPage } from "../lib/companies/valuation-service";
+
+const read = (name: string) => readLabValuation(forPage((JSON.parse(readFileSync(path.resolve(__dirname, `fixtures/${name}.json`), "utf8")) as { whole: object }).whole));
+const valuation = read("valuation-lab-bars-sample");
+const views = valuation.lab!.views!;
+const drawn = views.football_field.filter(isDrawn);
+const bar = (id: string): Drawn => drawn.find((one) => one.id === id)!;
+const opened = (one: Drawn) => {
+  render(<BarWorking bar={one} />);
+  return screen.getByTestId("lab-bar-working");
+};
+type Year = { fiscal_year: number; multiple: { text: string } };
+type Multiple = { label: string; years: Year[]; left_out: { fiscal_year: number; reason: string }[]; reason: string | null; multiple_low: { text: string }; value_low: { text: string } };
+
+afterEach(cleanup);
+
+describe("a bar opened", () => {
+  it.each(drawn.map(({ id }) => id))("%s shows no identifier, no raw date, and no key twice", (id) => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const its = opened(bar(id));
+    expect(its.textContent).not.toMatch(/[a-z]_[a-z]|\d{4}-\d{2}-\d{2}|undefined|\[object/);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+  it("own multiples: the one in use open with its years, those left out and its marks; the others behind one press", () => {
+    const { shown, multiples } = bar("own_multiples").figures as { shown: string; multiples: Record<string, Multiple> };
+    const its = opened(bar("own_multiples"));
+    const block = its.querySelector<HTMLElement>(`[data-multiple="${multiples[shown].label}"]`)!;
+    expect(block.closest("details")).toBeNull();
+    for (const { fiscal_year, multiple } of multiples[shown].years) expect(within(block).getByRole("row", { name: new RegExp(`^${fiscal_year} ${multiple.text}`) })).toBeTruthy();
+    for (const { reason } of multiples[shown].left_out) expect(block.textContent).toContain(reason);
+    expect(within(block).getByRole("row", { name: new RegExp(`^Lowest ${multiples[shown].multiple_low.text}.*${multiples[shown].value_low.text}`) })).toBeTruthy();
+    const others = [...its.querySelectorAll("details [data-multiple]")].map((el) => el.getAttribute("data-multiple"));
+    expect(others).toEqual(Object.entries(multiples).filter(([id]) => id !== shown).map(([, { label }]) => label));
+    expect(its.querySelector("details")!.open).toBe(false);
+  });
+  it("own multiples: another multiple without enough years says why, and shows no marks", () => {
+    const own = structuredClone(bar("own_multiples"));
+    const { multiples } = own.figures as { multiples: Record<string, Partial<Multiple>> };
+    multiples.ev_to_ebit = { label: multiples.ev_to_ebit.label, years: [], left_out: [], reason: "Too few years." };
+    const block = opened(own).querySelector('[data-multiple="EV/EBIT"]')!;
+    expect(block.textContent).toBe("Too few years.");
+  });
+  it("two peers of one name both stand there", () => {
+    const one = structuredClone(bar("peers_ev_to_ebitda"));
+    const peers = one.figures.peers as { name: string }[];
+    peers[1].name = peers[0].name;
+    expect(within(opened(one)).getAllByRole("row", { name: new RegExp(`^${peers[0].name} `) })).toHaveLength(2);
+  });
+  it("economic profit shows the difference its sentence speaks of, and not the figure at year ends", () => {
+    const { apart, at_year_end: atEnd } = bar("economic_profit").figures as Record<string, { text: string }>;
+    const its = opened(bar("economic_profit"));
+    expect(within(its).getByText("Difference between the two").nextElementSibling!.textContent).toContain(apart.text.replace(/^[+\u2212]/, ""));
+    expect(its.textContent).not.toContain(atEnd.text);
+  });
+});
+
+describe("the bars' names", () => {
+  it("own multiples say which multiple and what the ends are, and belong to no method he has to choose", () => {
+    const own = bar("own_multiples");
+    const { shown, multiples } = own.figures as { shown: string; multiples: Record<string, Multiple> };
+    expect(barAbout(own)).toBe(`${multiples[shown].label}, lowest to highest of the year ends, median marked`);
+    expect([methodOf(own), isMultiple(own), isMultiple(bar("price_range_52_weeks"))]).toEqual([null, true, false]);
+  });
+  it("knows a part the site did not hand over by the engine's own words", () => {
+    const lab = read("valuation-lab-sample").lab!.views!.football_field; // asked without closes, peers and own years
+    expect(lab.filter(notHanded).map(({ id }) => id).sort()).toEqual(["own_multiples", "peers_ev_to_ebit", "peers_ev_to_ebitda", "peers_ev_to_revenue", "peers_price_to_earnings", "price_range_52_weeks"]);
+    expect(views.football_field.some(notHanded)).toBe(false);
+  });
+});
+
+describe("the way to one share", () => {
+  const words = (name: string, direct: boolean) => {
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    const its = structuredClone(views);
+    its.cases.base!.cost_of_capital!.direct = direct;
+    render(<WorkingFrame><Dcf valuation={valuation} views={its} which="base" old={false} /></WorkingFrame>);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
+    return screen.getByTestId("lab-working").textContent;
+  };
+  it("grows at the cost of equity, and at the cost of capital only where that is set directly", () => {
+    expect(words("One share on the day of the price", false)).toContain("grows at the cost of equity");
+    cleanup();
+    expect(words("One share on the day of the price", true)).toContain("grows at the cost of capital I set directly");
+  });
+  it("tells where the share count is from in the rules' own words", () => {
+    const { why } = reasonOf("share_count", "base", valuation);
+    expect(why).not.toBe("");
+    expect(words("Diluted shares", false)).toContain(why);
+  });
+});

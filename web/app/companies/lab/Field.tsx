@@ -6,19 +6,21 @@
 import { useId, useState } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { field, isDrawn, isPoint, type Drawn, type Placed } from "@/lib/companies/lab-picture";
-import { barAbout, barName, LAB, wordsOf } from "@/lib/companies/lab-words";
+import { barAbout, barName, LAB, notHanded } from "@/lib/companies/lab-words";
 import type { Bar, Num } from "@/lib/companies/valuation";
 import { dollars, whole } from "@/lib/companies/valuation-words";
-import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import BarWorking from "./BarWorking";
 
-const ROOM = 11; // percent free at both ends: a figure stands beside each end of a bar
-const ROW = "grid items-center gap-x-3 border-t max-sm:gap-y-0 sm:grid-cols-[minmax(0,230px)_minmax(0,1fr)]";
+const ROOM = 2; // percent free at both ends
+const PLOT = "relative sm:mx-[68px]"; // a figure stands beside each end of a bar, whatever the width of the card
+const COLUMNS = { full: "sm:grid-cols-[minmax(0,230px)_minmax(0,1fr)]", small: "sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]" };
 
 export default function Field({ title, caption, bars, price, old, small = false }: { title: string; caption?: string; bars: Bar[]; price: Num | null; old: boolean; /** Summary: only the bars that have figures, no switches. */ small?: boolean }) {
   const [off, setOff] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const id = useId();
+  const columns = small ? COLUMNS.small : COLUMNS.full;
   const there = small ? bars.filter(isDrawn) : bars;
   const drawn = there.filter(isDrawn).filter((bar) => !off.includes(bar.id));
   const placed = field(drawn, price, ROOM);
@@ -30,7 +32,7 @@ export default function Field({ title, caption, bars, price, old, small = false 
           const shown = open === bar.id;
           return (
             <div key={bar.id} data-bar={bar.id}>
-              <div className={ROW}>
+              <div className={cn("grid items-center gap-x-3 border-t max-sm:gap-y-0", columns)}>
                 <div className="flex min-w-0 items-center gap-2">
                   {small ? null : (
                     <span className="inline-flex size-11 shrink-0 items-center justify-center sm:-ml-3 sm:w-9">
@@ -47,7 +49,8 @@ export default function Field({ title, caption, bars, price, old, small = false 
                   {isDrawn(bar) ? (
                     <button type="button" aria-expanded={shown} aria-controls={`${id}${bar.id}`} onClick={() => setOpen(shown ? null : bar.id)} className="group min-h-11 min-w-0 flex-1 py-1.5 text-left">
                       <span className="type-body block leading-snug font-semibold underline decoration-ctl-border decoration-dotted underline-offset-4 group-hover:decoration-solid">{barName(bar)}</span>
-                      <span className={cn("type-meta block", !old && "text-ink-2")}>{barAbout(bar)}</span>
+                      {/* nine bars stay small on Summary: there only what is no valuation says so; the rest stands under Scenarios */}
+                      {small && bar.kind === "method" ? null : <span className={cn("type-meta block", !old && "text-ink-2")}>{barAbout(bar)}</span>}
                     </button>
                   ) : (
                     <span className="min-w-0 py-1.5 text-ink-3">
@@ -56,7 +59,7 @@ export default function Field({ title, caption, bars, price, old, small = false 
                   )}
                   {isDrawn(bar) ? <Range bar={bar} /> : null}
                 </div>
-                {isDrawn(bar) ? <Plot bar={bar} at={at} price={placed.price} old={old} /> : <p className="type-meta py-2 text-ink-3 max-sm:pt-0" data-reason="">{whole(bar.reason ?? "There are no figures.")}</p>}
+                {isDrawn(bar) ? <Plot bar={bar} at={at} price={placed.price} old={old} small={small} /> : <p className="type-meta py-2 text-ink-3 max-sm:pt-0" data-reason="">{whole(bar.reason ?? "There are no figures.")}</p>}
               </div>
               {isDrawn(bar) ? (
                 <div id={`${id}${bar.id}`} hidden={!shown}>
@@ -67,9 +70,9 @@ export default function Field({ title, caption, bars, price, old, small = false 
           );
         })}
         {price && placed.price !== null ? (
-          <div className="border-t sm:grid sm:grid-cols-[minmax(0,230px)_minmax(0,1fr)] sm:gap-x-3">
+          <div className={cn("border-t sm:grid sm:gap-x-3", columns)}>
             <span />
-            <p className="relative h-7">
+            <p className={cn(PLOT, "h-7")}>
               <span className="type-meta absolute top-1.5 -translate-x-1/2 font-semibold whitespace-nowrap" style={{ left: `clamp(48px, ${placed.price}%, calc(100% - 48px))` }} data-testid="lab-field-price">
                 Price {dollars(price)}
               </span>
@@ -80,6 +83,11 @@ export default function Field({ title, caption, bars, price, old, small = false 
           {small ? "" : "Press a name for its working. "}
           {LAB.neverAveraged}
         </p>
+        {there.some(notHanded) ? (
+          <p className={cn("type-meta mt-1", !old && "text-ink-2")} data-testid="lab-not-handed">
+            {LAB.notHanded}
+          </p>
+        ) : null}
       </div>
     </SectionCard>
   );
@@ -94,12 +102,12 @@ function Range({ bar }: { bar: Drawn }) {
   );
 }
 
-function Plot({ bar, at, price, old }: { bar: Drawn; at: Placed | undefined; price: number | null; old: boolean }) {
+function Plot({ bar, at, price, old, small }: { bar: Drawn; at: Placed | undefined; price: number | null; old: boolean; small: boolean }) {
   const colour = old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-b" : "bg-accent";
   const point = isPoint(bar);
   const beside = "absolute bg-card top-1/2 -translate-y-1/2 text-[13px] font-semibold whitespace-nowrap max-sm:hidden";
   return (
-    <div className="relative h-12 max-sm:h-9 sm:min-h-14">
+    <div className={cn(PLOT, "h-12 max-sm:h-9", !small && "sm:min-h-14")}>
       <span className="sr-only">{point ? dollars(bar.low) : `from ${dollars(bar.low)} to ${dollars(bar.high)}, the middle ${dollars(bar.middle)}`}</span>
       {price !== null ? <span aria-hidden="true" className="absolute inset-y-0 w-[1.5px] bg-[repeating-linear-gradient(to_bottom,var(--ink-2)_0_4px,transparent_4px_7px)]" style={{ left: `${price}%` }} data-price-line="" /> : null}
       {at ? (
@@ -127,124 +135,5 @@ function Plot({ bar, at, price, old }: { bar: Drawn; at: Placed | undefined; pri
         </span>
       ) : null}
     </div>
-  );
-}
-
-const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === "object" && raw !== null && !Array.isArray(raw);
-const isNum = (raw: unknown): raw is Num => isRecord(raw) && typeof raw.text === "string" && "exact" in raw;
-/** What the engine hands with a bar, by its name; one that is not here yet stands under its own words. */
-const FIGURES: Record<string, { name: string; of?: "money" | "millions" | "rate" | "points" }> = {
-  bear: { name: "Bear", of: "money" },
-  base: { name: "Base", of: "money" },
-  bull: { name: "Bull", of: "money" },
-  step: { name: "Each moved by", of: "points" },
-  carried_at: { name: "Carried to the day of the price at", of: "rate" },
-  discounted_cash_flows: { name: "Discounted cash flows, the same way", of: "money" },
-  capital_invested: { name: "Capital in place", of: "millions" },
-  returns_above_cost: { name: "Present value of the returns above its cost", of: "millions" },
-  multiple_low: { name: "Multiple, low" },
-  multiple_middle: { name: "Multiple, median" },
-  multiple_high: { name: "Multiple, high" },
-  figure: { name: "The company's own figure, twelve months", of: "millions" },
-  twelve_months_to: { name: "Twelve months to" },
-  shares: { name: "Diluted shares, million" },
-  bridge: { name: "Cash and investments less debt", of: "millions" },
-  low_day: { name: "Day of the lowest close" },
-  high_day: { name: "Day of the highest close" },
-  peers: { name: "The multiple of each peer" },
-  left_out: { name: "Left out" },
-};
-const LEFT_OUT = ["apart", "base_timing", "range", "figure_name", "splits", "day", "from", "to", "price"];
-const shownAs = (name: string, one: Num): string => ({ money: dollars(one), millions: `${one.text} million dollars`, rate: `${one.text}%`, points: `${one.text} points`, none: one.text })[FIGURES[name]?.of ?? "none"];
-
-/** How a bar is made: the engine's sentence, whether it shares the DCF's forecast, and every figure it hands with the bar. */
-export function BarWorking({ bar }: { bar: Drawn }) {
-  const plain: [string, string][] = [];
-  const said: string[] = [];
-  const lists: { name: string; rows: [string, string][] }[] = [];
-  const cells: Record<string, unknown>[] = [];
-  const read = (figures: Record<string, unknown>) => {
-    for (const [name, one] of Object.entries(figures)) {
-      const title = FIGURES[name]?.name ?? wordsOf(name);
-      if (one === null || LEFT_OUT.includes(name)) continue;
-      if (isNum(one)) plain.push([title, shownAs(name, one)]);
-      else if (typeof one === "string" && /^\d{4}-\d{2}-\d{2}$/.test(one)) plain.push([title, formatDate(one)]);
-      else if (typeof one === "string") said.push(name === "basis" ? one : `${title}: ${one}`);
-      else if (name === "cells" && Array.isArray(one)) cells.push(...one.filter(isRecord));
-      else if (Array.isArray(one)) {
-        const rows = one.filter(isRecord).map((row): [string, string] => [String(row.name ?? row.ticker ?? ""), Object.entries(row).flatMap(([key, value]) => (key === "name" || key === "ticker" ? [] : isNum(value) ? [value.text] : typeof value === "string" ? [value] : [])).join(", ")]);
-        if (rows.length) lists.push({ name: title, rows });
-      } else if (isRecord(one)) read(one);
-    }
-  };
-  read(bar.figures);
-  const costs = [...new Set(cells.flatMap((cell) => (isNum(cell.cost_of_capital) ? [cell.cost_of_capital.text] : [])))];
-  const growths = [...new Set(cells.flatMap((cell) => (isNum(cell.growth_forever) ? [cell.growth_forever.text] : [])))];
-  const cell = (cost: string, growth: string): string => {
-    const one = cells.find((each) => isNum(each.cost_of_capital) && isNum(each.growth_forever) && each.cost_of_capital.text === cost && each.growth_forever.text === growth);
-    return one && isNum(one.value) ? one.value.text : "\u2013";
-  };
-  return (
-    <div className="type-body mb-3 flex flex-col gap-2.5 rounded-ctl bg-soft px-4 py-3 text-foreground" data-testid="lab-bar-working">
-      <p>{bar.how}</p>
-      <p className="font-semibold">{bar.kind === "orientation" ? "No valuation: it only shows where the price has been or is expected." : bar.independent_of_dcf ? "Independent of the DCF: it uses none of its forecast." : "Not independent of the DCF: it stands on the same forecast."}</p>
-      {plain.length ? <Rows rows={plain} /> : null}
-      {costs.length && growths.length ? (
-        <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="The nine valuations">
-          <table className="border-collapse text-right">
-            <thead>
-              <tr className="type-meta text-ink-2">
-                <th scope="col" className="py-1 pr-3 text-left font-semibold normal-nums">
-                  WACC, by growth for ever
-                </th>
-                {growths.map((one) => (
-                  <th key={one} scope="col" className="px-3 py-1 font-semibold">
-                    {one}%
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {costs.map((cost) => (
-                <tr key={cost} className="border-t">
-                  <th scope="row" className="type-meta py-1.5 pr-3 text-left font-semibold text-ink-2">
-                    {cost}%
-                  </th>
-                  {growths.map((growth) => (
-                    <td key={growth} className="px-3 py-1.5">
-                      {cell(cost, growth)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-      {lists.map(({ name, rows }) => (
-        <div key={name}>
-          <h4 className="type-meta font-semibold text-ink-2">{name}</h4>
-          <Rows rows={rows} />
-        </div>
-      ))}
-      {said.map((one) => (
-        <p key={one} className="type-meta text-ink-2">
-          {whole(one)}
-        </p>
-      ))}
-    </div>
-  );
-}
-
-function Rows({ rows }: { rows: [string, string][] }) {
-  return (
-    <dl className="flex max-w-xl flex-col divide-y divide-[var(--rule)]">
-      {rows.map(([name, value]) => (
-        <div key={name} className="flex justify-between gap-4 py-1.5">
-          <dt className="text-ink-2">{name}</dt>
-          <dd className="text-right font-medium">{value}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

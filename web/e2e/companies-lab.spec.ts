@@ -14,6 +14,7 @@ type Sent = { mine: object; lab?: string[] };
 type Bar = { id: string; low: { text: string } | null; middle: object | null; high: object | null; reason: string | null };
 type Sample = { answer: object; lab: { views: { football_field: Bar[] } } };
 const SAMPLE = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-sample.json"), "utf8")) as { whole: Sample };
+const BARS = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-bars-sample.json"), "utf8")) as { whole: Sample };
 const TYPED = "?growth_base=12"; // the sample's own question
 
 type Service = { asked: Sent[]; wait: number; down: boolean; change: (one: Sample) => void; instead: object | null };
@@ -182,6 +183,83 @@ for (const width of [375, 1440]) {
         await rail.getByRole("button", { name: "Close" }).click();
         await expect(page.getByTestId("lab-assumptions")).toBeFocused();
       }
+    });
+  });
+}
+
+/** He confirms the proposed peers on the company's page ("Save" alone does): only then can "Peer multiples" be chosen. */
+async function confirmPeers(page: Page) {
+  await page.goto("/companies/ZZFORG");
+  const block = page.getByTestId("peers");
+  await block.getByRole("button", { name: /the peers$/ }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(block.getByTestId("peers-which")).toContainText("Your choice.");
+}
+
+type Multiple = { label: string; years: { fiscal_year: number; multiple: { text: string } }[]; left_out: { fiscal_year: number }[]; value_low: { text: string } };
+for (const width of [375, 1440]) {
+  const phone = width === 375;
+  test.describe(`every bar at ${width} px`, () => {
+    test.use({ viewport: { width, height: phone ? 812 : 900 } });
+
+    test(`the full field at ${width} px: every bar drawn, and each opened with its own figures`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const bars = BARS.whole.lab.views.football_field as (Bar & { how: string; figures: Record<string, unknown> })[];
+      const drawn = bars.filter(({ low }) => low);
+      const errors: string[] = [];
+      page.on("console", (message) => message.type() === "error" && !/Failed to load resource/.test(message.text()) && errors.push(message.text()));
+      (await service(page)).instead = forPage(BARS.whole);
+      await confirmPeers(page);
+      await generate(page, "");
+      // every bar with figures, small: no figure leaves the card
+      const small = page.getByTestId("lab-field-small");
+      await expect(small.locator("[data-bar]")).toHaveCount(drawn.length);
+      expect(await small.evaluate((el) => {
+        const card = el.closest("section")!.getBoundingClientRect();
+        return [...el.querySelectorAll("span")].filter((one) => one.checkVisibility() && one.getBoundingClientRect().right > card.right).map((one) => one.textContent);
+      })).toEqual([]);
+      await expect(small.locator("[data-reason]")).toHaveCount(0);
+      await look(page, "summary with bars", phone);
+      await tab(page, "Multiples").click();
+      const field = page.getByTestId("lab-multiples").getByTestId("lab-field");
+      await expect(field.locator("[data-shape]")).toHaveCount(drawn.filter(({ id }) => id.startsWith("peers_") || id === "own_multiples").length);
+      await look(page, "multiples", phone);
+
+      const open = async (id: string) => {
+        await page.locator(`[data-testid=lab-field] [data-bar=${id}] button`).click();
+        return page.getByTestId("lab-bar-working");
+      };
+      for (const { id, figures, how } of drawn.filter((bar) => bar.id.startsWith("peers_"))) {
+        const its = await open(id);
+        await expect(its).toContainText(how);
+        for (const one of figures.peers as { name: string; multiple: { text: string } }[]) await expect(its.getByRole("row", { name: new RegExp(`^${one.name} ${one.multiple.text}`) })).toBeVisible();
+        for (const one of figures.left_out as { name: string; reason: string }[]) await expect(its.locator("[data-left-out]")).toContainText(one.reason);
+      }
+      await look(page, "a peers' bar open", phone);
+
+      const own = drawn.find(({ id }) => id === "own_multiples")!;
+      const { shown, multiples } = own.figures as { shown: string; multiples: Record<string, Multiple> };
+      const its = await open("own_multiples");
+      const block = its.locator(`[data-multiple="${multiples[shown].label}"]`);
+      for (const { fiscal_year, multiple } of multiples[shown].years) await expect(block.getByRole("row", { name: new RegExp(`^${fiscal_year} ${multiple.text}`) })).toBeVisible();
+      await expect(block.locator("[data-left-out]")).toContainText(String(multiples[shown].left_out[0].fiscal_year));
+      await expect(block).toContainText(multiples[shown].value_low.text);
+      // the two others stay closed until they are asked for
+      const others = its.locator("details [data-multiple]");
+      await expect(others).toHaveCount(2);
+      await expect(others.first()).toBeHidden();
+      await its.locator("summary").click();
+      await expect(others.last()).toBeVisible();
+      await look(page, "own multiples open", phone);
+
+      await tab(page, "Scenarios").click();
+      await expect(page.getByTestId("lab-field").locator("[data-bar]")).toHaveCount(bars.length);
+      await look(page, "the full field", phone);
+      for (const { id, how } of drawn.filter((bar) => !bar.id.startsWith("peers_") && bar.id !== "own_multiples")) await expect(await open(id)).toContainText(how);
+      await look(page, "52 weeks open", phone);
+      // no identifier and no date of a machine stands in the field
+      expect(await page.getByTestId("lab-field").innerText()).not.toMatch(/\b[a-z]+_[a-z_]+\b|\b\d{4}-\d{2}-\d{2}\b/);
+      expect(errors).toEqual([]);
     });
   });
 }

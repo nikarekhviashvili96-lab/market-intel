@@ -27,8 +27,10 @@ export const METHOD_WORDS: Record<Method, { name: string; about: string }> = {
   implied: { name: "What the price implies", about: "The growth the price of today asks for." },
   peers: { name: "Peer multiples", about: "What the confirmed peers' multiples give for this company's own figures." },
 };
-/** The method a bar of the football field belongs to; none: it is there for orientation. */
-export const methodOf = ({ id, kind }: Pick<Bar, "id" | "kind">): Method | null => (kind === "orientation" ? null : id.startsWith("dcf") ? "dcf" : id === "economic_profit" ? "economic_profit" : "peers");
+/** The method a bar of the football field belongs to; none: it is there for orientation, or, as the company's own multiples, under no method he chooses. */
+export const methodOf = ({ id, kind }: Pick<Bar, "id" | "kind">): Method | null => (kind === "orientation" ? null : id.startsWith("dcf") ? "dcf" : id === "economic_profit" ? "economic_profit" : id.startsWith("peers_") ? "peers" : null);
+/** The bars of the view Multiples: the peers' and the company's own. */
+export const isMultiple = ({ id }: Pick<Bar, "id">): boolean => id.startsWith("peers_") || id === "own_multiples";
 
 /** An id as words, for one this page does not know yet. */
 export const wordsOf = (id: string): string => {
@@ -56,9 +58,20 @@ export function barAbout({ id, kind, figures }: Pick<Bar, "id" | "kind" | "figur
   if (id === "dcf_cases") return "Base marked";
   if (id === "dcf_cost_and_growth") return isNum(figures.step) ? `each \u00b1${figures.step.text} point, Base marked` : "Base marked";
   if (id === "economic_profit") return "a check of the DCF";
-  if (figures.range === "lowest to highest") return "lowest to highest, median marked";
-  return id === "own_multiples" ? "where prices are stored" : "lower to upper quartile, median marked";
+  if (id === "own_multiples") {
+    const all = figures.multiples as Record<string, { label?: unknown }> | undefined;
+    const label = all?.[String(figures.shown)]?.label;
+    return `${typeof label === "string" ? `${label}, ` : ""}lowest to highest of the year ends, median marked`;
+  }
+  return figures.range === "lowest to highest" ? "lowest to highest, median marked" : "lower to upper quartile, median marked";
 }
+/** The multiple of a peers' bar by its plain name. */
+export const multipleName = (id: string): string => barName({ id }).replace(/ of peers$/, "");
+/** What the two ends and the mark of a range of multiples are. */
+export type Marks = { low: string; middle: string; high: string };
+export const marksOf = (range: unknown): Marks => (range === "quartiles" ? { low: "Lower quartile", middle: "Median", high: "Upper quartile" } : { low: "Lowest", middle: "Median", high: "Highest" });
+/** The site did not hand this part to the calculation: that says nothing about the company. */
+export const notHanded = ({ reason }: Pick<Bar, "reason">): boolean => reason !== null && /\bnot handed to the calculation\b/.test(reason);
 
 export const PART_NAMES: Record<string, string> = {
   years_first: "Cash flows, years 1\u20135",
@@ -93,6 +106,7 @@ export const LAB = {
   returns: "Return on capital against WACC",
   methods: "Every method beside the price",
   field: "Football field",
+  notHanded: "\u201cNot handed to the calculation\u201d is about this site, not about the company: the figures were not read or not sent this time. Generate the valuation again to try once more.",
   neverAveraged: "Nothing is averaged into one number.",
   later: { "monte-carlo": "Monte Carlo comes later: the spread of values when all assumptions move at once.", "money-flow": "Money flow comes later: from revenue to the shareholder, for a year I choose." },
   atNought: (names: string[]) => `At nought, so not drawn: ${names.join(", ")}.`,

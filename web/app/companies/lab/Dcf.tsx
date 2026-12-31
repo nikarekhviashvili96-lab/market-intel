@@ -8,7 +8,7 @@ import type { LabValuation } from "@/lib/companies/lab-ask";
 import { at as exact } from "@/lib/companies/lab-picture";
 import { LAB, partName } from "@/lib/companies/lab-words";
 import type { Case, Discounting, ForecastYear, LabViews, Num } from "@/lib/companies/valuation";
-import { CASE_NAMES, dollars, noValue, SAY } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, dollars, noValue, reasonOf, SAY } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import { Figure, type Made } from "./Working";
 
@@ -40,7 +40,7 @@ function terminalOf({ terminal: t, years }: Discounting): Row[] {
   ];
 }
 
-function shareOf(its: Discounting): Row[] {
+function shareOf(its: Discounting, count: { why: string; source: string; mine: boolean }, direct: boolean): Row[] {
   const { bridge, equity, shares, per_share_balance_day: each, carry } = its;
   const signs: Record<string, string> = { "+": "Added", "-": "Taken off" };
   const lines = bridge.map((line): Row | { name: string; none: string } => {
@@ -60,9 +60,9 @@ function shareOf(its: Discounting): Row[] {
   const out = lines.map((line) => ("made" in line ? line : { name: line.name, made: { name: line.name, value: line.none, words: "It enters no figure of this valuation." }, shown: line.none }));
   const equityRow: Row = { name: "Value for the shareholders", strong: true, shown: equity.text, made: { name: "Value for the shareholders", value: millions(equity), words: "The value of the business with what is added and what is taken off.", figures: `${added.join(" ").replaceAll("\u2212", "\u2212 ").replaceAll("+", "+ ")} = ${equity.text}`, notes: [ROUNDED] } };
   const rest: Row[] = [];
-  if (shares) rest.push({ name: "Diluted shares", shown: shares.text, about: "million", made: { name: "Diluted shares", value: `${shares.text} million shares`, words: "The count of the newest report, with the shares that options and awards may add. Its source stands under Assumptions." } });
+  if (shares) rest.push({ name: "Diluted shares", shown: shares.text, about: "million", made: { name: "Diluted shares", value: `${shares.text} million shares`, words: [count.mine ? "Changed by me. The suggestion:" : "", count.why, count.source && `${count.source}.`].filter(Boolean).join(" ") } });
   if (shares && each) rest.push({ name: "One share on the balance-sheet day", shown: dollars(each), made: { name: "One share on the balance-sheet day", value: dollars(each), words: "Value for the shareholders \u00f7 diluted shares.", figures: `${equity.text} \u00f7 ${shares.text} = ${each.text}`, notes: [ROUNDED] } });
-  if (each && carry) rest.push({ name: "One share on the day of the price", strong: true, shown: dollars(carry.per_share_price_day), about: `${carry.days} days later`, made: { name: "One share on the day of the price", value: dollars(carry.per_share_price_day), words: "The value grows at the cost of equity from the balance-sheet day to the day of the price.", figures: `${each.text} \u00d7 (1 + ${percent(carry.rate)}) ^ (${carry.days} \u00f7 365) = ${each.text} \u00d7 ${carry.factor.text} = ${carry.per_share_price_day.text}`, notes: [ROUNDED] } });
+  if (each && carry) rest.push({ name: "One share on the day of the price", strong: true, shown: dollars(carry.per_share_price_day), about: `${carry.days} days later`, made: { name: "One share on the day of the price", value: dollars(carry.per_share_price_day), words: `The value grows at ${direct ? "the cost of capital I set directly, since there is then no cost of equity," : "the cost of equity"} from the balance-sheet day to the day of the price.`, figures: `${each.text} \u00d7 (1 + ${percent(carry.rate)}) ^ (${carry.days} \u00f7 365) = ${each.text} \u00d7 ${carry.factor.text} = ${carry.per_share_price_day.text}`, notes: [ROUNDED] } });
   return [...out, equityRow, ...rest];
 }
 
@@ -130,7 +130,7 @@ export default function Dcf({ valuation, views, which, old }: { valuation: LabVa
         </SectionCard>
         </div>
         <SectionCard label={LAB.toOneShare} title={LAB.toOneShare} caption={`${LAB.millions}, and dollars a share at the end`}>
-          <Lines rows={shareOf(its)} />
+          <Lines rows={shareOf(its, { ...reasonOf("share_count", which, valuation), mine: valuation.cases?.[which].inputs.share_count.origin === "mine" }, views.cases[which]?.cost_of_capital?.direct === true)} />
         </SectionCard>
       </div>
     </div>

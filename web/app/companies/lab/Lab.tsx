@@ -9,7 +9,7 @@ import { TickerLogo } from "@/app/components/Logo";
 import { buttonClass } from "@/app/portfolio/ui";
 import { askLab } from "@/lib/companies/lab-ask";
 import { isDrawn } from "@/lib/companies/lab-picture";
-import { LAB, METHOD_WORDS, methodOf, type Method, type Tab } from "@/lib/companies/lab-words";
+import { isMultiple, LAB, METHOD_WORDS, methodOf, type Method, type Tab } from "@/lib/companies/lab-words";
 import type { Bar, Num } from "@/lib/companies/valuation";
 import { missingLines, SAY, whole } from "@/lib/companies/valuation-words";
 import { formatDate } from "@/lib/format";
@@ -93,7 +93,7 @@ function Generated({ company, methods }: { company: string; methods: Method[] })
   const notUsed = fromAddress(v.refused);
   const views = shown?.lab?.views;
   const field = views?.football_field ?? [];
-  const peers = field.filter((bar) => methodOf(bar) === "peers");
+  const multiples = field.filter(isMultiple);
   // a method he did not choose is not shown; one that has no figures stands grey with its reason, chosen or not
   const bars = field.filter((bar) => {
     const method = methodOf(bar);
@@ -140,14 +140,14 @@ function Generated({ company, methods }: { company: string; methods: Method[] })
           <div className="grid min-w-0 gap-[var(--card-gap)] lg:grid-cols-[372px_minmax(0,1fr)] lg:items-start">
             <Rail v={v} valuation={shown} old={old} />
             <div className="flex min-w-0 flex-col gap-[var(--card-gap)]">
-              <Tabs tab={tab} onTab={setTab} multiples={peers.some(isDrawn)}>
+              <Tabs tab={tab} onTab={setTab} multiples={multiples.some(isDrawn)}>
                 {tab === "summary" ? <Summary valuation={shown} views={views} which={which} bars={bars} implied={implied} old={old} /> : null}
                 {tab === "forecast" ? <Forecast valuation={shown} views={views} which={which} old={old} /> : null}
                 {tab === "wacc" ? <Wacc valuation={shown} views={views} which={which} old={old} /> : null}
                 {tab === "dcf" ? <Dcf valuation={shown} views={views} which={which} old={old} /> : null}
                 {tab === "scenarios" ? <Scenarios valuation={shown} views={views} bars={bars} old={old} /> : null}
                 {tab === "sensitivity" ? <Sensitivity valuation={shown} old={old} /> : null}
-                {tab === "multiples" ? <Multiples bars={peers} price={shown.price} old={old} /> : null}
+                {tab === "multiples" ? <Multiples bars={multiples} price={shown.price} old={old} /> : null}
                 {tab === "monte-carlo" || tab === "money-flow" ? (
                   <p className={cn(CARD, "type-body text-ink-2")} data-testid="lab-later">
                     {LAB.later[tab]}

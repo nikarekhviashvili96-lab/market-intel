@@ -32,12 +32,14 @@ async function Guarded({ params }: { params: Params }) {
   const found = await loadCompany(supabase, wanted);
   if (found.is !== "company") notFound();
   const { company } = found.stored;
+  // his words on the SEC's list; where nothing of that list is stored, the set he saved before it: both are handed to the calculation
+  const confirmed = (found.peers?.list ? found.peers.list.confirmed : found.peers?.chosen) === true;
   // the block stands on the page of a company with figures, and on a bank's, where it says why there is no method yet
   if (!hasBlock(company.ticker) || (noFiguresBecause(company) && company.kind !== "financial")) notFound();
   return (
     <main className="flex flex-col gap-[var(--card-gap)] lg:mx-[min(0px,calc((100%-min(1400px,100vw-80px))/2))]">
       <BackLink fallback={`/companies/${encodeURIComponent(company.ticker ?? company.id)}`} label={`the page of ${company.name}`} />
-      <Lab company={company.id} name={company.name} ticker={company.ticker} bank={company.kind === "financial"} confirmed={found.peers?.list?.confirmed === true} />
+      <Lab company={company.id} name={company.name} ticker={company.ticker} bank={company.kind === "financial"} confirmed={confirmed} />
     </main>
   );
 }
