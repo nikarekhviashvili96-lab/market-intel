@@ -18,10 +18,10 @@ related:
 
 Goal: Companies with the ten companies before the freeze of 1 January 2027, 12:00 UTC; the automatic newsletter of 3 January protected; stage 3 after it.
 
-- [ ] Companies, stage 1 (PLAN-0017): the three periods (#396), logos and names (D-764), the peers, the daily check
-- [ ] Companies, stage 2, valuation (PLAN-0018): the page waits for the owner's hosting trial
-- [ ] Companies, stage 3 (PLAN-0019): documents wait for the owner, 2 January in the evening
-- [ ] The company's page: the owner chooses version A or B, then the formula panel everywhere (D-762)
+- [ ] Companies, stage 1 (PLAN-0017): the better choice of peers (branch `peers-better-0101`)
+- [ ] Companies, stage 2, valuation (PLAN-0018): live for three companies (#409); now the lab, a page of its own (D-772 to D-774), then every non-financial company
+- [ ] Companies, stage 3 (PLAN-0019): documents wait for the owner, 2 January in the evening; the team of "Deep analysis" (D-775) still to be written in
+- [ ] The cash river on the company's page (D-774), after the first views of the lab
 - [ ] Older open items of the batch of 25 to 27 December: the list below this block
 <!-- auto: current-phase:end -->
 

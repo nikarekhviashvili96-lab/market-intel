@@ -3,7 +3,7 @@ id: progress
 type: progress
 title: პროგრესი — სად ვართ ახლა და სესიების ჟურნალი
 status: living
-updated: 2026-12-27
+updated: 2026-12-31
 related:
   - "[[plan]]"
   - "[[memory/episodes/INDEX]]"
@@ -16,15 +16,21 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — Companies: the ten companies ready before the freeze (1 January 2027, 12:00 UTC), stage 3 only as documents; from 3 January, after the newsletter, stage 3 in three parts until 10 January.
-- **Last done** ([[EP-2026-12-31-29b0464f]]): live — Companies in the menu with list, search, logos and Compare by search (#389), Research Part 1 and Part 2 with the Banking Sector Overview (#386, #390, #392, #394, #397), "How it works" (#393). The night guard is on.
-- **Next step:** `tasks/todo.md`, "Batch resume": the reading run of the quarters, then logos and names (D-764) and the investment memo in the documents of stage 3 (D-765), then the peers.
-- **Waiting for the owner:** the hosting trial of the valuation (six steps); version A or B of the company's page; the approval of SPEC-0028, ADR-0121 and PLAN-0019 with eight questions by 2 January, evening; `/approve live 0002`, `/approve live 0004`.
+- **Phase and goal:** F4 — Companies: the valuation lab (a page of its own) before the freeze of 1 January 2027, 12:00 UTC, only if finished and reviewed, else after 3 January; stage 3 as documents for 2 January.
+- **Last done** ([[EP-2026-12-31-9901c8b7]]): live on 31 December — the valuation for Microsoft, Walmart and Boeing (#409), the company's page B (#407), "Save as PDF" (#406, #410), the repaired Research tables (#411), the daily check (#405) and daily prices (#408).
+- **Next step:** `tasks/todo.md`, "Batch resume": the figures of the lab (branch `valuation-lab`), then its page after the owner's choice.
+- **Waiting for the owner:** the choice from the pictures of the lab; "run Georgia again"; the approval of SPEC-0028, ADR-0121 and PLAN-0019 by 2 January, evening; the lists of peers; `/approve live 0002`, `/approve live 0004`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-31 · [[EP-2026-12-31-9901c8b7]] · The valuation live, the lab drawn
+- Merged on green and live: #398, #399, #402, #403, #405 to #411. The Research probe after #411 passed every proof; one run filled the daily prices.
+- The valuation lab is ordered (D-772 to D-774) and drawn with Microsoft's real figures; its figures are being built on `valuation-lab`.
+- The better choice of peers is not merged: the security review found two high faults in the job; the repair runs on its branch.
+- Stage 3's documents hold peers from the whole world (D-769); the team of "Deep analysis" (D-775) is not written yet.
+
 ### 2026-12-31 · [[EP-2026-12-31-29b0464f]] · Companies on the site, Research Part 1 and 2, the night guard
 - Merged on green in the last night and live: #385, #386, #389, #390, #392, #393, #394; in the morning #397, whose probe passed every proof. What was merged before, since 28 December, stands in `tasks/todo.md`.
 - The quarters beside the printed reports of Microsoft, Walmart and Boeing: 208 of 208 figures agree. #396 brought them to the site.
