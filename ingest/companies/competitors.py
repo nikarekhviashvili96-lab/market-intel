@@ -15,10 +15,12 @@ product. It counts only right behind the words that say who competes, or beside 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator
+import time
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import pairwise
 
+from ingest.companies import sec
 from ingest.companies.prove import _Paragraphs, one_spelling
 
 LEGAL = frozenset("INC INCORPORATED CORP CORPORATION CO COMPANY COMPANIES LTD LIMITED PLC LLC LP LLP SA NV AG SE AB ASA SPA HOLDINGS HOLDING GROUP TRUST THE DE NEW CL ADR".split())
@@ -35,11 +37,25 @@ OTHER_TIES = re.compile(r"\b(?:partner|supplier|supplies|acquired|acquisition|me
 INTRODUCES = re.compile(r"\b(?:[Cc]ompetitors?\b[^.:,]{0,60}\b(?:include|includes|are)|[Cc]ompet(?:e|es|ing|ition)\b(?! matters)[^.:,]{0,40}\b(?:with|against|from))\b[^.:,]{0,60}:$")
 OTHER_LIST = re.compile(r"\b(?:factors?|basis|customers?|clients?|suppliers?|vendors?|partners?|products?|services?|features?|areas?|ways?|risks?|rel(?:y|ies))\b[^:]{0,60}:$", re.IGNORECASE)
 OPEN_END = re.compile(r",[^.:]{0,60}\b(?:with|against|from):$")  # "competition in every field, including, but not limited to, from:": of what the list is stays open
-VERSION = 3  # of these rules: a report looked through by older ones is looked through again (peers.py)
+VERSION = 4  # of these rules: a report looked through by older ones is looked through again (peers.py)
 MOST_LETTERS = 12_000  # of one part on competition; without a clear next heading it ends there
 # "compete with", "competitors such as", "competition from": the name follows within one breath
-WITH_WHOM = r"\b[Cc]ompet(?:e|es|ed|ing|itors?|ition(?! (?:[Aa]uthorit|[Cc]ommission|[Bb]ureau|[Ll]aw|[Rr]ule|[Aa]ct\b)))\b[^.;:]{0,60}?\b(?:with|against|from|as|like|include|includes|including|are|is)\b[^.;:]*?(?<![\w-])"
+WITH_WHOM = r"\b[Cc]ompet(?:e|es|ed|ing|itors?|ition(?! (?:[Aa]uthorit|[Cc]ommission|[Bb]ureau|[Ll]aw|[Rr]ule|[Aa]ct\b)))\b[^.;:]{0,60}?\b(?:with|against|from|as|like|include|includes|including|are|is)\b[^.;:]{0,2000}?(?<![\w-])"
 MOST_PLACES = 12  # passages remembered of one named company
+# A report is untrusted text, and one made to be slow must not hold the job: every loop over it has an end that does not grow with it. The
+# ten reports of run 52967965137 had at most 4,142 paragraphs, 2,673 letters in a sentence, 73 items of lists and 59,512 letters on competition
+MOST_PARAGRAPHS = 40_000  # of a report that are looked at
+MOST_SENTENCE = 4_000  # letters of one sentence; a longer one is cut there
+MOST_SEARCHED = 200_000  # letters of a report searched for names
+MOST_ITEMS = 200  # paragraphs followed as the items of one list
+MOST_LISTED = 20_000  # and of all lists of a report
+PARSE_SECONDS = 20.0  # for cutting one report into paragraphs; the ten took 0.3 to 2 seconds
+_CHUNK = 65_536  # letters given to the parser between two looks at the clock
+MOST_TAG = 20_000  # letters of one tag
+# a "<" that opens no tag, or one that is not closed within MOST_TAG letters and before the next "<": the parser of Python 3.12 takes quadratic
+# time over a run of either ("<<<<…" and "<a <a <a …" of a megabyte did not end), and nothing can stop it inside one call
+_STRAY = re.compile(r"<(?![A-Za-z/!?])|<(?![^<>]{0,%d}>)" % MOST_TAG)
+_ENDS_AN_ITEM = re.compile(r"[;,](?: and| or)?$")
 LONGEST = 600  # letters of a quote, as the table takes it
 _WORD = re.compile(r"[A-Za-z0-9&]+(?:'[A-Za-z]+)?")
 _SENTENCE = re.compile(r"(?<=[.!?;])(?<!Inc\.)(?<!Corp\.)(?<!Co\.)(?<!Ltd\.)(?<!U\.S\.)\s+(?=[A-Z\"'(])")
@@ -54,6 +70,10 @@ class Found:
     places: tuple[int, ...] = ()  # the passages that name it, at most MOST_PLACES: a paragraph, or the whole of one list of competitors
 
 
+class TooSlow(sec.NotRead):
+    """A report could not be cut into paragraphs in PARSE_SECONDS: it counts as one nobody can read."""
+
+
 class _Report(_Paragraphs):
     """The report carries its figures as tags inside the sentences ("ix:…"); they end no paragraph."""
 
@@ -62,11 +82,22 @@ class _Report(_Paragraphs):
             super()._cut(tag)
 
 
-def text_paragraphs(page: str) -> list[str]:
-    reader = _Report()
-    reader.feed(page)
+def text_paragraphs(page: str, clock: Callable[[], float] = time.monotonic) -> list[str]:
+    """The paragraphs of a report that hold a letter, at most MOST_PARAGRAPHS; TooSlow when the parser needs longer than PARSE_SECONDS."""
+    reader, started = _Report(), clock()
+    page = _STRAY.sub("&lt;", page)
+    for first in range(0, len(page), _CHUNK):
+        reader.feed(page[first:first + _CHUNK])
+        if clock() - started > PARSE_SECONDS:
+            raise TooSlow("the report could not be cut into paragraphs in time")
     reader.close()
-    return [text for part in reader.parts if (text := one_spelling(part)) and re.search("[A-Za-z]", text)]
+    found = []
+    for part in reader.parts:
+        if (text := one_spelling(part)) and re.search("[A-Za-z]", text):
+            found.append(text)
+            if len(found) >= MOST_PARAGRAPHS:
+                break
+    return found
 
 
 def _is_heading(text: str) -> bool:
@@ -78,14 +109,16 @@ def _items(paragraphs: list[str]) -> tuple[set[int], set[int]]:
     introduced as one of something else, such as factors or customers: these are searched for nobody."""
     items: set[int] = set()
     others: set[int] = set()
+    left = MOST_LISTED
     for at, text in enumerate(paragraphs):
-        last = _SENTENCE.split(text)[-1]
+        last = _SENTENCE.split(text[-MOST_SENTENCE:])[-1]
         is_other = bool(OTHER_LIST.search(last))
         if is_other or last.endswith(":") and SPEAKS.search(last) and not OPEN_END.search(last):
             is_other = is_other or not INTRODUCES.search(last)
-            for place in range(at + 1, len(paragraphs)):
+            for place in range(at + 1, min(len(paragraphs), at + 1 + MOST_ITEMS, at + 1 + left)):
                 one, before = paragraphs[place], paragraphs[place - 1]
-                if not (one[0] in "•·▪◦●" or re.search(r"[;,](?: and| or)?$", one) or place > at + 1 and re.search(r"[;,](?: and| or)?$", before)):
+                left -= 1
+                if not (one[0] in "•·▪◦●" or _ENDS_AN_ITEM.search(one[-8:]) or place > at + 1 and _ENDS_AN_ITEM.search(before[-8:])):
                     break
                 (others if is_other else items).add(place)
     return items, others
@@ -199,16 +232,20 @@ def _counts(sentence: str, words: list[re.Match[str]], at: int, size: int, short
     return at > 0 and any(word[0].isupper() for word in beside if word not in ("The", "We", "Our", "In"))
 
 
-def find(page: str, own: str, listed: Iterable[tuple[str, str]]) -> list[Found]:
-    """`listed`: (the SEC's number, name) of every company of its list; `own`: the number of the company whose report this is. The one named in the
-    most sentences first, then the one named first."""
-    paragraphs, names = text_paragraphs(page), _names(listed)
+def find(page: str | list[str], own: str, listed: Iterable[tuple[str, str]]) -> list[Found]:
+    """`page`: the report, or its paragraphs (text_paragraphs) when the caller has cut it already; `listed`: (the SEC's number, name) of every
+    company of its list; `own`: the number of the company whose report this is. The one named in the most sentences first, then the one named first."""
+    paragraphs, names = text_paragraphs(page) if isinstance(page, str) else page, _names(listed)
     small = {word.upper() for text in paragraphs for word in re.findall(r"\b[a-z]{2,}\b", text)}
     found: dict[str, Found] = {}
-    place, in_list = -1, False
+    place, in_list, searched = -1, False, 0
     for at, (text, is_item) in enumerate(_parts(paragraphs)):
         place, in_list = (place if is_item and in_list else at), is_item  # the items of one list are one passage
-        for sentence in _SENTENCE.split(text):
+        for sentence in _SENTENCE.split(text[:MOST_SEARCHED]):
+            sentence = sentence[:MOST_SENTENCE]
+            searched += len(sentence)
+            if searched > MOST_SEARCHED:
+                return sorted(found.values(), key=lambda one: -one.times)  # what the report named up to here
             if OTHER_TIES.search(sentence) and not SPEAKS.search(sentence) and not is_item:
                 continue
             there = [one for one in _in(sentence, names, small) if one[0] != own]

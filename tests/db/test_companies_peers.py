@@ -123,7 +123,7 @@ def test_the_job_may_write_the_words_and_the_score_of_the_better_choice(s) -> No
                  {"evidence": "named together", "quote": "We compete with Invented 10.", "link": LINK}, {"evidence": "same business"},
                  {"score": Decimal("26.7"), "parts": '{"sells": "20.0", "revenue": "6.7"}'}, {"evidence": "named", "quote": "We compete.", "link": LINK, "score": 115, "parts": "{}"}):
         put(s, "peer_proposals", good | more)
-    put(s, "filers", {"cik": "10", "name": "Invented", "public_float": 5 * BN, "margin": Decimal("-0.2"), "growth": Decimal("0.1"), "words": '{"gadgets": 900, "widgets": 700}', "read_on": TODAY})
+    put(s, "filers", {"cik": "10", "name": "Invented", "public_float": 5 * BN, "margin": Decimal("-0.2"), "growth": Decimal("0.1"), "words": '{"gadgets": 900, "widgets": 700}', "read_on": TODAY, "tried_on": TODAY})
     s.admin()
     assert s.rows("select evidence, score, parts from companies.peer_proposals_current where company_id = %s", (company,)) == [("named", Decimal(115), "{}")], "the view shows the two new columns"
 
@@ -138,7 +138,7 @@ def test_the_checks_of_the_better_choice_carry_their_names_and_the_three_older_o
     columns = {(table, column) for table, column in s.rows("select table_name, column_name from information_schema.columns where table_schema = 'companies'"
                                                            " and table_name in ('filers', 'peer_proposals', 'peer_proposals_current')")}
     assert {("peer_proposals", "score"), ("peer_proposals", "parts"), ("peer_proposals_current", "score"), ("peer_proposals_current", "parts"),
-            ("filers", "public_float"), ("filers", "margin"), ("filers", "growth"), ("filers", "words"), ("filers", "read_on")} <= columns
+            ("filers", "public_float"), ("filers", "margin"), ("filers", "growth"), ("filers", "words"), ("filers", "read_on"), ("filers", "tried_on")} <= columns
 
 
 def test_a_run_with_the_new_rule_writes_with_the_jobs_rights_and_leaves_his_choices_as_they_were(s) -> None:
@@ -167,7 +167,7 @@ def test_a_run_with_the_new_rule_writes_with_the_jobs_rights_and_leaves_his_choi
         counts = s.rows("select (select count(*) from companies.filers), (select count(*) from companies.peer_proposals)")
         if day == TODAY:
             first = counts
-            assert s.rows("select words::jsonb ->> 'gadgets', read_on, report is not null from companies.filers where cik = '10' order by id desc limit 1") == [("2", TODAY, True)]
+            assert s.rows("select words::jsonb ->> 'gadgets', read_on, tried_on, report is not null from companies.filers where cik = '10' order by id desc limit 1") == [("2", TODAY, TODAY, True)]
     assert counts == first, "the second run reads no report again and stores nothing"
     s.role(JOB)
     s.refused("select 1 from companies.peer_choices", (), error=E.InsufficientPrivilege)

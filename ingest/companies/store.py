@@ -130,7 +130,7 @@ class Store:
         return self._read("select distinct on (f.cik) f.cik, f.name, f.revenue, f.revenue_end, f.industry_code, f.industry, f.code_read_on, f.report, f.names"
                           " from companies.filers f order by f.cik, f.as_of desc, f.id desc")
 
-    SCORE = {"filers": ("public_float", "margin", "growth", "words", "read_on"), "peer_proposals": ("score", "parts")}  # of migration 20261231000900
+    SCORE = {"filers": ("public_float", "margin", "growth", "words", "read_on", "tried_on"), "peer_proposals": ("score", "parts")}  # of migration 20261231000900
 
     def has_peer_score(self) -> bool:
         """Whether the columns of the better choice are there and the job may fill them: the job can run minutes before its migration is applied.
@@ -141,7 +141,7 @@ class Store:
 
     def filer_facts(self) -> list[tuple[Any, ...]]:
         """What the better choice knows of the companies of the SEC's list, the newest row of each; only after has_peer_score()."""
-        return self._read("select distinct on (f.cik) f.cik, f.public_float, f.margin, f.growth, f.words, f.read_on from companies.filers f order by f.cik, f.as_of desc, f.id desc")
+        return self._read("select distinct on (f.cik) f.cik, f.public_float, f.margin, f.growth, f.words, f.read_on, f.tried_on from companies.filers f order by f.cik, f.as_of desc, f.id desc")
 
     def for_peers(self) -> list[tuple[Any, ...]]:
         """The companies on the site the SEC knows: (company, its number, name, ticker, industry code, revenue of its latest fiscal year,

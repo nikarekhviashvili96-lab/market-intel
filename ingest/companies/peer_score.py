@@ -55,6 +55,8 @@ WORDS = 40  # kept of one description
 MOST_LETTERS = 120_000  # of one description that are read
 SHOWN = 3  # shared words named in a reason
 WEAK_WORDS = "Weak proposal, please check: only the industry code and the size speak for it."
+WEAK_CODE = "Weak proposal, please check: only the industry code speaks for it."
+WEAK_NOTHING = "Weak proposal, please check."
 WEAK_SIZE = "Weak proposal, please check: only the size speaks for it."
 WEAK_TRADE = "Weak proposal, please check: it names the company, but is of another trade."
 OUTSIDE = Decimal("0.5")  # of its weight keeps a naming by a company of another trade
@@ -100,15 +102,18 @@ def business(paragraphs: Sequence[str]) -> str:
     item's (the table of contents has both too, with nothing between), cut at MOST_LETTERS. Empty when the report has no such headings."""
     best: list[str] = []
     run: list[str] | None = None
+    most = letters = 0  # of `best` and of `run`: counted as they grow, so that a report of nothing but headings costs no more than its length
     for text in paragraphs:
         if len(text) <= 80 and _END.match(text):
-            if run is not None and sum(map(len, run)) > sum(map(len, best)):
-                best = run
+            if run is not None and letters > most:
+                best, most = run, letters
             run = None
         elif len(text) <= 40 and _START.fullmatch(text):
-            run = run if run else []
-        elif run is not None:
+            if not run:
+                run, letters = [], 0
+        elif run is not None and letters <= MOST_LETTERS:
             run.append(text)
+            letters += len(text)
     return " ".join(best)[:MOST_LETTERS]
 
 
@@ -205,7 +210,8 @@ def parts(own: Filer, other: Filer, mine: Facts, its: Facts, together: Decimal =
 
 
 def reason(own: Filer, other: Filer, its: Facts, found: Mapping[str, Decimal], shared: Sequence[str], weak: bool, together: int = 0, example: str = "") -> str:
-    said = [WEAK_TRADE if "named by it" in found else WEAK_ONE if together else WEAK_WORDS if "code" in found else WEAK_SIZE] if weak else []
+    sized = "revenue" in found or "public float" in found  # the size is named only where it gave points
+    said = [WEAK_TRADE if "named by it" in found else WEAK_ONE if together else (WEAK_WORDS if sized else WEAK_CODE) if "code" in found else WEAK_SIZE if sized else WEAK_NOTHING] if weak else []
     if "names it" in found:
         said.append("The company names it as a competitor in its annual report.")
     if "named by it" in found:

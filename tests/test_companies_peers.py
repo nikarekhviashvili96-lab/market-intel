@@ -122,7 +122,7 @@ def test_the_size_is_the_largest_of_its_names_in_the_newest_year_that_has_one() 
     there.answers |= {sec.frame(first, 2025): frame({7: 9}), sec.frame(second, 2025): frame({7: 4}), sec.frame(first, 2024): frame({7: 100, 8: 3}, "2024-12-31")}
     found = peers.sizes(there.reader(), TODAY)
     assert found["7"] == (Decimal(9), dt.date(2025, 12, 31)) and found["8"] == (Decimal(3), dt.date(2024, 12, 31))
-    assert len(there.asked) == 6, "six questions a run, however many companies there are"
+    assert len(there.asked) == 9, "nine questions a run, however many companies there are"
 
 
 # ── a whole run ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -192,7 +192,7 @@ def test_a_second_run_asks_no_industry_again_and_stores_nothing(world: World) ->
         world.other(cik, "3711", cik)
     world.run()
     before = world.db.count()
-    assert world.run() is None and world.db.count() == before and world.codes_asked() == [] and len(world.sec.asked) == 6
+    assert world.run() is None and world.db.count() == before and world.codes_asked() == [] and len(world.sec.asked) == 9
 
 
 def test_only_companies_of_a_similar_size_are_asked_the_nearest_first_until_there_are_enough(world: World) -> None:

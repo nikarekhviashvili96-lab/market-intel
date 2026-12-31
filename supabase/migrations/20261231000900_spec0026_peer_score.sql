@@ -3,7 +3,7 @@
 -- report), 'named together' (two or more other companies name both as competitors in one passage of their reports) and 'same business'
 -- (the two descriptions of the business are alike).
 --
--- Adds: two nullable columns on companies.peer_proposals, five on companies.filers, the two columns at the end of the view
+-- Adds: two nullable columns on companies.peer_proposals, six on companies.filers, the two columns at the end of the view
 -- peer_proposals_current, and the job's right to fill them. Widens: three checks of companies.peer_proposals, so that every row that is
 -- there still passes: no row is touched, none is refused that was taken before. No table, role, policy or function changes.
 --
@@ -15,7 +15,7 @@
 -- `report` and `names` are filled for other companies too, not only for those on the site.
 --
 -- Undo: a later migration that puts the three older checks back (possible only while no row carries a new word or is weak under an old one),
--- gives the view its columns of 20261231000500 again and drops the seven columns.
+-- gives the view its columns of 20261231000500 again and drops the eight columns.
 
 alter table companies.peer_proposals drop constraint peer_proposals_evidence_check;
 alter table companies.peer_proposals drop constraint peer_proposals_check;
@@ -46,12 +46,14 @@ alter table companies.filers
   -- of its description of the business (Item 1 of the annual report in `report`): {"word": how often, …}, its words of plain letters
   -- (at most 2,000 of them), of which at most 40 words weigh in a likeness; never the text. Empty object: read, and no description found
   add column words text check (jsonb_typeof(words::jsonb) = 'object' and length(words) <= 30000),
-  -- the day its annual report was last asked for the words and the names it gives, whatever came: with no words beside it, it could not be read
-  add column read_on date;
+  -- the day its annual report last gave the words and the names, and the day that was last tried, whatever came: written before the report
+  -- is asked, so that one that ends the run is not met again at once
+  add column read_on date,
+  add column tried_on date;
 
 create or replace view companies.peer_proposals_current with (security_invoker = true) as
 select p.* from companies.peer_proposals p
 where p.created_at = (select max(n.created_at) from companies.peer_proposals n where n.company_id = p.company_id);
 
 grant insert (score, parts) on companies.peer_proposals to ingest_writer;
-grant insert (public_float, margin, growth, words, read_on) on companies.filers to ingest_writer;
+grant insert (public_float, margin, growth, words, read_on, tried_on) on companies.filers to ingest_writer;

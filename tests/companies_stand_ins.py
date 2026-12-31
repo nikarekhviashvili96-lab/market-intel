@@ -155,7 +155,8 @@ def against_the_rules(table: str, row: Row) -> str | None:
                            "a score without its parts": (get("score") is None) != (get("parts") is None)},
         "filers": {"a report without its names, or names without it": (get("report") is None) != (get("names") is None),
                    "half a revenue": (get("revenue") is None) != (get("revenue_end") is None),
-                   "an industry nobody asked for": get("code_read_on") is None and (get("industry_code") or get("industry")) is not None},
+                   "an industry nobody asked for": get("code_read_on") is None and (get("industry_code") or get("industry")) is not None,
+                   "names longer than the table takes": len(get("names") or "") > 100_000},
         "readings": {"no detail": get("outcome") in ("could not be refreshed", "failed") and get("detail") is None},
         "report_checks": {"half a waiting report": len({get("waiting_id") is None, get("waiting_form") is None, get("waiting_filed") is None}) != 1,
                           "nothing new, and one waits": get("outcome") == "nothing new" and get("waiting_id") is not None,
@@ -285,7 +286,7 @@ class Memory(Store):
     def filer_facts(self) -> list[tuple[Any, ...]]:
         assert self.scored, "the columns are not there"
         newest = {row["cik"]: row for row in self.tables["filers"]}
-        return [tuple(row.get(name) for name in ("cik", "public_float", "margin", "growth", "words", "read_on")) for row in newest.values()]
+        return [tuple(row.get(name) for name in ("cik", "public_float", "margin", "growth", "words", "read_on", "tried_on")) for row in newest.values()]
 
     def for_peers(self) -> list[tuple[Any, ...]]:
         found = []
