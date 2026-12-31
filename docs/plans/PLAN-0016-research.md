@@ -439,3 +439,4 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
   - *Money and minutes: the limits did not move.* All caps together are 19.75 US dollars, a later round starts only when everything after it fits into 20.00, and the sessions at their slowest take 335 minutes of a job of 355. A reader has 2 to 4 questions, as before.
   - *"How it works"* no longer says that Research has no calculated figures: the kinds come from `how.py`, and a test compares them with what the code calculates.
   - *Not verified.* No session with a model has worked by these texts yet: a probe run comes first, because the form of an answer changed. That a table's row is of the whole sector, and that the bank listed first is the largest, only a reviewer can see.
+  - *What the pages show was looked at* with an invented country at 375 and 1440 pixels, light, dark and printed (`web/e2e/research-banking.spec.ts`).
