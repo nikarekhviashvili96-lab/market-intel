@@ -6,7 +6,7 @@
 import { Fragment } from "react";
 import type { LabValuation } from "@/lib/companies/lab-ask";
 import { cssText, paperViews } from "@/lib/companies/lab-paper";
-import { isMultiple, LAB, METHOD_WORDS, PAPER, RAIL, TAB_NAMES, TO_ONE_SHARE, type Method, type Tab } from "@/lib/companies/lab-words";
+import { LAB, METHOD_WORDS, PAPER, RAIL, TAB_NAMES, TO_ONE_SHARE, type Method, type Tab } from "@/lib/companies/lab-words";
 import type { Bar, Case, Field as Id, Mine, Num } from "@/lib/companies/valuation";
 import { mineOf } from "@/lib/companies/valuation-address";
 import { CASE_NAMES, dollars, FIELD_NAMES, reasonOf, SAY, unit } from "@/lib/companies/valuation-words";
@@ -35,14 +35,16 @@ type Its = {
   mine: Mine;
   /** The bars of the football field that the screen shows. */
   bars: Bar[];
+  /** The bars of the tab "Multiples": all of them, whichever methods were chosen. */
+  multiples: Bar[];
   /** The year the money flow stands on; null: its first. */
   year: string | null;
 };
 
-export default function Paper({ name, ticker, day, version, methods, valuation, which, mine, bars, year }: Its) {
+export default function Paper({ name, ticker, day, version, methods, valuation, which, mine, bars, multiples, year }: Its) {
   const views = valuation.lab!.views!;
   const { price, priceDay } = valuation;
-  const shown = paperViews(valuation, which, bars, hasFlow(views, which));
+  const shown = paperViews(valuation, which, multiples, hasFlow(views, which));
   const implied = methods.includes("implied");
   const view: Partial<Record<Tab, React.ReactNode>> = {
     summary: <Summary valuation={valuation} views={views} which={which} bars={bars} implied={implied} old={false} />,
@@ -51,7 +53,7 @@ export default function Paper({ name, ticker, day, version, methods, valuation, 
     dcf: <Dcf valuation={valuation} views={views} which={which} old={false} />,
     scenarios: <Scenarios valuation={valuation} views={views} bars={bars} old={false} />,
     sensitivity: <Sensitivity valuation={valuation} old={false} />,
-    multiples: <Field title={PAPER.multiples} bars={bars.filter(isMultiple)} price={price} old={false} opened />,
+    multiples: <Field title={PAPER.multiples} bars={multiples} price={price} old={false} opened />,
     "money-flow": <MoneyFlow views={views} which={which} old={false} only={year} />,
   };
   return (

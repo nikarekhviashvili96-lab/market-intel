@@ -74,7 +74,7 @@ export default function Lab({ company, name, ticker, bank, confirmed, version }:
           before={chosen?.methods ?? null}
           onCancel={chosen ? () => setChoosing(false) : null}
           onGenerate={(methods) => {
-            setChosen({ methods, day: formatDate(new Date().toISOString().slice(0, 10)), run: (chosen?.run ?? 0) + 1 });
+            setChosen({ methods, day: today(), run: (chosen?.run ?? 0) + 1 });
             setChoosing(false);
             top.current?.focus({ preventScroll: true });
           }}
@@ -98,6 +98,12 @@ export default function Lab({ company, name, ticker, bank, confirmed, version }:
       {chosen ? <Generated key={chosen.run} company={company} methods={chosen.methods} sheet={{ name, ticker, day: chosen.day, version }} onStands={setStands} /> : null}
     </>
   );
+}
+
+/** The reader's own day: after midnight in Tbilisi the UTC day is still the one before. */
+function today(): string {
+  const now = new Date();
+  return formatDate([now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-"));
 }
 
 /** What the printed document says of itself. */
@@ -191,7 +197,7 @@ function Generated({ company, methods, sheet, onStands }: { company: string; met
         ) : null}
       </div>
     </WorkingFrame>
-    {paper && stands === "now" && paper.of === shown && paper.which === which ? <Paper {...sheet} methods={methods} valuation={paper.of} which={which} mine={v.mine} bars={bars} year={paper.year} /> : null}
+    {paper && stands === "now" && paper.of === shown && paper.which === which ? <Paper {...sheet} methods={methods} valuation={paper.of} which={which} mine={v.mine} bars={bars} multiples={multiples} year={paper.year} /> : null}
     </>
   );
 }

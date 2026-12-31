@@ -2,14 +2,14 @@
 // why, the years of a wide table in parts that fit a sheet, and a text made safe for the head of every sheet. No figure is made here.
 import type { LabValuation } from "./lab-ask";
 import { isDrawn } from "./lab-picture";
-import { isMultiple, TABS, type Tab } from "./lab-words";
+import { TABS, type Tab } from "./lab-words";
 import type { Bar, Case } from "./valuation";
 import { CASE_NAMES } from "./valuation-words";
 
 export type Out = { tab: Tab; why: string };
 
 /** The views that have figures, in the order of the tabs, and the others with the reason. */
-export function paperViews({ lab, table }: LabValuation, which: Case, bars: Bar[], /** A year of the money flow can be drawn. */ flow: boolean): { views: Tab[]; out: Out[] } {
+export function paperViews({ lab, table }: LabValuation, which: Case, /** The bars of the tab "Multiples". */ multiples: Bar[], /** A year of the money flow can be drawn. */ flow: boolean): { views: Tab[]; out: Out[] } {
   const its = lab?.views?.cases[which];
   const years = its?.forecast?.years ?? [];
   const name = CASE_NAMES[which];
@@ -20,7 +20,7 @@ export function paperViews({ lab, table }: LabValuation, which: Case, bars: Bar[
     dcf: its?.discounting ? null : `${name} has no value, so there is no working to show.`,
     scenarios: null,
     sensitivity: lab?.one_at_a_time || table || lab?.growth_by_margin?.rows.length ? null : "Base has no value, so nothing can be moved around it.",
-    multiples: bars.some((bar) => isMultiple(bar) && isDrawn(bar)) ? null : "There are no figures; the football field under Scenarios says why.",
+    multiples: multiples.some(isDrawn) ? null : "There are no figures; the football field under Scenarios says why.",
     "monte-carlo": "It was not run; this view comes later.",
     "money-flow": flow ? null : "There are no forecast years to draw for this case.",
   };

@@ -100,6 +100,7 @@ export const PAPER = {
   noVersion: "Version of the rules and the calculation: not known, the site did not name it.",
   sources: "The company's own figures are from the reports it files with the SEC (www.sec.gov); every other source stands beside its assumption.",
   out: "Left out",
+  noYear: (name: string) => `${name} is shown, because no other year was chosen.`,
 };
 
 export const LAB = {

@@ -1,7 +1,7 @@
 // The whole valuation as PDF (SPEC-0028 REQ-2852, AC-2847): one document with every view that has figures in the order of the tabs, nothing to
 // press, nothing cut at the edge of an A4 sheet, the same from a phone and a computer, and no request of its own. INVENTED company, the
 // answers of tests/fixtures; no real database, no outside address.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { forPage } from "../lib/companies/valuation-service";
@@ -15,7 +15,7 @@ const FULL = read("valuation-lab-bars-sample"); // every bar drawn
 const SHEET = 680;
 
 let asked = 0;
-async function open(page: Page, whole: object, search: string, width: number) {
+async function open(page: Page, whole: object, search: string, width: number, choose?: (form: Locator) => Promise<void>) {
   asked = 0;
   await page.setViewportSize({ width, height: 900 });
   await page.route("**/api/companies/valuation", (route) => {
@@ -25,6 +25,7 @@ async function open(page: Page, whole: object, search: string, width: number) {
   await page.goto(`/companies/ZZFORG/valuation${search}`);
   await expect(page.getByTestId("lab-start")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save as PDF" }), "nothing to print before a valuation stands").toHaveCount(0);
+  await choose?.(page.getByTestId("lab-generate"));
   await page.getByTestId("lab-start").click();
   await expect(page.getByTestId("lab")).toHaveAttribute("data-phase", "ready");
 }
@@ -115,15 +116,96 @@ test("a computer and a phone give the same document: the strip, every view with 
   expect(texts[1]).toBe(texts[0]);
 });
 
-test("every bar drawn: Multiples stands in its place with each working, and nothing is cut", async ({ page }) => {
-  test.setTimeout(120_000);
-  await open(page, FULL, "", 1440);
+/** The bars of a football field: which ones, and which of them have a shape or a mark. */
+const barsOf = (field: Locator) => field.locator("[data-bar]").evaluateAll((all) => all.map((one) => `${(one as HTMLElement).dataset.bar} ${one.querySelector("[data-shape], [data-point]") ? "drawn" : "grey"}`));
+
+for (const peers of [true, false]) {
+  test(`every bar drawn, "Peer multiples" ${peers ? "chosen" : "not chosen"}: Multiples has the bars of its tab, each with its working, and nothing is cut`, async ({ page }) => {
+    test.setTimeout(120_000);
+    // the owner's own choice of peers: without it the method cannot be chosen at all
+    await page.goto("/companies/ZZFORG");
+    const block = page.getByTestId("peers");
+    await block.getByRole("button", { name: /the peers$/ }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(block.getByTestId("peers-which")).toContainText("Your choice.");
+    await open(page, FULL, "", 1440, (form) => form.getByRole("checkbox", { name: "Peer multiples" }).setChecked(peers));
+    await page.getByRole("tab", { name: "Multiples" }).click();
+    const tab = await barsOf(page.getByTestId("lab-multiples").getByTestId("lab-field"));
+    expect(tab.filter((one) => /^peers_.* drawn$/.test(one)), "the tab shows the peers' bars").toHaveLength(4);
+    await page.getByRole("tab", { name: "Scenarios" }).click();
+    const all = await barsOf(page.getByTestId("lab-field"));
+    expect(all.some((one) => /^peers_.* drawn$/.test(one)), "the football field shows them only when chosen").toBe(peers);
+    await save(page);
+    await onSheet(page);
+    const views = await paper(page).locator("[data-paper-view]").evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.paperView));
+    expect(views).toEqual(["summary", "forecast", "wacc", "dcf", "scenarios", "sensitivity", "multiples", "money-flow"]);
+    expect(await barsOf(paper(page).locator("[data-paper-view=multiples]")), "the paper has the bars of the tab").toEqual(tab);
+    expect(await barsOf(paper(page).locator("[data-paper-view=scenarios]"))).toEqual(all);
+    await expect(paper(page).locator("[data-paper-view=multiples] [data-testid=lab-bar-working]")).toHaveCount(tab.filter((one) => one.endsWith(" drawn")).length);
+    expect(await faults(page)).toEqual([]);
+  });
+}
+
+test.describe("a reader in Tbilisi at one in the morning", () => {
+  test.use({ timezoneId: "Asia/Tbilisi" });
+  test("the document has the reader's own day, not the day before", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-31T21:00:00Z"));
+    await open(page, TYPED, "?growth_base=12", 1440);
+    await expect(page.getByTestId("lab-chosen")).toContainText("Made on Jan 1, 2027");
+    await save(page);
+    await expect(paper(page).locator("header")).toContainText("made on Jan 1, 2027");
+    await expect(paper(page).getByTestId("lab-paper-about")).toContainText("Made on Jan 1, 2027");
+  });
+});
+
+/** Growth for ever of Base, one step up by the keyboard. */
+async function change(page: Page) {
+  await page.getByTestId("lab-rail").locator("[data-slider=growth_forever]").getByRole("slider").focus();
+  await page.keyboard.press("ArrowRight");
+}
+const value = (page: Page) => page.getByTestId("lab-strip").locator("[data-strip=value] dd").first().innerText();
+
+test("while a change is calculated there is no document with the old figures; after it the document has the new ones", async ({ page }) => {
+  await open(page, TYPED, "?growth_base=12", 1440);
   await save(page);
-  await onSheet(page);
-  const views = await paper(page).locator("[data-paper-view]").evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.paperView));
-  expect(views).toEqual(["summary", "forecast", "wacc", "dcf", "scenarios", "sensitivity", "multiples", "money-flow"]);
-  await expect(paper(page).locator("[data-paper-view=multiples] [data-testid=lab-bar-working]").first()).toBeVisible();
-  expect(await faults(page)).toEqual([]);
+  const before = await value(page);
+  let give = () => {};
+  const held = new Promise<void>((done) => { give = done; });
+  await page.route("**/api/companies/valuation", async (route) => {
+    await held;
+    await route.fulfill({ json: forPage(FULL) });
+  });
+  await change(page);
+  await expect(page.getByTestId("lab")).toHaveAttribute("data-phase", "asking");
+  await expect(paper(page), "the document made before is gone").toHaveCount(0);
+  await expect(page.locator("button", { hasText: "Save as PDF" })).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint"))); // the browser's own keys
+  await expect(paper(page), "and none is made").toHaveCount(0);
+  give();
+  await expect(page.getByTestId("lab")).toHaveAttribute("data-phase", "ready");
+  const after = await value(page);
+  expect(after).not.toBe(before);
+  await expect(paper(page)).toHaveCount(0);
+  await save(page);
+  await expect(paper(page).locator("[data-strip=value]")).toContainText(after);
+  await expect(paper(page).locator("[data-strip=value]")).not.toContainText(before);
+});
+
+test("after a refused change the document has the accepted answer", async ({ page }) => {
+  await open(page, TYPED, "?growth_base=12", 1440);
+  const before = await value(page);
+  const refused = structuredClone(FULL) as { answer: { refusals: object[] } };
+  refused.answer.refusals = [{ id: "growth_forever", case: "base", sentence: "Growth for ever is at or above the cost of capital." }];
+  await page.route("**/api/companies/valuation", (route) => route.fulfill({ json: forPage(refused) }));
+  await change(page);
+  await expect(page.getByTestId("lab-rail").getByTestId("valuation-refused").first()).toContainText("at or above the cost of capital");
+  await expect(page.getByTestId("lab")).toHaveAttribute("data-phase", "ready");
+  await save(page);
+  await expect(paper(page).locator("[data-strip=value]")).toContainText(before);
+  const used = paper(page).getByTestId("lab-paper-assumptions");
+  await expect(used.locator("[data-assumption=growth]")).toContainText("changed by me");
+  await expect(used.locator("[data-assumption=growth_forever]")).not.toContainText("changed by me");
+  await expect(paper(page).getByTestId("lab-changed")).not.toContainText("Growth for ever");
 });
 
 test("the money flow stands on the chosen year; a change takes the document away; the browser's own printing makes it too", async ({ page }) => {
@@ -134,6 +216,7 @@ test("the money flow stands on the chosen year; a change takes the document away
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
   await expect(paper(page).getByTestId("money-flow")).toHaveAttribute("data-year", "y4");
   await expect(paper(page).getByTestId("money-flow")).toHaveAttribute("data-playing", "no");
+  await expect(paper(page), "a year was chosen").not.toContainText("no other year was chosen");
   const sheets = pdf.match(/\/Type\s*\/Page\b/g)?.length ?? 0;
   expect(sheets, "several sheets, and not one for each table").toBeGreaterThan(4);
   expect(sheets).toBeLessThan(16);

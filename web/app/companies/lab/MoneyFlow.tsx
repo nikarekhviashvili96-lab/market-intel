@@ -5,6 +5,7 @@
 // figures add up: operating profit less tax less reinvestment is its free cash flow.
 import { SectionCard } from "@/app/components/SectionCard";
 import { forecastYears } from "@/lib/companies/cash-river";
+import { PAPER } from "@/lib/companies/lab-words";
 import type { Case, LabViews } from "@/lib/companies/valuation";
 import { CASE_NAMES } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ export default function MoneyFlow({ views, which, old, only }: { views: LabViews
         <div className={cn(old && "text-ink-3")} data-old={old ? "" : undefined}>
           {/* the case is the key: another case starts again at its own first year */}
           <CashRiver key={which} years={years} what="Forecast year" unit="Amounts as in the table of Forecast." testid="money-flow" first />
+          {only === null && one ? <p className="type-meta mt-2 text-ink-2">{PAPER.noYear(one.name)}</p> : null}
         </div>
       ) : (
         <p className="type-body text-ink-2 max-sm:px-3" data-testid="money-flow-none">No forecast years for this case, so there is no picture.</p>

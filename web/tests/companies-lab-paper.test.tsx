@@ -11,7 +11,7 @@ import Paper from "../app/companies/lab/Paper";
 import { cssText, paperViews } from "../lib/companies/lab-paper";
 import { readLabValuation } from "../lib/companies/lab-ask";
 import { isDrawn } from "../lib/companies/lab-picture";
-import { RAIL, TAB_NAMES, TABS, TO_ONE_SHARE } from "../lib/companies/lab-words";
+import { isMultiple, methodOf, RAIL, TAB_NAMES, TABS, TO_ONE_SHARE } from "../lib/companies/lab-words";
 import { CASES, type Case, type Mine } from "../lib/companies/valuation";
 import { FIELD_NAMES, reasonOf } from "../lib/companies/valuation-words";
 import { forPage } from "../lib/companies/valuation-service";
@@ -20,8 +20,8 @@ const read = (name: string) => readLabValuation(forPage((JSON.parse(readFileSync
 const typed = read("valuation-lab-sample"); // growth of Base typed as 12%; no multiples
 const full = read("valuation-lab-bars-sample"); // every bar drawn
 
-function paper(valuation = typed, { which = "base" as Case, mine = { base: { growth: "12" } } as Mine, year = null as string | null, version = "ab12cd34" as string | null } = {}) {
-  const { container } = render(<Paper name="Invented Forge" ticker="ZZFORG" day="Jan 1, 2027" version={version} methods={["dcf", "implied"]} valuation={valuation} which={which} mine={mine} bars={valuation.lab!.views!.football_field} year={year} />);
+function paper(valuation = typed, { which = "base" as Case, mine = { base: { growth: "12" } } as Mine, year = null as string | null, version = "ab12cd34" as string | null, bars = valuation.lab!.views!.football_field } = {}) {
+  const { container } = render(<Paper name="Invented Forge" ticker="ZZFORG" day="Jan 1, 2027" version={version} methods={["dcf", "implied"]} valuation={valuation} which={which} mine={mine} bars={bars} multiples={valuation.lab!.views!.football_field.filter(isMultiple)} year={year} />);
   return container.querySelector<HTMLElement>("[data-lab-paper]")!;
 }
 const viewsOf = (el: HTMLElement) => [...el.querySelectorAll("[data-paper-view]")].map((one) => one.getAttribute("data-paper-view"));
@@ -44,12 +44,20 @@ describe("the valuation on paper", () => {
     expect(lines[0]).toMatch(/^Multiples: /);
     expect(lines[1]).toMatch(/^Monte Carlo: /);
   });
+  it("peers that were not chosen stay under Multiples, as behind the tab, though the company's own multiple has no figures", () => {
+    const only = structuredClone(full);
+    const field = only.lab!.views!.football_field;
+    Object.assign(field.find(({ id }) => id === "own_multiples")!, { low: null, middle: null, high: null, reason: "No multiple of its own is stored." });
+    const el = paper(only, { mine: {}, bars: field.filter((bar) => methodOf(bar) !== "peers") });
+    expect([...el.querySelectorAll("[data-paper-view=multiples] [data-bar]")].map((one) => one.getAttribute("data-bar"))).toEqual(field.filter(isMultiple).map(({ id }) => id));
+    expect(el.querySelector("[data-testid=lab-left-out]")!.textContent).not.toContain("Multiples");
+  });
   it("a case without a value leaves out what it has no figures for", () => {
     const none = structuredClone(typed);
     const its = none.lab!.views!.cases.bear!;
     Object.assign(its, { summary: null, forecast: null, cost_of_capital: null, discounting: null });
     none.lab!.views!.history.years = [];
-    const { views, out } = paperViews(none, "bear", none.lab!.views!.football_field, hasFlow(none.lab!.views!, "bear"));
+    const { views, out } = paperViews(none, "bear", none.lab!.views!.football_field.filter(isMultiple), hasFlow(none.lab!.views!, "bear"));
     expect(views).toEqual(["summary", "scenarios", "sensitivity"]);
     expect(out.map(({ tab }) => tab)).toEqual(["forecast", "wacc", "dcf", "multiples", "monte-carlo", "money-flow"]);
     for (const { why } of out) expect(why).toMatch(/^[A-Z].*\.$/);
@@ -99,6 +107,12 @@ describe("the valuation on paper", () => {
     const third = first.replace("1", "3");
     expect(third).not.toBe(first);
     expect(at(third)).toBe(third);
+  });
+  it("without a chosen year one line says which year is shown and why; with one there is no such line", () => {
+    const line = "Forecast year 1 is shown, because no other year was chosen.";
+    expect(paper(typed).querySelector("[data-paper-view=money-flow]")!.textContent).toContain(line);
+    cleanup();
+    expect(paper(typed, { year: "y1" }).textContent).not.toContain("no other year was chosen");
   });
   it("a wide table is split by years: no table has more than seven columns", () => {
     const el = paper(full, { mine: {} });
