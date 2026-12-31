@@ -4,10 +4,11 @@
 // companies.industries and companies.peers in his own name; no
 // row is ever changed or deleted, and his newest one wins over every proposal. The role is asked here first, and the database
 // refuses anyone else by itself (policy insert_owner). Nothing is started and nobody outside is asked. The pages of Companies
-// are not in the cross-request cache, so there is no tag to mark.
+// are not in the cross-request cache, so there is no tag to mark. His words on the peers of the SEC's whole list (D-761 point 3) are rows of companies.peer_choices.
 import { refresh } from "next/cache";
 import { putOnList } from "@/lib/companies/add";
-import { UUID } from "@/lib/companies/load";
+import { cleanTicker } from "@/lib/companies/ask";
+import { loadPeerSet, sameTicker, schema, UUID, type Db } from "@/lib/companies/load";
 import { MOST_PEERS } from "@/lib/companies/peer-rules";
 import { parseChoice } from "@/lib/companies/playbooks";
 import { roleAnswer } from "@/lib/role";
@@ -87,4 +88,77 @@ export async function choosePeers(company: string, peers: string[]): Promise<Sav
   }
   refresh();
   return { ok: true };
+}
+
+const CIK = /^[1-9][0-9]{0,9}$/;
+
+/** One press on the peers of a company (D-761 point 3): new rows of companies.peer_choices in his own name. `words` says which, or why not. */
+async function sayOfPeers(company: string, words: (db: Db, own: { cik: string }) => Promise<{ peer_cik: string; choice: "confirmed" | "added" | "removed" }[] | Saved>): Promise<Saved> {
+  try {
+    const supabase = await createClient();
+    const role = await roleAnswer(supabase);
+    if (role.error) return SORRY;
+    if (role.data !== "owner") return NOT_YOURS;
+    if (typeof company !== "string" || !UUID.test(company)) return NOT_VALID;
+    const owner = (await supabase.auth.getUser()).data.user?.id;
+    if (!owner) return NOT_YOURS;
+    const db = schema(supabase);
+    const known = await db.from("company_list").select("*").eq("id", company);
+    if (known.error) return SORRY;
+    const own = known.data[0];
+    if (own?.kind !== "ordinary" || own.accounting_rules !== "us_gaap" || !own.cik) return NOT_VALID;
+    const found = await words(db, own);
+    if (!Array.isArray(found)) return found;
+    const { error } = await db.from("peer_choices").insert(found.map((word) => ({ company_id: company, created_by: owner, ...word })));
+    if (error) return error.code === "42501" ? NOT_YOURS : SORRY;
+  } catch {
+    return SORRY;
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** His set from before the list, by the SEC's numbers: it still counts. */
+async function before(db: Db, company: string): Promise<string[]> {
+  const old = await db.from("peers_current").select("place, peer_id, created_by").eq("company_id", company);
+  if (old.error) throw new Error("his peers could not be read");
+  const his = (old.data as { place: number; peer_id: string; created_by: string | null }[]).filter((row) => row.created_by !== null).sort((a, b) => a.place - b.place);
+  if (!his.length) return [];
+  const known = await db.from("company_list").select("*").in("id", his.map((row) => row.peer_id));
+  if (known.error) throw new Error("the companies could not be read");
+  return his.flatMap((row) => (known.data as { id: string; cik: string | null }[]).find(({ id }) => id === row.peer_id)?.cik ?? []);
+}
+
+/** Confirms the set he sees: every one of it must be in the set as it stands, so a stale page confirms nothing else. */
+export async function confirmPeers(company: string, peers: string[]): Promise<Saved> {
+  return sayOfPeers(company, async (db) => {
+    if (!Array.isArray(peers) || !peers.length || peers.length > MOST_PEERS || !peers.every((cik) => typeof cik === "string" && CIK.test(cik)) || new Set(peers).size !== peers.length) return NOT_VALID;
+    const { set } = await loadPeerSet(db, company, await before(db, company));
+    if (!peers.every((cik) => set.peers.some((peer) => peer.cik === cik))) return { ok: false, message: "Not saved: the peers have changed since this page was opened. Open it again." };
+    return peers.map((peer_cik) => ({ peer_cik, choice: "confirmed" }));
+  });
+}
+
+export async function removePeer(company: string, peer: string): Promise<Saved> {
+  return sayOfPeers(company, async () => (typeof peer === "string" && CIK.test(peer) ? [{ peer_cik: peer, choice: "removed" }] : NOT_VALID));
+}
+
+/** Adds a company of the SEC's stored list by its ticker, whether the site has read it or not. */
+export async function addPeer(company: string, ticker: string): Promise<Saved> {
+  return sayOfPeers(company, async (db, own) => {
+    const wanted = cleanTicker(ticker);
+    if (!wanted) return NOT_VALID;
+    const listed = await db.from("listings_current").select("cik, ticker, name").eq("ticker", sameTicker(wanted));
+    if (listed.error) return SORRY;
+    const cik = (listed.data[0] as { cik: string } | undefined)?.cik;
+    if (!cik) return { ok: false, message: `Not added: the site’s copy of the SEC’s list has no company with the ticker ${wanted}.` };
+    if (cik === own.cik) return { ok: false, message: "Not added: a company is not its own peer." };
+    const [bank, code] = await Promise.all([db.from("company_list").select("*").eq("cik", cik), loadPeerSet(db, company, await before(db, company))]);
+    if (bank.error) return SORRY;
+    if (bank.data[0]?.kind === "financial") return { ok: false, message: "Not added: a bank or an insurer stands only beside its own kind." };
+    const his = code.set.peers.filter((peer) => peer.his);
+    if (his.some((peer) => peer.cik === cik)) return { ok: false, message: `${wanted} is among the peers already.` };
+    if (his.length >= MOST_PEERS) return { ok: false, message: "Not added: six peers are the most. Remove one first." };
+    return [{ peer_cik: cik, choice: "added" }];
+  });
 }

@@ -55,11 +55,12 @@ ALLOWED = tuple(map(re.compile, (
     *map(re.escape, (TICKERS, EXCHANGES, *PAGES.values())),
     r"https://data\.sec\.gov/submissions/CIK[0-9]{10}\.json",
     r"https://data\.sec\.gov/api/xbrl/companyfacts/CIK[0-9]{10}\.json",
+    r"https://data\.sec\.gov/api/xbrl/frames/us-gaap/[A-Za-z]{1,200}/USD/CY20[0-9]{2}\.json",  # one figure of a year for every company (peers.py)
     # one report's folder: the list of its files, and the data file the SEC takes out of the report; no other file of it
     r"https://www\.sec\.gov/Archives/edgar/data/[1-9][0-9]{0,9}/[0-9]{18}/(?:index\.json|[a-z0-9][a-z0-9_-]{0,59}_htm\.xml)",
 )))
 _EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+")
-_ESCAPED = re.compile(r"\\+(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|[nrt])")
+_ESCAPED = re.compile(r"(?<!\\)\\+(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|[nrt])")
 _ROUNDS = 6  # an escape inside an escape inside an escape …
 _LONG_WORD = 8  # a single word of the line is looked for from this length on
 _LONG_NAME = 5  # a name of several words, with its spaces
@@ -116,13 +117,21 @@ def report_file(cik: int, accession: str, name: str) -> str:
     return f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession.replace('-', '')}/{name}"
 
 
+def frame(tag: str, year: int) -> str:
+    """One figure of a calendar year for every company that files it: the "frames" service of the page PAGES["services"]. FROM MEMORY: the
+    form of the address and of its answer (ingest/companies/peers.py reads it with care)."""
+    return f"https://data.sec.gov/api/xbrl/frames/us-gaap/{tag}/USD/CY{year}.json"
+
+
 # ── the reader ─────────────────────────────────────────────────────────────────────────────────────────────────────
 class Reader:
-    """One for a run. Only the tests give a transport, a clock, a sleep or another time limit."""
+    """One for a run. Only the tests give a transport, a clock, a sleep or another time limit. `also`: one more form of address, the annual
+    report itself (peers.REPORT), for the job and the proof of the peers; every other reader refuses it."""
 
-    def __init__(self, contact: str, *, transport: httpx.BaseTransport | None = None, clock: Callable[[], float] = time.monotonic,
+    def __init__(self, contact: str, *, also: tuple[re.Pattern[str], ...] = (), transport: httpx.BaseTransport | None = None, clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep, seconds: float = SECONDS) -> None:
         self._contact = checked(contact)
+        self._allowed = (*ALLOWED, *also)
         self._words, self._packed = _looks(self._contact)
         self._clock, self._sleep, self._seconds = clock, sleep, seconds
         self._last: float | None = None  # when the last request started
@@ -133,7 +142,7 @@ class Reader:
 
     def get(self, address: str) -> bytes:
         """The answer's bytes, unpacked."""
-        if not any(form.fullmatch(address) for form in ALLOWED):
+        if not any(form.fullmatch(address) for form in self._allowed):
             raise NotRead("the address is not one this reader may ask")
         if self._stopped:
             raise Stopped(self._stopped)
@@ -263,6 +272,7 @@ class Record:
     year_end_month: int | None
     business_country: str | None = None  # of its business address: ISO, two letters; None when it is not known for certain
     registered_country: str | None = None  # of its incorporation
+    industry: str = ""  # the SEC's own words for the code
 
 
 # The SEC's own two letters of a place, FROM MEMORY and not from a page we read. A state is the United States; a code that begins with a
@@ -304,14 +314,15 @@ def record_of(answer: Any) -> Record:
     if not isinstance(answer, dict) or not isinstance(answer.get("name"), str) or not (name := plain(answer["name"])):
         raise NotRead("the company's record has another shape than the one expected")
     tickers = answer.get("tickers")
-    code = str(answer.get("sic") or "").strip()
+    code, words = str(answer.get("sic") or "").strip(), answer.get("sicDescription")
     addresses = answer.get("addresses")
     business = addresses.get("business") if isinstance(addresses, dict) else None
     business = business if isinstance(business, dict) else {}
     return Record(name[:300], tuple(one for one in tickers if isinstance(one, str)) if isinstance(tickers, list) else (),
                   code if re.fullmatch(r"[0-9]{3,4}", code) else "", _year_end(answer.get("fiscalYearEnd")),
                   country_of(business.get("stateOrCountry"), business.get("stateOrCountryDescription")),
-                  country_of(answer.get("stateOfIncorporation"), answer.get("stateOfIncorporationDescription")))
+                  country_of(answer.get("stateOfIncorporation"), answer.get("stateOfIncorporationDescription")),
+                  plain(words)[:100].strip() if isinstance(words, str) else "")
 
 
 def plain(text: str) -> str:
