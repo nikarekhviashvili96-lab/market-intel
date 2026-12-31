@@ -27,8 +27,9 @@ applied; without it one line says so and everything is as before. What it needs 
                 was its fault. A fault of the new part leaves the list a company has (the new rule's as it is stored, or else the older
                 rule's), and is told at the end of the run. A company that has the
                 new rule's list (its stored rows carry a score) is not asked again whether enough is read, and leaves the new rule only
-                when its list has more than STAYS good proposals fewer than the turn asks: the choice of the two the second correctness
-                review offered, a margin, because it is read from what is stored and a number of nights would need a place to count them.
+                when its list has more than STAYS good proposals fewer than the turn asks in two runs in a row on different days: the
+                first such run stores the new rule's list as it is, the weak ones marked weak, and that stored list with its day is the
+                memory of it (lasting). A run that ends in a fault of the new rule in between is no run of the two and breaks no row.
   a failure     the SEC's refusal or silence is no attempt: the report it ended at is asked in the next run. A NEW annual report of a company
                 on the site that cannot be had or read leaves the names of the older one, with the older report's link, and is asked again
                 after RETRY_DAYS (names); a report in which no description is found, where an older one had it, leaves the older words and
@@ -356,6 +357,16 @@ def takes_over(new: int, old: int, has_it: bool = False) -> bool:
     return new + (STAYS if has_it else 0) >= min(GOOD_SET, old)
 
 
+def lasting(stored_good: int, stored_on: dt.date | None, old: int, today: dt.date) -> bool:
+    """Whether a company that has the new rule's list, and whose list of this run has too few good proposals to stay (takes_over), fell
+    short in the run before too: the list stored for it has too few as well, and was stored on an earlier day. Only then it goes back
+    to the older rule's list. So two proposals at the border at once, good one run and weak the next, do not send the company from one
+    rule to the other run by run, and a real loss costs one run more. A second run on the same day says nothing new, and neither does a
+    list whose day is not known. The stored list is held against the older rule's list of THIS run: how many good ones that had on the
+    day it was stored is kept nowhere; it changes only when a company comes to the SEC's list or its code changes."""
+    return stored_on is not None and stored_on < today and not takes_over(stored_good, old, True)
+
+
 class Peers:
     """One look at the peers of all companies on the site."""
 
@@ -616,7 +627,8 @@ class Peers:
         it has enough proposals that are not weak (takes_over); a fault of the new rule leaves the list the company has: the new rule's as
         it is stored, untouched, or else the older rule's. A company whose stored list
         is the new rule's (its rows carry a score) is not asked again whether it is ready, or a company that comes new to the SEC's list
-        would send it back for a night; and it leaves the new rule only by a clear margin (takes_over)."""
+        would send it back for a night; and it leaves the new rule only by a clear margin (takes_over) in two runs in a row on different
+        days (lasting)."""
         good = new = 0
         owns = self.owns()
         words = {row.industry_code: row.industry for row in self.filers.values() if row.industry}  # one on the site has its code from its reading, without them
@@ -645,9 +657,12 @@ class Peers:
                         rule = "old, not enough read"
                     else:
                         scored = peer_score.propose(own, others, facts)
-                        if scored and takes_over(sum(not peer_score.is_weak(one) for one in scored), sum(not peer.weak for peer in old), has_it):
+                        many, older = sum(not peer_score.is_weak(one) for one in scored), sum(not peer.weak for peer in old)
+                        is_enough = takes_over(many, older, has_it)
+                        # too few for the first time: the new rule's list stays, as it is now; an empty one is nothing to show
+                        if scored and (is_enough or has_it and not lasting(sum(not row[5] for row in stored), self.db.proposed_on(company), older, self.today)):
                             found = [(one.peer, peer_score.is_weak(one), one.score, json.dumps({name: str(value) for name, value in one.parts.items()})) for one in scored]
-                            rule = "new"
+                            rule = "new" if is_enough else "new, fewer good ones in this run only"
                         else:
                             rule = "old, the new has fewer good ones"
                 except Exception as exc:  # noqa: BLE001 — this company keeps the list it has: the new rule's, or else the older rule's
