@@ -36,7 +36,8 @@ COLUMNS = {
     "measures_current": ("id", "company_id", "measure_id", "measure_version", "unit", "segment", "basis", "fiscal_year", "period_start", "period_end",
                          "value", "currency", "reason", "detail", "notes", "restated", "failed_checks", "close_day", "close_price"),
     "measure_figures": ("measure_id", "figure_id", "company_id"),
-    "measure_definitions": ("id", "version", "label", "words", "unit", "places", "better", "source"),
+    "measure_definitions": ("id", "version", "label", "words", "expression", "unit", "places", "better", "source"),
+    "measure_names_current": ("measure_id", "short", "tells"),
     "lines": ("id", "version", "name", "meaning", "unit", "statement", "period"),
     "readings": ("id", "addition_id", "company_id", "started_at", "ended_at", "outcome", "detail"),
     "additions": ("id", "created_at", "ticker"),
@@ -45,6 +46,8 @@ COLUMNS = {
 QUARTERS = {"quarters_current": (
     "company_id", "kind", "item_id", "item_version", "unit", "fiscal_year", "quarter", "quarter_start", "quarter_end", "basis", "period_start", "period_end", "value",
     "currency", "calculated", "reason", "detail", "notes", "restated", "failed_checks", "figure_ids", "close_day", "close_price")}
+
+ONCE = ("measure_definitions", "measure_names_current", "lines")  # the registries stand in the first file alone
 
 
 def year_of(year: int) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -340,7 +343,7 @@ def made_beside() -> str:
     db.closes["ZZMILL"] = Close(dt.date(2026, 12, 23), Decimal("37.90"))
     db.ask("ZZFORG", "ZZMILL", "ZZLOSS")
     run(db, sec)
-    return written(db, {name: columns for name, columns in COLUMNS.items() if name not in ("measure_definitions", "lines")}, 0xD0000000, 500_000)
+    return written(db, {name: columns for name, columns in COLUMNS.items() if name not in ONCE}, 0xD0000000, 500_000)
 
 
 def made_by_quarter() -> str:
@@ -353,7 +356,7 @@ def made_by_quarter() -> str:
     db.closes["ZZVALE"] = Close(dt.date(2026, 12, 24), Decimal("52.30"))
     db.ask("ZZGRID", "ZZVALE")
     run(db, sec)
-    return written(db, {name: columns for name, columns in (COLUMNS | QUARTERS).items() if name not in ("measure_definitions", "lines")}, 0xE0000000, 1_000_000)
+    return written(db, {name: columns for name, columns in (COLUMNS | QUARTERS).items() if name not in ONCE}, 0xE0000000, 1_000_000)
 
 
 def main() -> None:

@@ -248,6 +248,25 @@ def test_a_changed_definition_under_an_old_version_stops_the_run_before_the_sec_
     assert world.sec.asked == []
 
 
+def test_the_everyday_names_are_stored_once_and_a_changed_one_is_a_new_row_that_recalculates_nothing(world: World) -> None:
+    world.run()
+    names = world.db.tables["measure_names"]
+    assert [(row["measure_id"], row["short"], row["tells"]) for row in names] == [(one.id, one.short, one.tells) for one in REGISTRY.measures.values()]
+    before = world.db.count("readings")
+    changed = replace(REGISTRY.measures["net_debt"], short="Debt after cash")
+    world.registry = replace(REGISTRY, measures={**REGISTRY.measures, "net_debt": changed})
+    assert world.run(refresh=True) == 0
+    assert world.db.count("readings") == {**before, "measure_names": before["measure_names"] + 1}, "no definition, no figure and no result is new"
+    assert world.db.names()["net_debt"][0] == "Debt after cash"
+
+
+def test_without_the_table_of_the_everyday_names_every_company_is_stored_and_the_run_is_red(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.db.broken = "measure_names"  # as on a database whose migration has not run
+    assert world.run() == 1
+    assert world.db.ends()[0][0] == "stored"
+    assert "the everyday names of the measures, DatabaseRefuses" in capsys.readouterr().out
+
+
 # ── the closing price ──────────────────────────────────────────────────────────────────────────────────────────────
 def test_the_stored_close_makes_the_multiples_and_is_named_only_where_it_is_used(world: World) -> None:
     world.db.closes["INV"] = Close(day("2026-05-29"), Decimal(120))

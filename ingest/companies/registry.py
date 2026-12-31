@@ -53,7 +53,9 @@ class Measure:
     id: str
     version: int
     label: str
+    short: str  # its everyday name on the page, and in `tells` the one sentence on what it says: words for the reader, not of the definition
     words: str
+    tells: str
     expression: str
     unit: str
     fits: tuple[str, ...]
@@ -249,7 +251,7 @@ def measures_of(found: dict[str, Any], lines: dict[str, Line]) -> dict[str, Meas
     places = tuple(found["places"])
     measures: dict[str, Measure] = {}
     for row in found["measures"]:
-        _row(row, ("version", "label", "words", "expression", "unit", "fits", "places", "better", "source"))
+        _row(row, ("version", "label", "short", "words", "tells", "expression", "unit", "fits", "places", "better", "source"))
         _one_of(row, "unit", MEASURE_UNITS)
         _one_of(row, "fits", KINDS)
         _one_of(row, "places", places)
@@ -260,6 +262,8 @@ def measures_of(found: dict[str, Any], lines: dict[str, Line]) -> dict[str, Meas
             raise RegistryError(f"{row['id']!r} is a line and a measure")
         if row["id"] in measures or row["label"] in {measure.label for measure in measures.values()}:
             raise RegistryError(f"the measure {row['id']!r} is defined twice")
+        if row["short"] in {measure.short for measure in measures.values()}:
+            raise RegistryError(f"the measure {row['id']!r} has the everyday name of another one: {row['short']!r}")
         measures[row["id"]] = Measure(**{**row, "fits": tuple(row["fits"]), "places": tuple(row["places"])},
                                       tree=expression(row["expression"], f"the measure {row['id']!r}"))
     _check_names(measures, lines)
