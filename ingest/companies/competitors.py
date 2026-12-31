@@ -39,6 +39,7 @@ VERSION = 3  # of these rules: a report looked through by older ones is looked t
 MOST_LETTERS = 12_000  # of one part on competition; without a clear next heading it ends there
 # "compete with", "competitors such as", "competition from": the name follows within one breath
 WITH_WHOM = r"\b[Cc]ompet(?:e|es|ed|ing|itors?|ition(?! (?:[Aa]uthorit|[Cc]ommission|[Bb]ureau|[Ll]aw|[Rr]ule|[Aa]ct\b)))\b[^.;:]{0,60}?\b(?:with|against|from|as|like|include|includes|including|are|is)\b[^.;:]*?(?<![\w-])"
+MOST_PLACES = 12  # passages remembered of one named company
 LONGEST = 600  # letters of a quote, as the table takes it
 _WORD = re.compile(r"[A-Za-z0-9&]+(?:'[A-Za-z]+)?")
 _SENTENCE = re.compile(r"(?<=[.!?;])(?<!Inc\.)(?<!Corp\.)(?<!Co\.)(?<!Ltd\.)(?<!U\.S\.)\s+(?=[A-Z\"'(])")
@@ -50,6 +51,7 @@ class Found:
     name: str  # as the report writes it
     quote: str
     times: int  # sentences on competition that name it
+    places: tuple[int, ...] = ()  # the passages that name it, at most MOST_PLACES: a paragraph, or the whole of one list of competitors
 
 
 class _Report(_Paragraphs):
@@ -203,7 +205,9 @@ def find(page: str, own: str, listed: Iterable[tuple[str, str]]) -> list[Found]:
     paragraphs, names = text_paragraphs(page), _names(listed)
     small = {word.upper() for text in paragraphs for word in re.findall(r"\b[a-z]{2,}\b", text)}
     found: dict[str, Found] = {}
-    for text, is_item in _parts(paragraphs):
+    place, in_list = -1, False
+    for at, (text, is_item) in enumerate(_parts(paragraphs)):
+        place, in_list = (place if is_item and in_list else at), is_item  # the items of one list are one passage
         for sentence in _SENTENCE.split(text):
             if OTHER_TIES.search(sentence) and not SPEAKS.search(sentence) and not is_item:
                 continue
@@ -211,7 +215,9 @@ def find(page: str, own: str, listed: Iterable[tuple[str, str]]) -> list[Found]:
             is_list = is_item or len({cik for cik, _, _ in there}) > 1 or len(text) < 150 and not SPEAKS.search(sentence)  # an item of a list under its introduction
             for cik, name in {cik: name for cik, name, is_whole in there if is_whole or is_list or re.search(WITH_WHOM + re.escape(name), sentence)}.items():
                 before = found.get(cik)
-                found[cik] = Found(cik, before.name if before else name, before.quote if before else quote(sentence, name), before.times + 1 if before else 1)
+                places = before.places if before else ()
+                found[cik] = Found(cik, before.name if before else name, before.quote if before else quote(sentence, name), before.times + 1 if before else 1,
+                                   places if place in places or len(places) >= MOST_PLACES else (*places, place))
     return sorted(found.values(), key=lambda one: -one.times)
 
 

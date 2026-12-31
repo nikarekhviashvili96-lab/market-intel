@@ -24,8 +24,9 @@ def test_the_migration_takes_the_words_of_the_code_and_touches_only_the_two_tabl
              r"create or replace view companies\.peer_proposals_current with \(security_invoker = true\) as select p\.\* from .*", r"grant insert \([\w, ]+\) on companies\.(?:filers|peer_proposals) to ingest_writer")
     assert [one for one in found if not any(re.fullmatch(form, one) for form in forms)] == [] and len(found) == 3 + 2 + 1 + 2
     lists = [re.findall(r"'([^']+)'", one) for one in re.findall(r"evidence (?:not )?in \(([^)]*)\)", MIGRATION)]
-    strong = [peers.NAMED, peer_score.NAMED_BY, peer_score.SELLS]
-    assert lists == [[*strong, *peers.EVIDENCE[1:]], strong, list(peers.WEAK), strong[:2]]
+    strong = [peers.NAMED, peer_score.NAMED_BY, peer_score.TOGETHER, peer_score.SELLS]
+    assert lists == [[*strong, *peers.EVIDENCE[1:]], strong, list(peers.WEAK), strong[:3]] and tuple(strong) == peer_score.STRONG
+    assert f"score <= {sum(peer_score.POINTS.values())})" in MIGRATION
     assert f"at most {peer_score.WORDS} words" in (Path(__file__).resolve().parents[1] / "supabase" / "migrations" / "20261231000900_spec0026_peer_score.sql").read_text(encoding="utf-8")
 GADGETS = {"gadgets": 900, "widgets": 700, "sprockets": 500}
 
@@ -73,11 +74,57 @@ def test_a_naming_from_either_side_and_the_business_weigh_more_than_code_and_siz
 
 
 def test_the_parts_add_up_to_a_hundred_and_no_part_alone_beats_a_naming() -> None:
-    assert sum(peer_score.POINTS.values()) == 100
+    assert sum(peer_score.POINTS.values()) == 115
     assert peer_score.POINTS["names it"] > max(value for name, value in peer_score.POINTS.items() if name != "names it")
     twin = Facts(public_float=Decimal(50 * BN), margin=Decimal("0.2"), growth=Decimal("0.1"), words=GADGETS, names=(Named("2", "q", LINK),))
-    [one] = peer_score.propose(OWN, [filer(2)], {"1": twin, "2": replace(twin, names=(Named("1", "q", LINK),))})
-    assert one.score == Decimal(100) and set(one.parts) == set(peer_score.POINTS)
+    facts = {"1": twin, "2": replace(twin, names=(Named("1", "q", LINK),))}
+    [one] = peer_score.propose(OWN, [filer(2)], facts)
+    assert one.score == Decimal(100) and set(one.parts) == set(peer_score.POINTS) - {"named together"}
+    [one] = peer_score.propose(OWN, [filer(2)], facts | {str(n): Facts(names=both(1, 2)) for n in range(3, 9)})
+    assert one.score == Decimal(115) and set(one.parts) == set(peer_score.POINTS) and one.peer.evidence == "named" and one.peer.quote == "q"
+
+
+def both(*ciks: int, place: int = 0) -> tuple[Named, ...]:
+    return tuple(Named(str(cik), f"We compete with Invented {cik}.", LINK, (place,)) for cik in ciks)
+
+
+def test_two_that_other_reports_name_as_competitors_in_one_passage_sell_in_one_market() -> None:
+    others = [filer(2, "2000", 30), filer(3, "2000", 30), filer(4, "2000", 30), filer(5, "2000", 30), filer(6, "3711", 900), filer(7, "3711", 20), filer(8, None, 5)]
+    facts = {"6": Facts(names=both(1, 2, 4)), "7": Facts(names=both(1, 2) + both(3, place=5)), "8": Facts(names=both(1, 2, 5)), "1": Facts(names=both(2, 3))}
+    found = {one.peer.cik: one for one in peer_score.propose(OWN, others, facts)}
+    assert found["2"].peer.evidence == "named" and found["2"].parts["named together"] == Decimal("12.0"), "its own word stands first, and the three reports add to it"
+    assert found["3"].peer.evidence == "named" and "named together" not in found["3"].parts, "named by a third in another passage: not together"
+    assert "4" not in found and "5" not in found, "one report alone, with a far size and a far code, proposes nobody"
+    del facts["1"]
+    found = {one.peer.cik: one for one in peer_score.propose(OWN, others, facts)}
+    assert found["2"].peer.evidence == "named together" and not peer_score.is_weak(found["2"]) and found["2"].parts["named together"] == Decimal("12.0")
+    assert found["2"].peer.reason.startswith("Three other companies name both as competitors, for example Invented 6 Inc.. Another industry"), "the largest is the example"
+    assert found["2"].peer.quote == "We compete with Invented 2." and found["2"].peer.link == LINK, "the third company's sentence on the peer"
+    assert [peer_score.SHARE_TOGETHER[min(n, 4) - 1] * 15 for n in (1, 2, 3, 4, 9)] == [Decimal("3.75"), 9, 12, 15, 15]
+    near = [filer(4, "2000", 100)]
+    [one] = peer_score.propose(OWN, near, facts)
+    assert one.peer.evidence == "size" and peer_score.is_weak(one) and one.peer.quote is None and one.parts["named together"] == Decimal("3.8")
+    assert one.peer.reason.startswith("Weak proposal, please check: a single other report names both. One other company names both as competitors. Another"), "a third that is not known by name is not named"
+    assert peer_score.propose(OWN, others, {"1": Facts(names=both(2, 3))} | {"2": Facts(names=both(1, 3))})[0].parts.get("named together") is None, "the two themselves are no third"
+
+
+def test_a_naming_by_a_far_smaller_company_weighs_less_and_the_companys_own_keeps_its_weight() -> None:
+    share = [peer_score.by_a_smaller(Decimal(100), Decimal(size)) for size in (400, 100, 34, 10, 3, 1, "0.1")]
+    assert share[:3] == [1, 1, 1] and share[3] > share[4] > share[5] == share[6] == peer_score.LEAST and Decimal("0.7") < share[3] < Decimal("0.8")
+    assert peer_score.by_a_smaller(Decimal(100), None) == peer_score.by_a_smaller(None, Decimal(1)) == Decimal("0.5")
+    names = (Named("1", "q", LINK),)
+    found = {one.peer.cik: one for one in peer_score.propose(OWN, [filer(2, "2000", "0.1"), filer(3, "2000", 900), filer(4, "3711", 100), filer(5, "2000", "0.1")],
+                                                             {"2": Facts(names=names), "3": Facts(names=names), "1": Facts(names=(Named("5", "q", LINK),))})}
+    assert found["2"].parts == {"named by it": Decimal("5.0")} and found["3"].parts["named by it"] == Decimal("20.0") and found["5"].parts == {"names it": Decimal("30.0")}
+    assert list(found) == ["5", "3", "4", "2"] and found["2"].peer.evidence == "named by it", "it is still a naming, with its quote, behind one of the same code and size"
+
+
+def test_the_size_alone_only_fills_the_list_up_to_four() -> None:
+    sized, coded = [filer(n, "2000", 100 + n) for n in range(10, 16)], [filer(n, "3711", 100) for n in range(2, 8)]
+    assert chosen(sized + coded[:5], {}) == [(str(n), "same code") for n in range(2, 7)], "four better ones and more: none by the size alone"
+    assert chosen(sized + coded[:2], {}) == [("2", "same code"), ("3", "same code"), ("10", "size"), ("11", "size")], "never more than needed to reach four"
+    assert chosen(sized[:3], {}) == [(str(n), "size") for n in (10, 11, 12)]
+    assert len(chosen(sized, {"6": Facts(names=both(1, 10))} | {})) == 4 and chosen(sized + coded[:4], {"99": Facts(names=both(1, 15))})[-1] == ("15", "size"), "a single report beside the size is more than the size alone"
 
 
 def test_size_margin_and_growth_only_order_those_that_already_fit() -> None:
@@ -93,6 +140,8 @@ def test_a_likeness_below_the_threshold_says_nothing() -> None:
     faint = {"gadgets": 100, **{f"other{chr(97 + n)}": 900 for n in range(20)}}
     assert peer_score.likeness(GADGETS, faint)[0] < peer_score.LIKE
     assert peer_score.counted("Gadgetry Corp makes gadgets; Gadgetry leads.", "GADGETRY CORP /DE/") == {"makes": 1, "gadgets": 1, "leads": 1}, "its own name is not what it sells"
+    assert peer_score.counted("Our Gizmox and iGadget lines: gadgets. President Smithson leads. Gadgets sell; gizmoxes too.") == {"lines": 1, "gadgets": 2, "leads": 1, "sell": 1, "gizmoxes": 1}, \
+        "a word never written in small letters is a name"
     [alone] = peer_score.propose(OWN, [filer(2, "2000", 100)], {})
     assert alone.peer.reason.startswith("Weak proposal, please check: only the size speaks for it. Another industry at the SEC: Trade 2000.")
     assert chosen([filer(2, "7372", 20)], {"1": Facts(words=GADGETS), "2": Facts(words=faint)}) == []

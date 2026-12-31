@@ -56,6 +56,16 @@ def test_a_list_of_short_lines_under_an_introduction_belongs_to_it() -> None:
     assert names("Our competitors include the following companies:", "Intel;", "Kroger; and", "Advanced Micro Devices.", "Employees", LONG + "Coca-Cola has many.") == ["2", "11", "9"]
 
 
+def test_each_named_company_carries_its_passages_and_the_items_of_one_list_are_one_passage() -> None:
+    page = report("Our competitors include the following companies:", "Intel;", "Kroger; and", "Advanced Micro Devices.", "Employees", LONG,
+                  "In groceries we compete with Kroger and Costco.", "In chips we compete with Intel Corporation.")
+    places = {one.cik: one.places for one in competitors.find(page, "1", LISTED)}
+    assert places["2"][0] == places["11"][0] == places["9"][0], "one list"
+    assert places["4"] == (places["11"][1],) and len(places["2"]) == 2 and places["2"][1] not in places["11"], "each paragraph is its own passage"
+    many = report(*(f"In field {n} we compete with Intel Corporation." for n in range(30)))
+    assert len(competitors.find(many, "1", LISTED)[0].places) == competitors.MOST_PLACES
+
+
 def test_every_item_of_a_list_of_competitors_counts_however_long_and_whatever_else_it_says() -> None:
     long = "•suppliers of " + "many invented kinds of things, " * 12 + "such as Intel Corporation, or Intel;"
     assert names(LONG, "Our current competitors include:", long, "•other suppliers, such as Kroger; and", "•Advanced Micro Devices, Inc.", "Patents", LONG + "Our supplier is Coca-Cola.") == ["2", "11", "9"]

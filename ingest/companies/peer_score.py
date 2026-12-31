@@ -5,7 +5,10 @@ The score, in points; a pair's score is the sum, and the parts are kept beside i
 
   part        most  what it is                                                   why this weight
   names it      30  the company names it as a competitor in its annual report    its own word is the best evidence there is, and it is rare
-  named by it   20  it names the company as a competitor in its own report       the same fact seen from the other side; less, for a small company names a large one freely
+  named by it   20  it names the company as a competitor in its own report       the same fact seen from the other side; less, for a small company names a large one freely:
+                    whole up to LEAGUE times smaller than the company, then falling evenly with the distance in revenue to LEAST of it at FAR times
+  named together 15 other companies name both as competitors in one passage      a third company's word that the two sell in one market, and the only word there is of two that
+                    of their reports: one 4, two 9, three 12, four or more 15     name nobody; one report alone is little, for one list may hold a supplier beside a rival
   sells         20  likeness of the two descriptions of the business (Item 1)    what they sell is what an analyst asks first; a count of words, so it never outweighs a naming
   code          10  the SEC's industry code: the same 10, three digits 6, two 3   one code holds makers of very different things, and near things have far codes
   revenue        8  how near the revenues of a year are, 0 beyond NEAR times      size makes two companies comparable, it does not make them rivals
@@ -13,9 +16,10 @@ The score, in points; a pair's score is the sum, and the parts are kept beside i
   margin         3  how near the operating margins are, 0 beyond 25 points        a tie-breaker between two that already fit
   growth         2  how near the growth of revenue is, 0 beyond 25 points         the same
 
-Order: the score, then the nearer revenue, then the SEC's number. Without a naming on either side and without a likeness of the business a
-proposal is weak and says "Weak proposal, please check", however well code and size fit. A bank stands only beside banks, one whose industry
-is not known nowhere, and size alone proposes only within peers.SIZE_ONLY times, as before. One company is one peer whatever its classes of
+The most is 115. Order: the score, then the nearer revenue, then the SEC's number. Without a naming on either side, or by two other reports
+together or more, and without a likeness of the business a proposal is weak and says "Weak proposal, please check", however well code and size fit. A bank stands only beside banks, one whose industry
+is not known nowhere, and size alone proposes only within peers.SIZE_ONLY times, as before, and only to fill the list up to FEWEST: one
+for which the size alone speaks comes after all others, and none comes when FEWEST others are there. One company is one peer whatever its classes of
 shares: peers are told apart by the SEC's number. A company that files no annual report (10-K) with the SEC, such as a foreign one, has no
 description here and is found by nothing of this: it is not proposed, and nothing stands in for it.
 
@@ -35,8 +39,9 @@ from decimal import Decimal
 from ingest.companies import peers
 from ingest.companies.peers import NAMED, Filer, Named, Peer
 
-NAMED_BY, SELLS = "named by it", "same business"  # two more words of evidence; the table takes them after migration 20261231000900
-POINTS = {"names it": 30, "named by it": 20, "sells": 20, "code": 10, "revenue": 8, "public float": 7, "margin": 3, "growth": 2}
+NAMED_BY, TOGETHER, SELLS = "named by it", "named together", "same business"  # three more words of evidence; the table takes them after migration 20261231000900
+STRONG = (NAMED, NAMED_BY, TOGETHER, SELLS)  # never weak
+POINTS = {"names it": 30, "named by it": 20, "named together": 15, "sells": 20, "code": 10, "revenue": 8, "public float": 7, "margin": 3, "growth": 2}
 LIKE = Decimal("0.10")  # a likeness below it says nothing: two reports of any trade share some words
 FULL = Decimal("0.30")  # a likeness from which the part counts whole: in the first real run two of one trade measured 0.15 to 0.20, and 0.40 was reached by nobody
 POINTS_APART = Decimal("0.25")  # of margin or growth: further apart counts nothing
@@ -45,9 +50,15 @@ MOST_LETTERS = 120_000  # of one description that are read
 SHOWN = 3  # shared words named in a reason
 WEAK_WORDS = "Weak proposal, please check: only the industry code and the size speak for it."
 WEAK_SIZE = "Weak proposal, please check: only the size speaks for it."
+WEAK_ONE = "Weak proposal, please check: a single other report names both."
+SHARE_TOGETHER = (Decimal("0.25"), Decimal("0.6"), Decimal("0.8"), Decimal(1))  # of the points, by the number of reports that name both
+LEAGUE, FAR, LEAST = 3, 100, Decimal("0.25")  # a naming by a company up to LEAGUE times smaller counts whole, from FAR times on LEAST of it
+FEWEST = 4  # peers up to which those are taken for which the size alone speaks
+MANY = ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
 _START = re.compile(r"item\s?1\s?[.:\-\u2013\u2014]{0,2}\s?(?:business)?\.?", re.IGNORECASE)
 _END = re.compile(r"item\s?(?:1a|1b|1c|2)\b", re.IGNORECASE)
 _WORD = re.compile(r"[a-z]{4,20}")
+_SMALL = re.compile(r"(?<![A-Za-z])[a-z]{4,20}(?![A-Za-z])")  # a word as it stands in small letters
 COMMON = frozenset("that this with from have were which their they also such other than these those will been including through under over more most our company".split())
 
 
@@ -90,9 +101,13 @@ def business(paragraphs: Sequence[str]) -> str:
 
 def counted(text: str, name: str = "") -> Counter[str]:
     """The words of a description. `name`: the company's own, whose words say who it is and not what it sells; the heaviest words of the
-    first real run were such, and another company that uses them names it, which is the evidence of a naming."""
+    first real run were such, and another company that uses them names it, which is the evidence of a naming. A word that the description
+    never writes in small letters is a name too, of a product, a person or an office ("President", in the list of the officers), and is not
+    counted: in the ten reports of run 52956696085 such words were the heaviest of most descriptions and were shared with nobody, or wrongly
+    (two retailers were 0.39 alike by the titles of their officers; without them 0.16, and two that sell advertising rose from 0.07 to 0.13)."""
     own = set(_WORD.findall(name.lower()))
-    return Counter(word for word in _WORD.findall(text[:MOST_LETTERS].lower()) if word not in COMMON and word not in own)
+    small = set(_SMALL.findall(text[:MOST_LETTERS]))
+    return Counter(word for word in _WORD.findall(text[:MOST_LETTERS].lower()) if word in small and word not in COMMON and word not in own)
 
 
 def weights(counts: Mapping[str, Mapping[str, int]]) -> dict[str, dict[str, int]]:
@@ -127,23 +142,53 @@ def close(one: Decimal | None, other: Decimal | None) -> Decimal:
     return max(Decimal(0), 1 - abs(one - other) / POINTS_APART) if one is not None and other is not None else Decimal(0)
 
 
-def parts(own: Filer, other: Filer, mine: Facts, its: Facts) -> tuple[dict[str, Decimal], tuple[str, ...]]:
-    """The points of each part that speaks for the pair, and the words both descriptions share."""
+def by_a_smaller(named: Decimal | None, namer: Decimal | None) -> Decimal:
+    """The share of its weight that a naming keeps when the one that names is smaller than the one named: 1 up to LEAGUE times, LEAST from
+    FAR times on, evenly between by the distance; a half when the two cannot be compared."""
+    if not named or not namer or named <= 0 or namer <= 0:
+        return Decimal("0.5")
+    apart = named / namer
+    if apart <= LEAGUE:
+        return Decimal(1)
+    return max(LEAST, 1 - (1 - LEAST) * (apart / LEAGUE).ln() / (Decimal(FAR) / LEAGUE).ln())
+
+
+def witnesses(own: str, facts: Mapping[str, Facts]) -> dict[str, list[tuple[str, Named]]]:
+    """The SEC's number of another company → the third companies whose report names it and `own` as competitors in one passage, each with
+    its naming of the other."""
+    found: dict[str, list[tuple[str, Named]]] = {}
+    for third, its in facts.items():
+        mine = next((one for one in its.names if one.cik == own), None) if third != own else None
+        if mine is None or not mine.places:
+            continue
+        for one in its.names:
+            if one.cik not in (own, third) and set(one.places) & set(mine.places):
+                found.setdefault(one.cik, []).append((third, one))
+    return found
+
+
+def parts(own: Filer, other: Filer, mine: Facts, its: Facts, together: int = 0) -> tuple[dict[str, Decimal], tuple[str, ...]]:
+    """The points of each part that speaks for the pair, and the words both descriptions share. `together`: how many reports of other
+    companies name both in one passage."""
     like, shared = likeness(mine.words, its.words)
     a, b = (own.industry_code or "").zfill(4), (other.industry_code or "").zfill(4)
     code = Decimal(1) if a == b else Decimal("0.6") if a[:3] == b[:3] else Decimal("0.3") if a[:2] == b[:2] else Decimal(0)
-    share = {"names it": Decimal(any(one.cik == other.cik for one in mine.names)), "named by it": Decimal(any(one.cik == own.cik for one in its.names)),
+    share = {"names it": Decimal(any(one.cik == other.cik for one in mine.names)), "named by it": by_a_smaller(own.revenue, other.revenue) if any(one.cik == own.cik for one in its.names) else Decimal(0),
+             "named together": SHARE_TOGETHER[min(together, len(SHARE_TOGETHER)) - 1] if together > 0 else Decimal(0),
              "sells": min(Decimal(1), like / FULL) if like >= LIKE else Decimal(0), "code": code, "revenue": near(own.revenue, other.revenue),
              "public float": near(mine.public_float, its.public_float), "margin": close(mine.margin, its.margin), "growth": close(mine.growth, its.growth)}
     return {name: (POINTS[name] * part).quantize(Decimal("0.1")) for name, part in share.items() if part > 0}, shared if like >= LIKE else ()
 
 
-def reason(own: Filer, other: Filer, its: Facts, found: Mapping[str, Decimal], shared: Sequence[str], weak: bool) -> str:
-    said = [WEAK_WORDS if "code" in found else WEAK_SIZE] if weak else []
+def reason(own: Filer, other: Filer, its: Facts, found: Mapping[str, Decimal], shared: Sequence[str], weak: bool, together: int = 0, example: str = "") -> str:
+    said = [WEAK_ONE if together else WEAK_WORDS if "code" in found else WEAK_SIZE] if weak else []
     if "names it" in found:
         said.append("The company names it as a competitor in its annual report.")
     if "named by it" in found:
         said.append("It names the company as a competitor in its own annual report.")
+    if together:
+        count = MANY[together - 1] if together <= len(MANY) else str(together)
+        said.append(f"{count} other {'company names' if together == 1 else 'companies name'} both as competitors{(': ' if together == 1 else ', for example ') + example if example else ''}.")
     if shared:
         said.append(f"Both describe {', '.join(shared)}.")
     industry = other.industry or f"code {other.industry_code}"
@@ -159,22 +204,30 @@ def reason(own: Filer, other: Filer, its: Facts, found: Mapping[str, Decimal], s
 def propose(own: Filer, others: Iterable[Filer], facts: Mapping[str, Facts]) -> list[Scored]:
     """At most peers.KEPT peers of `own`, the highest score first. `facts`: the SEC's number → what is known beyond the Filer."""
     mine, ranked = facts.get(own.cik, Facts()), []
-    for other in {one.cik: one for one in others if one.ticker}.values():
+    known = {one.cik: one for one in others if one.ticker}
+    seen = witnesses(own.cik, facts)
+    for other in known.values():
         if other.cik == own.cik or own.group is None or other.group != own.group:
             continue
         its = facts.get(other.cik, Facts())
-        found, shared = parts(own, other, mine, its)
+        # the one a reader knows best is the example: the largest, then the smaller number
+        by = sorted(seen.get(other.cik, ()), key=lambda one: (-(known[one[0]].revenue or 0) if one[0] in known else 0, int(one[0])))
+        found, shared = parts(own, other, mine, its, len(by))
         old = peers.evidence(own, other)
-        what = NAMED if "names it" in found else NAMED_BY if "named by it" in found else SELLS if "sells" in found else old
+        what = NAMED if "names it" in found else NAMED_BY if "named by it" in found else TOGETHER if len(by) > 1 else SELLS if "sells" in found else old
         if what is None:
-            continue  # nothing but a far size, or a far code, speaks for it
-        weak = what not in (NAMED, NAMED_BY, SELLS)
-        said = next((one for one in mine.names if one.cik == other.cik), None) or next((one for one in its.names if one.cik == own.cik), None)
-        peer = Peer(other.cik, other.ticker, other.name, what, reason(own, other, its, found, shared, weak), said.quote if said else None, said.link if said else None)
+            continue  # nothing but a far size, a far code or a single other report speaks for it
+        weak = what not in STRONG
+        said = next((one for one in mine.names if one.cik == other.cik), None) or next((one for one in its.names if one.cik == own.cik), None) or (by[0][1] if what == TOGETHER else None)
+        example = known[by[0][0]].name if by and by[0][0] in known else ""
+        peer = Peer(other.cik, other.ticker, other.name, what, reason(own, other, its, found, shared, weak, len(by), example), said.quote if said else None, said.link if said else None)
         apart = peers.times(own.revenue, other.revenue)
-        ranked.append(((-sum(found.values(), Decimal(0)), apart if apart is not None else Decimal("Infinity"), int(other.cik)), Scored(peer, sum(found.values(), Decimal(0)), found, shared)))
-    return [one for _, one in sorted(ranked, key=lambda row: row[0])][:peers.KEPT]
+        alone = what == peers.SIZE and not by  # the size alone speaks for it
+        ranked.append(((alone, -sum(found.values(), Decimal(0)), apart if apart is not None else Decimal("Infinity"), int(other.cik)), Scored(peer, sum(found.values(), Decimal(0)), found, shared)))
+    ranked.sort(key=lambda row: row[0])
+    better = sum(not row[0][0] for row in ranked)
+    return [one for _, one in ranked[:max(better, min(FEWEST, len(ranked)))]][:peers.KEPT]
 
 
 def is_weak(one: Scored) -> bool:
-    return one.peer.evidence not in (NAMED, NAMED_BY, SELLS)
+    return one.peer.evidence not in STRONG

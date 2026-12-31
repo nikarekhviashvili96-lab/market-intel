@@ -59,6 +59,7 @@ class Named:
     cik: str
     quote: str
     link: str
+    places: tuple[int, ...] = ()  # the passages of the report that name it (competitors.Found.places); the job does not store them yet
 
 
 @dataclass(frozen=True)

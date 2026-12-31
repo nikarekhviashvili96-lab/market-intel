@@ -1,6 +1,7 @@
 -- SPEC-0026 REQ-2613; the owner's order of 2026-12-31 (D-769 point 4: a better choice of peers) — room for the score of a proposed peer and for
--- two more words of evidence (ingest/companies/peer_score.py): 'named by it' (the peer names the company as a competitor in its own annual
--- report) and 'same business' (the two descriptions of the business are alike).
+-- three more words of evidence (ingest/companies/peer_score.py): 'named by it' (the peer names the company as a competitor in its own annual
+-- report), 'named together' (two or more other companies name both as competitors in one passage of their reports) and 'same business'
+-- (the two descriptions of the business are alike).
 --
 -- Adds: two nullable columns on companies.peer_proposals, four on companies.filers, the two columns at the end of the view
 -- peer_proposals_current, and the job's right to fill them. Widens: three checks of companies.peer_proposals, so that every row that is
@@ -20,15 +21,16 @@ alter table companies.peer_proposals drop constraint peer_proposals_check1;
 
 alter table companies.peer_proposals
   add constraint peer_proposals_evidence_check
-    check (evidence in ('named', 'named by it', 'same business', 'same code', 'related code', 'same code, other size', 'broad code', 'size')),
+    check (evidence in ('named', 'named by it', 'named together', 'same business', 'same code', 'related code', 'same code, other size', 'broad code', 'size')),
   -- a naming or a likeness of the business is never weak; a far size, a wide group or the size alone always is; the same or a neighbouring
   -- code is weak under the new rule (nothing but code and size speaks) and was not under the older one
   add constraint peer_proposals_weak_check
-    check ((not weak or evidence not in ('named', 'named by it', 'same business')) and (weak or evidence not in ('same code, other size', 'broad code', 'size'))),
-  -- the quote is the naming, from whichever of the two reports it stands in
+    check ((not weak or evidence not in ('named', 'named by it', 'named together', 'same business')) and (weak or evidence not in ('same code, other size', 'broad code', 'size'))),
+  -- the quote is the naming, from whichever report it stands in: the company's, the peer's, or for 'named together' a third company's that
+  -- names both (its sentence on the peer, with the link to that report)
   add constraint peer_proposals_quote_check
-    check ((evidence in ('named', 'named by it')) = (quote is not null) and (quote is null) = (link is null)),
-  add column score numeric check (score >= 0 and score <= 100),  -- the sum of the parts; empty: proposed by the older rule
+    check ((evidence in ('named', 'named by it', 'named together')) = (quote is not null) and (quote is null) = (link is null)),
+  add column score numeric check (score >= 0 and score <= 115),  -- the sum of the parts; empty: proposed by the older rule
   -- {"names it": "30.0", "sells": "12.5", …}: the points of each part that spoke, as text
   add column parts text check (jsonb_typeof(parts::jsonb) = 'object' and length(parts) <= 1000),
   add constraint peer_proposals_score_check check ((score is null) = (parts is null));
