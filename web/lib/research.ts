@@ -61,6 +61,11 @@ export type Figure = { label: string; shown: string; date: string | null; cites:
 export type FigureCell = {
   state: "found" | "calculated" | "not found" | "refused";
   shown: string | null;
+  /** An amount of money rounded for the eye, "GEL 79.2 bn"; `shown` is then the exact one. null: `shown` is short already, and
+   *  every report stored before 2026-12-31. */
+  short: string | null;
+  /** Older than twelve months at the run's day, and nothing newer was found. */
+  newestFound: boolean;
   date: string | null;
   scope: string | null;
   reason: string | null;
@@ -82,7 +87,10 @@ export type Banking = {
   keyFigures: Labelled[];
   /** `note`: which banks are of another date, and why no share of the largest was calculated. */
   banks: { date: string | null; rows: BankRow[]; top: Labelled[]; note: string | null };
-  soundness: { years: string[]; rows: Series[]; apart: Series[] };
+  /** `missing`: the ratios of which nothing was found; a report stored before 2026-12-31 has an empty row for each instead. */
+  soundness: { years: string[]; rows: Series[]; apart: Series[]; missing: string[] };
+  /** The sites that refused us while a figure was sought there, said once under the tables. */
+  refusedHosts: string[];
   note: string;
 };
 export type ReportBody = {
@@ -143,7 +151,8 @@ function strings(v: unknown, least: number, most: number, length: number): strin
   insist(Array.isArray(v) && v.length >= least && v.length <= most);
   return v.map((entry) => said(entry, length));
 }
-const PUBLISHERS = ["Official", "International body", "Press"];
+/** "Company": a bank's own report or site, from which a figure of that bank was read (ingest/research/fields.py `is_own_site`). */
+const PUBLISHERS = ["Official", "International body", "Company", "Press"];
 
 /** A list of short lines, or the one line of an older report. */
 function readNotCovered(raw: unknown): NotCovered | null {
@@ -191,7 +200,7 @@ function readBanking(raw: unknown, citesOf: (entry: Record<string, unknown>) => 
     const [shown, hosts] = [maybe(c.shown, 200), strings(c.hosts, state === "refused" ? 1 : 0, 50, 260)];
     insist(isThere === (shown !== null) && (state === "found") === (c.rests_on !== undefined) && (state === "calculated") === (c.of !== undefined));
     return {
-      state, shown, hosts, date: fieldDate(c.date), scope: maybe(c.scope, 60), reason: maybe(c.reason, 300),
+      state, shown, hosts, short: isThere ? maybe(c.short, 60) : null, newestFound: c.newest_found === true, date: fieldDate(c.date), scope: maybe(c.scope, 60), reason: maybe(c.reason, 300),
       cites: state === "found" ? citesOf(c) : [],
       pressOnly: isPressOnly(c), notReviewed: c.not_reviewed === true,
       formula: state === "calculated" ? said(c.formula, 200) : null,
@@ -213,7 +222,8 @@ function readBanking(raw: unknown, citesOf: (entry: Record<string, unknown>) => 
   return {
     keyFigures: each(raw.key_figures, 40, labelled, 1),
     banks: { date: fieldDate(banks.date), rows: each(banks.rows, 10, (r) => ({ bank: said(r.bank, 200), assets: cell(r.assets), share: cell(r.share), owner: cell(r.owner), systemic: cell(r.systemic) })), top: each(banks.top, 2, labelled), note: maybe(banks.note, 1000) },
-    soundness: { years, rows: each(soundness.rows, 12, series), apart: each(soundness.apart, 60, series) },
+    soundness: { years, rows: each(soundness.rows, 12, series), apart: each(soundness.apart, 60, series), missing: soundness.missing === undefined ? [] : strings(soundness.missing, 0, 12, 120) },
+    refusedHosts: raw.refused_hosts === undefined ? [] : strings(raw.refused_hosts, 0, 50, 260),
     note: said(raw.note, 400),
   };
 }

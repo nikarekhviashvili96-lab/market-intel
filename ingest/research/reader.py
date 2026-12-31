@@ -350,7 +350,7 @@ class Reader:
         return self._opened(document, instead_of)
 
     def _refused_too(self, refusal: dict[str, Any]) -> None:
-        """Which sessions met it: a table says for its own figures that a site refused (banking.refused)."""
+        """Which sessions met it: a figure is "refused" only where a session that met the refusal names it (banking.refused)."""
         if self._session not in (met := refusal.setdefault("sessions", [])):
             met.append(self._session)
 
@@ -599,7 +599,8 @@ def checked(folder: Path) -> check.Record:
             if r["address"] in refused[:check.MAX_REFUSED] and r["address"] not in refused_by.setdefault(session, []):
                 refused_by[session].append(r["address"])
     return check.Record(documents, parts, tuple(d["address"] for d in record.documents if d["unreadable"]),
-                        refused[:check.MAX_REFUSED], max(0, len(refused) - check.MAX_REFUSED), refused_by)
+                        refused[:check.MAX_REFUSED], max(0, len(refused) - check.MAX_REFUSED), refused_by,
+                        {r["number"]: r["address"] for r in record.refusals if r["address"] in refused[:check.MAX_REFUSED]})
 
 
 def _is_known_body(address: str) -> bool:

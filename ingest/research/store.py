@@ -185,6 +185,16 @@ def _refused_by(value: Any, given: Mapping[str, Any], record: check.Record) -> d
     return {session: addresses for session, addresses in value.items() if session in given}
 
 
+def _refusal_numbers(value: Any, record: check.Record) -> dict[int, str]:
+    """A refusal's number → its address: numbers as the reader counts them and addresses of the run's own list. A result
+    sealed before 2026-12-31 has none: then no figure says that a site refused."""
+    if not isinstance(value, dict) or len(value) > check.MAX_REFUSED or not all(isinstance(n, str) and n.isascii() and n.isdigit() and len(n) <= 6 for n in value):
+        raise ValueError("not the numbers of the refusals")
+    if any(not isinstance(address, str) or address not in record.refused for address in value.values()):
+        raise ValueError("a refusal nobody met")
+    return {int(number): address for number, address in value.items()}
+
+
 def _usage(value: Any, ran: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     if not isinstance(value, dict) or set(value) != set(ran):
         raise ValueError("not the use of the sessions")
@@ -209,7 +219,8 @@ def _planned(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     if banking.is_asked(request):
         opened = [dt.datetime.fromisoformat(_time(d["opened_at"])).astimezone(dt.UTC) for d in result["documents"]]
         # the run's day, for a figure dated after it is one for later (bank_tables.tables)
-        record = dataclasses.replace(record, refused_by=_refused_by(result["refused_by"], given, record), day=max(opened).date().isoformat() if opened else None)
+        record = dataclasses.replace(record, refused_by=_refused_by(result["refused_by"], given, record),
+                                     refusal_numbers=_refusal_numbers(result.get("refusal_numbers", {}), record), day=max(opened).date().isoformat() if opened else None)
     if type(result["at_limit"]) is not bool:
         raise ValueError("at the limit or not")
     try:

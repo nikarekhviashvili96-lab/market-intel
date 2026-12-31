@@ -23,7 +23,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ingest.research import banking, check, doubts, fetch, findings, form, gaps, plan, reader, report, roles, shown
+from ingest.research import bank_tables, banking, check, doubts, fetch, findings, form, gaps, plan, reader, report, roles, shown
 
 TBILISI = dt.timezone(dt.timedelta(hours=4))
 REQUEST, PLAN, STATE = "request.json", "plan.json", "rounds.json"
@@ -160,7 +160,7 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
     lost = {q for had in _silent(folder, found).values() for q in had}
     done, still = gaps.answered(found.statements, made.questions), {gap.question for gap in still_open(folder, found, country)}
     old, by_code = made.questions[:before], made.questions[added:]
-    lacks = banking.missing(found.statements) if banking.holds(made.questions) else {}
+    lacks = banking.missing(found.statements, _today(now)) if banking.holds(made.questions) else {}
     no_figure = [q["id"] for q in old if q["figure"] and q["id"] not in done or q["id"] in lacks]
     ids = list(dict.fromkeys([*(q["id"] for q in old if q["main"] and q["id"] in {*still, *lost, *no_figure}),  # every open main question first
                               *(q["id"] for q in old if q["id"] in lost), *no_figure, *(q["id"] for q in old if q["id"] in still), *thin,
@@ -232,7 +232,7 @@ def third(folder: Path, country: str, now: dt.datetime) -> list[str]:
     found = found_so_far(folder)
     wanted = gaps.main_open(still_open(folder, found, country))
     if banking.holds(the_plan(folder).questions):
-        wanted = list(dict.fromkeys([*wanted, *banking.without_a_needed_one(found.statements)]))
+        wanted = list(dict.fromkeys([*wanted, *banking.without_a_needed_one(found.statements, _today(now))]))
     ids = [q for share in _shares(folder, found, wanted, 1, MOST_THIRD) for q in share]
     if not ids or not _has_room(folder, now, roles.THIRD):
         return []
@@ -263,14 +263,18 @@ def _material(folder: Path, made: plan.Plan, found: findings.Found, country: str
     """What a session of a later round is given: its questions with what is known of each, the run's documents, and what
     a session that ended without an answer had opened for them."""
     counted = {gap.question: gap for gap in still_open(folder, found, country)}
-    lacks = banking.missing(found.statements) if banking.holds(made.questions) else {}
+    lacks = banking.missing(found.statements, _today(now)) if banking.holds(made.questions) else {}
+    old = banking.old(found.statements, _today(now)) if lacks else {}
     questions = []
     for q in made.questions:
         if q["id"] in ids:
             gap = counted.get(q["id"])
             asked = _asked(q, made)
             if "fields" in asked:
-                asked["fields"] = [f for f in asked["fields"] if f["what"] in lacks.get(q["id"], ())]  # those that are still missing
+                # those that are still missing, and those of which only an old one is there: with the date to be newer than
+                asked["fields"] = [{**f, **({"newer_than": old[f["what"]]} if f["what"] in old else {})} for f in asked["fields"] if f["what"] in lacks.get(q["id"], ())]
+            if q["id"] == "q2" and "fields" in asked and (bare := banking.banks_without_assets(found.statements)):
+                asked["banks_without_assets"] = bare[:bank_tables.MOST_BANKS]
             questions.append({**asked, "searches_that_count": gap.searches if gap else 0,
                               "a_search_in_the_official_language_counts": gap.has_local if gap else False,
                               "statements_there": [{"id": s["id"], "text": s["text"], "figure": s["figure"]} for s in found.statements if s["question"] == q["id"]]})

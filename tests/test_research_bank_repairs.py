@@ -50,11 +50,12 @@ def test_a_smaller_bank_of_another_date_stands_below_and_costs_no_share() -> Non
     assert [r[1] for r in top(larger_than_the_fifth)] == ["48.0%", None]  # it could be one of the five, never of the three
 
 
-def test_the_newest_group_stands_first_and_the_largest_bank_is_never_cut_off() -> None:
+def test_the_tables_own_date_stands_first_and_the_largest_bank_is_never_cut_off() -> None:
+    """The owner's order of 2026-12-31, point 4: the table begins with the largest bank of its own date; before it the newest group stood first."""
     made = banks(*(bank(f"Bank {chr(65 + n)}", str(100 + n)) for n in range(12)), bank("Old Bank", "900", "2024-12-31"), bank("New Bank", "5", "2026-06-30"))
     assert [r["bank"] for r in made["rows"]] == [*(f"Bank {c}" for c in "LKJIHGFED"), "Old Bank"]
     made = banks(bank("Bank A", "100"), bank("New Bank", "5", "2026-06-30"), bank("Bank B", "90"))
-    assert [r["bank"] for r in made["rows"]] == ["New Bank", "Bank A", "Bank B"] and made["date"] == "2025-12-31"
+    assert [r["bank"] for r in made["rows"]] == ["Bank A", "Bank B", "New Bank"] and made["date"] == "2025-12-31"
 
 
 # ── 4. the total of all banks only ─────────────────────────────────────────────────────────────────────────────────
@@ -142,7 +143,7 @@ def test_one_row_of_a_series_is_of_one_definition() -> None:
     assert made["years"] == ["2025"] and [c["shown"] for c in row["cells"].values()] == ["3.1%"] and row["method"] == ["90 days past due"]
     assert [(c["date"], c["shown"]) for c in row["other_dates"]] == [("2024", "9.9%"), ("2023", "5%")] and made["apart"] == []
     two = bank_tables.tables([ratio("npl", "3.1", "2025", method="90 days past due"), ratio("npl", "9.9", "2025", method="stage 3 loans"), ratio("npl", "9.7", "2024", method="stage 3 loans")])["soundness"]
-    assert [[c["shown"] for c in r["cells"].values()] for r in (*two["rows"][3:4], *two["apart"])] == [[None, "3.1%"], ["9.7%", "9.9%"]] or [[c["shown"] for c in r["cells"].values()] for r in (*two["rows"][3:4], *two["apart"])] == [["9.7%", "9.9%"], [None, "3.1%"]]
+    assert [[c["shown"] for c in r["cells"].values()] for r in (*two["rows"][:1], *two["apart"])] == [[None, "3.1%"], ["9.7%", "9.9%"]] or [[c["shown"] for c in r["cells"].values()] for r in (*two["rows"][:1], *two["apart"])] == [["9.7%", "9.9%"], [None, "3.1%"]]
 
 
 # ── 11. two sources that disagree ──────────────────────────────────────────────────────────────────────────────────
@@ -203,7 +204,7 @@ def test_the_page_gets_what_stands_beside_a_figure_with_its_source() -> None:
 def test_the_runs_day_is_the_day_its_last_document_was_opened() -> None:
     later, now = stored("deposit_limit", "100000", "2028-01-01", "none", id="f1"), stored("deposit_limit", "50000", "2026-01-01", "none", id="f2")
     assert check.Record({}, []).day is None
-    made = banking.tables([{"field": later}, {"field": now}, {"id": "s1"}], check.Record({}, [], day=TODAY), {})
+    made = banking.tables([{"field": later}, {"field": now}, {"id": "s1"}], check.Record({}, [], day=TODAY), {}, {})
     assert key(made, "deposit_limit")["field"] == "f2" and fields.parsed(TODAY)
 
 

@@ -38,7 +38,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Any
 
-from ingest.research import check, figures, form
+from ingest.research import check, fetch, figures, form
 from ingest.research import text as t
 
 SCALES = {"one": "", "thousand": "thousand", "million": "million", "billion": "billion", "trillion": "trillion"}
@@ -303,6 +303,26 @@ def _name_words(name: str) -> list[str]:
     return [w for w in re.findall(r"\w+", t.fold(name).casefold()) if w not in _NO_NAME]
 
 
+_LEGAL_FORM = frozenset("jsc ojsc cjsc pjsc llc plc ltd inc ag sa nv joint stock company".split())
+COMPANY = "company"  # the label of a bank's figure read on the bank's own site
+
+
+def is_own_site(bank: str, address: str) -> bool:
+    """The site carries the bank's name (the owner's order of 2026-12-31, point 8): one label of its host, hyphens apart, is
+    the name written in one piece, with or without the word "bank" or "group", or holds the whole name of eight letters or
+    more. "Firefly Bank JSC" is at home at fireflybank.example and firefly.example, never at fireflynews.example."""
+    try:
+        host = fetch.host(fetch.plain(address))
+    except fetch.NotRead:
+        return False
+    words = [w for w in re.findall(r"[^\W_]+", t.fold(bank).casefold()) if w not in _LEGAL_FORM]
+    whole = "".join(words)
+    bare = "".join(w for w in words if w not in ("bank", "banks", "the", "of", "group"))
+    names = {whole, *((bare, f"{bare}bank", f"bank{bare}", f"{bare}group") if len(bare) >= 4 else ())}
+    labels = [label.replace("-", "") for label in host.removeprefix("www.").split(".")[:-1]]
+    return bool(whole) and any(label in names or len(whole) >= 8 and whole in label for label in labels)
+
+
 def _holds_name(name: str, said: str) -> bool:
     """Every word of a name that is its own stands in the text, whole."""
     there = set(re.findall(r"\w+", said.casefold()))
@@ -421,6 +441,8 @@ def _judge(given: Mapping[str, Any], read: check._Read, questions: Sequence[str]
         kept["currency_said"] = given["currency"]
         kept["currency"] = amount.unit if amount and figure.unit == _MONEY else None
         kept["label"] = read.label(given["document"])
+        if kept["label"] == "press" and given["bank"] is not None and is_own_site(given["bank"], read.address(given["document"])):
+            kept["label"] = COMPANY  # the bank's own report or site: no authority, and no press either
         return [], kept, lost
     return lost or [VALUE], None, []
 
@@ -444,6 +466,29 @@ def check_fields(given: Any, read: check._Read, questions: Sequence[str], checke
         found.problems += [f"f{number}: {rule}" for rule in lost]
         found.rules.update(lost)
     return found
+
+
+# Figures that are published every month or quarter: one older than twelve months is looked for again, and the page says of
+# it "newest found" (the owner's order of 2026-12-31, point 1). A limit of a law may be old and in force: it is none of them.
+CURRENT = frozenset(("banks", "assets", "bank_assets", "car", "tier1", "cet1", "npl", "roa", "roe", "loans", "deposits"))
+OLD_AFTER_MONTHS = 12
+
+
+def period_end(date: str | None) -> tuple[int, int, int] | None:
+    """Year, month and day on which the period the date names ends: a year with its December, a quarter with its last
+    month, a month with a day no month has more of."""
+    told = parsed(date)
+    return (told[0], told[3] * 3 if told[3] else told[1] or 12, told[2] or 31) if told else None
+
+
+def is_old(date: str | None, today: str | None) -> bool:
+    """The period the date names ended more than twelve months before the run's day. Without a date or without a day of
+    the run nobody can say."""
+    ends, now = period_end(date), parsed(today)
+    if not ends or not now:
+        return False
+    months = (now[0] - ends[0]) * 12 + now[1] - ends[1]
+    return months > OLD_AFTER_MONTHS or months == OLD_AFTER_MONTHS and (now[2] or 1) > ends[2]
 
 
 def amount(stored: Mapping[str, Any]) -> Decimal | None:
