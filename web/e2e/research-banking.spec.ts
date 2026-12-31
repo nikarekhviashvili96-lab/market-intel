@@ -64,11 +64,22 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
           sheet: getComputedStyle(document.querySelector("main")!.closest("body > div")!).getPropertyValue("page"),
         }));
         expect(paper).toEqual({ sides: ["0px0px"], tied: 0, sheet: "report" });
+        // the browser prints its own lines (date, title, address) only in a margin that the page's own boxes leave free
+        const boxes = await page.evaluate(() => {
+          const all = (rules: CSSRuleList): CSSRule[] => [...rules].flatMap((rule) => [rule, ...("cssRules" in rule ? all(rule.cssRules as CSSRuleList) : [])]);
+          const sheet = [...document.styleSheets].flatMap((s) => all(s.cssRules)).find((rule) => rule instanceof CSSPageRule && rule.selectorText === "report")!;
+          return [...(sheet as unknown as CSSGroupingRule).cssRules].map((rule) => (rule as unknown as { name: string }).name).sort();
+        });
+        expect(boxes).toEqual(expect.arrayContaining(["bottom-center", "bottom-left", "bottom-right", "top-center", "top-left", "top-right"]));
+        // what a calculated figure is made of, its exchange rate with the source, is on paper too
+        await expect(page.getByTestId("research-calculated").filter({ hasText: "512.04 pesos" }).locator("li", { hasText: "512.04 pesos" })).toBeVisible();
         await page.emulateMedia({ media: null });
-        await page.evaluate(() => { window.print = () => { document.documentElement.dataset.file = document.title; window.dispatchEvent(new Event("afterprint")); }; });
+        await page.evaluate(() => { window.print = () => { document.documentElement.dataset.file = document.title; }; }); // it returns at once, as on some phones
         const before = await page.title();
         await page.getByRole("button", { name: "Save as PDF", exact: true }).click();
         await expect(page.locator("html")).toHaveAttribute("data-file", "Freedonia — Banking Sector Overview");
+        await page.getByRole("button", { name: "Save as PDF", exact: true }).click(); // a second press before the first window is closed
+        await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
         expect(await page.title(), "the page has its own title again").toBe(before);
         await page.pdf({ path: "test-results/screens/research-banking.pdf", preferCSSPageSize: true });
       }

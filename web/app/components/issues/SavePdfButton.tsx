@@ -5,11 +5,17 @@
 // 36 from Tailwind's `sm`), reached by keyboard as any button is, and left off the paper itself.
 // The browser names the file after the page's title, which is the site's name everywhere: for as long as its window is open
 // the title is the report's own heading (the owner's order of 2026-12-31, D-768).
+let before: string | null = null; // the page's own title while a window is open: a second press must not take the heading for it
+function putBack() {
+  if (before !== null) document.title = before;
+  before = null;
+}
 function print() {
-  const [before, own] = [document.title, document.querySelector("main h1")?.textContent?.trim()];
+  const own = document.querySelector("main h1")?.textContent?.trim();
   if (own) {
+    before ??= document.title;
     document.title = own;
-    window.addEventListener("afterprint", () => { document.title = before; }, { once: true });
+    window.addEventListener("afterprint", putBack, { once: true });
   }
   window.print();
 }
