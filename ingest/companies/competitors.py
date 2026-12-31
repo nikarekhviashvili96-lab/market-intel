@@ -71,7 +71,7 @@ class Found:
 
 
 class TooSlow(sec.NotRead):
-    """A report could not be cut into paragraphs in PARSE_SECONDS: it counts as one nobody can read."""
+    """A report could not be cut into paragraphs in PARSE_SECONDS, or would not be: it counts as one nobody can read."""
 
 
 class _Report(_Paragraphs):
@@ -83,13 +83,18 @@ class _Report(_Paragraphs):
 
 
 def text_paragraphs(page: str, clock: Callable[[], float] = time.monotonic) -> list[str]:
-    """The paragraphs of a report that hold a letter, at most MOST_PARAGRAPHS; TooSlow when the parser needs longer than PARSE_SECONDS."""
+    """The paragraphs of a report that hold a letter, at most MOST_PARAGRAPHS; TooSlow when the parser needs longer than PARSE_SECONDS,
+    or would at the end."""
     reader, started = _Report(), clock()
     page = _STRAY.sub("&lt;", page)
     for first in range(0, len(page), _CHUNK):
         reader.feed(page[first:first + _CHUNK])
         if clock() - started > PARSE_SECONDS:
             raise TooSlow("the report could not be cut into paragraphs in time")
+    # what opens and is never closed ("<!--x>", "<![CDATA[x>") is kept unread to the end, and close() searches all of it again for each: no clock
+    # can stop that inside the call
+    if len(reader.rawdata) > MOST_TAG:
+        raise TooSlow("the report leaves too much unread at its end")
     reader.close()
     found = []
     for part in reader.parts:
@@ -259,7 +264,9 @@ def find(page: str | list[str], own: str, listed: Iterable[tuple[str, str]]) -> 
 
 
 def quote(sentence: str, name: str) -> str:
-    """The sentence, or the part of a very long one around the name, cut between words: always a piece of the text as it stands."""
+    """The sentence, or the part of a very long one around the name, cut between words: always a piece of the text as it stands,
+    but for characters nobody sees (a turned direction, no width): these are dropped as everywhere (sec.plain)."""
+    sentence, name = sec.plain(sentence), sec.plain(name)
     if len(sentence) <= LONGEST:
         return sentence.strip()
     middle = sentence.index(name)

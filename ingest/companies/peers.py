@@ -398,7 +398,9 @@ class Peers:
             return self.keep(replace(row, revenue=found[cik][0], revenue_end=found[cik][1]) for cik, row in list(self.filers.items()) if cik in found)
 
     def names(self) -> int:
-        """Looks through each annual report that is new for the competitors it names; one that names nobody is remembered too. How many were read."""
+        """Looks through each annual report that is new for the competitors it names; one that names nobody is remembered too. How many were read.
+        A report is remembered as looked through before it is cut, so one that ends the run is not met again in the next; it then names nobody,
+        or whom an older look at the same report found."""
         everyone = [(row.cik, row.name) for row in self.filers.values()]
         read = 0
         for _, cik, name, _, _, _, _, folder in self.sites:
@@ -413,14 +415,21 @@ class Peers:
             if not address.startswith(folder) or not REPORT.fullmatch(address):
                 continue  # the record has a newer report than the figures: it is looked through when they are here
             try:
-                found = competitors.find(sec.text_of(self.reader.get(address)), cik, everyone)
+                body = self.reader.get(address)
             except sec.Stopped:
                 raise
-            except Exception:  # noqa: BLE001 — a report nobody can read as text, or whose reading ends in a fault, is not asked for again and costs no list
-                found = []
+            except Exception:  # noqa: BLE001 — a report that cannot be had is not asked for again and costs no list
+                body = None
             read += 1
+            looked = replace(known, ticker=self.filers[cik].ticker if is_listed else "", report=address, finder=competitors.VERSION, named=known.named if known.report == address else ())
             with self.db.transaction():
-                self.keep([replace(known, ticker=self.filers[cik].ticker if is_listed else "", report=address, finder=competitors.VERSION, named=fitting([Named(one.cik, one.quote, address, one.places if self.scored else ()) for one in found]))])
+                self.keep([looked])
+            try:
+                found = competitors.find(sec.text_of(body), cik, everyone) if body is not None else []
+                with self.db.transaction():
+                    self.keep([replace(looked, named=fitting([Named(one.cik, one.quote, address, one.places if self.scored else ()) for one in found]))])
+            except Exception:  # noqa: BLE001 — nor is one that is no text, or whose reading or storing ends in a fault: it could hold anything
+                pass
             if not is_listed:
                 self.filers.pop(cik)  # it is on the site and no longer in the SEC's list: nobody's peer
         return read

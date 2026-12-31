@@ -38,6 +38,16 @@ HOSTILE = {
     "many empty paragraphs": "<p>" * 330_000,
     "an open comment": "<!--" + "x" * 1_000_000,
     "open entities": "<p>" + "&" * 1_000_000 + "</p>",
+    # each opens something that a ">" does not close: the parser keeps it all to the end, and there searched the rest again for each of them
+    "comments never closed": "<!--x>" * 500_000,
+    "comments never closed, behind a text": "<p>We compete with Invented 20 here.</p>" + "<!-- x > " * 330_000,
+    "marked sections never closed": "<![CDATA[x>" * 270_000,
+    "marked sections never opened": "<![CDATA[" * 330_000,
+    "instructions": "<?" * 1_500_000,
+    "instructions with an end": "<?x>" * 750_000,
+    "declarations with an end": "<!x>" * 750_000,
+    "end tags without a name": "</" * 1_500_000,
+    "a script never closed": "<script>" + "</x>" * 750_000,
 }
 MOMENT = 15.0  # seconds: the slowest case took about two on the author's machine, and a loaded one is several times slower (L-019)
 
@@ -69,6 +79,14 @@ def test_a_report_the_parser_cannot_cut_in_time_is_given_up() -> None:
     assert issubclass(competitors.TooSlow, sec.NotRead), "it is handled as a report nobody can read"
     with pytest.raises(competitors.TooSlow):
         competitors.text_paragraphs("<p>We make gadgets.</p>" * 10_000, clock=lambda: next(ticks))
+
+
+def test_a_report_that_leaves_much_unread_at_its_end_is_refused_and_one_that_leaves_little_is_read() -> None:
+    for opened in ("<!--x>", "<![CDATA[x>"):
+        with pytest.raises(competitors.TooSlow):
+            competitors.text_paragraphs("<p>We make gadgets.</p>" + opened * (competitors.MOST_TAG // len(opened) + 1))
+    assert competitors.text_paragraphs("<p>We make gadgets.</p><!-- a note nobody closed")[0] == "We make gadgets."
+    assert competitors.text_paragraphs("<p>One.</p><!--" + "x> " * competitors.MOST_TAG + "--><p>Two.</p>") == ["One.", "Two."], "a long comment that is closed costs nothing"
 
 
 def test_a_very_long_sentence_is_cut_and_what_stands_before_the_cut_is_still_found() -> None:
@@ -184,6 +202,91 @@ def test_a_fault_in_the_reading_of_a_site_companys_own_report_costs_no_list(worl
     monkeypatch.setattr(peers.competitors, "find", breaks)
     assert world.run() is None and world.proposed(company) == [("10", "same code")]
     assert world.run() is None and reports_asked(world) == 0, "and it is not asked for in every run"
+
+
+def test_a_site_companys_own_report_that_is_too_slow_costs_only_itself_and_is_not_asked_again(world: World) -> None:
+    from tests.test_companies_peers import with_report
+
+    company = with_report(world, "We compete with Invented 10 Inc. and others.", "<!--x>" * 20_000)
+    world.other(10, "3711", 90)
+    assert world.run() is None and world.proposed(company) == [("10", "same code")] and reports_asked(world) == 1
+    assert world.run() is None and reports_asked(world) == 0
+
+
+def test_a_site_companys_own_report_is_remembered_before_it_is_cut_so_one_that_ends_the_run_does_not_come_back(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.test_companies_peers import with_report
+
+    company = with_report(world, "We compete with Invented 10 Inc. and others.")
+    world.other(10, "3711", 90)
+
+    def killed(*_: Any) -> Any:
+        raise KeyboardInterrupt  # the run is ended from outside in the middle of this report
+
+    with monkeypatch.context() as patch:
+        patch.setattr(peers.competitors, "find", killed)
+        with pytest.raises(KeyboardInterrupt):
+            world.run()
+    assert reports_asked(world) == 1
+    assert world.run() is None and reports_asked(world) == 0 and world.proposed(company) == [("10", "same code")]
+
+
+def test_a_killed_second_look_at_the_same_report_keeps_the_names_it_had(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.test_companies_peers import with_report
+
+    company = with_report(world, "We compete with Invented 20 Inc. and others.")
+    world.other(20, "2000", 5000)
+    assert world.run() is None and world.proposed(company) == [("20", "named")]
+
+    def killed(*_: Any) -> Any:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(peers.competitors, "VERSION", 99)
+    monkeypatch.setattr(peers.competitors, "find", killed)
+    with pytest.raises(KeyboardInterrupt):
+        world.run()
+    assert world.run() is None and reports_asked(world) == 0 and world.proposed(company) == [("20", "named")]
+
+
+def test_a_refusal_of_the_sec_at_a_site_companys_own_report_is_no_attempt(world: World) -> None:
+    from tests.test_companies_peers import with_report
+
+    with_report(world, "We compete with Invented 20 Inc. and others.")
+    address = next(one for one in world.sec.answers if one.endswith("inv-1.htm"))
+    text, world.sec.answers[address] = world.sec.answers[address], 403
+    world.run()
+    world.sec.answers[address] = text
+    assert world.run() is None and reports_asked(world) == 1
+
+
+def test_names_the_table_refuses_cost_only_that_report(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.test_companies_peers import with_report
+
+    company = with_report(world, "We compete with Invented 20 Inc. and others.")
+    world.other(10, "3711", 90)
+    world.other(20, "2000", 5000)
+    real = world.db.add
+
+    def refuses(table: str, rows: Any, *more: Any, **named: Any) -> Any:
+        if table == "filers" and any("compete with" in (row.get("names") or "") for row in rows):
+            raise DatabaseRefuses("a text that could hold anything")
+        return real(table, rows, *more, **named)
+
+    monkeypatch.setattr(world.db, "add", refuses)
+    assert world.run() is None and world.proposed(company) == [("10", "same code")]
+    assert world.run() is None and reports_asked(world) == 0
+
+
+# ── N2: characters nobody sees ─────────────────────────────────────────────────────────────────────────────────────
+def test_a_quote_holds_no_hidden_characters_and_a_normal_one_stays_letter_for_letter() -> None:
+    hidden = "\u202e\u2066\u200b\u200f\ufeff\u2060"
+    [one] = competitors.find(f"<p>We compete{hidden} with {hidden}Invented 20 Inc.{hidden} and others.</p>", "1", LISTED)
+    assert one.quote == "We compete with Invented 20 Inc. and others."
+    normal = "We compete with Invented 20 Inc. – “Société Générale” (日本), 5% & more; it’s a market of €3 bn."
+    assert competitors.quote(normal, "Invented 20") == normal
+    long = "We compete with Invented 20 Inc. and " + hidden * 200 + "others."
+    assert competitors.quote(long, "Invented 20") == "We compete with Invented 20 Inc. and others.", "what is dropped does not count for the length"
+    longer = "others and " * 100 + "Invented 20 Inc. " + "and others " * 100
+    assert competitors.quote(longer, "Invented 20") in longer and len(competitors.quote(longer, "Invented 20")) <= competitors.LONGEST
 
 
 # ── U1: amounts that are no figures ────────────────────────────────────────────────────────────────────────────────
