@@ -304,12 +304,12 @@ describe("the block", () => {
   const gapRows = () => [...screen.getByTestId("valuation-gap").querySelectorAll("[data-gap]")].map((el) => [...el.querySelectorAll("[data-part]")].map((part) => part.textContent));
   it("one line under the three values: Base if new capital kept earning what it earns in year 10", async () => {
     await open("ZZFORG");
-    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% of year 10 instead of its cost of 8.27%, Base would be $236.83 (+$46.48).");
+    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% that year 10 earns on the capital at its start instead of its cost of 8.27%, Base would be $236.83 (+$46.48).");
     expect(screen.queryByTestId("valuation-gap")).toBeNull();
   });
   it("the line says whose the return is; without a figure its reason stands there, and without a Base nothing", async () => {
     await open("FARBELOW", "?return_new_capital=12");
-    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% of year 10 instead of the 12.00% you set, Base would be $235.25 (+$26.12).");
+    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% that year 10 earns on the capital at its start instead of the 12.00% you set, Base would be $235.25 (+$26.12).");
     cleanup();
     await open("NOGROUP");
     expect(screen.queryByTestId("valuation-keeps")).toBeNull();

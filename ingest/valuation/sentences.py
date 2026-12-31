@@ -142,7 +142,10 @@ PEER_NAMES = {"ebitda": "EBITDA", "revenue": "revenue", "net_income": "net incom
 # ---- beside the three values (owner, 2026-12-30): what Base would be if new capital kept its return, the
 # assumptions behind a distance of more than 25% from the price, and a last year's sales to capital far from the
 # median. They say what an assumption is and what it does to the value, never which of the two figures is right.
-KEEPS_RETURN = "If new capital after year {n} kept earning the {r}% of year {n} instead of {used}, Base would be {v} ({d})."
+# {r} is the engine's return of the last forecast year on the capital at that year's START; the lab's forecast shows the same year on
+# its average capital, a little lower for a growing company. The sentence names its own basis, so the two figures do not contradict.
+KEEPS_RETURN = ("If new capital after year {n} kept earning the {r}% that year {n} earns on the capital at its start instead of {used}, "
+                "Base would be {v} ({d}).")
 KEEPS_USED = {"rule": "its cost of {m}%", "mine": "the {m}% you set",
               "setting": "the {m}% of the hand examples' setting"}
 KEEPS_NO_BASE = "Base has no value per share, so there is nothing to compare this figure with."
@@ -213,11 +216,19 @@ LAB_NOT_STORED = {
                             "newest close only.",
     "analyst_targets": "No analysts' targets are stored.",
 }
+# SPEC-0027 §4g: the table of the cost of capital against growth for ever, the bar made of it and "one input at a time" move the cost
+# of capital alone. The slider of the cost of capital moves a return on new capital that follows it as well. Both are right; the
+# reader is told that they differ, and why. Which of the two rules stays is the owner's choice.
+LAB_COST_MOVED = ("Here the cost of capital is moved alone: the return on new capital after the last forecast year stays at Base's. "
+                  "The slider of the cost of capital lets that return follow it where you have not set it yourself, so the slider "
+                  "gives a slightly different value.")
+LAB_COST_MOVED_SHORT = ("the return on new capital after the last forecast year stays at Base's, so the slider of the cost of capital, "
+                        "which lets that return follow it, gives a slightly different value")
 LAB_HOW = {
     "dcf_cases": "The value of one share in the Bear, Base and Bull cases; the middle is Base.",
     "dcf_cost_and_growth": "Base again with the cost of capital and growth for ever each moved by half a point up and down: the "
                            "lowest and the highest of the nine valuations; the middle is Base. The value is carried to the day of "
-                           "the price at Base's own rate.",
+                           "the price at Base's own rate. " + LAB_COST_MOVED,
     "economic_profit": "Capital in place plus the present value of the returns above its cost, the years after the forecast "
                        "included, with the same timing of the cash flows as the discounted cash flows. Under the same "
                        "assumptions the two must be equal; the difference between them is shown.",

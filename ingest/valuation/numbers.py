@@ -29,6 +29,9 @@ CONTEXT = Context(
 # The largest input the engine takes has sixteen digits before the point; anything larger is not a number of a
 # company, and it keeps every text within the context's precision.
 LARGEST_EXPONENT = 15
+# The size alone does not bound the work: "1." and a hundred thousand noughts is a small number. A number written as text is no
+# longer than a number of a stored document (ingest/valuation_inputs/document.py, LONGEST_NUMBER).
+LONGEST_TEXT = 80
 MINUS = "\u2212"
 
 
@@ -41,7 +44,8 @@ def to_decimal(raw: object) -> Decimal | None:
     """A number as an exact decimal, or None when `raw` is not one.
 
     Accepted: an int, a Decimal, a string of digits. Refused: a float (it is not exact: 1.005 is not 1.005 in
-    binary), a bool, NaN, an infinity, an empty string, digits grouped with "_", and a number beyond sixteen digits.
+    binary), a bool, NaN, an infinity, an empty string, digits grouped with "_", a number beyond sixteen digits before the
+    point, and a text longer than eighty characters.
     """
     if isinstance(raw, bool):
         return None
@@ -50,7 +54,7 @@ def to_decimal(raw: object) -> Decimal | None:
     elif isinstance(raw, Decimal):
         number = raw
     elif isinstance(raw, str):
-        if "_" in raw or not raw.strip():
+        if len(raw) > LONGEST_TEXT or "_" in raw or not raw.strip():
             return None
         try:
             number = Decimal(raw.strip())

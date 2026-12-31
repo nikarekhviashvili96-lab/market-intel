@@ -322,7 +322,8 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
     under `lab`, beside the answer, with the history of the forecast's lines under its views; without it there is no such key.
     `prices` (the stored daily closes) and `peers` (the confirmed peers' stored quarters), each absent or as beside.py reads it,
     give the football field its entries of 52 weeks and of the peers' multiples, and `own` (the company's yearly measures, the closes
-    at its fiscal year ends, its splits and quarters) the entry of its own multiples of five years; they reach nothing else.
+    at its fiscal year ends, its splits and quarters) the entry of its own multiples of five years; they reach nothing else, and one
+    of them that cannot be read costs its own entries only, which then say why.
     Never raises for what `plain` says."""
     try:
         if not isinstance(plain, dict):
@@ -336,7 +337,17 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
         stored, market = from_document(plain["document"]), _market(plain["market"])
         from . import beside  # it reads with this module's own readers
 
-        prices, peers, own = beside.read_prices(plain.get("prices")), beside.read_peers(plain.get("peers")), beside.read_own(plain.get("own"))
+        # the optional parts, each read by itself: a fault in one costs its own entries of the football field, never the valuation
+        faults: dict[str, str] = {}
+
+        def part(key: str, read: Any) -> Any:
+            try:
+                return read(plain.get(key))
+            except NotADocument as error:
+                faults[key] = str(error)
+                return None
+
+        prices, peers, own = part("prices", beside.read_prices), part("peers", beside.read_peers), part("own", beside.read_own)
         try:
             found = rules.inputs(with_market(stored, **market), held or _held())
         except ArithmeticError:
@@ -356,7 +367,7 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
         lab["views"]["history"] = history(stored, engine)
         try:  # the entries made from what the site has stored, each in the place of the engine's entry without figures
             beside.entries(lab["views"]["football_field"], result, prices, peers, market["close"], market["close_day"],
-                           stored.years[-1].end if stored.years else None, stored.ticker, engine, own, stored.counts)
+                           stored.years[-1].end if stored.years else None, stored.ticker, engine, own, stored.counts, faults)
         except ArithmeticError:
             pass  # the engine's own entries stay, each with its reason
     growth = next((far for far in found.far_outside if far.driver == "growth"), None)

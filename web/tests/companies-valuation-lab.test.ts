@@ -32,6 +32,7 @@ describe("the lab beside the answer", () => {
     expect(read.parts).toEqual(["views", "one_at_a_time", "growth_by_margin"]);
     const views = read.views!;
     expect(views.return_on_capital_basis.name).toBe("average capital");
+    expect(views.cost_and_growth_said).toContain("the return on new capital after the last forecast year stays at Base's");
     for (const name of ["bear", "base", "bull"] as const) {
       const walk = views.cases[name]!.summary!;
       expect(walk.parts.map((part) => part.id)).toEqual(["years_first", "years_later", "terminal_value", "cash", "long_term_investments", "debt", "pension_deficit", "preferred_shares", "minority_interests"]);

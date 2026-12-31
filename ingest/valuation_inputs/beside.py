@@ -115,6 +115,24 @@ YEAR_CLOSE = "a stored close on {day} or in the seven days before it (fiscal yea
 YEAR_COUNT = "a stored share count within 120 days of {day} (fiscal year {year})"
 YEAR_NOT_ABOVE_ZERO = "{name} of fiscal year {year} is not above zero, so a multiple of it says nothing"
 FEW_YEARS = "{label}: fewer than three fiscal years have it. {what}."
+# Last twelve months that are no longer the last (the review of 2026-12-31). A quarter is filed within about 45 days of its end and a
+# fiscal year within about 90, a late filer some 15 days more; so on the day before a new report the newest stored quarter ended at
+# most 92 + 90 + 15 = 197 days ago. Beyond 200 days the stored quarters are those of a company that stopped filing or that the site
+# stopped fetching, and four of them are not the twelve months before the day of the price.
+MOST_DAYS_OLD = 200
+TOO_OLD = ("{who}: its newest stored quarter ends on {day}, more than {days} days before the day of the price ({price_day}): its last "
+           "twelve months are too old {to_what}.")
+OLD_PEER, OLD_OWN = "to compare", "for a multiple of them"
+# An optional part that cannot be read costs its own entries only, never the valuation (the review of 2026-12-31).
+NOT_READ = "{what} handed to the calculation could not be read: {why}"
+PARTS_SAID = {"prices": "The stored daily closes", "peers": "The confirmed peers", "own": "The company's yearly figures and year-end closes"}
+PEER_NOT_READ = "{who}: what was handed over could not be read: {why}"
+# The enterprise values of the peers and of the company's own past years are stage 1's: market value plus net debt and the interests
+# of others. Base's bridge, which the owner ordered for the way to one share, also adds long-term investments and takes off a pension
+# deficit. Where Base counts either, every value here carries that amount, and the entry says it in dollars a share.
+BEYOND_STAGE_1 = ("long_term_investments", "pension_deficit")
+BRIDGE_APART = ("The enterprise values behind these multiples are stage 1's, which hold no long-term investments and no pension deficit, "
+                "while Base's bridge counts both: that {does} {amount} dollars a share {side} each value here.")
 OWN_FIGURE = "{label}: {what}"
 
 
@@ -144,6 +162,7 @@ class Peer:
     name: str
     quarters: tuple[Row, ...] | None  # None: the company is not on the site
     closes: tuple[Close, ...]
+    fault: str | None = None  # why what was handed over of this peer could not be read
 
 
 @dataclass(frozen=True)
@@ -256,21 +275,29 @@ def read_own(raw: Any) -> Own | None:
 
 def read_peers(raw: Any) -> Peers | None:
     """`peers` of a request: null, or {"confirmed": yes or no, "own": the company's own quarter rows, "peers": [{"name", "quarters":
-    rows or null, "closes": rows}]}. Only a confirmed set is handed over; a set that is not confirmed has no peers."""
+    rows or null, "closes": rows}]}. Only a confirmed set is handed over; a set that is not confirmed has no peers. A peer that cannot
+    be read stays a peer, with its fault; two peers of one name stay two (two companies of the SEC's list may carry one ticker), the
+    later ones numbered. The site tells them apart by their SEC number before it hands them over (web/lib/companies/valuation-inputs.ts)."""
     if raw is None:
         return None
     where = "The peers"
     _keys(raw, ("confirmed", "own", "peers"), where)
     if type(raw["confirmed"]) is not bool:
         raise NotADocument(f"{where}, confirmed is not yes or no.")
-    peers = []
+    peers: list[Peer] = []
+    named: dict[str, int] = {}
     for at, one in enumerate(_listed(raw["peers"], MOST_PEERS, where), 1):
         here = f"{where}, peer {at}"
-        _keys(one, ("name", "quarters", "closes"), here)
-        peers.append(Peer(_text(one["name"], here), None if one["quarters"] is None else read_quarters(one["quarters"], here),
-                          read_closes(one["closes"], f"{here}, closes")))
-    if len({peer.name for peer in peers}) != len(peers):
-        raise NotADocument(f"{where} name one peer twice.")  # it would count twice in a median
+        name = one.get("name") if isinstance(one, dict) else None
+        name = name if isinstance(name, str) and name.strip() and len(name) <= LONGEST_TEXT else f"Peer {at}"
+        named[name] = named.get(name, 0) + 1
+        name = name if named[name] == 1 else f"{name} ({named[name]})"
+        try:
+            _keys(one, ("name", "quarters", "closes"), here)
+            _text(one["name"], here)
+            peers.append(Peer(name, None if one["quarters"] is None else read_quarters(one["quarters"], here), read_closes(one["closes"], f"{here}, closes")))
+        except NotADocument as error:
+            peers.append(Peer(name, None, (), str(error)))
     if peers and not raw["confirmed"]:
         raise NotADocument(f"{where} are not confirmed, and yet some are named.")
     return Peers(raw["confirmed"], read_quarters(raw["own"], f"{where}, the company's own quarters"), tuple(peers))
@@ -332,6 +359,11 @@ def twelve_months(rows: tuple[Row, ...], lines: tuple[str, ...], who: str) -> tu
     return (None if missing else total / MILLION), newest, missing
 
 
+def too_old(end: dt.date | None, price_day: dt.date) -> bool:
+    """Whether the newest stored quarter ended too long before the day of the price for four quarters to be its last twelve months."""
+    return end is not None and (price_day - end).days > MOST_DAYS_OLD
+
+
 def at_close(rows: tuple[Row, ...], item: str, end: dt.date) -> Row | None:
     return next((row for row in rows if row.item == item and row.end == end and row.value is not None and row.close_day is not None), None)
 
@@ -339,11 +371,16 @@ def at_close(rows: tuple[Row, ...], item: str, end: dt.date) -> Row | None:
 def peer_multiples(peer: Peer, price_day: dt.date) -> dict[str, tuple[Decimal | None, str | None]]:
     """Each multiple of one peer on the day of the price, or why it has none. Also "twelve_months_to" and "stored_close"."""
     who = peer.name
+    if peer.fault is not None:
+        return {multiple: (None, PEER_NOT_READ.format(who=who, why=peer.fault)) for multiple in MULTIPLES}
     if peer.quarters is None:
         return {multiple: (None, NOT_ON_SITE.format(who=who)) for multiple in MULTIPLES}
     out: dict[str, tuple[Decimal | None, str | None]] = {}
     for multiple, (name, lines, enterprise) in MULTIPLES.items():
         figure, end, missing = twelve_months(peer.quarters, lines, who)
+        if too_old(end, price_day):
+            out[multiple] = (None, TOO_OLD.format(who=who, day=in_words(end), days=MOST_DAYS_OLD, price_day=in_words(price_day), to_what=OLD_PEER))
+            continue
         if end is not None:
             market = at_close(peer.quarters, "market_value", end)
             whole = at_close(peer.quarters, "enterprise_value", end) if enterprise else market
@@ -397,6 +434,8 @@ def peer_range(given: Peers | None, multiple: str, price_day: dt.date | None, ba
     figure, end, missing = twelve_months(given.own, lines, who)
     if end is not None and balance_day is not None and end < balance_day:
         missing = [OLDER.format(who=who, day=in_words(end), balance=in_words(balance_day))]
+    elif too_old(end, price_day):
+        return {"reason": TOO_OLD.format(who=who, day=in_words(end), days=MOST_DAYS_OLD, price_day=in_words(price_day), to_what=OLD_OWN)}
     if missing:
         return {"reason": MISSING.format(what="; ".join(missing))}
     if figure <= 0:
@@ -481,8 +520,13 @@ def own_multiple(own: Own, counts: tuple[tuple[dt.date, Decimal], ...], multiple
 # ------------------------------------------------------------------------------------------------- into the football field
 def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[Close, ...] | None, peers: Peers | None,
             price: Decimal | None, price_day: dt.date | None, balance_day: dt.date | None, who: str, engine: Any, own: Own | None = None,
-            counts: tuple[tuple[dt.date, Decimal], ...] = ()) -> None:
-    """Puts the entries made here into the football field, each in the place of the entry of the same id."""
+            counts: tuple[tuple[dt.date, Decimal], ...] = (), faults: dict[str, str] | None = None) -> None:
+    """Puts the entries made here into the football field, each in the place of the entry of the same id. `faults`: why a part
+    (`prices`, `peers`, `own`) could not be read; its entries then say so, and the other parts are made as ever."""
+    faults = faults or {}
+
+    def not_read(part: str) -> dict[str, Any]:
+        return {"reason": NOT_READ.format(what=PARTS_SAID[part], why=faults[part])}
 
     def num(worth: Decimal, digits: int) -> Any:
         return engine.to_plain(engine.numbers.num(worth, digits))
@@ -495,7 +539,7 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
         there.update(ends, how=how, reason=got.get("reason"), figures=figures)
 
     with exact():
-        got = week_range(prices, price, price_day, who)
+        got = not_read("prices") if "prices" in faults else week_range(prices, price, price_day, who)
         figures: dict[str, Any] = {}
         if "low" in got:
             figures = {"low_day": got["low_day"].isoformat(), "high_day": got["high_day"].isoformat(), "from": got["from"].isoformat(),
@@ -508,9 +552,16 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
             shares = Decimal(base["shares"]["exact"])
             bridge = sum(((1 if line["sign"] == "+" else -1) * Decimal(line["amount"]["exact"])
                           for line in base["bridge"] if line["step"] > 1 and line["sign"] in ("+", "-")), Decimal(0))
+        beyond = ""  # what Base's bridge counts and stage 1's enterprise value does not, in dollars a share
+        if bridge is not None and shares is not None and shares > 0:
+            more = sum(((1 if line["sign"] == "+" else -1) * Decimal(line["amount"]["exact"]) for line in base["bridge"]
+                        if line["id"] in BEYOND_STAGE_1 and line["sign"] in ("+", "-")), Decimal(0)) / shares
+            amount = engine.numbers.text(abs(more), PER_SHARE_DIGITS)
+            if amount.strip("0.,"):
+                beyond = " " + BRIDGE_APART.format(does="adds" if more > 0 else "takes", amount=amount, side="to" if more > 0 else "off")
         for multiple, (name, _, enterprise) in MULTIPLES.items():
-            got = peer_range(peers, multiple, price_day, balance_day, bridge, shares, who)
-            figures = {"basis": BASIS_ENTERPRISE if enterprise else BASIS_EQUITY}
+            got = not_read("peers") if "peers" in faults else peer_range(peers, multiple, price_day, balance_day, bridge, shares, who)
+            figures = {"basis": BASIS_ENTERPRISE + beyond if enterprise else BASIS_EQUITY}
             if "left_out" in got:
                 figures["left_out"] = got["left_out"]
             how = HOW_QUARTILES
@@ -523,8 +574,16 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
                             "figure": num(got["figure"], 0), "figure_name": name, "twelve_months_to": got["twelve_months_to"].isoformat(),
                             "day": price_day.isoformat(), "shares": base["shares"], **({"bridge": num(bridge, 0)} if enterprise else {})}
             put(f"peers_{multiple}", how.format(figure=name), got, **figures)
+        if "own" in faults:
+            put("own_multiples", HOW_OWN_NONE, not_read("own"))
+            return
         if own is None or bridge is None or shares is None or shares <= 0:
             put("own_multiples", HOW_OWN_NONE, {"reason": OWN_NOT_HANDED if own is None else NO_BASE})
+            return
+        newest = max((row.end for row in own.quarters if row.item in LINES and row.basis == QUARTER), default=None)
+        if price_day is not None and too_old(newest, price_day) and not (balance_day is not None and newest < balance_day):
+            put("own_multiples", HOW_OWN_NONE, {"reason": TOO_OLD.format(who=who, day=in_words(newest), days=MOST_DAYS_OLD, price_day=in_words(price_day),
+                                                                         to_what=OLD_OWN)})
             return
         made = {multiple: own_multiple(own, counts, multiple, balance_day, bridge, shares, who) for multiple in OWN}
         shown = next((multiple for multiple in OWN if "low" in made[multiple]), None)
@@ -546,7 +605,7 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
             return out
 
         figures = {"shown": shown, "order": list(OWN), "multiples": {multiple: multiple_out(got) for multiple, got in made.items()},
-                   "weakness": OWN_WEAKNESS, "range": "lowest to highest", "shares": base["shares"], "bridge": num(bridge, 0)}
+                   "weakness": OWN_WEAKNESS + beyond, "range": "lowest to highest", "shares": base["shares"], "bridge": num(bridge, 0)}
         if shown is None:
             put("own_multiples", HOW_OWN_NONE, {"reason": " ".join(got["reason"] for got in made.values())}, **figures)
         else:

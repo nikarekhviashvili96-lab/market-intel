@@ -22,6 +22,8 @@ from .engine import DIGITS, FACTOR_DIGITS, HUNDRED, PER_SHARE_DIGITS, _Book, _Ca
 from .model import CASES, DRIVERS, MULTIPLES, CaseAnswer, PeerLine
 from .numbers import Num, num, text
 from .sentences import COST_ABOVE_ZERO, GROWTH_FOREVER, NO_RESULT, RETURN_ZERO, REVENUE_FALL
+from .sentences import LAB_COST_MOVED as COST_MOVED
+from .sentences import LAB_COST_MOVED_SHORT as COST_MOVED_SHORT
 from .sentences import LAB_HOW as HOW
 from .sentences import LAB_NO_CAPITAL as NO_CAPITAL
 from .sentences import LAB_NO_PEERS as NO_PEERS
@@ -136,11 +138,13 @@ def walk(case: CaseAnswer, split: int) -> dict[str, Any] | None:
 
 
 def returns(case: CaseAnswer, opening: Decimal) -> list[dict[str, Any]]:
-    """The return on invested capital of each forecast year, on the year's average capital."""
+    """The return on invested capital of each forecast year, on the year's average capital: the row's own operating profit after
+    tax, so that a reader can redo it from the row. In a year with a profit that is operating profit less tax at the year's rate; in
+    a loss year it is not (no tax is taken back), and the row's figure is the one that enters the cash flow."""
     out = []
     for line in case.years:
         mean = (opening + line.invested_capital.exact) / 2
-        worth = None if mean <= 0 else line.ebit.exact * (1 - line.tax_rate.exact / HUNDRED) / mean * HUNDRED
+        worth = None if mean <= 0 else line.nopat.exact / mean * HUNDRED
         out.append({"year": line.year, "value": maybe(worth, 1), "reason": None if worth is not None else NO_CAPITAL})
         opening = line.invested_capital.exact
     return out
@@ -349,7 +353,8 @@ def one_at_a_time(around: Around) -> dict[str, Any] | None:
                       "moved_to": "the rules' Bear and Bull values", "low": ends[0], "high": ends[1]})
     for rid, used, run in (("wacc", state.cost, lambda to: moved(around, to, state.forever)),
                            ("growth_forever", state.forever, lambda to: moved(around, state.cost, to))):
-        lines.append({"id": rid, "unit": "%", "used": num(used, 2), "moved_to": "half a point down and up",
+        lines.append({"id": rid, "unit": "%", "used": num(used, 2),
+                      "moved_to": "half a point down and up" + (f"; {COST_MOVED_SHORT}" if rid == "wacc" else ""),
                       "low": end(used - HALF_A_POINT, 2, run), "high": end(used + HALF_A_POINT, 2, run)})
 
     def size(line: dict[str, Any]) -> Decimal:
@@ -404,6 +409,8 @@ def build(around: Around, answer: Any, parts: tuple[str, ...]) -> dict[str, Any]
         mine = answer.effects
         out["views"] = {
             "return_on_capital_basis": {"name": RETURN_BASIS, "said": RETURN_BASIS_SAID},
+            # under the table of the cost of capital against growth for ever (§4g), which moves the cost of capital alone
+            "cost_and_growth_said": COST_MOVED,
             "cases": {name: {
                 "summary": walk(case, split), "forecast": forecast(case, opening), "cost_of_capital": cost_of_capital(case),
                 "discounting": discounting(case) if case.cost_of_capital is not None else None,
