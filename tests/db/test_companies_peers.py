@@ -94,16 +94,55 @@ def test_his_newest_word_on_a_peer_counts_and_another_company_has_its_own(s) -> 
     s.refused(*insert("peer_choices", {"company_id": company, "created_by": owner, "peer_cik": "10", "choice": "perhaps"}), error=E.CheckViolation)
 
 
+LINK = "https://www.sec.gov/Archives/edgar/data/1/000000000126000001/inv-1.htm"
+
+
 @pytest.mark.parametrize("wrong", [
-    {"weak": True}, {"evidence": "size"}, {"evidence": "named"}, {"evidence": "guess"}, {"quote": "We compete."}, {"place": 0}, {"place": 13}, {"reason": " "}, {"peer_cik": "010"},
+    {"evidence": "size"}, {"evidence": "named"}, {"evidence": "guess"}, {"quote": "We compete."}, {"place": 0}, {"place": 13}, {"reason": " "}, {"peer_cik": "010"},
     {"evidence": "named", "quote": "We compete.", "link": "https://elsewhere.example/a.htm"}, {"evidence": "named", "quote": "We compete."},
+    # the better choice (20261231000900): a naming and a likeness are never weak, a naming by third companies has its quote, a likeness has none, and a score has its parts
+    {"evidence": "named", "weak": True, "quote": "We compete.", "link": LINK}, {"evidence": "named together"}, {"evidence": "named by it"}, {"evidence": "same business", "weak": True},
+    {"evidence": "named together", "weak": True, "quote": "We compete.", "link": LINK}, {"evidence": "same business", "quote": "We compete.", "link": LINK},
+    {"score": 5}, {"parts": "{}"}, {"score": 116, "parts": "{}"}, {"score": -1, "parts": "{}"}, {"score": 5, "parts": "[]"}, {"score": 5, "parts": '{"sells": "' + "1" * 1000 + '"}'},
 ])
 def test_a_proposal_the_code_never_writes_is_refused(s, wrong: dict[str, Any]) -> None:
     _, company = world(s)
     good = {"company_id": company, "place": 1, "peer_cik": "10", "ticker": "T10", "name": "Invented", "evidence": "same code", "weak": False, "reason": "x", "quote": None, "link": None}
     s.refused(*insert("peer_proposals", good | wrong), error=E.CheckViolation)
     put(s, "peer_proposals", good)
-    put(s, "peer_proposals", good | {"evidence": "named", "quote": "We compete.", "link": "https://www.sec.gov/Archives/edgar/data/1/000000000126000001/inv-1.htm"})
+    put(s, "peer_proposals", good | {"evidence": "named", "quote": "We compete.", "link": LINK})
+
+
+def test_the_job_may_write_the_words_and_the_score_of_the_better_choice(s) -> None:
+    """NOT RUN on the author's machine: it needs the database of GitHub."""
+    _, company = world(s)
+    good = {"company_id": company, "place": 1, "peer_cik": "10", "ticker": "T10", "name": "Invented", "evidence": "same code", "weak": False, "reason": "x", "quote": None, "link": None}
+    for more in ({"weak": True}, {"evidence": "related code", "weak": True}, {"evidence": "named by it", "quote": "Invented 1 is a competitor.", "link": LINK},
+                 {"evidence": "named together", "quote": "We compete with Invented 10.", "link": LINK}, {"evidence": "same business"},
+                 {"score": Decimal("26.7"), "parts": '{"sells": "20.0", "revenue": "6.7"}'}, {"evidence": "named", "quote": "We compete.", "link": LINK, "score": 115, "parts": "{}"}):
+        put(s, "peer_proposals", good | more)
+    put(s, "filers", {"cik": "10", "name": "Invented", "public_float": 5 * BN, "margin": Decimal("-0.2"), "growth": Decimal("0.1"), "words": '{"gadgets": 900, "widgets": 700}'})
+    s.admin()
+    assert s.rows("select evidence, score, parts from companies.peer_proposals_current where company_id = %s", (company,)) == [("named", Decimal(115), "{}")], "the view shows the two new columns"
+
+
+def test_the_checks_of_the_better_choice_carry_their_names_and_the_three_older_ones_are_gone(s) -> None:
+    """Migration 20261231000900 drops three checks by the names PostgreSQL gave them in 20261231000500; with other names it would not have been
+    applied at all. NOT RUN on the author's machine."""
+    s.admin()
+    names = {name for (name,) in s.rows("select conname from pg_constraint where conrelid = 'companies.peer_proposals'::regclass and contype = 'c'")}
+    assert {"peer_proposals_evidence_check", "peer_proposals_weak_check", "peer_proposals_quote_check", "peer_proposals_score_check", "peer_proposals_parts_check",
+            "peer_proposals_score_parts_check"} <= names and not {"peer_proposals_check", "peer_proposals_check1"} & names
+    columns = {(table, column) for table, column in s.rows("select table_name, column_name from information_schema.columns where table_schema = 'companies'"
+                                                           " and table_name in ('filers', 'peer_proposals', 'peer_proposals_current')")}
+    assert {("peer_proposals", "score"), ("peer_proposals", "parts"), ("peer_proposals_current", "score"), ("peer_proposals_current", "parts"),
+            ("filers", "public_float"), ("filers", "margin"), ("filers", "growth"), ("filers", "words")} <= columns
+
+
+@pytest.mark.parametrize("wrong", [{"public_float": 0}, {"margin": 100}, {"growth": -1}, {"words": "[]"}, {"words": '{"gadgets": "' + "9" * 2000 + '"}'}])
+def test_a_fact_for_the_score_that_cannot_be_is_refused(s, wrong: dict[str, Any]) -> None:
+    s.role(JOB)
+    s.refused(*insert("filers", {"cik": "10", "name": "Invented", **wrong}), error=E.CheckViolation)
 
 
 @pytest.mark.parametrize("wrong", [{"revenue": 5}, {"revenue": 0, "revenue_end": TODAY}, {"revenue": "NaN", "revenue_end": TODAY}, {"industry_code": "3711"}, {"industry_code": "x", "code_read_on": TODAY}])

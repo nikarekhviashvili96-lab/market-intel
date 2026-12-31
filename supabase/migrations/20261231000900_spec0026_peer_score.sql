@@ -33,7 +33,8 @@ alter table companies.peer_proposals
   add column score numeric check (score >= 0 and score <= 115),  -- the sum of the parts; empty: proposed by the older rule
   -- {"names it": "30.0", "sells": "12.5", …}: the points of each part that spoke, as text
   add column parts text check (jsonb_typeof(parts::jsonb) = 'object' and length(parts) <= 1000),
-  add constraint peer_proposals_score_check check ((score is null) = (parts is null));
+  -- not "peer_proposals_score_check": that is the name PostgreSQL gives the check of the column `score` above
+  add constraint peer_proposals_score_parts_check check ((score is null) = (parts is null));
 
 -- What the score needs of a company of the SEC's list; each may be empty.
 alter table companies.filers
