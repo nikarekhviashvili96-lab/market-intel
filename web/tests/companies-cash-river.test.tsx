@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import CashRiver from "@/app/companies/CashRiver";
 import { companiesTables } from "@/e2e/companies-sample";
-import { BAR, decimal, drawRiver, forecastRiver, HAIRLINE, NAMES, NOT_REPORTED, reportedRiver, reportedYears, toUnits, unbalanced, type Reported, type River } from "@/lib/companies/cash-river";
+import { BAR, decimal, drawRiver, ENGINE_DIGITS, forecastRiver, forecastYears, HAIRLINE, NAMES, NO_FIGURE, NOT_REPORTED, reportedRiver, reportedYears, REST, toUnits, unbalanced, type EngineYear, type Reported, type River } from "@/lib/companies/cash-river";
 import type { Stored } from "@/lib/companies/load";
 import { buildPage } from "@/lib/companies/view";
 import { oneUnit, shortMoney } from "@/lib/companies/words";
@@ -265,7 +265,7 @@ describe("a forecast year of the lab", () => {
   it("adds up at every point with a profit, a loss, no tax, capital released and a free cash flow below nought", () => {
     const plain = made("687117", "306758", "61686", "77183", "167889");
     holds(plain);
-    expect(plain.nodes.map((n) => [n.id, n.column])).toEqual([["revenue", 0], ["costs", 1], ["profit", 1], ["tax", 2], ["reinvestment", 2], ["free", 2], ["owners", 3]]);
+    expect(plain.nodes.map((n) => [n.id, n.column])).toEqual([["revenue", 0], ["profit", 1], ["costs", 1], ["free", 2], ["owners", 3], ["reinvestment", 2], ["tax", 2]]);
     expect(amount(plain, "costs")).toBe(687117 - 306758);
     const noTax = made("1000.5", "100.25", "0", "40.25", "60");
     holds(noTax);
@@ -287,5 +287,51 @@ describe("a forecast year of the lab", () => {
   it("draws nothing when the engine's figures do not add up by themselves", () => {
     expect(forecastRiver(lines("1000", "100", "21", "30", "50"))).toEqual({ is: "none", reason: "No picture for this year: operating profit less tax less reinvestment is not the engine's free cash flow (they differ by 1)." });
     expect(forecastRiver({ ...lines("1000", "100", "21", "30", "49"), tax: line("Tax", null) })).toMatchObject({ is: "none" });
+  });
+});
+
+describe("every forecast year of the engine's own sample (tests/fixtures/valuation-lab-sample.json)", () => {
+  type Sample = { whole: { lab: { views: { cases: Record<string, { forecast: { years: EngineYear[] } }> } } } };
+  const sample = JSON.parse(readFileSync(path.resolve(__dirname, "fixtures/valuation-lab-sample.json"), "utf8")) as Sample;
+  const cases = Object.entries(sample.whole.lab.views.cases);
+  const LAB_NAMES = { revenue: "Revenue", profit: "Operating profit", tax: "Tax", reinvestment: "Reinvestment", free: "Free cash flow" };
+  const ask = (year: EngineYear) => forecastRiver({ revenue: line("Revenue", year.revenue.exact), profit: line("Operating profit", year.operating_profit.exact), tax: line("Tax", year.tax.exact), reinvestment: line("Reinvestment", year.reinvestment.exact), free: line("Free cash flow", year.free_cash_flow.exact) });
+
+  it("adds up at every point in each of the three cases, and every text is the engine's own", () => {
+    expect(cases.map(([name, one]) => [name, one.forecast.years.length])).toEqual([["bear", 10], ["base", 10], ["bull", 10]]);
+    for (const [name, one] of cases) {
+      const years = forecastYears(one.forecast.years, LAB_NAMES);
+      one.forecast.years.forEach((year, i) => {
+        const made = ask(year);
+        if (made.is === "none") throw new Error(`${name} ${year.year}: ${made.reason}`);
+        holds(made.river);
+        // the flows are the engine's own amounts to the last digit; its operating profit stands within its own last digits of their sum
+        const exact = toUnits([year.revenue.exact, year.operating_profit.exact, year.tax.exact, year.reinvestment.exact, year.free_cash_flow.exact])!;
+        const [revenue, profit, tax, reinvestment, free] = exact.units;
+        const of = (id: string) => made.river.nodes.find((n) => n.id === id)!.amount;
+        expect(exact.places).toBe(made.river.places);
+        expect([of("revenue"), of("tax"), of("reinvestment"), of("free"), of("owners")]).toEqual([revenue, tax, reinvestment, free, free]);
+        const apart = of("profit") > profit ? of("profit") - profit : profit - of("profit");
+        expect(apart * BigInt(10) ** BigInt(ENGINE_DIGITS) <= revenue, `${name} ${year.year}: ${apart}`).toBe(true);
+        const picture = years[i].picture!;
+        const text = (id: string) => picture.nodes.find((n) => n.id === id)!.text;
+        expect([text("revenue"), text("profit"), text("tax"), text("reinvestment"), text("free"), text("owners")]).toEqual([year.revenue.text, year.operating_profit.text, year.tax.text, year.reinvestment.text, year.free_cash_flow.text, year.free_cash_flow.text]);
+        // the engine gives no operating costs: the page writes none
+        expect(text("costs")).toBe(NO_FIGURE);
+        expect(picture.notes).toContain(REST);
+        expect(picture.flows.map((f) => `${f.from} > ${f.to}: ${f.text}`).sort()).toEqual([`Revenue > Operating profit: ${year.operating_profit.text}`, `Revenue > Operating costs: ${NO_FIGURE}`, `Operating profit > Free cash flow: ${year.free_cash_flow.text}`, `Operating profit > Reinvestment: ${year.reinvestment.text}`, `Operating profit > Tax: ${year.tax.text}`, `Free cash flow > Lenders and shareholders: ${year.free_cash_flow.text}`].sort());
+        expect(years[i]).toMatchObject({ key: `y${year.year}`, head: String(year.year), name: `Forecast year ${year.year}`, reason: null });
+      });
+    }
+  });
+
+  it("draws no year whose figures are apart by more than the engine's last digits, and a year below nought with the engine's own texts", () => {
+    const year = structuredClone(cases[1][1].forecast.years[4]);
+    const moved = { ...year, tax: { exact: decimal(toUnits([year.tax.exact, "0.000001"])!.units.reduce((a, b) => a + b), toUnits([year.tax.exact, "0.000001"])!.places), text: year.tax.text } };
+    expect(forecastYears([moved], LAB_NAMES)[0]).toMatchObject({ picture: null, reason: expect.stringMatching(/^No picture for this year: operating profit less tax less reinvestment is not the engine's free cash flow/) });
+    const below: EngineYear = { year: 3, revenue: { exact: "1000", text: "1,000" }, operating_profit: { exact: "-50", text: "\u221250" }, tax: { exact: "0", text: "0" }, reinvestment: { exact: "30", text: "30" }, free_cash_flow: { exact: "-80", text: "\u221280" } };
+    const picture = forecastYears([below], LAB_NAMES)[0].picture!;
+    expect(picture.nodes.map((n) => [n.label, n.text])).toEqual([["Revenue", "1,000"], ["Operating loss", "\u221250"], ["Operating costs", NO_FIGURE], ["From lenders and shareholders", "\u221280"], ["Cash handed out", NO_FIGURE], ["Reinvestment", "30"], ["Operating profit, below nought", "\u221250"]]);
+    expect(picture.behind).toEqual(["Nought in this year, so not drawn: Tax."]);
   });
 });

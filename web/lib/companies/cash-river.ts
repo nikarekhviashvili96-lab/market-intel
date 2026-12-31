@@ -135,7 +135,10 @@ export function reportedRiver(lines: Reported): Made {
 /** One forecast year of the lab (REQ-2850), every amount the engine's own decimal text: revenue goes to operating costs and operating
  *  profit; operating profit goes to tax, reinvestment and free cash flow; free cash flow goes to lenders and shareholders. A loss, a
  *  tax or a reinvestment below nought and a free cash flow below nought are flows the other way, each with its name. The engine's
- *  figures must add up by themselves: nothing here fills a gap. */
+ *  figures must add up by themselves: nothing here fills a gap. The engine counts to about fifty digits and rounds each line by itself,
+ *  so its operating profit and the sum of its tax, reinvestment and free cash flow can differ in the last of them; `ENGINE_DIGITS` says
+ *  how far apart they may stand (one part in 10^30 of revenue), and the picture's point is then the sum of its three flows, exactly. */
+export const ENGINE_DIGITS = 30;
 export type Forecast = Record<"revenue" | "profit" | "tax" | "reinvestment" | "free", Line>;
 export const LAB = {
   costs: "Operating costs", loss: "Operating loss", owners: "Lenders and shareholders", from: "From lenders and shareholders",
@@ -147,9 +150,11 @@ export function forecastRiver(lines: Forecast): Made {
   if (missing.length) return { is: "none", reason: `No picture for this year: the engine gave no ${missing.map((id) => lines[id].label.toLowerCase()).join(", ")}.` };
   const made = toUnits(ids.map((id) => lines[id].value!));
   if (!made) return { is: "none", reason: "No picture for this year: an amount of the engine is not a plain number." };
-  const [revenue, profit, tax, reinvestment, free] = made.units;
+  const [revenue, said, tax, reinvestment, free] = made.units;
   if (revenue <= ZERO) return { is: "none", reason: "No picture for this year: revenue is not above nought." };
-  if (profit - tax - reinvestment !== free) return { is: "none", reason: `No picture for this year: operating profit less tax less reinvestment is not the engine's free cash flow (they differ by ${decimal(profit - tax - reinvestment > free ? profit - tax - reinvestment - free : free - (profit - tax - reinvestment), made.places)}).` };
+  const profit = tax + reinvestment + free;
+  const apart = profit > said ? profit - said : said - profit;
+  if (apart * BigInt(10) ** BigInt(ENGINE_DIGITS) > revenue) return { is: "none", reason: `No picture for this year: operating profit less tax less reinvestment is not the engine's free cash flow (they differ by ${decimal(apart, made.places)}).` };
   const nodes: RiverNode[] = [{ id: "revenue", label: lines.revenue.label, amount: revenue, column: 0, side: "above", tone: "ink" }];
   const links: RiverLink[] = [];
   const add = (node: RiverNode, ...some: RiverLink[]) => { nodes.push(node); links.push(...some); };
@@ -157,16 +162,16 @@ export function forecastRiver(lines: Forecast): Made {
   const into: [string, string, bigint, Tone][] = [];
   const out: [string, string, bigint, Tone][] = [];
   if (profit > ZERO) {
-    links.push({ from: "revenue", to: "profit", amount: profit });
+    add({ id: "profit", label: lines.profit.label, amount: profit, column: 1, side: "above", tone: "a" }, { from: "revenue", to: "profit", amount: profit });
     if (revenue - profit > ZERO) add({ id: "costs", label: LAB.costs, amount: revenue - profit, column: 1, side: "inside", tone: "c" }, { from: "revenue", to: "costs", amount: revenue - profit });
     if (revenue - profit < ZERO) return { is: "none", reason: "No picture for this year: operating profit is above revenue." };
   } else {
     add({ id: "costs", label: LAB.costs, amount: revenue - profit, column: 1, side: "inside", tone: "c" }, { from: "revenue", to: "costs", amount: revenue });
     if (profit < ZERO) add({ id: "loss", label: LAB.loss, amount: -profit, column: 0, side: "above", tone: "b" }, { from: "loss", to: "costs", amount: -profit });
   }
-  (tax >= ZERO ? out : into).push(["tax", tax >= ZERO ? lines.tax.label : LAB.taxBack, tax >= ZERO ? tax : -tax, "c"]);
-  (reinvestment >= ZERO ? out : into).push(["reinvestment", reinvestment >= ZERO ? lines.reinvestment.label : LAB.released, reinvestment >= ZERO ? reinvestment : -reinvestment, "b"]);
   (free >= ZERO ? out : into).push(["free", free >= ZERO ? lines.free.label : LAB.from, free >= ZERO ? free : -free, "a"]);
+  (reinvestment >= ZERO ? out : into).push(["reinvestment", reinvestment >= ZERO ? lines.reinvestment.label : LAB.released, reinvestment >= ZERO ? reinvestment : -reinvestment, "b"]);
+  (tax >= ZERO ? out : into).push(["tax", tax >= ZERO ? lines.tax.label : LAB.taxBack, tax >= ZERO ? tax : -tax, "c"]);
   if (profit < ZERO) out.push(["lossPaid", lines.profit.label + ", below nought", -profit, "b"]);
   const [ins, outs] = [into.filter(([, , amount]) => amount > ZERO), out.filter(([, , amount]) => amount > ZERO)];
   const total = outs.reduce((s, [, , amount]) => s + amount, ZERO);
@@ -174,7 +179,6 @@ export function forecastRiver(lines: Forecast): Made {
     // with a profit and nothing else coming in, the middle point is the profit itself
     const alone = profit > ZERO && !ins.length;
     const middle = alone ? "profit" : "pool";
-    if (profit > ZERO) nodes.push({ id: "profit", label: lines.profit.label, amount: profit, column: 1, side: "above", tone: "a" });
     if (!alone) {
       nodes.push({ id: "pool", label: "Cash handed out", amount: total, column: 2, side: "above", tone: "a" });
       if (profit > ZERO) links.push({ from: "profit", to: "pool", amount: profit });
@@ -217,9 +221,10 @@ export type Picture = {
 const fixed = (n: number): string => String(Math.round(n * 100) / 100);
 
 /** The picture of one river. `write` turns an exact decimal into the text the page shows; it is the only thing that rounds, and only for the eye. */
-export function drawRiver(river: River, write: (decimal: string) => string): Picture {
+export function drawRiver(river: River, write: (decimal: string) => string, said: Record<string, string> = {}): Picture {
   const number = (amount: bigint) => Number(decimal(amount, river.places));
-  const text = (amount: bigint) => write(decimal(amount, river.places));
+  // `said`: the text of a point that is written elsewhere already (the engine's own), by the point's name here; a flow that is the whole of such a point carries its text
+  const text = (amount: bigint, ...ids: string[]) => ids.flatMap((id) => (said[id] !== undefined && river.nodes.find((n) => n.id === id)!.amount === amount ? [said[id]] : []))[0] ?? write(decimal(amount, river.places));
   const columns = [0, 1, 2, 3].map((c) => river.nodes.filter((n) => n.column === c));
   // a node takes its own height, or the room of its label when it is thinner; the scale is the largest that lets every column fit
   const room = (n: RiverNode) => (n.side === "above" ? LABEL + GAP : GAP);
@@ -239,8 +244,9 @@ export function drawRiver(river: River, write: (decimal: string) => string): Pic
       if (n.side === "above" && n !== nodes[0]) y += LABEL + GAP;
       // a label beside a thin node needs the room of its two lines
       const slot = n.side === "above" ? h : Math.max(h, LABEL);
-      drawn.set(n.id, { id: n.id, label: n.label, text: text(n.amount), tone: n.tone, side: n.side, x: COLUMN_X[n.column], y: y + (slot - h) / 2, h, hairline: number(n.amount) * perUnit < HAIRLINE });
-      y += slot + (n.side === "above" ? 0 : GAP);
+      drawn.set(n.id, { id: n.id, label: n.label, text: text(n.amount, n.id), tone: n.tone, side: n.side, x: COLUMN_X[n.column], y: y + (slot - h) / 2, h, hairline: number(n.amount) * perUnit < HAIRLINE });
+      // the costs stand right under the point they share revenue with; any other name beside a point keeps clear of the flow above it
+      y += slot + (n.side !== "above" ? GAP : nodes[nodes.indexOf(n) + 1]?.side === "inside" ? 0 : 2 * GAP);
       bottom = Math.max(bottom, y);
     }
   }
@@ -257,14 +263,14 @@ export function drawRiver(river: River, write: (decimal: string) => string): Pic
     arrived.set(link.to, at + w);
     const [x1, x2, y1, y2] = [from.x + BAR, to.x, from.y + startOf.get(link)! + w / 2, to.y + at + w / 2];
     const mid = (x1 + x2) / 2;
-    return { id: `${link.from}-${link.to}`, d: `M${fixed(x1)},${fixed(y1)} C${fixed(mid)},${fixed(y1)} ${fixed(mid)},${fixed(y2)} ${fixed(x2)},${fixed(y2)}`, width: w, tone: !river.links.some((l) => l.from === link.to) || from.tone === "ink" ? to.tone : from.tone, hairline: number(link.amount) * perUnit < HAIRLINE, from: from.label, to: to.label, text: text(link.amount), named: to.side === "inside" };
+    return { id: `${link.from}-${link.to}`, d: `M${fixed(x1)},${fixed(y1)} C${fixed(mid)},${fixed(y1)} ${fixed(mid)},${fixed(y2)} ${fixed(x2)},${fixed(y2)}`, width: w, tone: !river.links.some((l) => l.from === link.to) || from.tone === "ink" ? to.tone : from.tone, hairline: number(link.amount) * perUnit < HAIRLINE, from: from.label, to: to.label, text: text(link.amount, link.to, link.from), named: to.side === "inside" };
   });
   const largest = Math.max(...river.nodes.map((n) => number(n.amount)));
   const hair = [...drawn.values()].some((n) => n.hairline) || links.some((l) => l.hairline);
   return {
     height: Math.ceil(bottom + 8), perUnit, nodes: [...drawn.values()], links,
-    upright: river.nodes.map((n) => ({ id: n.id, label: n.label, text: text(n.amount), tone: n.tone, share: number(n.amount) / largest, inner: n.column === 3 || n.id === "costs", hairline: drawn.get(n.id)!.hairline })),
-    flows: ordered.map((link) => ({ from: drawn.get(link.from)!.label, to: drawn.get(link.to)!.label, text: text(link.amount) })),
+    upright: river.nodes.map((n) => ({ id: n.id, label: n.label, text: text(n.amount, n.id), tone: n.tone, share: number(n.amount) / largest, inner: n.column === 3 || n.id === "costs", hairline: drawn.get(n.id)!.hairline })),
+    flows: links.map((link) => ({ from: link.from, to: link.to, text: link.text })),
     behind: [
       ...(river.absent.length ? [`${river.absent.join(", ")}: ${NOT_REPORTED}, so not drawn.`] : []),
       ...(river.nought.length ? [`Nought in this year, so not drawn: ${river.nought.join(", ")}.`] : []),
@@ -294,5 +300,25 @@ export function reportedYears(periods: readonly { key: string; head: string; nam
     if (made.is === "none") return { key, head, name, picture: null, reason: made.reason };
     const write = unit(made.river.nodes.map((n) => Number(decimal(n.amount, made.river.places))));
     return { key, head, name, picture: drawRiver(made.river, (text) => write(Number(text))), reason: null };
+  });
+}
+
+// ---- the lab's forecast years ---------------------------------------------------------------------------------------------------
+
+/** A figure of the engine: its exact decimal and the text the engine wrote for it. */
+type Figure = { exact: string; text: string };
+export type EngineYear = { year: number; revenue: Figure; operating_profit: Figure; tax: Figure; reinvestment: Figure; free_cash_flow: Figure };
+export const NO_FIGURE = "no figure of the engine";
+export const REST = "Operating costs are what is left of revenue after operating profit. The engine gives no figure for them, so none is written here.";
+/** The river of every forecast year. Every text is the engine's own: a point the engine has no figure for says so and gets none from this page.
+ *  `names`: what the lab calls the five lines (its table of Forecast holds them). */
+export function forecastYears(years: readonly EngineYear[], names: Record<keyof Forecast, string>): RiverYear[] {
+  return years.map((year) => {
+    const [key, head, name] = [`y${year.year}`, String(year.year), `Forecast year ${year.year}`];
+    const made = forecastRiver({ revenue: { label: names.revenue, value: year.revenue.exact }, profit: { label: names.profit, value: year.operating_profit.exact }, tax: { label: names.tax, value: year.tax.exact }, reinvestment: { label: names.reinvestment, value: year.reinvestment.exact }, free: { label: names.free, value: year.free_cash_flow.exact } });
+    if (made.is === "none") return { key, head, name, picture: null, reason: made.reason };
+    const said = { revenue: year.revenue.text, profit: year.operating_profit.text, loss: year.operating_profit.text, lossPaid: year.operating_profit.text, tax: year.tax.text, reinvestment: year.reinvestment.text, free: year.free_cash_flow.text, owners: year.free_cash_flow.text };
+    const picture = drawRiver(made.river, () => NO_FIGURE, said);
+    return { key, head, name, picture: { ...picture, notes: [...(picture.nodes.some((n) => n.text === NO_FIGURE) ? [REST] : []), ...picture.notes] }, reason: null };
   });
 }

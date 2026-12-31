@@ -1,9 +1,11 @@
-// The cash river in the browser (SPEC-0028 REQ-2849; AC-2845; D-774 point 3, D-779) on the INVENTED companies of e2e/companies-sample.ts:
+// The cash river in the browser (SPEC-0028 REQ-2849, REQ-2850; AC-2845; D-774 point 3, D-779) on the INVENTED companies of e2e/companies-sample.ts:
 // the year, "Play" and "Pause", the table behind one press, nothing that moves for whoever asked for less motion, the wide form at
 // 1440 pixels and the upright one at 375, light and dark. The sums are tests/companies-cash-river.test.tsx's. On the builder's own
 // machine it also leaves the pictures the owner looks at; GitHub's run has no use for them.
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { forPage } from "../lib/companies/valuation-service";
 import { dress } from "./dress";
 import { FAKE_URL } from "./fake-supabase";
 import { logIn } from "./session";
@@ -14,7 +16,7 @@ const card = (page: Page) => page.locator('section[aria-label="Cash river"]');
 async function shot(page: Page, box: Locator, name: string) {
   if (!SHOTS || process.env.CI) return;
   // the page's own bars stay on top while it scrolls: not part of the card's picture
-  await box.screenshot({ path: path.join(SHOTS, `${name}.png`), animations: "disabled", style: "header, nav { visibility: hidden !important; }" });
+  await box.screenshot({ path: path.join(SHOTS, `${name}.png`), animations: "disabled", style: "header, nav, [data-testid=lab-strip], .sticky, .fixed { visibility: hidden !important; }" });
 }
 /** Every text of the picture inside its box and not smaller than the page's smallest text (12 px), and no text on another. */
 const faults = (box: Locator) => box.evaluate((root) => {
@@ -149,4 +151,59 @@ test("Play runs through the years and Pause stops it; nothing moves before Play,
   // the years and the table still answer
   await river.locator("[data-river-year]").last().click();
   await expect(figure).toHaveAttribute("data-year", last!);
+});
+
+// ---- "Money flow" in the lab (REQ-2850): the same picture for the ten forecast years, on what the real engine said (tests/fixtures/valuation-lab-sample.json)
+
+type Figure = { exact: string; text: string };
+type Year = { year: number; revenue: Figure; operating_profit: Figure; tax: Figure; reinvestment: Figure; free_cash_flow: Figure };
+type Sample = { answer: object; lab: { views: { cases: Record<string, { forecast: { years: Year[] } }> } } };
+const SAMPLE = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-sample.json"), "utf8")) as { whole: Sample };
+
+test("Money flow in the lab: the forecast years of the case on the screen, every figure the engine's own; 1440 and 375 px, light and dark", async ({ page }) => {
+  test.setTimeout(90_000);
+  await fetch(`${FAKE_URL}/__fake/today?role=owner&quiet=1`, { method: "POST" });
+  await logIn(page);
+  await page.route("**/api/companies/valuation", (route) => route.fulfill({ json: forPage(structuredClone(SAMPLE.whole) as never) }).catch(() => {}));
+  const card = page.locator('section[aria-label="Money flow"]');
+  const figure = card.getByTestId("money-flow");
+  const texts = (year: Year) => [`Revenue ${year.revenue.text}`, `Operating profit ${year.operating_profit.text}`, `Free cash flow ${year.free_cash_flow.text}`, `Lenders and shareholders ${year.free_cash_flow.text}`, `Reinvestment ${year.reinvestment.text}`, `Tax ${year.tax.text}`, "Operating costs no figure of the engine"].sort();
+  const shown = async (wide: boolean) => (wide
+    ? await card.locator("[data-node]").evaluateAll((nodes) => nodes.map((g) => [...g.querySelectorAll("text")].map((t) => t.textContent).join(" ")))
+    : await card.locator("ol li > span:first-child").evaluateAll((rows) => rows.map((row) => [...row.children].map((c) => c.textContent).join(" ")))).sort();
+  const cases = SAMPLE.whole.lab.views.cases;
+  for (const width of [1440, 375]) {
+    const wide = width === 1440;
+    await page.setViewportSize({ width, height: wide ? 1000 : 812 });
+    await page.goto("/companies/ZZFORG/valuation?growth_base=12");
+    await page.getByTestId("lab-start").click();
+    await expect(page.getByTestId("lab")).toHaveAttribute("data-phase", "ready");
+    await page.getByRole("tab", { name: "Money flow" }).click();
+    await expect(page.getByTestId("lab-later")).toHaveCount(0);
+    // the first forecast year of Base, the case on the screen
+    await expect(figure).toHaveAttribute("data-year", "y1");
+    await expect(card.locator("[data-river-year]")).toHaveText(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+    await expect(card.getByTestId(wide ? "river-wide" : "river-upright")).toBeVisible();
+    await expect(card.getByTestId(wide ? "river-upright" : "river-wide")).toBeHidden();
+    expect(await shown(wide)).toEqual(texts(cases.base.forecast.years[0]));
+    await card.locator('[data-river-year="y5"]').click();
+    expect(await shown(wide)).toEqual(texts(cases.base.forecast.years[4]));
+    expect(await faults(card), `lab, ${width}`).toEqual([]);
+    if (!wide) expect(await card.locator("button").evaluateAll((buttons) => buttons.filter((b) => b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5).map((b) => b.textContent))).toEqual([]);
+    for (const theme of ["light", "dark"]) {
+      await dress(page, theme);
+      expect(await sideways(page), `lab, ${width}, ${theme}`).toBeLessThanOrEqual(0);
+      await shot(page, card, `river-lab-${wide ? "computer" : "phone"}${theme === "dark" ? "-dark" : ""}`);
+    }
+    await dress(page, "light");
+    // the table, and the sentence on the one point the engine gives no figure for
+    await card.getByTestId("river-table-button").click();
+    await expect(card.getByTestId("river-table").locator("tbody tr")).toHaveCount(6);
+    await expect(card.getByTestId("river-note").first()).toContainText("The engine gives no figure for them");
+    // another case: its own years, from the first (on a phone the cases stand under the views: the same switch, tried once)
+    if (!wide) continue;
+    await page.locator('input[type="radio"][value="bear"]').click();
+    await expect(figure).toHaveAttribute("data-year", "y1");
+    expect(await shown(wide)).toEqual(texts(cases.bear.forecast.years[0]));
+  }
 });

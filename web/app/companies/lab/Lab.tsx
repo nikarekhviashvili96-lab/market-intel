@@ -19,6 +19,7 @@ import Dcf from "./Dcf";
 import Field from "./Field";
 import Forecast from "./Forecast";
 import Generate from "./Generate";
+import MoneyFlow from "./MoneyFlow";
 import Rail from "./Rail";
 import Scenarios from "./Scenarios";
 import Sensitivity from "./Sensitivity";
@@ -148,7 +149,8 @@ function Generated({ company, methods }: { company: string; methods: Method[] })
                 {tab === "scenarios" ? <Scenarios valuation={shown} views={views} bars={bars} old={old} /> : null}
                 {tab === "sensitivity" ? <Sensitivity valuation={shown} old={old} /> : null}
                 {tab === "multiples" ? <Multiples bars={multiples} price={shown.price} old={old} /> : null}
-                {tab === "monte-carlo" || tab === "money-flow" ? (
+                {tab === "money-flow" ? <MoneyFlow views={views} which={which} /> : null}
+                {tab === "monte-carlo" ? (
                   <p className={cn(CARD, "type-body text-ink-2")} data-testid="lab-later">
                     {LAB.later[tab]}
                   </p>

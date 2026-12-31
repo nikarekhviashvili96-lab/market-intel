@@ -11,7 +11,7 @@ const TO: Record<string, (now: number) => number> = { ArrowRight: (now) => (now 
 export default function Tabs({ tab, onTab, multiples, children }: { tab: Tab; onTab: (tab: Tab) => void; /** The answer has figures of the peers. */ multiples: boolean; children: React.ReactNode }) {
   const id = useId();
   const row = useRef<HTMLDivElement | null>(null);
-  const grey: Partial<Record<Tab, string>> = { "monte-carlo": "later", "money-flow": "later", ...(multiples ? {} : { multiples: "no figures" }) };
+  const grey: Partial<Record<Tab, string>> = { "monte-carlo": "later", ...(multiples ? {} : { multiples: "no figures" }) };
   const go = (to: Tab) => {
     onTab(to);
     const [box, one] = [row.current, row.current?.querySelector<HTMLElement>(`[data-tab="${to}"]`)];

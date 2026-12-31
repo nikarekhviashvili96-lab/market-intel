@@ -23,10 +23,10 @@ const watch = (changed: () => void) => {
   return () => asked?.removeEventListener("change", changed);
 };
 
-export default function CashRiver({ years, what, unit, testid = "cash-river" }: { years: RiverYear[]; /** What the years are: "Year" or "Forecast year". */ what: string; /** Said once under the picture, e.g. the unit of the amounts. */ unit: string; testid?: string }) {
+export default function CashRiver({ years, what, unit, testid = "cash-river", first = false }: { years: RiverYear[]; /** What the years are: "Year" or "Forecast year". */ what: string; /** Said once under the picture, e.g. the unit of the amounts. */ unit: string; testid?: string; /** Begin at the first year (a forecast), not at the last (the reported years). */ first?: boolean }) {
   const id = useId();
   const drawn = years.flatMap((year, i) => (year.picture ? [i] : []));
-  const [at, setAt] = useState(drawn.at(-1) ?? years.length - 1);
+  const [at, setAt] = useState((first ? drawn[0] : drawn.at(-1)) ?? years.length - 1);
   const [playing, setPlaying] = useState(false);
   const [table, setTable] = useState(false);
   const still = useSyncExternalStore(watch, () => media()?.matches ?? false, () => false);
