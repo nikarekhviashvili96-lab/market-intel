@@ -9,6 +9,20 @@ What is known of the others stands in companies.filers, one row whenever somethi
   the names     the competitors a company on the site names in its newest annual report (ingest/companies/competitors.py), looked for once a report.
                 Few name anybody: of the ten looked at on 2026-12-31 Boeing, Meta and Nvidia did.
 
+The better choice (ingest/companies/peer_score.py; D-769 point 4) takes over company by company, and only where migration 20261231000900 is
+applied; without it one line says so and everything is as before. What it needs more:
+  the facts     public float, margin and growth of every company, from ten more frames a run;
+  the reading   the newest annual report of other companies, each once in YEAR days: the MOST_WORDS most used words of its description of the
+                business with their counts (never the text) and the competitors it names with their passages. First the companies on the site
+                and those they name, then the candidates of each company on the site in turn (the same wide industry group, the nearest code
+                and then the nearest size first), then the largest. At most MOST_READS reports a run and READ_SECONDS seconds, whichever
+                comes first; what is read is stored report by report, and the next run goes on. Two questions a report at the reader's pace
+                and some megabytes of text each: run 52960103375 read 50 in about 200 seconds. A report that cannot be read is remembered
+                as tried and asked again after RETRY_DAYS days.
+  the turn      a company gets the new rule's list when ENOUGH_READ of its candidates (or all there are) and its own report were tried and the
+                new list has at least as many proposals that are not weak as the older rule's; else the older rule's list stays, row for row
+                as before. A fault of the new part leaves the older list, and is told at the end of the run.
+
 A bank stands only beside banks, and one whose industry is not known is never proposed. The owner's own choices are rows the job does not read:
 the site lays them over the proposal, so no run can bring back what he removed (web/lib/companies/peer-set.ts).
 
@@ -22,6 +36,7 @@ import datetime as dt
 import json
 import re
 import uuid
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -46,6 +61,14 @@ ENOUGH = 8  # good peers of a company after which no more industries are asked f
 KEPT = 12  # peers stored for a company: the site shows six of them, and the next one when the owner removes one
 MOST_CODES = 1_500  # industries asked in a day: fifteen minutes at the reader's pace. About 1,300 companies are near one of the ten in size: one run asks them all
 BATCH = 40  # industries asked between two looks at who still needs peers; each batch is stored at once
+INCOME = ("OperatingIncomeLoss", "NetIncomeLoss")  # the first a company states is its margin
+MOST_READS = 90  # annual reports of other companies read in a run
+READ_SECONDS = 240.0  # of a run for them: the job has thirty minutes and took seven before this; the last report begun may take one more
+YEAR = 365  # days after which a company's newest annual report is read again
+RETRY_DAYS = 7  # days after which a report that could not be read is asked again
+ENOUGH_READ = 25  # candidates of a company whose reports were tried before the new rule may take over; fewer when it has fewer
+MOST_WORDS = 150  # words kept of one description, the most used, with their counts
+WORDS_LETTERS = 4000  # of them as the table takes them
 
 NAMED, SAME, NEXT, FAR, BROAD, SIZE = "named", "same code", "related code", "same code, other size", "broad code", "size"
 EVIDENCE = (NAMED, SAME, NEXT, FAR, BROAD, SIZE)  # the order in which they are proposed
@@ -77,6 +100,11 @@ class Filer:
     report: str | None = None  # of a company on the site: its annual report that was looked through for names
     finder: int = 0  # the version of the rules that did it
     named: tuple[Named, ...] = ()
+    public_float: Decimal | None = None  # what follows is of the better choice (peer_score.py) and empty without its migration
+    margin: Decimal | None = None
+    growth: Decimal | None = None
+    words: dict[str, int] | None = None  # of its description of the business: word → how often; empty: read, and none found; None: not read
+    read_on: dt.date | None = None  # the day its annual report was last asked for the words and the names, whatever came
 
     @property
     def group(self) -> str | None:
@@ -204,10 +232,9 @@ def largest(frames: Iterable[dict[str, tuple[Decimal, dt.date]]]) -> dict[str, t
     return {cik: one for cik, one in found.items() if cik not in doubted}
 
 
-def sizes(reader: sec.Reader, today: dt.date) -> dict[str, tuple[Decimal, dt.date]]:
-    """Each company's revenue of the newest calendar year that has one (largest). A year not all have reported yet, or one whose figures
-    are not believed, gives way, company by company, to the one before."""
-    found: dict[str, tuple[Decimal, dt.date]] = {}
+def revenues(reader: sec.Reader, today: dt.date) -> list[dict[str, tuple[Decimal, dt.date]]]:
+    """Each company's revenue (largest) of the last calendar year, and of the one before."""
+    found = []
     for year in (today.year - 1, today.year - 2):
         frames = []
         for tag in REVENUE:
@@ -215,8 +242,37 @@ def sizes(reader: sec.Reader, today: dt.date) -> dict[str, tuple[Decimal, dt.dat
                 frames.append(of_frame(sec.parsed(reader.get(sec.frame(tag, year)))))
             except sec.NotRead:
                 continue
-        found = largest(frames) | found
+        found.append(largest(frames))
     return found
+
+
+def sizes(reader: sec.Reader, today: dt.date) -> dict[str, tuple[Decimal, dt.date]]:
+    """Each company's revenue of the newest calendar year that has one (largest). A year not all have reported yet, or one whose figures
+    are not believed, gives way, company by company, to the one before."""
+    last, before = revenues(reader, today)
+    return before | last
+
+
+def bag(counts: Counter[str]) -> dict[str, int]:
+    """The MOST_WORDS most used words of a description with their counts, as few of them as the table's length takes."""
+    kept = dict(sorted(counts.items(), key=lambda one: (-one[1], one[0]))[:MOST_WORDS])
+    while len(json.dumps(kept)) > WORDS_LETTERS:
+        kept.popitem()
+    return kept
+
+
+def nearness(own: Filer, other: Filer) -> tuple[int, Decimal, int]:
+    """How far a company's trade and size are from another's: the code first (0 the same … 3 another wide group), then the revenue."""
+    a, b = (own.industry_code or "").zfill(4), (other.industry_code or "").zfill(4)
+    apart = times(own.revenue, other.revenue)
+    return (0 if a == b else 1 if a[:3] == b[:3] else 2 if a[:2] == b[:2] else 3, apart if apart is not None else Decimal("Infinity"), int(other.cik))
+
+
+def candidates(own: Filer, filers: Iterable[Filer]) -> list[str]:
+    """The companies whose reports the new rule wants read for `own`: those of its wide industry group that may stand beside it, the nearest first."""
+    ranked = sorted((far, other.cik) for other in filers if other.cik != own.cik and other.ticker and own.group is not None and other.group == own.group
+                    and (far := nearness(own, other))[0] <= 2)
+    return [cik for _, cik in ranked]
 
 
 def ticker_of(tickers: Iterable[str]) -> str:
@@ -253,10 +309,18 @@ class Peers:
 
     def __init__(self, db: Store, reader: sec.Reader, today: dt.date) -> None:
         self.db, self.reader, self.today = db, reader, today
+        self.scored = db.has_peer_score()  # the tables take the better choice (migration 20261231000900)
+        self.rules: Counter[str] = Counter()  # how many companies have which rule, and why (write)
+        self.new_fault: str | None = None  # the kind of a fault of the new part; the older lists are written all the same
+        self.last: dict[str, tuple[Decimal, dt.date]] = {}  # the revenues of the last calendar year, and of the one before (measure)
+        self.before: dict[str, tuple[Decimal, dt.date]] = {}
+        more = {row[0]: row[1:] for row in db.filer_facts()} if self.scored else {}
         self.stored = {}
         for *known, report, names in db.filers():
             finder, found = json.loads(names or "[0, []]")
-            self.stored[known[0]] = Filer(known[0], known[1], "", *known[2:], report, finder, tuple(Named(*one, report) for one in found))
+            floated, margin, growth, words, read_on = more.get(known[0], (None, None, None, None, None))
+            self.stored[known[0]] = Filer(known[0], known[1], "", *known[2:], report, finder, tuple(Named(one[0], one[1], report, tuple(one[2]) if len(one) > 2 else ()) for one in found),
+                                          floated, margin, growth, json.loads(words) if words is not None else None, read_on)
         self.filers = listed(db, self.stored)
         self.sites = db.for_peers()  # (company, cik, name, ticker, industry code, revenue, its last day, folder of the newest annual report)
         self.is_blind = False  # no frame could be used
@@ -278,13 +342,17 @@ class Peers:
         new = [row for row in rows if self.stored.get(row.cik) != replace(row, ticker="")]
         self.db.add("filers", [{"cik": row.cik, "name": row.name, "revenue": row.revenue, "revenue_end": row.revenue_end, "industry_code": row.industry_code,
                                 "industry": row.industry, "code_read_on": row.code_read_on, "report": row.report,
-                                "names": json.dumps([row.finder, [[one.cik, one.quote] for one in row.named]], ensure_ascii=False) if row.report else None} for row in new])
+                                "names": json.dumps([row.finder, [[one.cik, one.quote, *([list(one.places)] if self.scored and one.places else [])] for one in row.named]],
+                                                    ensure_ascii=False) if row.report else None,
+                                **({"public_float": row.public_float, "margin": row.margin, "growth": row.growth, "read_on": row.read_on,
+                                    "words": json.dumps(row.words, sort_keys=True) if row.words is not None else None} if self.scored else {})} for row in new])
         self.stored |= {row.cik: replace(row, ticker="") for row in new}
         self.filers |= {row.cik: row for row in new}
         return len(new)
 
     def measure(self) -> int:
-        found = sizes(self.reader, self.today)
+        self.last, self.before = revenues(self.reader, self.today)
+        found = self.before | self.last
         self.is_blind = not found
         with self.db.transaction():
             return self.keep(replace(row, revenue=found[cik][0], revenue_end=found[cik][1]) for cik, row in list(self.filers.items()) if cik in found)
@@ -310,7 +378,7 @@ class Peers:
                 found = []  # a report nobody can read as text is not asked for again
             read += 1
             with self.db.transaction():
-                self.keep([replace(known, ticker=self.filers[cik].ticker if is_listed else "", report=address, finder=competitors.VERSION, named=tuple(Named(one.cik, one.quote, address) for one in found))])
+                self.keep([replace(known, ticker=self.filers[cik].ticker if is_listed else "", report=address, finder=competitors.VERSION, named=tuple(Named(one.cik, one.quote, address, one.places if self.scored else ()) for one in found))])
             if not is_listed:
                 self.filers.pop(cik)  # it is on the site and no longer in the SEC's list: nobody's peer
         return read
@@ -340,19 +408,130 @@ class Peers:
             record = None  # its record says nothing we can use; it is not asked again
         return replace(one, industry_code=(record.industry_code or None) if record else None, industry=(record.industry or None) if record else None, code_read_on=self.today)
 
+    # ── the better choice (peer_score.py): only when the tables take it ──
+    def more(self) -> int:
+        """Public float, margin and growth of every company, from the frames; what a frame does not give stays as it is stored. How many changed."""
+        year = self.today.year - 1
+        income: dict[str, Decimal] = {}
+        for tag in reversed(INCOME):
+            try:
+                income |= {cik: one[0] for cik, one in of_frame(sec.parsed(self.reader.get(sec.frame(tag, year))), signed=True).items()}
+            except sec.NotRead:
+                continue
+        floats: dict[str, tuple[dt.date, Decimal]] = {}
+        for quarter in (1, 2, 3, 4):
+            try:
+                found = of_frame(sec.parsed(self.reader.get(float_frame(year, quarter))), most=MOST_FLOAT)
+            except sec.NotRead:
+                continue
+            for cik, (value, day) in found.items():
+                floats[cik] = max(floats.get(cik, (day, value)), (day, value))
+        rows = []
+        for cik in list(self.filers):
+            row, now, before = self.plain(cik), self.last.get(cik), self.before.get(cik)
+            margin = (income[cik] / now[0]).quantize(Decimal("0.0001")) if cik in income and now else None
+            growth = (now[0] / before[0] - 1).quantize(Decimal("0.0001")) if now and before else None
+            rows.append(replace(row, public_float=floats[cik][1] if cik in floats else row.public_float, margin=margin if margin is not None and abs(margin) < 100 else row.margin,
+                                growth=growth if growth is not None and -1 < growth < 1000 else row.growth))
+        with self.db.transaction():
+            return self.keep(rows)
+
+    def plain(self, cik: str) -> Filer:
+        """A company as the list and the frames know it, without what the site's own reading says of it (owns): that is never stored here."""
+        row, known = self.filers[cik], self.stored.get(cik)
+        return replace(row, revenue=known.revenue, revenue_end=known.revenue_end, industry_code=known.industry_code, industry=known.industry, code_read_on=known.code_read_on) if known else row
+
+    def due(self, one: Filer) -> bool:
+        """Whether its annual report is to be asked now: never asked, read a year ago, or tried without a text some days ago."""
+        return one.read_on is None or (self.today - one.read_on).days >= (YEAR if one.words is not None else RETRY_DAYS)
+
+    def to_read(self) -> list[str]:
+        """Whose annual report to read next, in this order: the companies on the site and those they name; the candidates of each company on
+        the site, each in its turn; then the largest whose industry is known."""
+        owns = [own for _, own in self.owns()]
+        wanted = [own.cik for own in owns] + [one.cik for own in owns for one in own.named]
+        turns = [candidates(own, self.filers.values()) for own in owns]
+        wanted += [turn[place] for place in range(max(map(len, turns), default=0)) for turn in turns if place < len(turn)]
+        wanted += sorted((cik for cik, one in self.filers.items() if one.group is not None and one.revenue), key=lambda cik: (-(self.filers[cik].revenue or 0), int(cik)))
+        return [cik for cik in dict.fromkeys(wanted) if cik in self.filers and self.due(self.filers[cik])]
+
+    def report_of(self, one: Filer, everyone: list[tuple[str, str]]) -> Filer:
+        """The company with what its newest annual report says: the words of its description of the business and the competitors it names."""
+        from ingest.companies import peer_score  # it rests on this module
+
+        record = sec.parsed(self.reader.get(sec.submissions(int(one.cik))))
+        if not sec.is_about(record, int(one.cik)):
+            raise sec.NotRead("the record is of another company")
+        address = sec.report_file(int(one.cik), *newest_annual(record))
+        if not REPORT.fullmatch(address):
+            raise sec.NotRead("the record names a report in a form this reader may not ask")
+        page = sec.text_of(self.reader.get(address))
+        found = competitors.find(page, one.cik, everyone)
+        words = bag(peer_score.counted(peer_score.business(competitors.text_paragraphs(page)), one.name))
+        return replace(one, report=address, finder=competitors.VERSION, named=tuple(Named(other.cik, other.quote, address, other.places) for other in found), words=words, read_on=self.today)
+
+    def reading(self) -> tuple[int, int]:
+        """Reads annual reports within the run's number and time, and stores each at once. (Those read, those tried that gave no text.)"""
+        started, everyone, read, tried = self.reader.now(), [(row.cik, row.name) for row in self.filers.values()], 0, 0
+        for cik in self.to_read():
+            if read + tried >= MOST_READS or self.reader.now() - started > READ_SECONDS:
+                break
+            one = self.plain(cik)
+            try:
+                new = self.report_of(one, everyone)
+                read += 1
+            except sec.NotRead:
+                new = replace(one, read_on=self.today)  # remembered as tried; what an older reading gave stays
+                tried += 1
+            with self.db.transaction():
+                self.keep([new])
+        return read, tried
+
+    def ready(self, own: Filer) -> bool:
+        """Whether enough is read for the new rule to speak of this company: its own report and ENOUGH_READ of its candidates, or all there are."""
+        wanted = candidates(own, self.filers.values())
+        return own.read_on is not None and sum(self.filers[cik].read_on is not None for cik in wanted) >= min(ENOUGH_READ, len(wanted))
+
     def write(self) -> tuple[int, int, int]:
         """(companies, those with at least four good peers, those whose proposal is new). A set is stored only when it says something new; a
-        company for which nothing is found keeps the set it has."""
+        company for which nothing is found keeps the set it has. The new rule's list is taken for a company that is ready for it (ready) when
+        it has at least as many proposals that are not weak as the older rule's; a fault of the new rule leaves the older list."""
         good = new = 0
         owns = self.owns()
         words = {row.industry_code: row.industry for row in self.filers.values() if row.industry}  # one on the site has its code from its reading, without them
         others = [replace(row, industry=row.industry or words.get(row.industry_code)) for row in self.filers.values()]
+        facts = None
+        if self.scored:
+            try:
+                from ingest.companies import peer_score  # it rests on this module
+
+                weights = peer_score.weights({row.cik: row.words for row in (*others, *(own for _, own in owns)) if row.words})
+                facts = {row.cik: peer_score.Facts(row.public_float, row.margin, row.growth, weights.get(row.cik) or None, row.named) for row in (*others, *(own for _, own in owns))}
+            except Exception as exc:  # noqa: BLE001 — the older rule goes on; the kind is told at the end
+                self.new_fault = type(exc).__name__
         for company, own in owns:
-            found = propose(own, others, own.named)
-            good += sum(not peer.weak for peer in found) >= 4
-            rows = [{"company_id": company, "place": place, "peer_cik": peer.cik, "ticker": peer.ticker, "name": peer.name, "evidence": peer.evidence, "weak": peer.weak,
-                     "reason": peer.reason, "quote": peer.quote, "link": peer.link} for place, peer in enumerate(found, 1)]
-            if rows and [tuple(row.values())[1:] for row in rows] != self.db.proposed(company):
+            old = propose(own, others, own.named)
+            found: list[tuple[Peer, bool, Decimal | None, str | None]] = [(peer, peer.weak, None, None) for peer in old]
+            rule = "old"
+            if facts is not None:
+                try:
+                    if not self.ready(own):
+                        rule = "old, not enough read"
+                    else:
+                        scored = peer_score.propose(own, others, facts)
+                        if sum(not peer_score.is_weak(one) for one in scored) >= sum(not peer.weak for peer in old) and scored:
+                            found = [(one.peer, peer_score.is_weak(one), one.score, json.dumps({name: str(value) for name, value in one.parts.items()})) for one in scored]
+                            rule = "new"
+                        else:
+                            rule = "old, the new has fewer good ones"
+                except Exception as exc:  # noqa: BLE001 — this company keeps the older rule's list
+                    self.new_fault, rule = type(exc).__name__, "old, a fault of the new"
+            self.rules[rule] += 1
+            good += sum(not weak for _, weak, _, _ in found) >= 4
+            rows = [{"company_id": company, "place": place, "peer_cik": peer.cik, "ticker": peer.ticker, "name": peer.name, "evidence": peer.evidence, "weak": weak,
+                     "reason": peer.reason, "quote": peer.quote, "link": peer.link, **({"score": score, "parts": parts} if self.scored else {})}
+                    for place, (peer, weak, score, parts) in enumerate(found, 1)]
+            if rows and [tuple(row.values())[1:] for row in rows] != (self.db.proposed(company, True) if self.scored else self.db.proposed(company)):
                 self.db.add("peer_proposals", rows)
                 new += 1
         return len(owns), good, new
@@ -371,8 +550,21 @@ def refresh(db: Store, reader: sec.Reader, today: dt.date) -> str | None:
             print(f"companies: peers, industries asked: {one.industries()}")
         except sec.Stopped as exc:
             print(f"companies: peers, the SEC was asked nothing more: {exc}")
+        if not one.scored:
+            print("companies: peers, the tables of the better choice are not there yet (migration 20261231000900): the older rule for every company")
+        else:
+            try:
+                print(f"companies: peers, facts for the score new or changed: {one.more()}")
+                read, tried = one.reading()
+                print(f"companies: peers, annual reports of other companies read: {read}, tried without a text: {tried}, still to read: {len(one.to_read())}")
+            except sec.Stopped as exc:
+                print(f"companies: peers, the SEC was asked nothing more: {exc}")
+            except Exception as exc:  # noqa: BLE001 — a fault of the new part never costs the older lists
+                one.new_fault = type(exc).__name__
         count, good, new = one.write()
         print(f"companies: peers for {count} companies, {good} with four good ones or more, {new} proposals new or changed")
+        if one.scored:
+            print(f"companies: peers, the rule of each company: {', '.join(f'{rule}: {many}' for rule, many in sorted(one.rules.items()))}")
     except Exception as exc:  # noqa: BLE001 — its text could hold anything, and the log is public
         return type(exc).__name__
-    return "NoFrame" if one.is_blind else None
+    return "NoFrame" if one.is_blind else f"NewRule{one.new_fault}" if one.new_fault else None

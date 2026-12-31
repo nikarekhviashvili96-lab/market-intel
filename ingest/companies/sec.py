@@ -160,6 +160,10 @@ class Reader:
             self._stopped = str(failure)
         raise failure  # outside the `except`, so that the first error does not travel with it
 
+    def now(self) -> float:
+        """The reader's clock, in seconds: what a budget of time inside a run is measured by (peers.Peers.reading)."""
+        return self._clock()
+
     def holds_contact(self, data: bytes) -> bool:
         """Whether the line's email address, its name, or the part before the "@" stands in `data`, also when written with
         escapes or in base64. What cannot be judged — no plain text, or escapes without an end — counts as holding it."""

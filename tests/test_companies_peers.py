@@ -152,7 +152,7 @@ class World:
         self.sec.answers[sec.frame(peers.REVENUE[0], self.today.year - 1)] = frame(self.amounts)
         with_figures = self.db.transaction
         self.db.transaction = lambda: _plain(with_figures)  # type: ignore[method-assign]
-        return peers.refresh(self.db, self.sec.reader(peers.REPORT), self.today)
+        return peers.refresh(self.db, self.sec.reader(peers.REPORT, peers.FLOAT), self.today)
 
     def codes_asked(self) -> list[int]:
         return [int(found[1]) for address in self.sec.asked if (found := re.search(r"submissions/CIK0*(\d+)", address))]

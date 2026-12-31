@@ -7,7 +7,9 @@ The score, in points; a pair's score is the sum, and the parts are kept beside i
   names it      30  the company names it as a competitor in its annual report    its own word is the best evidence there is, and it is rare
   named by it   20  it names the company as a competitor in its own report       the same fact seen from the other side; less, for a small company names a large one freely:
                     whole up to LEAGUE times smaller than the company, then falling evenly with the distance in revenue to LEAST of it at FAR times;
-                    and in a passage that names more than LIST companies, LIST by their number of it: such a list names customers and suppliers too
+                    and in a passage that names more than LIST companies, LIST by their number of it: such a list names customers and suppliers too;
+                    and OUTSIDE of it when the one that names is of another trade (no digit of the code in common, no likeness of the descriptions
+                    that counts): companies of one trade named the largest of another in their reports and stood above its rivals (run 52963185887)
   named together 15 other companies name both as competitors in one passage      a third company's word that the two sell in one market, and the only word there is of two that
                     of their reports: 3.8 a report, four or more 15; a passage    name nobody; one report alone is little, for one list may hold a supplier beside a rival,
                     that names more than LIST companies counts LIST by their      and a long list holds several markets (one of seventeen named chip makers beside their
@@ -20,7 +22,8 @@ The score, in points; a pair's score is the sum, and the parts are kept beside i
   growth         2  how near the growth of revenue is, 0 beyond 25 points         the same
 
 The most is 115. Order: the score, then the nearer revenue, then the SEC's number. Without a naming on either side, or by two other reports
-together or more, and without a likeness of the business a proposal is weak and says "Weak proposal, please check", however well code and size fit. A bank stands only beside banks, one whose industry
+together or more, and without a likeness of the business a proposal is weak (a naming by a company of another trade is by itself no such
+evidence: it then stands only where code or size propose it too, as a weak proposal) and says "Weak proposal, please check", however well code and size fit. A bank stands only beside banks, one whose industry
 is not known nowhere, and size alone proposes only within peers.SIZE_ONLY times, as before, and only to fill the list up to FEWEST: one
 for which the size alone speaks comes after all others, and none comes when FEWEST others are there. One company is one peer whatever its classes of
 shares: peers are told apart by the SEC's number. A company that files no annual report (10-K) with the SEC, such as a foreign one, has no
@@ -53,6 +56,8 @@ MOST_LETTERS = 120_000  # of one description that are read
 SHOWN = 3  # shared words named in a reason
 WEAK_WORDS = "Weak proposal, please check: only the industry code and the size speak for it."
 WEAK_SIZE = "Weak proposal, please check: only the size speaks for it."
+WEAK_TRADE = "Weak proposal, please check: it names the company, but is of another trade."
+OUTSIDE = Decimal("0.5")  # of its weight keeps a naming by a company of another trade
 WEAK_ONE = "Weak proposal, please check: other reports name both only once, or in long lists."
 ENOUGH_TOGETHER = 4  # reports that name both, from which the part counts whole; from two on it is evidence that is not weak
 LIST = 6  # companies named in one passage up to which a report counts as one; a longer list counts LIST by their number: it holds several markets
@@ -191,7 +196,7 @@ def parts(own: Filer, other: Filer, mine: Facts, its: Facts, together: Decimal =
     code = Decimal(1) if a == b else Decimal("0.6") if a[:3] == b[:3] else Decimal("0.3") if a[:2] == b[:2] else Decimal(0)
     by_it = next((one for one in its.names if one.cik == own.cik), None)
     share = {"names it": Decimal(any(one.cik == other.cik for one in mine.names)),
-             "named by it": by_a_smaller(own.revenue, other.revenue) * in_a_list(its.names, by_it.places) if by_it else Decimal(0),
+             "named by it": by_a_smaller(own.revenue, other.revenue) * in_a_list(its.names, by_it.places) * (1 if code or like >= LIKE else OUTSIDE) if by_it else Decimal(0),
              "named together": min(Decimal(1), together / ENOUGH_TOGETHER),
              "sells": min(Decimal(1), like / FULL) if like >= LIKE else Decimal(0), "code": code, "revenue": near(own.revenue, other.revenue),
              "public float": near(mine.public_float, its.public_float), "margin": close(mine.margin, its.margin), "growth": close(mine.growth, its.growth)}
@@ -199,7 +204,7 @@ def parts(own: Filer, other: Filer, mine: Facts, its: Facts, together: Decimal =
 
 
 def reason(own: Filer, other: Filer, its: Facts, found: Mapping[str, Decimal], shared: Sequence[str], weak: bool, together: int = 0, example: str = "") -> str:
-    said = [WEAK_ONE if together else WEAK_WORDS if "code" in found else WEAK_SIZE] if weak else []
+    said = [WEAK_TRADE if "named by it" in found else WEAK_ONE if together else WEAK_WORDS if "code" in found else WEAK_SIZE] if weak else []
     if "names it" in found:
         said.append("The company names it as a competitor in its annual report.")
     if "named by it" in found:
@@ -233,11 +238,11 @@ def propose(own: Filer, others: Iterable[Filer], facts: Mapping[str, Facts]) -> 
         counted_as = sum((one[2] for one in by), Decimal(0))
         found, shared = parts(own, other, mine, its, counted_as)
         old = peers.evidence(own, other)
-        what = NAMED if "names it" in found else NAMED_BY if "named by it" in found else TOGETHER if counted_as >= 2 else SELLS if "sells" in found else old
+        what = NAMED if "names it" in found else NAMED_BY if "named by it" in found and ("code" in found or "sells" in found) else TOGETHER if counted_as >= 2 else SELLS if "sells" in found else old
         if what is None:
-            continue  # nothing but a far size, a far code or a single other report speaks for it
+            continue  # nothing but a far size, a far code, a single other report or a naming from another trade speaks for it
         weak = what not in STRONG
-        said = next((one for one in mine.names if one.cik == other.cik), None) or next((one for one in its.names if one.cik == own.cik), None) or (by[0][1] if what == TOGETHER else None)
+        said = (next((one for one in mine.names if one.cik == other.cik), None) or next((one for one in its.names if one.cik == own.cik), None) or by[0][1]) if what in STRONG[:3] else None
         example = known[by[0][0]].name if by and by[0][0] in known else ""
         peer = Peer(other.cik, other.ticker, other.name, what, reason(own, other, its, found, shared, weak, len(by), example), said.quote if said else None, said.link if said else None)
         apart = peers.times(own.revenue, other.revenue)

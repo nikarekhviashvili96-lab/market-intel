@@ -711,7 +711,7 @@ def main(words: Sequence[str] = ()) -> int:
         if [*words] not in ([], [CHECK]):
             raise Stop(NO_SUCH_MODE)
         hand = [] if words else by_hand(os.environ.get(EVENT))
-        reader = sec.Reader(sec.contact_line(), also=(peers.REPORT,))  # one annual report of each company, for the competitors it names
+        reader = sec.Reader(sec.contact_line(), also=(peers.REPORT, peers.FLOAT))  # the annual reports, for the competitors they name; the public floats, for the better choice of peers
         url = os.environ.get("INGEST_DATABASE_URL", "").strip()
         if not url:
             raise Stop("INGEST_DATABASE_URL is not set")

@@ -3,17 +3,19 @@
 -- report), 'named together' (two or more other companies name both as competitors in one passage of their reports) and 'same business'
 -- (the two descriptions of the business are alike).
 --
--- Adds: two nullable columns on companies.peer_proposals, four on companies.filers, the two columns at the end of the view
+-- Adds: two nullable columns on companies.peer_proposals, five on companies.filers, the two columns at the end of the view
 -- peer_proposals_current, and the job's right to fill them. Widens: three checks of companies.peer_proposals, so that every row that is
 -- there still passes: no row is touched, none is refused that was taken before. No table, role, policy or function changes.
 --
 -- The three checks carry the names PostgreSQL gave them in 20261231000500 (one of a column, two of the table, in their order). Should a
 -- database have named them otherwise, the first statement fails and nothing of this file is applied: NOT YET RUN AGAINST A DATABASE.
 --
--- Until the job writes the new words (it does not yet: it still proposes by peers.propose), nothing a reader sees changes.
+-- The job writes the new words company by company, once enough reports are read (peers.Peers.write); until then nothing a reader sees changes.
+-- `names` of a filer may from now on carry the passages of each naming as a third member: [["the SEC's number", "the quote", [3, 7]], …]; and
+-- `report` and `names` are filled for other companies too, not only for those on the site.
 --
 -- Undo: a later migration that puts the three older checks back (possible only while no row carries a new word or is weak under an old one),
--- gives the view its columns of 20261231000500 again and drops the six columns.
+-- gives the view its columns of 20261231000500 again and drops the seven columns.
 
 alter table companies.peer_proposals drop constraint peer_proposals_evidence_check;
 alter table companies.peer_proposals drop constraint peer_proposals_check;
@@ -41,12 +43,15 @@ alter table companies.filers
   add column public_float numeric check (public_float > 0 and public_float < 'infinity'),  -- US dollars, the SEC's dei:EntityPublicFloat; its day differs by company
   add column margin numeric check (margin > -100 and margin < 100),  -- operating income of the year by its revenue
   add column growth numeric check (growth > -1 and growth < 1000),  -- revenue of the year by the one before, less one
-  -- of its description of the business (Item 1 of the annual report in `report`): {"word": weight, …}, at most 40 words of plain letters; never the text
-  add column words text check (jsonb_typeof(words::jsonb) = 'object' and length(words) <= 2000);
+  -- of its description of the business (Item 1 of the annual report in `report`): {"word": how often, …}, its 150 most used words of plain
+  -- letters, of which at most 40 words weigh in a likeness; never the text. Empty object: read, and no description found
+  add column words text check (jsonb_typeof(words::jsonb) = 'object' and length(words) <= 4000),
+  -- the day its annual report was last asked for the words and the names it gives, whatever came: with no words beside it, it could not be read
+  add column read_on date;
 
 create or replace view companies.peer_proposals_current with (security_invoker = true) as
 select p.* from companies.peer_proposals p
 where p.created_at = (select max(n.created_at) from companies.peer_proposals n where n.company_id = p.company_id);
 
 grant insert (score, parts) on companies.peer_proposals to ingest_writer;
-grant insert (public_float, margin, growth, words) on companies.filers to ingest_writer;
+grant insert (public_float, margin, growth, words, read_on) on companies.filers to ingest_writer;

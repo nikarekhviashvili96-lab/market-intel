@@ -102,7 +102,8 @@ class PeersProof(Proof):
     def read(self, cik: str, page: str, everyone: list[tuple[str, str]]) -> list[competitors.Found]:
         """Keeps of one annual report the words of its description of the business and the competitors it names."""
         found = competitors.find(page, cik, everyone)
-        self.counts[cik] = peer_score.counted(peer_score.business(competitors.text_paragraphs(page)), next((name for one, name in everyone if one == cik), ""))
+        # only the words the job keeps of a description (peers.bag), so that the proof judges what the job will have
+        self.counts[cik] = Counter(peers.bag(peer_score.counted(peer_score.business(competitors.text_paragraphs(page)), next((name for one, name in everyone if one == cik), ""))))
         self.named[cik] = tuple(Named(one.cik, one.quote, self.reports.get(cik, ""), one.places) for one in found)
         return found
 

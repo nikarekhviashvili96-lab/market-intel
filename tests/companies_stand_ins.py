@@ -147,8 +147,12 @@ def against_the_rules(table: str, row: Row) -> str | None:
                      "a quarter that ends before it starts": table == "quarters" and row["quarter_start"] > row["quarter_end"],
                      "a quarter that is none of the four": table == "quarters" and row["quarter"] not in (1, 2, 3, 4),
                      "half a closing price ": (get("close_day") is None) != (get("close_price") is None)},
-        "peer_proposals": {"weak without cause, or strong": get("weak") != (get("evidence") in ("same code, other size", "broad code", "size")),
-                           "a quote that names no report, or none where one is said": len({get("evidence") == "named", get("quote") is not None, get("link") is not None}) > 1},
+        # as migration 20261231000900 widened them: the same or a neighbouring code may be weak, three kinds of naming carry a quote
+        "peer_proposals": {"weak without cause, or strong": bool(get("weak") and get("evidence") in ("named", "named by it", "named together", "same business"))
+                           or (not get("weak") and get("evidence") in ("same code, other size", "broad code", "size")),
+                           "a quote that names no report, or none where one is said":
+                               len({get("evidence") in ("named", "named by it", "named together"), get("quote") is not None, get("link") is not None}) > 1,
+                           "a score without its parts": (get("score") is None) != (get("parts") is None)},
         "filers": {"a report without its names, or names without it": (get("report") is None) != (get("names") is None),
                    "half a revenue": (get("revenue") is None) != (get("revenue_end") is None),
                    "an industry nobody asked for": get("code_read_on") is None and (get("industry_code") or get("industry")) is not None},
@@ -173,6 +177,7 @@ class Memory(Store):
                                                                   "report_checks", "list_marks")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
+        self.scored = False  # whether migration 20261231000900 is applied: the columns of the better choice of peers
         self._numbers = itertools.count(1)
         self._own_numbers = itertools.count(1)  # of the valuation's inputs: the table has its own, as in the database
         self._check_numbers = itertools.count(1)
@@ -274,6 +279,14 @@ class Memory(Store):
         newest = {row["cik"]: row for row in self.tables["filers"]}
         return [tuple(row[name] for name in ("cik", "name", "revenue", "revenue_end", "industry_code", "industry", "code_read_on", "report", "names")) for row in newest.values()]
 
+    def has_peer_score(self) -> bool:
+        return self.scored
+
+    def filer_facts(self) -> list[tuple[Any, ...]]:
+        assert self.scored, "the columns are not there"
+        newest = {row["cik"]: row for row in self.tables["filers"]}
+        return [tuple(row.get(name) for name in ("cik", "public_float", "margin", "growth", "words", "read_on")) for row in newest.values()]
+
     def for_peers(self) -> list[tuple[Any, ...]]:
         found = []
         for row in self.tables["companies"]:
@@ -284,10 +297,11 @@ class Memory(Store):
             found.append((row["id"], row["cik"], *its.values(), last.get("value"), last.get("period_end"), annual.get("link")))
         return found
 
-    def proposed(self, company: uuid.UUID) -> list[tuple[Any, ...]]:
+    def proposed(self, company: uuid.UUID, scored: bool = False) -> list[tuple[Any, ...]]:
         rows = self._of("peer_proposals", company_id=company)
         last = max((at for at, row in enumerate(rows) if row["place"] == 1), default=0)  # one statement is one set, and it begins with the first place
-        return [tuple(row[name] for name in ("place", "peer_cik", "ticker", "name", "evidence", "weak", "reason", "quote", "link")) for row in rows[last:]]
+        assert self.scored or not scored and not any("score" in row or "read_on" in row for table in ("peer_proposals", "filers") for row in self.tables[table]), "the columns are not there"
+        return [tuple(row.get(name) for name in ("place", "peer_cik", "ticker", "name", "evidence", "weak", "reason", "quote", "link", *(("score", "parts") if scored else ()))) for row in rows[last:]]
 
     def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
         found = self._of("company_details", company_id=company)
