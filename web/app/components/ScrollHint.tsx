@@ -13,12 +13,15 @@ export default function ScrollHint({
   children,
   className,
   tone = "card",
+  fromRight = false,
 }: {
   children: React.ReactNode;
   /** For the scrolling box itself. */
   className?: string;
   /** The surface the table sits on: the fade ends in its colour. */
   tone?: keyof typeof FADE;
+  /** The box opens at its right end (its `className` sets the direction): there the browser counts the way back to the left below zero. */
+  fromRight?: boolean;
 }) {
   const box = useRef<HTMLDivElement | null>(null);
   const [more, setMore] = useState(false);
@@ -26,7 +29,7 @@ export default function ScrollHint({
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const measure = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    const measure = () => setMore(fromRight ? el.scrollLeft < -1 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
     measure();
     el.addEventListener("scroll", measure, { passive: true });
     const watch = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
@@ -36,7 +39,7 @@ export default function ScrollHint({
       el.removeEventListener("scroll", measure);
       watch?.disconnect();
     };
-  }, []);
+  }, [fromRight]);
 
   return (
     <div data-scroll-hint="" className="relative min-w-0">

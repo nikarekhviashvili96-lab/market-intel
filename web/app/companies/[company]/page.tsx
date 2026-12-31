@@ -1,5 +1,5 @@
 // One company, /companies/<ticker or id> (SPEC-0026 REQ-2601, REQ-2605, REQ-2622; PLAN-0017 T5). Owner only, decided on the server, as
-// the list is. The address is checked before anything of it reaches a query; one that names no company is "not found". Read on
+// the list is. "?period=" is the switch of the periods (lib/companies/periods.ts). The address is checked before anything of it reaches a query; one that names no company is "not found". Read on
 // every request, never kept: only the database is asked, and nothing is started.
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -10,7 +10,7 @@ import { RowsSkeleton } from "@/app/components/Skeleton";
 import { noFiguresBecause, readingNote, wishState } from "@/lib/companies/list";
 import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
-import { buildPage } from "@/lib/companies/view";
+import { buildShown, parseView, type View } from "@/lib/companies/periods";
 import { formatDate } from "@/lib/format";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
@@ -18,34 +18,36 @@ import AddToList from "../AddToList";
 import CompanyView from "../CompanyView";
 
 type Params = Promise<{ company: string }>;
+type Asked = Promise<Record<string, string | string[] | undefined>>;
 
-export default function CompanyPage({ params }: { params: Params }) {
+export default function CompanyPage({ params, searchParams }: { params: Params; searchParams: Asked }) {
   return (
     // the label is read out before the role is known, so it names nothing a viewer may not learn
     <Suspense fallback={<RowsSkeleton rows={8} label="page" />}>
-      <Company params={params} />
+      <Company params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Company({ params }: { params: Params }) {
+async function Company({ params, searchParams }: { params: Params; searchParams: Asked }) {
   const wanted = parseCompany((await params).company);
   if (wanted === null) notFound();
   const supabase = await createClient();
   const role = await roleAnswer(supabase);
   if (role.error || role.data !== "owner") notFound();
-  const found = await loadCompany(supabase, wanted);
+  const view = parseView((await searchParams).period);
+  const found = await loadCompany(supabase, wanted, view === "quarter");
   if (found.is === "nothing") notFound();
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <BackLink fallback="/companies" label="the list of companies" />
       {found.is === "company" && found.stored.company.for_comparison ? <AddToList company={found.stored.company.id} /> : null}
-      <Body found={found} />
+      <Body found={found} view={view} />
     </main>
   );
 }
 
-function Body({ found }: { found: Exclude<Found, { is: "nothing" }> }) {
+function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view: View }) {
   if (found.is === "unread") {
     return (
       <CardBlock label="Company" data-testid="company-unread">
@@ -71,8 +73,8 @@ function Body({ found }: { found: Exclude<Found, { is: "nothing" }> }) {
   const note = readingNote(reading);
   // a company with figures draws its own head: logo, name, industry and the four large figures (CompanyView)
   if (!none) {
-    const page = buildPage(found.stored);
-    return <CompanyView page={page} note={note} peers={found.peers && buildPeers(found.stored, page, found.peers)} />;
+    const shown = buildShown(found.stored, view);
+    return <CompanyView {...shown} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} />;
   }
   const facts = [company.ticker, company.latest_filed && `Latest report filed ${formatDate(company.latest_filed)}`].filter(Boolean);
   return (

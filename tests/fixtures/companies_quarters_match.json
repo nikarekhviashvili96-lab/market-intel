@@ -1,0 +1,20 @@
+{
+ "about": "Quarters side by side by the calendar: read by tests/test_companies_quarters.py (ingest/companies/quarters.py match) and web/tests/companies-periods.test.tsx (web/lib/companies/quarters.ts match), so that the two cannot drift apart.",
+ "cases": [
+  {"name": "the same four ends", "first": ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"], "other": ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"], "beside": ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"]},
+  {"name": "a fiscal year that ends in January: a month later each", "first": ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"], "other": ["2025-04-30", "2025-07-31", "2025-10-31", "2026-01-31"], "beside": ["2025-04-30", "2025-07-31", "2025-10-31", "2026-01-31"]},
+  {"name": "a year of 52 weeks, given in any order", "first": ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"], "other": ["2025-09-27", "2025-06-28"], "beside": [null, "2025-06-28", "2025-09-27", null]},
+  {"name": "45 days after the one end, 46 before the next", "first": ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"], "other": ["2025-05-15"], "beside": ["2025-05-15", null, null, null]},
+  {"name": "46 days after the one end, 45 before the next", "first": ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"], "other": ["2025-05-16"], "beside": [null, "2025-05-16", null, null]},
+  {"name": "46 days after: the place stays empty", "first": ["2025-03-31"], "other": ["2025-05-16"], "beside": [null]},
+  {"name": "46 days before: the place stays empty", "first": ["2025-03-31"], "other": ["2025-02-13"], "beside": [null]},
+  {"name": "one quarter beside one only: the nearer of two, the other is too far from the next end", "first": ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"], "other": ["2025-05-20", "2025-08-10"], "beside": [null, "2025-05-20", null, null]},
+  {"name": "the nearest pair first", "first": ["2025-06-30"], "other": ["2025-07-10", "2025-06-25"], "beside": ["2025-06-25"]},
+  {"name": "it stands beside the nearer of two ends alone", "first": ["2025-03-31", "2025-06-28"], "other": ["2025-05-15"], "beside": [null, "2025-05-15"]},
+  {"name": "two equally near: the earlier quarter of the other", "first": ["2025-06-30"], "other": ["2025-07-10", "2025-06-20"], "beside": ["2025-06-20"]},
+  {"name": "one equally near two ends: beside the earlier of them", "first": ["2025-03-31", "2025-06-29"], "other": ["2025-05-15"], "beside": ["2025-05-15", null]},
+  {"name": "the nearer pair is made first, and leaves the farther end what is left", "first": ["2025-05-01", "2025-06-01"], "other": ["2025-05-28", "2025-06-20"], "beside": [null, "2025-05-28"]},
+  {"name": "a leap day between them counts", "first": ["2024-01-31"], "other": ["2024-03-16"], "beside": ["2024-03-16"]},
+  {"name": "no quarter at all", "first": ["2025-03-31"], "other": [], "beside": [null]}
+ ]
+}
