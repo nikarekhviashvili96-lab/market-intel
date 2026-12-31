@@ -110,10 +110,12 @@ def test_a_missing_figure_goes_out_again_with_its_name(tmp_path: Path) -> None:
     asked = {q["id"]: q for name in sent for q in given_to(tmp_path, name)["questions"]}
     assert {f["what"] for f in asked["q4"]["fields"]} == {"cet1", "provisions", "nsfr"} and "q9" not in asked
     assert "assets_to_gdp" not in {f["what"] for f in asked["q1"]["fields"]}  # code calculates it
-    # one bank's assets are of June 2025, more than twelve months before the run: judged bank by bank, they are sought again; and
-    # without the CET1 ratio the soundness is no whole answer. The limit of q8 waits: a session that gave no answer keeps one of its questions back
+    # without the CET1 ratio, and without the limit, it is no whole answer: these stand before q2, which is wanted only because one
+    # bank's assets are of June 2025, more than twelve months before the run (the second review of 2026-12-31, D2)
     third = rounds.third(tmp_path, "Freedonia", b.NOW)
-    assert third == ["q2", "q4"] and "q8" in banking.without_a_needed_one(rounds.found_so_far(tmp_path).statements)
+    assert third[:2] == ["q4", "q8"] and "q2" not in third[:2]
+    statements = rounds.found_so_far(tmp_path).statements
+    assert "q2" not in banking.without_a_needed_one(statements) and "q2" in banking.without_a_needed_one(statements, "2026-12-31")
 
 
 def test_the_schema_and_the_task_are_the_same_for_every_topic_for_the_log_is_public() -> None:

@@ -6,6 +6,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from decimal import Decimal
+
 import pytest
 
 from ingest.research import bank_tables, banking, check, fields, reader, report, roles, rounds, skills, store
@@ -269,7 +271,8 @@ def test_a_banks_figure_from_its_own_site_is_labelled_company_and_never_press() 
     made = bank_tables.tables([*found.fields, total])
     page = banking.for_page(made, {f["id"]: banking.as_statement(f, "reading-1") for f in (*found.fields, total)}, lambda entry: entry)
     firefly = next(r for r in page["largest_banks"]["rows"] if r["bank"] == "Firefly Bank")
-    assert firefly["assets"].get("company") is True and "press_only" not in firefly["assets"] and firefly["share"]["press_only"] is True
+    # the second review, S4: the name of a site proves no owner, so the cell keeps "press only" as every source that is not official
+    assert firefly["assets"].get("company") is True and firefly["assets"]["press_only"] is True and firefly["share"]["press_only"] is True
 
 
 # ── 7. the form ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -396,6 +399,9 @@ def test_the_banks_table_takes_the_newest_date_that_has_enough_banks() -> None:
     assert marks["Bank A"] is False and marks["Bank G"] is True  # G has nothing newer than 2024
     few = bank_tables.tables([*old_many, *new_five[:2]], today=DAY)["largest_banks"]
     assert few["date"] == "2024-12-31" and "newest_found" not in next(r for r in few["rows"] if r["bank"] == "Bank A")["assets"]  # A has a newer figure, of another date
+    # D4: a later figure of the same bank that is itself old still means the one shown is not the newest found
+    both_old = bank_tables.tables([*old_many, {**bank("Bank A", "150", "2025-06-30"), "id": "mid"}], today=DAY)["largest_banks"]
+    assert "newest_found" not in next(r for r in both_old["rows"] if r["bank"] == "Bank A")["assets"] and next(r for r in both_old["rows"] if r["bank"] == "Bank B")["assets"]["newest_found"] is True
 
 
 def test_the_age_of_the_banks_assets_is_judged_bank_by_bank(tmp_path: Path) -> None:
@@ -403,3 +409,111 @@ def test_the_age_of_the_banks_assets_is_judged_bank_by_bank(tmp_path: Path) -> N
     assert banking.banks_with_old_assets(found, DAY) == {"Beta Bank": "2024-08-31"} and banking.old(found, DAY) == {"bank_assets": "2024-08-31"}
     assert "bank_assets" in banking.missing(found, DAY)["q2"] and "bank_assets" not in banking.missing(found)["q2"]
     assert banking.banks_with_old_assets(said(bank("Alpha Bank", "900", "2026-09-30")), DAY) == {} and "`banks_with_old_assets`" in skills.compose(roles.AGAIN[0])
+
+
+# ── the second review of 2026-12-31: the whole sentence has the plain form of a level, or nothing is taken ────────────
+PLAIN = """Bank of Freedonia. Review 2025
+Total loans of all banks were 300 billion pesos on 31 December 2025.
+State-owned banks held 35 per cent of the assets of all banks in 2025.
+Total assets of all banks were 900 billion pesos in 2025.
+The capital adequacy ratio of all banks was 18.5 per cent in 2025.
+Total deposits of all banks were 700 billion pesos in 2025.
+Non-performing loans of all banks were 3.1 per cent in 2025.
+Loans in foreign currency of all banks were 41.0 per cent of total loans in 2025.
+The return on assets of all banks was 2.2 per cent in 2025.
+"""
+MONEY_Q = {"loans": 5, "assets": 1, "deposits": 5}
+
+
+def plainly(question: int, text: str, value: str, line: int, date: str | None = "2025") -> dict[str, Any]:
+    return {**told(question, text, value, 1, date), "quotes": [{"document": 1, "text": PLAIN.splitlines()[line], "translation": None}]}
+
+
+def promoted(s: dict[str, Any]) -> list[str]:
+    checked = fields.Checked()
+    banking.from_the_text([s], read_of(PLAIN), ALL, "reading-1", checked)
+    return [f["what"] for f in checked.fields]
+
+
+@pytest.mark.parametrize("question, text, value, line, date", [
+    # the three of the review
+    (5, "Total loans of all banks to households were 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025"),
+    (3, "State-owned banks held 35 per cent of deposits in 2025.", "35 per cent", 2, "2025"),
+    (1, "Total assets of banks owned by the state were 900 billion pesos in 2025.", "900 billion pesos", 3, "2025"),
+    # a part, another base, a second number or a second clause, each written with the kind's own words
+    (5, "Total loans of all banks in foreign currency were 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025"),
+    (5, "Total loans of all banks, of which mortgage loans, were 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025"),
+    (5, "Total loans of all banks excluding interbank lending were 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025"),
+    (5, "Total loans of all banks were 300 billion pesos on 31 December 2025, up from 250 billion pesos.", "300 billion pesos", 1, "31 December 2025"),
+    (5, "Total loans of all banks were 300 billion pesos on 31 December 2025 and deposits 700 billion pesos.", "300 billion pesos", 1, "31 December 2025"),
+    (5, "Total loans of all banks were more than 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025"),
+    (5, "Total loans of the five largest banks were 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025"),
+    (5, "Total loans of all banks to companies were 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025"),
+    (5, "Total loans were 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025"),  # whose loans, the sentence does not say
+    (1, "Total assets of all banks in foreign currency were 900 billion pesos in 2025.", "900 billion pesos", 3, "2025"),
+    (1, "Total assets of all banks under foreign control were 900 billion pesos in 2025.", "900 billion pesos", 3, "2025"),
+    (1, "Total assets of all banks were 900 billion pesos in 2025, the governor said.", "900 billion pesos", 3, "2025"),
+    (1, "Total assets of all banks and microfinance organisations were 900 billion pesos in 2025.", "900 billion pesos", 3, "2025"),
+    (3, "State-owned banks held 35 per cent of loans in 2025.", "35 per cent", 2, "2025"),
+    (3, "State-owned banks held 35 per cent in 2025.", "35 per cent", 2, "2025"),  # a share without its base
+    (3, "State-owned banks held 35 per cent of the assets of all banks in the capital region in 2025.", "35 per cent", 2, "2025"),
+    (3, "State-owned banks and foreign-owned banks held 35 per cent of the assets of all banks in 2025.", "35 per cent", 2, "2025"),
+    (3, "The two state-owned banks held 35 per cent of the assets of all banks in 2025.", "35 per cent", 2, "2025"),
+    (4, "The capital adequacy ratio of all banks for market risk was 18.5 per cent in 2025.", "18.5 per cent", 4, "2025"),
+    (4, "The capital adequacy ratio of the largest bank was 18.5 per cent in 2025.", "18.5 per cent", 4, "2025"),
+    (4, "The capital adequacy ratio of all banks was 18.5 per cent in 2025, against a requirement of 12 per cent.", "18.5 per cent", 4, "2025"),
+    (4, "Non-performing loans of all banks to households were 3.1 per cent in 2025.", "3.1 per cent", 6, "2025"),
+    (4, "Non-performing loans of all banks were 3.1 per cent of consumer loans in 2025.", "3.1 per cent", 6, "2025"),
+    (4, "The return on assets of all banks before tax was 2.2 per cent in 2025.", "2.2 per cent", 8, "2025"),
+    (5, "Total deposits of all banks from households were 700 billion pesos in 2025.", "700 billion pesos", 5, "2025"),
+    (5, "Total deposits of all banks in foreign currency were 700 billion pesos in 2025.", "700 billion pesos", 5, "2025"),
+    (5, "Loans in foreign currency of all banks were 41.0 per cent of total loans to companies in 2025.", "41.0 per cent", 7, "2025"),
+    (5, "Loans in foreign currency of all banks were 41.0 per cent of total deposits in 2025.", "41.0 per cent", 7, "2025"),
+    # the number in the sentence is not the figure
+    (5, "Total loans of all banks were 250 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025"),
+])
+def test_a_sentence_that_is_not_the_plain_form_of_a_level_from_end_to_end_fills_no_table(question: int, text: str, value: str, line: int, date: str) -> None:
+    assert promoted(plainly(question, text, value, line, date)) == []
+
+
+@pytest.mark.parametrize("question, text, value, line, date, what", [
+    (5, "Total loans of all banks were 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025", "loans"),
+    (5, "On 31 December 2025, total loans of the banking sector stood at about 300 billion pesos.", "300 billion pesos", 1, "31 December 2025", "loans"),
+    (5, "According to the Bank of Freedonia, the total loans of commercial banks amounted to 300 billion pesos on 31 December 2025.", "300 billion pesos", 1, "31 December 2025", "loans"),
+    (3, "State-owned banks held 35 per cent of the assets of all banks in 2025.", "35 per cent", 2, "2025", "state_share"),
+    (3, "The share of state-owned banks in total banking assets was 35 per cent in 2025.", "35 per cent", 2, "2025", "state_share"),
+    (3, "In 2025, state-owned banks accounted for around 35 per cent of total assets of the banking sector.", "35 per cent", 2, "2025", "state_share"),
+    (1, "Total assets of all banks were 900 billion pesos in 2025.", "900 billion pesos", 3, "2025", "assets"),
+    (1, "The total assets of the banking system reached 900 billion pesos in 2025.", "900 billion pesos", 3, "2025", "assets"),
+    (4, "The capital adequacy ratio of all banks was 18.5 per cent in 2025.", "18.5 per cent", 4, "2025", "car"),
+    (4, "The capital adequacy ratio stood at 18.5 per cent in 2025.", "18.5 per cent", 4, "2025", "car"),
+    (5, "Total deposits of all banks were 700 billion pesos in 2025.", "700 billion pesos", 5, "2025", "deposits"),
+    (4, "Non-performing loans of all banks were 3.1 per cent in 2025.", "3.1 per cent", 6, "2025", "npl"),
+    (4, "Non-performing loans of all banks were 3.1 per cent of total loans in 2025.", "3.1 per cent", 6, "2025", "npl"),
+    (5, "Loans in foreign currency of all banks were 41.0 per cent of total loans in 2025.", "41.0 per cent", 7, "2025", "loans_fx_share"),
+    (4, "The return on assets of all banks was 2.2 per cent in 2025.", "2.2 per cent", 8, "2025", "roa"),
+])
+def test_a_plain_sentence_of_a_level_is_still_taken_into_the_table(question: int, text: str, value: str, line: int, date: str, what: str) -> None:
+    assert promoted(plainly(question, text, value, line, date)) == [what]
+
+
+def test_every_kind_taken_from_the_text_has_a_form_and_no_other_kind_is_taken() -> None:
+    assert set(banking._FORMS) <= set(fields.BY_ID) and not any(fields.BY_ID[what].per_bank for what in banking._FORMS)
+    assert not {"provisions", "liquidity", "usd_rate", "loans_household", "loans_corporate", "deposit_fund"} & set(banking._FORMS)  # a part, or words too many things share
+
+
+def test_a_bare_year_that_is_not_over_stands_after_that_years_months_and_quarters() -> None:
+    """D3: "2026" on 2026-12-31 may be cut from "January 2026": it does not beat 30 September 2026. A year that is over ends on its last day."""
+    year, autumn, last = stored("assets", "900", "2026", id="year"), stored("assets", "950", "2026-09-30", id="autumn"), stored("assets", "800", "2025-12-31", id="last")
+    assert [f["id"] for f in sorted([year, autumn, last], key=lambda f: bank_tables._order(f, DAY))] == ["autumn", "year", "last"]
+    assert key(bank_tables.tables([year, autumn, last], today=DAY), "assets")["field"] == "autumn"
+    over, june = stored("assets", "900", "2025", id="over"), stored("assets", "950", "2025-06", id="june")
+    assert [f["id"] for f in sorted([june, over], key=lambda f: bank_tables._order(f, DAY))] == ["over", "june"]
+    assert [f["id"] for f in sorted([year, autumn], key=bank_tables._order)] == ["year", "autumn"]  # without the run's day nobody can say
+
+
+def test_a_calculated_amount_beyond_all_bounds_is_no_cell_and_no_fault() -> None:
+    made = bank_tables._Made()
+    cell = made.cell("assets_to_gdp", Decimal("1e40"), "%", "x", (), "2025", None)
+    assert cell["state"] == bank_tables.NOT_FOUND and cell["value"] is None and made.calculated == []
+    assert made.cell("assets_to_gdp", Decimal("NaN"), "%", "x", (), "2025", None)["state"] == bank_tables.NOT_FOUND

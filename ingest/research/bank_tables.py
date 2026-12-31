@@ -48,11 +48,14 @@ Field = Mapping[str, Any]
 Refused = Mapping[str, Sequence[str]]  # a figure's id → the sites that refused a session while it sought that very figure
 
 
-def _order(f: Field) -> tuple[Any, ...]:
+def _order(f: Field, today: str | None = None) -> tuple[Any, ...]:
     """The newest period first, by the day it ends on (fields.period_end: "2025" and "2025-Q4" end after June 2025); then,
     within one date, the field whose scope stands, the better source (official, international, press), the first read. A
-    field without a date comes after every one that has it."""
+    field without a date comes after every one that has it. A bare year that is not over at the run's day may be cut from
+    any month of it: it stands after that year's figures that name a month or a quarter, and before the year before."""
     ends = fields.period_end(f["date"]) or (0, 0, 0)
+    if today and f["date"] and re.fullmatch(r"\d{4}", f["date"]) and tuple(ends) >= tuple(int(x) for x in today[:10].split("-")):
+        ends = (ends[0], 0, 0)
     return (f["date"] is None, [-x for x in ends], f["scope"] is None, check._RANK[f["label"]], f["document"], f["id"])
 
 
@@ -95,7 +98,12 @@ class _Made:
 
     def cell(self, what: str, value: Decimal, unit: str, formula: str, of: Sequence[Field], date: str, scope: str | None, currency: str | None = None, places: str = "0.1") -> dict[str, Any]:
         number = f"c{len(self.calculated) + 1}"
-        shown = format(value.quantize(Decimal(places), ROUND_HALF_EVEN), ",f") + ("%" if unit == "%" else f" {currency}")
+        try:
+            if not value.is_finite():
+                raise ArithmeticError
+            shown = format(value.quantize(Decimal(places), ROUND_HALF_EVEN), ",f") + ("%" if unit == "%" else f" {currency}")
+        except ArithmeticError:  # an amount beyond all bounds is a fault of its source: no cell, and no fault of the report
+            return _missing(what, {}, "not calculated: the result is beyond every bound")
         self.calculated.append({"id": number, "what": what, "value": _plain(value), "unit": unit, "currency": currency, "shown": shown, "formula": formula,
                                 "of": [f["id"] for f in of], "documents": list(dict.fromkeys(f["document"] for f in of)), "date": date, "scope": scope})
         label = max((f["label"] for f in of), key=check._RANK.__getitem__)  # as good as its worse source
@@ -286,7 +294,7 @@ def _largest_banks(by: Mapping[str, list[Field]], refused: Refused, made: _Made,
         systemic = next(iter(own.get("bank_systemic", ())), None)
         beside = _beside([assets, *(f for f in every if f is not assets)], ()) if assets else []
         rows.append({"bank": names[key][0], "also_named": list(taken.get(key, [])), "on_day": on_day, "date": assets["date"] if assets else None,
-                     "assets": {**_found(assets, today if not any(f["date"] and not fields.is_old(f["date"], today) for f in every) else None), "also": beside} if assets else _missing("bank_assets", refused), "share": share_cell,
+                     "assets": {**_found(assets, today if not any(f["date"] and assets["date"] and fields.period_end(f["date"]) > fields.period_end(assets["date"]) for f in every) else None), "also": beside} if assets else _missing("bank_assets", refused), "share": share_cell,
                      "owner": _found(own["bank_owner"][0]) if own.get("bank_owner") else _missing("bank_owner", refused),
                      "systemic": _found(systemic) if systemic else _missing("bank_systemic", refused)})
 
@@ -425,7 +433,7 @@ def tables(found: Sequence[Field], refused: Refused | None = None, today: str | 
     refused, made = refused or {}, _Made()
     by: dict[str, list[Field]] = {}
     later: dict[str, list[Field]] = {}
-    for f in sorted(found, key=_order):
+    for f in sorted(found, key=lambda f: _order(f, today)):
         (later if _is_later(f, today) else by).setdefault(f["what"], []).append(f)
     key = _key_figures(by, later, refused, made, today)
     return {"key_figures": key, "largest_banks": _largest_banks(by, refused, made, today), "soundness": _soundness(by, refused, sites), "calculated": made.calculated,

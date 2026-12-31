@@ -232,7 +232,8 @@ def third(folder: Path, country: str, now: dt.datetime) -> list[str]:
     found = found_so_far(folder)
     wanted = gaps.main_open(still_open(folder, found, country))
     if banking.holds(the_plan(folder).questions):
-        wanted = list(dict.fromkeys([*wanted, *banking.without_a_needed_one(found.statements, _today(now))]))
+        # what lacks a needed figure stands wholly before what only has an old one of it (the second review of 2026-12-31, D2)
+        wanted = list(dict.fromkeys([*wanted, *banking.without_a_needed_one(found.statements), *banking.without_a_needed_one(found.statements, _today(now))]))
     ids = [q for share in _shares(folder, found, wanted, 1, MOST_THIRD) for q in share]
     if not ids or not _has_room(folder, now, roles.THIRD):
         return []
