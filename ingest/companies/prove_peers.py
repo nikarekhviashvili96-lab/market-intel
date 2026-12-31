@@ -32,7 +32,7 @@ from ingest.companies.prove import COMPANIES, HoldsContact, Proof, ciks, listed,
 
 REPORT = peers.REPORT
 ASKED = 320  # records of other companies asked in a run: the first real run asked 198 and read 40 reports in 196 seconds
-READS = 50  # annual reports of other companies read in a run: each is some megabytes of text to cut into paragraphs
+READS = 80  # annual reports of other companies read in a run: each is some megabytes of text to cut into paragraphs. Run 52960103375 read 50 and ended at second 230
 RECORD_SECONDS = 190.0  # from the run's start: later no further record is asked
 REPORT_SECONDS = 320.0  # and no further report: the step has seven minutes, and the last report may take one
 INCOME = ("OperatingIncomeLoss", "NetIncomeLoss")  # the first a company states is its margin
@@ -122,10 +122,7 @@ class PeersProof(Proof):
     def better(self, everyone: list[listings.Listing], owns: dict[str, str], year: int) -> None:
         revenue: dict[int, dict[str, tuple[Decimal, dt.date]]] = {}
         for back in (year, year - 1):
-            for tag in peers.REVENUE:
-                frame = self.frames.get((tag, back)) if back == year else self.amounts(f"frame {tag} {back}", sec.frame(tag, back))
-                for cik, one in (frame or {}).items():
-                    revenue.setdefault(back, {})[cik] = max(revenue.get(back, {}).get(cik, one), one)
+            revenue[back] = peers.largest((self.frames.get((tag, back)) if back == year else self.amounts(f"frame {tag} {back}", sec.frame(tag, back))) or {} for tag in peers.REVENUE)
         income: dict[str, Decimal] = {}
         for tag in reversed(INCOME):
             income |= {cik: one[0] for cik, one in self.amounts(f"frame {tag} {year}", sec.frame(tag, year), signed=True).items()}

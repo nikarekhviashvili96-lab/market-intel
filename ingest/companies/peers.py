@@ -186,20 +186,36 @@ def of_frame(answer: Any, *, most: Decimal = MOST_REVENUE, signed: bool = False)
     return found if len(found) >= FEWEST_IN_FRAME else {}
 
 
+UNIT_SLIP = 100  # times: two names of one year's revenue that far apart are a slip of the unit, and neither is believed
+
+
+def largest(frames: Iterable[dict[str, tuple[Decimal, dt.date]]]) -> dict[str, tuple[Decimal, dt.date]]:
+    """Each company's revenue of one year, the largest of the names it may stand under: a part of the revenue is never larger than the
+    whole. A company whose figures lie UNIT_SLIP times apart or more is left out: in run 52960103375 one of $104m stood under another name
+    as $104bn, and became the nearest in size to a company a thousand times as large."""
+    found: dict[str, tuple[Decimal, dt.date]] = {}
+    doubted: set[str] = set()
+    for frame in frames:
+        for cik, one in frame.items():
+            there = found.get(cik, one)
+            if max(there[0], one[0]) >= UNIT_SLIP * min(there[0], one[0]):
+                doubted.add(cik)
+            found[cik] = max(there, one)
+    return {cik: one for cik, one in found.items() if cik not in doubted}
+
+
 def sizes(reader: sec.Reader, today: dt.date) -> dict[str, tuple[Decimal, dt.date]]:
-    """Each company's revenue of the newest calendar year that has one, the largest of the names it may stand under: a part of the revenue is
-    never larger than the whole. A year not all have reported yet gives way, company by company, to the one before."""
+    """Each company's revenue of the newest calendar year that has one (largest). A year not all have reported yet, or one whose figures
+    are not believed, gives way, company by company, to the one before."""
     found: dict[str, tuple[Decimal, dt.date]] = {}
     for year in (today.year - 1, today.year - 2):
-        its: dict[str, tuple[Decimal, dt.date]] = {}
+        frames = []
         for tag in REVENUE:
             try:
-                frame = of_frame(sec.parsed(reader.get(sec.frame(tag, year))))
+                frames.append(of_frame(sec.parsed(reader.get(sec.frame(tag, year)))))
             except sec.NotRead:
                 continue
-            for cik, one in frame.items():
-                its[cik] = max(its.get(cik, one), one)
-        found = its | found
+        found = largest(frames) | found
     return found
 
 
