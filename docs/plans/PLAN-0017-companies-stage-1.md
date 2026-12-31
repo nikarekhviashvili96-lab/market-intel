@@ -980,3 +980,14 @@ The list as an overview, and Compare's search (the owner's orders of 2026-12-30)
 - 2026-12-31 — **the country** is that of the business address in the SEC's record; another country of registration is said beside it. The codes of `ingest/companies/sec.py` `country_of`
   are from memory: a foreign one counts only when the record's own words name the same country, else the page says "not known yet". Not verified against a real record. A company that was
   there before gets its country with its next reading (`refresh`). A flag stands only where the site has one.
+- 2026-12-31 — **peers for every company** (D-761 point 3; REQ-2613): the job proposes them from all companies of the SEC's stored list, by code (`ingest/companies/peers.py`;
+  migration `20261231000500`: `filers`, `peer_proposals`, `peer_choices`), in the order named competitor, same industry code, similar size, each with one reason. "Same code, far other size",
+  "only the wide group" and "only the size" are marked "weak match" and fill a list to four, never further. His word on a peer (confirmed, added, removed) lies over every later proposal
+  (`web/lib/companies/peer-set.ts`); his sets of before count as confirmed. Until a company has a proposal its page shows the block of before; that path can go once the first run has been looked at.
+- 2026-12-31 — choices of the builder: size is the year's revenue from the SEC's "frames" (six questions a run); similar is up to 25 times, or 3 times when only the size speaks. No file read here
+  holds the industry codes of all companies, so the job asks the records of at most 400 companies a day, the nearest in size first, until each company has eight good peers. The SEC's quarterly
+  data sets may hold all codes in one file: not opened, a later saving. A bank's peers are stored, but its page has no Peers block yet.
+- 2026-12-31 — **not verified:** the form of a frame's address and its fields are from memory; no real list, frame or proposal has been looked at; the database tests run on GitHub only.
+- 2026-12-31 — **competitors named in the annual report** (`ingest/companies/competitors.py`) need an address the job may not ask: the report's main file. Today no peer comes from there. The mode
+  `prove_peers` of `companies.yml` (`ingest/companies/prove_peers.py`, no database) reads the ten companies' reports and frames; the names and quotes stand in its `peers.json`. After it has been
+  looked at, the address goes into `sec.ALLOWED` and the job hands the finds to `propose`.

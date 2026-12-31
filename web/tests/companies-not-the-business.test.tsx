@@ -210,7 +210,7 @@ describe("the page, on an invented company", () => {
     const gear = stored(six, "ZZGEAR");
     for (const m of gear.measures) if (m.measure_id === "one_off_disposals") Object.assign(m, { value: 900 * M, reason: null });
     gear.measures = gear.measures.filter((m) => PEER_MEASURES.includes(m.measure_id));
-    const rows: PeerRows = { peers: [gear.company.id], chosen: false, none: null, others: [], stored: [gear] };
+    const rows: PeerRows = { peers: [gear.company.id], chosen: false, none: null, others: [], stored: [gear], list: null };
     const table = buildPeers(own, buildPage(own), rows);
     const margin = table.rows.find((r) => r.id === "operating_margin")!.cells;
     expect(margin[1].detail.notes.join(" ")).toContain("a gain of $900 million on things the company sold: this figure rests on it.");

@@ -59,6 +59,25 @@ const PEERS: Peer[] = [
   { ticker: "ZZPUMP", name: "Invented Pumps", playbook: TOOLS, revenue: 2.15e9, end: "2026-06-30", values: { revenue_growth: 0.088, operating_margin: 0.151, return_on_operating_assets: 0.169, net_debt_to_ebitda: 0.92, free_cash_flow_margin: 0.121 } },
   { ticker: "ZZAERO", name: "Invented Aircraft Parts", playbook: TOOLS, revenue: 38.6e9, end: "2025-12-31", values: { revenue_growth: 0.057, operating_margin: 0.133, return_on_operating_assets: 0.102, net_debt_to_ebitda: 3.15, free_cash_flow_margin: 0.066 } },
 ];
+/** What the job proposes for ZZTOOL from the whole list of the SEC (D-761 point 3): two of `PEERS`, four the site has not read, one of them
+ *  named by the company itself and one weak; and the stored list the search finds, with one more. INVENTED. */
+export function withProposals(companies: Record<string, unknown>[]) {
+  const of = (ticker: string) => companies.find((row) => row.ticker === ticker)!;
+  const same = "The same industry at the SEC: Metalworking Machinery & Equipment;";
+  const rows: [string, string, string, string, string, string | null][] = [
+    ["ZZVISE", "INVENTED VISE & CLAMP CORP", "990201", "named", "The company names it as a competitor in its annual report.", "Our principal competitors are Invented Vise & Clamp and a number of smaller regional makers of tools."],
+    ["ZZGEAR", "INVENTED GEAR CO", String(of("ZZGEAR").cik), "same code", `${same} revenue $11.9bn.`, null],
+    ["ZZLATH", "Invented Lathe Works of North America Holdings, Inc.", "990202", "same code", `${same} revenue $8.8bn.`, null],
+    ["ZZBOLT", "INVENTED BOLT", String(of("ZZBOLT").cik), "related code", "A neighbouring industry at the SEC: Cutlery, Handtools & General Hardware; revenue $8.0bn.", null],
+    ["ZZANVL", "Invented Anvil Inc.", "990203", "same code, other size", `${same} but far smaller: revenue $210m.`, null],
+  ];
+  const proposals = rows.map(([ticker, name, peer_cik, evidence, reason, quote], n) => ({
+    company_id: of("ZZTOOL").id, place: n + 1, peer_cik, ticker, name, evidence, weak: evidence === "same code, other size", reason, quote, link: quote && "https://www.sec.gov/Archives/edgar/data/990001/000099000126000001/zztool.htm",
+  }));
+  const listings: [string, string, string | null, string][] = [...rows.map(([ticker, name, cik]): [string, string, string | null, string] => [ticker, name, "NYSE", cik]), ["ZZSAWS", "Invented Saws Inc.", "Nasdaq", "990204"]];
+  return { proposals, listings };
+}
+
 /** One of another industry: never proposed, and his to choose. */
 const SHOP: Peer = { ticker: "ZZSHOP", name: "Invented Stores", playbook: "retail", revenue: 10.3e9, end: "2026-01-31", values: { revenue_growth: 0.021, operating_margin: 0.047, return_on_operating_assets: 0.143, net_debt_to_ebitda: 1.2, free_cash_flow_margin: 0.031 } };
 
