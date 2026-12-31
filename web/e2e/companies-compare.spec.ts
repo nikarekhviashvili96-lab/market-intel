@@ -324,7 +324,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await page.getByRole("button", { name: "Try again: ZZOTC" }).click();
       await expect(page.locator('[data-waiting="ZZOTC"]')).toContainText("not set up on this site");
       await picture("late");
-      await page.getByRole("link", { name: /^Take INVENTED OVER/ }).click();
+      await page.getByRole("link", { name: /^Take Invented Over/ }).click();
       await expect(page.locator('[data-waiting="ZZOTC"]')).toHaveCount(0);
       await expect(page).toHaveURL(/companies=ZZTOOL&/);
     });

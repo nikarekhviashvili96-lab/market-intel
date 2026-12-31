@@ -14,6 +14,7 @@ import { TickerLogo } from "@/app/components/Logo";
 import ScrollHint from "@/app/components/ScrollHint";
 import Sparkline from "@/app/components/Sparkline";
 import { Badge } from "@/components/ui/badge";
+import { readableName } from "@/lib/companies/names";
 import { badgeOf, tickerTone } from "@/lib/change-tone";
 import { companyHref } from "@/lib/company/format";
 import { formatDate } from "@/lib/format";
@@ -52,7 +53,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 function firstLook(symbol: string, s: Suggestion | null, rates: Record<string, number>): Shown {
   const currency = s?.currency ?? "USD";
   return {
-    symbol, name: s?.name ?? "", currency, usdRate: s?.currency ? (rates[currency] ?? null) : null, isIndex: s?.kind === "index",
+    symbol, name: s?.kind === "stock" ? readableName(s.name) : (s?.name ?? ""), currency, usdRate: s?.currency ? (rates[currency] ?? null) : null, isIndex: s?.kind === "index",
     marketCap: null, low52w: null, high52w: null, points: s?.price != null ? [{ date: todayIso(), value: s.price }] : [], pending: true,
   };
 }

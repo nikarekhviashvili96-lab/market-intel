@@ -264,6 +264,9 @@ function More({ page }: { page: Page }) {
         <span className="type-card-title whitespace-nowrap">More detail</span>
         <span className="type-meta text-right text-ink-2 group-open/more:hidden">All years, statements, sources and checks</span>
       </summary>
+      <p className={cn(TEXT, "mt-3")} data-testid="more-legal">
+        Name in the source’s list: {page.legal}
+      </p>
       <div className="mt-3 flex flex-col border-t">
         <Fold title="All measures, all years" data-testid="more-measures">
           <div>

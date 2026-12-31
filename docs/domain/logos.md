@@ -3,7 +3,7 @@ id: logos
 type: domain
 title: Ticker logos — Hunter's logo API, FMP's ticker logos, Yahoo's search endpoint, and what ties a logo to a company
 status: living
-updated: 2026-12-12
+updated: 2026-12-31
 related:
   - "[[SPEC-0010-multi-currency-and-positioning-fix]]"
   - "[[vercel-hobby]]"
@@ -23,6 +23,11 @@ A logo is shown only when it can be tied to the company. In order (`web/lib/logo
    vanguard.com; a fixed list of issuers in `logos.ts`; an issuer not on it gets none);
 3. FMP's logo by ticker, for a US listing only (no exchange suffix);
 4. otherwise a badge with two initials.
+
+How a loaded picture stands on its tile is decided by its own pixels (owner, 2026-12-31, D-764; `web/lib/logo-look.ts`), not by a
+list. Measured that day on 56 pictures in use: FMP's Amazon, Boeing, Caterpillar, IBM, Nike, Visa and Invesco (QQQ) are white marks
+on nothing and need the dark tile; Hunter's abc.xyz is an empty 16×16 picture and counts as failed. The image route is asked for one
+width (256) for every place, so a logo costs one transformation a month, not one a size.
 
 A picture that fails to load, or is wider or taller than 1.25 : 1 (a photo or a banner, not a mark; `logos.ts`
 `isLogoShape`, tightened from 1.6 on 2026-12-12 because Hunter's asml.com answer is a 1024×767 photo), is skipped for

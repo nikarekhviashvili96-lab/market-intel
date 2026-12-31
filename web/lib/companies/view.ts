@@ -79,6 +79,8 @@ export type Page = {
   /** What the owner's choice is stored for. */
   company: string;
   name: string;
+  /** As the source writes it. */
+  legal: string;
   ticker: string | null;
   /** The day the newest report was filed. */
   filed: string | null;
@@ -409,6 +411,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
   return {
     company: stored.company.id,
     name: stored.company.name,
+    legal: stored.company.legal ?? stored.company.name,
     ticker: stored.company.ticker,
     filed: stored.company.latest_filed ? formatDate(stored.company.latest_filed) : null,
     tiles,

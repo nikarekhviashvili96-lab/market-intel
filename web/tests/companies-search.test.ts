@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 import * as route from "@/app/api/companies/search/route";
-import { cleanQuery } from "@/lib/companies/search";
+import { queriesOf } from "@/lib/companies/search";
 
 const get = async (q: string) => {
   const res = await route.GET(new NextRequest(`https://site.test/api/companies/search?q=${encodeURIComponent(q)}`));
@@ -30,8 +30,8 @@ describe("the suggestions", () => {
       { source: "sec", ticker: "ZZN", name: "INVENTED NEW", exchange: null, site_id: null, site_ticker: null },
     ];
     expect(await get("inv")).toEqual([200, { ok: true, suggestions: [
-      { source: "sec", symbol: "ZZA", name: "INVENTED INC", exchange: "Nasdaq", site: { href: "/companies/ZZB", ticker: "ZZB", comparison: false } },
-      { source: "sec", symbol: "ZZN", name: "INVENTED NEW", exchange: null, site: null },
+      { source: "sec", symbol: "ZZA", name: "Invented", legal: "INVENTED INC", exchange: "Nasdaq", site: { href: "/companies/ZZB", ticker: "ZZB", comparison: false } },
+      { source: "sec", symbol: "ZZN", name: "Invented New", legal: "INVENTED NEW", exchange: null, site: null },
     ] }, "private, no-store"]);
     expect(asked).toEqual([["companies.search_listings", { p_query: "INV" }]]);
     known = { data: [{ id: "c-1", for_comparison: true }], error: null };
@@ -49,10 +49,17 @@ describe("the suggestions", () => {
     expect(asked).toEqual([]);
   });
 
-  it.each([["%", ""], ["_a_", "A"], ["brk.b", "BRK B"], ["  at&t  ", "AT T"], ["x'; drop--", "X DROP"], ["é", ""], ["a".repeat(99), "A".repeat(40)]])("%s reaches the database as “%s”", async (typed, clean) => {
-    expect(cleanQuery(typed)).toBe(clean);
+  it.each([["%", ""], ["_a_", "A"], ["brk.b", "BRK B"], ["  at&t  ", "AT T"], ["x'; drop--", "X DROP"], ["é", "E"], ["a".repeat(99), "A".repeat(40)]])("%s reaches the database as “%s”", async (typed, clean) => {
+    expect(queriesOf(typed)).toEqual(clean ? [clean] : []);
     await get(typed);
     expect(asked).toEqual(clean ? [["companies.search_listings", { p_query: clean }]] : []);
+  });
+
+  it("a name with an apostrophe is asked for in both spellings, and a company found twice is suggested once", async () => {
+    const once = (await get("inv"))[1].suggestions.length;
+    asked.length = 0;
+    expect((await get("O’Inv"))[1].suggestions).toHaveLength(once);
+    expect(asked).toEqual([["companies.search_listings", { p_query: "OINV" }], ["companies.search_listings", { p_query: "O INV" }]]);
   });
 
   it("before the migration nothing is suggested; a database that fails is said without its text", async () => {

@@ -1,6 +1,7 @@
 // Reads the Portfolio section's data as the logged-in user through row-level security (SPEC-0005 REQ-501): the
 // owner's Watchlist or portfolios, the registry names, the newest quote fields and the stored closes. Only the owner
 // gets rows; a viewer is told the section is the owner's. Nothing here is logged.
+import { everydayName } from "@/lib/companies/names";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fxSeriesFor, usdPerUnit } from "./fx";
 import { logoProfileOf, type LogoProfile } from "./logos";
@@ -133,7 +134,7 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
     const r = reg.get(symbol);
     out.set(symbol, {
       symbol,
-      name: r?.title ?? quote?.name ?? symbol,
+      name: everydayName(r?.title ?? quote?.name ?? symbol, r?.instrument_type ?? quote?.quoteType),
       quote,
       points: pointsOf.get(symbol) ?? [],
       currency: r?.currency ?? "USD",

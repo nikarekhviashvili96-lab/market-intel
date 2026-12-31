@@ -9,6 +9,10 @@ export function tickerLogoUrl(ticker: string): string {
   return `https://financialmodelingprep.com/image-stock/${encodeURIComponent(ticker)}.png`;
 }
 
+/** The address of the site's image route for an outside logo, one width for every place and screen (the widest tile, 52 px, on a phone's
+ *  screen): so each logo is made once, not once a size, out of the Hobby plan's monthly 5,000. */
+export const routedLogo = (src: string): string => (src.startsWith("https://") ? `/_next/image?url=${encodeURIComponent(src)}&w=256&q=75` : src);
+
 /** Hunter's free logo API: a logo by the company's own web domain, no key; 404 when it has none (docs/domain/logos.md). */
 export function domainLogoUrl(domain: string): string {
   return `https://logos.hunter.io/${encodeURIComponent(domain)}`;

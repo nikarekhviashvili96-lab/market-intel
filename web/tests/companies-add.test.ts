@@ -137,7 +137,7 @@ describe("one press", () => {
 
   it("a company that is there is named with its link and adds no row, whichever way its ticker is written", async () => {
     for (const ticker of ["zz.t", "ZZ-T"]) {
-      expect(await press({ ticker })).toEqual([409, { error: `${ticker.toUpperCase()} is already on the site.`, link: { href: "/companies/ZZ-T", name: "Invented Tools Company" } }]);
+      expect(await press({ ticker })).toEqual([409, { error: `${ticker.toUpperCase()} is already on the site.`, link: { href: "/companies/ZZ-T", name: "Invented Tools" } }]);
     }
     nothingStoredOrStarted();
   });
@@ -297,7 +297,7 @@ describe("for a comparison only (the owner's order of 2026-12-30)", () => {
   });
   it("Add on the list puts a company read for a comparison on the list: one mark, no wish and no run; twice is once", async () => {
     tables.company_list[0].for_comparison = true;
-    const listed = { listed: { href: "/companies/ZZ-T", name: "Invented Tools Company" } };
+    const listed = { listed: { href: "/companies/ZZ-T", name: "Invented Tools" } };
     expect(await press({ ticker: "ZZ.T" })).toEqual([200, listed]);
     expect(tables.list_marks).toMatchObject([{ company_id: "c-1", created_by: "u-1" }]);
     nothingStoredOrStarted();

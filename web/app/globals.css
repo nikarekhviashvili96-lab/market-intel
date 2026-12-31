@@ -69,6 +69,8 @@
   --seg-on: #ffffff; /* the raised, selected segment of a section's tabs */
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
   --logo-tile: #f0f2f5;
+  --logo-light: #ffffff; /* under a loaded logo, the same in both themes; the dark one is for a white mark (D-764) */
+  --logo-dark: #222529;
   --bar: var(--panel); /* DESIGN.md has a header strip in dark only; light panels keep their surface */
   --zebra: transparent; /* light tables have no zebra rows */
   --cat-1: #426d91;

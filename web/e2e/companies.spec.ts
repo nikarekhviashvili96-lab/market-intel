@@ -95,7 +95,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       const rows = page.getByTestId("company-row");
       await expect(rows).toHaveCount(4);
       const tool = page.locator('[data-company="ZZTOOL"]');
-      await expect(tool).toContainText("Invented Tools Company");
+      await expect(tool).toContainText("Invented Tools");
       await expect(tool).toContainText("Nov 5, 2026");
       await expect(rows.nth(2)).toContainText("The SEC's list has no company with this ticker.");
       await expect(rows.nth(3), "asked for longer ago than 15 minutes").toContainText("No answer came");
@@ -108,7 +108,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await tool.getByRole("link").click();
       await page.waitForURL((u) => u.pathname === PAGE);
       await page.reload(); // the browser keeps the list it left, with a window of the same name
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invented Tools Company");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invented Tools");
       await expect(tab.locator('[aria-current="page"]'), "a company's page is under the tab Companies").toHaveText(["Companies"]);
       await expect(page.getByTestId("summary")).toContainText("Revenue grew 11.5% to $10.24 billion in fiscal 2026");
       await look(page, "page-top", width, { whole: false });
@@ -451,7 +451,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(said).toContainText("Type a ticker of at most 15");
       await look(page, "add-bad", width);
       await press("zztool");
-      await expect(said).toHaveText("ZZTOOL is already on the site. Open Invented Tools Company");
+      await expect(said).toHaveText("ZZTOOL is already on the site. Open Invented Tools");
       await expect(said.getByRole("link")).toHaveAttribute("href", "/companies/ZZTOOL");
       expect(await faults(page, phone)).toBe("");
       await look(page, "add-there", width, { scan: phone ? BOTH : [] });
