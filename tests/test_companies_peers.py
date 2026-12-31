@@ -52,6 +52,13 @@ def test_a_bank_stands_only_beside_banks_and_one_whose_industry_is_not_known_now
     assert order(OWN, insurer, unknown, filer(5, "6022", 90), own=bank) == [("5", "related code")]
     said = [Named("2", "We compete with Invented 2.", "x")]
     assert order(bank, named=said) == [], "a bank an ordinary company names is not put beside it either"
+    assert order(unknown, named=[Named("4", "We compete with Invented 4.", "x")]) == [], "nor one of which nobody knows whether it is a bank"
+
+
+def test_the_industry_of_a_competitor_it_names_is_asked_first_whatever_its_size() -> None:
+    own = replace(OWN, named=(Named("9", "We compete with Invented 9.", "x"), Named("8", "We compete with Invented 8.", "x"), Named("404", "y", "x")))
+    filers = {one.cik: one for one in (own, filer(2, None), replace(filer(9, None), revenue=None), filer(8))}
+    assert peers.missing([own], {cik: replace(one, code_read_on=TODAY if one.industry_code else None) for cik, one in filers.items()}) == ["9", "2"]
 
 
 def test_the_company_itself_and_one_named_twice_are_never_two_peers() -> None:

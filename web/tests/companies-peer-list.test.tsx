@@ -72,6 +72,12 @@ describe("his words over the proposal", () => {
     expect(ciks(eight, [], ["703", "950"])).toEqual([703, 950]);
     expect(ciks(eight, [word(950, "removed")], ["703", "950"])).toEqual([703]);
   });
+  it("a set he confirmed once stays his after he removed all of it: no proposal comes back by itself", () => {
+    const gone = [701, 702, 703, 704].map((cik) => word(cik, "removed", 2));
+    expect(peerSet(eight, [...gone, word(900, "added", 3)], [], true)).toMatchObject({ confirmed: true, peers: [{ cik: "900" }] });
+    expect(peerSet(eight, gone, [], true)).toEqual({ confirmed: true, peers: [] });
+    expect(ciks(eight, [word(703, "removed"), word(950, "removed")], ["703", "950"])).toEqual([]);
+  });
   it("six at most, whatever is stored", () => expect(ciks(eight, [1, 2, 3, 4, 5, 6, 7].map((n) => word(900 + n, "added", n)))).toEqual([901, 902, 903, 904, 905, 906]));
 });
 

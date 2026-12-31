@@ -30,9 +30,11 @@ KNOWN_AS = {"GOOGLE": "ALPHABET", "YOUTUBE": "ALPHABET", "FACEBOOK": "META PLATF
 HEADING = re.compile(r"(?:our |the )?(?:compet(?:ition|itors|itive (?:conditions|environment|landscape|factors))\b|.{0,40}\bcompetition$)", re.IGNORECASE)
 SPEAKS = re.compile(r"\bcompet(?:e|es|ed|ing|itors?|ition)\b", re.IGNORECASE)
 OTHER_TIES = re.compile(r"\b(?:partner|supplier|supplies|acquired|acquisition|merger|lawsuit|plaintiff|complaint|director|officer)", re.IGNORECASE)
-# "Our current competitors include:", "we face competition from:" — every item of the list that follows is about them, whatever else it says
-INTRODUCES = re.compile(r"\b[Cc]ompet(?:e|ing|itors?|ition)\b(?! matters)[^.:]{0,80}\b(?:include|includes|are|from|with|against|companies|following)\b[^.:]{0,20}:$")
-VERSION = 2  # of these rules: a report looked through by older ones is looked through again (peers.py)
+# "Our current competitors include:", "we face competition from:" — every item of the list that follows is about them, whatever else it says. The
+# list must be one of competitors: "we compete on the following factors:" and "despite competition, our customers include:" are not
+INTRODUCES = re.compile(r"\b(?:[Cc]ompetitors?\b[^.:,]{0,60}\b(?:include|includes|are)|[Cc]ompet(?:e|es|ing|ition)\b(?! matters)[^.:,]{0,40}\b(?:with|against|from))\b[^.:,]{0,60}:$")
+OTHER_LIST = re.compile(r"\b(?:factors?|basis|customers?|clients?|suppliers?|vendors?|partners?|products?|services?|features?|areas?|ways?|risks?|rel(?:y|ies))\b[^:]{0,60}:$", re.IGNORECASE)
+VERSION = 3  # of these rules: a report looked through by older ones is looked through again (peers.py)
 MOST_LETTERS = 12_000  # of one part on competition; without a clear next heading it ends there
 # "compete with", "competitors such as", "competition from": the name follows within one breath
 WITH_WHOM = r"\b[Cc]ompet(?:e|es|ed|ing|itors?|ition(?! (?:[Aa]uthorit|[Cc]ommission|[Bb]ureau|[Ll]aw|[Rr]ule|[Aa]ct\b)))\b[^.;:]{0,60}?\b(?:with|against|from|as|like|include|includes|including|are|is)\b[^.;:]*?(?<![\w-])"
@@ -72,7 +74,8 @@ def _items(paragraphs: list[str]) -> set[int]:
     """The places of the items of every list that is introduced as one of competitors (Nvidia's report names its own in one)."""
     items: set[int] = set()
     for at, text in enumerate(paragraphs):
-        if INTRODUCES.search(text):
+        last = _SENTENCE.split(text)[-1]
+        if INTRODUCES.search(last) and not OTHER_LIST.search(last):
             for place in range(at + 1, len(paragraphs)):
                 one, before = paragraphs[place], paragraphs[place - 1]
                 if not (one[0] in "•·▪◦●" or re.search(r"[;,](?: and| or)?$", one) or place > at + 1 and re.search(r"[;,](?: and| or)?$", before)):

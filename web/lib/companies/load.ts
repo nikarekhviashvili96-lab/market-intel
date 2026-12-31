@@ -239,7 +239,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
   }
 }
 
-const fits = (company: CompanyRow): boolean => company.kind === "ordinary" && company.accounting_rules === "us_gaap";
+export const fits = (company: CompanyRow): boolean => company.kind === "ordinary" && company.accounting_rules === "us_gaap";
 
 async function loadFound(db: Db, company: CompanyRow, quarterly: boolean): Promise<Found> {
   // peers that cannot be read take nothing from the company's own page
@@ -269,11 +269,13 @@ async function rowsIfThere<T>(ask: PromiseLike<{ data: unknown; error: { code?: 
 
 /** The set as it stands for one company: the newest proposal under his own words. `before`: his peers of the time before, by the SEC's number. */
 export async function loadPeerSet(db: Db, company: string, before: string[]): Promise<{ set: PeerSet; proposals: Proposed[]; words: PeerWord[] }> {
-  const [proposals, words] = await Promise.all([
+  const [proposals, words, once] = await Promise.all([
     rowsIfThere<Proposed>(db.from("peer_proposals_current").select("place, peer_cik, ticker, name, evidence, weak, reason, quote, link").eq("company_id", company)),
     rowsIfThere<PeerWord>(db.from("peer_choices_current").select("peer_cik, choice, created_at").eq("company_id", company)),
+    // the view above holds only his newest word on each peer; that he once confirmed a set stays true after he removed them all
+    rowsIfThere<{ peer_cik: string }>(db.from("peer_choices").select("peer_cik").eq("company_id", company).eq("choice", "confirmed").limit(1)),
   ]);
-  return { set: peerSet(proposals, words, before), proposals, words };
+  return { set: peerSet(proposals, words, before, once.length > 0), proposals, words };
 }
 
 async function loadPeerList(db: Db, own: CompanyRow, companies: CompanyRow[], before: string[]): Promise<PeerListRows | null> {

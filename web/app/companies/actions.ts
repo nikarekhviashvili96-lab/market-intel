@@ -8,7 +8,7 @@
 import { refresh } from "next/cache";
 import { putOnList } from "@/lib/companies/add";
 import { cleanTicker } from "@/lib/companies/ask";
-import { loadPeerSet, sameTicker, schema, UUID, type Db } from "@/lib/companies/load";
+import { fits, loadPeerSet, sameTicker, schema, UUID, type CompanyRow, type Db } from "@/lib/companies/load";
 import { MOST_PEERS } from "@/lib/companies/peer-rules";
 import { parseChoice } from "@/lib/companies/playbooks";
 import { roleAnswer } from "@/lib/role";
@@ -126,7 +126,9 @@ async function before(db: Db, company: string): Promise<string[]> {
   if (!his.length) return [];
   const known = await db.from("company_list").select("*").in("id", his.map((row) => row.peer_id));
   if (known.error) throw new Error("the companies could not be read");
-  return his.flatMap((row) => (known.data as { id: string; cik: string | null }[]).find(({ id }) => id === row.peer_id)?.cik ?? []);
+  // as the page reads them: one that has since become a bank, or files under other rules, is no longer of the set
+  const still = (known.data as CompanyRow[]).filter(fits);
+  return his.flatMap((row) => still.find(({ id }) => id === row.peer_id)?.cik ?? []);
 }
 
 /** Confirms the set he sees: every one of it must be in the set as it stands, so a stale page confirms nothing else. */

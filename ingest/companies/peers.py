@@ -146,7 +146,7 @@ def propose(own: Filer, others: Iterable[Filer], named: Sequence[Named] = ()) ->
     found = []
     for one in named:  # in the order the report gives them
         other = known.pop(one.cik, None)
-        if other and other.cik != own.cik and (own.group is None or other.group in (None, own.group)):
+        if other and other.cik != own.cik and other.group is not None and other.group == own.group:
             found.append(Peer(other.cik, other.ticker, other.name, NAMED, reason(own, other, NAMED), one.quote, one.link))
     ranked = []
     for other in known.values():
@@ -209,7 +209,8 @@ def listed(db: Store, stored: dict[str, Filer]) -> dict[str, Filer]:
 
 
 def missing(owns: Sequence[Filer], filers: dict[str, Filer]) -> list[str]:
-    """Whose industry to ask next: of the companies as large as one on the site that still needs peers, the nearest to it first."""
+    """Whose industry to ask next: of the companies as large as one on the site that still needs peers, the nearest to it first; before
+    them the competitors a company names itself, whatever their size: without its industry none of them is proposed."""
     needy = [own for own in owns if own.revenue and sum(evidence(own, other) in (SAME, NEXT) for other in filers.values()) < ENOUGH]
     apart: dict[str, Decimal] = {}
     for other in filers.values():
@@ -217,6 +218,7 @@ def missing(owns: Sequence[Filer], filers: dict[str, Filer]) -> list[str]:
             near = [found for own in needy if own.cik != other.cik and (found := times(own.revenue, other.revenue)) is not None and found <= NEAR]
             if near:
                 apart[other.cik] = min(near)
+    apart |= {one.cik: Decimal(0) for own in owns for one in own.named if one.cik in filers and filers[one.cik].code_read_on is None}
     return sorted(apart, key=lambda cik: (apart[cik], cik))
 
 
