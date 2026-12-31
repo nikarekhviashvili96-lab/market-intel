@@ -8,7 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
-import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers, withQuarters } from "./companies-sample";
+import { companiesTables, listMeasures, withCompared, withMicrosoft, withOneOffGains, withPeers, withQuarters } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1834,6 +1834,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // the owner's order of 2026-12-31, "periods never mix": two more with their quarters; /__fake/reset takes them away
   if (req.method === "POST" && url.pathname === "/__fake/quarters") {
     putCompanies(withQuarters(withCompared(companiesTables())));
+    return send(req, res, 204);
+  }
+  // PICTURES ONLY (D-759 point 4, D-762): Microsoft's rows as the real job made them; /__fake/reset takes them away
+  if (req.method === "POST" && url.pathname === "/__fake/microsoft") {
+    putCompanies(withMicrosoft(companiesTables()));
     return send(req, res, 204);
   }
   // the owner's order of 2026-12-30: ZZTOOL with invented one-off gains; /__fake/reset takes them away

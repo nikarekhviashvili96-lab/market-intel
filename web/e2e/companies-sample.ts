@@ -39,6 +39,16 @@ export function withQuarters(tables: ReturnType<typeof companiesTables>): Return
   return { ...Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, [...rows, ...(more[name] ?? [])]])), quarters_current: more.quarters_current };
 }
 
+/** PICTURES ONLY (D-759 point 4, D-762): `tables` with MICROSOFT's rows as the real job made them from the SEC's real answers of run
+ *  52877886940 (tests/fixtures/companies-msft-sample.json, written by company-page-pictures/make_fixture.py). The definitions are the
+ *  file's own: the same registry, with one column more than the stored table has today, `expression`. */
+export function withMicrosoft(tables: ReturnType<typeof companiesTables>): ReturnType<typeof companiesTables> {
+  const more = companiesTables("companies-msft-sample.json");
+  return { ...Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, [...rows, ...(more[name] ?? [])]])), quarters_current: more.quarters_current, measure_definitions: more.measure_definitions, lines: more.lines };
+}
+/** What the formula panel reads beside the stored rows: "id version" → the definition's expression. */
+export const expressionsOf = (definitions: Record<string, unknown>[]): Map<string, string> => new Map(definitions.flatMap((d) => (typeof d.expression === "string" ? [[`${d.id} ${d.version}`, d.expression] as const] : [])));
+
 /** ZZTOOL with an INVENTED gain on investments in its last twelve months, below operating income, and a gain on a sale in fiscal 2026. */
 export function withOneOffGains(tables: ReturnType<typeof companiesTables>): ReturnType<typeof companiesTables> {
   const tool = tables.company_list.find((row) => row.ticker === "ZZTOOL")!.id;

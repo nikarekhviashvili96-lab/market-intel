@@ -27,12 +27,12 @@ const SUB = "type-body font-semibold max-sm:px-3";
 const count = (n: number): string => `${n} ${n === 1 ? "check" : "checks"}`;
 
 /** The owner's own choice of the industry: at the heading "Industry", and in the head of a company that has no figures yet. */
-function Change({ page: { company, industry } }: { page: Page }) {
+export function Change({ page: { company, industry } }: { page: Page }) {
   return <IndustryChoice company={company} playbook={industry.playbook} second={industry.second} options={PLAYBOOKS.map((book) => ({ name: book.playbook, title: book.title, about: book.companies }))} none={NONE} />;
 }
 
 /** What the company is: its logo (the site's own tile, as on every page), name, ticker, industry and the day of its newest report. */
-function Head({ page }: { page: Page }) {
+export function Head({ page }: { page: Page }) {
   const { industry } = page;
   return (
     <header className="flex items-center gap-3" data-testid="company-head">
@@ -256,7 +256,7 @@ function Fold({ title, children, ...rest }: { title: string; children: React.Rea
 const TEXT = "type-body text-ink-2 max-sm:px-3";
 
 /** What is stored and not needed at a first look; unfolding it asks nothing of anybody. */
-function More({ page }: { page: Page }) {
+export function More({ page }: { page: Page }) {
   const { industry, more, reports, years } = page;
   return (
     <details className={cn(CARD, "group/more")} data-testid="more">
