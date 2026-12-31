@@ -59,8 +59,22 @@ def test_a_list_of_short_lines_under_an_introduction_belongs_to_it() -> None:
 def test_every_item_of_a_list_of_competitors_counts_however_long_and_whatever_else_it_says() -> None:
     long = "•suppliers of " + "many invented kinds of things, " * 12 + "such as Intel Corporation, or Intel;"
     assert names(LONG, "Our current competitors include:", long, "•other suppliers, such as Kroger; and", "•Advanced Micro Devices, Inc.", "Patents", LONG + "Our supplier is Coca-Cola.") == ["2", "11", "9"]
-    assert names("We compete on the following:", "•our partner Intel likes the price;", LONG) == ["2"], "a list introduced so is taken as one of competitors"
     assert names("Whether we win against the competition depends on much. It has to be good, including:", "•our partner Intel;", LONG) == []
+
+
+@pytest.mark.parametrize("introduction", [
+    "We compete on the following:", "We compete on the basis of the following factors:", "Despite this competition, our largest customers include:",
+    "To meet competition from larger firms, we rely on the following suppliers:", "We compete with the help of these partners:", "Our competitors are many. Our customers include:",
+])
+def test_a_list_of_something_else_is_none_of_competitors(introduction: str) -> None:
+    assert names(introduction, "•our partner Intel Corporation;", "•our supplier Kroger, Coca-Cola and others.", LONG) == []
+
+
+@pytest.mark.parametrize("introduction", [
+    "Our competitors are:", "We face competition from:", "We compete with the following companies:", "Our principal competitors in this market include, among others:".replace(",", ""),
+])
+def test_a_list_of_competitors_is_known_by_its_introduction(introduction: str) -> None:
+    assert names(introduction, "•Intel Corporation, a supplier;", LONG) == ["2"]
 
 
 def test_a_partner_or_a_lawsuit_beside_the_competition_is_no_competitor() -> None:

@@ -1211,6 +1211,7 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   "companies.peers_current": [],
   "companies.peer_proposals_current": [],
   "companies.peer_choices_current": [],
+  "companies.peer_choices": [],
   "companies.listings_current": [],
   "companies.quarters_current": [],
   "companies.list_measures": listMeasures(companiesTables().measures_current),
@@ -1393,7 +1394,7 @@ function putCompanies(tables: ReturnType<typeof companiesTables>) {
   for (const [table, rows] of Object.entries(tables)) TABLES[`companies.${table}`] = rows;
   TABLES["companies.peers_current"] = [];
   TABLES["companies.quarters_current"] = tables.quarters_current ?? [];
-  for (const none of ["peers_current", "peer_proposals_current", "peer_choices_current"]) TABLES[`companies.${none}`] = [];
+  for (const none of ["peers_current", "peer_proposals_current", "peer_choices_current", "peer_choices"]) TABLES[`companies.${none}`] = [];
   TABLES["companies.list_measures"] = listMeasures(tables.measures_current);
   companyListings = [];
   companyHidden = null;
@@ -2049,6 +2050,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const name = "companies.peer_choices_current";
     const now = new Date().toISOString();
     TABLES[name] = [...TABLES[name].filter((row) => !said.some((one) => one.company_id === row.company_id && one.peer_cik === row.peer_cik)), ...said.map((row) => ({ ...row, created_at: now }))];
+    TABLES["companies.peer_choices"].push(...said.map((row) => ({ ...row, created_at: now })));
     return send(req, res, 201);
   }
 
