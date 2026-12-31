@@ -130,9 +130,10 @@ PEER_NOT_READ = "{who}: what was handed over could not be read: {why}"
 # The enterprise values of the peers and of the company's own past years are stage 1's: market value plus net debt and the interests
 # of others. Base's bridge, which the owner ordered for the way to one share, also adds long-term investments and takes off a pension
 # deficit. Where Base counts either, every value here carries that amount, and the entry says it in dollars a share.
-BEYOND_STAGE_1 = ("long_term_investments", "pension_deficit")
-BRIDGE_APART = ("The enterprise values behind these multiples are stage 1's, which hold no long-term investments and no pension deficit, "
-                "while Base's bridge counts both: that {does} {amount} dollars a share {side} each value here.")
+BEYOND_STAGE_1 = {"long_term_investments": "long-term investments", "pension_deficit": "the pension deficit"}
+BRIDGE_APART = ("Base's bridge also {lines}, which the enterprise values behind these multiples, stage 1's, do not hold: that {does} "
+                "{amount} dollars a share {side} each value here.")
+BRIDGE_DOES = {"+": "adds {name}", "-": "takes off {name}"}
 OWN_FIGURE = "{label}: {what}"
 
 
@@ -554,11 +555,12 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
                           for line in base["bridge"] if line["step"] > 1 and line["sign"] in ("+", "-")), Decimal(0))
         beyond = ""  # what Base's bridge counts and stage 1's enterprise value does not, in dollars a share
         if bridge is not None and shares is not None and shares > 0:
-            more = sum(((1 if line["sign"] == "+" else -1) * Decimal(line["amount"]["exact"]) for line in base["bridge"]
-                        if line["id"] in BEYOND_STAGE_1 and line["sign"] in ("+", "-")), Decimal(0)) / shares
+            counted = [line for line in base["bridge"] if line["id"] in BEYOND_STAGE_1 and line["sign"] in BRIDGE_DOES and Decimal(line["amount"]["exact"]) != 0]
+            more = sum(((1 if line["sign"] == "+" else -1) * Decimal(line["amount"]["exact"]) for line in counted), Decimal(0)) / shares
             amount = engine.numbers.text(abs(more), PER_SHARE_DIGITS)
-            if amount.strip("0.,"):
-                beyond = " " + BRIDGE_APART.format(does="adds" if more > 0 else "takes", amount=amount, side="to" if more > 0 else "off")
+            if amount.strip("0.,"):  # the lines Base counts are named, each with what the bridge does with it
+                lines = " and ".join(BRIDGE_DOES[line["sign"]].format(name=BEYOND_STAGE_1[line["id"]]) for line in counted)
+                beyond = " " + BRIDGE_APART.format(lines=lines, does="adds" if more > 0 else "takes", amount=amount, side="to" if more > 0 else "off")
         for multiple, (name, _, enterprise) in MULTIPLES.items():
             got = not_read("peers") if "peers" in faults else peer_range(peers, multiple, price_day, balance_day, bridge, shares, who)
             figures = {"basis": BASIS_ENTERPRISE + beyond if enterprise else BASIS_EQUITY}
