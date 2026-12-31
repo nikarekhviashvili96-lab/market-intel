@@ -320,17 +320,22 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
     own plain answer; the rules' warnings stand in its `notes`. What cannot be read is refused in words, in the same shape.
     With the setting `lab` (a list of "views", "one_at_a_time", "growth_by_margin": ingest/valuation/lab.py) the lab's figures stand
     under `lab`, beside the answer, with the history of the forecast's lines under its views; without it there is no such key.
+    `prices` (the stored daily closes) and `peers` (the confirmed peers' stored quarters), each absent or as beside.py reads it,
+    give the football field its entries of 52 weeks and of the peers' multiples; they reach nothing else.
     Never raises for what `plain` says."""
     try:
         if not isinstance(plain, dict):
             raise NotADocument("The request is not a set of named values.")
         for key in plain:
-            if key not in ("document", "market", "values", "settings"):
+            if key not in ("document", "market", "values", "settings", "prices", "peers"):
                 raise NotADocument(f"The request holds {key!r}, which is not part of it.")
         for key in ("document", "market"):
             if key not in plain:
                 raise NotADocument(f"The request has no {key}.")
         stored, market = from_document(plain["document"]), _market(plain["market"])
+        from . import beside  # it reads with this module's own readers
+
+        prices, peers = beside.read_prices(plain.get("prices")), beside.read_peers(plain.get("peers"))
         try:
             found = rules.inputs(with_market(stored, **market), held or _held())
         except ArithmeticError:
@@ -348,6 +353,11 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
     lab = result.pop("lab", None)  # beside the answer, and only where it was asked for: the answer keeps its shape
     if isinstance(lab, dict) and "views" in lab:
         lab["views"]["history"] = history(stored, engine)
+        try:  # the entries made from what the site has stored, each in the place of the engine's entry without figures
+            beside.entries(lab["views"]["football_field"], result, prices, peers, market["close"], market["close_day"],
+                           stored.years[-1].end if stored.years else None, stored.ticker, engine)
+        except ArithmeticError:
+            pass  # the engine's own entries stay, each with its reason
     growth = next((far for far in found.far_outside if far.driver == "growth"), None)
     return {"kind": engine.to_plain(found.kind), "missing": list(found.missing),
             "price_day": in_words(market["close_day"]) if market["close_day"] else None,

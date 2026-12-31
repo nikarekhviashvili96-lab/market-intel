@@ -48,7 +48,15 @@ export function ownOrigin(address: string): string | null {
 
 /** What the calculation needs of a company (ingest/valuation_inputs/document.py, `answer`): the stored document of its filings, passed on
  *  as it is, and the day's market, each a text or null. */
-export type StoredInputs = { document: unknown; market: Record<"close" | "close_day" | "risk_free" | "risk_free_day" | "today", string | null> };
+export type StoredInputs = { document: unknown; market: Record<"close" | "close_day" | "risk_free" | "risk_free_day" | "today", string | null>; prices: HandedPrices | null; peers: HandedPeers | null };
+/** A stored daily close as the calculation reads it (ingest/valuation_inputs/beside.py): the day, the close as quoted, and the ratio of a split on that day (1 on any other), each a text. */
+export type HandedClose = [day: string, close: string, split: string];
+/** The company's own stored daily closes, oldest first; null: they could not be read, or the company has no ticker. */
+export type HandedPrices = { closes: HandedClose[] };
+/** One line or one measure of one quarter, as companies.quarters_current stores it; the value in dollars, a text. */
+export type HandedQuarter = { item: string; basis: string; quarter_start: string; quarter_end: string; value: string | null; close_day: string | null; close: string | null };
+/** The owner's confirmed peers with their stored quarters (null: the peer is not on the site) and their closes between their stored close and the day of the price. Never a proposed peer. */
+export type HandedPeers = { confirmed: boolean; own: HandedQuarter[]; peers: { name: string; quarters: HandedQuarter[] | null; closes: HandedClose[] }[] };
 
 /** What of the engine's answer this page does not show: it is not sent to the browser. The last four are of an input: the page has the
  *  owner's value already, and source and day stand with the suggestion. */
