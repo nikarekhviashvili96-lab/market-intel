@@ -183,18 +183,65 @@ def test_a_new_report_that_fails_keeps_last_years_names_with_their_own_link_and_
     assert (first[1], first[4], first[8]) == ("21", "named", address) and "20" not in [row[1] for row in world.db.proposed(company) if row[4] == "named"]
 
 
-def test_a_new_report_that_names_nobody_ends_last_years_names_and_is_not_asked_again(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    """The real reading of a second report, no stand-in of it: what the newest report no longer says is no longer shown as said."""
+SILENT = "<p>Item 1. Business</p><p>We sell gadgets in many markets and say nothing of anybody else.</p><p>Item 1A. Risk Factors</p><p>many</p>"
+
+
+def test_a_new_report_we_recognise_that_names_nobody_ends_last_years_names_and_is_not_asked_again(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """The real reading of a second report, no stand-in of it: what the newest report no longer says is no longer shown as said. Until the
+    verifier's point 1 this test gave a report WITHOUT a heading of Item 1 and asserted that the names go; that case is the next test now."""
     company = named_first(world)
     capsys.readouterr()
-    newer(world, company, "We sell gadgets in many markets and say nothing of anybody else.")
+    newer(world, company, SILENT.encode())
     assert world.run() is None
     assert names_line(capsys.readouterr().out).endswith("looked through for names: 1, of them not readable: 0")
     assert "named" not in [what for _, what in world.proposed(company)]
     kept = newest(world, 1)
     assert kept["report"] == sec.report_file(1, NEWER, "inv-1.htm") and json.loads(kept["names"]) == [peers.competitors.VERSION, []]
     world.today += dt.timedelta(days=peers.RETRY_DAYS)
-    assert world.run() is None and not any(NEWER.replace("-", "") in one and "Archives" in one for one in world.sec.asked[:2])
+    assert world.run() is None and reports_asked(world) == 0
+
+
+def test_a_new_report_we_do_not_recognise_that_names_nobody_keeps_last_years_names_and_is_tried_again(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """No heading of Item 1 and no name found: the form is one this code does not know, and its silence proves nothing. Neither the look for
+    names nor the reading of the words that follows it in the same run, or in a later one, may empty the names."""
+    company = named_first(world)
+    capsys.readouterr()
+    address = newer(world, company, "We sell gadgets in many markets and say nothing of anybody else.")
+    older = sec.report_file(1, OLDER, "inv-1.htm")
+    for night in range(2 * peers.RETRY_DAYS + 1):
+        assert world.run() is None
+        first = world.db.proposed(company)[0]
+        assert (first[1], first[4], first[8]) == ("20", "named", older), night
+        assert newest(world, 1)["report"] == older
+        if night == 0:
+            assert names_line(capsys.readouterr().out).endswith("looked through for names: 1, of them not readable: 1")
+        assert reports_asked(world) == (1 if night % peers.RETRY_DAYS == 0 else 0), night
+        world.today += dt.timedelta(days=1)
+    world.today += dt.timedelta(days=peers.RETRY_DAYS)
+    world.sec.answers[address] = b"<p>We compete with Invented 21 Inc. and others.</p>"
+    assert world.run() is None and world.proposed(company)[0] == ("21", "named"), "no heading, but it names somebody: that is read"
+
+
+# ── the verifier's point 2: a fault in the scoring of a company that has the new rule's list ───────────────────────
+def test_a_fault_in_the_scoring_of_a_company_on_the_new_rule_keeps_its_stored_list_and_is_told(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    company = town(world)
+    assert world.run() is None and rule(capsys.readouterr().out) == "new: 1"
+    stored, rows = world.db.proposed(company, True), len(world.db.tables["peer_proposals"])
+
+    def breaks(*_: Any) -> Any:
+        raise ValueError("a text that could hold anything")
+
+    world.today += dt.timedelta(days=1)
+    with monkeypatch.context() as patch:
+        patch.setattr(peer_score, "propose", breaks)
+        assert world.run() == "NewRuleValueError"
+        assert rule(capsys.readouterr().out) == "new kept, a fault of the new: 1"
+        assert world.db.proposed(company, True) == stored and len(world.db.tables["peer_proposals"]) == rows, "nothing is written over it"
+    with monkeypatch.context() as patch:
+        patch.setattr(peer_score, "weights", breaks)  # the fault that ends the new part for every company
+        assert world.run() == "NewRuleValueError"
+        assert rule(capsys.readouterr().out) == "new kept, a fault of the new: 1" and world.db.proposed(company, True) == stored
+    assert world.run() is None and rule(capsys.readouterr().out) == "new: 1"
 
 
 def test_without_the_migration_a_failed_new_report_is_as_before(world: World) -> None:

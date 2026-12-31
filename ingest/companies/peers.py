@@ -24,7 +24,8 @@ applied; without it one line says so and everything is as before. What it needs 
   the turn      a company gets the new rule's list when ENOUGH_READ of its candidates (or all there are) and its own report were tried and the
                 new list has a whole set (GOOD_SET) of proposals that are not weak, or as many as the older rule's; else the older rule's
                 list stays, row for row as before. More is not asked: the older rule calls every company of the same code good, and that
-                was its fault. A fault of the new part leaves the older list, and is told at the end of the run. A company that has the
+                was its fault. A fault of the new part leaves the list a company has (the new rule's as it is stored, or else the older
+                rule's), and is told at the end of the run. A company that has the
                 new rule's list (its stored rows carry a score) is not asked again whether enough is read, and leaves the new rule only
                 when its list has more than STAYS good proposals fewer than the turn asks: the choice of the two the second correctness
                 review offered, a margin, because it is read from what is stored and a number of nights would need a place to count them.
@@ -413,7 +414,8 @@ class Peers:
         """Looks through each annual report that is new for the competitors it names; one that names nobody is remembered too. How many were asked
         for; `unread` counts those of them that could not be had or read. The attempt is remembered before the report is cut, so one that ends
         the run is not met again in the next. With the tables of the better choice a report that fails changes nothing but the day of the
-        attempt: the names of the older report stay, each with that report's link, and it is asked again after RETRY_DAYS. Without them
+        attempt: the names of the older report stay, each with that report's link, and it is asked again after RETRY_DAYS; so does a report in
+        which nothing is recognised, neither a name nor a description of the business, while one with a description that names nobody ends them. Without them
         (no column for that day) it is remembered as looked through, and names nobody, or whom an older look at the same report found."""
         everyone = [(row.cik, row.name) for row in self.filers.values()]
         read = self.unread = 0
@@ -445,7 +447,13 @@ class Peers:
                 try:
                     if body is None:
                         raise sec.NotRead("the report could not be had")
-                    found = competitors.find(sec.text_of(body), cik, everyone)
+                    from ingest.companies import peer_score  # it rests on this module
+
+                    paragraphs = competitors.text_paragraphs(sec.text_of(body))
+                    found = competitors.find(paragraphs, cik, everyone)
+                    if not found and known.named and known.report != address and not peer_score.business(paragraphs):
+                        # neither a name nor a description: a form this code does not know, and its silence proves nothing
+                        raise sec.NotRead("nothing is recognised in the report, and an older one named somebody")
                     with self.db.transaction():  # read: the day goes back to what it was, for the reading of its words (reading) has its own turn
                         self.keep([replace(tried, report=address, finder=competitors.VERSION, named=fitting([Named(one.cik, one.quote, address, one.places) for one in found]), tried_on=known.tried_on)])
                 except Exception:  # noqa: BLE001 — it could hold anything; it is asked again after RETRY_DAYS, and the run's line counts it
@@ -554,7 +562,9 @@ class Peers:
         paragraphs = competitors.text_paragraphs(page)  # cut once: it is the slow part
         found = competitors.find(paragraphs, one.cik, everyone)
         words = bag(peer_score.counted(peer_score.business(paragraphs), one.name))
-        if not words and one.words:  # an older report had a description, and in this one none is found: a heading this code does not know
+        # an older report had a description, and in this one none is found: a heading this code does not know. The same when an older
+        # report named somebody and this one gives neither a name nor a description (names): what is stored stays whole
+        if not words and (one.words or one.named and not found and one.report != address):
             raise sec.NotRead("no description of the business is found where an older report had one")
         return replace(one, report=address, finder=competitors.VERSION, named=fitting([Named(other.cik, other.quote, address, other.places) for other in found]), words=words, read_on=self.today)
 
@@ -603,7 +613,8 @@ class Peers:
     def write(self) -> tuple[int, int, int]:
         """(companies, those with at least four good peers, those whose proposal is new). A set is stored only when it says something new; a
         company for which nothing is found keeps the set it has. The new rule's list is taken for a company that is ready for it (ready) when
-        it has enough proposals that are not weak (takes_over); a fault of the new rule leaves the older list. A company whose stored list
+        it has enough proposals that are not weak (takes_over); a fault of the new rule leaves the list the company has: the new rule's as
+        it is stored, untouched, or else the older rule's. A company whose stored list
         is the new rule's (its rows carry a score) is not asked again whether it is ready, or a company that comes new to the SEC's list
         would send it back for a night; and it leaves the new rule only by a clear margin (takes_over)."""
         good = new = 0
@@ -625,7 +636,10 @@ class Peers:
             rule = "old"
             stored = self.db.proposed(company, True) if self.scored else self.db.proposed(company)
             has_it = self.scored and any(row[9] is not None for row in stored)
-            if facts is not None:
+            is_kept = False  # a fault of the new rule at a company that has its list: the stored list stays, nothing is written
+            if facts is None and has_it:
+                rule, is_kept = "new kept, a fault of the new", True
+            elif facts is not None:
                 try:
                     if not has_it and not self.ready(own):
                         rule = "old, not enough read"
@@ -636,9 +650,12 @@ class Peers:
                             rule = "new"
                         else:
                             rule = "old, the new has fewer good ones"
-                except Exception as exc:  # noqa: BLE001 — this company keeps the older rule's list
-                    self.new_fault, rule = type(exc).__name__, "old, a fault of the new"
+                except Exception as exc:  # noqa: BLE001 — this company keeps the list it has: the new rule's, or else the older rule's
+                    self.new_fault, rule, is_kept = type(exc).__name__, "new kept, a fault of the new" if has_it else "old, a fault of the new", has_it
             self.rules[rule] += 1
+            if is_kept:
+                good += sum(not row[5] for row in stored) >= GOOD_SET
+                continue
             good += sum(not weak for _, weak, _, _ in found) >= GOOD_SET
             rows = [{"company_id": company, "place": place, "peer_cik": peer.cik, "ticker": peer.ticker, "name": peer.name, "evidence": peer.evidence, "weak": weak,
                      "reason": peer.reason, "quote": peer.quote, "link": peer.link, **({"score": score, "parts": parts} if self.scored else {})}
