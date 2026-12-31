@@ -778,8 +778,8 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
     display: block !important;
     max-width: none;
   }
-  /* "Calculated" stands in a row: the rule above that keeps a summary with what follows would tie row to row, the whole table in one piece */
-  [data-quiet-links] [data-testid="research-calculated"] summary {
+  /* "Calculated", "Note" and "Why" stand in a row: the rule above that keeps a summary with what follows would tie row to row, the whole table in one piece */
+  [data-quiet-links] tr summary {
     break-after: auto;
     min-height: 0;
   }

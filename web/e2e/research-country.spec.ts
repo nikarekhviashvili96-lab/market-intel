@@ -57,9 +57,9 @@ for (const [width, height, mobile] of [[375, 667, true], [1440, 900, false]] as 
       const country = form.getByRole("combobox", { name: "Country" });
       const options = form.getByRole("option");
       const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
-      const before = await tall();
-      await country.click();
+      await country.click(); // the field is there, so the page has its whole height
       await expect(options, "nothing before the first letter").toHaveCount(0);
+      const before = await tall();
 
       await country.pressSequentially("s");
       await expect(options).toHaveCount(8);
