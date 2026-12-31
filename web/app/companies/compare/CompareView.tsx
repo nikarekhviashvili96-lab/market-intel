@@ -41,7 +41,7 @@ function Figure({ cell, row, column, day }: { cell: CompareCell; row: CompareRow
           {cell.text}
         </span>
       )}
-      {day ? <span className="type-meta font-sans leading-tight font-normal text-ink-2 sm:w-full sm:whitespace-nowrap" data-day={day}> {formatDate(day)}</span> : null}
+      {day ? <span className="type-meta font-sans leading-tight font-normal normal-nums text-ink-2 sm:w-full sm:whitespace-nowrap" data-day={day}> {formatDate(day)}</span> : null}
     </FigureButton>
   );
 }
@@ -60,7 +60,7 @@ function NarrowTable({ title, rows, columns, periods }: { title: string; rows: C
                 <Swatch place={column.place} />
                 <span className="max-w-full break-words text-foreground">{column.short}</span>
                 {column.period && periods ? <span className="font-normal text-ink-2" data-period="">{column.period}</span> : null}
-              {column.ends && periods ? <span className="font-normal text-ink-2" data-ends="">{column.ends}</span> : null}
+              {column.ends && periods ? <span className="font-normal normal-nums text-ink-2" data-ends="">{column.ends}</span> : null}
               </span>
             </th>
           ))}
@@ -105,7 +105,7 @@ function Table({ title, rows, columns, periods }: { title: string; rows: Compare
                   <Swatch place={column.place} />
                   <span className="max-w-full break-words text-foreground">{column.short}</span>
                   {column.period && periods ? <span className="font-normal text-ink-2" data-period="">{column.period}</span> : null}
-              {column.ends && periods ? <span className="font-normal text-ink-2" data-ends="">{column.ends}</span> : null}
+              {column.ends && periods ? <span className="font-normal normal-nums text-ink-2" data-ends="">{column.ends}</span> : null}
                 </span>
               </th>
             ))}
@@ -133,6 +133,8 @@ function Table({ title, rows, columns, periods }: { title: string; rows: Compare
 
 /** Every measure of the angle over the last eight quarters, each company with the day its own quarter ended; the newest first. */
 function Quarters({ over, columns, lead }: { over: ByQuarter[]; columns: Column[]; lead: string }) {
+  // on a phone three or four companies need the whole width: the quarter's name then has a line of its own
+  const narrow = columns.length > 2;
   return (
     <SectionCard label="The last quarters" title="Quarter beside quarter" caption={`Matched to ${lead} quarters, at most ${MOST_APART} days apart; the day each quarter ended stands at each figure.`}>
       <div className="flex flex-col" data-testid="compare-quarters">
@@ -147,7 +149,7 @@ function Quarters({ over, columns, lead }: { over: ByQuarter[]; columns: Column[
               <table aria-label={`${row.label}, quarter beside quarter`} className="w-full table-fixed text-sm max-sm:text-[12px]">
                 <thead>
                   <tr className="border-b">
-                    <th scope="col" className="type-meta w-[17%] py-2 text-left align-bottom font-semibold text-ink-2 max-sm:w-[19%]">Quarter</th>
+                    <th scope="col" className={cn("type-meta w-[17%] py-2 text-left align-bottom font-semibold text-ink-2 max-sm:w-[19%]", narrow && "max-sm:hidden")}>Quarter</th>
                     {columns.map((column) => (
                       <th key={column.id} scope="col" title={column.name} className="type-meta py-2 pl-1 text-right align-bottom font-semibold">
                         <span className="inline-flex max-w-full items-center gap-1">
@@ -158,18 +160,23 @@ function Quarters({ over, columns, lead }: { over: ByQuarter[]; columns: Column[
                     ))}
                   </tr>
                 </thead>
-                <tbody>
-                  {places.map((place) => (
-                    <tr key={place.end} className="border-b last:border-b-0" data-place={place.end}>
-                      <th scope="row" className="type-meta text-left font-normal text-ink-2">{place.head}</th>
+                {places.map((place) => (
+                  <tbody key={place.end} className="border-b last:border-b-0" data-place={place.end}>
+                    {narrow ? (
+                      <tr className="sm:hidden">
+                        <th scope="rowgroup" colSpan={columns.length} className="type-meta pt-1.5 text-left font-normal text-ink-2">{place.head}</th>
+                      </tr>
+                    ) : null}
+                    <tr>
+                      <th scope="row" className={cn("type-meta text-left font-normal text-ink-2", narrow && "max-sm:hidden")}>{place.head}</th>
                       {place.row.cells.map((cell, i) => (
                         <td key={columns[i].id} className="py-0.5 pl-1 text-right align-top tabular-nums">
                           <Figure cell={cell} row={row} column={columns[i]} day={place.ends[i]} />
                         </td>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
+                  </tbody>
+                ))}
               </table>
             </div>
           </details>

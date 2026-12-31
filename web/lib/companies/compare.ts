@@ -208,7 +208,7 @@ export function buildCompare(chosen: readonly Stored[], period: View): Compare {
       return { ...off, text: SHORT_REASONS[FAILED], reason: FAILED, detail: { ...none(detail.period, `${upper(FAILED)}: ${cell.failed.join(", ")}. The figure stands on the company’s own page.`), reports: detail.reports } };
     }
     if (cell.reason === NO_DIVISOR || cell.text === "no meaning") return { ...off, text: NO_MEANING, reason: /^net_debt_to_ebitda/.test(id) ? null : cell.reason, detail };
-    if (cell.value === null) return { ...off, text: SHORT_REASONS[cell.reason ?? ""] ?? cell.reason ?? NOT_CALCULATED, reason: cell.reason, detail };
+    if (cell.value === null) return { ...off, text: cell.text, reason: cell.reason, detail };
     const version = (quarterly ? quarters?.stands(id, seat!.end)?.item_version : shownRows.get(one)!.find((m) => m.measure_id === id)?.measure_version) ?? null;
     const note = [cell.calculated && "calculated", cell.restated && quarterly && "restated"].filter(Boolean).join(", ");
     return { text: cell.text, value: cell.value, reason: null, best: false, netCash: cell.text === "net cash", version, detail, ...(note && { note }) };

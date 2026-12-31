@@ -999,3 +999,13 @@ The list as an overview, and Compare's search (the owner's orders of 2026-12-30)
   quarters add up to the year to date" at the figure. Quarters of up to seventeen weeks are quarters and say their weeks; "twelve months ended" begins no year; after a year cut short
   the quarters keep their own year and say "transition period"; a quarter after an absent one names the missing days in its note; interest cover uses the twelve months
   (`registry.DEBT_AGAINST_PROFIT`); a fault while the quarters are made leaves the company stored without them, said in its reading and counted in the log, and the run ends red.
+- 2026-12-31 — **the quarters, the pages** (the same order, point 2; branch `companies-periods-page`). One switch, "Annual", "Quarterly", "Last 12 months", on a company's page and
+  in Compare, kept in the address (`period=year`, `quarter`, `twelve`). It holds for every company and every figure on the screen, and every column names the day its period ended. The
+  quarters are matched in Compare by `match` of `web/lib/companies/quarters.ts`, the same as the job's; `tests/fixtures/companies_quarters_match.json` holds both to one list of cases.
+  Choices made for the owner: (1) Annual no longer has the column of the last twelve months beside the years, and its large figures, sentences and price measures stand on the last
+  fiscal year; (2) the charts, the segments, Peers, the summary and the list of checks stay in Annual, and the other two views say so in one line with the way there; (3) on a phone the
+  quarters open at the newest, at the right, and the measure's name stays while the table moves; (4) Compare shows the newest quarter first, then "Quarter beside quarter", one table a
+  measure, with the day under each figure, and its heading names the company whose quarters lead; (5) a figure of a quarter that rests on a failed check carries † on the company's page
+  and is empty in Compare, as for years; (6) a count of shares has a row and no growth. Not verified: real companies (the pages were seen on two invented ones), and the live database.
+- 2026-12-31 — **the quarters beside three companies' printed reports: 208 of 208 figures agree** ([[companies-quarters-comparison]]). One repair came of it: the unit of rounding is
+  read from the amounts themselves, for Microsoft's notes round to tenths of a billion. An empty quarter that the job would not calculate says "not calculated" on the page, not "not published".

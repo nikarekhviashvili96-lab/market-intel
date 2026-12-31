@@ -66,12 +66,10 @@ describe("the switch", () => {
     expect(VIEWS.map((v) => v.title)).toEqual(["Annual", "Quarterly", "Last 12 months"]);
     expect([undefined, "decade", "", "quarter", ["twelve", "year"]].map((raw) => parseView(raw))).toEqual(["year", "year", "year", "quarter", "twelve"]);
   });
-  it("on a company's page it stands under the head in every view, and its links carry the choice", async () => {
-    for (const view of ["year", "quarter", "twelve"] as const) {
-      const nav = draw(await stored("ZZGRID"), view).querySelector('nav[aria-label="Period"]')!;
-      expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["year", "quarter", "twelve"].map((id) => `/companies/ZZGRID?period=${id}`));
-      expect(nav.querySelector('[aria-current="page"]')!.textContent).toBe(VIEWS.find((v) => v.id === view)!.title);
-    }
+  it.each(["year", "quarter", "twelve"] as const)("on a company's page it stands under the head, and its links carry the choice: %s", async (view) => {
+    const nav = draw(await stored("ZZGRID"), view).querySelector('nav[aria-label="Period"]')!;
+    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["year", "quarter", "twelve"].map((id) => `/companies/ZZGRID?period=${id}`));
+    expect(nav.querySelector('[aria-current="page"]')!.textContent).toBe(VIEWS.find((v) => v.id === view)!.title);
   });
   it("the quarters are read only when they are asked for", async () => {
     asked.length = 0;
@@ -148,7 +146,7 @@ describe("a quarter's figures", () => {
     const revenue = rowOf(sheetOf(s, "quarter").business, "revenue_shown");
     expect(revenue.cells.map((c) => c.calculated)).toEqual([true, false, false, false, true, false, false, false]);
     const cells = [...draw(s, "quarter").querySelectorAll('table[aria-label="Business"] [data-row="revenue_shown"] td')];
-    expect(cells.map((td) => td.querySelector("[data-calculated]")?.textContent ?? null)).toEqual(["calculated", null, null, null, "calculated", null, null, null]);
+    expect(cells.map((td) => td.querySelector("[data-calculated]")?.textContent!.trim() ?? null)).toEqual(["calculated", null, null, null, "calculated", null, null, null]);
     const fourth = revenue.details.find((d) => d.period === "Quarter 4 of fiscal 2025, ended Dec 31, 2025")!;
     expect(fourth.notes).toEqual(["Calculated, because no report gives it for this quarter: revenue, Oct 1, 2025 to Dec 31, 2025: the fiscal year less its first nine months."]);
     expect(fourth.from.map(([line]) => line)).toEqual(["Revenue (Jan 1, 2025 to Dec 31, 2025)", "Revenue (Jan 1, 2025 to Sep 30, 2025)"]);
@@ -156,7 +154,7 @@ describe("a quarter's figures", () => {
   });
   it("a quarter of a year that was restated stays empty, with the reason and what it means", async () => {
     const cash = rowOf(sheetOf(await stored("ZZGRID"), "quarter").cash, "cash_from_business");
-    expect(cash.cells.map((c) => c.reason)).toEqual([null, null, null, "not published by the company", "not published by the company", null, null, null]);
+    expect(cash.cells.map((c) => (c.value === null ? c.text : null))).toEqual([null, null, null, "not calculated", "not calculated", null, null, "not calculated"]); // the last: the year before it was restated
     expect(cash.details[3].text).toContain("not calculated: the earlier part of the year was restated after it was first reported");
   });
   it("“restated” and a failed audit check are marked as for years", async () => {
@@ -189,9 +187,14 @@ describe("a quarter's figures", () => {
     const { tiles } = sheetOf(await stored("ZZGRID"), "quarter");
     expect(tiles.map((t) => [t.row.id, t.text, t.change])).toEqual([
       ["revenue_shown", "$5.32bn", "Up 11.5% on the same quarter a year before"], ["operating_margin", "16.7%", "15.5% in Q3 FY2025"],
-      ["free_cash_flow", "$428M", null], ["net_debt_to_ebitda", "0.39×", "0.43× in Q3 FY2025"],
+      ["free_cash_flow", "Not calculated", null], ["net_debt_to_ebitda", "0.39×", "0.43× in Q3 FY2025"],
     ]);
     expect(tiles.map((t) => [t.from, t.to])[0]).toEqual(["Q4 FY2024", "Q3 FY2026"]);
+  });
+  it("with a quarter missing between them the large figure still compares with the same quarter of the year before", async () => {
+    const s = await stored("ZZGRID");
+    s.quarters = s.quarters!.filter((q) => q.quarter_end !== "2026-03-31");
+    expect(sheetOf(s, "quarter").tiles[1].change).toBe("15.5% in Q3 FY2025");
   });
   it("a count of shares stands without any growth", async () => {
     const lines = sheetOf(await stored("ZZGRID"), "quarter").statements.flatMap((one) => one.rows);
@@ -267,7 +270,7 @@ describe("Compare", () => {
     const first = doc.querySelector('[data-quarters="revenue_growth"] [data-place="2026-09-30"]')!;
     expect([...first.querySelectorAll("[data-day]")].map((el) => el.textContent!.trim())).toEqual(["Sep 30, 2026", "Oct 31, 2026"]);
     expect([...doc.querySelectorAll('[data-testid="compare-table"] thead [data-ends]')].map((el) => el.textContent)).toEqual(["Sep 30, 2026", "Oct 31, 2026"]);
-    expect(doc.querySelectorAll('[data-quarters="revenue_growth"] tbody tr')).toHaveLength(8);
+    expect(doc.querySelectorAll('[data-quarters="revenue_growth"] [data-place]')).toHaveLength(8);
     expect(doc.querySelector('[data-testid="compare-table"] [data-row="revenue_growth"] [data-over]')!.textContent).toBe("against the same quarter of the year before");
     expect((await page(TWO, "debt")).querySelector('[data-testid="compare-table"] [data-row="net_debt_to_ebitda"] [data-over]')!.textContent).toBe("over the last twelve months");
   });

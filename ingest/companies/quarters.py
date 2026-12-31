@@ -230,7 +230,16 @@ def _apart(reported: list[Reported | None], total: Reported, many: int) -> tuple
     if len(reported) != many or len(values) != many:
         return None
     apart = total.last.value - sum(values, Decimal(0))  # noqa: F811 — the name of the difference here, of the days between two quarters below
-    return apart, abs(apart) > MOST_UNITS * rounding([*values, total.last.value])
+    return apart, abs(apart) > MOST_UNITS * _unit([*values, total.last.value])
+
+
+def _unit(values: list[Decimal]) -> Decimal:
+    """One unit of these amounts as they were rounded. Some notes give tens or hundreds of millions (Microsoft's depreciation: "$6.7 billion"),
+    seen by every one of three amounts or more ending so; two units of a coarser rounding are allowed as two of a finer one are."""
+    unit = rounding(values)
+    while unit in (10 ** 6, 10 ** 7) and len(values) >= 3 and all(value % (unit * 10) == 0 for value in values):
+        unit *= 10
+    return unit
 
 
 def _recast(figures: Figures, whole: Reported, segment: str | None) -> bool | None:
