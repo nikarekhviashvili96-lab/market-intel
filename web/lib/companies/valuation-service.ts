@@ -50,7 +50,9 @@ export function ownOrigin(address: string): string | null {
 
 /** What the calculation needs of a company (ingest/valuation_inputs/document.py, `answer`): the stored document of its filings, passed on
  *  as it is, and the day's market, each a text or null. */
-export type StoredInputs = { document: unknown; market: Record<"close" | "close_day" | "risk_free" | "risk_free_day" | "today", string | null>; prices: HandedPrices | null; peers: HandedPeers | null };
+export type StoredInputs = { document: unknown; market: Record<"close" | "close_day" | "risk_free" | "risk_free_day" | "today", string | null>; prices: HandedPrices | null; peers: HandedPeers | null; own: HandedOwn | null };
+/** The company's own past for its multiples of five fiscal year ends (beside.py, `read_own`): stage 1's yearly measures in dollars, the closes of the week up to each year end, every split since, and its own quarters. */
+export type HandedOwn = { years: { measure: string; fiscal_year: number; period_end: string; value: string | null }[]; closes: HandedClose[]; splits: [day: string, ratio: string][]; quarters: HandedQuarter[] };
 /** A stored daily close as the calculation reads it (ingest/valuation_inputs/beside.py): the day, the close as quoted, and the ratio of a split on that day (1 on any other), each a text. */
 export type HandedClose = [day: string, close: string, split: string];
 /** The company's own stored daily closes, oldest first; null: they could not be read, or the company has no ticker. */
@@ -110,9 +112,9 @@ export async function calculate({ origin, cookie, inputs, mine, stop, years = nu
   // `searches`: with what the price implies (0.3 to 0.9 s, not 0.1 s). All in one request: one change of a slider asks once (the owner, 2026-12-31)
   const values = valuesOf(mine, years);
   const whole = (given: StoredInputs) => JSON.stringify({ ...given, settings: settingsOf(lab), ...(Object.keys(values).length ? { values } : {}) });
-  // the valuation itself comes first: a request too long for the calculation goes without the peers, then without the closes, and the
+  // the valuation itself comes first: a request too long for the calculation goes without the peers, then without the company's own years, then without the closes, and the
   // football field says of each that it was not handed over
-  const fitting = [inputs, { ...inputs, peers: null }, { ...inputs, peers: null, prices: null }].map(whole).find((one) => Buffer.byteLength(one) <= LONGEST_BODY);
+  const fitting = [inputs, { ...inputs, peers: null }, { ...inputs, peers: null, own: null }, { ...inputs, peers: null, own: null, prices: null }].map(whole).find((one) => Buffer.byteLength(one) <= LONGEST_BODY);
   const body = fitting ?? whole(inputs);
   const time = String(Math.floor(Date.now() / 1000));
   const headers: Record<string, string> = { "content-type": "application/json", "x-valuation-time": time, "x-valuation-signature": sign(base, time, body) };

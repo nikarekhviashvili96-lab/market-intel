@@ -11,7 +11,7 @@ import { cachedMany, ownerOnly } from "@/lib/cached";
 import { readAllRows } from "@/lib/paged";
 import { DGS10 } from "@/lib/registry";
 import { every, fits, loadClose, loadPeerSet, schema, type CompanyRow, type Db } from "./load";
-import type { HandedClose, HandedPeers, HandedPrices, HandedQuarter, StoredInputs } from "./valuation-service";
+import type { HandedClose, HandedOwn, HandedPeers, HandedPrices, HandedQuarter, StoredInputs } from "./valuation-service";
 
 const DAY_MS = 86_400_000;
 const iso = (at: number) => new Date(at).toISOString().slice(0, 10);
@@ -28,6 +28,13 @@ const TICKER = /^[A-Za-z0-9.^=_-]{1,20}$/;
 /** What a multiple is made of (beside.py, LINES and AT_CLOSE): four lines of a quarter, and two values that stand at a stored close. */
 const LINES = ["revenue", "operating_income", "depreciation_amortisation", "net_income"];
 const AT_CLOSE = ["enterprise_value", "market_value"];
+/** Stage 1's measures of a fiscal year that the company's own multiples of five years are made of (beside.py, AT_YEAR and OWN). */
+const YEARLY = ["enterprise_value", "market_value", "ebitda", "operating_income_shown", "revenue_shown"];
+const YEARS = 5;
+/** The last close on or before a fiscal year's end is looked for in this many days before it (beside.py, CLOSE_SLACK). */
+const YEAR_END_DAYS = 7;
+/** A share count up to this far before the oldest year end may be the nearest (beside.py, COUNT_SLACK): splits are read from there on. */
+const COUNT_DAYS = 120;
 
 /** null: no document of this company is stored. Throws for anyone but the owner, and when the database does not answer. */
 export const storedInputs = (supabase: SupabaseClient, company: string): Promise<StoredInputs | null> =>
@@ -39,16 +46,18 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
     ]);
     if (!stored) return null;
     const ticker = (stored.document as { ticker?: unknown } | null)?.ticker;
-    const [rate, prices, peers] = await Promise.all([
+    const [rate, prices, peers, own] = await Promise.all([
       rateOf(supabase, close?.day ?? today),
       close && typeof ticker === "string" ? ownCloses(supabase, ticker, close.day).catch(() => null) : null,
       confirmedPeers(supabase, company, close?.day ?? null).catch(() => null),
+      typeof ticker === "string" ? ownYears(supabase, company, ticker, close?.day ?? today).catch(() => null) : null,
     ]);
     return {
       document: stored.document,
       market: { close: close?.close ?? null, close_day: close?.day ?? null, risk_free: rate?.value ?? null, risk_free_day: rate?.day ?? null, today },
       prices,
       peers,
+      own,
     };
   });
 
@@ -82,6 +91,39 @@ async function closesOf(supabase: SupabaseClient, tickers: string[], from: strin
 async function ownCloses(supabase: SupabaseClient, ticker: string, day: string): Promise<HandedPrices | null> {
   if (!TICKER.test(ticker)) return null;
   return { closes: (await closesOf(supabase, [ticker], daysFrom(day, -RANGE_DAYS), day)).get(ticker) ?? [] };
+}
+
+type YearRow = { measure_id: string; fiscal_year: number | null; period_end: string | null; value: string | number | null; segment: string | null };
+/** The company's own past for its multiples of five fiscal year ends: stage 1's yearly measures of the five newest years, for each year
+ *  end the stored closes of the week up to it (one close a year is all the rule needs, so no year of daily closes is read), every split
+ *  from a little before the oldest of them, and its own quarters. null: its ticker is no text a filter may hold. */
+async function ownYears(supabase: SupabaseClient, company: string, ticker: string, day: string): Promise<HandedOwn | null> {
+  if (!TICKER.test(ticker)) return null;
+  const db = schema(supabase);
+  const [yearly, quarters] = await Promise.all([
+    every<YearRow>(db, "measures_current", "measure_id, fiscal_year, period_end, value::text, segment", ["id"], (query) => query.eq("company_id", company).eq("basis", "fiscal year").in("measure_id", YEARLY)),
+    every<QuarterRow>(db, "quarters_current", "company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text", ["quarter_end", "kind", "item_id"],
+      (query) => query.eq("company_id", company).eq("kind", "line").eq("basis", "quarter").in("item_id", LINES).gte("quarter_end", daysFrom(day, -QUARTERS_DAYS))),
+  ]);
+  const whole = yearly.filter((row): row is YearRow & { fiscal_year: number; period_end: string } => row.segment === null && row.fiscal_year !== null && row.period_end !== null);
+  const newest = [...new Set(whole.map((row) => row.fiscal_year))].sort((a, b) => b - a).slice(0, YEARS);
+  const years = whole.filter((row) => newest.includes(row.fiscal_year)).map((row) => ({ measure: row.measure_id, fiscal_year: row.fiscal_year, period_end: row.period_end, value: row.value === null ? null : String(row.value) }));
+  const ends = [...new Set(years.map((row) => row.period_end))].sort();
+  if (!ends.length) return { years, closes: [], splits: [], quarters: quarters.map(handed) };
+  const [closes, splits] = await Promise.all([
+    Promise.all(ends.map(async (end) => (await closesOf(supabase, [ticker], daysFrom(end, -YEAR_END_DAYS), end)).get(ticker) ?? [])),
+    readAllRows<CloseRow>(
+      (first, last, counted) =>
+        supabase.schema("markets").from("price_basis_latest").select("series_id, observation_date, raw_close::text, split_ratio::text", counted ? { count: "exact" } : undefined)
+          .eq("series_id", ticker).neq("split_ratio", 1).gte("observation_date", daysFrom(ends[0], -COUNT_DAYS - YEAR_END_DAYS)).order("observation_date", { ascending: true }).range(first, last),
+      "the splits",
+    ),
+  ]);
+  return {
+    years, closes: closes.flat(), quarters: quarters.map(handed),
+    // the filter is repeated here: a row with the ratio 1 is no split, whatever answered
+    splits: splits.filter((row) => Number(row.split_ratio) !== 1).map((row) => [row.observation_date, String(row.split_ratio)]),
+  };
 }
 
 type Company = Pick<CompanyRow, "id" | "name" | "ticker" | "kind" | "accounting_rules"> & { cik: string | null };

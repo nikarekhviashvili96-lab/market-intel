@@ -21,6 +21,7 @@ vi.mock("@/lib/supabase/server", () => ({
         const query = {
           select: (columns: string) => (db.asked.push(`${schema}.${table}: ${columns}`), query),
           eq: (column: string, value: unknown) => (wanted.push((row) => row[column] === value), query),
+          neq: (column: string, value: unknown) => (wanted.push((row) => String(row[column]) !== String(value)), query),
           in: (column: string, values: unknown[]) => (wanted.push((row) => values.includes(row[column])), query),
           gte: (column: string, value: string) => (wanted.push((row) => String(row[column]) >= value), query),
           lte: (column: string, value: string) => (wanted.push((row) => String(row[column]) <= value), query),
@@ -124,7 +125,7 @@ describe("the request and its answer", () => {
     // the very request that tests/test_valuation_service.py signs and hands to the real calculation, but for today's date
     const { document, market } = SAMPLE.ZZFORG.request;
     // the closes and the peers could not be read here (no such tables in this test): they go on as "not handed", and the valuation is whole
-    expect(asked).toEqual({ document, market: { ...market, today: new Date().toISOString().slice(0, 10) }, prices: null, peers: null, settings: { searches: true }, values: { base: { growth: "12" } } });
+    expect(asked).toEqual({ document, market: { ...market, today: new Date().toISOString().slice(0, 10) }, prices: null, peers: null, own: null, settings: { searches: true }, values: { base: { growth: "12" } } });
     const said = await got.json();
     expect(said).toEqual(sampleAnswer("ZZFORG", { base: { growth: "12" } }));
     expect(JSON.stringify(said)).not.toContain(BASE);
@@ -140,7 +141,7 @@ describe("the request and its answer", () => {
     const asked = JSON.parse(body);
     expect(asked.settings).toEqual({ searches: true, lab: ["views", "growth_by_margin"] });
     expect(asked.values).toEqual({ base: { growth: "12", years: { margin: { "10": "19" } } } });
-    expect(Object.keys(asked).sort()).toEqual(["document", "market", "peers", "prices", "settings", "values"]);
+    expect(Object.keys(asked).sort()).toEqual(["document", "market", "own", "peers", "prices", "settings", "values"]);
     expect((await got.json()).lab).toEqual(lab.whole.lab);
     // a lab that is not in the expected form stops at the site's server
     answer = () => Response.json({ ...lab.whole, lab: { parts: ["views"] } });
@@ -156,7 +157,8 @@ describe("the request and its answer", () => {
     expect(sent).toHaveLength(2);
     expect(db.kept).toBe(0);
     expect(new Set(db.asked)).toEqual(new Set(["companies.valuation_inputs_current: document", "companies.measures_current: close_day, close_price::text", "series: DGS10",
-      "markets.price_basis_latest: series_id, observation_date, raw_close::text, split_ratio::text", "companies.company_list: id, cik, name, ticker, kind, accounting_rules"]));
+      "markets.price_basis_latest: series_id, observation_date, raw_close::text, split_ratio::text", "companies.company_list: id, cik, name, ticker, kind, accounting_rules", "companies.measures_current: measure_id, fiscal_year, period_end, value::text, segment",
+      "companies.quarters_current: company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text"]));
   });
   describe("what is stored already goes to the football field (the owner, 2026-12-31)", () => {
     const [P1, P2, BANK] = ["00000000-0000-4000-8000-0000d0000002", "00000000-0000-4000-8000-0000d0000003", "00000000-0000-4000-8000-0000d0000004"];
@@ -164,7 +166,7 @@ describe("the request and its answer", () => {
       ({ company_id, kind, item_id, basis: kind === "line" ? "quarter" : "at the quarter's end", quarter_start: `${quarter_end.slice(0, 5)}10-01`, quarter_end, value: "1000000", close_day: null, close_price: null, ...more });
     const handedBody = async () => {
       expect((await press()).status).toBe(200); // every request carries them, the lab's and the block's alike
-      return JSON.parse(sent[sent.length - 1].body) as { prices: { closes: string[][] } | null; peers: { confirmed: boolean; own: { item: string }[]; peers: { name: string; quarters: object[] | null; closes: string[][] }[] } | null };
+      return JSON.parse(sent[sent.length - 1].body) as { own: { years: object[]; closes: string[][]; splits: string[][]; quarters: { item: string }[] } | null; prices: { closes: string[][] } | null; peers: { confirmed: boolean; own: { item: string }[]; peers: { name: string; quarters: object[] | null; closes: string[][] }[] } | null };
     };
     beforeEach(() => {
       Object.assign(db.tables, {
@@ -201,6 +203,23 @@ describe("the request and its answer", () => {
     it("the company's own closes of 52 weeks, as quoted, and no other day", async () => {
       expect((await handedBody()).prices).toEqual({ closes: [["2025-03-03", "150.0000", "1"], ["2026-02-27", "195.2000", "1"]] });
     });
+    it("the company's own five fiscal years: the yearly measures, the closes of the week up to each year end, the splits, the quarters", async () => {
+      const year = (measure_id: string, fiscal_year: number, more: object = {}) => ({ company_id: COMPANY, basis: "fiscal year", measure_id, fiscal_year, period_end: `${fiscal_year}-12-31`, value: "5000000", segment: null, close_day: null, close_price: null, ...more });
+      db.tables.measures_current = [
+        ...db.tables.measures_current!, ...[2020, 2021, 2022, 2023, 2024, 2025].map((at) => year("ebitda", at)), year("enterprise_value", 2025), year("ebitda", 2025, { segment: "Cloud" }),
+        year("ebitda", 2025, { basis: "last twelve months" }), year("net_debt", 2025), year("ebitda", 2025, { company_id: "another" }), year("revenue_shown", 2024, { value: null }),
+      ];
+      const basis = (observation_date: string, raw_close: string, split_ratio = "1") => ({ series_id: "ZZFORG", observation_date, raw_close, split_ratio });
+      (db.tables.price_basis_latest as object[]).push(basis("2021-12-23", "1.0000"), basis("2021-12-24", "2.0000"), basis("2021-12-31", "3.0000"), basis("2022-01-03", "4.0000"), basis("2023-01-10", "5.0000", "4"),
+        basis("2021-01-05", "6.0000", "2"), basis("2024-12-31", "7.0000"));
+      const { own } = await handedBody();
+      expect(own?.years).toHaveLength(7); // five years of EBITDA, the enterprise value and the empty revenue; not 2020, no segment, no other basis, measure or company
+      expect(own?.years).toContainEqual({ measure: "revenue_shown", fiscal_year: 2024, period_end: "2024-12-31", value: null });
+      expect(own?.years).not.toContainEqual(expect.objectContaining({ fiscal_year: 2020 }));
+      expect(own?.closes).toEqual([["2021-12-24", "2.0000", "1"], ["2021-12-31", "3.0000", "1"], ["2024-12-31", "7.0000", "1"]]); // the week up to each year end, and no other day
+      expect(own?.splits).toEqual([["2023-01-10", "4"]]); // not the one long before the oldest year
+      expect(own?.quarters.map(({ item }) => item)).toEqual(["revenue"]);
+    });
     it("only the peers he confirmed or added, never a proposed one; a bank is not of the set; one that is not on the site is named without figures", async () => {
       const { peers } = await handedBody();
       expect(peers?.confirmed).toBe(true);
@@ -223,6 +242,7 @@ describe("the request and its answer", () => {
       db.tables[table] = null;
       const body = await handedBody();
       expect([body.prices === null, body.peers === null]).toEqual(table === "price_basis_latest" ? [true, false] : [false, true]);
+      expect(body.own === null).toBe(table === "quarters_current"); // without year ends no close is asked for; the company's list is not its concern
     });
     it("a request too long for the calculation goes without the peers, then without the closes: the valuation comes first", async () => {
       const long = (rows: number) => Array.from({ length: rows }, (_, at) => ({ series_id: "ZZFORG", observation_date: `2025-${String(3 + Math.floor(at / 28) % 10).padStart(2, "0")}-${String(1 + (at % 28)).padStart(2, "0")}`, raw_close: "1".repeat(2000), split_ratio: "1" }));
@@ -232,7 +252,7 @@ describe("the request and its answer", () => {
       expect([first.prices?.closes.length, first.peers]).toEqual([200, null]);
       db.tables.price_basis_latest = long(300); // the closes alone are too long: they go as well
       const second = await handedBody();
-      expect([second.prices, second.peers]).toEqual([null, null]);
+      expect([second.prices, second.peers, second.own]).toEqual([null, null, null]);
       expect(Buffer.byteLength(sent[sent.length - 1].body)).toBeLessThanOrEqual(LONGEST_BODY);
       expect(readFileSync(path.join(import.meta.dirname, "..", "api", "valuation_service.py"), "utf8")).toContain(`LONGEST_BODY = ${LONGEST_BODY.toLocaleString("en-US").replaceAll(",", "_")}`);
     });
