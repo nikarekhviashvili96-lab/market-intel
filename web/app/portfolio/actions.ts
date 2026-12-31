@@ -23,6 +23,7 @@ import { startBackfill } from "@/lib/dispatch";
 import { loadUsdRates } from "@/lib/load-portfolio";
 import { checkLot, checkPortfolioName } from "@/lib/lot-input";
 import { saleProceedsUsd } from "@/lib/multi-currency";
+import { everydayName } from "@/lib/companies/names";
 import { checkSale, type SaleInput } from "@/lib/sale-input";
 import { createClient } from "@/lib/supabase/server";
 import { fxSeriesFor, stepAt, usdPerUnit } from "@/lib/fx";
@@ -243,7 +244,7 @@ async function previewOf(
   const isIndex = check.type === "INDEX";
   const usd = isIndex ? { rate: null, note: null } : await usdRateNow(supabase, check.currency);
   return {
-    name: check.name, currency: check.currency, isIndex, points, low52w: range52w.low, high52w: range52w.high,
+    name: everydayName(check.name, check.type), currency: check.currency, isIndex, points, low52w: range52w.low, high52w: range52w.high,
     usdRate: usd.rate, rateNote: usd.note,
   };
 }

@@ -43,6 +43,11 @@ describe("lookOf", () => {
   it("a wide mark is longer, never beyond the tile, and stands in the middle", () => {
     expect(landed(lookOf(drawn(90, 90, WHITE, [5, 35, 80, 20, NAVY]))!, [5, 35, 80, 20], 90, 90)).toEqual([6, 39, 88, 22]);
   });
+  it("a wide mark on a coloured picture that is not square is not cut: the tile carries its ground on", () => {
+    const look = lookOf(drawn(100, 80, NAVY, [2, 30, 96, 20, WHITE]))!;
+    const [left, , wide] = landed(look, [2, 30, 96, 20], 100, 80);
+    expect([look.ground, left >= 0, left + wide <= 100]).toEqual([`rgb(${NAVY.slice(0, 3).join(" ")})`, true, true]);
+  });
   it("a picture with its own coloured ground fills the whole tile, and its mark is not smaller than another's", () => {
     const { place, tile } = lookOf(drawn(90, 90, NAVY, [35, 35, 20, 20, WHITE]))!;
     expect(tile).toBe("light");

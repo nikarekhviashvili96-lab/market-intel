@@ -7,6 +7,7 @@
 // rate) is shown greyed out with the reason. "Open" opens the company page of the highlighted listing, else of what is typed.
 import { useRouter } from "next/navigation";
 import SearchField, { type Taken } from "@/app/components/SearchField";
+import { readableName } from "@/lib/companies/names";
 import { companyHref } from "@/lib/company/format";
 import { localMoney } from "@/lib/fx";
 import { normaliseTicker } from "@/lib/ticker";
@@ -50,7 +51,7 @@ export default function TickerSearch({
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-2">
               <span className="font-semibold">{s.symbol}</span>
-              <span className="truncate text-xs text-muted-foreground">{s.name}</span>
+              <span className="truncate text-xs text-muted-foreground">{s.kind === "stock" ? readableName(s.name) : s.name}</span>
             </span>
             <span className="block text-xs text-muted-foreground">
               {[s.exchange, s.kind ? KIND_LABEL[s.kind] : null, s.currency].filter(Boolean).join(" · ")}

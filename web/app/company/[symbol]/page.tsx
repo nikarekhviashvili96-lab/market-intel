@@ -241,7 +241,7 @@ async function CompanyPage({ params }: { params: Params }) {
                   {v.fund.holdings.map((h) => (
                     <li key={`${h.symbol}-${h.name}`} className="flex items-baseline justify-between gap-3 py-1.5">
                       <span className="min-w-0 truncate">
-                        {h.name}
+                        {readableName(h.name)}
                         {h.symbol ? <span className="text-muted-foreground"> · {h.symbol}</span> : null}
                       </span>
                       <span className="tabular-nums">{pctOf(h.weight)}</span>
