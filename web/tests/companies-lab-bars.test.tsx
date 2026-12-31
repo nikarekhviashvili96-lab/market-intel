@@ -7,6 +7,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BarWorking from "../app/companies/lab/BarWorking";
 import Dcf from "../app/companies/lab/Dcf";
+import Sensitivity from "../app/companies/lab/Sensitivity";
 import { WorkingFrame } from "../app/companies/lab/Working";
 import { readLabValuation } from "../lib/companies/lab-ask";
 import type { Drawn } from "../lib/companies/lab-picture";
@@ -67,6 +68,23 @@ describe("a bar opened", () => {
     const its = opened(bar("economic_profit"));
     expect(within(its).getByText("Difference between the two").nextElementSibling!.textContent).toContain(apart.text.replace(/^[+\u2212]/, ""));
     expect(its.textContent).not.toContain(atEnd.text);
+  });
+});
+
+describe("what the engine says beside the figures", () => {
+  it("stands on the page: under WACC by growth for ever, under the line it belongs to, and under each bar of multiples", () => {
+    const { container } = render(<Sensitivity valuation={valuation} old={false} />);
+    expect(screen.getByTestId("lab-cost-and-growth-said").textContent).toBe(views.cost_and_growth_said);
+    for (const { id, moved_to: movedTo } of valuation.lab!.one_at_a_time!.lines) {
+      const line = container.querySelector(`[data-moved="${id}"]`)!.textContent!.toLowerCase();
+      for (const part of movedTo.split("; ")) expect(line).toContain(part.toLowerCase());
+    }
+    cleanup();
+    for (const one of drawn.filter(isMultiple)) {
+      const said = String(one.figures.basis ?? one.figures.weakness);
+      expect(opened(one).textContent).toContain(said);
+      cleanup();
+    }
   });
 });
 

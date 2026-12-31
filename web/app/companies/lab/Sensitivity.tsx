@@ -14,6 +14,9 @@ import { Sensitivity as CostTable } from "../ValuationPrice";
 
 const nameOf = (id: string) => (id === "wacc" ? "Cost of capital" : id === "growth_forever" ? "Growth for ever" : id in FIELD_NAMES ? FIELD_NAMES[id as Field].name : wordsOf(id));
 
+/** A part of a sentence of the engine, standing alone. */
+const sentence = (text: string): string => whole(`${text[0].toUpperCase()}${text.slice(1)}`);
+
 export default function Sensitivity({ valuation, old }: { valuation: LabValuation; old: boolean }) {
   const { lab, table, price } = valuation;
   const none = <p className="type-body text-ink-2 max-sm:px-3">Base has no value, so nothing can be moved around it.</p>;
@@ -25,6 +28,11 @@ export default function Sensitivity({ valuation, old }: { valuation: LabValuatio
       <div className="grid min-w-0 gap-[var(--card-gap)] xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <SectionCard label="Cost of capital against growth for ever" title="Cost of capital against growth for ever">
           <div className="max-sm:px-3 [&>section]:border-t-0 [&>section]:pt-0 xl:[&_td]:px-2 xl:[&_th]:px-2">{table ? <CostTable table={table} price={price} old={old} /> : none}</div>
+          {table && lab?.views ? (
+            <p className={cn("type-meta max-w-3xl pt-2 max-sm:px-3", old ? "text-ink-3" : "text-ink-2")} data-testid="lab-cost-and-growth-said">
+              {lab.views.cost_and_growth_said}
+            </p>
+          ) : null}
         </SectionCard>
         <SectionCard label="Growth against margin" title="Growth against margin">
           {lab?.growth_by_margin ? <Margins its={lab.growth_by_margin} old={old} /> : none}
@@ -51,28 +59,33 @@ function OneByOne({ its: { base, lines }, old }: { its: OneAtATime; old: boolean
   );
   return (
     <div className={cn("flex flex-col max-sm:px-3", old && "text-ink-3")} data-testid="lab-one-at-a-time" data-old={old}>
-      {lines.map(({ id, unit, used, moved_to, low, high }) => (
-        <div key={id} className="grid items-center gap-x-4 gap-y-1 border-t py-2 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)_minmax(0,290px)]" data-moved={id}>
-          <span>
-            <span className="type-body font-semibold">{nameOf(id)}</span>
-            <span className="type-meta block text-ink-2">
-              {used ? `Base uses ${used.text}${unit}; ` : ""}moved to {moved_to}
+      {lines.map(({ id, unit, used, moved_to, low, high }) => {
+        // what it is moved to stands beside the name; what the engine adds to it has a line of its own over the whole width
+        const [moved, ...more] = moved_to.split("; ");
+        return (
+          <div key={id} className="grid items-center gap-x-4 gap-y-1 border-t py-2 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)_minmax(0,290px)]" data-moved={id}>
+            <span>
+              <span className="type-body font-semibold">{nameOf(id)}</span>
+              <span className="type-meta block text-ink-2">
+                {used ? `Base uses ${used.text}${unit}; ` : ""}moved to {moved}
+              </span>
             </span>
-          </span>
-          <span aria-hidden="true" className="relative h-8">
-            {[low, high].map((one, i) => {
-              if (!one.value) return null;
-              const place = to(at(one.value));
-              return <span key={i} className={cn("absolute top-1/2 h-4 min-w-[2px] -translate-y-1/2 rounded-[2px]", old ? "bg-ink-3" : place < middle ? "bg-line-c" : "bg-accent")} style={{ left: `${Math.min(place, middle)}%`, width: `${Math.abs(place - middle)}%` }} />;
-            })}
-            <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${middle}%` }} />
-          </span>
-          <span className="grid grid-cols-2 gap-3">
-            {end(low, unit, "low")}
-            {end(high, unit, "high")}
-          </span>
-        </div>
-      ))}
+            <span aria-hidden="true" className="relative h-8">
+              {[low, high].map((one, i) => {
+                if (!one.value) return null;
+                const place = to(at(one.value));
+                return <span key={i} className={cn("absolute top-1/2 h-4 min-w-[2px] -translate-y-1/2 rounded-[2px]", old ? "bg-ink-3" : place < middle ? "bg-line-c" : "bg-accent")} style={{ left: `${Math.min(place, middle)}%`, width: `${Math.abs(place - middle)}%` }} />;
+              })}
+              <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${middle}%` }} />
+            </span>
+            <span className="grid grid-cols-2 gap-3">
+              {end(low, unit, "low")}
+              {end(high, unit, "high")}
+            </span>
+            {more.length ? <span className={cn("type-meta sm:col-span-full", !old && "text-ink-2")}>{sentence(more.join("; "))}</span> : null}
+          </div>
+        );
+      })}
       <p className="type-meta border-t pt-2 text-ink-2">The upright line is Base, {dollars(base)}. Blue: above it. Grey: below it.</p>
     </div>
   );

@@ -12,7 +12,7 @@ import { sampleAnswer } from "./valuation-sample";
 
 type Sent = { mine: object; lab?: string[] };
 type Bar = { id: string; low: { text: string } | null; middle: object | null; high: object | null; reason: string | null };
-type Sample = { answer: object; lab: { views: { football_field: Bar[] } } };
+type Sample = { answer: object; lab: { views: { football_field: Bar[]; cost_and_growth_said: string } } };
 const SAMPLE = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-sample.json"), "utf8")) as { whole: Sample };
 const BARS = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-bars-sample.json"), "utf8")) as { whole: Sample };
 const TYPED = "?growth_base=12"; // the sample's own question
@@ -204,11 +204,14 @@ for (const width of [375, 1440]) {
 
     test(`the full field at ${width} px: every bar drawn, and each opened with its own figures`, async ({ page }) => {
       test.setTimeout(120_000);
-      const bars = BARS.whole.lab.views.football_field as (Bar & { how: string; figures: Record<string, unknown> })[];
+      const whole = structuredClone(BARS.whole);
+      const bars = whole.lab.views.football_field as (Bar & { how: string; figures: Record<string, unknown> })[];
       const drawn = bars.filter(({ low }) => low);
+      // two peers of one name are told apart by the SEC's number: a long name breaks no table
+      for (const { figures } of drawn) for (const one of ((figures.peers ?? []) as { name: string }[]).slice(0, 2)) one.name = `Invented Valves (SEC number ${one.name.length}234567890)`;
       const errors: string[] = [];
       page.on("console", (message) => message.type() === "error" && !/Failed to load resource/.test(message.text()) && errors.push(message.text()));
-      (await service(page)).instead = forPage(BARS.whole);
+      (await service(page)).instead = forPage(whole);
       await confirmPeers(page);
       await generate(page, "");
       // every bar with figures, small: no figure leaves the card
@@ -232,7 +235,7 @@ for (const width of [375, 1440]) {
       for (const { id, figures, how } of drawn.filter((bar) => bar.id.startsWith("peers_"))) {
         const its = await open(id);
         await expect(its).toContainText(how);
-        for (const one of figures.peers as { name: string; multiple: { text: string } }[]) await expect(its.getByRole("row", { name: new RegExp(`^${one.name} ${one.multiple.text}`) })).toBeVisible();
+        for (const one of figures.peers as { name: string; multiple: { text: string } }[]) await expect(its.getByRole("row").filter({ hasText: one.name })).toContainText(one.multiple.text);
         for (const one of figures.left_out as { name: string; reason: string }[]) await expect(its.locator("[data-left-out]")).toContainText(one.reason);
       }
       await look(page, "a peers' bar open", phone);
@@ -252,6 +255,9 @@ for (const width of [375, 1440]) {
       await expect(others.last()).toBeVisible();
       await look(page, "own multiples open", phone);
 
+      await tab(page, "Sensitivity").click();
+      await expect(page.getByTestId("lab-cost-and-growth-said")).toHaveText(whole.lab.views.cost_and_growth_said);
+      await look(page, "sensitivity", phone);
       await tab(page, "Scenarios").click();
       await expect(page.getByTestId("lab-field").locator("[data-bar]")).toHaveCount(bars.length);
       await look(page, "the full field", phone);
