@@ -87,7 +87,7 @@ describe("no column of one kind beside another", () => {
     expect(page.twelve).toBeNull();
     expect(JSON.stringify([page.tiles, page.charts, page.main, page.more.measures, page.more.priced, page.notTheBusiness])).not.toMatch(/twelve months, to|12 months to/i);
     const doc = draw(tool, "year");
-    for (const table of doc.querySelectorAll("table:not([aria-label='Segments']):not([aria-label^='Peers'])")) for (const head of heads(table)) expect(head).toMatch(/^20\d\d [A-Z][a-z]{2} \d+, 20\d\d$/);
+    for (const table of doc.querySelectorAll("table:not([aria-label='Segments']):not([aria-label^='Peers']):not([aria-label^='Cash river'])")) for (const head of heads(table)) expect(head).toMatch(/^20\d\d [A-Z][a-z]{2} \d+, 20\d\d$/);
     expect(heads(doc.querySelector('table[aria-label="All measures"]')).at(-1)).toBe("2026 Jun 30, 2026");
     expect(draw(s, "year").body.textContent).not.toMatch(/Q\d FY/);
   });

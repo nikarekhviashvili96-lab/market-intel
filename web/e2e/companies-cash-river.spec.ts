@@ -1,0 +1,152 @@
+// The cash river in the browser (SPEC-0028 REQ-2849; AC-2845; D-774 point 3, D-779) on the INVENTED companies of e2e/companies-sample.ts:
+// the year, "Play" and "Pause", the table behind one press, nothing that moves for whoever asked for less motion, the wide form at
+// 1440 pixels and the upright one at 375, light and dark. The sums are tests/companies-cash-river.test.tsx's. On the builder's own
+// machine it also leaves the pictures the owner looks at; GitHub's run has no use for them.
+import path from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { dress } from "./dress";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
+
+const SHOTS = process.env.RIVER_SHOTS;
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const card = (page: Page) => page.locator('section[aria-label="Cash river"]');
+async function shot(page: Page, box: Locator, name: string) {
+  if (!SHOTS || process.env.CI) return;
+  // the page's own bars stay on top while it scrolls: not part of the card's picture
+  await box.screenshot({ path: path.join(SHOTS, `${name}.png`), animations: "disabled", style: "header, nav { visibility: hidden !important; }" });
+}
+/** Every text of the picture inside its box and not smaller than the page's smallest text (12 px), and no text on another. */
+const faults = (box: Locator) => box.evaluate((root) => {
+  const found: string[] = [];
+  const frame = root.getBoundingClientRect();
+  const texts = [...root.querySelectorAll("svg text, ol li span > span, figcaption, p")].filter((el) => el.checkVisibility());
+  const boxes = texts.map((el) => ({ said: el.textContent ?? "", box: el.getBoundingClientRect(), svg: el instanceof SVGElement }));
+  for (const { said, box, svg } of boxes) {
+    if (box.left < frame.left - 0.5 || box.right > frame.right + 0.5) found.push(`cut: ${said}`);
+    if (svg && box.height < 12) found.push(`small: ${said} (${box.height})`);
+  }
+  for (const el of texts) if (!(el instanceof SVGElement) && parseFloat(getComputedStyle(el).fontSize) < 12) found.push(`small: ${el.textContent}`);
+  const drawn = boxes.filter((b) => b.svg);
+  for (const a of drawn) for (const b of drawn) if (a !== b && a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1 && a.said < b.said) found.push(`over each other: ${a.said} | ${b.said}`);
+  return found;
+});
+
+test.beforeEach(({ page }) => page.route("**/_next/image?*", (route) => route.abort()));
+// ZZLOSS, the invented company with a loss, is one of those the fake adds for Compare
+test.beforeEach(() => fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" }).then(() => undefined));
+test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" }).then(() => undefined));
+
+for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZLOSS", "loss"]]) {
+  test(`${ticker}: the wide form at 1440 px and the upright one at 375 px, light and dark; the year and the table`, async ({ page }) => {
+    await logIn(page);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`/companies/${ticker}`);
+    const river = card(page);
+    await river.scrollIntoViewIfNeeded();
+    // "Where the cash went" stays, and the river stands after it
+    await expect(page.locator('section[aria-label="Where the cash went"]')).toBeVisible();
+    expect(await page.evaluate(() => Boolean(document.querySelector('section[aria-label="Where the cash went"]')!.compareDocumentPosition(document.querySelector('section[aria-label="Cash river"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    const years = river.locator("[data-river-year]");
+    const drawn: number[] = [];
+    for (let i = 0; i < await years.count(); i++) {
+      await years.nth(i).click();
+      await expect(years.nth(i)).toHaveAttribute("aria-pressed", "true");
+      if (await river.getByTestId("river-none").count()) {
+        await expect(river.getByTestId("river-none")).toHaveText(/^No river for this year: .+\.$/);
+        await expect(river.locator("svg")).toHaveCount(0);
+        continue;
+      }
+      drawn.push(i);
+      await expect(river.getByTestId("river-wide")).toBeVisible();
+      await expect(river.getByTestId("river-upright")).toBeHidden();
+      expect(await faults(river), `${ticker}, year ${i}, wide`).toEqual([]);
+      // each flow is as wide on the screen as its amount says: one scale for the whole picture
+      const widths = await river.locator("[data-link] path:first-child").evaluateAll((paths) => paths.map((p) => [Number(p.parentElement!.dataset.width), parseFloat(getComputedStyle(p).strokeWidth)]));
+      for (const [said, real] of widths) expect(real).toBeCloseTo(said, 2);
+    }
+    expect(drawn.length, `${ticker}: years with a river`).toBeGreaterThan(0);
+    await years.nth(drawn.at(-1)!).click();
+    for (const theme of ["light", "dark"]) {
+      await dress(page, theme);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await shot(page, river, `river-${name}-computer${theme === "dark" ? "-dark" : ""}`);
+    }
+    await dress(page, "light");
+
+    // the table: behind one press, the picture's own figures
+    const table = river.getByTestId("river-table");
+    await expect(table).toBeHidden();
+    await river.getByTestId("river-table-button").click();
+    await expect(table).toBeVisible();
+    await expect(river.getByTestId("river-table-button")).toHaveAttribute("aria-expanded", "true");
+    const inPicture = await river.locator("[data-node]").evaluateAll((nodes) => nodes.map((g) => [...g.querySelectorAll("text")].map((t) => t.textContent).join(" ")));
+    const cells = await table.locator("tbody tr").evaluateAll((rows) => rows.map((tr) => [...tr.children].map((td) => td.textContent ?? "")));
+    expect(cells.length).toBe(await river.locator("[data-link]").count());
+    for (const [from, to] of cells) for (const name of [from, to]) expect(inPicture.some((text) => text.startsWith(name)), name).toBe(true);
+    // a point with one flow in: the flow's amount is the point's
+    const ends = cells.filter(([, to]) => cells.filter((row) => row[1] === to).length === 1 && !cells.some((row) => row[0] === to));
+    for (const [, to, amount] of ends) expect(inPicture).toContain(`${to} ${amount}`);
+    await river.getByTestId("river-table-button").click();
+    await expect(table).toBeHidden();
+
+    // a phone: the upright form, nothing cut, every control large enough for a finger
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(river.getByTestId("river-upright")).toBeVisible();
+    await expect(river.getByTestId("river-wide")).toBeHidden();
+    expect(await faults(river), `${ticker}, upright`).toEqual([]);
+    expect(await river.locator("button").evaluateAll((buttons) => buttons.filter((b) => b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5).map((b) => b.textContent))).toEqual([]);
+    expect(await river.locator("ol li").count()).toBe(inPicture.length);
+    for (const theme of ["light", "dark"]) {
+      await dress(page, theme);
+      expect(await sideways(page), `${ticker}, 375, ${theme}`).toBeLessThanOrEqual(0);
+      await shot(page, river, `river-${name}-phone${theme === "dark" ? "-dark" : ""}`);
+    }
+  });
+}
+
+test("Play runs through the years and Pause stops it; nothing moves before Play, and nothing at all with less motion", async ({ page }) => {
+  await logIn(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/companies/ZZTOOL");
+  const river = card(page);
+  await river.scrollIntoViewIfNeeded();
+  const figure = river.getByTestId("cash-river");
+  const play = river.getByTestId("river-play");
+  const moving = () => river.evaluate((root) => root.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+  await expect(play).toHaveText("Play");
+  expect(await moving()).toBe(0);
+  const last = await figure.getAttribute("data-year");
+  await play.click();
+  await expect(play).toHaveText("Pause");
+  await expect(figure).toHaveAttribute("data-playing", "yes");
+  const first = await figure.getAttribute("data-year");
+  expect(first).not.toBe(last); // from the last year it starts again at the first
+  expect(await moving()).toBeGreaterThan(0);
+  await expect(figure).not.toHaveAttribute("data-year", first!, { timeout: 6000 });
+  await play.click();
+  await expect(play).toHaveText("Play");
+  const paused = await figure.getAttribute("data-year");
+  expect(await moving()).toBe(0);
+  await page.waitForTimeout(3200);
+  await expect(figure).toHaveAttribute("data-year", paused!);
+  // run to the end: it stops by itself on the last year
+  await play.click();
+  await expect(figure).toHaveAttribute("data-year", last!, { timeout: 20_000 });
+  await expect(play).toHaveText("Play", { timeout: 6000 });
+  // the keyboard: a year by Enter
+  await river.locator("[data-river-year]").first().focus();
+  await page.keyboard.press("Enter");
+  await expect(river.locator("[data-river-year]").first()).toHaveAttribute("aria-pressed", "true");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(play).toBeDisabled();
+  await expect(river.getByTestId("river-still")).toContainText("less motion");
+  expect(await moving()).toBe(0);
+  const now = await figure.getAttribute("data-year");
+  await page.waitForTimeout(3200);
+  await expect(figure).toHaveAttribute("data-year", now!);
+  // the years and the table still answer
+  await river.locator("[data-river-year]").last().click();
+  await expect(figure).toHaveAttribute("data-year", last!);
+});

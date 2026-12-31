@@ -13,11 +13,13 @@ import type { Peers } from "@/lib/companies/peers";
 import type { Formula } from "@/lib/companies/formula";
 import type { Shown } from "@/lib/companies/periods";
 import { ofRow, PICTURE, type Page, type Tile } from "@/lib/companies/view";
-import { lower, upper } from "@/lib/companies/words";
+import { reportedYears } from "@/lib/companies/cash-river";
+import { lower, oneUnit, shortMoney, upper } from "@/lib/companies/words";
 import { cn } from "@/lib/utils";
 import { ExplainFrame, FigureButton, FormulaSign } from "./Explain";
 import { Draft, IndustryBlock, IndustryNotes, PlaybookText } from "./Industry";
 import IndustryChoice from "./IndustryChoice";
+import CashRiver from "./lazy-river";
 import PeersBlock from "./Peers";
 import PeriodSwitch from "./PeriodSwitch";
 import { CashPicture, Lines, RevenueBars, Spark } from "./Pictures";
@@ -168,6 +170,8 @@ export default function CompanyView({ page, note, peers = null, valuation = null
     );
   }
   const cash = page.cash.filter((row) => row.cells.some((c) => c.value !== null));
+  // the amounts of one year in one unit, as the tables write them; the sums are lib/companies/cash-river.ts's, exact
+  const river = reportedYears(years, [charts.revenue, ...page.cash, page.more.statements.flatMap(({ rows }) => rows).find((row) => row.id === "capital_expenditure")], (amounts) => oneUnit(amounts) ?? shortMoney);
   const against = [charts.cashFlow, charts.profit].flatMap((row) => row ?? []);
   const few = [...page.main, ...page.oneOffs.named];
   return (
@@ -219,9 +223,13 @@ export default function CompanyView({ page, note, peers = null, valuation = null
           </div>
         ) : null}
 
-        <div id="cash" className={JUMP}>
+        <div id="cash" className={cn(CARD_GRID, JUMP)}>
           <SectionCard label="Where the cash went" title="Where the cash went">
             <CashPicture rows={PICTURE.flatMap((id) => cash.find((row) => row.id === id) ?? [])} periods={years} />
+          </SectionCard>
+          {/* the river stands after "Where the cash went", which stays until the owner has chosen (D-779) */}
+          <SectionCard label="Cash river" title="Cash river" caption="Where the year's cash came from and where it went.">
+            <CashRiver what="Year" unit="Amounts in dollars." years={river} />
           </SectionCard>
         </div>
 

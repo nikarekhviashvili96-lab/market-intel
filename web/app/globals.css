@@ -1020,3 +1020,21 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
     display: none;
   }
 }
+
+/*
+ * The cash river (SPEC-0028 REQ-2849; app/companies/CashRiver.tsx): the streaks on the wide flows drift only while "Play"
+ * runs, and never for whoever asked the device for less motion.
+ */
+@keyframes river-drift {
+  to {
+    stroke-dashoffset: -196;
+  }
+}
+.river-run .river-streak {
+  animation: river-drift 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .river-run .river-streak {
+    animation: none;
+  }
+}
