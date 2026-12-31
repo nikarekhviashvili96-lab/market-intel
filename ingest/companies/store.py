@@ -153,6 +153,11 @@ class Store:
         """The rows of one of the two registries."""
         return [dict(zip(columns, row, strict=True)) for row in self._read(f"select {', '.join(columns)} from companies.{table} where {version} = %s", value)]
 
+    def names(self) -> dict[str, tuple[str, str]]:
+        """The newest everyday name and sentence of each measure, as the view measure_names_current shows them."""
+        return {measure: (short, tells) for measure, short, tells in self._read(
+            "select distinct on (measure_id) measure_id, short, tells from companies.measure_names order by measure_id, given_at desc, id desc")}
+
     def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
         found = self._read(f"select {', '.join(columns)} from companies.company_details where company_id = %s order by as_of desc, id desc limit 1", company)
         return dict(zip(columns, found[0], strict=True)) if found else None

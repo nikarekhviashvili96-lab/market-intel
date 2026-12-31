@@ -451,6 +451,18 @@ describe("what the review of the new page found (2026-12-30, C1 to C8)", () => {
   });
 });
 
+describe("the everyday names (D-762)", () => {
+  it("come with the definitions; without their table the page is read all the same, with the exact names", async () => {
+    const found = await loadCompany(api(tables), { ticker: "ZZTOOL" });
+    const of = (id: string, from = found) => (from.is === "company" ? from.stored.definitions.find((d) => d.id === id) : undefined);
+    expect(of("return_on_operating_assets")).toMatchObject({ label: "Return on operating assets, plain", short: "Return on capital", expression: "operating_income * (1 - tax_rate()) / average(net_operating_assets)" });
+    expect(of("return_on_operating_assets")!.tells).toContain("How much profit after tax");
+    const rest = Object.fromEntries(Object.entries(tables).filter(([name]) => name !== "measure_names_current"));
+    const before = await loadCompany(api(rest), { ticker: "ZZTOOL" });
+    expect(of("return_on_operating_assets", before)).toMatchObject({ label: "Return on operating assets, plain", short: null, tells: null });
+  });
+});
+
 describe("one definition, in the registry", () => {
   it("the page's order is the order of the registry files", () => {
     expect(MEASURE_ORDER).toEqual(registry("measures.json").measures.map((m) => m.id));

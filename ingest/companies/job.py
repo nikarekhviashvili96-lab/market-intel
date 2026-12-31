@@ -77,6 +77,7 @@ class Enough(Exception):
 # Only the newest closing price is stored: it is set against the newest quarter alone, never against an earlier one
 PRICE_OF_TODAY = "only the newest closing price is stored, and it is not set against an earlier quarter"
 QUARTERS_NOT_MADE = "The figures are stored, but the quarters could not be made from them through a fault of the site ({kind})."
+NAMES_FAULT = "the everyday names of the measures, {kind}"
 QUARTERS_FAULT = "the quarters, {kind}"  # the kind of a fault in the log: fixed words and the name of the error's class
 ABSENT = ("the period {start} to {end} before this quarter is no quarter here: no stored report gives it by itself, and the year-to-date "
           "figures around it are not both stored")
@@ -173,6 +174,7 @@ class Job:
 
     def run(self, refresh: bool, hand: Sequence[str] = ()) -> int:
         self.definitions()
+        self.everyday()
         waiting, there = self.store.waiting(), self.store.on_the_site() if refresh else []
         given = [Asked(ticker) for ticker in hand]  # after the wishes: one that is both is stored under its wish
         print(f"companies: asked for {len(waiting)}, given by hand {len(given)}, to be read again {len(there)}", flush=True)
@@ -287,6 +289,17 @@ class Job:
                 stored = [row for number in {row["version"] for row in wanted} for row in self.store.rows(table, list(wanted[0]), "version", number)]
                 if any(row not in stored for row in wanted):
                     raise Stop("a line or a measure changed without a new version")
+
+    def everyday(self) -> None:
+        """The everyday name of each measure and its sentence, where the newest stored ones differ: no part of a definition, so a changed
+        one is a new row, and no figure is calculated again. A failure here costs no company anything: the log counts it, the run ends red."""
+        try:
+            with self.store.transaction():
+                there = self.store.names()
+                self.store.add("measure_names", [{"measure_id": one.id, "short": one.short, "tells": one.tells} for one in self.registry.measures.values()
+                                                 if there.get(one.id) != (one.short, one.tells)])
+        except Exception as exc:  # noqa: BLE001 — the site then shows the exact names; the text of the error could hold anything
+            self.faults[NAMES_FAULT.format(kind=type(exc).__name__)] += 1
 
     # ── one company ──
     def read(self, one: Asked, started: dt.datetime, watch: daily.Watch | None = None) -> str:
