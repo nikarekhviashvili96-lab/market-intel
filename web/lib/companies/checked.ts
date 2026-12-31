@@ -20,7 +20,7 @@ export function checkedOf(company: CompanyRow): Checked {
   return {
     form: filed ? form : null,
     filed: filed ?? company.latest_filed,
-    checked: last ? formatDate(DAY.format(new Date(last))) : company.for_comparison ? "not checked daily, because it is not on your list" : "not checked yet",
+    checked: last ? formatDate(DAY.format(new Date(last))) : company.for_comparison ? "never, because it is not on your list" : "not yet",
     waiting: out && since ? `A new report is out (${out}, filed ${formatDate(since)}), its figures are not there yet.` : null,
   };
 }

@@ -27,15 +27,15 @@ describe("what is said", () => {
   });
   it("one that was never checked says so, before the migration has run too", () => {
     const never = { ...CHECKED, last_checked: null };
-    expect(checkedLines(checkedOf(row("ZZTOOL", never)))).toEqual(["Newest report: 10-Q, filed Nov 5, 2026", "Last checked: not checked yet"]);
-    expect(checkedLines(checkedOf(row("ZZTOOL")))).toEqual(["Newest report filed Nov 5, 2026", "Last checked: not checked yet"]);
+    expect(checkedLines(checkedOf(row("ZZTOOL", never)))).toEqual(["Newest report: 10-Q, filed Nov 5, 2026", "Last checked: not yet"]);
+    expect(checkedLines(checkedOf(row("ZZTOOL")))).toEqual(["Newest report filed Nov 5, 2026", "Last checked: not yet"]);
   });
   it("a bank has no stored report: the one the check saw is named, and none before the first check", () => {
     expect(checkedLines(checkedOf(row("ZZBANK", CHECKED)))[0]).toBe("Newest report: 10-Q, filed Nov 5, 2026");
-    expect(checkedLines(checkedOf(row("ZZBANK")))).toEqual(["Last checked: not checked yet"]);
+    expect(checkedLines(checkedOf(row("ZZBANK")))).toEqual(["Last checked: not yet"]);
   });
   it("one read for a comparison only is not checked daily, and says why", () => {
-    expect(checkedOf(row("ZZTOOL", { for_comparison: true })).checked).toBe("not checked daily, because it is not on your list");
+    expect(checkedOf(row("ZZTOOL", { for_comparison: true })).checked).toBe("never, because it is not on your list");
   });
   it("a report whose figures are not there yet is said in a sentence, and only then", () => {
     expect([checkedOf(row("ZZTOOL", WAITS)).waiting, checkedOf(row("ZZTOOL", CHECKED)).waiting]).toEqual([SENTENCE, null]);
@@ -52,7 +52,7 @@ describe("where it stands", () => {
     const shown = list(WAITS);
     expect(shown.querySelector('[data-column="filed"]')!.textContent).toBe("Newest report10-Q, Dec 28, 2026Last checked: Dec 29, 2026");
     expect(shown.querySelector("th")!.textContent).toContain(SENTENCE);
-    expect(document.querySelector('[data-company="ZZBANK"] [data-column="filed"]')!.textContent).toBe("Newest reportComes with the banks’ methodLast checked: not checked yet");
+    expect(document.querySelector('[data-company="ZZBANK"] [data-column="filed"]')!.textContent).toBe("Newest reportComes with the banks’ methodLast checked: not yet");
   });
   it("in the list: nothing waits, nothing is said of it", () => {
     list(CHECKED);
