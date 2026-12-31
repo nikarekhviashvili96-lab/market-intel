@@ -31,9 +31,9 @@ from ingest.companies.peers import Filer, Named
 from ingest.companies.prove import COMPANIES, HoldsContact, Proof, ciks, listed, names, newest_annual
 
 REPORT = peers.REPORT
-ASKED = 200  # records of other companies asked in a run: two minutes at the reader's pace
-READS = 40  # annual reports of other companies read in a run: each is some megabytes of text to cut into paragraphs
-RECORD_SECONDS = 150.0  # from the run's start: later no further record is asked
+ASKED = 320  # records of other companies asked in a run: the first real run asked 198 and read 40 reports in 196 seconds
+READS = 50  # annual reports of other companies read in a run: each is some megabytes of text to cut into paragraphs
+RECORD_SECONDS = 190.0  # from the run's start: later no further record is asked
 REPORT_SECONDS = 320.0  # and no further report: the step has seven minutes, and the last report may take one
 INCOME = ("OperatingIncomeLoss", "NetIncomeLoss")  # the first a company states is its margin
 
@@ -102,7 +102,7 @@ class PeersProof(Proof):
     def read(self, cik: str, page: str, everyone: list[tuple[str, str]]) -> list[competitors.Found]:
         """Keeps of one annual report the words of its description of the business and the competitors it names."""
         found = competitors.find(page, cik, everyone)
-        self.counts[cik] = peer_score.counted(peer_score.business(competitors.text_paragraphs(page)))
+        self.counts[cik] = peer_score.counted(peer_score.business(competitors.text_paragraphs(page)), next((name for one, name in everyone if one == cik), ""))
         self.named[cik] = tuple(Named(one.cik, one.quote, self.reports.get(cik, "")) for one in found)
         return found
 
@@ -165,7 +165,10 @@ class PeersProof(Proof):
             new = [{"ticker": one.peer.ticker, "name": one.peer.name, "evidence": one.peer.evidence, "weak": peer_score.is_weak(one), "score": str(one.score),
                     "parts": {name: str(value) for name, value in one.parts.items()}, "reason": one.peer.reason, "quote": one.peer.quote, "link": one.peer.link}
                    for one in peer_score.propose(own, known, facts)]
-            kept[ticker] = {"industry": own.industry, "has a description": bool(words.get(cik)), "words": list(words.get(cik, {}))[:12], "old rule": old, "new rule": new}
+            alike = sorted(((*peer_score.likeness(words.get(cik), its), other) for other, its in words.items() if other != cik and other in title), key=lambda one: (-one[0], int(one[2])))
+            kept[ticker] = {"industry": own.industry, "has a description": bool(words.get(cik)), "words": list(words.get(cik, {}))[:12], "old rule": old, "new rule": new,
+                            # every likeness measured, the rule's threshold or not: what the threshold is judged by
+                            "the most alike of the reports read": [{"ticker": peers.ticker_of(tickers[other]), "likeness": str(like), "shared": list(shared)} for like, shared, other in alike[:15]]}
         self.save("before-after.json", (json.dumps(kept, indent=1, ensure_ascii=False) + "\n").encode())
         self.save("before-after.md", table(kept).encode())
         self.say(f"PROOF the lists of the old rule and of the new one: {len(kept)} companies, {sum(bool(one['new rule']) for one in kept.values())} with a new list, "

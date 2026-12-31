@@ -92,6 +92,9 @@ def test_size_margin_and_growth_only_order_those_that_already_fit() -> None:
 def test_a_likeness_below_the_threshold_says_nothing() -> None:
     faint = {"gadgets": 100, **{f"other{chr(97 + n)}": 900 for n in range(20)}}
     assert peer_score.likeness(GADGETS, faint)[0] < peer_score.LIKE
+    assert peer_score.counted("Gadgetry Corp makes gadgets; Gadgetry leads.", "GADGETRY CORP /DE/") == {"makes": 1, "gadgets": 1, "leads": 1}, "its own name is not what it sells"
+    [alone] = peer_score.propose(OWN, [filer(2, "2000", 100)], {})
+    assert alone.peer.reason.startswith("Weak proposal, please check: only the size speaks for it. Another industry at the SEC: Trade 2000.")
     assert chosen([filer(2, "7372", 20)], {"1": Facts(words=GADGETS), "2": Facts(words=faint)}) == []
 
 

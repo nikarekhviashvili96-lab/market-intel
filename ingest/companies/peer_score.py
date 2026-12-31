@@ -38,12 +38,13 @@ from ingest.companies.peers import NAMED, Filer, Named, Peer
 NAMED_BY, SELLS = "named by it", "same business"  # two more words of evidence; the table takes them after migration 20261231000900
 POINTS = {"names it": 30, "named by it": 20, "sells": 20, "code": 10, "revenue": 8, "public float": 7, "margin": 3, "growth": 2}
 LIKE = Decimal("0.10")  # a likeness below it says nothing: two reports of any trade share some words
-FULL = Decimal("0.40")  # a likeness from which the part counts whole
+FULL = Decimal("0.30")  # a likeness from which the part counts whole: in the first real run two of one trade measured 0.15 to 0.20, and 0.40 was reached by nobody
 POINTS_APART = Decimal("0.25")  # of margin or growth: further apart counts nothing
 WORDS = 40  # kept of one description
 MOST_LETTERS = 120_000  # of one description that are read
 SHOWN = 3  # shared words named in a reason
 WEAK_WORDS = "Weak proposal, please check: only the industry code and the size speak for it."
+WEAK_SIZE = "Weak proposal, please check: only the size speaks for it."
 _START = re.compile(r"item\s?1\s?[.:\-\u2013\u2014]{0,2}\s?(?:business)?\.?", re.IGNORECASE)
 _END = re.compile(r"item\s?(?:1a|1b|1c|2)\b", re.IGNORECASE)
 _WORD = re.compile(r"[a-z]{4,20}")
@@ -87,8 +88,11 @@ def business(paragraphs: Sequence[str]) -> str:
     return " ".join(best)[:MOST_LETTERS]
 
 
-def counted(text: str) -> Counter[str]:
-    return Counter(word for word in _WORD.findall(text[:MOST_LETTERS].lower()) if word not in COMMON)
+def counted(text: str, name: str = "") -> Counter[str]:
+    """The words of a description. `name`: the company's own, whose words say who it is and not what it sells; the heaviest words of the
+    first real run were such, and another company that uses them names it, which is the evidence of a naming."""
+    own = set(_WORD.findall(name.lower()))
+    return Counter(word for word in _WORD.findall(text[:MOST_LETTERS].lower()) if word not in COMMON and word not in own)
 
 
 def weights(counts: Mapping[str, Mapping[str, int]]) -> dict[str, dict[str, int]]:
@@ -135,7 +139,7 @@ def parts(own: Filer, other: Filer, mine: Facts, its: Facts) -> tuple[dict[str, 
 
 
 def reason(own: Filer, other: Filer, its: Facts, found: Mapping[str, Decimal], shared: Sequence[str], weak: bool) -> str:
-    said = [WEAK_WORDS] if weak else []
+    said = [WEAK_WORDS if "code" in found else WEAK_SIZE] if weak else []
     if "names it" in found:
         said.append("The company names it as a competitor in its annual report.")
     if "named by it" in found:
