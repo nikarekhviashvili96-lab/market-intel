@@ -164,5 +164,6 @@ def _what_was_read(folder: Path, with_who: bool = False) -> dict[str, Any]:
         "unreadable": list(record.unreadable),
         "refused": list(record.refused),
         "refused_more": record.refused_more,
-        **({"refused_by": {session: list(addresses) for session, addresses in record.refused_by.items()}} if with_who else {}),
+        **({"refused_by": {session: list(addresses) for session, addresses in record.refused_by.items()},
+            "refusal_numbers": {str(number): address for number, address in record.refusal_numbers.items()}} if with_who else {}),
     }

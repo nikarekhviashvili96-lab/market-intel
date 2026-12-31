@@ -12,8 +12,9 @@ Part 2; decided points 3 to 6). No editor writes a cell of them.
   exact decimal result. A cell that shows one names it in "calculation" and has "state": "calculated".
 
 A cell is `{"state", "shown", "value", "unit", "currency", "date", "scope", "source_label", "field", "document", "calculation",
-"reason", "hosts"}`. Its state is "found", "calculated", "not found" or "refused": the last when a site asked for the
-figure's question refused us (`refused`: number of the fixed question → the hosts), never an estimate. "reason" says in
+"reason", "hosts"}`. Its state is "found", "calculated", "not found" or "refused": the last only when a session sought that
+very figure at a site that refused it (`refused`: the figure's id → the hosts; banking.refused), never an estimate. The sites
+are named once, in "refused_hosts", and the page says them under the tables. "reason" says in
 one line why nothing was calculated.
 
 Calculated only when both figures are in the report (decided point 4): the same currency; the same date for two stocks,
@@ -44,6 +45,7 @@ MOST_BESIDE = 3
 _SHARES = frozenset(("financial_system_share", "bank_share", "top3_share", "top5_share", "state_share", "foreign_share", "private_share", "loans_fx_share", "deposits_fx_share"))
 _HUNDRED = Decimal(100)
 Field = Mapping[str, Any]
+Refused = Mapping[str, Sequence[str]]  # a figure's id → the sites that refused a session while it sought that very figure
 
 
 def _order(f: Field) -> tuple[Any, ...]:
@@ -71,13 +73,16 @@ def _cell(state: str, **more: Any) -> dict[str, Any]:
     return {"state": state, **dict.fromkeys(("shown", "value", "unit", "currency", "date", "scope", "source_label", "field", "document", "calculation", "reason")), "hosts": [], **more}
 
 
-def _found(f: Field) -> dict[str, Any]:
+def _found(f: Field, today: str | None = None) -> dict[str, Any]:
+    """`today` for a figure that is published month by month: one older than twelve months says "newest found"."""
+    old = {"newest_found": True} if f["what"] in fields.CURRENT and fields.is_old(f["date"], today) else {}
     return _cell(FOUND, shown=_shown(f), value=f["amount"], unit=fields.BY_ID[f["what"]].unit, currency=f["currency"], date=f["date"], scope=f["scope"],
-                 source_label=f["label"], field=f["id"], document=f["document"])
+                 source_label=f["label"], field=f["id"], document=f["document"], **old)
 
 
-def _missing(question: int, refused: Mapping[int, Sequence[str]], reason: str | None = None) -> dict[str, Any]:
-    hosts = list(dict.fromkeys(refused.get(question, ())))
+def _missing(what: str, refused: Refused, reason: str | None = None) -> dict[str, Any]:
+    """The cell of a figure that is not there: "refused" only when this very figure was sought at a site that refused."""
+    hosts = list(dict.fromkeys(refused.get(what, ())))
     return _cell(REFUSED if hosts else NOT_FOUND, hosts=hosts, reason=reason)
 
 
@@ -164,7 +169,7 @@ def _too_large(f: Field) -> bool:
     return fields.BY_ID[f["what"]].unit == "%" and f["what"] in _SHARES and fields.amount(f) > _HUNDRED  # type: ignore[operator]
 
 
-def _key_figures(by: Mapping[str, list[Field]], later: Mapping[str, list[Field]], refused: Mapping[int, Sequence[str]], made: _Made) -> list[dict[str, Any]]:
+def _key_figures(by: Mapping[str, list[Field]], later: Mapping[str, list[Field]], refused: Refused, made: _Made, today: str | None = None) -> list[dict[str, Any]]:
     rows = []
 
     def of(source: Mapping[str, list[Field]], what: str) -> list[Field]:
@@ -175,10 +180,10 @@ def _key_figures(by: Mapping[str, list[Field]], later: Mapping[str, list[Field]]
     local = of(by, "assets")
     for what in KEY:
         figure = fields.BY_ID.get(what)
-        label, question = (figure.label, figure.question) if figure else (ASSETS_USD, 1)
+        label = figure.label if figure else ASSETS_USD
         found, after = of(by, what), of(later, what)
         if found:
-            cell = _found(found[0])
+            cell = _found(found[0], today)
         else:
             pair: tuple[Field, Field] | str | None = None
             if what == "assets_usd":  # from the figure of the row above, and no other
@@ -201,7 +206,7 @@ def _key_figures(by: Mapping[str, list[Field]], later: Mapping[str, list[Field]]
             elif any(_too_large(f) for f in by.get(what, ())):
                 pair = NO_SHARE
             if pair is None or isinstance(pair, str):
-                cell = _missing(question, refused, pair)
+                cell = _missing(what, refused, pair)
         rows.append({"what": what, "label": label, **cell, "others": [f["id"] for f in found[1:]], "also": _beside(found, after)})
     return rows
 
@@ -245,7 +250,7 @@ def _banks(by: Mapping[str, list[Field]]) -> tuple[dict[str, dict[str, list[Fiel
     return banks, taken, [(a, b) for a, b in unclear if a in banks and b in banks]
 
 
-def _largest_banks(by: Mapping[str, list[Field]], refused: Mapping[int, Sequence[str]], made: _Made) -> dict[str, Any]:
+def _largest_banks(by: Mapping[str, list[Field]], refused: Refused, made: _Made, today: str | None = None) -> dict[str, Any]:
     banks, taken, unclear = _banks(by)
     dated = [f for own in banks.values() for f in own.get("bank_assets", ()) if f["date"] is not None]
     days: dict[tuple[str, str], set[str]] = {}
@@ -267,27 +272,33 @@ def _largest_banks(by: Mapping[str, list[Field]], refused: Mapping[int, Sequence
         on_day = assets is not None and (assets["date"], assets["currency"]) == (day, currency)
         share = next((f for f in own.get("bank_share", ()) if not day or f["date"] == day), None)
         if share:
-            share_cell = _missing(2, refused, NO_SHARE) if _too_large(share) else _found(share)
+            share_cell = _missing("bank_share", refused, NO_SHARE) if _too_large(share) else _found(share)
         elif on_day and total and _same_day(assets, total):  # type: ignore[arg-type]
             if fields.amount(assets) > fields.amount(total):  # type: ignore[arg-type,operator]
-                share_cell = _missing(2, refused, "not calculated: the bank's assets are larger than the total assets")
+                share_cell = _missing("bank_share", refused, "not calculated: the bank's assets are larger than the total assets")
             else:
                 share_cell = made.cell("bank_share", _percent(assets, total), "%", "the bank's assets divided by the total assets of the same date", (assets, total), day, total["scope"])  # type: ignore[arg-type]
         else:
-            share_cell = _missing(2, refused, (on_day and no_total or "not calculated: the bank's assets and the total assets do not stand on one date") if assets else None)
+            share_cell = _missing("bank_share", refused, (on_day and no_total or "not calculated: the bank's assets and the total assets do not stand on one date") if assets else None)
         systemic = next(iter(own.get("bank_systemic", ())), None)
         beside = _beside([assets, *(f for f in every if f is not assets)], ()) if assets else []
         rows.append({"bank": names[key][0], "also_named": list(taken.get(key, [])), "on_day": on_day, "date": assets["date"] if assets else None,
-                     "assets": {**_found(assets), "also": beside} if assets else _missing(2, refused), "share": share_cell,
-                     "owner": _found(own["bank_owner"][0]) if own.get("bank_owner") else _missing(2, refused),
-                     "systemic": _found(systemic) if systemic else _missing(2, refused)})
+                     "assets": {**_found(assets, today), "also": beside} if assets else _missing("bank_assets", refused), "share": share_cell,
+                     "owner": _found(own["bank_owner"][0]) if own.get("bank_owner") else _missing("bank_owner", refused),
+                     "systemic": _found(systemic) if systemic else _missing("bank_systemic", refused)})
 
     def size(r: Mapping[str, Any]) -> Decimal:
         return Decimal(r["assets"]["value"]) if r["assets"]["value"] else Decimal(-1)
 
-    # the ten largest whatever their date; then each group of one date by itself, the newest first
-    rows = sorted(rows, key=lambda r: (-size(r), r["bank"]))[:MOST_BANKS]
-    rows.sort(key=lambda r: (r["assets"]["value"] is None, r["date"] is None, [-x for x in fields.parsed(r["date"]) or ()], not r["on_day"], -size(r), r["bank"]))
+    def part(r: Mapping[str, Any]) -> Decimal:
+        return Decimal(r["share"]["value"]) if r["share"]["value"] else Decimal(-1)
+
+    # a bank without its assets and without its share is not in the table (the owner's order of 2026-12-31, point 4)
+    rows = [r for r in rows if r["assets"]["value"] is not None or r["share"]["value"] is not None]
+    # the ten largest whatever their date. The banks of the table's date stand first, the largest at the top; then those of
+    # another date, the largest first; a bank with its share alone last, by its share
+    rows = sorted(rows, key=lambda r: (-size(r), -part(r), r["bank"]))[:MOST_BANKS]
+    rows.sort(key=lambda r: (r["assets"]["value"] is None, not r["on_day"], -size(r), -part(r), r["bank"]))
     ranked = [r for r in rows if r["on_day"]]
     others = [r for r in rows if not r["on_day"] and r["assets"]["value"] is not None]
     doubt = f'it is not clear whether "{names[unclear[0][0]][0]}" and "{names[unclear[0][1]][0]}" are one bank' if unclear else None
@@ -297,22 +308,22 @@ def _largest_banks(by: Mapping[str, list[Field]], refused: Mapping[int, Sequence
         published = next((f for f in by.get(what, ())), None)
         larger = next((r for r in others if len(ranked) >= count and (r["assets"]["currency"] != currency or size(r) > size(ranked[count - 1]))), None)
         if published:
-            cell = _missing(2, refused, NO_SHARE) if _too_large(published) else _found(published)
+            cell = _missing(what, refused, NO_SHARE) if _too_large(published) else _found(published)
         elif no_total:
-            cell = _missing(2, refused, no_total)
+            cell = _missing(what, refused, no_total)
         elif doubt:
-            cell = _missing(2, refused, f"not calculated: {doubt}")
+            cell = _missing(what, refused, f"not calculated: {doubt}")
         elif larger:
-            cell = _missing(2, refused, f"not calculated: {larger['bank']} has larger assets on another date ({larger['date'] or 'date not confirmed'})")
+            cell = _missing(what, refused, f"not calculated: {larger['bank']} has larger assets on another date ({larger['date'] or 'date not confirmed'})")
         elif total and len(ranked) >= LEAST_FOR_TOP and all(_same_day(f, total) for f in by["bank_assets"] if f["id"] in {r["assets"]["field"] for r in ranked[:count]}):
             of = [next(f for f in by["bank_assets"] if f["id"] == r["assets"]["field"]) for r in ranked[:count]]
             value = sum((fields.amount(f) for f in of), Decimal(0)) / fields.amount(total) * _HUNDRED  # type: ignore[misc,operator]
             if value > _HUNDRED:
-                cell = _missing(2, refused, "not calculated: the banks' assets are larger than the total assets")
+                cell = _missing(what, refused, "not calculated: the banks' assets are larger than the total assets")
             else:
                 cell = made.cell(what, value, "%", f"the assets of the {count} largest banks of this table divided by the total assets of the same date", (*of, total), day, total["scope"])  # type: ignore[arg-type]
         else:
-            cell = _missing(2, refused, f"not calculated: the total assets and at least {LEAST_FOR_TOP} banks do not stand on one date")
+            cell = _missing(what, refused, f"not calculated: the total assets and at least {LEAST_FOR_TOP} banks do not stand on one date")
         top.append({"what": what, "label": figure.label, **cell})
     said = []
     if ranked and others:
@@ -327,12 +338,20 @@ def _is_year_end(f: Field) -> bool:
     return month == 12 or quarter == 4 or not month and not quarter
 
 
-def _soundness(by: Mapping[str, list[Field]], refused: Mapping[int, Sequence[str]]) -> dict[str, Any]:
+SEVERAL_REPORTS = "Each year from the report of the same source that gives it; the source may have changed its definition between them."
+LEAST_YEARS = 3  # of a series: with fewer in one document, the yearly reports of the same site are read as one source
+
+
+def _soundness(by: Mapping[str, list[Field]], refused: Refused, sites: Mapping[int, str] | None = None) -> dict[str, Any]:
     """One series is one document, one scope and one definition: where a document names two methods for a ratio, each is a
-    series of its own. A year's cell holds the year's own value or its year-end one; a mid-year value stands beside."""
+    series of its own. A year's cell holds the year's own value or its year-end one; a mid-year value stands beside.
+    Where no document gives three years of a ratio, the documents of ONE site with one scope are one series, each year from
+    the best of them (the owner's order of 2026-12-31, point 6: "from the yearly reports if no table exists"); the row says
+    so. A ratio of which nothing was found has no row: it is named in "missing"."""
     Series = tuple[tuple[int, str | None, str | None], dict[int, Field]]
     series: dict[str, list[Series]] = {}
     beside: dict[str, list[Field]] = {}
+    several: dict[str, tuple[int, str | None, str | None]] = {}
     for what in SOUNDNESS:
         dated = [f for f in by.get(what, ()) if f["date"] is not None]
         methods: dict[tuple[int, str | None], set[str]] = {}
@@ -346,6 +365,16 @@ def _soundness(by: Mapping[str, list[Field]], refused: Mapping[int, Sequence[str
         beside[what] = [f for f in dated if not _is_year_end(f)]
         # the source with the newest year, then with the most years, then the better one
         series[what] = sorted(groups.items(), key=lambda g: (-max(g[1]), -len(g[1]), g[0][1] is None, check._RANK[next(iter(g[1].values()))["label"]], g[0][0], g[0][2] or ""))
+        if sites and series[what] and max(len(own) for _, own in series[what]) < LEAST_YEARS:
+            joined: dict[tuple[str, str], dict[int, Field]] = {}
+            for f in dated:  # in the order of `_order`: the best of a year first
+                if _is_year_end(f) and f["scope"] is not None and f["document"] in sites:
+                    joined.setdefault((sites[f["document"]], f["scope"]), {}).setdefault(fields.parsed(f["date"])[0], f)  # type: ignore[index]
+            best = max(joined.items(), key=lambda g: (len(g[1]), max(g[1])), default=None)
+            if best and len(best[1]) >= LEAST_YEARS and len({f["document"] for f in best[1].values()}) > 1:
+                first = min(f["document"] for f in best[1].values())
+                several[what] = (first, best[0][1], None)
+                series[what] = [(several[what], best[1]), *((key, own) for key, own in series[what] if not all(f in best[1].values() for f in own.values()))]
     newest = max((year for found in series.values() if found for year in found[0][1]), default=None)
     years = [y for y in range((newest or 0) - MOST_YEARS + 1, (newest or 0) + 1)
              if any(found and y in found[0][1] for found in series.values())] if newest else []
@@ -358,7 +387,7 @@ def _soundness(by: Mapping[str, list[Field]], refused: Mapping[int, Sequence[str
         return {"what": what, "label": fields.BY_ID[what].label, "document": key[0], "scope": key[1], "cells": cells,
                 "missing": [str(y) for y in years if y not in own], "method": methods, "other_dates": []}
 
-    rows, apart = [], []
+    rows, apart, gone = [], [], []
     for what in SOUNDNESS:
         found = series[what]
         # what no column of the table holds: a mid-year value, and a series that ends before the table's years
@@ -368,19 +397,22 @@ def _soundness(by: Mapping[str, list[Field]], refused: Mapping[int, Sequence[str
         if not found:
             if what == "liquidity" and (series["lcr"] or series["nsfr"]) and not others:
                 continue  # the local ratio is asked for where the country has no LCR and no NSFR
-            state = {"state": FOUND, "hosts": []} if others else {k: v for k, v in _missing(4, refused).items() if k in ("state", "hosts")}
-            rows.append({"what": what, "label": fields.BY_ID[what].label, "document": None, "scope": None, "cells": {str(y): _cell(NOT_FOUND) if others else _missing(4, refused) for y in years},
+            if not others:
+                gone.append(fields.BY_ID[what].label)  # no row in which everything is empty
+                continue
+            state = {"state": FOUND, "hosts": []} if others else {k: v for k, v in _missing(what, refused).items() if k in ("state", "hosts")}
+            rows.append({"what": what, "label": fields.BY_ID[what].label, "document": None, "scope": None, "cells": {str(y): _cell(NOT_FOUND) if others else _missing(what, refused) for y in years},
                          "missing": [str(y) for y in years], "method": [], "other_dates": others, **state})
             continue
-        rows.append({**row(what, *found[0]), "state": FOUND, "hosts": [], "other_dates": others})
+        rows.append({**row(what, *found[0]), "state": FOUND, "hosts": [], "other_dates": others, **({"several": True} if several.get(what) == found[0][0] else {})})
         apart += [row(what, *other) for other in found[1:] if any(y in other[1] for y in years)]
-    return {"years": [str(y) for y in years], "rows": rows, "apart": apart[:MOST_APART]}
+    return {"years": [str(y) for y in years], "rows": rows, "apart": apart[:MOST_APART], "missing": gone}
 
 
 MOST_APART = 60  # rows of other sources the page takes (web/lib/research.ts)
 
 
-def tables(found: Sequence[Field], refused: Mapping[int, Sequence[str]] | None = None, today: str | None = None) -> dict[str, Any]:
+def tables(found: Sequence[Field], refused: Refused | None = None, today: str | None = None, sites: Mapping[int, str] | None = None) -> dict[str, Any]:
     """The tables of the report from the fields that stand (`fields.Checked.fields`, after the review took its own away).
     `today` is the run's day: a figure dated after it is one for later, stands beside the one in force and is in no
     calculation and no series."""
@@ -389,5 +421,6 @@ def tables(found: Sequence[Field], refused: Mapping[int, Sequence[str]] | None =
     later: dict[str, list[Field]] = {}
     for f in sorted(found, key=_order):
         (later if _is_later(f, today) else by).setdefault(f["what"], []).append(f)
-    key = _key_figures(by, later, refused, made)
-    return {"key_figures": key, "largest_banks": _largest_banks(by, refused, made), "soundness": _soundness(by, refused), "calculated": made.calculated}
+    key = _key_figures(by, later, refused, made, today)
+    return {"key_figures": key, "largest_banks": _largest_banks(by, refused, made, today), "soundness": _soundness(by, refused, sites), "calculated": made.calculated,
+            "refused_hosts": list(dict.fromkeys(host for hosts in refused.values() for host in hosts))}

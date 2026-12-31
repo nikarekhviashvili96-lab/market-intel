@@ -42,6 +42,7 @@ SCHEMA = form.object_of(
 # for every topic; an answer without them is whole.
 _WITHOUT_FIELDS = {**SCHEMA, "properties": dict(SCHEMA["properties"])}
 SCHEMA["properties"]["fields"] = fields.FIELDS
+SCHEMA["properties"]["refused_for"] = banking.REFUSED_FOR  # which figures were sought at an address that refused (banking.refused)
 
 
 @dataclass
@@ -198,7 +199,7 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
         answer = answers.get(session)
         given_fields = answer.get("fields") if isinstance(answer, dict) else None
         if isinstance(answer, dict):  # a figure of another form is a figure left out, never a lost answer
-            answer = {name: value for name, value in answer.items() if name != "fields"}
+            answer = {name: value for name, value in answer.items() if name not in ("fields", "refused_for")}
         is_whole = answer is not None and not form.shape_problems(answer, _WITHOUT_FIELDS)
         if not is_whole and (answer := _readable(answer, found)) is None:
             found.named[session] = None
@@ -215,6 +216,8 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
                 found.statements.append(s)
         if with_fields:
             found.statements += banking.check_fields(given_fields, read, given[session], session, found.bank)
+            own = [s for s in found.statements if s["session"] == session and "field" not in s]
+            found.statements += banking.from_the_text(own, read, given[session], session, found.bank)
         for said in answer["sources"]:
             source = _source(said, read, found)
             if source and not (found.sources.get(said["document"]) or {}).get("title"):

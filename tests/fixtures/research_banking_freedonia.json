@@ -1,5 +1,5 @@
 {
- "about": "A made-up country with made-up banks: what a reader kept (documents), the fields one session wrote (given), the sites that refused by the number of the fixed question (refused), and what code makes of them (checked, tables). tests/test_research_fields.py holds them together.",
+ "about": "A made-up country with made-up banks: what a reader kept (documents), the fields one session wrote (given), the sites that refused by the figure that was sought there (refused), and what code makes of them (checked, tables). tests/test_research_fields.py holds them together.",
  "documents": {
   "1": {
    "label": "official",
@@ -870,7 +870,7 @@
   }
  ],
  "refused": {
-  "5": [
+  "loans_household": [
    "statistics.freedonia.example"
   ]
  },
@@ -2358,7 +2358,7 @@
    {
     "what": "loans_corporate",
     "label": "Loans to companies",
-    "state": "refused",
+    "state": "not found",
     "shown": null,
     "value": null,
     "unit": null,
@@ -2370,9 +2370,7 @@
     "document": null,
     "calculation": null,
     "reason": null,
-    "hosts": [
-     "statistics.freedonia.example"
-    ],
+    "hosts": [],
     "others": [],
     "also": []
    },
@@ -2438,7 +2436,7 @@
    {
     "what": "loans_fx_share",
     "label": "Loans in foreign currency, share",
-    "state": "refused",
+    "state": "not found",
     "shown": null,
     "value": null,
     "unit": null,
@@ -2450,16 +2448,14 @@
     "document": null,
     "calculation": null,
     "reason": null,
-    "hosts": [
-     "statistics.freedonia.example"
-    ],
+    "hosts": [],
     "others": [],
     "also": []
    },
    {
     "what": "deposits_fx_share",
     "label": "Deposits in foreign currency, share",
-    "state": "refused",
+    "state": "not found",
     "shown": null,
     "value": null,
     "unit": null,
@@ -2471,9 +2467,7 @@
     "document": null,
     "calculation": null,
     "reason": null,
-    "hosts": [
-     "statistics.freedonia.example"
-    ],
+    "hosts": [],
     "others": [],
     "also": []
    },
@@ -3218,100 +3212,6 @@
      "hosts": []
     },
     {
-     "what": "cet1",
-     "label": "CET1 ratio",
-     "document": null,
-     "scope": null,
-     "cells": {
-      "2021": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2022": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2023": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2024": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2025": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      }
-     },
-     "missing": [
-      "2021",
-      "2022",
-      "2023",
-      "2024",
-      "2025"
-     ],
-     "method": [],
-     "other_dates": [],
-     "state": "not found",
-     "hosts": []
-    },
-    {
      "what": "npl",
      "label": "Non-performing loans",
      "document": 2,
@@ -3401,100 +3301,6 @@
      ],
      "other_dates": [],
      "state": "found",
-     "hosts": []
-    },
-    {
-     "what": "provisions",
-     "label": "Provisions to non-performing loans",
-     "document": null,
-     "scope": null,
-     "cells": {
-      "2021": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2022": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2023": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2024": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2025": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      }
-     },
-     "missing": [
-      "2021",
-      "2022",
-      "2023",
-      "2024",
-      "2025"
-     ],
-     "method": [],
-     "other_dates": [],
-     "state": "not found",
      "hosts": []
     },
     {
@@ -3766,100 +3572,6 @@
      "other_dates": [],
      "state": "found",
      "hosts": []
-    },
-    {
-     "what": "nsfr",
-     "label": "Net stable funding ratio",
-     "document": null,
-     "scope": null,
-     "cells": {
-      "2021": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2022": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2023": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2024": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      },
-      "2025": {
-       "state": "not found",
-       "shown": null,
-       "value": null,
-       "unit": null,
-       "currency": null,
-       "date": null,
-       "scope": null,
-       "source_label": null,
-       "field": null,
-       "document": null,
-       "calculation": null,
-       "reason": null,
-       "hosts": []
-      }
-     },
-     "missing": [
-      "2021",
-      "2022",
-      "2023",
-      "2024",
-      "2025"
-     ],
-     "method": [],
-     "other_dates": [],
-     "state": "not found",
-     "hosts": []
     }
    ],
    "apart": [
@@ -3952,6 +3664,11 @@
      "method": [],
      "other_dates": []
     }
+   ],
+   "missing": [
+    "CET1 ratio",
+    "Provisions to non-performing loans",
+    "Net stable funding ratio"
    ]
   },
   "calculated": [
@@ -4169,6 +3886,9 @@
     "date": "2025-12-31",
     "scope": "all banks"
    }
+  ],
+  "refused_hosts": [
+   "statistics.freedonia.example"
   ]
  }
 }

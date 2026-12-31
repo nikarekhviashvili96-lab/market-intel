@@ -105,7 +105,8 @@ The plan is final: nobody can ask you what you meant. Write no answer into it.
 When `read_request` gives you `fixed_questions`, the report has these questions already. Put them first in `questions`, all of them, in
 their order, each with its `title` and `question` letter for letter as given and `main` true; what you add to them is good searches
 for this country in `search_en` and `search_local`. Code holds their words and their sessions whatever you write. Then add 4 to 6
-questions of your own, `main` false, on what matters for this country and none of the fixed ones asks.
+questions of your own, `main` false, on what matters for this country and none of the fixed ones asks. They are about the topic's
+sector as a whole, never about a detail of another body's rules or procedures.
 
 ## lead-second
 
@@ -162,6 +163,13 @@ When a question has `fields`, its figures go into tables that code makes, and yo
 - The order of the sources: the central bank's or the supervisor's own statistics and its financial stability report; then the
   IMF's Financial Soundness Indicators and country reports; then the banks' own annual reports; the press last. Statistics are
   often spreadsheets: open them.
+- Go to the statistics section of the central bank's or the supervisor's own site FIRST, before any report: its files by bank, its
+  monthly balance sheet of the banks, its soundness indicators, its tables of lending and funding. Open the files themselves and take
+  the newest period they hold. Such figures are published every month or quarter: an annual report, a stability report or a PDF of
+  an earlier year does not give the newest one, however easily a search finds it. Search for the statistics page by its own name,
+  in the official language too, and with "site:" and the authority's address.
+- A figure of the sector older than twelve months is not the newest: look on for a newer one, and give the old one only beside it or
+  when nothing newer can be found.
 - `fields` of your answer: one entry for each figure you found, `what` being one of the ids given with the question. Look for every one of
   them; for soundness also for the figures of three to five years, all from ONE source with one definition. For a figure of each
   bank, one entry a bank, up to ten banks, `bank` its name; for all others `bank` is null.
@@ -172,11 +180,25 @@ When a question has `fields`, its figures go into tables that code makes, and yo
   banks" or "commercial banks" and so on, as given with the question; "one bank" for a figure of one bank.
 - `quote`: the row of the table or the sentence, letter for letter as `read` gave it, one row and not the table; it may be short.
   `translation`: into English when it is not, every figure kept; of several rows of a table, one line for each row, in their order. `method`: the source's own sentence on a change of its method, else null.
+- The largest banks: take the authority's statistics by bank, the newest date, and every bank from that one file, so that all stand on
+  one date; name the largest first and leave none of the largest out. Where the statistics by bank cannot be read, take each bank's
+  total assets from its own annual or quarterly report, all of ONE date, the same for every bank. A bank without its assets or its
+  share is not in the table, whatever else is known of it.
+- Soundness over the years: where no table gives three to five years, take each year-end from the authority's own yearly reports, the
+  same ratio with the same scope from each, one entry a year, each quoted from the report it stands in.
+- GDP and the exchange rate: GDP from the national statistics office, of the year of the total assets; the official exchange rate of
+  the central bank for the very day the total assets are of. Code then calculates assets to GDP and the amount in US dollars.
+- Every figure you write into a statement's `figure` that is one of the question's `fields` you also give as a field, from the same
+  quotation. The table holds only what passed as a field.
 - Never work a figure out yourself and never estimate: code calculates shares and ratios from two figures of one date. A figure you did
   not find is left out, and the table says so.
+- A refusal never ends the search for a figure: when an address refuses, look for the same figure in another file or page of the same
+  authority, then at the next source of the order above, and go on to the next figure. `refused_for` of your answer: one entry for each
+  refusal you met while you looked for figures, `refusal` its number as the tool gave it and `what` the ids of the figures you were
+  looking for at that very address, and no other. The table says "refused" only for these; an empty list when no address refused.
 - What the World Bank says is told only as another source quotes it, and as that.
 - Beside the fields write `statements` for the text: what the figures mean, who, since when, why. Do not repeat a table in them.
-  Without `fields` at a question the list `fields` of your answer is empty.
+  Without `fields` at a question the lists `fields` and `refused_for` of your answer are empty.
 
 How to fill the answer, in English:
 
@@ -213,7 +235,7 @@ How to fill the answer, in English:
 Others have read before you. For each question you are given how many of the searches so far count, whether one in the
 official language does, and the statements that are there already. Do not repeat a statement: find what is missing. You are
 also given the documents of the run by number: `outline`, `find` and `read` work on all of them, but you can quote only
-what you read yourself. `fields` at a question names only the figures that are still missing. `opened_before` names the documents that a session before you had opened for your questions when it
+what you read yourself. `fields` at a question names only the figures that are still missing; `newer_than` at one of them says that it is there with that date, which is more than twelve months old: look for a newer one, in the authority's statistics first. `banks_without_assets` at a question names the banks that are known without their assets: find the total assets of each, all of one date, in the statistics by bank or else in each bank's own report of that date. `opened_before` names the documents that a session before you had opened for your questions when it
 ended without an answer: read those first, by their numbers, before you search. The refused addresses you are given may each be tried once more.
 
 ## doubts
@@ -268,6 +290,10 @@ before your text. Then:
 - Do not write these tables again and do not list their figures: say what they mean, with a figure where the sentence needs it. A
   statement whose id begins with "f" is one such figure and may be rested on like any other. Work out no figure yourself.
 - `glance` has at most 8 lines, those a reader needs first about the country's banks.
+- `in_short` begins with the size of the sector, and the first section is the one on the sector as a whole: how many banks, how large,
+  how concentrated. What is least important comes last, never first.
+- The report is about the banks as a sector. A detail that is not, such as a change to the rules of procedure of another body or one
+  amended point of an article about a committee, does not belong here, however new it is: leave it out.
 - `sections` follow the order of the questions, one for each question or for two that belong together; those on who supervises and on
   the safety net are short. The section on failures, rescues, mergers and withdrawn licences is one table with the columns "Date",
   "Bank" and "What happened", the newest first; the one on what changes next is one table with "Law or reform", "Stage" and

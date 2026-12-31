@@ -110,7 +110,7 @@ def test_a_missing_figure_goes_out_again_with_its_name(tmp_path: Path) -> None:
     asked = {q["id"]: q for name in sent for q in given_to(tmp_path, name)["questions"]}
     assert {f["what"] for f in asked["q4"]["fields"]} == {"cet1", "provisions", "nsfr"} and "q9" not in asked
     assert "assets_to_gdp" not in {f["what"] for f in asked["q1"]["fields"]}  # code calculates it
-    assert rounds.third(tmp_path, "Freedonia", b.NOW) == ["q8"]  # without the limit it is no whole answer
+    assert rounds.third(tmp_path, "Freedonia", b.NOW) == ["q4", "q8"]  # without the CET1 ratio, and without the limit, it is no whole answer
 
 
 def test_the_schema_and_the_task_are_the_same_for_every_topic_for_the_log_is_public() -> None:
@@ -151,7 +151,7 @@ def test_the_report_has_its_tables_and_its_order(run: Path) -> None:
     headings = [s["heading"] for s in found["sections"]]
     assert headings[-2:] == [banking.HEADINGS[9], banking.HEADINGS[11]] and headings[:2] == ["Who owns the banks", "Soundness"]
     assert len(found["banking"]["key_figures"]) == 28 and len(found["banking"]["largest_banks"]["rows"]) == 7
-    assert found["partial"] is None and found["not_covered"]["lines"] == ["The safety net (not found: Deposit insurance limit)"]
+    assert found["partial"] is None and found["not_covered"]["lines"] == ["Soundness (not found: CET1 ratio)", "The safety net (not found: Deposit insurance limit)"]
     assert "World Bank" in found["banking"]["note"]
 
 
@@ -195,7 +195,7 @@ def test_a_refusal_nobody_met_is_a_fault(run: Path, wrong: Any) -> None:
 def test_the_tables_get_the_runs_day_the_day_its_last_document_was_opened(run: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A figure dated after it is one for later (bank_tables.tables)."""
     real, days = bank_tables.tables, []
-    monkeypatch.setattr(bank_tables, "tables", lambda found, refused=None, today=None: days.append(today) or real(found, refused, today))
+    monkeypatch.setattr(bank_tables, "tables", lambda found, refused=None, today=None, sites=None: days.append(today) or real(found, refused, today, sites))
     body(run)
     opened = max(dt.datetime.fromisoformat(d["opened_at"]).astimezone(dt.UTC) for d in b.result(run)["documents"])
     assert days == [opened.date().isoformat()] and days[0] is not None

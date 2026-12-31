@@ -36,7 +36,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ingest.research import banking, check, claims, doubts, fetch, figures, findings, form, gaps, hosts, latin, plan, roles
+from ingest.research import banking, check, claims, doubts, fetch, fields, figures, findings, form, gaps, hosts, latin, plan, roles
 from ingest.research import text as t
 from ingest.research.check import Refused
 
@@ -68,7 +68,7 @@ MOST_SENTENCE, MOST_CELL = 1_000, 400
 LEAST_ASKED = (5, 6)  # sentences "In short" and sections the task asks for; fewer refuses nothing, the log says it
 WORDS = (1_800, 3_500)  # what the task asks for; the record holds the count, nothing is refused for it
 GLANCE_WORDS = 30  # the task asks for 25
-PUBLISHERS = {"official": "Official", "international": "International body", "press": "Press"}
+PUBLISHERS = {"official": "Official", "international": "International body", "company": "Company", "press": "Press"}
 NAME, PRESS = check.OTHER_NAME, check.PRESS_NOT_SAID
 _FREE = frozenset("""
     january february march april may june july august september october november december
@@ -948,7 +948,7 @@ def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made:
     ran = [gaps.Session(ids, found.named[session], queries.get(session, ())) for session, ids in given.items()]
     searched = gaps.searches_behind(made.questions, settled.statements, ran)
     ways = {q["id"]: gaps.ways_left(searched[q["id"]], request["country"]) for q in made.questions if q["figure"] and q["id"] in searched and q["id"] in asked}
-    tables = banking.tables(settled.statements, record, given) if banking.holds(made.questions) else None
+    tables = banking.tables(settled.statements, record, given, answers) if banking.holds(made.questions) else None
     return written(Report(found, settled, made.questions, asked=asked, at_limit=at_limit, language=request["language"], asks_who=plan.asks_who(request), ways_left=ways, tables=tables), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
 
 
@@ -1018,9 +1018,11 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
     evidence = {i: [{"source": numbers[q["document"]], "article": known[i]["article"] if q["in_article"] else None, "text": q["text"], "translation": q["translation"]}
                     for q in known[i]["quotes"]] for i in used}
     sources = []
+    # a document from which a figure of a bank was read on that bank's own site is shown as "Company", never as "Press"
+    own_sites = {s["field"]["document"] for s in known.values() if "field" in s and s["field"]["label"] == fields.COMPANY}
     for document, n in numbers.items():
         d, said = record.documents[document], report.found.sources.get(document) or {}
-        sources.append({"n": n, "title": _title(d, said), "publisher": PUBLISHERS[d.label], "date": _date(said.get("date")), "address": d.address})
+        sources.append({"n": n, "title": _title(d, said), "publisher": PUBLISHERS[fields.COMPANY if document in own_sites else d.label], "date": _date(said.get("date")), "address": d.address})
     left = gaps.after(made.questions, report.found.statements, [gaps.Session(ids, report.found.named[session], queries.get(session, ()))
                                                                 for session, ids in given.items()], country)
     return {

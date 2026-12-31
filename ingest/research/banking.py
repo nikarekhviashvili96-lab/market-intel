@@ -15,11 +15,13 @@ what `read_request` hands over differs.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Any
 
-from ingest.research import bank_tables, check, fetch, fields, gaps, hosts, latin
+from ingest.research import bank_tables, check, fetch, fields, figures, form, gaps, hosts, latin
+from ingest.research import text as t
 
 TOPIC = "Banking Sector Overview"
 MOST_LINES = 8  # of "At a glance"
@@ -56,7 +58,7 @@ COUNT = len(_READ)
 _CLOSED = "worldbank"  # the World Bank's own terms close its site to us (ingest/newsletter_terms.py)
 NOTE = "The World Bank's own site was not read: its terms do not allow it. What stands here from the World Bank is what other sources quote."
 # Of these figures a question is not whole without; every other missing one is named in its row of the table
-_NEEDED = {1: ("banks", "assets", "assets_to_gdp"), 4: ("car", "npl", "roa", "roe"), 5: ("loans", "deposits", "loans_to_deposits"), 8: ("deposit_limit",)}
+_NEEDED = {1: ("banks", "assets", "assets_to_gdp"), 4: ("car", "cet1", "npl", "roa", "roe"), 5: ("loans", "deposits", "loans_to_deposits"), 8: ("deposit_limit",)}
 
 
 def _questions() -> tuple[dict[str, Any], ...]:
@@ -99,20 +101,56 @@ def wanted(question: str) -> list[dict[str, Any]]:
     return [{"what": f.id, "name": f.label, "unit": f.unit, "scope": list(f.scopes), "of_each_bank": f.per_bank} for f in fields.for_question(number_of(question))]
 
 
-def missing(statements: Iterable[Mapping[str, Any]]) -> dict[str, list[str]]:
+def newest(statements: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """A figure's id → the newest date a field of it has."""
+    found: dict[str, str] = {}
+    for s in statements:
+        f = s.get("field")
+        if f and f["date"] and (f["what"] not in found or fields.period_end(f["date"]) > fields.period_end(found[f["what"]])):  # type: ignore[operator]
+            found[f["what"]] = f["date"]
+    return found
+
+
+def old(statements: Iterable[Mapping[str, Any]], today: str | None) -> dict[str, str]:
+    """The figures published month by month of which the newest one found is more than twelve months old at the run's day,
+    each with that date: they are looked for again (the owner's order of 2026-12-31, point 1)."""
+    return {what: date for what, date in newest(statements).items() if what in fields.CURRENT and fields.is_old(date, today)}
+
+
+def missing(statements: Iterable[Mapping[str, Any]], today: str | None = None) -> dict[str, list[str]]:
     """Question → its figures of which no field stands and which code cannot calculate from two that do: they are looked for
-    again. The local liquidity ratio is asked for only where there is no LCR and no NSFR."""
-    there = {s["field"]["what"] for s in statements if "field" in s}
+    again. So is one that is there but older than twelve months at the run's day (`old`). The local liquidity ratio is asked
+    for only where there is no LCR and no NSFR."""
+    statements = list(statements)
+    there = {s["field"]["what"] for s in statements if "field" in s} - {*old(statements, today)}
+    if today:  # of these nobody can say how new they are: an older one with its date would stand before them in the table
+        there -= {what for what in fields.CURRENT if what in there and what not in newest(statements)}
     there |= {what for what, (a, b) in {"assets_to_gdp": ("assets", "gdp"), "loans_to_deposits": ("loans", "deposits"), "bank_share": ("bank_assets", "assets")}.items() if {a, b} <= there}
     if there & {"lcr", "nsfr"}:
         there.add("liquidity")
+    if banks_without_assets(statements):
+        there.discard("bank_assets")  # the table takes no bank without its assets or its share
     found = {f"q{n}": [f.id for f in fields.for_question(n) if f.id not in there] for n in range(1, COUNT + 1)}
     return {question: whats for question, whats in found.items() if whats}
 
 
-def without_a_needed_one(statements: Iterable[Mapping[str, Any]]) -> list[str]:
-    """The questions that lack a figure they are not whole without."""
-    gone = missing(statements)
+def banks_without_assets(statements: Iterable[Mapping[str, Any]]) -> list[str]:
+    """The banks a figure names of which no assets stand: the later rounds ask for them, all of one date (the owner's order of
+    2026-12-31, point 4)."""
+    named: dict[str, str] = {}
+    have: set[str] = set()
+    for s in statements:
+        f = s.get("field")
+        if f and f["bank"]:
+            named.setdefault(bank_tables._bank_key(f["bank"]), f["bank"])
+            if f["what"] == "bank_assets":
+                have.add(bank_tables._bank_key(f["bank"]))
+    return [name for key, name in named.items() if key not in have]
+
+
+def without_a_needed_one(statements: Iterable[Mapping[str, Any]], today: str | None = None) -> list[str]:
+    """The questions that lack a figure they are not whole without, or have only an old one of it."""
+    gone = missing(statements, today)
     return [q for q, whats in gone.items() if set(whats) & {*_NEEDED.get(number_of(q), ()), *(("bank_assets",) if q == "q2" else ())} or q == "q3" and {"state_share", "foreign_share"} <= set(whats)]
 
 
@@ -120,6 +158,23 @@ def without_a_needed_one(statements: Iterable[Mapping[str, Any]]) -> list[str]:
 def shown(f: Mapping[str, Any]) -> str:
     said = bank_tables._shown(f)
     return written if (written := latin.shown(said)) and latin.is_latin(written) else said
+
+
+_SIZES = ((Decimal(10) ** 12, "tn", "0.01"), (Decimal(10) ** 9, "bn", "0.1"), (Decimal(10) ** 6, "m", "0.1"))
+
+
+def short(f: Mapping[str, Any]) -> str | None:
+    """An amount of money rounded for the eye, "FRP 79.2 bn" or "79.2 bn pesos" (the owner's order of 2026-12-31, point 7);
+    the exact one stays in "shown", one press away. None for what is short already: a share, a count, less than a million."""
+    if fields.BY_ID[f["what"]].unit != "currency" or f["amount"] is None:
+        return None
+    number = Decimal(f["amount"])
+    size = next(((n, word, places) for n, word, places in _SIZES if abs(number) >= n), None)
+    if size is None:
+        return None
+    rounded = f"{(number / size[0]).quantize(Decimal(size[2]), ROUND_HALF_EVEN):,f} {size[1]}"
+    named = latin.shown(f["currency_said"]) or f["currency_said"]
+    return f"{named} {rounded}" if re.fullmatch(r"[A-Z]{3}", named) else f"{rounded} {named}"
 
 
 def dollars(value: str) -> str:
@@ -151,23 +206,118 @@ def check_fields(given: Any, read: check._Read, questions: Sequence[str], sessio
     return [as_statement(f, session) for f in checked.fields[before:]]
 
 
+# ── a figure of the text as a field ────────────────────────────────────────────────────────────────────────────────
+_SCALE_NAMES = {Decimal(10) ** n: name for n, name in ((0, "one"), (3, "thousand"), (6, "million"), (9, "billion"), (12, "trillion"))}
+_A_YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
+IN_THE_TEXT = "the text gives a figure for this with its source; it did not pass the table's own check, so it is not repeated here"
+
+
+def _names(figure: fields.Figure, said: str) -> bool:
+    return bool(re.search(rf"(?<![^\W_])(?:{figure.named})", said, re.IGNORECASE))
+
+
+def _fits(figure: fields.Figure, s: Mapping[str, Any]) -> bool:
+    """The statement's figure may be this figure of the tables: of its question, named in the sentence, and a share where
+    this is one."""
+    value = (s.get("figure") or {}).get("value") or ""
+    alike = [f for f in fields.for_question(figure.question) if f.named == figure.named]
+    if len(alike) > 1 and not re.search(rf"\b{re.escape(figure.label.split()[0].casefold().rstrip('s'))}", s["text"].casefold()):
+        return False  # two figures that a source names with the same words: the sentence must say which one it is
+    return (not figure.per_bank and figure.unit in ("%", "currency", "number") and figure.id != "usd_rate" and figure.question == number_of(s["question"])
+            and _names(figure, s["text"]) and (figure.unit == "%") == bool(re.search(r"%|per\s?cent", value, re.IGNORECASE)))
+
+
+def _as_fields(figure: fields.Figure, s: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The statement's figure written as a field of this kind, once for each quotation and scope it may have. Only what the
+    statement itself gives: its number, scale and currency, the year of its date, its own quotation."""
+    value = t.flat(t.fold(s["figure"]["value"]))
+    found = figures.amounts(value)
+    if len(found) != 1 or found[0].scale not in _SCALE_NAMES:
+        return []
+    a = found[0]
+    currency = " ".join(figures._SCALE.sub(" ", value[:a.number_start] + " " + value[a.number_end:]).split()) or None if figure.unit == "currency" else None
+    if figure.unit == "currency" and currency is None:
+        return []
+    year = _A_YEAR.search(s["figure"]["date"] or "")
+    return [{"question": s["question"], "what": figure.id, "bank": None, "value": value[a.number_start:a.number_end], "scale": _SCALE_NAMES[a.scale], "unit": figure.unit,
+             "currency": currency, "date": year[0] if year else None, "scope": scope, "document": q["document"], "quote": q["text"], "translation": q["translation"], "method": None}
+            for q in s["quotes"] for scope in figure.scopes]
+
+
+def from_the_text(statements: Sequence[Mapping[str, Any]], read: check._Read, questions: Sequence[str], session: str, checked: fields.Checked) -> list[dict[str, Any]]:
+    """The figures that a session wrote into a statement and not into a field (the owner's order of 2026-12-31, point 3): each
+    goes through THE SAME check as a field (fields.check_fields) and stands only when it passes it whole, with its scope, as
+    exactly one figure of the tables. Where two kinds of figure would pass, nobody can say which it is, and it stays in the
+    text alone (`tables` then says so in the cell)."""
+    made: list[dict[str, Any]] = []
+    for s in statements:
+        if not s.get("figure") or s["figure"]["applies"] != "now":
+            continue
+        there = {f["what"] for f in checked.fields}
+        passing: dict[str, dict[str, Any]] = {}
+        for figure in (f for f in fields.for_question(number_of(s["question"])) if _fits(f, s)):
+            for entry in _as_fields(figure, s):
+                try:
+                    trial = fields.check_fields([entry], read, questions)
+                except check.FAULTS:
+                    continue
+                if trial.fields and trial.fields[0]["scope"] is not None:
+                    passing.setdefault(figure.id, entry)
+                    break
+        if len(passing) == 1 and not set(passing) & there:
+            made += check_fields(list(passing.values()), read, questions, session, checked)
+    return made
+
+
+def _said_in_the_text(made: dict[str, Any], statements: Sequence[Mapping[str, Any]]) -> None:
+    """A figure that is missing in the table while a statement of the text gives one of its kind: the cell says so. The table
+    never says "not found" in silence of what the text tells."""
+    told = [s for s in statements if "field" not in s and s.get("figure")]
+    for row in made["key_figures"]:
+        figure = fields.BY_ID.get(row["what"])
+        if figure and row["state"] == bank_tables.NOT_FOUND and row["reason"] is None and any(_fits(figure, s) for s in told):
+            row["reason"] = IN_THE_TEXT
+
+
 # ── the tables ─────────────────────────────────────────────────────────────────────────────────────────────────────
-def refused(record: check.Record, given: Mapping[str, Sequence[str]]) -> dict[int, list[str]]:
-    """Fixed question → the sites of authorities and institutions that refused a session that read for it, and of which
-    nothing was opened in the whole run."""
+REFUSED_FOR = form.list_of(form.object_of(refusal=form.NUMBER, what=form.list_of(form.choice(*fields.BY_ID), 12, 1)), 20)  # of a session's answer
+
+
+def refused(record: check.Record, given: Mapping[str, Sequence[str]], answers: Mapping[str, Any]) -> dict[str, list[str]]:
+    """A figure's id → the sites that refused while that very figure was sought there (the owner's order of 2026-12-31, point
+    2). A session says it in `refused_for` of its answer: the number of the refusal and the figures it looked for at that
+    address. Code holds it only when the reader's record has this refusal for this session, the figure is one of the
+    session's own questions, and the site is one of an authority or institution of which nothing was opened in the whole
+    run. Everything else is "not found": one refusal says nothing of the other figures of its question."""
     opened = {fetch.host(fetch.plain(d.address)) for d in record.documents.values()}
-    found: dict[int, list[str]] = {}
+    found: dict[str, list[str]] = {}
     for session, addresses in record.refused_by.items():
-        names = [host for address in addresses if (host := fetch.host(fetch.plain(address))) not in opened and hosts.label(host) != "press" and hosts.body(host) != _CLOSED]
-        for question in given.get(session, ()) if names else ():
-            if number := number_of(question):
-                found[number] = list(dict.fromkeys([*found.get(number, []), *names]))
+        answer = answers.get(session)
+        said = answer.get("refused_for") if isinstance(answer, dict) else None
+        own = {f.id for q in given.get(session, ()) for f in fields.for_question(number_of(q))}
+        for entry in said[:REFUSED_FOR["maxItems"]] if isinstance(said, list) else ():
+            if form.shape_problems(entry, REFUSED_FOR["items"]):
+                continue
+            address = record.refusal_numbers.get(entry["refusal"])
+            if address is None or address not in addresses:
+                continue
+            host = fetch.host(fetch.plain(address))
+            if host in opened or hosts.label(host) == "press" or hosts.body(host) == _CLOSED:
+                continue
+            for what in entry["what"]:
+                if what in own and host not in found.setdefault(what, []):
+                    found[what].append(host)
     return found
 
 
-def tables(statements: Iterable[Mapping[str, Any]], record: check.Record, given: Mapping[str, Sequence[str]]) -> dict[str, Any]:
-    """The tables from the figures that stand after the review."""
-    return bank_tables.tables([s["field"] for s in statements if "field" in s], refused(record, given), record.day)
+def tables(statements: Iterable[Mapping[str, Any]], record: check.Record, given: Mapping[str, Sequence[str]], answers: Mapping[str, Any]) -> dict[str, Any]:
+    """The tables from the figures that stand after the review. Two documents of one site are one source for a series of
+    years (bank_tables._soundness)."""
+    statements = list(statements)
+    sites = {d.number: fetch.host(fetch.plain(d.address)).removeprefix("www.") for d in record.documents.values()}
+    made = bank_tables.tables([s["field"] for s in statements if "field" in s], refused(record, given, answers), record.day, sites)
+    _said_in_the_text(made, statements)
+    return made
 
 
 def _cells(made: Mapping[str, Any]) -> Iterable[Mapping[str, Any]]:
@@ -212,8 +362,14 @@ def for_page(made: Mapping[str, Any], known: Mapping[str, Mapping[str, Any]], ci
 
     def cell(c: Mapping[str, Any]) -> dict[str, Any]:
         whole = {name: c[name] for name in ("state", "date", "scope", "reason")} | {"shown": c["shown"], "hosts": list(c["hosts"])}
+        if c.get("newest_found"):
+            whole["newest_found"] = True  # older than twelve months, and nothing newer was found
         if c["field"]:
             whole = cited({**whole, "shown": shown(known[c["field"]]["field"]), "rests_on": [c["field"]]})
+            if (rounded := short(known[c["field"]]["field"])) and rounded != whole["shown"]:
+                whole["short"] = rounded
+            if known[c["field"]]["field"]["label"] == fields.COMPANY:
+                whole["company"] = True  # read on the bank's own site
         elif c["calculation"]:
             how = calculated[c["calculation"]]
             if how["currency"] == "USD":
@@ -230,7 +386,7 @@ def for_page(made: Mapping[str, Any], known: Mapping[str, Mapping[str, Any]], ci
         return whole
 
     def series(row: Mapping[str, Any]) -> dict[str, Any]:
-        return {"label": row["label"], "scope": row["scope"], "method": list(row["method"]), "cells": [cell(row["cells"][year]) for year in made["soundness"]["years"]],
+        return {"label": row["label"], "scope": row["scope"], "method": [*row["method"], *([bank_tables.SEVERAL_REPORTS] if row.get("several") else [])], "cells": [cell(row["cells"][year]) for year in made["soundness"]["years"]],
                 "other_dates": [figure(c["field"]) for c in row["other_dates"]]}
 
     def named(row: Mapping[str, Any]) -> str:
@@ -242,8 +398,9 @@ def for_page(made: Mapping[str, Any], known: Mapping[str, Mapping[str, Any]], ci
         "key_figures": [{"label": row["label"], "cell": cell(row)} for row in made["key_figures"]],
         "largest_banks": {"date": banks["date"], "rows": [{"bank": named(r), **{name: cell(r[name]) for name in ("assets", "share", "owner", "systemic")}} for r in banks["rows"]],
                           "top": [{"label": row["label"], "cell": cell(row)} for row in banks["top"]], "note": banks["note"]},
-        "soundness": {"years": list(made["soundness"]["years"]), "rows": [series(r) for r in made["soundness"]["rows"]], "apart": [series(r) for r in made["soundness"]["apart"]]},
-        "note": NOTE}
+        "soundness": {"years": list(made["soundness"]["years"]), "rows": [series(r) for r in made["soundness"]["rows"]], "apart": [series(r) for r in made["soundness"]["apart"]],
+                      "missing": list(made["soundness"].get("missing", ()))},
+        "refused_hosts": list(made.get("refused_hosts", ())), "note": NOTE}
 
 
 # ── the text around them ───────────────────────────────────────────────────────────────────────────────────────────

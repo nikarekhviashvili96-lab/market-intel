@@ -69,6 +69,7 @@ def answer(folder: Path, session: str, without: tuple[str, ...] = ()) -> dict[st
     return {"statements": [statement(int(q[1:])) for q in ids if q not in without],
             "fields": [f for f in WHOLE["given"] if f["question"] in ids and f["question"] not in without],
             "sources": [{"document": n, "title": title, "date": "2025", "version": None, "read": "original", "text_date": None} for n, title in TITLES.items()] if session == "reading-1" else [],
+            "refused_for": [{"refusal": 1, "what": ["loans_household"]}] if "q5" in ids and "q5" not in without else [],
             "open": [], "not_found": []}
 
 
