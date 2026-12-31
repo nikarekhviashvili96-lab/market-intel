@@ -782,9 +782,17 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
   [data-paper] :is([role="search"], form:not([data-typed]), dialog, details:not([open]), [data-testid="formula-sign"]) {
     display: none !important;
   }
+  /* a button stays only where it is a figure, a measure's name or the name of a row; whatever else is pressed is not for paper */
+  [data-paper] button:not([data-figure], [data-explain], th button) {
+    display: none !important;
+  }
+  [data-paper] .truncate {
+    overflow: visible;
+    white-space: normal;
+  }
   /* columns of plain blocks: a flex or grid column that goes over a sheet laid one card over the text of another */
   [data-paper],
-  [data-paper] > div,
+  [data-paper] > div:not([class*="print:hidden"]),
   [data-paper] :is(#summary, #business, #quality) {
     display: block !important;
   }

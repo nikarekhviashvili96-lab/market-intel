@@ -194,14 +194,14 @@ const Few = ({ waits }: { waits: boolean }) => (
   </p>
 );
 
-const AWAY = "inline-flex size-11 shrink-0 items-center justify-center rounded-ctl text-ink-2 hover:bg-hover hover:text-foreground";
+const AWAY = "print:hidden inline-flex size-11 shrink-0 items-center justify-center rounded-ctl text-ink-2 hover:bg-hover hover:text-foreground";
 
 /** Who is chosen, in the order of the address: each with logo and name, and a press that takes it away. One that is still read, or could not
  *  be, says so in its place. */
 function Chosen({ columns, waiting, choice }: { columns: Column[]; waiting: Waiting[]; choice: Choice }) {
   const away = (key: string, name: string) => (
     <Link href={compareAddress({ ...choice, companies: choice.companies.filter((one) => one !== key) })} aria-label={`Take ${name} away`} className={AWAY}>
-      <span aria-hidden="true" className="text-lg leading-none print:hidden">×</span>
+      <span aria-hidden="true" className="text-lg leading-none">×</span>
     </Link>
   );
   return (

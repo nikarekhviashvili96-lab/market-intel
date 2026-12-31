@@ -259,11 +259,18 @@ function Weak({ valuation }: { valuation: Valuation }) {
         <div className="max-w-3xl rounded-ctl bg-soft px-4 py-3" data-testid="valuation-warnings">
           <h3 className="type-meta font-semibold text-ink-2">{SAY.before}</h3>
           <ul className="type-body mt-1.5 flex list-disc flex-col gap-1.5 pl-4">
-            {(all ? lines : lines.slice(0, MOST_WARNINGS)).map((one) => (
-              <li key={one} className="break-words" data-testid="valuation-warning">
-                {one}
-              </li>
-            ))}
+            {lines.map((one, i) =>
+              all || i < MOST_WARNINGS ? (
+                <li key={one} className="break-words" data-testid="valuation-warning">
+                  {one}
+                </li>
+              ) : (
+                // on paper nobody can press "N more": every line is printed
+                <li key={one} className="hidden break-words print:list-item" data-testid="valuation-warning-behind">
+                  {one}
+                </li>
+              ),
+            )}
           </ul>
           {rest > 0 ? (
             <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="type-body -mb-2 inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline underline-offset-2" data-testid="valuation-more">
