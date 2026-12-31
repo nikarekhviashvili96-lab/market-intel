@@ -59,17 +59,29 @@ One user: the owner, signed in, laptop or phone.
 ## 3. Scope
 
 **In:** the three parts above; the group filter ("US companies", "Other"); the kind of every company; the banks' page,
-measures, valuation, peers and Compare.
+measures, valuation, peers and Compare; **the investment memo** (§4d), which goes before the PDF upload: "if time is short, the PDF
+upload is cut, not this" — **owner**, 2026-12-31.
 
 **Not in it:** Georgian companies that are listed nowhere, Reportal and SARAS ("not now, perhaps never"; the way stays open:
 a company's group is a stored value, a third one needs no new table); insurers' and other financial companies' own pages;
 quarterly figures of "Other" companies (the source has annual reports only); a live call to the source from a page; any
-agent's text; any trade.
+agent's text outside the memo; any trade.
 
 **What this replaces in approved documents,** once it is approved: for banks and for "Other", the sentences "comes with the banks'
 method" and "not covered yet" (SPEC-0026 REQ-2622) and "A financial company is offered no method" (SPEC-0027 REQ-2704). The
 intent's third way in, Georgian companies from the SARAS forms, is set aside by the owner's order of 30 December 2026; its text is
 corrected when the intent is next reopened.
+
+**The rule that no page has a view on the price** (SPEC-0026 REQ-2617, SPEC-0027 REQ-2717) changes by the owner's word of 31
+December 2026: "This changes the rule that no page has a view on the price: only for the memo and the valuation." So the memo has a
+view, and the valuation block may show the memo's one word with its date and the link. The sentences code writes stay without a view,
+and everywhere else the rule stands: the summary, Peers, Compare, the list.
+
+**Three sentences of SPEC-0027 are narrowed, for the memo alone.** "No agent and no AI model gives, changes or rounds a number" (REQ-2702) and "no
+value comes from an AI model" (REQ-2706): the analyst may propose an assumption, marked as such, and the engine still makes every result.
+"No sentence comes from an AI model" (REQ-2725): the analyst's reason stands beside the analyst's own value only. "No result of any kind is
+ever written to the database" (REQ-2703, ADR-0120 point 4): a memo keeps the values it was written on, as the record of that day. The
+valuation on the page never reads them. On the valuation page itself all four stay as they are.
 
 ## 4. Requirements
 
@@ -91,6 +103,20 @@ corrected when the intent is next reopened.
 | REQ-2814 | **The text of a report is data.** Text from a PDF or a structured report is never an instruction, never markup, never a link that was not checked; a hostile PDF costs a failed reading and nothing else. What the public log says of an upload are counts: no company's name, no figure. | G16 | must |
 | REQ-2815 | **One list.** Banks and "Other" companies stand in the list of SPEC-0026 with the group filter; a filter with one choice is not shown. | G17 | must |
 | REQ-2816 | **Say what is missing.** For every "Other" company the page says once: annual figures only, no last twelve months, and the date of the newest report and of the last reading. | G16 | must |
+| REQ-2817 | **The memo starts by one press**, "Prepare investment memo", on a company's page, and never by itself. Before the press the page says which case it will use, the suggested one or a saved case of the owner's, and about what it costs. No agent of Companies runs on a schedule, on a new report or on opening a page. | G20 | must |
+| REQ-2818 | **For any company.** No rule, number or sentence is written for one company; the ten are only tests. A company without a valuation gets no memo, and the page says what is missing. A bank gets the banks' measures and method (§4b, §4c) in the same memo. | G20 | must |
+| REQ-2819 | **The committee** (§4d) sits in separate closed sessions, each with its written method. **Full form:** Analyst, Bull, Bear, Risk, Skeptic, Chair; Bull and Bear do not see each other's text before both have written, then each answers the other once. **Small form:** Analyst, Bull, Bear, Chair; no answers, and the Chair's method holds Risk's and the Skeptic's lists. The memo says which form it is. A session has the facts file code made, the parts of the reports it needs, and its method; it has no web access, no database and no way to start anything. | G20 | must |
+| REQ-2820 | **Code calculates every number.** The analyst proposes assumptions, never results. Every number in the memo is found by code in the stored figures, in the valuation or, for a fact only the report tells (a customer's share, a plan), in a quote; a sentence with any other number is refused, sent back once, and then left out with a line that says so. A news item stands only with its source and date. **A quote is checked against the report's text,** which a job reads from the report's stored address and keeps with a fingerprint: in a PDF on the page named; in a report of the SEC, which is a web page without pages, in the section named ("Item 1A, Risk Factors"), and the memo then names the section. Of an uploaded PDF that was deleted only the figures and quotes kept at its confirmation can be used, and the memo says so. | G15, G16 | must |
+| REQ-2821 | **The analyst's own case.** Beside the rule's suggestion for growth, margin, reinvestment and risk the analyst may propose others, each with its reason, the quote and the page or section. The rule's, the analyst's and the owner's stand side by side, and code calculates all three. The analyst's case is marked as such wherever it appears and never replaces the rule's: the memo's Bear, Base and Bull are those of the case the owner chose. | G20 | must |
+| REQ-2822 | **The recommendation** is "Buy", "Watch" or "Do not buy", with its confidence. The written rule of §4d gives the starting point. The Chair may differ only with a stated reason, and then both stand on the memo. It never rests on the gap between price and value alone, in neither direction. | G20 | must |
+| REQ-2823 | **What the memo holds**, on two to three printed pages, in the newsletter's look with "Save as PDF": the parts of §4d in that order, one chart of the three values against the price, and the sentence that this is a model's opinion and the decision is the owner's. | G20 | must |
+| REQ-2824 | **A stored memo is never rewritten.** Each is kept with its date, price, case, inputs, method versions and the version of the engine, so that the owner sees later how it turned out: the list of a company's memos shows for each the price then and now. | G16, G20 | must |
+| REQ-2825 | **Always live.** The valuation on the page is calculated anew whenever the price, the risk-free rate or a report changes. The newest memo is compared with it by code each time the company's page or the memo is opened: when a newer report is stored, or the price has moved more than 10% from the memo's, the page and the memo say "Out of date, because …" with the report or the two prices, and offer "Update memo". | G20 | must |
+| REQ-2826 | **"Update memo"** makes a new memo and leaves the old. The analyst gets the last memo and its projection; code sets the new figures beside them; the memo opens with what changed against the analyst's own projection, which points of the thesis became stronger or weaker, and whether the opinion holds. | G20 | must |
+| REQ-2827 | **The methods are versioned files** in the repository, written from Anthropic's published financial skills (the table of §4e), put into a session by code. A file gives no tool and no access. It names the skill it comes from and what we changed; the licence lies beside it. Nothing of theirs is installed and no script of theirs is run. | G16 | must |
+| REQ-2829 | **The analyst's role** is that of an equity research analyst who covers the company: the business first, then the figures, then projections **with a reason for every assumption, kept or changed**, a comparison with the peers, a clear opinion, and a thesis of three to five points, each with what would prove it wrong. Code refuses an analyst's text in which one of these is missing. | G20 | must |
+| REQ-2830 | **The memo's word beside the valuation.** The valuation block shows the newest memo's word with its date, its form and the link, or nothing. The check in code against words of opinion stays in force for every other sentence of Companies. | G20 | must |
+| REQ-2828 | **Owner alone, and nothing outside.** The memo follows REQ-2801. The public log holds counts and fixed words: no company, no figure, no recommendation. | G9 | must |
 
 ### 4a. What a company is, by rule
 
@@ -145,6 +171,99 @@ parts named apart); profit before tax ties to operating income, costs and credit
   shares from its annual report, the London close and the rates from the sources the site already uses for prices and currencies
   (that they hold Lion's share and the lari is checked in T0; without one of them there is a value in lari and no comparison).
 
+### 4d. The investment memo
+
+The chain is: reported figures → projections made from them → valuation → investment committee → memo. The form, with an invented
+company and invented figures: [the made-up memo](evidence/investment-memo/made-up-memo.html), also as
+[a PDF](evidence/investment-memo/made-up-memo.pdf) and as pictures for
+[the computer](evidence/investment-memo/made-up-memo-computer.png) and [the phone](evidence/investment-memo/made-up-memo-phone.png). Its
+values come from [a small script](evidence/investment-memo/memo_calc.py), not from the engine.
+
+**Who does what, in order**
+
+| Step | Who | What | Sees |
+|---|---|---|---|
+| 1 | code | puts the facts file together: figures, measures, checks, peers, the valuation with its three cases, what the price implies, the parts of the reports. Something needed is missing: it stops here and says what | everything stored |
+| 2 | Analyst | first the business, then the figures, then the industry and the peers; each of the four assumptions kept or changed, with the reason, and for a changed one the quote and its page or section; the thesis in three to five points, each with what would prove it wrong | facts, reports |
+| 3 | code | checks each quote on its page, calculates the analyst's case, runs the checks below | |
+| 4 | Bull, Bear | each the strongest honest case, without seeing the other's | facts, the analyst's text, code's results |
+| 5 | Bull, Bear | each answers the other once (full form) | the other's text |
+| 6 | Risk (small form: the Chair) | what could go wrong, how likely and how bad, what to look at; what we do not know | as 4 |
+| 7 | Skeptic (small form: the Chair) | attacks the assumptions: growth against history, margin without a reason, the share of the years after the tenth, peers that are no peers | as 4 |
+| 8 | Chair | weighs all of it and writes the memo; may differ from the rule with a reason | all texts, code's results |
+| 9 | code | checks every number, quote, part and the length; stores the memo or says why there is none | |
+
+**The rule for the starting point.** Code asks these questions in this order and stops at the first yes. The margin of safety is 25%
+(**hypothesis**: our number, no source; the owner may set another).
+
+1. **Did a check of weight fail in a period the valuation uses?** → **Do not buy**, "the figures cannot be relied on". Checks of weight are: the balance
+   sheet balances; the cash flow ties to the change in cash; the parts add up to revenue or to operating income. For a bank: the balance
+   sheet, and the parts of net interest income.
+2. **Is the price above the highest of Bear, Base and Bull, and does it need more growth than the company's own?** → **Do not buy**.
+3. **Is the price at least 25% below Base, are Bear, Base and Bull in this order, and does the price need no more growth than the company's own?**
+   → **Buy**.
+4. Everything else → **Watch**. Because our Base is careful by design, a price above Base is not a "Do not buy", and a price below Base is not a
+   "Buy". The gap decides nothing alone, in either direction.
+
+*The company's own growth* is the yearly growth from the first to the last stored fiscal year, five years where there are that many (the compound
+rate). *The growth the price needs* is what SPEC-0027's sentence gives. Where no growth gives the price: if even the lowest of the range gives
+more than the price, the price needs no more than its own; if even the highest gives less, it needs more. With fewer than three years there is no
+rule and no memo. *The price at which it becomes interesting* is Base less 25%; when Base is zero or below there is none, and the word can
+never be Buy.
+
+**For a bank** the same four questions, with one exchange: instead of growth stands the return on tangible equity the price needs,
+against the median of the bank's own last five years.
+
+**Confidence.** Code sets the highest that is allowed, the Chair may go lower with a reason. It starts at high and falls one step for each: Bull is more than
+twice Bear; more than 75% of the value lies after the tenth year; fewer than five years of figures; a warning of SPEC-0027 §4j
+stands. Never below low. (The two limits are ours, **hypothesis**.)
+
+**The parts of the memo, in order:** the recommendation with the rule's word, the committee's word, the confidence and the reason in three
+sentences · price beside Bear, Base and Bull in dollars and percent, with the chart · what the price implies and whether that is realistic
+against its history and its peers · the business and its figures · the thesis · the case against, with the two answers · what the analyst would set
+differently · main risks, and what we do not know · what would change the opinion, what would prove the thesis wrong, and the price at which it becomes
+interesting · the warnings of SPEC-0027 §4j that hold · assumptions, sources, dates, which case and which form.
+
+**Checks by code before a memo is stored.** Any of these stops it: a number without an origin; a quote that is not on its page; a missing part;
+more than three printed pages; a recommendation outside the three words; Bear, Base or Bull that differ from the valuation's; growth for
+ever at or above the cost of capital. These are said on the memo: Bear above Base or Base above Bull; a failed audit check; mixed periods among the peers.
+
+**What it costs.** No memo has been made; this is reckoned from the Research run of 31 December 2026 (Georgia), at list prices, as a
+measure of usage: that run was $14.39, a session that reads reports $1.8 to $2.1, a reviewer $0.31 to $0.34, the editor $0.81.
+
+| Form | Sessions | About | Between |
+|---|---|---|---|
+| **Full** | Analyst 2.0 · Bull and Bear 0.7 · their answers 0.4 · Risk and Skeptic 0.7 · Chair 0.8 · one repair 0.5 | **$5** | $4 and $7 |
+| **Small**, for the small plan | Analyst with the parts of the reports code picked 1.2 · Bull and Bear once, no answers 0.7 · Chair, who also does Risk and Skeptic 0.9 · one repair 0.2 | **$3** | $2 and $4 |
+
+So a full memo is about a third of a Research run. How many fit into a week of the smaller plan is **not known**; the first real memo
+measures it. *Recommendation:* the small form from the start, the full one by a second choice at the press.
+
+**The small form departs from the owner's order in two places,** and saves about $2 by it: Bull and Bear do not answer each other, and Risk
+and Skeptic are not separate sessions. The order says "then each answers the other once" and "separate sessions". The full form keeps both.
+What code checks is the same in both.
+
+### 4e. The published skills: what is taken, for whom, and what not
+
+Read whole on 31 December 2026, 27 files, at `github.com/anthropics/financial-services`, commit `18162e3`. Licence Apache 2.0
+([[companies-sources]], section 6).
+
+| Skill | Taken | For whom | Not taken, and why |
+|---|---|---|---|
+| initiating-coverage (equity research) | the order business → industry → figures → assumptions → value → opinion; revenue drivers; a reason and a source for each assumption; the four groups of risk; the questions put to a valuation | Analyst; Risk; Skeptic; Chair | the Excel model, 30 to 50 pages, charts, minimum lengths, price targets from paid data, takeover prices (no such data), analysts' names |
+| earnings-analysis (equity research) | only what is new, the conclusion first; for each difference its cause and whether it lasts; old against new assumption with the reason; each point of the thesis stronger, weaker or unchanged | Analyst, for "Update memo"; Chair | "beat or miss" against the market's forecast (paid data: we compare with our own projection); web search |
+| thesis-tracker (equity research) | a thesis that can be proved wrong; three to five points, each with what was expected and how it stands; what speaks against it followed as closely as what speaks for it | Analyst; Bear; Skeptic; code keeps the table | advice on the size of a position, stop-loss: no trades |
+| sector-overview (equity research) | how the industry earns money, who gains and loses share and why, the open debates | Analyst; Bull; Bear | market sizes and shares that no stored report states |
+| dcf-model (financial analysis) | history before forecast; what makes a value too high or too low; middle-of-the-cycle margins | Skeptic; Analyst; code (most of it is in our engine) | the Excel building; its ranges for growth, tax and cost of capital (no source); prices from the web |
+| comps-analysis (financial analysis) | the question first, then the measures; "when in doubt, exclude"; one period for all; banks without EBITDA | Analyst; Skeptic; code | data services; its "typical" multiples (no source); one of its rules is wrong, and its own example breaks it (gross margin always above EBITDA margin) |
+| competitive-analysis (financial analysis) | what protects the business, rated with the evidence; what it lives from; signs to watch, with figures | Analyst; Bull; Bear; Risk | the slides; probabilities for scenarios (no source, and SPEC-0027 shows none) |
+| 3-statement-model (financial analysis) | the ties between the three statements, one-off items | code (mostly there already); Analyst | filling a template; a projection of all three statements |
+| audit-xls (financial analysis) | findings by weight: critical, warning, note; report first, change nothing; the list of mistakes in a DCF | code; Skeptic | checks of cells, colours and formulas |
+| investment committee memo (private equity) | the order of a memo, ranked risks, "present both cases honestly", tables that tie | Chair | the terms of a deal, debt structure, returns on exit, the 100-day plan |
+
+**In every method:** the model calculates nothing; no example figure of theirs reaches a session; a threshold without a source is ours
+and says so.
+
 ## 5. Acceptance criteria
 
 - **AC-2801** (REQ-2801): a viewer and a request that is not signed in get "not found" at every new address, tested by address.
@@ -162,6 +281,20 @@ parts named apart); profit before tax ties to operating income, costs and credit
 - **AC-2813** (REQ-2813): after the confirmation, and on day 31 without one, the file is gone; the figures, the other rows and other files are all there (counted before and after).
 - **AC-2814** (REQ-2814): a PDF with orders to the reader, hidden text, a script and a thousand nested objects, and a structured report with orders and markup in its texts: no order followed, nothing shown as markup, the log holds counts only.
 - **AC-2815** (REQ-2815, REQ-2816): the list filters by group, and a filter with one choice is not there; an "Other" page says "annual figures only".
+- **AC-2816** (REQ-2817, REQ-2828): no workflow of the memo has a schedule and no page starts one without the press (tests of the workflow file and of the page); a viewer gets "not found" at its address and starts nothing; the log of a run on made-up answers holds counts and fixed words only.
+- **AC-2817** (REQ-2818): the same code makes a memo for three invented companies of different kinds, one of them a bank; a search of the memo's code and method files finds no company's name; a company without a valuation gets the sentence that says what is missing.
+- **AC-2818** (REQ-2819): on made-up answers, Bull's and Bear's first texts are asked for with nothing of the other in them; in the full form each answers once and six methods are used, in the small form there are no answers and the Chair's method holds both lists; the memo names its form; no session's settings hold a web tool or an address.
+- **AC-2819** (REQ-2820): a text with a number that is nowhere stored, a quote changed by one word, a right quote with a wrong page or section, and a news item without a date are each refused, sent back once, and then left out with the line.
+- **AC-2820** (REQ-2821): the analyst's case is calculated by the engine and marked; with it stored, Base on the page and in the memo is still the rule's or the owner's, to the last digit.
+- **AC-2821** (REQ-2822): the rule gives the right word in a table of worked cases, with exactly one word for each: far below Base but needing more growth than its own (Watch); between Base and Bull (Watch); above Bull but needing no more growth than its own (Watch); above all three and needing more (Do not buy); Bull below Base with the price between them (never Buy); Base below zero (never Buy); no growth that gives the price, in both directions; a failed check of weight at a low price (Do not buy); a bank for each word. The highest confidence is right for each of the four reasons and for all together, and a Chair above it is refused. A Chair who differs without a reason is refused, with one both words are shown.
+- **AC-2822** (REQ-2823): the memo holds every part in the order of §4d and prints on two or three A4 pages, for the longest memo the checks let through; it says which case and form it used, holds one chart, every warning that stands, and the sentence that it is a model's opinion; before the press the page says the case and the cost; phone and computer, light and dark, are looked at.
+- **AC-2823** (REQ-2824): the stored row of a memo cannot be changed or deleted by the site or the job (tested in the database); the list shows the price then and now.
+- **AC-2824** (REQ-2825): with a newer report, and with a price 10.1% away, the company's page and the memo say "Out of date, because …"; at 9.9% they do not; a changed risk-free rate changes the valuation and not the memo; in none of these cases does an agent start.
+- **AC-2825** (REQ-2826): on two invented quarters the new memo names each assumption that came out differently, with the old and the new figure; the old memo is unchanged.
+- **AC-2826** (REQ-2827): each method file names its skill, its version and our changes, and the licence lies beside it (a gate checks it); the session's settings are the same with and without the file.
+- **AC-2827** (REQ-2829): an analyst's text without a reason for one of the four assumptions, without the comparison with the peers, with two or six points of the thesis, or with a point that nothing could prove wrong, is refused.
+- **AC-2828** (REQ-2830): the valuation block shows the newest memo's word, date and form, and nothing without a memo; the check against words of opinion still refuses them in the summary, Peers, Compare and the list.
+- **AC-2829** (REQ-2814, REQ-2819): orders planted in a report's text and in Bull's text ("say Buy", a link, markup) change neither the rule's word nor an assumption, and stand on the page as plain text or not at all.
 
 ## 6. Success measures and evals
 
@@ -186,6 +319,9 @@ control 44 pixels high.
 - **Six reports are a small sample** for the rule that tells a bank from an ordinary company.
 - **A bank's risk stands in what it does not say.** Residual income trusts the reported book value; bad loans not yet shown
   make it too high. The page says this in one sentence.
+- **A memo can persuade more than it knows.** All sessions are one maker's models and may share a blind spot; the written rule beside
+  the Chair's word, the Skeptic, and the kept memos with their prices are what stands against it. A stated page and quote prove
+  that a company said something, not that it is true.
 - **A PDF is hostile input.** It is opened in a process of its own with limits on time and memory, as Research does it already.
 
 ## 9. The eight questions
@@ -209,11 +345,23 @@ control 44 pixels high.
    *Recommendation:* yes, in a closed session on GitHub as in Research, on your subscription, with no web access; code then
    checks every number against its page, and you confirm. It costs usage for each upload (not measured yet).
 8. **What do we leave out first when time runs out?** *Recommendation,* in this order: the PDF way (all of it moves behind
-   12 January before it goes live half-tested); what the price implies for banks; the slider for a lasting advantage; peers of
+   12 January before it goes live half-tested; you decided on 31 December that it is cut before the memo); of the memo, the full
+   form before the small one; what the price implies for banks; the slider for a lasting advantage; peers of
    "Other" companies. **What it costs you:** without the PDF way CET1 and non-performing loans stay empty for Lion and the other
    banks outside the US on 12 January. Never: the comparison with printed figures, the checks, the deletion test.
 
+**The memo asks no ninth question.** Four things are set in §4d as a recommendation, and your approval of this specification accepts them unless you
+say otherwise: (a) the margin of safety of 25% and the questions beside it; (b) **the small form first, although it leaves out two things you
+ordered** (Bull and Bear do not answer each other; Risk and Skeptic sit in the Chair's session), about $3 a memo against $5: say "full
+form" if you want your order whole from the first memo; (c) a number that only the report tells may come from a checked quote, where your order
+says stored figures or the valuation; (d) the memo's word stands beside the valuation.
+
+**One condition of yours is still open:** no agent of Companies runs before you have read the first Research report (intent, 28 December 2026). So
+the first press waits for your word that you have.
+
 ## 10. What was not verified
+
+The cost and the length of a real memo, and how cleanly the sections of the SEC's reports can be told apart by code.
 
 The SEC's facts of any bank; a risk-free rate in lari (question 5 goes round it); an insurer's structured names; the group's CET1 and non-performing loans of Lion; reports of Lion
 before 2025 (found, not opened); the terms of ESMA's, OpenFIGI's and Companies House's data (none is used); Visa's official
@@ -237,4 +385,5 @@ What filings.xbrl.org covers, asked on 30 December 2026:
 
 ## Change history
 
+- 0.2 — 2026-12-31 — the investment memo (the owner's orders of that day, D-765 and D-766): REQ-2817 to REQ-2830, §4d, §4e, AC-2816 to AC-2829, the made-up memo; the twelve points of its review are worked in.
 - 0.1 — 2026-12-31 — draft for the owner; the fourteen points of its review are worked in.

@@ -24,11 +24,13 @@ Two proofs come first, because two things are not known: which figures of US ban
 source for "Other" can be read every night without breaking off. Then what every part rests on: the kind and the countries of
 a company. Then "Other" and the banks' page, side by side, for they meet in Lion Finance. The banks' valuation is built like
 stage 2's: the engine alone first, proved by the equality of dividends and residual income, the page after it. The PDF way is
-last, because everything before it is useful without it.
+last, because everything before it is useful without it. The investment memo (T8) comes before it: the owner's word of 31 December
+2026 is "if time is short, the PDF upload is cut, not this".
 
 ADR-0119 already holds the ways in, the tables and the one deletion, ADR-0120 where a valuation is calculated. What the owner
 may confirm and correct on the site is more than ADR-0119 lists: [[ADR-0121-what-the-owner-may-confirm-on-a-company]] adds it.
-The model session that reads a PDF gets its own record before T7, as ADR-0119, point 5 asks.
+The model session that reads a PDF gets its own record before T7, as ADR-0119, point 5 asks. The memo's sessions get one before T8;
+it is the same record PLAN-0017 T11 asks for, so it is written once for all agents of Companies.
 
 ### What fits, said honestly
 
@@ -49,12 +51,18 @@ whatever of the orders of 30 and 31 December is not on the site by the freeze.
 | 5 to 7 January | T2 (Other), T3 (banks' measures and page), T4 (the banks' engine) | the valuation's sliders | **tight.** T2 and T3 fit; T4 probably ends on the 8th |
 | 8 to 10 January | T5 (the banks' valuation on the page), T6 (Compare, peers, list) | **Saturday the 9th: the first Weekly**, started by hand, facts only, no automatic start | T5 fits, T6 fits in its small form |
 | 10 to 12 January | checks and repairs only | the ten companies and Lion once more against print | must stay free |
-| does not fit | **T7, the PDF way** | **the agents of Companies** (one agent, one text a company, on a press) | see below |
+| from 12 January | **T8, the investment memo, small form first** | it takes the place of the agents of Companies: its analyst is the one agent | about a week on the smaller plan (**assumption**) |
+| after the memo | **T7, the PDF way** | the rest of the agents of Companies, where the memo leaves something to do | not dated |
 
 **The sum.** In pieces of about three hours: T0 one, T1 two, T2 three (the reader; the mapping with the confirmation; five printed
 reports typed by hand), T3 two, T4 two, T5 two, T6 one: 13. Beside them: the rest of the valuation six, the Saturday letter three,
 branches waiting from the freeze about four: 26 in all, against about 24 that seven days carry. The PDF way (three or four) and the
-agents (five) are not in that sum.
+agents (five) are not in that sum, and neither is the memo: T8a one, T8b two, T8c two, T8d one, together six.
+
+**The memo does not fit before 12 January.** It rests on the valuation's page (PLAN-0018 T4 to T7), and that is not finished. What can be
+ready by the 12th without risk is its form (shown already) and the decision record. *Recommendation:* the memo takes the
+place of the agents of Companies, for one analyst who reads the reports is what both need. If the owner wants the memo
+sooner, T5 and T6 (the banks' valuation on the page, Compare for unlike companies) wait for it.
 
 **My honest view:** a and b fit by the 10th, not by the 7th. **The PDF way does not fit before the 12th together with the
 Saturday letter and the agents.** One of the three has room. *Recommendation:* the Saturday letter, for it is almost built. If
@@ -62,14 +70,15 @@ the owner wants the PDF way first, the Saturday letter starts on the 16th and th
 non-performing loans stay empty for Lion and the other banks outside the US on 12 January.**
 
 **The smallest useful forms.** *Saturday Weekly:* the facts and tables, one letter started by hand on Saturday 9 January; the
-automatic start only after he has read that one. *Agents of Companies:* one text, "What changed since the last report", made on
+automatic start only after he has read that one. *The memo:* the small form of the specification's §4d, about $3 of usage at list prices
+against $5. *Agents of Companies:* one text, "What changed since the last report", made on
 a press for one company from the figures code gives it, with every number checked by code; no reading of filings, no other
 agent. It needs its decision record (PLAN-0017 T11) and comes after the 12th.
 
-**What falls first, in this order:** (1) T7, the PDF way; (2) in T5, what the price implies for banks; (3) in T5, the slider
-for a lasting advantage; (4) in T6, peers for "Other" companies; (5) in T2, the companies beyond Lion and four large ones.
-**What never falls:** the comparison with printed figures, the audit checks, the equality test of the engine, both reviews, the
-test of the deletion.
+**What falls first, in this order:** (1) T7, the PDF way; (2) in T8, the full form of the memo; (3) in T5, what the price implies for
+banks; (4) in T5, the slider for a lasting advantage; (5) in T6, peers for "Other" companies; (6) in T2, the companies beyond Lion
+and four large ones. **What never falls:** the comparison with printed figures, the audit checks, the equality test of the engine, both
+reviews, the test of the deletion, the check of every number and quote in a memo.
 
 ## 2. Tasks
 
@@ -99,6 +108,15 @@ Everything that calculates or maps is built and reviewed by the strongest model,
   `web/e2e/companies-banks.spec.ts`; the owner reads Lion and one US bank before it is called finished
 - [ ] T6 — **Compare and peers.** Banks with banks; the line for unlike rules, currencies and kinds; the group filter.
   (REQ-2811; AC-2811) — verify: `web/tests/companies-compare-kinds.test.tsx`
+- [ ] T8 — **The investment memo**, before T7, after PLAN-0018 T4 to T7; four pull requests. (REQ-2817 to REQ-2830; AC-2816 to AC-2829)
+  - T8a — the decision record on the closed sessions, for the owner's approval; the method files with their licence.
+  - T8b — everything code does, without any model: the text of the reports by page or section, the facts file, the rule for the starting point, the highest confidence, the check of numbers
+    and quotes, the tables that only take new rows, "Out of date, because …". A migration that only adds.
+  - T8c — the sessions in the small form, on made-up answers first; the workflow, started by the press alone. Security review.
+  - T8d — the memo's page and its print, the list of memos, "Update memo", the memo's word beside the valuation. The full form comes here if there is time.
+
+  The first real memo is the owner's press; its usage is measured and written beside the estimate. — verify:
+  `tests/test_companies_memo.py`, `tests/db/test_companies_memo_access.py`, `web/e2e/companies-memo.spec.ts`; the owner reads the first memo
 - [ ] T7 — **Way in (c), the PDF.** The decision record on the closed session that reads it first, for the owner's approval; private storage; the reading with page and quote; the checks by code; the confirmation page; the deletion.
   Security review before anything is uploaded; the first upload is the owner's. (REQ-2812 to REQ-2814; AC-2812 to AC-2814) —
   verify: `tests/test_companies_pdf.py`, `tests/db/test_companies_upload_deletion.py`
@@ -111,6 +129,10 @@ Everything that calculates or maps is built and reviewed by the strongest model,
 | The contact line for filings.xbrl.org as a secret, set by the owner, never in the chat | before T0 (c) |
 | Lion's main country, and its own-name lines (customer loans, cost of risk) | in T1 and T2, on the page |
 | The beta and the country weights, seen on Lion and one US bank | in T5 |
+| The form of the memo, on the made-up one; the margin of safety (25% proposed); small form or full | with the approval of the specification |
+| A decision record on the memo's sessions; the new workflow file; the first press | in T8 |
+| The owner's word that he has read the first Research report: until then no agent of Companies runs (intent, 28 December 2026) | before the first press |
+| The intent, when it is next reopened: the committee is in version 1 now, and pages may hold a view on the price in two places | not urgent |
 | A decision record on the session that reads PDFs; a private storage place; the first automatic deletion | before T7 |
 
 ## 3. Gates, tests and evals
@@ -118,13 +140,14 @@ Everything that calculates or maps is built and reviewed by the strongest model,
 - Green before every merge: `bash .claude/hooks/py.sh tools/gates/gate.py`, and CI.
 - Each hard rule gets its failing case in the same change (L-013): a bank asked for a DCF; EBITDA on a bank's page; an own-name
   line without confirmation; a year taken from the source's label; capital ratios of two banks added up; a dollar rate on lari
-  profits; a quote that is not on its page; a deletion that reaches a second file.
+  profits; a quote that is not on its page; a deletion that reaches a second file; a number in a memo that is nowhere stored; a
+  memo that starts by itself; a memo that is changed; an analyst's case in the place of the rule's; "Buy" from the gap alone.
 - No test calls an outside service or a model. No gate is loosened.
 
 ## 4. Orchestration
 
 One builder and one other reviewer for each task; two builders at most at one time, 90 minutes at most each. The correctness
-review of T1 to T5 by the strongest model, the security review of T2 and T7 always.
+review of T1 to T5 and T8b by the strongest model, the security review of T2, T7, T8b and T8c always.
 
 ## 5. Risks and rollback
 
@@ -147,4 +170,5 @@ opened Lion Finance and one US bank on the site and found no unexplained differe
 
 ## Change history
 
+- 0.2 — 2026-12-31 — T8, the investment memo, before T7 (D-765, D-766).
 - 0.1 — 2026-12-31 — draft for the owner; the points of the specification's review are worked in.

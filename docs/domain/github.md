@@ -77,3 +77,5 @@ read 2026-11-29 (used by [[SPEC-0005-portfolio-and-watchlist]]).
 - Concurrency: "any existing `pending` job or workflow in the same concurrency group will be canceled and the new
   queued job or workflow will take its place" (the default `queue: single`). So a backfill run must not depend on its
   own input alone: it also backfills every tracked ticker that still has no prices.
+- Concurrency, `queue: max` (same page, read 2026-12-31): "`max`: Up to 100 jobs or workflow runs can be `pending` in the
+  concurrency group." The Companies workflow uses it, so that the daily check does not take the place of a waiting reading.
