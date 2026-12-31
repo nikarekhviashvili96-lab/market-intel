@@ -1247,7 +1247,8 @@
       ]
      }
     }
-   ]
+   ],
+   "note": "Ranked by assets among the banks of 2025-12-31 only. Of another date, and not ranked with them: Teasdale Bank (2025-06)."
   },
   "soundness": {
    "years": [
@@ -1327,7 +1328,8 @@
         3
        ]
       }
-     ]
+     ],
+     "other_dates": []
     },
     {
      "label": "Tier 1 capital ratio",
@@ -1398,7 +1400,8 @@
         3
        ]
       }
-     ]
+     ],
+     "other_dates": []
     },
     {
      "label": "CET1 ratio",
@@ -1445,7 +1448,8 @@
        "shown": null,
        "hosts": []
       }
-     ]
+     ],
+     "other_dates": []
     },
     {
      "label": "Non-performing loans",
@@ -1518,7 +1522,8 @@
         3
        ]
       }
-     ]
+     ],
+     "other_dates": []
     },
     {
      "label": "Provisions to non-performing loans",
@@ -1565,7 +1570,8 @@
        "shown": null,
        "hosts": []
       }
-     ]
+     ],
+     "other_dates": []
     },
     {
      "label": "Return on assets",
@@ -1636,7 +1642,8 @@
         3
        ]
       }
-     ]
+     ],
+     "other_dates": []
     },
     {
      "label": "Return on equity",
@@ -1707,7 +1714,8 @@
         3
        ]
       }
-     ]
+     ],
+     "other_dates": []
     },
     {
      "label": "Liquidity coverage ratio",
@@ -1778,7 +1786,8 @@
         3
        ]
       }
-     ]
+     ],
+     "other_dates": []
     },
     {
      "label": "Net stable funding ratio",
@@ -1825,7 +1834,8 @@
        "shown": null,
        "hosts": []
       }
-     ]
+     ],
+     "other_dates": []
     }
    ],
    "apart": [
@@ -1892,7 +1902,8 @@
         6
        ]
       }
-     ]
+     ],
+     "other_dates": []
     }
    ]
   },
