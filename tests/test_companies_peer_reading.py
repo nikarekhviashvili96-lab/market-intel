@@ -7,7 +7,9 @@ from __future__ import annotations
 import datetime as dt
 import inspect
 import json
+from collections import Counter
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -18,6 +20,7 @@ from tests.test_companies_peers import World
 
 GADGETS = "we make gadgets and widgets and sprockets, and gadgets again"
 TRACTORS = "we build tractors and ploughs and harrows, and tractors again"
+MIGRATION = (Path(__file__).resolve().parents[1] / "supabase" / "migrations" / "20261231000900_spec0026_peer_score.sql").read_text(encoding="utf-8")
 
 
 @pytest.fixture()
@@ -160,6 +163,15 @@ def test_the_site_company_is_never_stored_with_the_figures_of_its_own_reading(wo
     world.amounts[1] = 7 * 10**9  # the frames give it another revenue than the site's reading
     world.run()
     assert {row["revenue"] for row in world.db.tables["filers"] if row["cik"] == "1"} == {Decimal(7 * 10**9)}
+
+
+def test_the_words_kept_of_a_description_are_all_it_has_and_of_a_very_long_one_the_most_used() -> None:
+    few = Counter({"gadgets": 3, "widgets": 1})
+    assert peers.bag(few) == {"gadgets": 3, "widgets": 1}
+    many = Counter({f"{'w' * 12}{n:06d}": 1 + (n < 5) for n in range(4000)})
+    kept = peers.bag(many)
+    assert len(kept) <= peers.MOST_WORDS and len(json.dumps(kept)) <= peers.WORDS_LETTERS and all(f"{'w' * 12}{n:06d}" in kept for n in range(5))
+    assert f"length(words) <= {peers.WORDS_LETTERS})" in MIGRATION, "the table takes what the code keeps"
 
 
 def test_the_job_has_no_word_for_the_owners_choices() -> None:

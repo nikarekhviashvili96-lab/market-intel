@@ -173,7 +173,7 @@ def test_a_run_with_the_new_rule_writes_with_the_jobs_rights_and_leaves_his_choi
     s.refused("select 1 from companies.peer_choices", (), error=E.InsufficientPrivilege)
 
 
-@pytest.mark.parametrize("wrong", [{"public_float": 0}, {"margin": 100}, {"growth": -1}, {"words": "[]"}, {"words": '{"gadgets": "' + "9" * 4000 + '"}'}])
+@pytest.mark.parametrize("wrong", [{"public_float": 0}, {"margin": 100}, {"growth": -1}, {"words": "[]"}, {"words": '{"gadgets": "' + "9" * 30000 + '"}'}])
 def test_a_fact_for_the_score_that_cannot_be_is_refused(s, wrong: dict[str, Any]) -> None:
     s.role(JOB)
     s.refused(*insert("filers", {"cik": "10", "name": "Invented", **wrong}), error=E.CheckViolation)

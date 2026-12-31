@@ -43,9 +43,9 @@ alter table companies.filers
   add column public_float numeric check (public_float > 0 and public_float < 'infinity'),  -- US dollars, the SEC's dei:EntityPublicFloat; its day differs by company
   add column margin numeric check (margin > -100 and margin < 100),  -- operating income of the year by its revenue
   add column growth numeric check (growth > -1 and growth < 1000),  -- revenue of the year by the one before, less one
-  -- of its description of the business (Item 1 of the annual report in `report`): {"word": how often, …}, its 150 most used words of plain
-  -- letters, of which at most 40 words weigh in a likeness; never the text. Empty object: read, and no description found
-  add column words text check (jsonb_typeof(words::jsonb) = 'object' and length(words) <= 4000),
+  -- of its description of the business (Item 1 of the annual report in `report`): {"word": how often, …}, its words of plain letters
+  -- (at most 2,000 of them), of which at most 40 words weigh in a likeness; never the text. Empty object: read, and no description found
+  add column words text check (jsonb_typeof(words::jsonb) = 'object' and length(words) <= 30000),
   -- the day its annual report was last asked for the words and the names it gives, whatever came: with no words beside it, it could not be read
   add column read_on date;
 

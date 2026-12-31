@@ -12,8 +12,8 @@ What is known of the others stands in companies.filers, one row whenever somethi
 The better choice (ingest/companies/peer_score.py; D-769 point 4) takes over company by company, and only where migration 20261231000900 is
 applied; without it one line says so and everything is as before. What it needs more:
   the facts     public float, margin and growth of every company, from ten more frames a run;
-  the reading   the newest annual report of other companies, each once in YEAR days: the MOST_WORDS most used words of its description of the
-                business with their counts (never the text) and the competitors it names with their passages. First the companies on the site
+  the reading   the newest annual report of other companies, each once in YEAR days: the words of its description of the business with their
+                counts (never the text; all of them, up to MOST_WORDS: see `bag`) and the competitors it names with their passages. First the companies on the site
                 and those they name, then the candidates of each company on the site in turn (the same wide industry group, the nearest code
                 and then the nearest size first), then the largest. At most MOST_READS reports a run and READ_SECONDS seconds, whichever
                 comes first; what is read is stored report by report, and the next run goes on. Two questions a report at the reader's pace
@@ -67,8 +67,8 @@ READ_SECONDS = 240.0  # of a run for them: the job has thirty minutes and took s
 YEAR = 365  # days after which a company's newest annual report is read again
 RETRY_DAYS = 7  # days after which a report that could not be read is asked again
 ENOUGH_READ = 25  # candidates of a company whose reports were tried before the new rule may take over; fewer when it has fewer
-MOST_WORDS = 150  # words kept of one description, the most used, with their counts
-WORDS_LETTERS = 4000  # of them as the table takes them
+MOST_WORDS = 2000  # words kept of one description with their counts: all it has, as a rule (the ten of run 52967965137 had 485 to 1,287)
+WORDS_LETTERS = 30_000  # of them as the table takes them (the longest of those ten: 19,124)
 
 NAMED, SAME, NEXT, FAR, BROAD, SIZE = "named", "same code", "related code", "same code, other size", "broad code", "size"
 EVIDENCE = (NAMED, SAME, NEXT, FAR, BROAD, SIZE)  # the order in which they are proposed
@@ -254,7 +254,11 @@ def sizes(reader: sec.Reader, today: dt.date) -> dict[str, tuple[Decimal, dt.dat
 
 
 def bag(counts: Counter[str]) -> dict[str, int]:
-    """The MOST_WORDS most used words of a description with their counts, as few of them as the table's length takes."""
+    """The words of a description with their counts: all of them, and of one longer than MOST_WORDS or than the table takes the most used.
+    The likeness weighs a word by its rarity among all descriptions read, which is not known when one is read, and the rare words are the
+    ones used once or twice: run 52967965137 kept the 150 most used only, and trades that have nothing in common became "the same
+    business" by words of every report. Measured on its ten reports: of the 40 words that weigh, 6 stayed the same with 150 kept, 22 with
+    600, 36 with 1,000, and all with the whole."""
     kept = dict(sorted(counts.items(), key=lambda one: (-one[1], one[0]))[:MOST_WORDS])
     while len(json.dumps(kept)) > WORDS_LETTERS:
         kept.popitem()
