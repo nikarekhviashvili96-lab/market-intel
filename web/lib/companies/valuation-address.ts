@@ -103,6 +103,9 @@ const LATER = new RegExp(`^(${DRIVERS.join("|")})_(bear|base|bull)_year_\\d{1,2}
 const NAMES = new Map<string, [Field, Case]>([...SHARED.map((field): [string, [Field, Case]] => [field, [field, "base"]]), ...DRIVERS.flatMap((driver) => CASES.map((which): [string, [Field, Case]] => [`${driver}_${which}`, [driver, which]]))]);
 const CASE = "case";
 
+/** Is this name one of the valuation's own in an address? */
+export const ofAddress = (name: string): boolean => NAMES.has(name) || name === CASE || name === FROM || LATER.test(name);
+
 /** Both costs of debt from outside: the mark says which counts, and without one it is the cost itself (rule 5). */
 const inUse = (mine: Mine, from: string | null): Mine => (mine.shared?.[FROM] ? { ...mine, shared: { ...mine.shared, [FROM]: from ?? "cost" } } : mine);
 
@@ -116,7 +119,7 @@ export function readAddress(search: string): { mine: Mine; which: Case; wrong: s
   for (const [name, value] of new URLSearchParams(search)) {
     const known = NAMES.get(name);
     const short = value.length > 20 ? `${value.slice(0, 20)}…` : value;
-    if (!known && name !== CASE && name !== FROM && !LATER.test(name)) continue;
+    if (!ofAddress(name)) continue;
     if (seen.has(name)) wrong.push(`${name} stands there twice`);
     else if (known) {
       if (isValue(known[0], value)) mine = withMine(mine, ...known, value);
@@ -137,7 +140,7 @@ export function readAddress(search: string): { mine: Mine; which: Case; wrong: s
 /** The address with these values in it; whatever else it holds stays. */
 export function writeAddress(search: string, mine: Mine, which: Case): string {
   const params = new URLSearchParams(search);
-  for (const name of [...params.keys()]) if (NAMES.has(name) || name === CASE || name === FROM || LATER.test(name)) params.delete(name);
+  for (const name of [...params.keys()]) if (ofAddress(name)) params.delete(name);
   if (which !== "base") params.set(CASE, which);
   for (const [name, [field, of]] of NAMES) {
     const value = mineOf(mine, field, of);

@@ -11,6 +11,7 @@ import { cachedMany, ownerOnly } from "@/lib/cached";
 import { readAllRows } from "@/lib/paged";
 import { DGS10 } from "@/lib/registry";
 import { every, fits, loadClose, loadPeerSet, schema, type CompanyRow, type Db } from "./load";
+import type { Basis, Figures } from "./saved-valuations";
 import type { HandedClose, HandedOwn, HandedPeers, HandedPrices, HandedQuarter, StoredInputs } from "./valuation-service";
 
 const DAY_MS = 86_400_000;
@@ -60,6 +61,27 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
       own,
     };
   });
+
+/** The stored figures a saved case stands on (REQ-2729; ./saved-valuations): the same rows as above, without the closes and the peers. Only
+ *  amounts of the stored document whose suggestion is that very amount: nothing a rule makes. Asked inside `ownerOnly()` (./saved-load). */
+export async function basisOf(supabase: SupabaseClient, company: string): Promise<Omit<Basis, "rules_version" | "site_version">> {
+  const [[stored], close] = await Promise.all([
+    every<{ document: unknown }>(schema(supabase), "valuation_inputs_current", "document", ["company_id"], (query) => query.eq("company_id", company)),
+    loadClose(supabase, company),
+  ]);
+  const rate = await rateOf(supabase, close?.day ?? iso(Date.now()));
+  const document = (stored?.document ?? {}) as Record<string, unknown>;
+  const last = (Array.isArray(document.years) ? document.years.at(-1) : null) as Record<string, unknown> | null | undefined;
+  const text = (raw: unknown) => (typeof raw === "string" && raw.trim() ? raw : null);
+  const from: Record<keyof Figures, unknown> = {
+    cash: document.cash_and_investments, long_term_investments: last?.long_term_investments, debt: document.borrowings, pension_deficit: document.pension_deficit,
+    preferred_shares: document.preferred_shares, minority_interests: document.minority_interests, cover_shares: document.cover_shares,
+  };
+  return {
+    price: close?.close ?? null, price_day: close?.day ?? null, risk_free: rate?.value ?? null, risk_free_day: rate?.day ?? null,
+    report: text(document.filing), report_end: text(last?.end), figures: Object.fromEntries(Object.entries(from).filter(([, amount]) => text(amount) !== null)),
+  };
+}
 
 /** The stored yield of a day, the latest on or before it (SPEC-0027 §4c), in percent: the calculation takes any number for a percent, so a series whose registry row names another unit
  *  gives none, and so does a value that is no finite number. A stored yield has two decimals, and the shortest text of such a number is

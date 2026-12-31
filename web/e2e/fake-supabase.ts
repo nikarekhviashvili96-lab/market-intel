@@ -1,6 +1,7 @@
 // A stand-in for Supabase during the browser checks (PLAN-0001 T8): it answers the few auth and data-API calls the site
 // makes, with the T1 FRED recording as data, so the checks run the same on every machine and in CI with no project,
 // no key and no network. Only what the site calls is answered; anything else is a 404 the tests would notice.
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import path from "node:path";
@@ -9,6 +10,7 @@ import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
 import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers, withProposals, withQuarters, withRiver } from "./companies-sample";
+import { SAMPLE } from "./valuation-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1405,6 +1407,7 @@ let companyHidden: Record<string, unknown> | null = null;
 /** The stored list of the search ([ticker, name, exchange, cik]); empty, as before the job's first run, until a check puts one here. */
 let companyListings: [string, string, string | null, string][] = [];
 function resetTables() {
+  delete TABLES["companies.saved_valuations"];
   flagForToday(null);
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
@@ -2057,6 +2060,39 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     TABLES[name] = [...TABLES[name].filter((row) => !said.some((one) => one.company_id === row.company_id && one.peer_cik === row.peer_cik)), ...said.map((row) => ({ ...row, created_at: now }))];
     TABLES["companies.peer_choices"].push(...said.map((row) => ({ ...row, created_at: now })));
     return send(req, res, 201);
+  }
+
+  // SPEC-0027 REQ-2729, "Save my case": the table is not there until a check puts it in, as on a site whose database has not been changed yet.
+  // ?price= and ?cash= give ZZFORG another stored close and another amount in its document, as a later day would; /__fake/reset takes all away
+  if (req.method === "POST" && url.pathname === "/__fake/saved") {
+    TABLES["companies.saved_valuations"] ??= [];
+    const forge = TABLES["companies.company_list"].find((row) => row.ticker === "ZZFORG")!.id;
+    const document = structuredClone(SAMPLE.ZZFORG.request.document) as Record<string, unknown>;
+    if (url.searchParams.get("cash")) Object.assign(document, { cash_and_investments: url.searchParams.get("cash"), filing: "10-K filed Feb 9, 2027" });
+    TABLES["companies.valuation_inputs_current"] = [{ company_id: forge, document }];
+    const others = TABLES["companies.measures_current"].filter((row) => row.company_id !== forge || row.close_day === null || row.id !== 990_001);
+    TABLES["companies.measures_current"] = [...others, { ...others.find((row) => row.company_id === forge), id: 990_001, measure_id: "an invented close", close_day: "2026-12-31", close_price: url.searchParams.get("price") ?? "195.20" }];
+    return send(req, res, 204);
+  }
+  if (url.pathname === "/rest/v1/saved_valuations" && !TABLES["companies.saved_valuations"]) {
+    return send(req, res, 404, { code: "PGRST205", message: "Could not find the table in the schema cache", details: null, hint: null });
+  }
+  // the insert as companies.saved_valuations and its rules decide it: his alone, in his own name, no number and no time of his own; a saved
+  // case is whole and a mark holds the name alone
+  if (req.method === "POST" && url.pathname === "/rest/v1/saved_valuations" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table saved_valuations", details: null, hint: null });
+    const row = await readBody(req);
+    const about = ["company_id", "created_by", "name", "state"];
+    const held = ["inputs", "methods", "depth", "rules_version", "site_version", "price", "price_day", "risk_free", "risk_free_day", "report", "report_end", "figures"];
+    if (fakeRole !== "owner" || row.created_by !== USER.id || Object.keys(row).some((key) => ![...about, ...held].includes(key))) {
+      return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "saved_valuations"', details: null, hint: null });
+    }
+    if (row.state === "saved" ? ["inputs", "methods", "depth", "rules_version", "figures"].some((key) => row[key] == null) : held.some((key) => row[key] != null)) {
+      return send(req, res, 400, { code: "23514", message: "new row violates a check constraint of saved_valuations", details: null, hint: null });
+    }
+    const added = { ...Object.fromEntries(held.map((key) => [key, null])), ...row, id: randomUUID(), created_at: new Date().toISOString() };
+    TABLES["companies.saved_valuations"].unshift(added);
+    return send(req, res, 201, String(req.headers.accept ?? "").includes("vnd.pgrst.object") ? added : [added]);
   }
 
   // PLAN-0011 T8 (SPEC-0020 REQ-2004, ADR-0107): the insert of one week's two percentages, as the table and its
