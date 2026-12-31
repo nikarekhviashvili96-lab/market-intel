@@ -19,7 +19,7 @@ from tests.test_research_plan import answer as plan_answer
 from tests.test_research_report import edited, ready, sentence, text_block  # noqa: F401 — `ready` is a fixture
 from tests.test_research_rounds import LOCAL, NOW, REQUEST, folder, said, searched, statement, write  # noqa: F401 — `folder` is a fixture
 
-SEARCHES = ("deposit fund size", "deposit fund assets", LOCAL)
+SEARCHES = ("deposit fund size", "site:bank.gov.ge deposit fund", LOCAL)
 
 
 def line(answered: int, no_figure: int = 0, not_found: int = 0, still_open: int = 0) -> str:
@@ -60,7 +60,7 @@ FINE = {"value": "1,500 lari", "date": None, "applies": "now"}
     (True, [statement("q1")] * 5, True, gaps.NO_FIGURE),  # however many, and however often it was searched
     (True, [about("q1", date=None)], False, gaps.NO_FIGURE),  # the figure, without its date
     (True, [about("q1", date="December 2019")], False, gaps.NO_FIGURE),  # a date no document holds: the check takes it away
-    (True, [about("q1", value="999 billion lari")], False, gaps.NO_FIGURE),  # a figure that does not stand in the quotation: the same
+    (True, [{**about("q1", value="999 billion lari"), "text": "Total assets were large."}], False, gaps.NO_FIGURE),  # a figure that does not stand in the quotation: the same
     (True, [about("q1", applies="later")], False, gaps.NO_FIGURE),
     (True, [], True, gaps.NOT_FOUND), (False, [], True, gaps.NOT_FOUND),
     (True, [], False, gaps.OPEN), (False, [], False, gaps.OPEN),
@@ -104,7 +104,7 @@ def test_the_log_says_it_when_the_report_goes_on_and_after_the_doubts_again(fold
 
 
 @pytest.mark.usefixtures("outputs")
-@pytest.mark.parametrize(("wrong", "reason"), [(0, "no_answer"), (40, "too_many_failed")])
+@pytest.mark.parametrize(("wrong", "reason"), [(0, "no_answer"), (40, "no_answer")])
 def test_the_log_says_it_when_the_check_refuses(folder: Path, capsys: pytest.CaptureFixture[str], wrong: int, reason: str) -> None:  # noqa: F811
     answers(folder, {**{f"q{n}": [] for n in range(1, 19)}, "q9": [statement("q9", "The Bank supervises 4321 banks.")] * wrong}, ("q3",))
     code, said_ = log(folder, "reviewers", capsys)
@@ -147,7 +147,8 @@ def test_a_report_without_a_research_plan_has_no_such_line() -> None:
 
 # ── what refuses a report, and what does not ───────────────────────────────────────────────────────────────────────
 FIGURES = ("q1", "q2", "q3", "q4", "q5")
-NO_FIGURE, NOWHERE = "no figure of today with its date was confirmed", "something was found, but nothing of it is in this report"
+NO_FIGURE, NOWHERE = "no figure of today was found", 'what was found stands under "Also found"'
+NO_SEARCH = "no search in English, in the official language and at an authority's own site was named for it"
 
 
 def test_five_of_nine_main_questions_with_statements_but_no_figure_are_a_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -164,7 +165,8 @@ def test_five_of_nine_main_questions_with_statements_but_no_figure_are_a_report(
     assert code == 0 and (row.status, row.reason) == ("ok", None) and row.body is not None
     assert line(4, 5) in capsys.readouterr().out and row.log[0] == line(4, 5)
     titles = {q["id"]: q["title"] for q in rounds.the_plan(tmp_path).questions}
-    assert row.body["not_covered"].startswith("Not covered: " + "; ".join(f"{titles[q]} ({NO_FIGURE}: the size today; {NOWHERE})" for q in FIGURES) + "; ")
+    assert a.missing(row.body)[:5] == [f"{titles[q]} ({NO_FIGURE}: the size today; {NO_SEARCH})" for q in FIGURES]
+    assert row.body["partial"]["partly"][:5] == [titles[q] for q in FIGURES] and row.body["partial"]["open"] == [], "neither answered nor open"
     assert not {titles[q] for q in FIGURES} & {x["question"] for x in row.body["glance"]}
     assert row.body["record"]["counts"]["main_questions_answered"] == 4  # the record still says how many have their figure
 
@@ -186,36 +188,38 @@ def test_a_question_without_its_figure_still_goes_out_again(folder: Path) -> Non
 
 def test_not_covered_tells_the_four_cases_apart(ready: Path) -> None:  # noqa: F811
     """Nothing found; statements without the figure; the figure without its date; and a question that asks for none."""
-    marked(ready, "q2", "q3", "q4")
+    marked(ready, "q2", "q3", figure="the fees paid today")
+    marked(ready, "q4")
     answers(ready, {"q2": [], "q4": [about("q4", date=None)], "q5": []})
     reviewed(ready)
     write(ready, roles.EDITOR, edited())
     row = store.judge(joined.join(ready, REQUEST, "77"), REQUEST, "77")
-    assert row.body is not None and row.body["not_covered"].startswith(
-        f"Not covered: Matter 1 (the figure sought, with its date: the assets today); Matter 2 ({NO_FIGURE}: the assets today; {NOWHERE}); "
-        f"Matter 3 (the date of the figure found; {NOWHERE}); Matter 4; Matter 0 ({NOWHERE}); ")
+    assert row.body is not None and row.body["not_covered"]["lines"] == [
+        f"Matter 1 (the figure sought: the fees paid today; {NO_SEARCH})", "Matter 4", f"Matter 2 ({NO_FIGURE}: the fees paid today; {NO_SEARCH})",
+        "Matter 3 (the date of its figure was not found)", f"Matter 0 ({NOWHERE})", f"Matter 5 ({NOWHERE})"]
 
 
 # ── what the reader is told of it ──────────────────────────────────────────────────────────────────────────────────
-def told(ready: Path, glance: str | None, *blocks: dict[str, Any]) -> tuple[list[str], str]:  # noqa: F811
+def told(ready: Path, glance: str | None, *blocks: dict[str, Any]) -> tuple[list[str], list[str]]:  # noqa: F811
     """The answers "At a glance" and the line "Not covered", when the editor gives q1 this line, resting on s1."""
     lines = [] if glance is None else [{"question": "q1", "answer": glance, "rests_on": ["s1"]}]
     write(ready, roles.EDITOR, edited(*blocks, glance=lines))
     body = store.judge(joined.join(ready, REQUEST, "77"), REQUEST, "77").body
     assert body is not None
-    return [x["answer"] for x in body["glance"]], body["not_covered"]
+    return [x["answer"] for x in body["glance"]], a.missing(body)
 
 
 @pytest.mark.parametrize(("given", "said_of_it"), [
-    (statement("q1", "Total assets were 250 billion lari.", 3, a.Q_FIGURE), NO_FIGURE + ": the assets today"),  # the text names an amount, its field none
-    (about("q1", value="999 billion lari"), NO_FIGURE + ": the assets today"),  # the check emptied the field
-    (about("q1", applies="later"), NO_FIGURE + ": the assets today"), (about("q1", date=None), "the date of the figure found")])
+    (statement("q1", "Total assets were 250 billion lari.", 3, a.Q_FIGURE), "the date of its figure was not found"),  # the text names an amount, its field none
+    ({**about("q1", value="999 billion lari"), "text": "Total assets were large."}, f"{NO_FIGURE}: the assets today; {NO_SEARCH}"),  # the check emptied the field
+    (about("q1", applies="later"), "the figure in force today was not found, only one for later"), (about("q1", date=None), "the date of its figure was not found")])
 def test_without_todays_figure_no_line_at_a_glance_reads_as_if_it_were(ready: Path, given: dict[str, Any], said_of_it: str) -> None:  # noqa: F811
     marked(ready, "q1")
     answers(ready, {"q1": [given]})
     reviewed(ready)
-    glance, not_covered = told(ready, "250 billion lari", text_block(sentence("Total assets were 250 billion lari.", "s1")))
-    assert glance == [] and not_covered.startswith(f"Not covered: Matter 0 ({said_of_it}); ")  # its sentence stands in a section
+    shown = "Total assets were large." if "large" in given["text"] else "Total assets were 250 billion lari."
+    glance, not_covered = told(ready, "250 billion lari", text_block(sentence(shown, "s1")))
+    assert glance == [] and f"Matter 0 ({said_of_it})" in not_covered  # its sentence stands in a section
 
 
 def test_with_todays_figure_the_line_stands(ready: Path) -> None:  # noqa: F811
@@ -223,7 +227,7 @@ def test_with_todays_figure_the_line_stands(ready: Path) -> None:  # noqa: F811
     answers(ready, {"q1": [about("q1")]})
     reviewed(ready)
     glance, not_covered = told(ready, "250 billion lari, December 2025")
-    assert glance == ["250 billion lari, December 2025"] and "Matter 0" not in not_covered
+    assert glance == ["250 billion lari, December 2025"] and not any("Matter 0" in x for x in not_covered)
 
 
 def test_a_line_with_a_later_figure_alone_falls_when_todays_finds_no_room(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
@@ -238,10 +242,10 @@ def test_a_line_with_a_later_figure_alone_falls_when_todays_finds_no_room(ready:
 def test_a_main_question_of_which_nothing_is_shown_is_named(ready: Path) -> None:  # noqa: F811
     """Its statement stands, its line fell and no section uses it: it stood nowhere. A side question is not named for it."""
     glance, not_covered = told(ready, "It is 4321 lari")
-    assert glance == [] and f"Matter 0 ({NOWHERE}); " in not_covered and "Matter 9" not in not_covered
+    assert glance == [] and f"Matter 0 ({NOWHERE})" in not_covered and not any("Matter 9" in x for x in not_covered)
     for shown_by in ({"glance": "Up to 1,500 lari a day"}, {"glance": None, "block": text_block(sentence("The fine is up to 1,500 lari.", "s1"))}):
         _, not_covered = told(ready, shown_by["glance"], *([shown_by["block"]] if "block" in shown_by else []))
-        assert "Matter 0" not in not_covered and f"Matter 1 ({NOWHERE})" in not_covered
+        assert not any("Matter 0" in x for x in not_covered) and f"Matter 1 ({NOWHERE})" in not_covered
 
 
 # ── how many go out again ──────────────────────────────────────────────────────────────────────────────────────────

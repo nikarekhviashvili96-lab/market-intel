@@ -412,6 +412,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       expect(at.sent).toEqual([]);
       await country.fill("Georgia");
       await expect(form.getByRole("alert"), "an answered complaint goes").toHaveCount(0);
+      await page.keyboard.press("Enter"); // takes the country and closes its list (e2e/research-country.spec.ts)
+      await expect(form.getByRole("option")).toHaveCount(0);
 
       // the topic: an example fills it and starts nothing; the list by keyboard and by touch; anything can be typed
       await form.getByRole("button", { name: "Open banking" }).click();
@@ -541,8 +543,9 @@ test("a site that cannot start says so at the button, and its own routes agree",
   await expect(page.getByRole("button", { name: "Start research" })).toBeDisabled();
   const direct = async (data: object) => { const r = await page.context().request.post(START, { data }); return [r.status(), await r.json()]; };
   expect(await direct({ country: "", topic: "aml" })).toEqual([400, { error: "Name a country." }]);
-  expect(await direct({ country: "Sampleland", topic: "aml", mode: "probe" })).toEqual([400, { error: "The request could not be read." }]);
-  expect(await direct({ country: "Sampleland", topic: "aml" })).toEqual([503, { error: "Start is not set up on this site." }]);
+  expect(await direct({ country: "Georgia", topic: "aml", mode: "probe" })).toEqual([400, { error: "The request could not be read." }]);
+  expect(await direct({ country: "Sampleland", topic: "aml" }), "not in the list").toEqual([400, { error: "No country found. Check the spelling." }]);
+  expect(await direct({ country: "Georgia", topic: "aml" })).toEqual([503, { error: "Start is not set up on this site." }]);
   await page.reload();
   await expect(page.getByTestId("research-empty"), "nothing was stored").toHaveText("Your reports will appear here.");
 });
@@ -623,6 +626,61 @@ test("a viewer's start and delete are not found, and nothing is read or deleted"
   await be("owner");
   await page.goto(LIST);
   await expect(page.getByTestId("research-failed"), "still stored").toContainText("Sampleland");
+});
+
+// The files are what the real code stores for made-up runs that did not go to their end (tests/test_research_keep_everything.py)
+for (const [way, says] of [["left-out", "7 of the 13 statements found"], ["not-reviewed", "had no second look by a reviewer"], ["no-text", "No text was written"], ["one-language", "There is no Georgian text"]]) {
+  test(`a run that did not go to its end is shown as a partial report: ${way}`, async ({ page }) => {
+    const body = JSON.parse(readFileSync(path.resolve(__dirname, `../tests/fixtures/research-kept-${way}.json`), "utf-8")) as object;
+    const { id } = await store(asked("Sampleland", 30), { body });
+    await logIn(page);
+    await site(page);
+    await page.goto(LIST);
+    await expect(page.getByTestId("issue-card")).toContainText("Partial report");
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${LIST}/${id}`);
+      await expect(page.getByTestId("research-partial")).toContainText(says);
+      if (way === "not-reviewed") await expect(page.getByTestId("research-not-reviewed").first()).toBeVisible();
+      if (way === "no-text") {
+        await expect(page.getByTestId("research-statement").first().getByRole("link")).toHaveAttribute("href", /^https:/);
+        await page.getByTestId("research-statement").first().getByRole("button").click();
+        await expect(page.getByTestId("research-source-panel")).toBeVisible();
+        await page.keyboard.press("Escape");
+      }
+      await scan(page, `${way} at ${width}`);
+      await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); });
+      await pictures(page, `kept-${way}`, width, true);
+    }
+  });
+}
+
+test("the run of 30 December by its numbers: press at its sentences, and what no sentence uses in a closed list", async ({ page }) => {
+  test.setTimeout(120_000); // a long page: four scans and four pictures at each width
+  const body = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/research-kept-press.json"), "utf-8")) as object;
+  const { id } = await store(asked("Sampleland", 30), { body });
+  await logIn(page);
+  await site(page);
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${LIST}/${id}`);
+    await expect(page.getByTestId("research-partial")).toHaveCount(0);
+    await expect(page.getByTestId("research-press-only").first()).toBeVisible();
+    const also = page.getByTestId("research-also-found");
+    await expect(also.getByRole("heading", { level: 2 })).toHaveText("Also found (19)");
+    await expect(also.getByTestId("research-statement").first()).toBeHidden();
+    await scan(page, `press, closed, at ${width}`);
+    await pictures(page, "kept-press", width, true);
+    await also.locator("summary").click();
+    await expect(also.getByTestId("research-statement").last()).toBeVisible();
+    await scan(page, `press, open, at ${width}`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await pictures(page, "kept-press-open", width, true);
+    await also.locator("summary").click();
+    await page.emulateMedia({ media: "print" });
+    await expect(also.getByTestId("research-statement").last(), "the paper has the closed list too").toBeVisible();
+    await page.emulateMedia({ media: "screen" });
+  }
 });
 
 test("before the tables exist everything fails closed: an empty list, not found, and a form that starts nothing", async ({ page, context }) => {

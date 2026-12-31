@@ -75,9 +75,9 @@ describe("the report page", () => {
     const sent = JSON.stringify(parseReportBody(BODY));
     expect(JSON.stringify(BODY)).toContain("RECORD ONLY");
     expect(sent).not.toMatch(/RECORD ONLY|record-only|4321|report-editor|rests_on|"s\d+"/);
-    expect(Object.keys(parseReportBody(BODY)!).sort()).toEqual(["glance", "inShort", "notCovered", "partial", "passages", "sections", "sources"]);
+    expect(Object.keys(parseReportBody(BODY)!).sort()).toEqual(["glance", "inShort", "notCovered", "partial", "passages", "plain", "sections", "sources"]);
     // and the query does not even ask for them
-    expect(REPORT_COLUMNS).toBe("id, request_id, created_at, status, reason, form:body->form, in_short:body->in_short, glance:body->glance, sections:body->sections, evidence:body->evidence, sources:body->sources, partial:body->partial, not_covered:body->not_covered");
+    expect(REPORT_COLUMNS).toBe("id, request_id, created_at, status, reason, form:body->form, in_short:body->in_short, glance:body->glance, sections:body->sections, plain:body->plain, evidence:body->evidence, sources:body->sources, partial:body->partial, not_covered:body->not_covered");
   });
 
   it("a paragraph is one text of linked sentences; a table and the glance have their columns, the numbers at the end of the last", () => {
@@ -337,10 +337,10 @@ describe("the list", () => {
 });
 
 describe("what the form may ask (AC-2502)", () => {
-  const good = { country: " Sampleland ", topic: "aml", focus: "" };
+  const good = { country: " Georgia ", topic: "aml", focus: "" };
 
   it("one topic field: a name of the list in any case is stored by its code, anything else in the owner's own words", () => {
-    expect(readRequest(good)).toEqual({ mode: "overview", language: "en", country: "Sampleland", topic: "aml", own_topic: null, focus: null, standards: [] });
+    expect(readRequest(good)).toEqual({ mode: "overview", language: "en", country: "Georgia", topic: "aml", own_topic: null, focus: null, standards: [] });
     for (const [code, name] of Object.entries(TOPICS)) for (const typed of [name, name.toUpperCase(), ` ${name.toLowerCase()} `]) expect(readRequest({ ...good, topic: typed })).toMatchObject({ topic: code, own_topic: null });
     for (const own of ["Shadow banks", "Crypto custody", "deposit-insurance", "constructor"]) expect(readRequest({ ...good, topic: ` ${own} ` })).toMatchObject({ topic: null, own_topic: own });
     expect(Object.keys(TOPICS)).toEqual(["resolution", "supervision", "deposit-insurance", "emergency-liquidity", "crypto", "payments", "aml"]);

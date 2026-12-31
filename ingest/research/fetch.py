@@ -38,6 +38,10 @@ SESSION_SECONDS = 720
 
 _PAGES = {"text/html": "html", "application/xhtml+xml": "html", "text/plain": "text"}
 _PERHAPS_PDF = ("application/pdf", "application/octet-stream", "")
+_SHEETS = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/vnd.ms-excel.sheet.macroenabled.12",
+           "application/x-excel", "application/excel")
+_CSV = ("text/csv", "application/csv", "text/comma-separated-values", "text/tab-separated-values")
+_WORKBOOK = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0")  # a new workbook is a zip file; an old one, or one with a password, is not, and sheets.py says which
 _CHARSET = re.compile(r"[a-z0-9_-]{1,40}")
 _PDF = b"%PDF-"
 _WIDE = (b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")  # texts of two or four bytes a letter hold zero bytes
@@ -157,7 +161,7 @@ def open_client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
 
 @dataclass(frozen=True)
 class Answer:
-    kind: str  # "html", "text" or "pdf"
+    kind: str  # "html", "text", "pdf", "xlsx" or "csv"
     body: bytes
     charset: str | None = None  # as the site names it
 
@@ -270,8 +274,10 @@ class Request:
             most = ROBOTS_BYTES
         elif content_type in _PAGES:
             most = PAGE_BYTES
-        elif content_type in _PERHAPS_PDF:
+        elif content_type in _PERHAPS_PDF or content_type in _SHEETS:
             most = PDF_BYTES
+        elif content_type in _CSV:
+            most = PAGE_BYTES
         else:
             raise NotRead("type")
         declared = response.headers.get("Content-Length", "")
@@ -287,7 +293,7 @@ class Request:
                 raise LimitReached
             if self._connection.is_shut or self._clock() - started > self._seconds:
                 raise Refused("site")
-            if not self._is_robots and content_type in _PERHAPS_PDF and not body.startswith(_PDF[:len(body)]):
+            if not self._is_robots and content_type in _PERHAPS_PDF and not any(body.startswith(first[:len(body)]) for first in (_PDF, *_WORKBOOK)):
                 raise NotRead("type")
         if len(body) < _SHORT_PAGE and _BOT_CHECK_PAGE.search(body):
             raise Refused("site", response.status_code)
@@ -295,6 +301,12 @@ class Request:
             return Answer("text", bytes(body))
         if body.startswith(_PDF):
             return Answer("pdf", bytes(body))
+        if body.startswith(_WORKBOOK) and (content_type in _SHEETS or content_type in _PERHAPS_PDF[1:]):
+            return Answer("xlsx", bytes(body))
+        is_csv = content_type in _CSV or content_type in ("text/plain", "application/vnd.ms-excel") and response.request.url.path.lower().endswith(".csv")
+        if is_csv and body and (b"\x00" not in body or body.startswith(_WIDE)):
+            charset = (response.charset_encoding or "").lower()
+            return Answer("csv", bytes(body), charset if _CHARSET.fullmatch(charset) else None)
         if content_type not in _PAGES or not body or b"\x00" in body and not body.startswith(_WIDE):
             raise NotRead("type")
         charset = (response.charset_encoding or "").lower()

@@ -43,7 +43,7 @@
 {"id": "p14", "heading": "What could not be found, and what was read at another address", "sentences": ["Could not be read: A scanned decree", "https://bank.example/2 refused; the text was read at https://lex.example/2. Whether the two texts are the same was not checked.", "Not found in this run: The 2025 report"]}],
 "notes": ["This is an analysis, not a legal opinion.", "The report has 143 words; the aim is 3,000 to 4,000."],
 "marks": {"in place": "in place", "partly": "partly", "not in place": "not in place", "could not be established": "could not be established"},
-"texts": {"none_stated": "none stated", "not_original": "The original text of this law was not read, only a translation; an article may have changed since.", "ai_translation": "Unofficial translation by AI", "press_only": "Rests only on the press", "chosen_by_ai": "chosen by the AI", "method": "Method: {name}, version {version}"},
+"texts": {"none_stated": "none stated", "not_original": "The original text of this law was not read, only a translation; an article may have changed since.", "ai_translation": "Unofficial translation by AI", "press_only": "Press report", "chosen_by_ai": "chosen by the AI", "method": "Method: {name}, version {version}"},
 "check_notice": "The check by code: 17 statements given, 1 left out.",
 "notice": null,
 "removed": {"heading": "What was removed by the review", "statements": [

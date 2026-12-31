@@ -1,0 +1,252 @@
+{
+ "form": 2,
+ "mode": "overview",
+ "language": "en",
+ "in_short": [
+  {
+   "text": "The Bank supervises commercial banks.",
+   "rests_on": [
+    "s1"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "text": "The Bank may withdraw a licence when a bank breaches the capital requirement.",
+   "rests_on": [
+    "s2"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "text": "A breach is punished with a fine of up to 1,500 lari a day.",
+   "rests_on": [
+    "s3"
+   ],
+   "cites": [
+    1
+   ]
+  }
+ ],
+ "glance": [
+  {
+   "question": "Matter 1",
+   "answer": "Up to 1,500 lari a day",
+   "rests_on": [
+    "s3"
+   ],
+   "cites": [
+    1
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "heading": "What the law says",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Bank supervises commercial banks.",
+       "rests_on": [
+        "s1"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "The Bank may withdraw a licence when a bank breaches the capital requirement.",
+       "rests_on": [
+        "s2"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "A breach is punished with a fine of up to 1,500 lari a day.",
+       "rests_on": [
+        "s3"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "plain": [
+  {
+   "question": "Matter 2",
+   "statements": [
+    {
+     "text": "The assets of the banking sector were counted at the end of 2025 (the figure: 250 billion lari, December 2025).",
+     "rests_on": [
+      "s4"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 3",
+   "statements": [
+    {
+     "text": "The minimum charter capital of a bank is 100 billion soums.",
+     "rests_on": [
+      "s12"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 4",
+   "statements": [
+    {
+     "text": "A ministry plans a new banking act in 2027, the press reports.",
+     "rests_on": [
+      "s13"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      4
+     ]
+    }
+   ]
+  }
+ ],
+ "evidence": {
+  "s1": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "The Bank supervises commercial banks and other credit institutions in the country.",
+    "translation": null
+   }
+  ],
+  "s2": [
+   {
+    "source": 1,
+    "article": "Article 15",
+    "text": "The Bank may withdraw the licence of a commercial bank when the bank breaches the capital requirement",
+    "translation": null
+   }
+  ],
+  "s3": [
+   {
+    "source": 1,
+    "article": "Article 15",
+    "text": "A breach of this article is punished with a fine of up to 1,500 lari for each day of the breach.",
+    "translation": null
+   }
+  ],
+  "s4": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "Total assets of the banking sector were 250 billion lari at the end of December 2025.",
+    "translation": null
+   }
+  ],
+  "s12": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Минимальный размер уставного капитала банка составляет 100 миллиардов сумов с 1 апреля 2024 года.",
+    "translation": "The minimum size of a bank's charter capital is 100 billion soums from 1 April 2024."
+   }
+  ],
+  "s13": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.",
+    "translation": null
+   }
+  ]
+ },
+ "sources": [
+  {
+   "n": 1,
+   "title": "Law on the National Bank",
+   "publisher": "Official",
+   "date": null,
+   "address": "https://bank.gov.uz/1"
+  },
+  {
+   "n": 2,
+   "title": "Detailed Assessment of Observance",
+   "publisher": "International body",
+   "date": "June 2018",
+   "address": "https://www.imf.org/3"
+  },
+  {
+   "n": 3,
+   "title": "Law on banks",
+   "publisher": "Official",
+   "date": "April 2024",
+   "address": "https://lex.gov.uz/2"
+  },
+  {
+   "n": 4,
+   "title": "Title 4",
+   "publisher": "Press",
+   "date": null,
+   "address": "https://daily.example/4"
+  }
+ ],
+ "partial": {
+  "answered": 2,
+  "main": 8,
+  "partly": [
+   "Matter 2",
+   "Matter 3",
+   "Matter 4"
+  ],
+  "open": [
+   "Matter 5",
+   "Matter 6",
+   "Matter 7"
+  ],
+  "why": [
+   "7 of the 13 statements found did not pass the check and were left out. What is shown here passed it."
+  ]
+ },
+ "not_covered": {
+  "lines": [
+   "Matter 5",
+   "Matter 6",
+   "Matter 7",
+   "Matter 2 (what was found stands under \"Also found\")",
+   "Matter 3 (what was found stands under \"Also found\")",
+   "Matter 4 (what was found stands under \"Also found\")"
+  ],
+  "more": [
+   "Matter 8",
+   "Matter 9",
+   "Matter 10",
+   "Matter 11",
+   "Matter 12",
+   "Matter 13",
+   "Matter 14",
+   "Matter 15",
+   "Matter 16",
+   "Matter 17",
+   "What the World Bank and the FSB found"
+  ]
+ }
+}

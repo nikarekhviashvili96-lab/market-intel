@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from ingest.research import measure, prepare, roles, sealed, session, shown, skills
+from ingest.research import prepare, roles, sealed, session, shown, skills
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTION = "anthropics/claude-code-action@"
@@ -43,9 +43,8 @@ EVERY_STEP = [step for steps in STEPS.values() for step in steps]
 MODEL = {re.findall(r"^        id: (\w+)$", step, re.MULTILINE)[0]: step for step in STEPS["research"] if ACTION in step}
 SESSIONS = {name.replace("-", "_"): name for name in roles.TOOLS}  # a step's id → its session's name
 OTHER = tuple(name for name, said in SESSIONS.items() if said not in roles.SEARCHING)  # those that search nothing
-ONLY_WHEN = {**dict.fromkeys(("again_1", "again_2"), "second"), "third": "third_round", **dict.fromkeys(("reviewer_1", "reviewer_2", "reviewer_3"), "reviewers"),
-             "correct": "corrections", "reviewer_again": "second_look"}  # they run only when this step said "yes"
-IN_BOTH = ("lead", "measure")  # a probe runs them too: its request is a fixed public text
+ONLY_WHEN = {**dict.fromkeys(("again_1", "again_2"), "second"), "third": "third_round", **dict.fromkeys(("reviewer_1", "reviewer_2", "reviewer_3"), "reviewers")}  # they run only when this step said "yes"
+IN_BOTH = ("lead",)  # a probe runs it too: its request is a fixed public text
 PROBES = ("probe", "probe_review")  # the second is a session with exactly the review's flags
 FAIL = "probe_fail"  # a third, tiny session of the probe, made to fail on purpose (owner's order of 2026-12-27)
 LATER_PROBES = ("probe_review", FAIL)  # they run also when a proof before them failed: one run shows every proof
@@ -248,8 +247,9 @@ def test_sealing() -> None:
 
 
 def test_quiet_output_and_no_request_text() -> None:
-    assert len(MODEL) == 3 + len(roles.TOOLS) == 20
-    # those that others make up for may fail, and `keep` right after them notes it; without the others there is no report
+    assert len(MODEL) == 3 + len(roles.TOOLS) == 17
+    # a session that fails skips no other, and `keep` right after it notes it; only without the plan is there no report
+    assert roles.NEEDED == (roles.LEAD,)
     may_fail = {FAIL, *(name for name, said in SESSIONS.items() if said not in roles.NEEDED)}
     for name, step in MODEL.items():
         assert '          show_full_output: "false"\n' in step and '          display_report: "false"\n' in step
@@ -260,10 +260,10 @@ def test_quiet_output_and_no_request_text() -> None:
         assert "set -x" not in step and "cat " not in run_of(step).replace("cat ./research-probe-marker.txt", "")
     printing = [line for step in EVERY_STEP for line in run_of(step).splitlines() if "echo" in line]
     assert printing and all(re.search(r'echo "research: stopped[^$`]*"', line) for line in printing)  # fixed sentences
-    # beside them only the download in `store`, and the two code steps of the measure, which must never harm a report
+    # beside them only the download in `store`
     soft = {name: [step for step in STEPS[name] if "continue-on-error" in step and ACTION not in step] for name in STEPS}
-    assert soft["prepare"] == [] and len(soft["store"]) == 1 and [re.search(r"session (\S+)", run_of(step))[1] for step in soft["research"]] == ["measure-draft", "measured"]
-    assert WORKFLOW.count("continue-on-error") == len(may_fail) + 3
+    assert soft["prepare"] == [] and len(soft["store"]) == 1 and soft["research"] == []
+    assert WORKFLOW.count("continue-on-error") == len(may_fail) + 1
 
 
 # ── the model sessions ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -300,7 +300,7 @@ def test_no_search_in_review() -> None:
         assert "WebSearch" in re.findall(r'--disallowedTools "([^"]+)"', MODEL[name])[0].split(",")
         # its settings hold the two fixed switches and nothing else: no hook, no cap
         assert settings_of(MODEL[name]) == {"env": {NO_MENTIONS: "1"}, "enabledPlugins": PLUGINS_OFF} and "ingest.research.shown" not in MODEL[name]
-    for name in ("reviewer_1", "reviewer_2", "reviewer_3", "reviewer_again", "editor", "lead", "lead_second"):
+    for name in ("reviewer_1", "reviewer_2", "reviewer_3", "editor", "lead", "lead_second"):
         assert "open" not in re.findall(r'--allowedTools "([^"]+)"', MODEL[name])[0]
 
 
@@ -331,7 +331,7 @@ def test_clean_env_and_the_sessions_name_is_the_workflows() -> None:
 def test_the_client_loads_no_file_named_in_a_prompt() -> None:
     """Owner's order of 2026-12-27: file mentions are off for every Research session, in two places — the step's own
     variable and the `env` of its settings — because the first probe's client loaded the file named after an "@"."""
-    assert len(MODEL) == WORKFLOW.count(ACTION) == 20
+    assert len(MODEL) == WORKFLOW.count(ACTION) == 17
     for name, step in MODEL.items():
         assert STEP_ENV in step and step.count(NO_MENTIONS) == 2, name
         assert settings_of(step)["env"][NO_MENTIONS] == "1", name
@@ -355,7 +355,7 @@ def test_the_clients_own_plugins_are_switched_off_in_every_session() -> None:
     assert {"cc-plugin-plugin-authoring", "cc-plugin-agents-md", "cc-plugin-telemetry"} <= set(session.BUILT_IN_PLUGINS)
     assert PLUGINS_OFF == {f"{name}@builtin": False for name in session.BUILT_IN_PLUGINS}
     written = '"enabledPlugins":{' + ",".join(f'"{name}@builtin":false' for name in session.BUILT_IN_PLUGINS) + "}}'\n"
-    assert len(MODEL) == WORKFLOW.count(written) == WORKFLOW.count("enabledPlugins") == WORKFLOW.count("@builtin") // 17 == 20
+    assert len(MODEL) == WORKFLOW.count(written) == WORKFLOW.count("enabledPlugins") == WORKFLOW.count("@builtin") // 17 == 17
     for name, step in MODEL.items():
         settings = settings_of(step)
         assert set(settings) == ({"hooks", "env", "enabledPlugins"} if name in SEARCHING else {"env", "enabledPlugins"}), name
@@ -408,9 +408,9 @@ def test_caps() -> None:
         step = MODEL[name]
         assert (number(step, "--max-turns"), number(step, "--max-budget-usd")) == (str(roles.TURNS[said]), f"{roles.MOST_USD[said]:.2f}"), name
         assert f"        timeout-minutes: {roles.MINUTES[said]}\n" in step, name
-    # what always runs, one session of the second round and all that follows; the code starts no other when it does not fit
-    always = [name for name in SESSIONS if name not in ("again_2", "third")]
-    assert sum(float(number(MODEL[name], "--max-budget-usd")) for name in always) == pytest.approx(19.20) and roles.MOST_USD_A_RUN == 20.00
+    # all of them together stay under what a run may cost, and under the job's time
+    assert sum(float(number(MODEL[name], "--max-budget-usd")) for name in SESSIONS) == pytest.approx(19.75) and roles.MOST_USD_A_RUN == 20.00
+    assert sum(int(re.search(r"^        timeout-minutes: (\d+)$", MODEL[name], re.MULTILINE)[1]) for name in SESSIONS) == 335 <= roles.JOB_MINUTES - roles._SPARE
     # the client's cap and our own hook's cap are one number in each session that can search
     for name, (_, cap) in SEARCHING.items():
         settings = settings_of(MODEL[name])
@@ -463,9 +463,8 @@ def test_compose_before_model_and_method_only_as_instructions() -> None:
 
 
 def test_step_order() -> None:
-    """The plan, the first round, what is missing, the later rounds, the review, the corrections, the text, the measure and the
-    seal; each answer is kept by code right after its session."""
-    said = [re.search(r"ingest\.research\.session ([\w-]+(?: (?:lead-second|reviewers|correct|reviewer-again|editor|second|third)\b)?)", run_of(step))
+    """The plan, the first round, what is missing, the later rounds, the review, the text and the seal; each answer is kept by code right after its session."""
+    said = [re.search(r"ingest\.research\.session ([\w-]+(?: (?:lead-second|reviewers|editor|second|third)\b)?)", run_of(step))
             if " compose " not in run_of(step) and " keep " not in run_of(step) else None for step in STEPS["research"]]
     order = [found[1] if found else ("model " + re.findall(r"^        id: (\w+)$", step, re.MULTILINE)[0] if ACTION in step else None)
              for found, step in zip(said, STEPS["research"])]
@@ -475,8 +474,7 @@ def test_step_order() -> None:
         "probe-fail-start", "model probe_fail", "probe-fail-check",
         "model lead", "plan", *(f"model reading_{n}" for n in range(1, 6)), "draft lead-second", "model lead_second",
         "assign second", "model again_1", "model again_2", "assign third", "model third",
-        "draft reviewers", "model reviewer_1", "model reviewer_2", "model reviewer_3", "draft correct", "model correct",
-        "draft reviewer-again", "model reviewer_again", "draft editor", "model editor", "measure-draft", "model measure", "measured", "seal"]
+        "draft reviewers", "model reviewer_1", "model reviewer_2", "model reviewer_3", "draft editor", "model editor", "seal"]
     steps = STEPS["research"]
     for name, session_name in SESSIONS.items():
         keep = steps[steps.index(MODEL[name]) + 1]
@@ -485,8 +483,8 @@ def test_step_order() -> None:
         mode = "" if name in IN_BOTH else "inputs.mode == 'overview' && "
         assert f"        if: ${{{{ !cancelled() && {mode}steps.compose_{name}.outcome == 'success' }}}}\n" in keep, name
     for step in steps:  # a step that says who runs carries that id
-        if found := re.search(r"session (?:draft|assign) (reviewers|correct|reviewer-again|second|third) ", run_of(step)):
-            assert f"        id: {dict(reviewers='reviewers', correct='corrections', second='second', third='third_round').get(found[1], 'second_look')}\n" in step
+        if found := re.search(r"session (?:draft|assign) (reviewers|second|third) ", run_of(step)):
+            assert f"        id: {dict(third='third_round').get(found[1], found[1])}\n" in step
     for step in STEPS["research"]:  # a draft is made only when everything before it went well
         if "session draft" in run_of(step):
             assert "        if: inputs.mode == 'overview'\n" in step
@@ -685,12 +683,16 @@ def test_no_other_workflow_is_touched_by_research(name: str) -> None:
     assert "ingest.research" not in text and "research.yml" not in text and "RESEARCH_" not in text
 
 
-# ── the measure (the owner's order of 2026-12-28) ──────────────────────────────────────────────────────────────────
-def test_the_owners_own_questions_are_named_to_one_step_after_the_report_and_an_overview_prints_nothing_of_them() -> None:
-    steps = STEPS["research"]
-    [named] = [step for step in steps if "research_measure" in step]
-    assert WORKFLOW.count("research_measure") == 1 and named.startswith("      - name: Measure ") and "secrets" not in named
-    assert steps.index(named) > steps.index(MODEL["editor"]) > steps.index(MODEL["lead"])
-    [counts] = [step for step in steps if "session measured " in step]
-    assert "          RESEARCH_MODE: ${{ inputs.mode }}\n" in counts and counts.startswith("      - name: Measure ")
-    assert measure.OUTCOME == "measure.json"
+# ── what the owner's order of 2026-12-30 took out, and the end of a job ────────────────────────────────────────────
+def test_nothing_of_the_correcting_and_the_measuring_is_left() -> None:
+    for word in ("correct", "reviewer-again", "reviewer_again", "measure"):
+        assert not [step for step in STEPS["research"] if word in step.lower()], word
+        assert not [name for name in (*roles.TOOLS, *roles.MOST_USD, *roles.LIMITS, *skills.SESSION_SKILLS, *session.COMMANDS) if word in name], word
+
+
+def test_the_two_sealing_steps_run_also_when_the_job_is_cut_off_and_no_other_but_the_cleaning_does() -> None:
+    always = [step.split("\n")[0].removeprefix("      - name: ") for step in STEPS["research"] if "always()" in step]
+    assert [name.split(" ")[0] for name in always] == ["Join,", "Hand", "Remove"]
+    [seal] = [step for step in STEPS["research"] if "research.session seal " in step]
+    assert "        if: ${{ always() && steps.request.outcome == 'success' }}\n" in seal and "secrets" not in seal
+    assert "        if: ${{ !cancelled() && needs.prepare.result == 'success' }}\n".strip() in JOBS["store"][0]  # a run the owner cancels stores nothing

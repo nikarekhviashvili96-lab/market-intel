@@ -1,7 +1,7 @@
 ---
 name: legal-analyst
-version: 2
-date: 2026-12-29
+version: 3
+date: 2026-12-30
 status: draft
 sessions: "overview: law and powers; also given as the reading rules to the requirements-and-sector session and to every comparison reading session"
 sources:
@@ -45,7 +45,7 @@ good. There is no single official method for researching a country's law; this o
      and the deciding body;
    - thresholds and requirements: the number as written, its unit, what it is measured against, from what date.
 7. **Check the date of each number** against the version in step 3.
-8. **For a body or a tool the law sets up:** the article that creates it, whose it is (its founder, its shareholder, whose
+8. **For a body or a tool the law sets up**, when a question asks for it: the article that creates it, whose it is (its founder, its shareholder, whose
    money it holds) and who supervises it. The three often stand in different articles or in the body's own charter.
 
 A law may use another word for an idea of an international standard, or none. Report the law's own words. Never write that

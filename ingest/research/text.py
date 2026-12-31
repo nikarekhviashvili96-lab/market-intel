@@ -117,6 +117,18 @@ def has_year(value: str) -> bool:
     return bool(re.search(r"(?<!\d)(?:19|20)\d\d(?!\d)", fold(value)))
 
 
+_A_MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+_YEAR = r"(?:19|20)\d\d(?!\d)"
+_ANY_DATE = [re.compile(rf"(?<![\w.]){form}", re.IGNORECASE) for form in (  # the most exact first
+    rf"\d{{1,2}} {_A_MONTH} {_YEAR}", rf"{_A_MONTH} \d{{1,2}}, {_YEAR}", rf"(?:19|20)\d\d-\d{{1,2}}-\d{{1,2}}(?!\d)", rf"\d{{1,2}}([./-])\d{{1,2}}\1{_YEAR}", rf"{_A_MONTH} {_YEAR}", _YEAR)]
+
+
+def date_in(value: str) -> str | None:
+    """The date a text holds, and no other word of it: the most exact one, the first of equals."""
+    said = flat(fold(value))
+    return next((found[0] for form in _ANY_DATE if (found := form.search(said))), None)
+
+
 # ── numbers ────────────────────────────────────────────────────────────────────────────────────────────────────────
 _DATE = re.compile(r"(?<![\d.])(\d{1,2})([./-])(\d{1,2})\2(\d{4})(?!\d)|(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
 _NUMBER = re.compile(r"(?<!\d)\d{1,3}(?:[ ']\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)*")

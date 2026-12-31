@@ -1,7 +1,7 @@
 ---
 name: report-editor
-version: 2
-date: 2026-12-29
+version: 3
+date: 2026-12-30
 status: draft
 sessions: "the text of an Overview with a research plan"
 sources:
@@ -27,8 +27,7 @@ checked, and nothing else. The reader wants to understand the topic, not to see 
 6. **"In short" answers the topic by itself.** Whoever reads only these sentences knows the answer and the main weak place.
 7. **A figure is the answer.** Where a question asks how much, the first thing the reader gets is the figure, then its date,
    then what is already adopted for later; the rules about it come after.
-8. **A body is introduced once, whole:** what it is, who created it and by which law, whose it is, who supervises it, as far
-   as the statements say it.
+8. **A body is introduced once:** what it is and what it does. Who created it and whose it is only when the request asks for it.
 9. **An idea of an international standard stays the standard's.** Say whose idea it is. Tell what the law has in the law's
    own words.
 10. **A change belongs in the report when it changes an answer.** Ask of each: would the reader decide otherwise because of

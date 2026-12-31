@@ -242,6 +242,12 @@ def test_keep_takes_no_answer_of_a_session_that_started_with_more_than_its_own_t
                     f"research: {kind}: the session did not start with its own tools only; no answer is kept\n")
 
 
+def test_every_start_message_of_a_session_is_looked_at() -> None:
+    first = {"type": "system", "subtype": "init", "tools": [*sorted(session.allowed_tools("reading-1"))], "mcp_servers": [{"name": "reader"}]}
+    assert session.own_tools_only([first], "reading-1") and session.own_tools_only([first, dict(first)], "reading-1")
+    assert not session.own_tools_only([first, {**first, "tools": [*first["tools"], "Bash"]}], "reading-1") and not session.own_tools_only([], "reading-1")
+
+
 def test_keep_takes_the_answer_and_says_only_whether_there_was_one(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     good = execution(tmp_path, started("law"), ANSWERED)
     assert session.main(["keep", "law", str(tmp_path), good]) == 0
@@ -249,8 +255,8 @@ def test_keep_takes_the_answer_and_says_only_whether_there_was_one(tmp_path: Pat
     assert session.main(["keep", "sector", str(tmp_path), str(tmp_path / "missing.json")]) == 1
     limit = execution(tmp_path, {"type": "result", "is_error": True, "result": "Claude AI usage limit reached|1766700000"})
     assert session.main(["keep", "review", str(tmp_path), limit]) == 1
-    assert capsys.readouterr().out == ("research: law: an answer was kept\nresearch: sector: ended without an answer\n"
-                                       "research: review: ended without an answer (the plan's usage limit was reached)\n")
+    assert capsys.readouterr().out == ("research: law: an answer was kept\nresearch: sector: ended without an answer; its tool list: not checked\n"
+                                       "research: review: ended without an answer; its tool list: not checked (the plan's usage limit was reached)\n")
     assert session.main(["keep", "../law", str(tmp_path), good]) == 1  # the session's name is one of the fixed ones
     assert capsys.readouterr().out == "research: stopped: a fault (ValueError)\n"
 
@@ -1244,3 +1250,26 @@ def test_any_fault_is_said_by_its_kind_only(tmp_path: Path, monkeypatch: pytest.
     assert session.main(["no-such-command"]) == 1
     assert capsys.readouterr().out == ("research: stopped: a fault (JSONDecodeError)\nresearch: stopped: a fault (FileNotFoundError)\n"
                                        "research: stopped: a fault (KeyError)\n")
+
+
+@pytest.mark.parametrize(("messages", "tools", "said", "code"), [
+    # cut off before the client wrote its start message: nobody saw its tool list
+    ((), "not checked", "research: law: ended without an answer; its tool list: not checked\n", 1),
+    (({"type": "assistant", "message": {"content": []}},), "not checked", "research: law: ended without an answer; its tool list: not checked\n", 1),
+    # an answer without a start message is refused as before, and recorded
+    ((ANSWERED,), "not checked", "research: law: the session did not start with its own tools only; no answer is kept\n", 1),
+    # cut off after it: its tools were checked, it has no answer
+    ((started("law"),), None, "research: law: ended without an answer\n", 1),
+    ((started("law"), ANSWERED), None, "research: law: an answer was kept\n", 0),
+])
+def test_a_session_cut_off_before_its_tool_list_was_checked_is_recorded_so_and_gives_no_answer(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str], messages: tuple[Any, ...], tools: str | None, said: str, code: int) -> None:
+    assert session.main(["keep", "law", str(tmp_path), execution(tmp_path, *messages)]) == code
+    kept = json.loads((tmp_path / "answer-law.json").read_text(encoding="utf-8"))
+    assert kept.get("tools") == tools and (kept["answer"] is None) is (code == 1) and capsys.readouterr().out == said
+
+
+def test_the_file_of_a_cut_off_session_is_missing_and_that_is_not_checked_either(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert session.main(["keep", "law", str(tmp_path), "missing"]) == 1
+    assert json.loads((tmp_path / "answer-law.json").read_text(encoding="utf-8")) | {"model": None} == {"answer": None, "model": None, "limit": False, "tools": "not checked"}
+    assert capsys.readouterr().out == "research: law: ended without an answer; its tool list: not checked\n"

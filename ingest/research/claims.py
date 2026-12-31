@@ -79,14 +79,16 @@ def _is_without_source(said: str, sources: Sequence[tuple[str, set[str]]]) -> bo
 MENTION, MENTIONED = "The reports read mention: ", " (as far as the reports read mention)"
 
 
-def as_mentioned(text: str, passages: Iterable[str], is_cell: bool = False) -> str:
-    """The text with the owner's wording at each sentence that claims so without a source; the text itself when none does."""
+def as_mentioned(text: str, passages: Iterable[str], is_cell: bool = False, most: int | None = None) -> str:
+    """The text with the owner's wording at each sentence that claims so without a source; the text itself when none does. Where
+    that makes it longer than `most`, the wording stands once, before all of it."""
     sources = _sources(passages)
     if is_cell:
         return text + MENTIONED if any(_is_without_source(said, sources) for said in _sentences(text)) else text
     pieces = re.split(r"((?<=[.;!?])\s+)", text)
-    return "".join((MENTION if n == 0 or pieces[n - 2].endswith((".", "!", "?")) else MENTION[0].lower() + MENTION[1:]) + piece
+    said = "".join((MENTION if n == 0 or pieces[n - 2].endswith((".", "!", "?")) else MENTION[0].lower() + MENTION[1:]) + piece
                    if n % 2 == 0 and any(_is_without_source(said, sources) for said in _sentences(piece)) else piece for n, piece in enumerate(pieces))
+    return said if most is None or len(said) <= most or said == text else MENTION + text
 
 
 def passages(statements: Iterable[Mapping[str, Any]]) -> list[str]:

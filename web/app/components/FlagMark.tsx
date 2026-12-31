@@ -4,9 +4,10 @@
 // ground ("flag-mark" in app/globals.css). The name stands beside it, so a screen reader is told nothing.
 import type { Flag } from "@/lib/country-faces";
 
-export default function FlagMark({ flag, height }: { flag: Flag; height: number }) {
+/** `lazy`: loaded only when it comes near the screen, for a long list. */
+export default function FlagMark({ flag, height, lazy }: { flag: Flag; height: number; lazy?: boolean }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a drawing of a few KB: the image route would only add a request to it
-    <img src={`/flags/${flag.code}.svg`} alt="" aria-hidden="true" width={Math.round(height * flag.ratio)} height={height} style={{ height }} decoding="async" fetchPriority="low" data-testid="flag" className="flag-mark" />
+    <img src={`/flags/${flag.code}.svg`} alt="" aria-hidden="true" width={Math.round(height * flag.ratio)} height={height} style={{ height }} loading={lazy ? "lazy" : undefined} decoding="async" fetchPriority="low" data-testid="flag" className="flag-mark" />
   );
 }

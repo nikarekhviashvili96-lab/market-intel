@@ -3,7 +3,7 @@ id: country-photos-and-flags
 type: domain
 title: The photo and the flag of each country page — each file's page, author, licence and date
 status: living
-updated: 2026-12-29
+updated: 2026-12-30
 related:
   - "[[news-photos]]"
   - "[[logos]]"
@@ -58,3 +58,46 @@ order of 2026-12-28, task D-742). The files are the site's own: `web/public/coun
 | `kg` | Flag of Kyrgyzstan | <https://commons.wikimedia.org/wiki/File:Flag_of_Kyrgyzstan.svg> | Shakiev N.T., Primov U.B. | Public domain | 2026-03-31 | none |
 | `am` | Flag of Armenia | <https://commons.wikimedia.org/wiki/File:Flag_of_Armenia.svg> | Original: Stepan Malkhasyants Vector: SKopp | Public domain | 2025-12-02 | none |
 | `az` | Flag of Azerbaijan | <https://commons.wikimedia.org/wiki/File:Flag_of_Azerbaijan.svg> | SKopp and others | Public domain | 2021-07-09 | none |
+
+## The flags of all other countries
+
+Research (the owner's order of 2026-12-30, part 1, point 8) shows a flag for each of the 211 entries of its list of
+countries, `web/lib/research-countries.json`. The ten above stay as they are. The other **201** files of `web/public/flags`
+are the 4x3 drawings of the package **flag-icons, version 7.10.0**, unchanged, taken on 2026-12-30 as a plain archive from
+the npm registry and not installed: <https://registry.npmjs.org/flag-icons/-/flag-icons-7.10.0.tgz>, SHA-256
+`c2d5c433157b9acc4b712559ad4333405f781d77be14925e787a8e5885d1872b`.
+
+- `ea` (Euro area) and `eu` (European Union) show the same flag in two drawings, 3:2 and 4:3.
+- Afghanistan has the three-colour flag of the former republic, Syria the green, white and black one with three stars.
+- Five are heavy because of their coats of arms: `rs` 182 KB, `bo` 102, `mx` 85, `es` 81, `sv` 77. In a list they load only
+  when they come near the screen.
+- `web/tests/research-countries.test.tsx` holds the files and the list together and reads each SVG for anything that is not
+  a drawing.
+- The names in English and Georgian are those of Unicode CLDR 48; most of the other names, the Georgian ones among them,
+  were written by hand and have not been checked by a Georgian reader.
+
+The licence of flag-icons, word for word; it asks that this text go with the files:
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2013 Panayiotis Lipiridis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

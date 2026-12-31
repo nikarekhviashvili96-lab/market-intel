@@ -1,17 +1,19 @@
 "use client";
 
 // The form on top of Regulatory → Research (SPEC-0025 REQ-2502, AC-2502; the owner's order of 2026-12-29, points 1 and 2),
-// the owner's alone: a country, a topic, what interests him most, and one button that starts the report at once. The mode
+// the owner's alone: a country of the list, a topic, what interests him most, and one button that starts the report at once. The mode
 // and the language have one value each and are not asked for. When nothing can start, the button's own line says why and
 // when it can. The server checks every field and every limit again.
 import { useId, useState } from "react";
 import PendingButton from "@/app/components/PendingButton";
 import { buttonClass, Field, inputClass } from "@/app/portfolio/ui";
-import { COUNTRY_MAX, FOCUS_MAX, readRequest } from "@/lib/research-request";
+import { FOCUS_MAX, readRequest } from "@/lib/research-request";
 import { cn } from "@/lib/utils";
+import CountryField from "./CountryField";
 import TopicField from "./TopicField";
 
-const CONTROL = cn(inputClass, "min-h-11 font-normal text-foreground sm:min-h-0");
+/** 16 px on a phone: at smaller type it zooms into the page as soon as a field is touched. */
+const CONTROL = cn(inputClass, "min-h-11 text-[16px] font-normal text-foreground sm:min-h-0 sm:text-sm");
 /** They fill the topic and start nothing. */
 const EXAMPLES = ["Stablecoins", "Open banking", "Cyber risk", "Consumer credit"];
 
@@ -35,9 +37,9 @@ export default function ResearchForm({ refusal, usual, busy, onStart }: Props) {
 
   async function start(event: React.FormEvent) {
     event.preventDefault();
-    const asked = { country, topic, focus };
-    const read = readRequest(asked);
+    const read = readRequest({ country, topic, focus });
     if ("error" in read) return setProblem(read.error);
+    const asked = { country: read.country, topic, focus }; // the list's name, whichever of its names was typed
     setProblem(null);
     setSending(true); // the button answers at once and cannot be sent twice; the server holds a second press too
     const why = await onStart(asked);
@@ -53,9 +55,7 @@ export default function ResearchForm({ refusal, usual, busy, onStart }: Props) {
   return (
     <form onSubmit={start} noValidate aria-label="New report" className="flex flex-col gap-4 rounded-panel border bg-card p-[var(--card-pad)] shadow-none sm:p-[var(--card-pad-wide)]" data-testid="research-form">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <Field label="Country">
-          <input value={country} onChange={(e) => change(setCountry)(e.target.value)} maxLength={COUNTRY_MAX} autoComplete="off" aria-required placeholder="Any country" className={CONTROL} />
-        </Field>
+        <CountryField value={country} onValue={change(setCountry)} className={CONTROL} />
         <TopicField value={topic} onValue={change(setTopic)} className={CONTROL} />
       </div>
       <div role="group" aria-label="Example topics" className="flex flex-wrap items-center gap-x-2 gap-y-3 text-xs text-muted-foreground sm:gap-y-2">
