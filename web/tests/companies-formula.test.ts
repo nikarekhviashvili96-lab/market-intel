@@ -2,11 +2,15 @@
 // must get the shown result". Over EVERY calculated measure of the six INVENTED companies, in every period of the three views.
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { FormulaPanel } from "@/app/companies/FormulaPanel";
 import { companiesTables, withCompared, withQuarters } from "@/e2e/companies-sample";
 import { evaluate, formulasOf, isCalculated, parseExpression, type Drawn, type Formula } from "@/lib/companies/formula";
 import type { Stored } from "@/lib/companies/load";
 import { buildShown, VIEWS, type View } from "@/lib/companies/periods";
+import { buildPage } from "@/lib/companies/view";
 
 const tables = withQuarters(withCompared(companiesTables()));
 const registry = JSON.parse(readFileSync(path.resolve(__dirname, "../../ingest/companies/measures.json"), "utf8")) as { measures: { id: string; version: number; expression: string; short: string; tells: string; label: string }[] };
@@ -87,6 +91,35 @@ describe("the formula of a measure, drawn from the program's own definition", ()
     expect([...not.keys()]).toEqual(["tax_rate_used"]);
   }, 60_000);
 
+  it("the small line says “net cash” where the row does, and has no point where the multiple means nothing", () => {
+    const stored = company("ZZTOOL");
+    const set = (id: string, year: number, value: number) => { for (const m of stored.measures) if (m.measure_id === id && m.fiscal_year === year && m.basis === "fiscal year") m.value = value; };
+    set("net_debt_to_ebitda", 2026, -0.5);
+    set("net_debt", 2026, -400_000_000);
+    set("net_debt_to_ebitda", 2025, -0.3);
+    expect(formulas(stored, "year").net_debt_to_ebitda.history.slice(-2).map(({ text, value }) => [text, value])).toEqual([["no meaning", null], ["net cash", -0.5]]);
+  });
+
+  it("net debt to EBITDA below zero: the page's words stand beside the result, and nothing calls it low or high", () => {
+    const stored = company("ZZTOOL");
+    const of = (id: string) => stored.measures.find((m) => m.measure_id === id && m.fiscal_year === 2026 && m.basis === "fiscal year")!;
+    const panel = (id: string) => {
+      const { [id]: formula } = formulas(stored, "year");
+      const [period, at] = Object.entries(formula.at).at(-1)!;
+      if ("why" in at) throw new Error(at.why);
+      window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+      const opened = { formula, period, ...at, notes: [], from: document.body };
+      return new DOMParser().parseFromString(renderToStaticMarkup(createElement(FormulaPanel, { opened, reports: buildPage(stored).reports, onClose: () => {} })), "text/html");
+    };
+    const text = (doc: Document, id: string) => doc.querySelector(`[data-testid="${id}"]`)?.textContent;
+    expect([text(panel("net_debt_to_ebitda"), "formula-said"), text(panel("net_debt_to_ebitda"), "formula-tells")]).toEqual([undefined, expect.stringMatching(/ Lower is better\.$/)]);
+    of("net_debt").value = -0.5 * of("ebitda").value!;
+    of("net_debt_to_ebitda").value = -0.5;
+    const doc = panel("net_debt_to_ebitda");
+    expect([text(doc, "formula-result"), text(doc, "formula-said")]).toEqual(["−0.50 times", "More cash than debt"]);
+    expect(text(doc, "formula-tells")).not.toMatch(/is better/);
+  });
+
   it("what the page sends to the browser for its formulas stays small", () => {
     const sizes = COMPANIES.flatMap((ticker) => VIEWS.map(({ id }) => JSON.stringify(formulas(company(ticker), id)).length));
     expect(Math.max(...sizes)).toBeLessThan(250_000); // letters, before the server packs them; 188,000 on 2026-12-31
@@ -108,7 +141,7 @@ describe("the formula of a measure, drawn from the program's own definition", ()
     for (const m of stored.measures) if (m.measure_id === id && m.fiscal_year === 2026 && m.basis === "fiscal year") m.value = 0.5;
     for (const m of stored.measures) if (m.measure_id === id && m.fiscal_year === 2025 && m.basis === "fiscal year") m.measure_version = 99;
     const { at } = formulas(stored, "year")[id];
-    expect(Object.values(at).slice(-2)).toEqual([{ why: "This figure was made with an earlier definition than the one of today." }, { why: "The figures stored by themselves do not lead to exactly this result, so no formula is drawn." }]);
+    expect(Object.values(at).slice(-2)).toEqual([{ why: "This figure was made with an earlier definition than the one of today." }, { why: "Our figures do not add up to exactly this result, so no formula is shown." }]);
     // before the job has stored the expression nothing is drawn, and before it has stored the names the exact one stands
     const old = company("ZZTOOL");
     old.definitions = old.definitions.map((d) => ({ ...d, short: undefined, tells: undefined }));

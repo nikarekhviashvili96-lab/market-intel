@@ -11,8 +11,6 @@ import type { Detail, Report } from "@/lib/companies/view";
 import { FormulaPanel, Sign, type Opened } from "./FormulaPanel";
 import { ReportLine } from "./ReportLine";
 
-export { ReportLine };
-
 type Asked = { label: string; /** The exact name, where `label` is an everyday one. */ exact?: string; words: string; details: Detail[]; /** The period whose figure was tapped: it stands first. */ period?: string; /** The registry's name of the measure, where it is one of the whole company. */ measure?: string };
 const Reports = createContext<Report[]>([]);
 const Ask = createContext<(asked: Asked, from: HTMLElement) => void>(() => {});
@@ -25,7 +23,7 @@ export function ExplainFrame({ reports, formulas = NONE, children }: { reports: 
   const close = useCallback(() => {
     // the place goes back to the figure, unless another control has it by now
     const now = document.activeElement;
-    if (opened && (!now || now === document.body || now.closest('[data-testid="formula-panel"]'))) opened.from.focus({ preventScroll: true });
+    if (opened && (!now || now === document.body || now.closest("[data-formula-panel]"))) opened.from.focus({ preventScroll: true });
     setOpened(null);
   }, [opened]);
   const ask = useCallback((one: Asked, from: HTMLElement) => {

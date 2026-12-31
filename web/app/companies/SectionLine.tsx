@@ -44,7 +44,7 @@ export default function SectionLine({ sections }: { sections: SectionName[] }) {
     setCurrent(id);
   };
   return (
-    <nav ref={line} aria-label="On this page" className="sticky top-[var(--site-bar-h)] z-20 overflow-x-auto border-b bg-background [scrollbar-width:none] max-sm:-mx-4 max-sm:px-4" data-testid="section-line">
+    <nav ref={line} aria-label="On this page" className="sticky top-[var(--site-bar-h)] z-20 overflow-x-auto border-b bg-background [scrollbar-width:none] max-sm:-mx-4 max-sm:px-4" data-section-line="" data-testid="section-line">
       <ul className="relative flex gap-1">
         {sections.map(({ id, title }) => (
           <li key={id}>
