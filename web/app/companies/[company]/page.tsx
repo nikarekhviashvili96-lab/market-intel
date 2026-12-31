@@ -19,7 +19,7 @@ import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import AddToList from "../AddToList";
 import CompanyView from "../CompanyView";
-import ValuationBlock from "../Valuation";
+import ValuationBlock from "../lazy-valuation";
 
 type Params = Promise<{ company: string }>;
 type Asked = Promise<Record<string, string | string[] | undefined>>;

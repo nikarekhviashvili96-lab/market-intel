@@ -78,6 +78,20 @@ test.afterAll(async () => {
   await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
 });
 
+// GitHub's machine draws wider letters than the builder's: there the table of the sensitivity scrolled, and no key reached it (2026-12-31)
+test("with wider letters at 375 px the sensitivity scrolls, and the keyboard reaches it", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await service(page);
+  await open(page, "ZZFORG");
+  await page.getByTestId("valuation-assumptions").click();
+  await page.addStyleTag({ content: "[data-testid=valuation-sensitivity] * { letter-spacing: .4px !important; }" });
+  const box = page.getByTestId("valuation-sensitivity").locator(".overflow-x-auto");
+  expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(5);
+  await expect(box).toHaveAttribute("tabindex", "0");
+  const axe = await new AxeBuilder({ page }).include("[data-testid=valuation]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+});
+
 for (const width of [375, 1440]) {
   test.describe(`${width} px`, () => {
     test.use({ viewport: { width, height: width === 375 ? 812 : 900 } });
