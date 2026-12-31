@@ -1,8 +1,8 @@
-// A company's page (SPEC-0026 REQ-2603 to REQ-2608, REQ-2617, REQ-2622; the owner's order of 2026-12-29): what the company is and
-// four large figures, a failed audit check in one line, the short summary, then the charts of Business, Quality and debt and
-// "Where the cash went", the line of stage 2, Peers, and everything else whole behind "More detail": all years, the statements,
-// the sources, what was restated or not reported, and every check. The switch of the periods stands over all of it: this is Annual, and the
-// other two are ./SheetView. The page shows stored rows and calculates nothing
+// A company's page (SPEC-0026 REQ-2603 to REQ-2608, REQ-2617, REQ-2622; look B, "the dashboard", the owner's choice of 2026-12-31, D-759 and
+// D-762): what the company is, the switch of the periods, the line of sections that stays on top, five large figures, a failed audit
+// check in one line, the short summary, then the charts side by side, each in its own card, the line of stage 2, Peers, and
+// everything else whole behind "More detail": the industry, all years, the statements, the sources, what was restated or not
+// reported, and every check. This is Annual, and the other two periods are ./SheetView. The page shows stored rows and calculates nothing
 // (lib/companies/view.ts) but the shares and one sum of the table of segments (lib/companies/segments.ts); every stored string is a text node, every address passed safeLink.
 import { CARD, CARD_GRID, CardBlock } from "@/app/components/CardBlock";
 import { TickerLogo } from "@/app/components/Logo";
@@ -10,7 +10,7 @@ import { KPI_LABEL, KPI_VALUE, SectionCard } from "@/app/components/SectionCard"
 import { noIndustry, NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
 import type { Peers } from "@/lib/companies/peers";
 import type { Shown } from "@/lib/companies/periods";
-import { PICTURE, type Page, type Tile } from "@/lib/companies/view";
+import { ofRow, PICTURE, type Page, type Tile } from "@/lib/companies/view";
 import { lower, upper } from "@/lib/companies/words";
 import { cn } from "@/lib/utils";
 import { ExplainFrame, FigureButton, ReportLine } from "./Explain";
@@ -19,14 +19,15 @@ import IndustryChoice from "./IndustryChoice";
 import PeersBlock from "./Peers";
 import PeriodSwitch from "./PeriodSwitch";
 import { CashPicture, Lines, RevenueBars, Spark } from "./Pictures";
+import SectionLine, { type SectionName } from "./SectionLine";
 import SegmentsBlock from "./Segments";
-import SheetView, { FailedChecks, NotTheBusiness } from "./SheetView";
-import { YearTable, FailedNote } from "./Tables";
+import SheetView, { FailedChecks, JUMP, NotTheBusiness } from "./SheetView";
+import { FailedNote, YearTable } from "./Tables";
 
 const SUB = "type-body font-semibold max-sm:px-3";
 const count = (n: number): string => `${n} ${n === 1 ? "check" : "checks"}`;
 
-/** The owner's own choice of the industry: at the heading "Industry", and in the head of a company that has no figures yet. */
+/** The owner's own choice of the industry: in "Industry" under "More detail", and in the head of a company that has no figures yet. */
 function Change({ page: { company, industry } }: { page: Page }) {
   return <IndustryChoice company={company} playbook={industry.playbook} second={industry.second} options={PLAYBOOKS.map((book) => ({ name: book.playbook, title: book.title, about: book.companies }))} none={NONE} />;
 }
@@ -65,11 +66,11 @@ function Head({ page }: { page: Page }) {
   );
 }
 
-/** One of the four large figures: a button, as every figure of the page is. */
+/** One of the five large figures: a button, as every figure of the page is. */
 function Figure({ tile: { row, text, words, change, points, from, to } }: { tile: Tile }) {
   return (
-    <FigureButton label={row.label} words={row.words} details={row.details} period={row.details.at(0)?.period} className={cn(CARD, "flex flex-col items-stretch gap-1 text-left hover:bg-ctl-hover max-sm:p-3")} data-testid="tile">
-      <span className={KPI_LABEL}>{row.label}</span>
+    <FigureButton {...ofRow(row)} period={row.details.at(0)?.period} className={cn(CARD, "flex flex-col items-stretch gap-1 text-left hover:bg-ctl-hover max-sm:p-3")} data-testid="tile">
+      <span className={cn(KPI_LABEL, "leading-tight")}>{row.short ?? row.label}</span>
       {row.over ? <span className="type-meta -mt-1 leading-tight text-ink-2">{row.over}</span> : null}
       <span className={words ? "type-card-title" : KPI_VALUE} data-tile={row.id}>
         {text}
@@ -84,6 +85,14 @@ function Figure({ tile: { row, text, words, change, points, from, to } }: { tile
     </FigureButton>
   );
 }
+
+/** A column and not a grid: in a grid the line of sections would stay only inside its own row. */
+const PAGE = "flex min-w-0 flex-col gap-[var(--card-gap)]";
+/** Two cards side by side; one alone has the whole width. */
+const PAIR = cn(CARD_GRID, JUMP, "lg:grid-cols-2 [&>:only-child]:col-span-full");
+/** The line's sections, those that are on the page. "Valuation" joins when it is live. */
+const SECTIONS = { summary: "Summary", business: "Business", quality: "Quality and debt", cash: "Cash", peers: "Peers" };
+const sectionsOf = (there: Partial<Record<keyof typeof SECTIONS, boolean>>): SectionName[] => (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).flatMap((id) => (there[id] ? [{ id, title: SECTIONS[id] }] : []));
 
 /** `view`, `said`, `sheet`: the periods the screen stands on (lib/companies/periods.ts); without them the page is Annual. */
 export default function CompanyView({ page, note, peers = null, view = "year", said = "", sheet = null }: Partial<Omit<Shown, "page">> & { page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null }) {
@@ -111,12 +120,17 @@ export default function CompanyView({ page, note, peers = null, view = "year", s
     );
   }
   const address = (to: string) => `/companies/${encodeURIComponent(page.ticker ?? page.company)}?period=${to}`;
-  const top = (tiles: Tile[]) => (
+  const top = (sections: SectionName[]) => (
     <>
       {head}
       <PeriodSwitch view={view} to={address} said={said} replace />
+      <SectionLine sections={sections} />
+    </>
+  );
+  const figures = (tiles: Tile[]) => (
+    <>
       {tiles.length ? (
-        <div className="grid grid-cols-2 gap-[var(--card-gap)] lg:grid-cols-4" data-testid="tiles">
+        <div className="grid grid-cols-2 gap-[var(--card-gap)] lg:grid-cols-5" data-testid="tiles">
           {tiles.map((tile) => (
             <Figure key={tile.row.id} tile={tile} />
           ))}
@@ -125,13 +139,15 @@ export default function CompanyView({ page, note, peers = null, view = "year", s
     </>
   );
   if (view !== "year") {
+    const shown = sheet && typeof sheet !== "string" ? sheet : null;
     return (
       <ExplainFrame reports={reports}>
-        <div className={CARD_GRID}>
-          {top(sheet && typeof sheet !== "string" ? sheet.tiles : [])}
-          {sheet && typeof sheet !== "string" ? <SheetView sheet={sheet} reports={reports} annual={address("year")} /> : (
+        <div className={PAGE}>
+          {top(shown ? sectionsOf({ summary: shown.tiles.length > 0, business: true, quality: true, cash: shown.cash.length > 0 }) : [])}
+          {shown?.tiles.length ? <div id="summary" className={JUMP}>{figures(shown.tiles)}</div> : null}
+          {shown ? <SheetView sheet={shown} reports={reports} annual={address("year")} /> : (
             <CardBlock label="Quarterly" data-testid="no-quarters">
-              <p className="type-body">{sheet}</p>
+              <p className="type-body">{typeof sheet === "string" ? sheet : null}</p>
             </CardBlock>
           )}
         </div>
@@ -143,56 +159,66 @@ export default function CompanyView({ page, note, peers = null, view = "year", s
   const few = [...page.main, ...page.oneOffs.named];
   return (
     <ExplainFrame reports={peers ? [...reports, ...peers.reports] : reports}>
-      <div className={CARD_GRID}>
-        {top(page.tiles)}
+      <div className={PAGE}>
+        {top(sectionsOf({ summary: true, business: true, quality: against.length + few.length > 0, cash: true, peers: true }))}
 
-        <NotTheBusiness found={page.notTheBusiness} />
-        <FailedChecks failed={page.checks.failed} reports={reports} />
+        <div id="summary" className={cn(CARD_GRID, JUMP)}>
+          {figures(page.tiles)}
+          <NotTheBusiness found={page.notTheBusiness} />
+          <FailedChecks failed={page.checks.failed} reports={reports} />
+          <CardBlock title="In short" data-testid="summary">
+            {page.summary?.length ? <p className="max-w-3xl text-[15px] leading-relaxed">{page.summary.join(" ")}</p> : <p className="type-body text-ink-2">No summary: no sentence put together from the figures passed its check.</p>}
+            <p className="type-meta mt-2 text-ink-3">Tap any figure for its source, its formula and its notes.</p>
+          </CardBlock>
+        </div>
 
-        <CardBlock title="In short" data-testid="summary">
-          {page.summary?.length ? <p className="max-w-3xl text-[15px] leading-relaxed">{page.summary.join(" ")}</p> : <p className="type-body text-ink-2">No summary: no sentence put together from the figures passed its check.</p>}
-          <p className="type-meta mt-2 text-ink-3">Tap any figure for its source, its formula and its notes.</p>
-        </CardBlock>
-
-        <SectionCard label="Business" title="Business">
-          <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
-            <div className="flex min-w-0 flex-col gap-4">
-              {charts.revenue ? <RevenueBars row={charts.revenue} growth={charts.growth} periods={years} /> : null}
+        <div id="business" className={PAIR}>
+          {charts.revenue ? (
+            <SectionCard label={ofRow(charts.revenue).label} title={ofRow(charts.revenue).label}>
+              <RevenueBars row={charts.revenue} growth={charts.growth} periods={years} />
+            </SectionCard>
+          ) : null}
+          {charts.margins.length ? (
+            <SectionCard label="Margins" title="Margins">
+              <Lines title="What is left of revenue" rows={charts.margins} periods={years} data-testid="margins-picture" />
+            </SectionCard>
+          ) : null}
+          {/* the block brings its own heading and the room above it: alone in a card it needs no room */}
+          <div className={cn(CARD, "lg:col-span-full")}>
+            <div className="min-w-0 max-sm:-mx-3 [&>*]:mt-0">
+              <SegmentsBlock segments={page.segments} />
             </div>
-            {charts.margins.length ? <Lines title="Margins: what is left of revenue" rows={charts.margins} periods={years} data-testid="margins-picture" /> : null}
           </div>
-          <div className="mt-6 max-sm:hidden">
-            <YearTable quiet label="Business" rows={page.businessTable} periods={years} />
-          </div>
-          <SegmentsBlock segments={page.segments} />
-        </SectionCard>
+        </div>
 
-        <SectionCard label="Quality and debt" title="Quality and debt">
-          <div className="grid gap-6 lg:grid-cols-2 lg:gap-10">
-            {against.length ? <Lines title="Cash against profit: does the profit arrive as cash?" rows={against} periods={years} data-testid="cash-profit-picture" /> : null}
+        {against.length || few.length ? (
+          <div id="quality" className={PAIR}>
+            {against.length ? (
+              <SectionCard label="Cash against profit" title="Cash against profit">
+                <Lines title="Does the profit arrive as cash?" rows={against} periods={years} data-testid="cash-profit-picture" />
+              </SectionCard>
+            ) : null}
             {few.length ? (
-              <div className="min-w-0">
+              <SectionCard label="Quality and debt" title="Quality and debt">
                 <YearTable quiet label="Quality and debt" rows={few} periods={near} />
-              </div>
+              </SectionCard>
             ) : null}
           </div>
-          <IndustryBlock page={page} change={<Change page={page} />} />
-        </SectionCard>
+        ) : null}
 
-        <SectionCard label="Where the cash went" title="Where the cash went">
-          <div className="flex flex-col gap-6">
+        <div id="cash" className={JUMP}>
+          <SectionCard label="Where the cash went" title="Where the cash went">
             <CashPicture rows={PICTURE.flatMap((id) => cash.find((row) => row.id === id) ?? [])} periods={years} />
-            <div className="max-sm:hidden">
-              <YearTable quiet label="Where the cash went" rows={cash} periods={years} />
-            </div>
-          </div>
-        </SectionCard>
+          </SectionCard>
+        </div>
 
         <p className="type-body px-1 text-ink-3" data-testid="stage-two">
           Conclusion and valuation come in stage 2.
         </p>
 
-        <PeersBlock peers={peers} />
+        <div id="peers" className={JUMP}>
+          <PeersBlock peers={peers} />
+        </div>
 
         <More page={page} />
       </div>
@@ -262,12 +288,15 @@ function More({ page }: { page: Page }) {
     <details className={cn(CARD, "group/more")} data-testid="more">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
         <span className="type-card-title whitespace-nowrap">More detail</span>
-        <span className="type-meta text-right text-ink-2 group-open/more:hidden">All years, statements, sources and checks</span>
+        <span className="type-meta text-right text-ink-2 group-open/more:hidden">Industry, all years, statements, sources and checks</span>
       </summary>
       <p className={cn(TEXT, "mt-3")} data-testid="more-legal">
         Name in the source’s list: {page.legal}
       </p>
       <div className="mt-3 flex flex-col border-t">
+        <Fold title="Industry" data-testid="more-industry">
+          <IndustryBlock page={page} change={<Change page={page} />} />
+        </Fold>
         <Fold title="All measures, all years" data-testid="more-measures">
           <div>
             <YearTable label="All measures" rows={more.measures} periods={years} />
@@ -362,7 +391,8 @@ function More({ page }: { page: Page }) {
           <dl className="type-body flex flex-col gap-3 max-sm:px-3">
             {[...more.measures, ...(more.priced?.rows ?? [])].map((m) => (
               <div key={m.id}>
-                <dt className="font-semibold">{m.label}</dt>
+                <dt className="font-semibold">{m.short ?? m.label}</dt>
+                {m.short && m.short !== m.label ? <dd className="type-meta text-ink-3">{m.label}</dd> : null}
                 <dd className="text-ink-2">{m.words}</dd>
               </div>
             ))}
@@ -371,7 +401,7 @@ function More({ page }: { page: Page }) {
         {industry.books.length ? (
           <Fold title={industry.books.length > 1 ? "The industry playbooks" : "The industry playbook"} data-testid="more-playbook">
             {industry.books.map(({ book }) => (
-              <PlaybookText key={book.playbook} book={book} labels={new Map(more.measures.map((m) => [m.id, m.label]))} />
+              <PlaybookText key={book.playbook} book={book} labels={new Map(more.measures.map((m) => [m.id, m.short ?? m.label]))} />
             ))}
             <IndustryNotes industry={industry} />
           </Fold>

@@ -11,7 +11,7 @@ export const COMPARE_PAGE: boolean = true;
 
 export type PeerColumn = { id: string; /** The ticker, or the name of a company without one. */ short: string; ticker: string | null; name: string; href: string; end: string };
 export type PeerCell = { text: string; value: number | null; reason: string | null; best: boolean; detail: Detail };
-export type PeerRow = { id: string; label: string; words: string; cells: PeerCell[] };
+export type PeerRow = { id: string; label: string; /** The everyday name, where the definition has one. */ short?: string; words: string; cells: PeerCell[] };
 export type Peers = {
   company: string;
   /** This company first, then its peers in their order. */
@@ -66,7 +66,7 @@ export function buildPeers(own: Stored, page: Page, rows: PeerRows): Peers {
     // a row without any figure is not shown; "not meaningful" is something to read
     if (!cells.some((cell) => cell.value !== null || cell.text === NO_MEANING)) return [];
     const top = best(definition, cells);
-    return [{ id, label: definition.label, words: definition.words, cells: cells.map(({ text, value, reason, failed, detail }, i) => ({ text, value, reason, failed, detail, best: top.includes(i) })) }];
+    return [{ id, label: definition.label, short: definition.short ?? undefined, words: definition.words, cells: cells.map(({ text, value, reason, failed, detail }, i) => ({ text, value, reason, failed, detail, best: top.includes(i) })) }];
   });
 
   const ends = new Set(all.map((one) => one.page.years.at(-1)?.end));
@@ -79,7 +79,7 @@ export function buildPeers(own: Stored, page: Page, rows: PeerRows): Peers {
     period: ends.size === 1 ? (page.years.at(-1)?.name ?? null) : null,
     rows: table.map(({ cells, ...row }) => ({ ...row, cells: cells.map(({ text, value, reason, best: top, detail }) => ({ text, value, reason, best: top, detail })) })),
     failed: all.flatMap((one, i) => {
-      const labels = table.filter((row) => row.cells[i].failed && row.cells[i].value !== null).map((row) => row.label);
+      const labels = table.filter((row) => row.cells[i].failed && row.cells[i].value !== null).map((row) => row.short ?? row.label);
       return labels.length ? [`${short(one)}: ${labels.join(", ")}`] : [];
     }),
     chosen: rows.chosen,

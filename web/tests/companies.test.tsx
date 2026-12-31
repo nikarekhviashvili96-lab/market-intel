@@ -16,7 +16,7 @@ import { long, longMoney, plainDays, short, SHORT_REASONS } from "@/lib/companie
 
 const NOW = new Date("2026-12-29T18:00:00Z"); // more than a day after the sample's wishes
 const ROOT = path.resolve(__dirname, "../..");
-const registry = (name: string) => JSON.parse(readFileSync(path.join(ROOT, "ingest/companies", name), "utf8")) as { measures: { id: string; label: string }[]; lines: { id: string }[] };
+const registry = (name: string) => JSON.parse(readFileSync(path.join(ROOT, "ingest/companies", name), "utf8")) as { measures: { id: string; label: string; short: string }[]; lines: { id: string }[] };
 const tables = companiesTables();
 const of = <T,>(name: string, company: string) => tables[name].filter((row) => row.company_id === company) as T[];
 
@@ -171,10 +171,10 @@ describe("the stored rows on the page", () => {
     expect(buildPage(stored).checks.failed).toHaveLength(1);
   });
 
-  it("the picture of the cash and the table under it hold the same figures (AC-2609)", () => {
+  it("the picture of the cash and its table under “More detail” hold the same figures (AC-2609)", () => {
     const doc = dom(html);
     const drawn = PICTURE.map((id) => [...doc.querySelectorAll(`[data-picture="${id}"] [data-bar]`)].map((bar) => bar.getAttribute("data-value")).filter((v) => v !== "0"));
-    const table = doc.querySelector('table[aria-label="Where the cash went"]')!;
+    const table = doc.querySelector('table[aria-label="Where the cash went, every row"]')!;
     const written = PICTURE.map((id) => [...table.querySelectorAll(`[data-row="${id}"] [data-value]`)].map((cell) => cell.getAttribute("data-value")).filter((v) => v !== "0"));
     expect(drawn).toEqual(written);
     expect(drawn.flat().length).toBeGreaterThan(20);
@@ -203,7 +203,7 @@ describe("the stored rows on the page", () => {
   it("the blocks stand in the specification's order, the stage-2 line once (AC-2606)", () => {
     const heads = [...dom(html).querySelectorAll("h2, [data-testid=stage-two], [data-testid=more] > summary > :first-child")].map((el) => el.textContent!.trim());
     // the audit checks stand under "More detail" since the owner's order of 2026-12-29; a failed one has its line on top
-    expect(heads).toEqual(["In short", "Business", "Quality and debt", "Where the cash went", "Conclusion and valuation come in stage 2.", "Peers", "More detail"]);
+    expect(heads).toEqual(["In short", "Revenue", "Margins", "Cash against profit", "Quality and debt", "Where the cash went", "Conclusion and valuation come in stage 2.", "Peers", "More detail"]);
     expect(html.match(/Conclusion and valuation come in stage 2/g)).toHaveLength(1);
   });
 
@@ -229,6 +229,18 @@ describe("the stored rows on the page", () => {
   it("both returns on operating assets are named for what they are, and what needs a price is not on the page", () => {
     expect(page.quality.map((r) => r.label)).toEqual(expect.arrayContaining(["Return on operating assets, plain", "Return on operating assets, adjusted for leases"]));
     expect(page.more.measures.map((r) => r.id)).not.toEqual(expect.arrayContaining(["price_to_earnings"]));
+  });
+
+  it("the everyday name on the page, the exact one with the definition; every measure of the page has both (D-762)", () => {
+    const stored = tool();
+    const names = new Map(tables.measure_names_current.map((n) => [n.measure_id, n]));
+    stored.definitions = stored.definitions.map((d) => ({ ...d, short: names.get(d.id)!.short as string }));
+    const doc = dom(drawn(stored));
+    expect(doc.querySelector('[data-tile="return_on_operating_assets"]')!.closest("button")!.textContent).toContain("Return on capital21.0%");
+    const meant = [...doc.querySelectorAll('[data-testid="more-definitions"] dl > div')].map((el) => [...el.children].slice(0, 2).map((one) => one.textContent));
+    expect(meant).toContainEqual(["Return on capital", "Return on operating assets, plain"]);
+    for (const el of doc.querySelectorAll('[data-testid="more-definitions"]')) el.remove();
+    expect(doc.body.textContent, "“plain” stands nowhere else").not.toMatch(/, plain|adjusted for leases/);
   });
 
   it("a company without one whole year says so", () => {
@@ -258,18 +270,18 @@ describe("the page as a reader meets it (the owner's order of 2026-12-29, a to e
   });
   const tile = (stored: Stored, id: string) => dom(drawn(stored)).querySelector(`[data-tile="${id}"]`)!.textContent;
 
-  it("a: the logo, name, ticker and industry, then four large figures with five years each, then In short", () => {
+  it("a: the logo, name, ticker and industry, then five large figures with five years each, then In short", () => {
     const order = [...main.querySelectorAll('[data-testid="company-head"], [data-testid="tiles"], [data-testid="failed-check"], [data-testid="summary"], section')].map((el) => el.getAttribute("data-testid") ?? el.getAttribute("aria-label"));
-    expect(order.slice(0, 5)).toEqual(["company-head", "tiles", "failed-check", "summary", "Business"]);
+    expect(order.slice(0, 5)).toEqual(["company-head", "tiles", "failed-check", "summary", "Revenue"]);
     const head = main.querySelector('[data-testid="company-head"]')!;
     expect(head.querySelector("[data-logo]"), "the site's own logo tile").not.toBeNull();
     expect([head.querySelector("h1")!.textContent, head.querySelector('[data-testid="head-ticker"]')!.textContent, head.querySelector('[data-testid="head-industry"]')!.textContent]).toEqual(["Invented Tools Company", "ZZTOOL", "Industrials and aerospacedraft"]);
     expect(head.textContent).toContain("Latest report filed Nov 5, 2026");
     const tiles = [...main.querySelectorAll('[data-testid="tile"]')];
     expect(tiles.map((t) => t.querySelector("[data-tile]")!.getAttribute("data-tile"))).toEqual(TILES);
-    expect(tiles.map((t) => t.querySelector("[data-tile]")!.textContent)).toEqual(["$10.24bn", "16.7%", "$825M", "0.37×"]);
-    expect(tiles.map((t) => t.querySelector('[data-testid="spark"]')!.getAttribute("data-points"))).toEqual(["5", "5", "5", "5"]);
-    expect(tiles.map((t) => t.textContent)).toEqual(["Revenue$10.24bnUp 11.5% on 202520222026", "Operating margin16.7%15.5% in 202520222026", "Free cash flow$825MDown 11.3% on 202520222026", "Net debt to EBITDA0.37×0.40× in 202520222026"]);
+    expect(tiles.map((t) => t.querySelector("[data-tile]")!.textContent)).toEqual(["$10.24bn", "16.7%", "21.0%", "$825M", "0.37×"]);
+    expect(tiles.map((t) => t.querySelector('[data-testid="spark"]')!.getAttribute("data-points"))).toEqual(["5", "5", "5", "5", "5"]);
+    expect(tiles.map((t) => t.textContent)).toEqual(["Revenue$10.24bnUp 11.5% on 202520222026", "Operating margin16.7%15.5% in 202520222026", "Return on operating assets, plain21.0%18.7% in 202520222026", "Free cash flow$825MDown 11.3% on 202520222026", "Net debt to EBITDA0.37×0.40× in 202520222026"]);
   });
   it("a: net debt to EBITDA below zero is said as what it is, never as a multiple", () => {
     const more = changed("net_debt_to_ebitda", { value: -0.5 }, 2026);
@@ -341,7 +353,8 @@ describe("the page as a reader meets it (the owner's order of 2026-12-29, a to e
     expect(mainView(cash).querySelector('[data-picture="cash_to_dividends"], [data-row="cash_to_dividends"]')).toBeNull();
     expect(dom(cash).querySelector('table[aria-label="Where the cash went, every row"] [data-row="cash_to_dividends"]')).not.toBeNull();
     // one year without a figure keeps the row: the cell says so, and the reason is read out
-    expect(main.querySelector('table[aria-label="Where the cash went"] [data-row="cash_to_dividends"]')!.textContent).toContain("no figure");
+    expect(main.querySelector('[data-picture="cash_to_dividends"]')).not.toBeNull();
+    expect(main.querySelector('[data-testid="cash-picture"] .sr-only')?.textContent ?? dom(html).querySelector('[data-testid="cash-picture"] .sr-only')!.textContent).toContain("no figure");
     const margins = dom(drawn(changed("gross_margin", NOT_REPORTED))).querySelector('[data-testid="margins-picture"]')!;
     expect([...margins.querySelectorAll("[data-line]")].map((l) => l.getAttribute("data-line"))).toEqual(MARGINS.slice(1));
   });
@@ -352,10 +365,10 @@ describe("what the review of the new page found (2026-12-30, C1 to C8)", () => {
   const NO_DIVISOR = { value: null, reason: "no meaningful value, because it would divide by zero or by a loss" };
   const BALANCE = "the balance sheet balances";
 
-  it("C1: net debt to EBITDA that would divide by a loss reads “not meaningful”, never “no figure”, and five years of losses keep the fourth figure and the row", () => {
+  it("C1: net debt to EBITDA that would divide by a loss reads “not meaningful”, never “no figure”, and five years of losses keep the last large figure and the row", () => {
     const losses = mainView(drawn(changed("net_debt_to_ebitda", NO_DIVISOR)));
     expect(losses.querySelector('[data-tile="net_debt_to_ebitda"]')!.textContent).toBe("Not meaningful");
-    expect(losses.querySelectorAll('[data-testid="tile"]')).toHaveLength(4);
+    expect(losses.querySelectorAll('[data-testid="tile"]')).toHaveLength(5);
     const cells = losses.querySelector('table[aria-label="Quality and debt"] [data-row="net_debt_to_ebitda"]')!;
     expect(cells.textContent).toContain("not meaningful");
     expect(cells.textContent).not.toContain("no figure");
@@ -468,7 +481,7 @@ describe("one definition, in the registry", () => {
   it("no label of a measure is written in the code of the pages (AC-2618)", () => {
     const files = ["app/companies", "app/companies/[company]", "lib/companies"].flatMap((dir) => readdirSync(path.join(ROOT, "web", dir)).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(ROOT, "web", dir, f)));
     expect(files.length).toBeGreaterThan(8);
-    const labels = registry("measures.json").measures.map((m) => m.label);
+    const labels = registry("measures.json").measures.flatMap((m) => [m.label, m.short]);
     for (const file of files) for (const label of labels) expect(readFileSync(file, "utf8").match(new RegExp(`[">]${label.replace(/[()]/g, "\\$&")}["<]`)), `${file}: ${label}`).toBeNull();
   });
   it("the reasons are those of the job", () => {

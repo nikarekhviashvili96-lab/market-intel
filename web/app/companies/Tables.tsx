@@ -5,7 +5,7 @@
 import { Fragment } from "react";
 import ScrollHint from "@/app/components/ScrollHint";
 import { formatDate } from "@/lib/format";
-import { NO_DIVISOR, NO_MEANING, type Cell, type Period, type Row } from "@/lib/companies/view";
+import { NO_DIVISOR, NO_MEANING, ofRow, type Cell, type Period, type Row } from "@/lib/companies/view";
 import { cn } from "@/lib/utils";
 import { ExplainButton, FigureButton } from "./Explain";
 
@@ -23,7 +23,7 @@ function Value({ cell, row, period, quiet }: { cell: Cell; row: Row; period: Per
     );
   }
   return (
-    <FigureButton label={row.label} words={row.words} details={row.details} period={period.name} shown={`${cell.text}${cell.restated && !quiet ? " restated" : ""}${cell.calculated && !quiet ? " calculated" : ""}`} className={TAP}>
+    <FigureButton {...ofRow(row)} period={period.name} shown={`${cell.text}${cell.restated && !quiet ? " restated" : ""}${cell.calculated && !quiet ? " calculated" : ""}`} className={TAP}>
       <span title={cell.full} data-value={cell.value}>
         <span className="relative whitespace-nowrap">
           {cell.text}
@@ -93,7 +93,7 @@ export function YearTable({ label, rows, periods, under, quiet = false, still = 
               <Fragment key={row.id}>
                 <tr role="row" data-row={row.id} className={cn(!under && "border-b last:border-b-0", line)}>
                   <th role="rowheader" scope="row" className={cn("py-0.5 text-left font-normal", wide && "max-sm:col-span-full", still && STILL, still && n % 2 === 1 && "bg-[image:linear-gradient(var(--zebra),var(--zebra))]")}>
-                    <ExplainButton label={row.label} words={row.words} details={row.details} />
+                    <ExplainButton {...ofRow(row)} />
                     {row.over ? <span className="type-meta block pb-1.5 leading-tight text-ink-2" data-over="">{row.over}</span> : null}
                   </th>
                   {same ? (
