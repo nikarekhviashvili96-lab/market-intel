@@ -108,7 +108,7 @@ export const LAB = {
   field: "Football field",
   notHanded: "\u201cNot handed to the calculation\u201d and \u201ccould not be read\u201d are about this site, not about the company: the figures were not read, not sent or damaged this time. Generate the valuation again to try once more.",
   neverAveraged: "Nothing is averaged into one number.",
-  later: { "monte-carlo": "Monte Carlo comes later: the spread of values when all assumptions move at once.", "money-flow": "Money flow comes later: from revenue to the shareholder, for a year I choose." },
+  later: { "monte-carlo": "Monte Carlo comes later: the spread of values when all assumptions move at once." },
   atNought: (names: string[]) => `At nought, so not drawn: ${names.join(", ")}.`,
   rounding: (cents: Num) => `Each part is rounded to the cent, so together they may stand a cent or two beside the value (here ${cents.text}).`,
   millions: "Millions of dollars",

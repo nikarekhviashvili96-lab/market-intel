@@ -815,6 +815,7 @@ class _Case:
                 year=row.year, growth=num(row.growth * HUNDRED, 1), growth_origin=origins["growth"][index],
                 revenue=num(row.revenue, money), margin=num(row.margin * HUNDRED, 1),
                 margin_origin=origins["margin"][index], ebit=num(row.ebit, money),
+                operating_costs=num(row.revenue - row.ebit, money),
                 loss_carried_opening=num(row.loss_opening, money), taxed_profit=num(row.taxed_profit, money),
                 tax_rate=num(row.tax_rate * HUNDRED, 1), tax=num(row.tax, money), nopat=num(row.nopat, money),
                 sales_to_capital=num(row.sales_to_capital, DIGITS["times"]),

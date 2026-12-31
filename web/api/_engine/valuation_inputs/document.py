@@ -299,7 +299,8 @@ def history(stored: Stored, engine: Any) -> dict[str, Any]:
             before = rules.invested_capital(stored, at - 1) if at >= 1 else None
             reinvested = None if capital is None or before is None else capital - before
             cells = (("revenue", year.revenue, 0), ("growth", rules.growth_of(years, at), 1), ("margin", rules.margin_of(years, at), 1),
-                     ("operating_profit", income, 0), ("tax_rate", tax, 1), ("nopat", nopat, 0), ("reinvestment", reinvested, 0),
+                     ("operating_profit", income, 0),
+                     ("operating_costs", None if year.revenue is None or income is None else year.revenue - income, 0), ("tax_rate", tax, 1), ("nopat", nopat, 0), ("reinvestment", reinvested, 0),
                      ("free_cash_flow", None if nopat is None or reinvested is None else nopat - reinvested, 0), ("invested_capital", capital, 0),
                      ("sales_to_capital", rules.sales_to_capital_of(stored, at), 2), ("return_on_capital", rules.return_on_capital_of(stored, at), 1))
             line: dict[str, Any] = {"fiscal_year": year.fiscal_year, "end": year.end.isoformat()}

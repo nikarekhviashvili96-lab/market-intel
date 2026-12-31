@@ -309,7 +309,7 @@ type Origin = string;
 export type WalkPart = { id: string; amount: Num; per_share: Num };
 export type Walk = { day: "price" | "balance sheet"; timing: string; years_first: [number, number]; years_later: [number, number]; parts: WalkPart[]; sum: Num; value: Num; /** The value as shown less the parts as shown: a cent or two. */ rounding: Num };
 export type ForecastYear = {
-  year: number; revenue: Num; growth: Num; growth_origin: Origin; margin: Num; margin_origin: Origin; operating_profit: Num; tax_rate: Num; tax: Num; nopat: Num;
+  year: number; revenue: Num; growth: Num; growth_origin: Origin; margin: Num; margin_origin: Origin; operating_profit: Num; /** Revenue less operating profit; an answer from before the engine wrote it has none. */ operating_costs?: Num | null; tax_rate: Num; tax: Num; nopat: Num;
   sales_to_capital: Num; sales_to_capital_origin: Origin; reinvestment: Num; free_cash_flow: Num; invested_capital: Num; return_on_capital: Num | null; return_on_capital_reason: string | null;
 };
 /** A step of the cost of capital: its value and the ids of the steps its formula takes. An input carries where it comes from. */
