@@ -517,3 +517,20 @@ def test_a_calculated_amount_beyond_all_bounds_is_no_cell_and_no_fault() -> None
     cell = made.cell("assets_to_gdp", Decimal("1e40"), "%", "x", (), "2025", None)
     assert cell["state"] == bank_tables.NOT_FOUND and cell["value"] is None and made.calculated == []
     assert made.cell("assets_to_gdp", Decimal("NaN"), "%", "x", (), "2025", None)["state"] == bank_tables.NOT_FOUND
+
+
+def test_the_banks_table_does_not_take_a_bare_year_that_is_not_over_before_that_years_autumn() -> None:
+    """D3 in the table of the largest banks: its date is chosen by the same order as every cell."""
+    bare = [bank(f"Bank {c}", str(100 + n), "2026") for n, c in enumerate("ABCDE")]
+    autumn = [{**bank(f"Bank {c}", str(200 + n), "2026-09-30"), "id": f"autumn-{c}"} for n, c in enumerate("ABCDE")]
+    assert bank_tables.tables([*bare, *autumn], today=DAY)["largest_banks"]["date"] == "2026-09-30"
+    assert bank_tables.tables([*bare, *autumn], today="2027-03-01")["largest_banks"]["date"] == "2026"  # the year is over: it ends on its last day
+
+
+def test_a_bank_under_two_spellings_keeps_the_order_of_the_dates() -> None:
+    """D3 once more: the figures of two spellings taken together are sorted by the same order as every cell."""
+    found = [{**bank("First National Bank of Freedonia", "300", "2026-09-30"), "id": "long-autumn"}, {**bank("First National Bank of Freedonia", "100", "2025"), "id": "long-old"},
+             {**bank("First National Bank", "100", "2025"), "id": "short-old"}, {**bank("First National Bank", "200", "2026"), "id": "short-bare"}]
+    banks, taken, _ = bank_tables._banks({"bank_assets": found}, DAY)
+    assert len(banks) == 1 and taken
+    assert [f["id"] for f in next(iter(banks.values()))["bank_assets"]][:2] == ["long-autumn", "short-bare"]

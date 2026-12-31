@@ -53,10 +53,15 @@ def _order(f: Field, today: str | None = None) -> tuple[Any, ...]:
     within one date, the field whose scope stands, the better source (official, international, press), the first read. A
     field without a date comes after every one that has it. A bare year that is not over at the run's day may be cut from
     any month of it: it stands after that year's figures that name a month or a quarter, and before the year before."""
-    ends = fields.period_end(f["date"]) or (0, 0, 0)
-    if today and f["date"] and re.fullmatch(r"\d{4}", f["date"]) and tuple(ends) >= tuple(int(x) for x in today[:10].split("-")):
-        ends = (ends[0], 0, 0)
-    return (f["date"] is None, [-x for x in ends], f["scope"] is None, check._RANK[f["label"]], f["document"], f["id"])
+    return (f["date"] is None, [-x for x in _ends(f["date"], today)], f["scope"] is None, check._RANK[f["label"]], f["document"], f["id"])
+
+
+def _ends(date: str | None, today: str | None) -> tuple[int, ...]:
+    """The day a period ends on, for the order; a bare year that is not over at the run's day counts before its first month."""
+    ends = tuple(fields.period_end(date) or (0, 0, 0))
+    if today and date and re.fullmatch(r"\d{4}", date) and ends >= tuple(int(x) for x in today[:10].split("-")):
+        return (ends[0], 0, 0)
+    return ends
 
 
 def _plain(number: Decimal) -> str:
@@ -230,7 +235,7 @@ def _bank_key(name: str) -> str:
     return " ".join(w for w in re.findall(r"\w+", t.fold(name).casefold()) if w not in _FORMS) or name.casefold()
 
 
-def _banks(by: Mapping[str, list[Field]]) -> tuple[dict[str, dict[str, list[Field]]], dict[str, list[str]], list[tuple[str, str]]]:
+def _banks(by: Mapping[str, list[Field]], today: str | None = None) -> tuple[dict[str, dict[str, list[Field]]], dict[str, list[str]], list[tuple[str, str]]]:
     """The banks by name: key → its fields. Two names of which one holds every word of the other are one bank only when both
     have the same assets on the same day (and never when they differ by "of" alone); the names taken in so: key → names.
     Such a pair with assets of its own each, of which nobody can say whether it is one bank: the last list."""
@@ -255,12 +260,12 @@ def _banks(by: Mapping[str, list[Field]]) -> tuple[dict[str, dict[str, list[Fiel
     for b, a in into.items():
         taken.setdefault(a, []).extend(sorted({f["bank"] for found in banks[b].values() for f in found}))
         for what, found in banks.pop(b).items():
-            banks[a][what] = sorted([*banks[a].get(what, []), *found], key=_order)
+            banks[a][what] = sorted([*banks[a].get(what, []), *found], key=lambda f: _order(f, today))
     return banks, taken, [(a, b) for a, b in unclear if a in banks and b in banks]
 
 
 def _largest_banks(by: Mapping[str, list[Field]], refused: Refused, made: _Made, today: str | None = None) -> dict[str, Any]:
-    banks, taken, unclear = _banks(by)
+    banks, taken, unclear = _banks(by, today)
     dated = [f for own in banks.values() for f in own.get("bank_assets", ()) if f["date"] is not None]
     days: dict[tuple[str, str], set[str]] = {}
     for key, own in banks.items():
@@ -269,7 +274,7 @@ def _largest_banks(by: Mapping[str, list[Field]], refused: Refused, made: _Made,
                 days.setdefault((f["date"], f["currency"]), set()).add(key)
     # the newest date that has enough banks for a share of the largest; where none has, the date with the most banks
     enough = [d for d in days if len(days[d]) >= LEAST_FOR_TOP]
-    day, currency = (max(enough, key=lambda d: (fields.period_end(d[0]), len(days[d]), d)) if enough else max(days, key=lambda d: (len(days[d]), fields.period_end(d[0]), d))) if dated else (None, None)
+    day, currency = (max(enough, key=lambda d: (_ends(d[0], today), len(days[d]), d)) if enough else max(days, key=lambda d: (len(days[d]), _ends(d[0], today), d))) if dated else (None, None)
     of_day = [f for f in by.get("assets", ()) if f["date"] == day and f["currency"] == currency and f["scope"] is not None] if day else []
     total = next((f for f in of_day if f["scope"] == fields.ALL_BANKS), None)  # a share is a share of all banks
     no_total = f"not calculated: the total assets found are of {of_day[0]['scope']}, not of all banks" if of_day and not total else None
