@@ -74,6 +74,11 @@ def money(value: Decimal) -> str:
     return shown(value, 0)
 
 
+def dollars(value: Decimal) -> str:
+    """An amount of money in a sentence, with its unit: the stored figures are in millions of dollars."""
+    return money(value) + " million dollars"
+
+
 # ------------------------------------------------------------------------------------------- what is stored
 @dataclass(frozen=True)
 class Year:
@@ -451,12 +456,12 @@ class _Work:
         for each in used_years:
             if each.gain_inside and each.operating_income is not None:
                 self.warn("gain_inside", GAIN_INSIDE.format(year=each.fiscal_year, what="gain" if each.gain_inside > 0 else "loss",
-                                                            amount=money(abs(each.gain_inside)), x=money(each.operating_income_used)))
+                                                            amount=dollars(abs(each.gain_inside)), x=dollars(each.operating_income_used)))
             elif each.gain_untold:
-                self.warn("gain_untold", f"Operating income of {each.fiscal_year} may hold a gain or loss of {money(each.disposal_gain)} on disposals: the filing's own sum "
+                self.warn("gain_untold", f"Operating income of {each.fiscal_year} may hold a gain or loss of {dollars(each.disposal_gain)} on disposals: the filing's own sum "
                                          f"does not tell whether it stands inside, so the reported figure is used.")
             elif each.disposal_gain and each.disposal_gains_inside == 0:
-                self.warn("gain_outside", f"The gain or loss of {money(each.disposal_gain)} on disposals of {each.fiscal_year} is no line of operating income in the "
+                self.warn("gain_outside", f"The gain or loss of {dollars(each.disposal_gain)} on disposals of {each.fiscal_year} is no line of operating income in the "
                                           f"filing's own sum; an amount netted inside one of those costs would not be seen.")
         if year.revenue is None:
             self.lack("revenue of year 0")
@@ -649,7 +654,7 @@ class _Work:
             self.suggest("debt_weight", weight, "No borrowings stand in the balance sheet: the cost of capital is the cost of equity.", self.filing, str(self.day))
         elif equity is not None and debt is not None and debt + equity > 0:
             weight = debt / (debt + equity) * HUNDRED
-            self.suggest("debt_weight", weight, f"Debt of {money(debt)} at book value and shares worth {money(equity)} at the close of {in_words(stored.price_day)}.",
+            self.suggest("debt_weight", weight, f"Debt of {dollars(debt)} at book value and shares worth {dollars(equity)} at the close of {in_words(stored.price_day)}.",
                          f"{self.filing}; the stored close", str(stored.price_day))
         elif debt is None:
             self.reason("debt_weight", "the amount of the borrowings is not stored")
@@ -672,11 +677,11 @@ class _Work:
                 rating, spread, spread_from = found.rating, found.spread, f"the synthetic rating, part “{settings.spreads_part}”"
                 self.suggest("debt_spread", spread, f"Interest cover of {shown(cover, 2)} gives a rating of {rating} in the table of {source.data_as_of}.", f"{source.words}; part “{settings.spreads_part}”", source.data_as_of)
             elif interest is None or interest <= 0:
-                has = "no stored interest expense" if interest is None else f"an interest expense of {money(interest)} is stored, which gives no cover"
-                spread, spread_from = floor.spread, f"the spread of {floor.rating}, because " + ("no interest expense is stored" if interest is None else f"the stored interest expense is {money(interest)}")
-                self.warn("debt_stand_in", f"The cost of debt is set by a stand-in: the company has borrowings of {money(debt)} and {has}, so the "
+                has = "no stored interest expense" if interest is None else f"an interest expense of {dollars(interest)} is stored, which gives no cover"
+                spread, spread_from = floor.spread, f"the spread of {floor.rating}, because " + ("no interest expense is stored" if interest is None else f"the stored interest expense is {dollars(interest)}")
+                self.warn("debt_stand_in", f"The cost of debt is set by a stand-in: the company has borrowings of {dollars(debt)} and {has}, so the "
                                            f"risk-free rate plus the spread of {floor.rating}, {percent(floor.spread, 2)}, is used.")
-                why = "No interest expense is stored" if interest is None else f"An interest expense of {money(interest)} is stored, which gives no cover"
+                why = "No interest expense is stored" if interest is None else f"An interest expense of {dollars(interest)} is stored, which gives no cover"
                 self.suggest("debt_spread", spread, f"{why}; this is the spread of {floor.rating} in the table of {source.data_as_of}.", source.words, source.data_as_of)
             elif risk_free is not None:
                 effective = None
@@ -738,7 +743,7 @@ class _Work:
         whole, equity_method, unlisted = year.long_term_investments, year.equity_method_investments, year.unlisted_equity_investments
         untold = "its income stands inside operating income" if stored.equity_method_income_inside else "whether its income stands inside operating income cannot be told from the filing's sum"
         if rule == NOTHING:
-            beside = f"; equity-method investments of {money(equity_method)} are stored beside it and are left in the capital of the operations, because {untold}" if equity_method else ""
+            beside = f"; equity-method investments of {dollars(equity_method)} are stored beside it and are left in the capital of the operations, because {untold}" if equity_method else ""
             self.warn("investments_not_counted", f"{INVESTMENTS_NOT_COUNTED}: the filing names no such line{beside}.")
             line(3, "long_term_investments", "+", None, "Not counted: the line could not be read.")
         elif added is None:
@@ -747,17 +752,17 @@ class _Work:
         elif rule == WHOLE:
             line(3, "long_term_investments", "+", added, f"Long-term investments in the balance sheet of {self.on} ({self.filing}).")
         elif rule == LESS_EQUITY_METHOD:
-            self.warn("equity_method_left_out", f"Long-term investments of {money(whole)} are added without the equity-method investments of {money(equity_method)}: "
-                                                f"{untold}, so that amount stays in the capital of the operations and {money(added)} is added, until a way proves the income outside.")
-            line(3, "long_term_investments", "+", added, f"Long-term investments in the balance sheet of {self.on}, {money(whole)}, less equity-method investments of {money(equity_method)} ({self.filing}).")
+            self.warn("equity_method_left_out", f"Long-term investments of {dollars(whole)} are added without the equity-method investments of {dollars(equity_method)}: "
+                                                f"{untold}, so that amount stays in the capital of the operations and {dollars(added)} is added, until a way proves the income outside.")
+            line(3, "long_term_investments", "+", added, f"Long-term investments in the balance sheet of {self.on}, {dollars(whole)}, less equity-method investments of {dollars(equity_method)} ({self.filing}).")
         else:  # PARTS
-            left = f" Equity-method investments of {money(equity_method)} are left out and stay in the capital of the operations, because {untold}." if equity_method and stored.equity_method_income_inside != 0 else ""
-            self.warn("investments_from_parts", f"The filing names no line of long-term investments; {money(added)} is added from the amounts stored beside it "
+            left = f" Equity-method investments of {dollars(equity_method)} are left out and stay in the capital of the operations, because {untold}." if equity_method and stored.equity_method_income_inside != 0 else ""
+            self.warn("investments_from_parts", f"The filing names no line of long-term investments; {dollars(added)} is added from the amounts stored beside it "
                                                 f"(shares without a market price{', and equity-method investments' if stored.equity_method_income_inside == 0 and equity_method else ''}). "
                                                 f"Investments of another kind are not in it.{left}")
             line(3, "long_term_investments", "+", added, f"Shares without a market price, from the notes of the report of {self.on} ({self.filing}); the balance sheet names no line of long-term investments.")
         if equity_method and added is not None and rule in (WHOLE, PARTS) and stored.equity_method_income_inside == 0:
-            self.warn("equity_method_outside", f"Equity-method investments of {money(equity_method)} are added with the long-term investments: their income is no line of "
+            self.warn("equity_method_outside", f"Equity-method investments of {dollars(equity_method)} are added with the long-term investments: their income is no line of "
                                                f"operating income in the filing's own sum; an amount netted inside one of those costs would not be seen.")
         if stored.long_term_investments_note and whole is not None:
             self.warn("investments_stand_in", stored.long_term_investments_note)
@@ -772,14 +777,14 @@ class _Work:
             self.warn("pension_not_counted", "pension and other retirement deficits are not taken off: the filing names no such line.")
             line(6, "pension_deficit", "-", None, "Not counted: the line could not be read.")
         else:
-            parts = (f": {money(later)} after a year and {money(current)} due within a year" if later is not None and current is not None
+            parts = (f": {dollars(later)} after a year and {dollars(current)} due within a year" if later is not None and current is not None
                      else ": the part due within a year, the only one the filing names" if later is None else "")
             line(6, "pension_deficit", "-", (later or Decimal(0)) + (current or Decimal(0)),
                  f"Pension and other retirement deficits in the balance sheet of {self.on}{parts} ({self.filing}), no tax effect taken.")
             if stored.pension_deficit_note:
                 self.warn("pension_stand_in", stored.pension_deficit_note)
         if stored.pension_surplus:
-            self.warn("pension_surplus", f"Pension plans with more than they owe show a surplus of {money(stored.pension_surplus)}: it is named here and not added.")
+            self.warn("pension_surplus", f"Pension plans with more than they owe show a surplus of {dollars(stored.pension_surplus)}: it is named here and not added.")
         if stored.preferred_missing and stored.preferred_shares is None:
             self.missing.append(PREFERRED_MISSING)
             line(7, "preferred_shares", "-", None, PREFERRED_MISSING)
@@ -789,10 +794,10 @@ class _Work:
             typed = stored.preferred_source == "typed from print"
             line(7, "preferred_shares", "-", stored.preferred_shares, f"Preferred shares at {self.on} ({stored.preferred_source or self.filing}).")
             if typed:
-                self.warn("typed_from_print", f"The amount of the preferred shares, {money(stored.preferred_shares)}, is typed from print.")
+                self.warn("typed_from_print", f"The amount of the preferred shares, {dollars(stored.preferred_shares)}, is typed from print.")
             total = (capital.debt or Decimal(0)) + (capital.equity or Decimal(0)) + stored.preferred_shares
             if capital.equity is not None and total > 0 and stored.preferred_shares / total * HUNDRED > PREFERRED_SHARE:
-                self.warn("preferred_large", f"Preferred shares of {money(stored.preferred_shares)} are {percent(stored.preferred_shares / total * HUNDRED)} of the capital "
+                self.warn("preferred_large", f"Preferred shares of {dollars(stored.preferred_shares)} are {percent(stored.preferred_shares / total * HUNDRED)} of the capital "
                                              f"(borrowings, the market value of the shares and the preferred shares): above {shown(PREFERRED_SHARE, 0)}%.")
         if stored.minority_interests is None:
             line(8, "minority_interests", "-", Decimal(0), "The filing has no line for non-controlling interests.")
@@ -821,7 +826,7 @@ class _Work:
         if stored.cover_shares is not None and not stored.cover_refused and (diluted is None or basic is None):
             self.warn("no_dilution_read", "The diluted and basic weighted average shares could not both be read: the basic count is used, without the effect of options and awards.")
         if stored.net_income is not None and stored.net_income < 0:
-            self.warn("loss_no_dilution", f"Fiscal {self.year.fiscal_year} was a loss (net income {money(stored.net_income)}), so the company reports no dilution: the share count holds no effect of options and awards.")
+            self.warn("loss_no_dilution", f"Fiscal {self.year.fiscal_year} was a loss (net income {dollars(stored.net_income)}), so the company reports no dilution: the share count holds no effect of options and awards.")
         return {"cover": cover, "cover_day": cover_day and cover_day.isoformat(), "diluted_average": diluted, "basic_average": basic,
                 "newest_cover": stored.newest_cover, "newest_cover_day": stored.newest_cover_day and stored.newest_cover_day.isoformat()}
 

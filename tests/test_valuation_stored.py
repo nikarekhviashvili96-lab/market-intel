@@ -86,7 +86,7 @@ def test_boeing_without_its_report_s_own_data_file_names_what_is_missing_and_wha
     assert made.kind.name == "losses or a turn-round"
     assert "the amount of the preferred shares is missing" in made.missing and "the risk-free rate is missing" in made.missing
     assert made.of("beta_unlevered").value == D("0.87") and not made.preliminary  # the group the owner confirmed on 2026-12-30
-    assert any("may hold a gain or loss of 9,672 on disposals" in line for line in made.warned("gain_untold"))
+    assert any("may hold a gain or loss of 9,672 million dollars on disposals" in line for line in made.warned("gain_untold"))
     assert made.figures["revenue"] == D(89463) and made.of("pension_deficit").value == D(6378) and made.of("debt").value == D(54098)
 
 
