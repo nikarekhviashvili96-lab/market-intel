@@ -24,7 +24,9 @@ export function queriesOf(raw: unknown): string[] {
   const typed = raw.slice(0, MOST_LETTERS);
   const joined = letters(typed, "");
   const listed = OTHERWISE.filter(([shown]) => shown === joined || (joined.length >= SURE && shown.startsWith(joined))).map(([, name]) => name);
-  return [...new Set([joined, letters(typed, " "), ...listed])].filter(Boolean).slice(0, 4);
+  // the list writes a founder's initials behind his name, the page before it: "D.R. Horton" is "HORTON D R INC"
+  const turned = joined.replace(/^([A-Z]) ?([A-Z]) ([A-Z]{4,})/, "$3 $1 $2");
+  return [...new Set([joined, letters(typed, " "), turned, ...listed])].filter(Boolean).slice(0, 4);
 }
 
 /** Before the migration has run there is no such function: then nothing is suggested, and the box works by the ticker as before. */
