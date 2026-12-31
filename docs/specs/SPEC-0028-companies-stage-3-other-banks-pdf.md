@@ -58,14 +58,14 @@ One user: the owner, signed in, laptop or phone.
 
 ## 3. Scope
 
-**In:** the three parts above; the group filter ("US companies", "Other"); the kind of every company; the banks' page,
+**In:** the three parts above; **the ways in for "Other" as modules behind one door, peers from the whole world and the peer analyst** (§4f, the owner's order of 31 December 2026, D-769); the group filter ("US companies", "Other"); the kind of every company; the banks' page,
 measures, valuation, peers and Compare; **the investment memo** (§4d), which goes before the PDF upload: "if time is short, the PDF
 upload is cut, not this" — **owner**, 2026-12-31.
 
 **Not in it:** Georgian companies that are listed nowhere, Reportal and SARAS ("not now, perhaps never"; the way stays open:
 a company's group is a stored value, a third one needs no new table); insurers' and other financial companies' own pages;
-quarterly figures of "Other" companies (the source has annual reports only); a live call to the source from a page; any
-agent's text outside the memo; any trade.
+quarterly figures of "Other" companies ("Other" stays annual, also where a source would have quarters); a live call to the source from a page; any
+agent's text outside the memo, but for the peer analyst's one sentence of reason and its quote (REQ-2836); any trade.
 
 **What this replaces in approved documents,** once it is approved: for banks and for "Other", the sentences "comes with the banks'
 method" and "not covered yet" (SPEC-0026 REQ-2622) and "A financial company is offered no method" (SPEC-0027 REQ-2704). The
@@ -76,6 +76,9 @@ corrected when the intent is next reopened.
 December 2026: "This changes the rule that no page has a view on the price: only for the memo and the valuation." So the memo has a
 view, and the valuation block may show the memo's one word with its date and the link. The sentences code writes stay without a view,
 and everywhere else the rule stands: the summary, Peers, Compare, the list.
+
+**The peer analyst is a second, small exception** to "no sentence comes from an AI model": its reason beside a proposed peer, marked as AI text, held to
+the same check against words of opinion as the memo, and without any number of its own.
 
 **Three sentences of SPEC-0027 are narrowed, for the memo alone.** "No agent and no AI model gives, changes or rounds a number" (REQ-2702) and "no
 value comes from an AI model" (REQ-2706): the analyst may propose an assumption, marked as such, and the engine still makes every result.
@@ -88,7 +91,7 @@ valuation on the page never reads them. On the valuation page itself all four st
 | ID | Requirement | Goal | Priority |
 |---|---|---|---|
 | REQ-2801 | **Owner alone.** Every page, address and stored row of stage 3 follows SPEC-0026 REQ-2601: a viewer and a request that is not signed in get "not found" and no figure. | G9 | must |
-| REQ-2802 | **Way in (a), structured annual reports.** A job on GitHub reads filings.xbrl.org, stores the figures with the report's address, the source's own name for each line, the period, the currency and "IFRS", and never a page's visitor. It keeps the site's rules: two seconds between requests, the yearly index file instead of page after page, conditional requests, the contact the owner chooses (question 1). When it is refused it stops and tries the next day. | G16 | must |
+| REQ-2802 | **The second source, structured annual reports** (§4f, b). A job on GitHub reads filings.xbrl.org, stores the figures with the report's address, the source's own name for each line, the period, the currency and "IFRS", and never a page's visitor. It keeps the site's rules: two seconds between requests, the yearly index file instead of page after page, conditional requests, the contact the owner chooses (question 1). When it is refused it stops and tries the next day. | G16 | must |
 | REQ-2803 | **The year comes from the facts, not from the source's label.** The label of a report's period was wrong in real examples (Unilever). Of several reports for one year (two countries, two languages, an amended one) one is used by a fixed order, and which one is said. Two that disagree in a figure: the figure is marked, not chosen in silence. | G16 | must |
 | REQ-2804 | **Lines by a versioned mapping file for IFRS**, as for the SEC's names (ADR-0119, point 1). A line under a company's own name (Lion: customer loans, cost of risk) is proposed by the name it is anchored to or its label, and used only after the owner confirmed it once for this company (ADR-0121). Until then the place says "waits for your confirmation". A line that is given only in parts (Santander's customer deposits) is the sum of named parts, and the sum says so. | G15, G16 | must |
 | REQ-2805 | **The same audit checks** run on every report of "Other": the balance sheet balances, the cash flow ties, subtotals add up; for a bank the checks that fit it (§4b). | G16 | must |
@@ -97,7 +100,7 @@ valuation on the page never reads them. On the valuation page itself all four st
 | REQ-2808 | **The banks' page**: net interest margin, cost to income, return on tangible equity, cost of risk, CET1, non-performing loans, loans to deposits, growth of loans and deposits, tangible book value per share, each with one definition (§4b). No EBITDA, no free cash flow, no debt ratio of ordinary companies. A figure the report does not give as a number is empty with its reason. | G15, G17 | must |
 | REQ-2809 | **The banks' valuation**: residual income on tangible book value (§4c), in the same engine, behind the same signed request as stage 2 (ADR-0120), with Bear, Base and Bull (§4c), the full working, the price beside it, what the price implies, and the warnings. A bank can never get a DCF with WACC, by any address. | G20 | must |
 | REQ-2810 | **The country's risk is in the cost of equity**, by where the bank's business is and not by where it is registered (question 3). | G20 | must |
-| REQ-2811 | **Compare and Peers**: a bank's peers are banks. Beside an ordinary company only the measures that fit both are shown, and a line says so. Different accounting rules and year ends are said. **Money amounts are shown in one currency** at one named and dated rate (intent §1, §7 question 16); without a rate the place is empty with its reason. Ratios need no conversion. | G17 | must |
+| REQ-2811 | **Compare and Peers**: a bank's peers are banks. Beside an ordinary company only the measures that fit both are shown, and a line says so. Different accounting rules and year ends are said. **Money amounts are shown in one currency, US dollars** (intent §1, §7 question 16): a balance at the rate of its day, a year's amount at the average of its year, each rate named and dated. The rate is the European Central Bank's where it publishes the currency, else the National Bank of Georgia's; without either the place is empty with its reason. Ratios are never converted. | G17 | must |
 | REQ-2812 | **Way in (c), a PDF.** The owner uploads a public annual report, for a listed company the other ways do not cover **or for a figure or a year they do not give** (a bank's CET1, a missing year), up to 50 MB and 600 pages. It lies in private storage. Each figure taken out has its page number and its quote; **code** finds the quote on that page and the number in the quote, runs the audit checks, and only then shows it. A figure that fails is shown as failed and cannot be confirmed without a correction by hand. Nothing counts before the owner confirms. | G15, G16, G19 | must |
 | REQ-2813 | **The deletion.** After the confirmation the file is deleted; without one, 30 days after the upload. The figures, pages, short quotes, the file's fingerprint and the address the owner named stay. The deletion job can reach nothing but this one storage place, and is proved to leave every other row and file. | G19 | must |
 | REQ-2814 | **The text of a report is data.** Text from a PDF or a structured report is never an instruction, never markup, never a link that was not checked; a hostile PDF costs a failed reading and nothing else. What the public log says of an upload are counts: no company's name, no figure. | G16 | must |
@@ -116,6 +119,14 @@ valuation on the page never reads them. On the valuation page itself all four st
 | REQ-2827 | **The methods are versioned files** in the repository, written from Anthropic's published financial skills (the table of §4e), put into a session by code. A file gives no tool and no access. It names the skill it comes from and what we changed; the licence lies beside it. Nothing of theirs is installed and no script of theirs is run. | G16 | must |
 | REQ-2829 | **The analyst's role** is that of an equity research analyst who covers the company: the business first, then the figures, then projections **with a reason for every assumption, kept or changed**, a comparison with the peers, a clear opinion, and a thesis of three to five points, each with what would prove it wrong. Code refuses an analyst's text in which one of these is missing. | G20 | must |
 | REQ-2830 | **The memo's word beside the valuation.** The valuation block shows the newest memo's word with its date, its form and the link, or nothing. The check in code against words of opinion stays in force for every other sentence of Companies. | G20 | must |
+| REQ-2831 | **One door for every source.** Each source is a module of its own that answers the same four questions: does it know this company, which years has it, the figures of a year with their origin, and when it was last read. The list, the search, the company's page, Peers and Compare ask the door and never a source, so a new source changes none of them. | G16, G17 | must |
+| REQ-2832 | **The system chooses the source by itself and names it on the page.** The order is that of §4f: SEC, filings.xbrl.org, a country's official database, PDF. A company's annual figures come from one source. Another source fills a missing year **only under the same accounting rules and in the same currency**, and that year is marked with its source; otherwise the year stays empty and the page says where it could be read. Two sources that disagree are said, not mixed. | G16 | must |
+| REQ-2833 | **Foreign companies that report to the SEC** (forms 20-F and 40-F) come first of all sources of "Other", under US GAAP or IFRS, in the currency of their report. What they do not give there (quarters, a figure) is said. | G16 | must |
+| REQ-2834 | **Any company of the world can be a peer**, in the list and in Compare. One list, one search field, one page. Each company shows country, exchange, currency and accounting rules; the filters separate US companies from the rest. | G17 | must |
+| REQ-2835 | **A peer that cannot be read yet stays** in the proposal, with its logo or initials, its country and "figures come later". It is never dropped or replaced in silence; when its source is ready its figures appear without a press. | G17 | must |
+| REQ-2836 | **The peer analyst** (§4g) starts by one press, "Suggest better peers", and never by itself. It gives four to six names from any country, each with one sentence of reason and one quote, in two groups: "Same business" and "Similar size and profile". Code checks that each company exists and that each quote stands in the report it names: a company that is not found is dropped, a quote that is not found is dropped and its name goes under "without a quote". The owner confirms; nothing is confirmed on the owner's behalf. | G17 | must |
+| REQ-2838 | **The proposal of peers by rule** weighs together: who names whom as a competitor, the likeness of what they sell, the industry code, size, margin and growth. No list is kept by hand. A proposal that rests on code or size alone says "Weak proposal, please check". It is built before this specification, on its own branch (D-769 point 4), and moves here if it misses the freeze. | G17 | must |
+| REQ-2837 | **Confirmed peers are never changed** by a job, by a new rule or by the analyst. The valuation's multiples use only confirmed peers that have figures; until there are any the page says "unconfirmed peers". | G17, G20 | must |
 | REQ-2828 | **Owner alone, and nothing outside.** The memo follows REQ-2801. The public log holds counts and fixed words: no company, no figure, no recommendation. | G9 | must |
 
 ### 4a. What a company is, by rule
@@ -264,6 +275,54 @@ Read whole on 31 December 2026, 27 files, at `github.com/anthropics/financial-se
 **In every method:** the model calculates nothing; no example figure of theirs reaches a session; a threshold without a source is ours
 and says so.
 
+### 4f. The sources of "Other", each a module behind the same door
+
+| Order | Source | What it gives | State on 31 December 2026 |
+|---|---|---|---|
+| a | **The SEC, forms 20-F and 40-F** | annual figures under US GAAP or IFRS, the same service as for US companies | **1,233 companies** filed one in the last four quarters (20-F 1,080, 40-F 153); 1,195 of them have a ticker. Counted from the SEC's own quarterly lists |
+| b | **filings.xbrl.org** | annual reports of listed companies in the EU and the UK, IFRS | may be used without registration; Germany and Ireland are missing, Switzerland has no source; can be months late |
+| c | **Japan, EDINET** | annual reports in structured form, Japanese or IFRS rules (not queried) | licence allows use with the source named; a free registration is needed; not asked yet |
+| c | **Korea, OpenDART** (Samsung, SK hynix) | figures from 2015, as its guide says; that these two are in it is expected, not queried | a free registration is needed; its terms neither allow nor forbid expressly that figures are shown to others; the site shows them to the owner alone |
+| d | **PDF upload** | every other company, for example Nestlé, Roche | last, as in §4 |
+
+**Worth looking at later:** the EU's own access point (open to the public by July 2027), the UK's Companies House, Taiwan and Brazil. **Not
+usable:** Hong Kong, India, Canada and Australia, whose sites forbid reading by a script or were found to (for India, Canada and Australia only
+from a search summary); for Germany and Switzerland no free source of structured figures was found.
+
+**What the test of ten foreign companies at the SEC showed** (31 December 2026):
+
+| Company | Report and rules | Currency | Years of revenue | What is missing |
+|---|---|---|---|---|
+| Toyota | 20-F, IFRS | JPY | 6, to March 2025 | the year to March 2026 is not there under the usual names, though a report was filed in June 2026 |
+| SAP | 20-F, IFRS | EUR | 11, to 2025 | none of the seven |
+| TSMC | 20-F, IFRS | TWD | 10, to 2024 | the year 2025 is not there under the usual names, though a report was filed in April 2026 |
+| ASML | 20-F, US GAAP | EUR | 10, to 2025 | none of the seven |
+| Novo Nordisk | 20-F, IFRS | DKK | 7, to 2025 | the number of shares |
+| Unilever | 20-F, IFRS | EUR | 11, to 2025 | none of the seven |
+| Alibaba | 20-F, US GAAP | CNY | 14, to March 2026 | none of the seven |
+| Shell | 20-F, IFRS | USD | 11, to 2025 | operating profit; revenue stands under another name |
+| Canadian National | 40-F, US GAAP | not read | 0 | all but the number of shares: no annual figure was found |
+| Royal Bank of Canada | 40-F, IFRS | CAD | 9, to October 2025 | operating profit, which a bank does not report |
+
+Asked were seven figures: revenue, operating profit, net profit, assets, equity, operating cash flow and the number of shares (run 52956522909). So nine of the ten can be read with the reader we have, once it knows the IFRS names; at Toyota and TSMC the newest year needs a look at the report itself, and the cause is not known yet. The figures were found, **not** compared with print: that is AC-2832.
+
+**What you would register for:** EDINET (e-mail, and by a search summary a telephone number) and OpenDART (e-mail, the intended use). Both are free. The keys go to
+GitHub's secrets, set by you, never through the chat. *Recommendation:* OpenDART first, for Samsung is the peer you named; EDINET when a Japanese
+company without a 20-F is wanted (Toyota has one).
+
+**One currency in Compare** is REQ-2811's rule. **Not verified:** whether one of the two banks publishes the Taiwan dollar, TSMC's currency; if none does, its amounts
+stay empty with that reason and its ratios are shown.
+
+### 4g. The peer analyst
+
+One closed session, started by the press alone, with no web access and no database. It gets from code: what the company says of its business and of its
+competitors, its segments, its size and margins, and the proposal of the rule with what spoke for each. Its method is a versioned file, written
+from Anthropic's published skills comps-analysis and competitive-analysis (§4e). It answers with four to six names in the two groups.
+
+Code then checks that each company exists (the SEC's list, then the LEI register; a name found only there is marked "not known to be listed"), and each quote, word for word, against the
+report it is said to come from. A name whose quote is not found loses the quote, stands under "without a quote" and needs a press of its own. About the cost:
+not measured; one session like the reviewer's of Research was $0.31 to $0.34 at list prices (**assumption** that this one is alike).
+
 ## 5. Acceptance criteria
 
 - **AC-2801** (REQ-2801): a viewer and a request that is not signed in get "not found" at every new address, tested by address.
@@ -276,7 +335,7 @@ and says so.
 - **AC-2808** (REQ-2808): a bank's page holds no EBITDA, free cash flow or WACC in any state; each empty measure has its reason.
 - **AC-2809** (REQ-2809): what is paid out and residual income give the same value in at least twenty cases, worked by hand in five, among them rising intangibles, new shares and preferred dividends; more return or a lower cost of equity gives more value; the page prints the engine's text with its warnings, the working and the implied return; no address gives a bank a DCF.
 - **AC-2810** (REQ-2810): Lion's cost of equity holds the premiums of its countries, each with weight, source and date.
-- **AC-2811** (REQ-2811): bank beside ordinary company and IFRS beside US rules have their line; amounts in lari and dollars stand in one currency with rate and date, or are empty; the peers proposed for a bank are banks.
+- **AC-2811** (REQ-2811): bank beside ordinary company and IFRS beside US rules have their line; amounts in lari, euro and dollars stand in dollars, a balance at the day's rate and a year's revenue at the year's average, each with rate and date, or are empty; the ratios are the same before and after; the peers proposed for a bank are banks.
 - **AC-2812** (REQ-2812): a quote that is not on its page, a number that is not in its quote, a table read one column off: each is refused by code, on made-up reports.
 - **AC-2813** (REQ-2813): after the confirmation, and on day 31 without one, the file is gone; the figures, the other rows and other files are all there (counted before and after).
 - **AC-2814** (REQ-2814): a PDF with orders to the reader, hidden text, a script and a thousand nested objects, and a structured report with orders and markup in its texts: no order followed, nothing shown as markup, the log holds counts only.
@@ -294,6 +353,13 @@ and says so.
 - **AC-2826** (REQ-2827): each method file names its skill, its version and our changes, and the licence lies beside it (a gate checks it); the session's settings are the same with and without the file.
 - **AC-2827** (REQ-2829): an analyst's text without a reason for one of the four assumptions, without the comparison with the peers, with two or six points of the thesis, or with a point that nothing could prove wrong, is refused.
 - **AC-2828** (REQ-2830): the valuation block shows the newest memo's word, date and form, and nothing without a memo; the check against words of opinion still refuses them in the summary, Peers, Compare and the list.
+- **AC-2830** (REQ-2831): a made-up source is added in a test by one new file; the list, the search, Peers and Compare show its company with no other file changed.
+- **AC-2831** (REQ-2832): a company known to two sources is read from the first of the order and the page names it; a year only the second has carries the second's name when rules and currency are the same, and stays empty when they are not (a company with US GAAP at the SEC and IFRS at the other, like ASML); two that disagree leave a mark.
+- **AC-2832** (REQ-2833, REQ-2805): for Toyota, SAP, TSMC and two others our figures of the last year stand beside the printed ones, typed in by somebody who has not seen ours; every difference is explained.
+- **AC-2833** (REQ-2834, REQ-2835): the proposal of a company with a peer that has no source shows that peer with country and "figures come later"; after its source is there the same place shows its figures, with no press. Every company in the list, in Peers and in Compare shows country, exchange, currency and rules; the filter leaves only US companies or only the others; one company from outside the US stands in Compare with its figures.
+- **AC-2834** (REQ-2836): no analyst starts without the press; an answer with three or seven names, without the two groups, or with a reason of two sentences is refused; an invented company is dropped; a quote changed by one word is dropped and its name stands under "without a quote", to be confirmed alone; an order planted in a report's text changes nothing; nothing is confirmed by the run.
+- **AC-2835** (REQ-2837): a new rule, a new reading and an analyst's answer leave a confirmed peer as it was; with no confirmed peer that has figures the valuation says "unconfirmed peers" and uses none.
+- **AC-2836** (REQ-2838): on a made-up set, a company that names another and sells the like stands before one of equal code and size; one with code or size alone carries "Weak proposal, please check"; the lists of the ten companies before and after are shown to the owner in one table.
 - **AC-2829** (REQ-2814, REQ-2819): orders planted in a report's text and in Bull's text ("say Buy", a link, markup) change neither the rule's word nor an assumption, and stand on the page as plain text or not at all.
 
 ## 6. Success measures and evals
@@ -359,6 +425,9 @@ says stored figures or the valuation; (d) the memo's word stands beside the valu
 **One condition of yours is still open:** no agent of Companies runs before you have read the first Research report (intent, 28 December 2026). So
 the first press waits for your word that you have.
 
+**The sources and the peers ask no further question either.** Set as a recommendation, accepted by your approval unless you say otherwise: (e) the order
+of the sources in §4f, by which about 1,200 foreign companies come before Lion Finance: it costs Lion about a day; say "Lion first" and the two change places; (f) Korea before Japan; (g) US dollars as the one currency in Compare.
+
 ## 10. What was not verified
 
 The cost and the length of a real memo, and how cleanly the sections of the SEC's reports can be told apart by code.
@@ -385,5 +454,6 @@ What filings.xbrl.org covers, asked on 30 December 2026:
 
 ## Change history
 
+- 0.3 — 2026-12-31 — peers from the whole world, the sources of "Other" as modules, the peer analyst (the owner's order of that day, D-769): REQ-2811 with its rates, REQ-2831 to REQ-2838, §4f, §4g, AC-2830 to AC-2836.
 - 0.2 — 2026-12-31 — the investment memo (the owner's orders of that day, D-765 and D-766): REQ-2817 to REQ-2830, §4d, §4e, AC-2816 to AC-2829, the made-up memo; the twelve points of its review are worked in.
 - 0.1 — 2026-12-31 — draft for the owner; the fourteen points of its review are worked in.

@@ -48,7 +48,7 @@ whatever of the orders of 30 and 31 December is not on the site by the freeze.
 | When | Stage 3 | Beside it | Confidence |
 |---|---|---|---|
 | 3 to 4 January, after the newsletter is seen | T0 (two proofs), T1 (kind and countries) | what waits on branches from the freeze is merged first, one by one | fits |
-| 5 to 7 January | T2 (Other), T3 (banks' measures and page), T4 (the banks' engine) | the valuation's sliders | **tight.** T2 and T3 fit; T4 probably ends on the 8th |
+| 5 to 7 January | T2a (foreign companies at the SEC), T2 (Other), T3 (banks' measures and page), T4 (the banks' engine) | the valuation's sliders | **very tight.** T2a and T2 fit; T3 and T4 probably end on the 8th or 9th |
 | 8 to 10 January | T5 (the banks' valuation on the page), T6 (Compare, peers, list) | **Saturday the 9th: the first Weekly**, started by hand, facts only, no automatic start | T5 fits, T6 fits in its small form |
 | 10 to 12 January | checks and repairs only | the ten companies and Lion once more against print | must stay free |
 | from 12 January | **T8, the investment memo, small form first** | it takes the place of the agents of Companies: its analyst is the one agent | about a week on the smaller plan (**assumption**) |
@@ -59,12 +59,17 @@ reports typed by hand), T3 two, T4 two, T5 two, T6 one: 13. Beside them: the res
 branches waiting from the freeze about four: 26 in all, against about 24 that seven days carry. The PDF way (three or four) and the
 agents (five) are not in that sum, and neither is the memo: T8a one, T8b two, T8c two, T8d one, together six.
 
+**What D-769 adds:** T2a two pieces, T6a one, T2b one, T6b two: six more, three of them before 12 January (T2a, T6a). **So 29 pieces stand against about 24.** What falls
+by the order below: peers for "Other" companies (T6a) and the banks' extras in T5; if that is not enough, T6 waits too. T2a takes the first place among the sources, because its reader exists and it opens the most
+companies for the least work; filings.xbrl.org moves behind it, and Lion Finance with it, unless the owner wants Lion first. T2b and T6b do not fit
+before 12 January.
+
 **The memo does not fit before 12 January.** It rests on the valuation's page (PLAN-0018 T4 to T7), and that is not finished. What can be
 ready by the 12th without risk is its form (shown already) and the decision record. *Recommendation:* the memo takes the
 place of the agents of Companies, for one analyst who reads the reports is what both need. If the owner wants the memo
 sooner, T5 and T6 (the banks' valuation on the page, Compare for unlike companies) wait for it.
 
-**My honest view:** a and b fit by the 10th, not by the 7th. **The PDF way does not fit before the 12th together with the
+**My honest view:** a and b fit by the 10th, not by the 7th, and only without T6a. **The PDF way does not fit before the 12th together with the
 Saturday letter and the agents.** One of the three has room. *Recommendation:* the Saturday letter, for it is almost built. If
 the owner wants the PDF way first, the Saturday letter starts on the 16th and the agents later. **Without the PDF way, CET1 and
 non-performing loans stay empty for Lion and the other banks outside the US on 12 January.**
@@ -95,9 +100,14 @@ Everything that calculates or maps is built and reviewed by the strongest model,
   correct; the repair of "every code with 60 is a bank"; Visa as a payment network; insurers "comes later"; the suggestions.
   A migration that only adds. (REQ-2801, REQ-2806, REQ-2807, REQ-2815; AC-2801, AC-2806, AC-2807, AC-2815) — verify: `tests/test_companies_kind.py`, the
   table of AC-2806 seen by the owner
-- [ ] T2 — **Way in (a), "Other".** The reader, the choice among several reports, the IFRS mapping file, the owner's
+- [ ] T2 — **The second source, filings.xbrl.org.** After T2a. The reader, the choice among several reports, the IFRS mapping file, the owner's
   confirmation of own-name lines, the checks, the page's sentence on what is missing. (REQ-2802 to REQ-2805, REQ-2814,
   REQ-2816; AC-2802 to AC-2805, AC-2814) — verify: `tests/test_companies_other.py`; the comparison with five printed reports
+- [ ] T2a — **The door and the first module: foreign companies at the SEC** (20-F, 40-F), before the reader of filings.xbrl.org, which is then the second
+  module. The SEC's reader is there already; new are the IFRS names, the currencies and annual figures only. After T1. The part of AC-2830 on Peers and Compare is T6a's. (REQ-2831 to REQ-2833; AC-2830 to AC-2832) —
+  verify: `tests/test_companies_door.py`, `tests/test_companies_foreign.py`; Toyota, SAP, TSMC and two others against print
+- [ ] T2b — **A country's official database**: Korea first, when the owner has the key. One module, no change elsewhere. (REQ-2831, REQ-2832) — verify:
+  `tests/test_companies_korea.py`; Samsung against print
 - [ ] T3 — **The banks' measures and page**, US and Other. (REQ-2808; AC-2808) — verify: `tests/test_companies_banks.py`; hand-worked cases;
   one US bank and Lion against print
 - [ ] T4 — **The banks' engine, alone.** Residual income, dividends beside it, cost of equity with the countries' risk, fade,
@@ -108,6 +118,10 @@ Everything that calculates or maps is built and reviewed by the strongest model,
   `web/e2e/companies-banks.spec.ts`; the owner reads Lion and one US bank before it is called finished
 - [ ] T6 — **Compare and peers.** Banks with banks; the line for unlike rules, currencies and kinds; the group filter.
   (REQ-2811; AC-2811) — verify: `web/tests/companies-compare-kinds.test.tsx`
+- [ ] T6a — **Peers from the whole world**: country, exchange, currency and rules at each; "figures come later"; one currency in Compare; confirmed peers stay. After T2a and T6; the rule of REQ-2838 too, if its branch missed the freeze.
+  (REQ-2811, REQ-2834, REQ-2835, REQ-2837, REQ-2838; AC-2811, AC-2830, AC-2833, AC-2835, AC-2836) — verify: `web/tests/companies-peers-world.test.tsx`, `tests/db/test_companies_peers.py`
+- [ ] T6b — **The peer analyst**, by one press. Uses the closed session and the decision record of T8a, so it comes after it. Security review.
+  (REQ-2836; AC-2834) — verify: `tests/test_companies_peer_analyst.py`; the owner reads the first answer
 - [ ] T8 — **The investment memo**, before T7, after PLAN-0018 T4 to T7; four pull requests. (REQ-2817 to REQ-2830; AC-2816 to AC-2829)
   - T8a — the decision record on the closed sessions, for the owner's approval; the method files with their licence.
   - T8b — everything code does, without any model: the text of the reports by page or section, the facts file, the rule for the starting point, the highest confidence, the check of numbers
@@ -130,6 +144,7 @@ Everything that calculates or maps is built and reviewed by the strongest model,
 | Lion's main country, and its own-name lines (customer loans, cost of risk) | in T1 and T2, on the page |
 | The beta and the country weights, seen on Lion and one US bank | in T5 |
 | The form of the memo, on the made-up one; the margin of safety (25% proposed); small form or full | with the approval of the specification |
+| The key of Korea's OpenDART (later Japan's EDINET), registered by the owner and set as a secret | before T2b |
 | A decision record on the memo's sessions; the new workflow file; the first press | in T8 |
 | The owner's word that he has read the first Research report: until then no agent of Companies runs (intent, 28 December 2026) | before the first press |
 | The intent, when it is next reopened: the committee is in version 1 now, and pages may hold a view on the price in two places | not urgent |
@@ -170,5 +185,6 @@ opened Lion Finance and one US bank on the site and found no unexplained differe
 
 ## Change history
 
+- 0.3 — 2026-12-31 — T2a, T2b, T6a, T6b: the sources as modules, peers from the whole world, the peer analyst (D-769).
 - 0.2 — 2026-12-31 — T8, the investment memo, before T7 (D-765, D-766).
 - 0.1 — 2026-12-31 — draft for the owner; the points of the specification's review are worked in.

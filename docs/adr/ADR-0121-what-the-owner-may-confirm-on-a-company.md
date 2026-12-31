@@ -44,12 +44,18 @@ Both stand side by side, mine beside them; … never replaces the rule's silentl
 8. **A view on the price is allowed in two places only,** the memo and the valuation (the owner, 31 December 2026). Everywhere else
    the check in code against such words stays.
 
+9. **A source of figures is a module behind one door.** It answers four questions (does it know the company, which years, the figures of a year with their
+   origin, when it was last read), writes into the one store of [[ADR-0119-company-figures-one-store-for-three-ways-in]], and the pages never name it in their code.
+   Which source a company uses is chosen by a fixed order and stored with the figures.
+10. **A peer the owner confirmed is the owner's choice** (point 2): no rule, job or agent changes it. The peer analyst's names are proposals (point 5).
+
 How the memo's sessions run, what they may see and how they are closed is not decided here: it gets a record of its own before
 anything is built (PLAN-0019, T8a).
 
 ## Alternatives considered
 
 - *Everything in files:* each confirmation would be a change of the program, made by a developer. The owner could not do it on the page.
+- *Each source with its own pages and tables:* every new country would change the list, Peers and Compare, against the owner's word "a new source needs no change in them".
 - *A model decides:* the owner forbade it: "not from a model's guess".
 - *Write over what was read:* the way back to the printed figure would be lost, against "every figure shows its source" (G16).
 
