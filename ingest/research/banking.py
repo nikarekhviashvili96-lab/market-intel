@@ -245,37 +245,78 @@ _A_YEAR = re.compile(r"(?<!\d)(?:19|20)\d\d(?!\d)")
 IN_THE_TEXT = "the text gives a figure for this with its source; it did not pass the table's own check, so it is not repeated here"
 
 
-# By which words a SENTENCE says that its figure is this kind of figure and no other (the review of 2026-12-31): narrower than
-# the words by which a source's row names it (fields.Figure.named), for a sentence may speak of a part, a growth or another
-# ratio with the same words. A kind that has no line here is never taken from the text.
-_SAID_AS = {
-    "banks": r"\bnumber\s+of\s+(?:commercial\s+|licensed\s+)?banks\b|\bthere\s+(?:are|were)\s+\d+\s+(?:commercial\s+|licensed\s+)?banks\b|^\d+\s+(?:commercial\s+|licensed\s+)?banks\s+(?:operate|are\s+licensed)",
-    "assets": r"\btotal\s+assets\s+of\s+(?:the\s+|all\s+)?(?:commercial\s+)?bank(?:s|ing)\b|\bbanking\s+(?:sector|system)(?:'s)?\s+total\s+assets\b|\b(?:the\s+)?assets\s+of\s+all\s+banks\b",
-    "gdp": r"^(?:nominal\s+)?(?:gdp|gross\s+domestic\s+product)\s+(?:was|stood|amounted)",
-    "assets_to_gdp": r"\bassets[- ]to[- ]gdp\b|\b(?:total\s+)?assets\s+of\s+(?:the\s+|all\s+)?bank\w*[^.;]{0,40}\bof\s+gdp\b|\bbank\w*\s+assets[^.;]{0,40}\bof\s+gdp\b",
-    "financial_system_share": r"\bbanks?\b[^.;]{0,60}\bof\s+(?:the\s+)?(?:total\s+)?(?:assets\s+of\s+the\s+)?financial\s+(?:system|sector)\b",
-    "state_share": r"\b(?:state|government|publicly)[- ]owned\s+banks\b",
-    "foreign_share": r"\bforeign[- ](?:owned|controlled)\s+banks\b|\bbanks\s+(?:owned|controlled)\s+by\s+foreign\b",
-    "private_share": r"\b(?:privately|private\s+domestic|domestically)[- ]?\s?owned\s+banks\b|\bprivate\s+domestic\s+banks\b",
-    "car": r"\bcapital\s+adequacy\s+ratio\b|\btotal\s+(?:regulatory\s+)?capital\s+ratio\b",
-    "tier1": r"\btier\s?1\s+(?:capital\s+)?ratio\b",
-    "cet1": r"\bcet\s?1\s+ratio\b|\bcommon\s+equity\s+tier\s?1\s+(?:capital\s+)?ratio\b",
-    "npl": r"\bnon-?performing\s+loans?\b|\bnpl\s+ratio\b",
-    "provisions": r"\bprovisions?\b[^.;]{0,40}\bnon-?performing\b|\bcoverage\s+of\s+non-?performing\b",
-    "roa": r"\breturn\s+on\s+(?:average\s+)?assets\b",
-    "roe": r"\breturn\s+on\s+(?:average\s+)?equity\b",
-    "lcr": r"\bliquidity\s+coverage\s+ratio\b",
-    "nsfr": r"\bnet\s+stable\s+funding\s+ratio\b",
-    "loans": r"\btotal\s+loans\s+of\s+(?:the\s+|all\s+)?(?:commercial\s+)?bank(?:s|ing)\b|\b(?:total\s+|gross\s+)?loan\s+portfolio\s+of\s+(?:the\s+|all\s+)?(?:commercial\s+)?bank(?:s|ing)\b",
-    "deposits": r"\btotal\s+deposits\s+(?:of|in|at|with)\s+(?:the\s+|all\s+)?(?:commercial\s+)?bank(?:s|ing)\b",
-    "loans_to_deposits": r"\bloans?[- ]to[- ]deposits?\s+ratio\b",
-    "loans_fx_share": r"\b(?:loans|lending)\s+in\s+foreign\s+currenc|\bforeign[- ]currency\s+(?:loans|lending)\b|\bdollari[sz]ation\s+of\s+(?:loans|lending)\b",
-    "deposits_fx_share": r"\bdeposits\s+in\s+foreign\s+currenc|\bforeign[- ]currency\s+deposits\b|\bdollari[sz]ation\s+of\s+deposits\b",
-    "deposit_limit": r"\binsured\s+up\s+to\b|\b(?:insurance|coverage|guarantee)\s+limit\b|\bguaranteed\s+up\s+to\b",
+# A figure of the text is taken only when the WHOLE sentence, from its first to its last character, has the plain form of a
+# level (the second review of 2026-12-31: a list of words that must not stand in it can never be complete, so the form is
+# said, and whatever is left over ends it):
+#   [date, | According to <body>,] <the kind's own full name> [of the banking sector | of (all) (commercial) banks]
+#   <was | were | stood at | amounted to | reached> [about | around] <the figure> [of <the kind's own base>, for every share] [date]
+# A part ("to households", "owned by the state", "in foreign currency"), another base, a second number or a second clause
+# fits no form, and the sentence stays in the text. A kind that has no form here is never taken from the text. The patterns
+# are matched against the sentence in small letters with single spaces; "{N}" is the statement's own figure, letter by letter.
+_SECTOR = r"(?: (?:of|in|at|with) (?:the banking (?:sector|system)|(?:all )?(?:commercial )?banks))"
+_IS = r" (?:was|were|is|are|stood at|stands at|amounted to|reached|totall?ed|equall?ed)"
+_HELD = r" (?:was|were|held|accounted for|made up|amounted to|stood at)"
+_ABOUT = r"(?: (?:about|around|approximately|roughly))?"
+_BANK_ASSETS = r"(?:the )?(?:total )?(?:banking (?:sector |system )?assets|assets of (?:the banking (?:sector|system)|all banks))"
+
+
+def _level(name: str, sector: str = "?") -> str:
+    """<name> [of the banking sector] <is> [about] <figure>; `sector` "" where the name must say whose it is, "!" where it has none."""
+    return rf"(?:the )?(?:{name}){'' if sector == '!' else _SECTOR + sector}{_IS}{_ABOUT} {{N}}"
+
+
+def _share(part: str, base: str) -> tuple[str, str]:
+    """<part> held [about] <figure> of <base>; the share of <part> in <base> was [about] <figure>. Never without its base."""
+    return (rf"(?:the )?(?:{part}){_SECTOR}?{_HELD}{_ABOUT} {{N}} of (?:{base})", rf"(?:the )?share of (?:{part}) (?:in|of) (?:{base}){_IS}{_ABOUT} {{N}}")
+
+
+_PER_PERSON = r"(?: (?:per|for one|for each) (?:depositor|person)(?: (?:per|at each|in each) bank)?)?"
+_FORMS: dict[str, tuple[str, ...]] = {
+    "banks": (rf"the number of (?:commercial |licensed )?banks{_IS} {{N}}", r"there (?:are|were) {N} (?:commercial |licensed )?banks"),
+    "assets": (_level("total assets", ""), rf"(?:the )?banking (?:sector|system)(?:'s)? total assets{_IS}{_ABOUT} {{N}}"),
+    "gdp": (_level("(?:nominal )?(?:gdp|gross domestic product)", "!"),),
+    "assets_to_gdp": (rf"(?:the )?(?:total )?assets{_SECTOR}{_IS}{_ABOUT} {{N}} of (?:nominal )?gdp", _level("(?:banking (?:sector |system )?)?assets[- ]to[- ]gdp(?: ratio)?")),
+    "financial_system_share": _share("banks|banking (?:sector|system)", r"(?:the )?(?:total )?(?:financial[- ](?:sector|system) assets|assets of the financial (?:sector|system))"),
+    "state_share": _share("(?:state|government)[- ]owned banks", _BANK_ASSETS),
+    "foreign_share": _share("foreign[- ](?:owned|controlled) banks", _BANK_ASSETS),
+    "private_share": _share("private domestic banks|privately[- ]owned domestic banks|domestic private banks", _BANK_ASSETS),
+    "car": (_level("capital adequacy ratio|total (?:regulatory )?capital ratio"),),
+    "tier1": (_level("tier 1 (?:capital )?ratio"),),
+    "cet1": (_level("cet ?1 (?:capital )?ratio|common equity tier 1 (?:capital )?ratio"),),
+    "npl": (_level("non-performing loans?(?: ratio)?|npl ratio|share of non-performing loans") + r"(?: of (?:total|gross|all) loans)?",),
+    "roa": (_level(r"return on (?:average )?assets(?: \(roa\))?"),),
+    "roe": (_level(r"return on (?:average )?equity(?: \(roe\))?"),),
+    "lcr": (_level(r"liquidity coverage ratio(?: \(lcr\))?"),),
+    "nsfr": (_level(r"net stable funding ratio(?: \(nsfr\))?"),),
+    "loans": (_level("(?:total|gross) loans|(?:total |gross )?loan portfolio", ""),),
+    "deposits": (_level("total deposits", ""),),
+    "loans_to_deposits": (_level("loans?[- ]to[- ]deposits? ratio"),),
+    "loans_fx_share": (*_share("loans in foreign currency|foreign[- ]currency loans", rf"(?:total|all) loans{_SECTOR}?"), _level("loan dollari[sz]ation(?: ratio)?")),
+    "deposits_fx_share": (*_share("deposits in foreign currency|foreign[- ]currency deposits", rf"(?:total|all) deposits{_SECTOR}?"), _level("deposit dollari[sz]ation(?: ratio)?")),
+    "deposit_limit": (rf"(?:the )?deposit (?:insurance|guarantee) (?:coverage )?limit{_IS} {{N}}{_PER_PERSON}", rf"deposits are (?:insured|guaranteed|covered) up to {{N}}{_PER_PERSON}"),
 }
-# A growth, a change, a comparison or a target is no level, whatever it is of
-_NO_LEVEL = re.compile(r"\b(?:gr[eo]w\w*|rose|rising|rise|increas\w+|fell|fall\w*|declin\w+|decreas\w+|dropp?\w*|shr[au]nk|chang\w+|up\s+by|down\s+by|by\s+\d|year[- ]on[- ]year|annual\s+rate|compared|"
-                       r"against\s+\d|faster|slower|more\s+than|less\s+than|above|below|at\s+least|at\s+most|minimum|maximum|required|requirement|target\w*|forecast\w*|expected|percentage\s+points?)\b", re.IGNORECASE)
+_MONTH = "january|february|march|april|may|june|july|august|september|october|november|december"
+_A_DAY = rf"(?:(?:19|20)\d\d-\d\d(?:-\d\d)?|(?:\d{{1,2}} (?:{_MONTH}) |(?:{_MONTH}) \d{{1,2}},? |(?:{_MONTH}) |q[1-4] )?(?:19|20)\d\d)"
+_WHEN = rf"(?:in|on|at|as of|as at|by|for) (?:the )?(?:end of |end-|close of )?{_A_DAY}"
+_LEAD = rf"(?:{_WHEN}, |according to [^,;:]{{2,80}}, )?"
+_PER_CENT = re.compile(r"\d[\d.,]*(?: ?%| per ?cent| percent)")
+_AN_AMOUNT = re.compile(r"(?:[a-z]{3} )?\d[\d.,]*(?: (?:thousand|million|billion|trillion))?(?: (?!(?:in|of|to|for|on|at|by|from|with|and|or|per)\b)[^\W\d_]+){0,2}")
+
+
+def _is_plain_level(figure: fields.Figure, text: str, value: str) -> bool:
+    """The whole sentence is one of this kind's forms around the statement's own figure, and nothing is left over."""
+    sentence, said = (" ".join(x.casefold().split()) for x in (text, value))
+    sentence = sentence.removesuffix(".")
+    if figure.unit == "number":
+        found = re.fullmatch(r"(\d+)(?: (?:commercial |licensed )?banks)?", said)
+        number = found[1] if found else None
+    else:
+        number = said if (_PER_CENT if figure.unit == "%" else _AN_AMOUNT).fullmatch(said) else None
+    if not number or len(sentence) > 400:
+        return False
+    return any(re.fullmatch(_LEAD + form.replace("{N}", re.escape(number)) + rf"(?: {_WHEN})?", sentence) for form in _FORMS.get(figure.id, ()))
+
+
 _MONTH_NAMES = "january february march april may june july august september october november december".split()
 _ANY_MONTH = "|".join(_MONTH_NAMES)
 _DATES = (
@@ -300,12 +341,10 @@ def date_of(said: str | None) -> str | None:
 
 
 def _fits(figure: fields.Figure, s: Mapping[str, Any]) -> bool:
-    """The statement's figure may be this figure of the tables: of its question, said in the sentence by this kind's own
-    words, a level and no growth, change or comparison, and a share where this is one. In doubt it is not."""
+    """The statement's figure may be this figure of the tables: of its question, and the whole sentence is the plain form
+    of this kind's level (`_is_plain_level`). In doubt it is not."""
     value = (s.get("figure") or {}).get("value") or ""
-    said = _SAID_AS.get(figure.id)
-    return bool(said and not figure.per_bank and figure.question == number_of(s["question"]) and re.search(said, s["text"], re.IGNORECASE)
-                and not _NO_LEVEL.search(s["text"]) and (figure.unit == "%") == bool(re.search(r"%|per\s?cent", value, re.IGNORECASE)))
+    return not figure.per_bank and figure.question == number_of(s["question"]) and _is_plain_level(figure, s["text"], value)
 
 
 def _as_fields(figure: fields.Figure, s: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -356,13 +395,21 @@ def from_the_text(statements: Sequence[Mapping[str, Any]], read: check._Read, qu
     return made
 
 
+def _tells_of(figure: fields.Figure, s: Mapping[str, Any]) -> bool:
+    """The statement speaks of this kind of figure in the words a source's row names it by: enough for the cell's note that
+    the text tells something of it, never enough to take its number (`_fits`)."""
+    value = s["figure"].get("value") or ""
+    return (not figure.per_bank and figure.id != "usd_rate" and figure.question == number_of(s["question"]) and bool(re.search(rf"(?<![^\W_])(?:{figure.named})", s["text"], re.IGNORECASE))
+            and (figure.unit == "%") == bool(re.search(r"%|per\s?cent", value, re.IGNORECASE)))
+
+
 def _said_in_the_text(made: dict[str, Any], statements: Sequence[Mapping[str, Any]]) -> None:
     """A figure that is missing in the table while a statement of the text gives one of its kind: the cell says so. The table
     never says "not found" in silence of what the text tells."""
     told = [s for s in statements if "field" not in s and s.get("figure")]
     for row in made["key_figures"]:
         figure = fields.BY_ID.get(row["what"])
-        if figure and row["state"] == bank_tables.NOT_FOUND and row["reason"] is None and any(_fits(figure, s) for s in told):
+        if figure and row["state"] == bank_tables.NOT_FOUND and row["reason"] is None and any(_tells_of(figure, s) for s in told):
             row["reason"] = IN_THE_TEXT
 
 
@@ -464,8 +511,7 @@ def for_page(made: Mapping[str, Any], known: Mapping[str, Mapping[str, Any]], ci
             whole |= {"formula": how["formula"], "of": [figure(i) for i in how["of"]]}
         behind = [c["field"]] if c["field"] else calculated[c["calculation"]]["of"] if c["calculation"] else []
         whole.pop("press_only", None)
-        own = bool(c["field"]) and known[c["field"]]["field"]["label"] == fields.COMPANY  # its own cell says "Company" by its source
-        if any(known[i]["press"] for i in behind) and not own:
+        if any(known[i]["press"] for i in behind):  # a bank's own site too: its name proves no owner (the second review, S4)
             whole["press_only"] = True  # a calculated figure is as good as its worse source
         if any(known[i].get("not_reviewed") for i in behind):
             whole["not_reviewed"] = True
