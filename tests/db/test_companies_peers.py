@@ -67,6 +67,8 @@ def test_a_later_and_shorter_set_replaces_the_whole_one_before(s) -> None:
 
 def test_the_revenue_stored_on_the_site_is_the_size_of_its_company(s) -> None:
     there, company = world(s, (10, "3711", 90))
+    refresh(s, there)  # by the SEC's list it has 100 billion, so its neighbour is asked for its industry: nobody 25 times as large is
+    assert shown(s, company) == [(1, "10", "same code")]
     s.role(JOB)
     [(paper,)] = s.rows("insert into companies.documents (company_id, way, source_id, link, form, kind, is_amendment, period_end, filed, accounting_rules, currency, fingerprint)"
                         " values (%s, 'sec', '0000000001-26-000001', 'https://www.sec.gov/x', '10-K', 'annual', false, '2025-12-31', '2026-02-01', 'us_gaap', 'USD', %s) returning id",
