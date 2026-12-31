@@ -184,7 +184,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       const more = page.getByTestId("more");
       await more.locator("> summary").click();
       for (const part of await more.locator("details > summary").all()) await part.click();
-      await page.getByRole("table", { name: "All measures" }).getByRole("button", { name: "Five-year revenue growth", exact: true }).click();
+      await page.getByRole("table", { name: "All measures" }).getByRole("button", { name: "Yearly revenue growth, five years", exact: true }).click();
       await expect(panel.getByTestId("formula-notes")).toContainText(/Fiscal 2022.*Not enough history/);
       await panel.getByRole("button", { name: "Close" }).click();
       await expect(page.getByTestId("check-not-run")).toHaveCount(5);

@@ -8,12 +8,13 @@
 // periods; the notes, when there are any. All of it is lib/companies/formula.ts' reading of the definition the job calculates with.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { lowered, type Drawn, type Filled, type Formula, type Op } from "@/lib/companies/formula";
+import { linePath } from "@/lib/companies/line-path";
 import { around, place, type Box, type Placed } from "@/lib/companies/place";
 import type { Report } from "@/lib/companies/view";
 import { cn } from "@/lib/utils";
 import { ReportLine } from "./ReportLine";
 
-export type Opened = { formula: Formula; period: string; result: string; parts: Filled[]; notes: string[]; /** What was pressed. */ from: HTMLElement };
+export type Opened = { formula: Formula; period: string; result: string; parts: Filled[]; said?: string; notes: string[]; /** What was pressed. */ from: HTMLElement };
 
 const SIGNS: Record<Op, string> = { "+": "+", "-": "−", "*": "×", "/": "÷" };
 const BETTER = { high: "Higher is better.", low: "Lower is better.", none: "Whether higher is better depends on the company." };
@@ -84,7 +85,7 @@ function History({ history, period }: { history: Formula["history"]; period: str
       <p className="sr-only">{history.map((h) => `${h.head}: ${h.text ?? "no figure"}`).join("; ")}.</p>
       <div className="relative h-9" aria-hidden="true">
         <svg viewBox="0 0 100 36" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-          <path d={points.map((p, i) => (p ? `${points[i - 1] ? "L" : "M"}${p[0].toFixed(2)},${p[1].toFixed(2)}` : "")).join(" ").trim()} fill="none" stroke="var(--line-a)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={linePath(points)} fill="none" stroke="var(--line-a)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
         </svg>
         {points.map((p, i) => (p ? <span key={i} data-point="" className="absolute size-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--line-a)]" style={{ left: `${p[0]}%`, top: `${(p[1] / 36) * 100}%` }} /> : null))}
       </div>
@@ -134,7 +135,7 @@ function Parts({ opened: { formula, parts }, reports }: { opened: Opened; report
 }
 
 function Body({ opened, reports, title, close }: { opened: Opened; reports: Report[]; title: string; close: () => void }) {
-  const { formula, period, result, parts, notes } = opened;
+  const { formula, period, result, parts, said, notes } = opened;
   const tree = formula.tree!;
   return (
     <div className="type-body flex flex-col gap-4 p-[var(--card-pad)] sm:p-[var(--card-pad-wide)]">
@@ -145,6 +146,7 @@ function Body({ opened, reports, title, close }: { opened: Opened; reports: Repo
           </h2>
           {formula.label === formula.short ? null : <span className="type-meta text-ink-2" data-testid="formula-exact">{formula.label}</span>}
           <span className="type-figure tabular-nums" data-testid="formula-result">{result}</span>
+          {said ? <span className="font-semibold" data-testid="formula-said">{said}</span> : null}
           <span className="type-meta text-ink-2">{period}</span>
         </div>
         <button type="button" onClick={close} className="inline-flex min-h-11 shrink-0 items-center rounded-ctl border border-ctl-border bg-ctl px-3 text-[13px] font-semibold hover:bg-ctl-hover sm:min-h-[var(--ctl-h-sm)]">
@@ -163,7 +165,7 @@ function Body({ opened, reports, title, close }: { opened: Opened; reports: Repo
       </div>
       <Parts opened={opened} reports={reports} />
       <p data-testid="formula-tells">
-        {formula.tells ?? formula.words} {BETTER[formula.better]}
+        {formula.tells ?? formula.words}{said ? null : ` ${BETTER[formula.better]}`}
       </p>
       <History history={formula.history} period={period} />
       {notes.length ? (
@@ -187,7 +189,7 @@ function guarded({ from, period }: Pick<Opened, "from" | "period">): Box[] {
 /** Where the bars end that stay on top of the page: the site's own, and the line of sections once it is up there. `always`: as if it
  *  were, because the page is about to be moved. */
 function barsEnd(always = false): number {
-  const [bar, line] = ["header", '[data-testid="section-line"]'].map((s) => document.querySelector(s)?.getBoundingClientRect());
+  const [bar, line] = ["header", "[data-section-line]"].map((s) => document.querySelector(s)?.getBoundingClientRect());
   const end = Math.max(0, bar?.bottom ?? 0);
   return line && (always || line.top <= end + 1) ? end + line.height : end;
 }
@@ -211,7 +213,6 @@ function Beside({ opened, reports, close }: Frame) {
   }, [opened]);
   useLayoutEffect(() => {
     settle();
-    box.current?.focus({ preventScroll: true });
     // it grows when a part is opened: then it is placed again
     const grown = new ResizeObserver(settle);
     grown.observe(box.current!.firstElementChild!);
@@ -221,14 +222,31 @@ function Beside({ opened, reports, close }: Frame) {
       window.removeEventListener("resize", settle);
     };
   }, [settle]);
+  // only what is shown can take the focus: not before it has its place
+  const placed = at !== null;
+  useLayoutEffect(() => {
+    if (placed) box.current?.focus({ preventScroll: true });
+  }, [placed, opened]);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return close();
+      // Tab past either end leads back to the figure, not to whatever stands behind the panel in the page
+      const el = box.current;
+      if (e.key !== "Tab" || !el?.contains(document.activeElement)) return;
+      const stops = [...el.querySelectorAll<HTMLElement>("button, a[href]")].filter((one) => one.checkVisibility());
+      if (document.activeElement !== (e.shiftKey ? stops[0] : stops.at(-1)) && !(e.shiftKey && document.activeElement === el)) return;
+      e.preventDefault();
+      close();
+    };
+    const away = (e: FocusEvent) => e.target instanceof Node && !box.current?.contains(e.target) && !opened.from.contains(e.target) && close();
     // a press on the same figure closes it too, in the button itself (./Explain)
     const press = (e: MouseEvent) => e.target instanceof Node && !box.current?.contains(e.target) && !opened.from.contains(e.target) && close();
     document.addEventListener("keydown", key);
+    document.addEventListener("focusin", away);
     document.addEventListener("click", press, true);
     return () => {
       document.removeEventListener("keydown", key);
+      document.removeEventListener("focusin", away);
       document.removeEventListener("click", press, true);
     };
   }, [close, opened]);
@@ -240,6 +258,7 @@ function Beside({ opened, reports, close }: Frame) {
       aria-labelledby={title}
       style={at ? { left: at.left, top: at.top, width: at.width, maxHeight: at.maxHeight } : { left: 0, top: 0, width: WIDTH, visibility: "hidden" }}
       className="absolute z-30 overflow-y-auto overscroll-contain rounded-panel border border-ctl-border bg-card text-foreground outline-none"
+      data-formula-panel=""
       data-testid="formula-panel"
       data-shape="panel"
     >
@@ -258,16 +277,16 @@ function Below({ opened, reports, close }: Frame) {
     const el = box.current!;
     const { body } = document;
     const [before, room] = [window.scrollY, body.style.paddingBottom];
-    const own = parseFloat(getComputedStyle(body).paddingBottom) || 0;
     let moved = before;
     const settle = () => {
       const whole = around(guarded(opened));
       el.style.maxHeight = `${Math.max(280, Math.min(window.innerHeight * 0.88, window.innerHeight - barsEnd(true) - (whole.bottom - whole.top) - 20))}px`;
       const by = Math.ceil(whole.bottom + 8 - (window.innerHeight - el.offsetHeight));
       if (by <= 0) return;
-      // near the end of the page there is nothing left to scroll: room is added for as long as the sheet is open
+      // near the end of the page there is nothing left to scroll: room is added for as long as the sheet is open,
+      // to what an earlier turn added
       const left = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
-      if (left < by) body.style.paddingBottom = `${own + by - left}px`;
+      if (left < by) body.style.paddingBottom = `${(parseFloat(getComputedStyle(body).paddingBottom) || 0) + by - left}px`;
       window.scrollBy(0, by);
       moved = window.scrollY;
     };
@@ -294,6 +313,7 @@ function Below({ opened, reports, close }: Frame) {
       onClick={(e) => e.target === e.currentTarget && close()}
       style={{ transform: pulled ? `translateY(${pulled}px)` : undefined }}
       className="fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none overflow-y-auto overscroll-contain rounded-t-panel border border-b-0 bg-card p-0 text-foreground outline-none backdrop:bg-[color-mix(in_srgb,var(--ink)_40%,transparent)]"
+      data-formula-panel=""
       data-testid="formula-panel"
       data-shape="sheet"
     >
