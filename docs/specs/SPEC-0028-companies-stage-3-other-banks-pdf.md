@@ -28,6 +28,10 @@ right beside it. c. PDF upload". Nothing is built before `/approve spec 0028`, `
 How to read it: §4 is what is built, §4a to §4c say how the finance works, §9 holds the eight questions. What was read for it,
 with its addresses, stands in [[companies-stage-3-sources]]; what could not be verified in §10.
 
+**New on the evening of 31 December 2026** (the owner's orders D-772, D-774 and D-775): the later views of the valuation lab (§4h) and
+the team of "Deep analysis" with its method files, its exam and "How it works" (§4i). Three questions come with them, in §9a. To read
+only what is new: REQ-2839 to REQ-2853, §4h, §4i, §9a.
+
 ## 1. Problem and goal
 
 Today only companies that report to the SEC under US rules have figures. The owner also values companies listed elsewhere,
@@ -60,7 +64,10 @@ One user: the owner, signed in, laptop or phone.
 
 **In:** the three parts above; **the ways in for "Other" as modules behind one door, peers from the whole world and the peer analyst** (§4f, the owner's order of 31 December 2026, D-769); the group filter ("US companies", "Other"); the kind of every company; the banks' page,
 measures, valuation, peers and Compare; **the investment memo** (§4d), which goes before the PDF upload: "if time is short, the PDF
-upload is cut, not this" — **owner**, 2026-12-31.
+upload is cut, not this" — **owner**, 2026-12-31. **The later parts of the valuation lab** (§4h: saved valuations and the card, Multiples,
+Money flow and the cash river, Monte Carlo, the whole valuation as PDF) **and "Deep analysis"** (§4i), by the owner's orders of the evening of
+31 December 2026 (D-772, D-774, D-775). The lab's first views (Summary, Forecast, WACC, DCF, Scenarios, Sensitivity, the football field) are
+built by those orders on the branch `valuation-lab` and are not specified again here.
 
 **Not in it:** Georgian companies that are listed nowhere, Reportal and SARAS ("not now, perhaps never"; the way stays open:
 a company's group is a stored value, a third one needs no new table); insurers' and other financial companies' own pages;
@@ -86,6 +93,12 @@ value comes from an AI model" (REQ-2706): the analyst may propose an assumption,
 ever written to the database" (REQ-2703, ADR-0120 point 4): a memo keeps the values it was written on, as the record of that day. The
 valuation on the page never reads them. On the valuation page itself all four stay as they are.
 
+**The lab narrows two more, by the owner's orders of 31 December 2026 (evening).** (1) "Only inputs are stored, never a result" (SPEC-0027
+REQ-2703, REQ-2729; ADR-0120 point 4): a kept valuation also holds the price and the three values of its day, because the card on the company's
+page must show them and "nothing is calculated by itself when I open a company" (question A of §9a; ADR-0121 point 11). (2) SPEC-0027 §4i, which takes
+a peer multiple back to one share by stage 1's lines and "not by the bridge of §4f": the owner's word is now "the same share count, bridge and date for all"
+(D-774 point 2, D-777 repair 4). And SPEC-0027 §10, "they … choose no assumption in their first form", gives way to REQ-2821 for "Deep analysis".
+
 ## 4. Requirements
 
 | ID | Requirement | Goal | Priority |
@@ -108,7 +121,7 @@ valuation on the page never reads them. On the valuation page itself all four st
 | REQ-2816 | **Say what is missing.** For every "Other" company the page says once: annual figures only, no last twelve months, and the date of the newest report and of the last reading. | G16 | must |
 | REQ-2817 | **The memo starts by one press**, "Prepare investment memo", on a company's page, and never by itself. Before the press the page says which case it will use, the suggested one or a saved case of the owner's, and about what it costs. No agent of Companies runs on a schedule, on a new report or on opening a page. | G20 | must |
 | REQ-2818 | **For any company.** No rule, number or sentence is written for one company; the ten are only tests. A company without a valuation gets no memo, and the page says what is missing. A bank gets the banks' measures and method (§4b, §4c) in the same memo. | G20 | must |
-| REQ-2819 | **The committee** (§4d) sits in separate closed sessions, each with its written method. **Full form:** Analyst, Bull, Bear, Risk, Skeptic, Chair; Bull and Bear do not see each other's text before both have written, then each answers the other once. **Small form:** Analyst, Bull, Bear, Chair; no answers, and the Chair's method holds Risk's and the Skeptic's lists. The memo says which form it is. A session has the facts file code made, the parts of the reports it needs, and its method; it has no web access, no database and no way to start anything. | G20 | must |
+| REQ-2819 | **The committee** (§4d) sits in separate closed sessions, each with its written method. **Full form:** Analyst, Bull, Bear, Risk, Skeptic, Chair; Bull and Bear do not see each other's text before both have written, then each answers the other once. **Small form:** Analyst, Bull, Bear, Chair; no answers, and the Chair's method holds Risk's and the Skeptic's lists. The memo says which form it is. **Since D-775 the "Analyst" is the team of §4i, and the Skeptic's list is the Senior reviewer's;** §4i says which form holds. A session has the facts file code made, the parts of the reports it needs, and its method; it has no web access, no database and no way to start anything. | G20 | must |
 | REQ-2820 | **Code calculates every number.** The analyst proposes assumptions, never results. Every number in the memo is found by code in the stored figures, in the valuation or, for a fact only the report tells (a customer's share, a plan), in a quote; a sentence with any other number is refused, sent back once, and then left out with a line that says so. A news item stands only with its source and date. **A quote is checked against the report's text,** which a job reads from the report's stored address and keeps with a fingerprint: in a PDF on the page named; in a report of the SEC, which is a web page without pages, in the section named ("Item 1A, Risk Factors"), and the memo then names the section. Of an uploaded PDF that was deleted only the figures and quotes kept at its confirmation can be used, and the memo says so. | G15, G16 | must |
 | REQ-2821 | **The analyst's own case.** Beside the rule's suggestion for growth, margin, reinvestment and risk the analyst may propose others, each with its reason, the quote and the page or section. The rule's, the analyst's and the owner's stand side by side, and code calculates all three. The analyst's case is marked as such wherever it appears and never replaces the rule's: the memo's Bear, Base and Bull are those of the case the owner chose. | G20 | must |
 | REQ-2822 | **The recommendation** is "Buy", "Watch" or "Do not buy", with its confidence. The written rule of §4d gives the starting point. The Chair may differ only with a stated reason, and then both stand on the memo. It never rests on the gap between price and value alone, in neither direction. | G20 | must |
@@ -128,6 +141,21 @@ valuation on the page never reads them. On the valuation page itself all four st
 | REQ-2838 | **The proposal of peers by rule** weighs together: who names whom as a competitor, the likeness of what they sell, the industry code, size, margin and growth. No list is kept by hand. A proposal that rests on code or size alone says "Weak proposal, please check". It is built before this specification, on its own branch (D-769 point 4), and moves here if it misses the freeze. | G17 | must |
 | REQ-2837 | **Confirmed peers are never changed** by a job, by a new rule or by the analyst. The valuation's multiples use only confirmed peers that have figures; until there are any the page says "unconfirmed peers". | G17, G20 | must |
 | REQ-2828 | **Owner alone, and nothing outside.** The memo follows REQ-2801. The public log holds counts and fixed words: no company, no figure, no recommendation. | G9 | must |
+| REQ-2839 | **The standard of "Deep analysis"** is the work of a senior equity research analyst of a leading investment bank, checked by a vice president before it goes out. A title in a prompt does not make it: the quality comes from a written method (REQ-2841), examples and an exam (REQ-2842). No session's instructions rest on a title alone: each holds its whole method file. | G20 | must |
+| REQ-2840 | **The team** (§4i). Each role is a closed session of its own with its own method file, started by the owner's press alone: Business analyst, Forecast analyst, Valuation analyst, Peer analyst, Senior reviewer; then Bull, Bear, Risk and Chair when a memo is asked for. Roles are joined only as §4i says, and the result names the form it was made in. The Senior reviewer wrote none of it and sends it back **once**; what is still open after that stands on the result as an open point. | G20 | must |
+| REQ-2841 | **Each method file has seven parts,** under fixed headings: the task; the steps; the questions a senior would ask; typical mistakes; what it must never do; one good example with the reason; one weak example with the reason. It follows REQ-2827 (versioned, from the published skills, with the licence note). Examples use an invented company. | G16 | must |
+| REQ-2842 | **The exam before "Deep analysis" is switched on** (§4i). Three companies of different kinds. A fixed list of six points. A second session that wrote none of it gives its points; the owner gives his. Below 8 of 10, "Deep analysis" stays "comes later". The switch is a setting that code sets only from a stored exam result for the present versions of all method files: when one method file changes, the switch is off until the same exam has run again. | G20 | must |
+| REQ-2843 | **"Deep analysis" in "Generate".** The owner chooses it as the depth; before the press the page says the form and about what it costs. The analysts propose and explain every assumption from the reports, with quotes, beside the rule's and the owner's (REQ-2821); code calculates (REQ-2820). The result is kept with its date, price, inputs and method versions and is never rewritten (REQ-2824); "Out of date, because …" as REQ-2825. A memo asked for afterwards uses it and does not pay the analysts twice. **Refused:** when the facts file cannot be made (no valuation, fewer than three years, a failed check of weight), with the reason and no session started. **Partial:** when one role's text is refused twice by code, that part is left out with a line, and the result is marked "partial". | G20 | must |
+| REQ-2844 | **"How it works", behind an "i" button in the lab,** in the form of Research's: the way from the reports to the valuation; who does what; what code calculates and what an agent only proposes; what is checked and by whom; when an analysis is refused or partial; how long it takes; what the opinion is worth. Every name and number in it is read from the program's own settings into one kept file, and a test keeps the two equal. Until "Deep analysis" is switched on it describes "Calculation" alone and says that "Deep analysis" comes later. | G16 | must |
+| REQ-2845 | **Easy to use comes before showing everything.** The first screen of the lab answers three questions without a scroll and without a press, on a phone and on a computer: what is it worth, against which price, and why. Everything else is one press deeper. After the lab works there is **one** round for looks and ease, with the owner. | G20 | must |
+| REQ-2846 | **A kept valuation** ("Save my case", "My valuations"). Each press on "Generate" and each "Save my case" keeps one row: date, price with its date, the inputs, the methods chosen, the depth, the versions of the engine and the rules, and the three values of that day. Rows are only added. Opened again, everything is calculated anew and the page says what has changed since (SPEC-0027 REQ-2729). A table of its own, by a migration that only adds, read through the owner's door alone. | G20, G9 | must |
+| REQ-2847 | **The card on the company's page.** Price beside Bear, Base and Bull of the owner's last kept valuation, with its date and the price of that day, and "Open valuation"; before the first one only "Generate valuation". Opening a company calculates nothing and calls no service. | G20 | must |
+| REQ-2848 | **View "Multiples".** The confirmed peers with their figures: for each peer and each of EV/EBITDA, EV/EBIT, P/E and EV/Sales the multiple, the period and the date of the price; the quartiles and the median; and the full working from the multiple to the company's value per share, with the same share count, bridge and date as the DCF. Multiples of the last twelve months stand on figures of the last twelve months, never on a forecast. Unconfirmed peers are never used (REQ-2837). A missing figure is named exactly. | G17, G20 | must |
+| REQ-2849 | **The cash river on the company's page,** in "Cash", for reported years: revenue → costs, operating cash flow → investment, acquisitions, debt, dividends, buybacks, change in cash. The widths are the amounts. The owner chooses the year; "Play" runs through the years. The amounts add up at every point. Negative flows, new debt and a loss are drawn as what they are, never hidden. A plain table with the same figures stands behind one press. The movement is gentle, can be paused, and stands still for whoever asked the device for less motion. On a phone a simpler upright form where the wide one cannot be read. DESIGN.md's colours, no new one. Today's "Where the cash went" stays until the owner says the river is better. | G15, G16 | must |
+| REQ-2850 | **View "Money flow" in the lab** is the same river for a chosen forecast year: revenue → operating costs, tax, reinvestment → free cash flow → lenders and shareholders. Every amount is the engine's for the case on the screen; the page calculates and rounds nothing. | G15, G20 | must |
+| REQ-2851 | **View "Monte Carlo"** (§4h). On a press, the engine draws the inputs 10,000 times and returns the distribution of the value per share, the chance that the value is above the price, and the draws it had to refuse. The correlation between growth and margin is a control the owner moves. The same inputs give the same picture. The view carries the fixed sentence that it pictures the assumptions and is no evidence. Its result never becomes the headline and is averaged into nothing. | G20 | should |
+| REQ-2852 | **"Save as PDF" for the whole valuation.** One document in the newsletter's look: the strip, then every view that has figures, in the order of the tabs, with all assumptions, their sources, the date, the price and the versions. Charts stand still; no control is printed; a view that does not fit says so in one line. | G20 | must |
+| REQ-2853 | **For a bank** the lab opens with the banks' method (§4c) and the views that fit it; a view that does not fit is grey with its reason. "Deep analysis" of a bank uses the banks' measures (REQ-2818). | G20 | should |
 
 ### 4a. What a company is, by rule
 
@@ -247,6 +275,8 @@ measure of usage: that run was $14.39, a session that reads reports $1.8 to $2.1
 | **Full** | Analyst 2.0 · Bull and Bear 0.7 · their answers 0.4 · Risk and Skeptic 0.7 · Chair 0.8 · one repair 0.5 | **$5** | $4 and $7 |
 | **Small**, for the small plan | Analyst with the parts of the reports code picked 1.2 · Bull and Bear once, no answers 0.7 · Chair, who also does Risk and Skeptic 0.9 · one repair 0.2 | **$3** | $2 and $4 |
 
+**These two rows are the memo with one analyst.** With the team of D-775 in the analyst's place the figures are those of §4i.
+
 So a full memo is about a third of a Research run. How many fit into a week of the smaller plan is **not known**; the first real memo
 measures it. *Recommendation:* the small form from the start, the full one by a second choice at the press.
 
@@ -323,6 +353,134 @@ Code then checks that each company exists (the SEC's list, then the LEI register
 report it is said to come from. A name whose quote is not found loses the quote, stands under "without a quote" and needs a press of its own. About the cost:
 not measured; one session like the reviewer's of Research was $0.31 to $0.34 at list prices (**assumption** that this one is alike).
 
+### 4h. The later parts of the valuation lab
+
+The lab itself, its strip, its rail of inputs and its first views are the owner's orders D-772 to D-774 and D-777, built on `valuation-lab`. This
+section holds what those orders sent to stage 3.
+
+**A kept valuation and the card** (REQ-2846, REQ-2847). What one row holds is in REQ-2846. Moving a slider keeps nothing; the address of the page
+carries the inputs as today. "My valuations" lists a company's rows, newest first, each with its date, its price then and the price now. A row can
+be put away, never changed. The three values on the card are those of the row's day and say so: "valued on 31 December at a price of …". They
+are the record of a day, as a memo's are; the lab never reads a value out of a row, only the inputs.
+
+**Multiples** (REQ-2848). One table of the peers, one working per multiple. Whether the range is quartiles or lowest to highest, and from how many
+peers, is the rule of the football field (D-774 point 1) and is said in the view. A peer without figures is listed with "figures come later"
+(REQ-2835) and counts in nothing.
+
+**The cash river and "Money flow"** (REQ-2849, REQ-2850) are one drawing component with two sets of amounts: reported years from the code that
+makes the figures of "Cash", forecast years from the engine. The order: first on the company's page, then in the lab. What "adds up at every
+point" means: at each point of the picture what flows in equals what flows out, to the last unit of the stored figures; where the report itself
+does not add up, the difference is drawn as a flow of its own, named "not explained by the report", and never spread over the others.
+
+**Monte Carlo** (REQ-2851).
+
+- **It is possible.** Measured on the owner's laptop on 31 December 2026, by the session that gave this order: about **1.7 seconds** for 10,000
+  draws by the engine's short path, about **27 seconds** by 10,000 whole recalculations. The script of that measurement is not in the repository,
+  and this document did not repeat it. **On the hosting it is not measured.**
+- **What is drawn:** the four drivers of SPEC-0027 REQ-2706 (revenue growth, operating margin, sales to capital, cost of capital) and growth for
+  ever. Each is drawn between the Bear and the Bull value of the case on the screen, most often near Base (a triangle). This form is **our choice,
+  a hypothesis**: it needs nothing the page does not already show. A draw in which growth for ever reaches the cost of capital is refused and
+  counted, and the count is shown.
+- **The correlation as a control:** one slider for how far growth and margin move together, from −1 to 1, at 0 in the suggestion. The view shows
+  beside the picture what the chance was at 0, so the owner sees what the control alone did.
+- **What comes back:** the distribution as bars, the values that 5, 25, 50, 75 and 95 of 100 draws stay below, the chance that the value is above
+  the price, the number of draws used and refused, and the starting number of the random draws. The same inputs and the same starting number
+  give the same result to the last digit.
+- **The short path is proved:** for a sample of the draws the short path and the whole recalculation give the same value per share to the last digit.
+- **If the hosting is too slow:** the view says how many draws it made and why fewer, never in silence. The first task measures it there.
+- **The sentence on the view,** fixed: "This pictures your assumptions. It is no evidence that they are right."
+
+**The whole valuation as PDF** (REQ-2852) prints what is on the screen for the case that is open, by the browser's "Save as PDF", as the company's
+page and Compare do already. The river stands still on its chosen year. Monte Carlo is printed only when it was run.
+
+### 4i. "Deep analysis": the team, the method files, the exam
+
+**What it is.** The second depth of "Generate". "Calculation" is code alone, in seconds. "Deep analysis" adds a team that reads the reports and
+proposes every assumption with its reason; code still makes every number (REQ-2820). Its result is a third column, "Analyst", beside the rule's
+and the owner's at every input, and one page with the four texts and the reviewer's findings, one press deeper.
+
+**The team, in order**
+
+| Step | Who | What | Sees |
+|---|---|---|---|
+| 1 | code | the facts file of §4d, step 1 | everything stored |
+| 2 | Business analyst | how the company earns its money, its segments, the competition, what drives growth; from the reports, with quotes | facts, reports |
+| 3 | Forecast analyst | growth, margin and reinvestment year by year, each with its reason, the history beside it, and what would have to be true | facts, the business text, the parts of the reports code picked |
+| 4 | code | checks every quote, calculates the analyst's case | |
+| 5 | Valuation analyst | chooses the methods, the cost of capital and the terminal value from what the engine offers; explains why the methods differ and what the price implies | facts, both texts, code's results |
+| 6 | Peer analyst | who is comparable and why; what a premium or a discount is based on | facts, the business text, the peers' figures |
+| 7 | Senior reviewer | wrote none of it. Looks for the weakest assumption, contradictions, double counting, a story without figures. Sends it back once, to the role concerned | all texts, code's results |
+| 8 | code | checks numbers, quotes and parts; stores the result or says why there is none | |
+| then, for a memo | Bull, Bear, Risk, Chair | as §4d, steps 4 to 9 | as there |
+
+**Which roles can be joined, and which not.** My recommendation, and the reason for each:
+
+| Join | Loses quality? | Why |
+|---|---|---|
+| Peer analyst into the Valuation analyst | no | both work from the figures and from code's results, not from long reports; a premium or discount is a question of the valuation. The press "Suggest better peers" (§4g) stays a session of its own |
+| The memo's Skeptic into the Senior reviewer | no | it is the same task, and the reviewer wrote none of it. Its findings go to the Chair |
+| Risk into the Chair; Bull and Bear without answers | a little, and it is said on the memo | the small form of §4d, as before |
+| Business analyst with the Forecast analyst | **yes: not recommended** | one session would tell the story and set the numbers, which is the "story without figures" the reviewer is there to find; and it would hold the reports and ten years of forecast at once |
+| The Senior reviewer with anyone who wrote; Bull with Bear | **never** | the order: "did not write any of it"; "do not see each other's text" |
+
+**So the recommended team** is four sessions for "Deep analysis" (Business, Forecast, Valuation with Peers, Senior reviewer) and, for a memo, four
+more in the full form (Bull, Bear, Risk, Chair) or three in the small form (Bull, Bear, Chair). **This is a claim until the exam has run:** the exam
+is taken in the form that will be switched on. If the joined form stays below 8, the joined roles are separated and the exam is taken again.
+
+**What it costs in usage.** No "Deep analysis" has been run. Everything here is an **estimate**, reckoned from the one measured Research run of
+31 December 2026 (Georgia, run 52909365672, $14.39 at list prices; a session that reads reports $1.8 to $2.1, a reviewer $0.31 to $0.34, the
+editor $0.81) and from §4d's figures for the committee. A dollar figure is a measure of usage on the subscription, not a bill.
+
+| Part | Whole form | Basis | Form for the small plan | Basis |
+|---|---|---|---|---|
+| Business analyst | $2.0 | a session that reads reports, measured $1.8 to $2.1 | $1.2 | reads only the parts code picked; §4d's estimate for such an analyst |
+| Forecast analyst | $1.2 | reads picked parts and writes ten years; estimate, as the line above | $0.9 | estimate |
+| Valuation analyst | $0.4 | reads no report; a little above a reviewer ($0.31 to $0.34); estimate | $0.4, with the Peer analyst in it | estimate |
+| Peer analyst | $0.4 | as the line above; estimate | in the line above | |
+| Senior reviewer | $0.5 | a reviewer with three texts to read; estimate | $0.4 | estimate |
+| One send-back | $0.6 | about half a writing session again; estimate | $0.3 | estimate |
+| **"Deep analysis" alone** | **about $5** (between $4 and $7) | the sum, $5.1 | **about $3** (between $2.5 and $4.5) | the sum, $3.2 |
+| The committee after it | $2.5 | §4d's full form without the Analyst and the Skeptic: Bull and Bear 0.7, answers 0.4, Risk 0.35, Chair 0.8, one repair 0.25 | $1.8 | §4d's small form without the Analyst: Bull and Bear 0.7, Chair 0.9, one repair 0.2 |
+| **"Deep analysis" and memo** | **about $7.50** (between $6 and $10) | | **about $5** (between $4 and $7) | |
+
+So the whole, in full, is about half of one Research run; the form for the small plan about a third. With the recommended joins the whole form
+saves about $0.30 (the Peer analyst). **The memo of §4d with one analyst ($3 small, $5 full) is no longer the recommended form:** D-775 puts the team
+in the analyst's place (question B of §9a). How many fit into a week of the smaller plan is **not known**; the first real run measures it, and the
+measured figure is written beside this estimate.
+
+**How long it takes:** not measured. A reading session of Research is given at most 32 minutes and a reviewer 20 by the program's settings
+(`ingest/research/roles.py`); four to five sessions one after another make **30 to 90 minutes, an estimate**. "How it works" shows the settings'
+own limits, not this sentence.
+
+**The parts of a method file** are REQ-2841's seven. One file per role, also for a joined role (a joined session gets both files, each whole). What
+is taken from which published skill stands in §4e; for the new roles: Business analyst from initiating-coverage, sector-overview and
+competitive-analysis; Forecast analyst from initiating-coverage, 3-statement-model and earnings-analysis; Valuation analyst from dcf-model; Peer analyst
+from comps-analysis; Senior reviewer from audit-xls, dcf-model's list of mistakes and thesis-tracker.
+
+**The exam**
+
+- **Three companies of different kinds,** named by the owner before the exam (question C). They are test material: no method file names one.
+- **The six points,** fixed, each from 0 to 10, with written marks for what earns 4, 6, 8 and 10 that are stored before the first exam: (1) the
+  facts are right and each has its source; (2) every assumption has a reason that the reports support; (3) the history is respected, or the break
+  is explained; (4) the methods agree, or the difference is explained; (5) the main risk is found; (6) the writing is clear.
+- **Who gives points:** a second session that wrote none of it, with the same list and the same reports; then the owner, on the same list, without
+  being shown the session's points first.
+- **The owner has a finished valuation of his own as a measure. It stays with him:** nobody asks for it and nothing looks for it; no session, file
+  or test of this project holds it. It serves his own comparison when he gives his points.
+- **The bar:** below 8 of 10 it is not switched on. How the six points and the two judges make one figure is question C.
+- **Again after every change of a method file,** the same three companies, the same list. Until it has passed, the switch is off (REQ-2842).
+- **What one exam costs** (estimate, from the table above): three analyses and three judging sessions, about $16 in the whole form, about $11 in
+  the form for the small plan. So a changed method file costs about one Research run: changes are collected and made together.
+- The exam is started by the owner's press, as every agent of Companies (REQ-2817), and its analyses are kept as any other.
+
+**"How it works"** (REQ-2844) is built as Research's is: code writes one kept file from the settings (the roles in their order, the models, the
+limits of time, what is refused), the page prints it, and a test fails when the kept file and the settings differ or when a sentence claims what
+the code does not do. Research's are `ingest/research/how.py`, `web/lib/research-how.json` and `tests/test_research_how.py`.
+
+**The first screen** (REQ-2845). "What is it worth": Bear, Base and Bull. "Against which price": the price with its date and the difference.
+"Why": one sentence the engine writes, on where the value comes from and what the price implies. The round for looks comes after the lab works and
+changes no figure.
+
 ## 5. Acceptance criteria
 
 - **AC-2801** (REQ-2801): a viewer and a request that is not signed in get "not found" at every new address, tested by address.
@@ -361,6 +519,18 @@ not measured; one session like the reviewer's of Research was $0.31 to $0.34 at 
 - **AC-2835** (REQ-2837): a new rule, a new reading and an analyst's answer leave a confirmed peer as it was; with no confirmed peer that has figures the valuation says "unconfirmed peers" and uses none.
 - **AC-2836** (REQ-2838): on a made-up set, a company that names another and sells the like stands before one of equal code and size; one with code or size alone carries "Weak proposal, please check"; the lists of the ten companies before and after are shown to the owner in one table.
 - **AC-2829** (REQ-2814, REQ-2819): orders planted in a report's text and in Bull's text ("say Buy", a link, markup) change neither the rule's word nor an assumption, and stand on the page as plain text or not at all.
+- **AC-2837** (REQ-2839, REQ-2841): a gate reads every method file and fails when one of the seven headings is missing or empty, when an example names a stored company, or when the skill, the version, our changes or the licence note is missing; a session whose instructions do not hold its whole method file does not start (test on made-up answers).
+- **AC-2838** (REQ-2840): on made-up answers each role is asked in the order of §4i and gets only what its row names: the Senior reviewer's session holds no text of its own making, the first texts of Bull and Bear hold nothing of the other; the reviewer sends back once, and a second finding stands on the result as an open point; the result names its form; a joined session got both method files whole; no session's settings hold a web tool, a database or an address.
+- **AC-2839** (REQ-2842): with no stored exam result, with one below 8, and with one for an older version of any method file, the switch is off and "Generate" says "comes later"; with one at 8 or above for the present versions it is on; a test changes one method file's version and sees it go off. The stored result holds the three companies, the six points of each judge and the versions. A search of the repository's tracked files and of every session's input for the owner's own valuation finds no field, file or question for it.
+- **AC-2840** (REQ-2843): no session starts without the press, and before it the page names the form and the cost; without a valuation, with two years of figures and with a failed check of weight the result is "refused" with its reason and no session is started; a role's text refused twice gives "partial" with the line; the analyst's values stand in their own column, and Base of the rule and of the owner are unchanged to the last digit; a memo made after it starts no analyst's session; a stored result cannot be changed (tested in the database); a newer report makes it "Out of date, because …".
+- **AC-2841** (REQ-2844): the kept file equals what code makes from the settings today; the roles are the sessions the workflow starts, in its order; the longest time is the job's own limit; each sentence on what is refused has a test case that is refused; with the switch off the text holds no role of "Deep analysis" as working. The "i" button opens with a tap at 375 pixels.
+- **AC-2842** (REQ-2845): at 375 and at 1440 pixels, in light and dark, the three values, the price with its date, the difference and the engine's one sentence stand inside the first screen without a scroll or a press (browser test of their positions); the owner has looked at both.
+- **AC-2843** (REQ-2846, REQ-2847): "Generate" and "Save my case" each add one row and a slider's move adds none; the site and the jobs can neither change nor delete a row, and a viewer reads none (tested in the database); a row opened again is calculated anew and names a changed price and a changed input; the card shows the row's three values with its date and its price, and opening the company's page makes no call to the valuation service (the calls are counted); without a row the card holds only "Generate valuation".
+- **AC-2844** (REQ-2848): on a made-up set of peers every multiple in the table is the engine's, with its period and date; a company valued at its own multiple gets its own stored price back to the cent, by the same count of shares and bridge as the DCF; a peer whose figures are of another twelve months is marked; an unconfirmed peer and a peer without figures count in nothing; with one figure missing the view names that figure.
+- **AC-2845** (REQ-2849, REQ-2850): for every stored year of the ten companies and for every forecast year of three cases, what flows into each point equals what flows out (a test, not a look); made-up years with a loss, with new debt, with negative free cash flow and with a report that does not add up are each drawn with their own named flow; the table behind the press holds the same figures as the picture; with "less motion" asked for nothing moves, and "Pause" stops it; at 375 pixels the upright form is used; a search of the component finds no colour that is not DESIGN.md's; a search of the page's code finds no arithmetic on an amount.
+- **AC-2846** (REQ-2851): the same inputs and starting number give the same result twice; for 200 draws the short path equals the whole recalculation to the last digit; with all inputs' ranges at zero width every draw equals Base; the chance above the price is 1 for a price below the lowest draw and 0 for one above the highest; a higher correlation changes the spread in the direction worked by hand on a small case; refused draws are counted and shown; the time for 10,000 draws on the hosting is measured and written into this specification before the view is shown; the fixed sentence is on the view; no test finds the result in the strip or in any other view.
+- **AC-2847** (REQ-2852): the printed valuation holds the strip and the heading of every view that has figures, in the tabs' order, the date, the price and the versions; no slider, button or tab is in it; no table is cut at the page's edge at A4; phone and computer give the same document.
+- **AC-2848** (REQ-2853): a bank's lab holds no view of a DCF with WACC in any state; each grey view names its reason.
 
 ## 6. Success measures and evals
 
@@ -415,6 +585,8 @@ control 44 pixels high.
    form before the small one; what the price implies for banks; the slider for a lasting advantage; peers of
    "Other" companies. **What it costs you:** without the PDF way CET1 and non-performing loans stay empty for Lion and the other
    banks outside the US on 12 January. Never: the comparison with printed figures, the checks, the deletion test.
+   **With the lab's later parts and "Deep analysis" the one order is the plan's** (PLAN-0019 §1, "One order"): it is built from the top and cut
+   from the bottom, and the PDF upload stays the first to go.
 
 **The memo asks no ninth question.** Four things are set in §4d as a recommendation, and your approval of this specification accepts them unless you
 say otherwise: (a) the margin of safety of 25% and the questions beside it; (b) **the small form first, although it leaves out two things you
@@ -428,7 +600,34 @@ the first press waits for your word that you have.
 **The sources and the peers ask no further question either.** Set as a recommendation, accepted by your approval unless you say otherwise: (e) the order
 of the sources in §4f, by which about 1,200 foreign companies come before Lion Finance: it costs Lion about a day; say "Lion first" and the two change places; (f) Korea before Japan; (g) US dollars as the one currency in Compare.
 
+## 9a. Three questions from the orders of the evening of 31 December
+
+**A. May a kept valuation hold the three values of its day?** Your order wants the card to show Bear, Base and Bull of your last valuation and
+wants nothing calculated when you open a company. Both together need the values stored; the approved rule of stage 2 says only inputs are stored.
+*Recommendation:* yes, as the record of that day, shown with its date and its price; the lab itself always calculates anew and never reads them.
+The other way: the card calculates when the company is opened, against your sentence.
+
+**B. Is the memo's analyst now the team of "Deep analysis"?** Then a memo with its analysis is about $5 in the form for the small plan and about
+$7.50 whole, against $3 and $5 with one analyst (all estimates). *Recommendation:* yes, with the joins of §4i (four sessions, then the committee).
+One analyst alone is what your standard of D-775 speaks against; it stays possible only if it passes the exam.
+
+**C. The exam: which three companies, and how do the points make one figure?** *Recommendation:* Microsoft, Walmart and Boeing, the three you chose
+for the first look at the valuation, as three different kinds; a bank joins when the banks' valuation is on the site. Each of the six points
+from 0 to 10; a company's figure is the average of the six; **each judge's average must reach 8 for each company**, yours and the session's
+apart, and "facts right and with source" must reach 8 by itself. So one weak company or one judge's doubt is enough to keep it off.
+
+**Set as a recommendation, accepted by your approval unless you say otherwise:** (h) every press on "Generate" keeps a row, a slider's move keeps
+none; (i) Monte Carlo draws each input between Bear and Bull, most often near Base, and the correlation control is the one between growth and
+margin; (j) the exam is taken in the joined form, and the roles are separated only if it fails; (k) "How it works" speaks of "Calculation" alone
+until the exam is passed.
+
 ## 10. What was not verified
+
+**Of §4h and §4i:** every usage figure of "Deep analysis" and of the exam (estimates; only the Research run they start from is measured, and its
+split by session stands in this specification alone, not in a file of the run); the time a "Deep analysis" takes; the Monte Carlo times (given by
+the ordering session, not repeated here, script not in the repository) and any time on the hosting; whether the hosting's service answers 10,000
+draws within its limit; the state of the branch `valuation-lab` (not read for this document: what it built is taken from the orders); that the three
+proposed exam companies are "different kinds" by the rule of SPEC-0027 §4a (not looked up).
 
 The cost and the length of a real memo, and how cleanly the sections of the SEC's reports can be told apart by code.
 
@@ -454,6 +653,7 @@ What filings.xbrl.org covers, asked on 30 December 2026:
 
 ## Change history
 
+- 0.4 — 2026-12-31 — the lab's later parts and "Deep analysis" (the owner's orders of that evening, D-772, D-774, D-775): REQ-2839 to REQ-2853, §4h, §4i, §9a, AC-2837 to AC-2848; REQ-2819 and §4d point to the team.
 - 0.3 — 2026-12-31 — peers from the whole world, the sources of "Other" as modules, the peer analyst (the owner's order of that day, D-769): REQ-2811 with its rates, REQ-2831 to REQ-2838, §4f, §4g, AC-2830 to AC-2836.
 - 0.2 — 2026-12-31 — the investment memo (the owner's orders of that day, D-765 and D-766): REQ-2817 to REQ-2830, §4d, §4e, AC-2816 to AC-2829, the made-up memo; the twelve points of its review are worked in.
 - 0.1 — 2026-12-31 — draft for the owner; the fourteen points of its review are worked in.
