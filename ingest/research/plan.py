@@ -113,6 +113,20 @@ def _is_line(said: str) -> bool:
     return t.is_plain(said) and said == " ".join(said.split())
 
 
+# "site:bank.example" in words for a search: the lead researcher is asked to name the supervisor's own site so (skills/lead-researcher.md)
+_SITE = re.compile(r"(?<![^\s(])site:(?:https?://)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:/[A-Za-z0-9_-]+)*/?(?![^\s)])", re.IGNORECASE)
+
+
+def _is_search(said: str) -> bool:
+    """Words for a search: plain text on one line, in which a site may be named with "site:"; no other address."""
+    return said == " ".join(said.split()) and t.is_plain(rest := _SITE.sub("", said)) and any(c.isalnum() for c in rest)
+
+
+def _with_searches(q: Mapping[str, Any]) -> dict[str, Any]:
+    """The question without the search words that cannot be used, where others remain: a plan is not lost for one of them."""
+    return {**q, **{name: [said for said in q[name] if _is_search(said)] or q[name] for name in ("search_en", "search_local")}}
+
+
 def _same(said: str) -> str:
     """What two questions are compared by: letter forms, case, spaces and marks aside."""
     return " ".join("".join(c if c.isalnum() else " " for c in t.fold(said).casefold()).split())
@@ -122,7 +136,7 @@ def _problems(questions: Sequence[Mapping[str, Any]]) -> list[str]:
     found = []
     seen: set[str] = set()
     for n, q in enumerate(questions):
-        if not all(map(_is_line, (q["question"], q["title"], *q["search_en"], *q["search_local"], *(q[name] for name in ("figure", "body") if q.get(name))))):
+        if not all(map(_is_line, (q["question"], q["title"], *(q[name] for name in ("figure", "body") if q.get(name))))) or not all(map(_is_search, (*q["search_en"], *q["search_local"]))):
             found.append(f"questions[{n}]: not plain text on one line")
         if _same(q["question"]) in seen:
             found.append(f"questions[{n}]: the same as an earlier one")
@@ -152,7 +166,7 @@ def _shared_out(sessions: Sequence[int]) -> list[int]:
 def first(answer: Any) -> Plan:
     """The plan of the first round."""
     _hold(form.shape_problems(answer, SCHEMA))
-    questions = answer["questions"]
+    questions = [_with_searches(q) for q in answer["questions"]]
     _hold([*([] if _is_line(answer["official_language"]) else ["official_language: not plain text on one line"]),
            *_problems(questions), *_main_problems(questions)])
     before = [q["session"] for q in questions]
@@ -167,7 +181,7 @@ def more(plan: Plan, answer: Any) -> Plan:
     noted, not refused, for the lead researcher cannot be asked a second time."""
     _hold(form.shape_problems(answer, MORE_SCHEMA))
     known, new = {_same(q["question"]) for q in plan.questions}, []
-    for q in answer["questions"]:
+    for q in map(_with_searches, answer["questions"]):
         if _same(q["question"]) not in known:
             new.append(q)
             known.add(_same(q["question"]))
