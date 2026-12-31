@@ -24,7 +24,14 @@ applied; without it one line says so and everything is as before. What it needs 
   the turn      a company gets the new rule's list when ENOUGH_READ of its candidates (or all there are) and its own report were tried and the
                 new list has a whole set (GOOD_SET) of proposals that are not weak, or as many as the older rule's; else the older rule's
                 list stays, row for row as before. More is not asked: the older rule calls every company of the same code good, and that
-                was its fault. A fault of the new part leaves the older list, and is told at the end of the run.
+                was its fault. A fault of the new part leaves the older list, and is told at the end of the run. A company that has the
+                new rule's list (its stored rows carry a score) is not asked again whether enough is read, and leaves the new rule only
+                when its list has more than STAYS good proposals fewer than the turn asks: the choice of the two the second correctness
+                review offered, a margin, because it is read from what is stored and a number of nights would need a place to count them.
+  a failure     the SEC's refusal or silence is no attempt: the report it ended at is asked in the next run. A NEW annual report of a company
+                on the site that cannot be had or read leaves the names of the older one, with the older report's link, and is asked again
+                after RETRY_DAYS (names); a report in which no description is found, where an older one had it, leaves the older words and
+                names and is asked again after RETRY_DAYS too (report_of). Both are counted in the run's lines.
 
 A bank stands only beside banks, and one whose industry is not known is never proposed. The owner's own choices are rows the job does not read:
 the site lays them over the proposal, so no run can bring back what he removed (web/lib/companies/peer-set.ts).
@@ -71,6 +78,7 @@ YEAR = 365  # days after which a company's newest annual report is read again
 RETRY_DAYS = 7  # days after which a report that could not be read is asked again
 ENOUGH_READ = 25  # candidates of a company whose reports were tried before the new rule may take over; fewer when it has fewer
 GOOD_SET = 4  # proposals that are not weak: a set to compare with
+STAYS = 1  # good proposals fewer than the turn asks with which a company that has the new rule's list keeps it: one at the border changes no rule
 MOST_WORDS = 2000  # words kept of one description with their counts: all it has, as a rule (the ten of run 52967965137 had 485 to 1,287)
 WORDS_LETTERS = 30_000  # of them as the table takes them (the longest of those ten: 19,124)
 MOST_NAMED = 60  # competitors kept of one report, the most named first
@@ -340,9 +348,11 @@ def missing(owns: Sequence[Filer], filers: dict[str, Filer]) -> list[str]:
     return sorted(apart, key=lambda cik: (apart[cik], cik))
 
 
-def takes_over(new: int, old: int) -> bool:
-    """Whether a list with `new` proposals that are not weak replaces the older rule's with `old` of them."""
-    return new >= min(GOOD_SET, old)
+def takes_over(new: int, old: int, has_it: bool = False) -> bool:
+    """Whether a list with `new` proposals that are not weak replaces the older rule's with `old` of them. `has_it`: the company's stored
+    list is the new rule's already; it then leaves only by more than STAYS, so that one proposal whose likeness lies at the border, good one
+    night and weak the next, does not change the rule night by night. The way in always needs the whole."""
+    return new + (STAYS if has_it else 0) >= min(GOOD_SET, old)
 
 
 class Peers:
@@ -364,6 +374,8 @@ class Peers:
         self.filers = listed(db, self.stored)
         self.sites = db.for_peers()  # (company, cik, name, ticker, industry code, revenue, its last day, folder of the newest annual report)
         self.is_blind = False  # no frame could be used
+        self.unread = 0  # reports of companies on the site that could not be had or read in this run (names)
+        self.counts = [0, 0, 0]  # of the reading of other companies' reports: read, tried without a text, ended by a fault of ours (reading)
 
     def owns(self) -> list[tuple[uuid.UUID, Filer]]:
         """The companies on the site as their own reading knows them: their code always, their revenue where it is stored."""
@@ -398,16 +410,20 @@ class Peers:
             return self.keep(replace(row, revenue=found[cik][0], revenue_end=found[cik][1]) for cik, row in list(self.filers.items()) if cik in found)
 
     def names(self) -> int:
-        """Looks through each annual report that is new for the competitors it names; one that names nobody is remembered too. How many were read.
-        A report is remembered as looked through before it is cut, so one that ends the run is not met again in the next; it then names nobody,
-        or whom an older look at the same report found."""
+        """Looks through each annual report that is new for the competitors it names; one that names nobody is remembered too. How many were asked
+        for; `unread` counts those of them that could not be had or read. The attempt is remembered before the report is cut, so one that ends
+        the run is not met again in the next. With the tables of the better choice a report that fails changes nothing but the day of the
+        attempt: the names of the older report stay, each with that report's link, and it is asked again after RETRY_DAYS. Without them
+        (no column for that day) it is remembered as looked through, and names nobody, or whom an older look at the same report found."""
         everyone = [(row.cik, row.name) for row in self.filers.values()]
-        read = 0
+        read = self.unread = 0
         for _, cik, name, _, _, _, _, folder in self.sites:
             is_listed = cik in self.filers
             known = self.stored.get(cik) or Filer(cik, name, "")
             if not folder or (known.report or "").startswith(folder) and known.finder == competitors.VERSION:
                 continue
+            if self.scored and known.tried_on is not None and (self.today - known.tried_on).days < RETRY_DAYS:
+                continue  # it was tried in the last days
             try:
                 address = sec.report_file(int(cik), *newest_annual(sec.parsed(self.reader.get(sec.submissions(int(cik))))))
             except sec.NotRead:
@@ -421,15 +437,29 @@ class Peers:
             except Exception:  # noqa: BLE001 — a report that cannot be had is not asked for again and costs no list
                 body = None
             read += 1
-            looked = replace(known, ticker=self.filers[cik].ticker if is_listed else "", report=address, finder=competitors.VERSION, named=known.named if known.report == address else ())
-            with self.db.transaction():
-                self.keep([looked])
-            try:
-                found = competitors.find(sec.text_of(body), cik, everyone) if body is not None else []
+            if self.scored:
+                # the day of the attempt is remembered, and nothing else changes yet: the names of the older report stay, with that report's link
+                tried = replace(known, ticker=self.filers[cik].ticker if is_listed else "", tried_on=self.today)
                 with self.db.transaction():
-                    self.keep([replace(looked, named=fitting([Named(one.cik, one.quote, address, one.places if self.scored else ()) for one in found]))])
-            except Exception:  # noqa: BLE001 — nor is one that is no text, or whose reading or storing ends in a fault: it could hold anything
-                pass
+                    self.keep([tried])
+                try:
+                    if body is None:
+                        raise sec.NotRead("the report could not be had")
+                    found = competitors.find(sec.text_of(body), cik, everyone)
+                    with self.db.transaction():  # read: the day goes back to what it was, for the reading of its words (reading) has its own turn
+                        self.keep([replace(tried, report=address, finder=competitors.VERSION, named=fitting([Named(one.cik, one.quote, address, one.places) for one in found]), tried_on=known.tried_on)])
+                except Exception:  # noqa: BLE001 — it could hold anything; it is asked again after RETRY_DAYS, and the run's line counts it
+                    self.unread += 1
+            else:  # no column for the day of an attempt: the report is remembered as looked through, with no names when it fails
+                looked = replace(known, ticker=self.filers[cik].ticker if is_listed else "", report=address, finder=competitors.VERSION, named=known.named if known.report == address else ())
+                with self.db.transaction():
+                    self.keep([looked])
+                try:
+                    found = competitors.find(sec.text_of(body), cik, everyone) if body is not None else []
+                    with self.db.transaction():
+                        self.keep([replace(looked, named=fitting([Named(one.cik, one.quote, address, ()) for one in found]))])
+                except Exception:  # noqa: BLE001 — nor is one that is no text, or whose reading or storing ends in a fault: it could hold anything
+                    self.unread += 1
             if not is_listed:
                 self.filers.pop(cik)  # it is on the site and no longer in the SEC's list: nobody's peer
         return read
@@ -524,31 +554,46 @@ class Peers:
         paragraphs = competitors.text_paragraphs(page)  # cut once: it is the slow part
         found = competitors.find(paragraphs, one.cik, everyone)
         words = bag(peer_score.counted(peer_score.business(paragraphs), one.name))
+        if not words and one.words:  # an older report had a description, and in this one none is found: a heading this code does not know
+            raise sec.NotRead("no description of the business is found where an older report had one")
         return replace(one, report=address, finder=competitors.VERSION, named=fitting([Named(other.cik, other.quote, address, other.places) for other in found]), words=words, read_on=self.today)
 
     def reading(self) -> tuple[int, int, int]:
-        """Reads annual reports within the run's number and time, and stores each at once. (Those read, those tried that gave no text, those
-        whose reading or storing ended in a fault of ours.) A report is stored as tried before it is asked, so whatever it does to the run,
-        it is not met again for RETRY_DAYS; what an older reading gave stays. Only a refusal of the SEC ends the reading."""
-        started, everyone, read, tried, faults = self.reader.now(), [(row.cik, row.name) for row in self.filers.values()], 0, 0, 0
+        """Reads annual reports within the run's number and time, and stores each at once. `counts`: those read, those tried that gave no text
+        (or no description where an older report had one), those whose reading or storing ended in a fault of ours; they are counted as they
+        come, so that a run the SEC ends can still tell them. A report is stored as tried before it is asked, so whatever it does to the run,
+        it is not met again for RETRY_DAYS; what an older reading gave stays. Only a refusal of the SEC, or its silence, ends the reading,
+        and the report it ended at was not tried: its day goes back to what it was."""
+        started, everyone, self.counts = self.reader.now(), [(row.cik, row.name) for row in self.filers.values()], [0, 0, 0]
         for cik in self.to_read():
-            if read + tried + faults >= MOST_READS or self.reader.now() - started > READ_SECONDS:
+            if sum(self.counts) >= MOST_READS or self.reader.now() - started > READ_SECONDS:
                 break
+            before = None
             try:
-                one = replace(self.plain(cik), tried_on=self.today)
+                before = self.plain(cik)
+                one = replace(before, tried_on=self.today)
                 with self.db.transaction():
                     self.keep([one])
                 new = self.report_of(one, everyone)
                 with self.db.transaction():
                     self.keep([new])
-                read += 1
+                self.counts[0] += 1
             except sec.Stopped:
+                if before is not None:
+                    with self.db.transaction():
+                        self.keep([before])
                 raise
             except sec.NotRead:
-                tried += 1
+                self.counts[1] += 1
             except Exception:  # noqa: BLE001 — one report never costs the others; its text could hold anything
-                faults += 1
-        return read, tried, faults
+                self.counts[2] += 1
+        return self.counts[0], self.counts[1], self.counts[2]
+
+    def read_line(self) -> str:
+        """What the reading did, for the log: counts only."""
+        read, tried, faults = self.counts
+        return (f"companies: peers, annual reports of other companies read: {read}, tried without a text: {tried}, still to read: {len(self.to_read())}"
+                f", ended by a fault of this code or of the database: {faults}")
 
     def ready(self, own: Filer) -> bool:
         """Whether enough is read for the new rule to speak of this company: its own report and ENOUGH_READ of its candidates, or all there are."""
@@ -558,7 +603,9 @@ class Peers:
     def write(self) -> tuple[int, int, int]:
         """(companies, those with at least four good peers, those whose proposal is new). A set is stored only when it says something new; a
         company for which nothing is found keeps the set it has. The new rule's list is taken for a company that is ready for it (ready) when
-        it has enough proposals that are not weak (takes_over); a fault of the new rule leaves the older list."""
+        it has enough proposals that are not weak (takes_over); a fault of the new rule leaves the older list. A company whose stored list
+        is the new rule's (its rows carry a score) is not asked again whether it is ready, or a company that comes new to the SEC's list
+        would send it back for a night; and it leaves the new rule only by a clear margin (takes_over)."""
         good = new = 0
         owns = self.owns()
         words = {row.industry_code: row.industry for row in self.filers.values() if row.industry}  # one on the site has its code from its reading, without them
@@ -576,13 +623,15 @@ class Peers:
             old = propose(own, others, own.named)
             found: list[tuple[Peer, bool, Decimal | None, str | None]] = [(peer, peer.weak, None, None) for peer in old]
             rule = "old"
+            stored = self.db.proposed(company, True) if self.scored else self.db.proposed(company)
+            has_it = self.scored and any(row[9] is not None for row in stored)
             if facts is not None:
                 try:
-                    if not self.ready(own):
+                    if not has_it and not self.ready(own):
                         rule = "old, not enough read"
                     else:
                         scored = peer_score.propose(own, others, facts)
-                        if scored and takes_over(sum(not peer_score.is_weak(one) for one in scored), sum(not peer.weak for peer in old)):
+                        if scored and takes_over(sum(not peer_score.is_weak(one) for one in scored), sum(not peer.weak for peer in old), has_it):
                             found = [(one.peer, peer_score.is_weak(one), one.score, json.dumps({name: str(value) for name, value in one.parts.items()})) for one in scored]
                             rule = "new"
                         else:
@@ -594,7 +643,7 @@ class Peers:
             rows = [{"company_id": company, "place": place, "peer_cik": peer.cik, "ticker": peer.ticker, "name": peer.name, "evidence": peer.evidence, "weak": weak,
                      "reason": peer.reason, "quote": peer.quote, "link": peer.link, **({"score": score, "parts": parts} if self.scored else {})}
                     for place, (peer, weak, score, parts) in enumerate(found, 1)]
-            if rows and [tuple(row.values())[1:] for row in rows] != (self.db.proposed(company, True) if self.scored else self.db.proposed(company)):
+            if rows and [tuple(row.values())[1:] for row in rows] != stored:
                 self.db.add("peer_proposals", rows)
                 new += 1
         return len(owns), good, new
@@ -609,7 +658,7 @@ def refresh(db: Store, reader: sec.Reader, today: dt.date) -> str | None:
             return None
         try:
             print(f"companies: peers, sizes new or changed: {one.measure()}")
-            print(f"companies: peers, annual reports looked through for names: {one.names()}")
+            print(f"companies: peers, annual reports looked through for names: {one.names()}, of them not readable: {one.unread}")
             print(f"companies: peers, industries asked: {one.industries()}")
         except sec.Stopped as exc:
             print(f"companies: peers, the SEC was asked nothing more: {exc}")
@@ -617,12 +666,12 @@ def refresh(db: Store, reader: sec.Reader, today: dt.date) -> str | None:
             print("companies: peers, the tables of the better choice are not there yet (migration 20261231000900): the older rule for every company")
         else:
             try:
-                print(f"companies: peers, facts for the score new or changed: {one.more()}")
-                read, tried, faults = one.reading()
-                print(f"companies: peers, annual reports of other companies read: {read}, tried without a text: {tried}, still to read: {len(one.to_read())}"
-                      f", ended by a fault of this code or of the database: {faults}")
-            except sec.Stopped as exc:
-                print(f"companies: peers, the SEC was asked nothing more: {exc}")
+                try:
+                    print(f"companies: peers, facts for the score new or changed: {one.more()}")
+                    one.reading()
+                except sec.Stopped as exc:
+                    print(f"companies: peers, the SEC was asked nothing more: {exc}")
+                print(one.read_line())  # after a refusal too: what was read before it is stored
             except Exception as exc:  # noqa: BLE001 — a fault of the new part never costs the older lists
                 one.new_fault = type(exc).__name__
         count, good, new = one.write()

@@ -24,8 +24,10 @@ The score, in points; a pair's score is the sum, and the parts are kept beside i
 The most is 115. Order: the score, then the nearer revenue, then the SEC's number. Without a naming on either side, or by two other reports
 together or more, and without a likeness of the business a proposal is weak (a naming by a company of another trade is by itself no such
 evidence: it then stands only where code or size propose it too, as a weak proposal) and says "Weak proposal, please check", however well code and size fit. A bank stands only beside banks, one whose industry
-is not known nowhere, and size alone proposes only within peers.SIZE_ONLY times, as before, and only to fill the list up to FEWEST: one
-for which the size alone speaks comes after all others, and none comes when FEWEST others are there. One company is one peer whatever its classes of
+is not known nowhere, and size alone proposes only within peers.SIZE_ONLY times, as before: one for which the size alone speaks comes after
+all others, and only fills a list: the page shows weak proposals as far as four (web/lib/companies/peer-set.ts), so none of them is seen
+while four others are there. They are stored all the same, up to peers.KEPT with the others: every peer of the older rule's list is then in
+this one too, and when the owner removes some, never fewer are left to show than the older rule would leave. One company is one peer whatever its classes of
 shares: peers are told apart by the SEC's number. A company that files no annual report (10-K) with the SEC, such as a foreign one, has no
 description here and is found by nothing of this: it is not proposed, and nothing stands in for it.
 
@@ -65,9 +67,8 @@ WEAK_ONE = "Weak proposal, please check: other reports name both only once, or i
 ENOUGH_TOGETHER = 4  # reports that name both, from which the part counts whole; from two on it is evidence that is not weak
 LIST = 6  # companies named in one passage up to which a report counts as one; a longer list counts LIST by their number: it holds several markets
 LEAGUE, FAR, LEAST = 3, 100, Decimal("0.25")  # a naming by a company up to LEAGUE times smaller counts whole, from FAR times on LEAST of it
-FEWEST = 4  # peers up to which those are taken for which the size alone speaks
 MANY = ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
-_START = re.compile(r"item\s?1\s?[.:\-\u2013\u2014]{0,2}\s?(?:business)?\.?", re.IGNORECASE)
+_START = re.compile(r"item\s?1\s?[.:\-\u2013\u2014]{0,2}\s?(?:business(?:\soverview)?)?\.?", re.IGNORECASE)
 _END = re.compile(r"item\s?(?:1a|1b|1c|2)\b", re.IGNORECASE)
 _WORD = re.compile(r"[a-z]{4,20}")
 _SMALL = re.compile(r"(?<![A-Za-z])[a-z]{4,20}(?![A-Za-z])")  # a word as it stands in small letters
@@ -232,7 +233,8 @@ def reason(own: Filer, other: Filer, its: Facts, found: Mapping[str, Decimal], s
 
 
 def propose(own: Filer, others: Iterable[Filer], facts: Mapping[str, Facts]) -> list[Scored]:
-    """At most peers.KEPT peers of `own`, the highest score first. `facts`: the SEC's number → what is known beyond the Filer."""
+    """At most peers.KEPT peers of `own`, the highest score first and those last for which the size alone speaks. `facts`: the SEC's number →
+    what is known beyond the Filer."""
     mine, ranked = facts.get(own.cik, Facts()), []
     known = {one.cik: one for one in others if one.ticker}
     seen = witnesses(own.cik, facts)
@@ -256,8 +258,7 @@ def propose(own: Filer, others: Iterable[Filer], facts: Mapping[str, Facts]) -> 
         alone = what == peers.SIZE and not by  # the size alone speaks for it
         ranked.append(((alone, -sum(found.values(), Decimal(0)), apart if apart is not None else Decimal("Infinity"), int(other.cik)), Scored(peer, sum(found.values(), Decimal(0)), found, shared)))
     ranked.sort(key=lambda row: row[0])
-    better = sum(not row[0][0] for row in ranked)
-    return [one for _, one in ranked[:max(better, min(FEWEST, len(ranked)))]][:peers.KEPT]
+    return [one for _, one in ranked[:peers.KEPT]]
 
 
 def is_weak(one: Scored) -> bool:

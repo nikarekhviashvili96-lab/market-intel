@@ -143,12 +143,16 @@ def test_a_naming_by_a_company_of_another_trade_counts_a_half_and_is_by_itself_w
     assert peer_score.propose(OWN, [filer(2, "2000", 100)], third)[0].peer.evidence == "named together", "two other reports say it too: not weak"
 
 
-def test_the_size_alone_only_fills_the_list_up_to_four() -> None:
+def test_the_size_alone_stands_behind_all_others_and_is_stored_for_the_page_to_end_at_four() -> None:
+    """Until the second correctness review (C1) this pinned that no more than four were STORED; the owner's removals then left fewer to show
+    than the older rule did. The page ends weak proposals at four (web/lib/companies/peer-set.ts; tests/test_companies_peer_second.py)."""
     sized, coded = [filer(n, "2000", 100 + n) for n in range(10, 16)], [filer(n, "3711", 100) for n in range(2, 8)]
-    assert chosen(sized + coded[:5], {}) == [(str(n), "same code") for n in range(2, 7)], "four better ones and more: none by the size alone"
-    assert chosen(sized + coded[:2], {}) == [("2", "same code"), ("3", "same code"), ("10", "size"), ("11", "size")], "never more than needed to reach four"
+    behind = [(str(n), "size") for n in range(10, 16)]
+    assert chosen(sized + coded[:5], {}) == [(str(n), "same code") for n in range(2, 7)] + behind, "behind the five better ones"
+    assert chosen(sized + coded[:2], {}) == [("2", "same code"), ("3", "same code")] + behind
     assert chosen(sized[:3], {}) == [(str(n), "size") for n in (10, 11, 12)]
-    assert len(chosen(sized, {"6": Facts(names=both(1, 10))} | {})) == 4 and chosen(sized + coded[:4], {"99": Facts(names=both(1, 15))})[-1] == ("15", "size"), "a single report beside the size is more than the size alone"
+    assert len(chosen(sized + coded, {})) == peers.KEPT, "and never more than a set may hold"
+    assert chosen(sized + coded[:4], {"99": Facts(names=both(1, 15))})[4] == ("15", "size"), "a single report beside the size is more than the size alone: before the others of its kind"
 
 
 def test_size_margin_and_growth_only_order_those_that_already_fit() -> None:

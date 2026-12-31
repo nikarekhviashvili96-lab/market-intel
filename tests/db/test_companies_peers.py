@@ -141,6 +141,27 @@ def test_the_checks_of_the_better_choice_carry_their_names_and_the_three_older_o
             ("filers", "public_float"), ("filers", "margin"), ("filers", "growth"), ("filers", "words"), ("filers", "read_on"), ("filers", "tried_on")} <= columns
 
 
+def test_the_jobs_own_question_whether_the_better_choice_is_there_is_no_with_half_its_columns_and_with_none(s) -> None:
+    """The real Store.has_peer_score, not its stand-in, asked as the job: all eight columns, then one missing, then those of one table, then
+    none. The columns are taken away inside the test's transaction, which is rolled back. NOT RUN on the author's machine."""
+    def there() -> bool:
+        s.role(JOB)
+        return Store(s.conn).has_peer_score()
+
+    assert there()
+    s.admin()
+    s.conn.execute("alter table companies.filers drop column tried_on")
+    assert not there(), "one column of eight is missing"
+    s.admin()
+    s.conn.execute("alter table companies.peer_proposals drop column score cascade, drop column parts cascade")  # with them goes the view that shows them
+    assert not there(), "one table has none of its columns, the other most"
+    s.admin()
+    s.conn.execute("alter table companies.filers drop column public_float, drop column margin, drop column growth, drop column words, drop column read_on")
+    assert not there(), "as before the migration"
+    s.role(JOB)
+    assert s.rows("select count(*) from companies.filers") == [(0,)], "and the older tables still answer the job"
+
+
 def test_a_run_with_the_new_rule_writes_with_the_jobs_rights_and_leaves_his_choices_as_they_were(s) -> None:
     """NOT RUN on the author's machine. The job has no right on companies.peer_choices: it can neither read nor change one, so the peer he removed
     may stand in a proposal again, and his newest word, which the site lays over every proposal (web/lib/companies/peer-set.ts), still says removed."""

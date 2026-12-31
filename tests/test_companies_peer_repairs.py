@@ -144,7 +144,7 @@ def test_a_refusal_of_the_sec_still_ends_the_reading(world: World, capsys: pytes
     company = town(world, c12=403)
     assert world.run() is None
     out = capsys.readouterr().out
-    assert out.count("the SEC was asked nothing more") == 1 and "annual reports of other companies read" not in out
+    assert out.count("the SEC was asked nothing more") == 1 and out.count("annual reports of other companies read: 2, tried without a text: 0, still to read: 5") == 1, "what was stored before the refusal is counted (second correctness review, C7)"
     assert {what for _, what in world.proposed(company)} == {"broad code", "size"}, "the older lists are written all the same"
 
 
@@ -340,7 +340,7 @@ def test_the_size_is_named_only_where_it_gave_points() -> None:
 
 # ── the turn back ──────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_company_whose_new_list_later_has_too_few_good_ones_gets_the_older_list_again(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    company = town(world)
+    company = town(world, c12=TRACTORS)  # two good ones by the new rule; with three it would stay, by the margin of peers.STAYS (second correctness review, C3)
     assert world.run() is None and rule(capsys.readouterr().out) == "new: 1"
     assert world.db.proposed(company, True)[0][9] is not None
     for cik in (40, 41, 42, 43):  # four of its own code come to the list, and they build tractors: good by the older rule, weak by the new
