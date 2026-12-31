@@ -81,7 +81,8 @@ async function readAll(page: Page, only?: ReadonlySet<string>): Promise<Record<s
     const read = async () => {
       const drawn = squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
       // Today's three city times are the moment's own (SPEC-0023 REQ-2302): two reads minutes apart differ in nothing else
-      return p.name === "Today" ? drawn.replace(/(Tbilisi|London|New York) \d{2}:\d{2}/g, "$1 --:--") : drawn;
+      // but for the word beside a city whose exchange opened or closed between them (London closed at 12:30 UTC on 2026-12-31, in the middle of a run)
+      return p.name === "Today" ? drawn.replace(/(Tbilisi|London|New York) \d{2}:\d{2}( (open|closed)\b)?/g, "$1 --:--") : drawn;
     };
     let text = await read();
     for (let same = 0, tries = 0; same < 3 && tries < 40; tries++) {
