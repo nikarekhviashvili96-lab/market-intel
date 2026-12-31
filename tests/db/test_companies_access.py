@@ -32,14 +32,16 @@ TABLES = {
     "documents": "form", "figures": "value", "document_events": "event", "checks": "status", "measures": "value", "measure_figures": "company_id",
     "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name", "list_marks": "company_id",
     "quarters": "value", "filers": "name", "peer_proposals": "name", "peer_choices": "choice", "report_checks": "outcome",
-    "measure_names": "short",
+    "measure_names": "short", "saved_valuations": "name",
 }
 VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures",
          "quarters_current", "peer_proposals_current", "peer_choices_current", "measure_names_current")
-JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks", "peer_choices"}
+JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks", "peer_choices", "saved_valuations"}
 CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"},
-           "peer_choices": {"company_id", "created_by", "peer_cik", "choice"}}
+           "peer_choices": {"company_id", "created_by", "peer_cik", "choice"},
+           "saved_valuations": {"company_id", "created_by", "name", "state", "inputs", "methods", "depth", "rules_version", "site_version", "price", "price_day", "risk_free",
+                                "risk_free_day", "report", "report_end", "figures"}}
 # what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
@@ -227,9 +229,16 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
     put(s, "peer_choices", {"company_id": company, "created_by": owner, "peer_cik": "12", "choice": "confirmed"})
     put(s, "document_events", {"company_id": company, "document_id": paper, "event": "confirmed", "mapping_version": 1, "created_by": owner})
     put(s, "list_marks", {"company_id": company, "created_by": owner})
+    put(s, "saved_valuations", saved_row(company, owner))
     s.conn.execute("set constraints all immediate")
     s.conn.execute("set constraints all deferred")
     return owner, company
+
+
+def saved_row(company: uuid.UUID, owner: uuid.UUID | None, **changed: Any) -> dict[str, Any]:
+    """A saved case of the owner's (SPEC-0027 REQ-2729), as the site writes it."""
+    return {"company_id": company, "created_by": owner, "name": "My case", "state": "saved", "inputs": "growth_base=12", "methods": ["dcf"], "depth": "calculation",
+            "rules_version": 2, "figures": Jsonb({"cash": "640"})} | changed
 
 
 def inputs_row(company: uuid.UUID, **changed: Any) -> dict[str, Any]:
@@ -274,6 +283,7 @@ def test_an_outsider_reads_no_row_and_writes_nothing(s, who: str) -> None:
         s.refused(*insert("industries", {"company_id": company, "created_by": named, "playbook": "retail"}))
         s.refused(*insert("peers", {"company_id": company, "created_by": named, "place": 2, "peer_id": uuid.uuid4()}))
         s.refused(*insert("peer_choices", {"company_id": company, "created_by": named, "peer_cik": "12", "choice": "removed"}))
+        s.refused(*insert("saved_valuations", saved_row(company, named)))
     assert counts(s) == before
 
 
@@ -307,7 +317,8 @@ def test_the_owner_writes_only_his_choices_and_only_in_his_own_name(s) -> None:
         s.refused(f"insert into companies.{table} default values")
     good = {"additions": {"ticker": "MSFT"}, "industries": {"company_id": company, "playbook": "retail", "second_playbook": "software"},
             "peers": {"company_id": company, "place": 1, "peer_id": peer}, "list_marks": {"company_id": peer},
-            "peer_choices": {"company_id": company, "peer_cik": "12", "choice": "removed"}}
+            "peer_choices": {"company_id": company, "peer_cik": "12", "choice": "removed"},
+            "saved_valuations": {key: value for key, value in saved_row(company, None).items() if key != "created_by"}}
     for table, row in good.items():
         s.refused(*insert(table, {**row, "created_by": uuid.uuid4()}))
         s.refused(*insert(table, {**row, "created_by": None}))  # not in the system's name either
@@ -330,6 +341,8 @@ def test_the_job_reads_what_it_needs_and_makes_no_choice_for_the_owner(s) -> Non
     s.refused(*insert("list_marks", {"company_id": company, "created_by": owner}))
     s.refused("select * from companies.peer_choices")
     s.refused(*insert("peer_choices", {"company_id": company, "created_by": owner, "peer_cik": "12", "choice": "removed"}))
+    s.refused("select * from companies.saved_valuations")
+    s.refused(*insert("saved_valuations", saved_row(company, owner)))
     s.refused("select * from companies.document_events")
     s.refused("insert into companies.document_events default values")
     s.refused(*insert("additions", {"ticker": "NEW", "created_by": owner}))
@@ -384,7 +397,7 @@ def test_the_functions_run_with_no_more_than_the_callers_rights_but_one_and_each
     s.admin()
     found = s.rows("select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'companies'::regnamespace order by p.proname")
     assert [(name, definer, settings) for _, name, definer, settings in found] == [
-        ("measure_has_its_figures", False, ['search_path=""']), ("search_listings", False, ['search_path=""']), ("track_prices", True, ['search_path=""'])]
+        ("measure_has_its_figures", False, ['search_path=""']), ("saved_valuation_fits", False, ['search_path=""']), ("search_listings", False, ['search_path=""']), ("track_prices", True, ['search_path=""'])]
     for number, name, *_ in found:
         for role in ("anon", "authenticated", "ai_reader", "service_role", JOB):
             may = (name, role) in {("search_listings", "authenticated"), ("track_prices", JOB)}
