@@ -32,6 +32,13 @@ export function withCompared(tables: ReturnType<typeof companiesTables>): Return
   return Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, [...rows, ...(more[name] ?? [])]]));
 }
 
+/** `tables` with two INVENTED companies that have their quarters (tests/fixtures/companies-quarters-sample.json, by the same Python
+ *  command): ZZGRID, whose year is the calendar year, and ZZVALE, whose year ends in January. All the others have none. */
+export function withQuarters(tables: ReturnType<typeof companiesTables>): ReturnType<typeof companiesTables> {
+  const more = companiesTables("companies-quarters-sample.json");
+  return { ...Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, [...rows, ...(more[name] ?? [])]])), quarters_current: more.quarters_current };
+}
+
 /** ZZTOOL with an INVENTED gain on investments in its last twelve months, below operating income, and a gain on a sale in fiscal 2026. */
 export function withOneOffGains(tables: ReturnType<typeof companiesTables>): ReturnType<typeof companiesTables> {
   const tool = tables.company_list.find((row) => row.ticker === "ZZTOOL")!.id;

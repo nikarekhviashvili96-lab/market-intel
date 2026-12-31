@@ -35,7 +35,7 @@ async function Compared({ searchParams }: { searchParams: Asked }) {
   const { choice: asked, notes } = parseChoice(params);
   // the form that chooses sends one `companies` for each: the address becomes the one form every link of the page has
   if (Array.isArray(params.companies) && params.companies.length <= MOST && !notes.length) redirect(compareAddress(asked));
-  const loaded = await loadCompared(supabase, asked.companies, MOST);
+  const loaded = await loadCompared(supabase, asked.companies, MOST, new Date(), asked.period === "quarter");
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <BackLink fallback="/companies" label="the list of companies" />

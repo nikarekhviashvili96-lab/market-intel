@@ -9,6 +9,7 @@ import { companiesTables, withCompared } from "@/e2e/companies-sample";
 import type { Stored } from "@/lib/companies/load";
 import { segmentName } from "@/lib/companies/segment-names";
 import type { Segments } from "@/lib/companies/segments";
+import { buildShown } from "@/lib/companies/periods";
 import { buildPage } from "@/lib/companies/view";
 
 const tables = withCompared(companiesTables());
@@ -32,7 +33,7 @@ function without(s: Stored, gone: (row: { segment: string | null; period_end: st
 }
 const built = (s: Stored) => buildPage(s).segments;
 const table = (s: Stored) => built(s) as Segments;
-const markup = (s: Stored) => new DOMParser().parseFromString(renderToStaticMarkup(<CompanyView page={buildPage(s)} />), "text/html");
+const markup = (s: Stored) => new DOMParser().parseFromString(renderToStaticMarkup(<CompanyView page={buildShown(s, "year").page} />), "text/html");
 const profitOf = (row: { measure_id?: string; line_id?: string }) => ["operating_income_shown", "operating_margin", "operating_income"].includes((row.measure_id ?? row.line_id)!);
 const cells = (doc: Document | HTMLElement, row: string) => [...doc.querySelectorAll(`table[aria-label="Segments"] [data-row="${row}"] td`)].map((td) => (td.querySelector("[data-value]")?.textContent ?? td.querySelector("[aria-hidden]")!.textContent) + (td.querySelector("[data-under-figure]") ? ` ${td.querySelector("[data-under-figure]")!.textContent}` : ""));
 
@@ -110,7 +111,7 @@ describe("three segments and what stands outside them", () => {
   });
 
   it("one row outside opens to its parts", () => {
-    render(<CompanyView page={buildPage(stored("ZZFORG"))} />);
+    render(<CompanyView page={buildShown(stored("ZZFORG"), "year").page} />);
     const open = screen.getByRole("button", { name: "Not in a segment" });
     expect(screen.queryAllByTestId("outside-part")).toHaveLength(0);
     fireEvent.click(open);

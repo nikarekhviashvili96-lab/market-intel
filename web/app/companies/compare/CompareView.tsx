@@ -7,25 +7,28 @@ import Link from "next/link";
 import { CARD } from "@/app/components/CardBlock";
 import { TickerLogo } from "@/app/components/Logo";
 import { KPI_LABEL, SectionCard } from "@/app/components/SectionCard";
-import { ANGLES, compareAddress, FEWEST, MOST, PERIODS, type AngleId, type Choice, type Column, type Compare, type CompareCell, type CompareRow, type PriceLines } from "@/lib/companies/compare";
+import { ANGLES, compareAddress, FEWEST, MOST, type AngleId, type Choice, type Column, type Compare, type CompareCell, type CompareRow, type ByQuarter, type PriceLines } from "@/lib/companies/compare";
 import type { CompanySuggestion } from "@/lib/companies/ask";
 import { linkOf } from "@/lib/companies/list";
+import { GROWTH_AGAINST, MOST_APART } from "@/lib/companies/quarters";
+import { formatDate } from "@/lib/format";
 import type { CompanyRow, Waiting } from "@/lib/companies/load";
 import { cn } from "@/lib/utils";
 import { ExplainButton, ExplainFrame, FigureButton, ReportLine } from "../Explain";
+import PeriodSwitch, { PILL } from "../PeriodSwitch";
 import CompareChoice, { ReadAgain } from "./CompareChoice";
 import CompareNotes from "./CompareNotes";
 import { Bars, PricePicture, Swatch } from "./ComparePictures";
 
-const PILL = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-ctl px-3 text-[13px] hover:bg-hover aria-[current=page]:bg-hover aria-[current=page]:font-semibold aria-[current=page]:text-foreground text-ink-2";
 /** The small pictures fill the row, however many there are. */
 const GLANCE_GRID = ["", "lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3", "lg:grid-cols-4"];
 /** A company's column on a phone, where four must stand beside the names. */
 const WIDTH = ["", "", "max-sm:w-[27%]", "max-sm:w-[22%]", "max-sm:w-[19.5%]"];
 
-function Figure({ cell, row, column }: { cell: CompareCell; row: CompareRow; column: Column }) {
+/** `day`: the day its own quarter ended, where quarters stand under one another. */
+function Figure({ cell, row, column, day }: { cell: CompareCell; row: CompareRow; column: Column; day?: string | null }) {
   return (
-    <FigureButton label={`${row.label}, ${column.short}`} words={row.words} details={[cell.detail]} period={cell.detail.period} shown={`${cell.best ? "best " : ""}${cell.text}${cell.note ? ` ${cell.note}` : ""}`} className="inline-flex min-h-11 max-w-full min-w-11 flex-col items-end justify-center gap-0.5 text-right hover:underline hover:decoration-ctl-border hover:underline-offset-4 sm:min-h-9 sm:flex-row sm:flex-wrap sm:content-center sm:items-center sm:justify-end sm:gap-x-1.5 sm:gap-y-0.5">
+    <FigureButton label={`${row.label}, ${column.short}`} words={row.words} details={[cell.detail]} period={cell.detail.period} shown={`${cell.best ? "best " : ""}${cell.text}${cell.note ? ` ${cell.note}` : ""}${day ? ` ${formatDate(day)}` : ""}`} className="inline-flex min-h-11 max-w-full min-w-11 flex-col items-end justify-center gap-0.5 text-right hover:underline hover:decoration-ctl-border hover:underline-offset-4 sm:min-h-9 sm:flex-row sm:flex-wrap sm:content-center sm:items-center sm:justify-end sm:gap-x-1.5 sm:gap-y-0.5">
       {cell.best ? <span className="type-meta rounded-ctl border px-1 font-sans leading-tight font-semibold text-foreground" data-best="">best</span> : null}
       {cell.best ? " " : null}
       {cell.value !== null ? (
@@ -38,6 +41,7 @@ function Figure({ cell, row, column }: { cell: CompareCell; row: CompareRow; col
           {cell.text}
         </span>
       )}
+      {day ? <span className="type-meta font-sans leading-tight font-normal normal-nums text-ink-2 sm:w-full sm:whitespace-nowrap" data-day={day}> {formatDate(day)}</span> : null}
     </FigureButton>
   );
 }
@@ -56,6 +60,7 @@ function NarrowTable({ title, rows, columns, periods }: { title: string; rows: C
                 <Swatch place={column.place} />
                 <span className="max-w-full break-words text-foreground">{column.short}</span>
                 {column.period && periods ? <span className="font-normal text-ink-2" data-period="">{column.period}</span> : null}
+              {column.ends && periods ? <span className="font-normal normal-nums text-ink-2" data-ends="">{column.ends}</span> : null}
               </span>
             </th>
           ))}
@@ -66,6 +71,7 @@ function NarrowTable({ title, rows, columns, periods }: { title: string; rows: C
           <tr>
             <th scope="rowgroup" colSpan={columns.length} className="pt-1 text-left font-normal">
               <ExplainButton label={row.label} words={row.words} details={row.cells.map((c) => c.detail)} />
+              {row.over ? <span className="type-meta block pb-1 leading-tight text-ink-2" data-over="">{row.over}</span> : null}
             </th>
           </tr>
           <tr>
@@ -99,6 +105,7 @@ function Table({ title, rows, columns, periods }: { title: string; rows: Compare
                   <Swatch place={column.place} />
                   <span className="max-w-full break-words text-foreground">{column.short}</span>
                   {column.period && periods ? <span className="font-normal text-ink-2" data-period="">{column.period}</span> : null}
+              {column.ends && periods ? <span className="font-normal normal-nums text-ink-2" data-ends="">{column.ends}</span> : null}
                 </span>
               </th>
             ))}
@@ -109,6 +116,7 @@ function Table({ title, rows, columns, periods }: { title: string; rows: Compare
             <tr key={row.id} data-row={row.id} className="border-b last:border-b-0">
               <th scope="row" className="py-0.5 pr-1 text-left font-normal">
                 <ExplainButton label={row.label} words={row.words} details={row.cells.map((c) => c.detail)} />
+              {row.over ? <span className="type-meta block pb-1 leading-tight text-ink-2" data-over="">{row.over}</span> : null}
               </th>
               {row.cells.map((cell, i) => (
                 <td key={columns[i].id} className="pl-0.5 text-right align-middle tabular-nums max-sm:text-[12px] sm:pl-1">
@@ -120,6 +128,61 @@ function Table({ title, rows, columns, periods }: { title: string; rows: Compare
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Every measure of the angle over the last eight quarters, each company with the day its own quarter ended; the newest first. */
+function Quarters({ over, columns, lead }: { over: ByQuarter[]; columns: Column[]; lead: string }) {
+  // on a phone three or four companies need the whole width: the quarter's name then has a line of its own
+  const narrow = columns.length > 2;
+  return (
+    <SectionCard label="The last quarters" title="Quarter beside quarter" caption={`Matched to ${lead} quarters, at most ${MOST_APART} days apart; the day each quarter ended stands at each figure.`}>
+      <div className="flex flex-col" data-testid="compare-quarters">
+        {over.map(({ row, places }, n) => (
+          <details key={row.id} open={n === 0} className="group/quarters border-t first:border-t-0" data-quarters={row.id}>
+            <summary className="type-body flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-2 font-semibold max-sm:px-3 [&::-webkit-details-marker]:hidden">
+              <span aria-hidden="true" className="inline-block w-3 text-ink-2 group-open/quarters:rotate-90">›</span>
+              {row.label}
+              {row.over ? <span className="type-meta font-normal text-ink-2" data-over="">{row.over}</span> : null}
+            </summary>
+            <div className="pb-4 max-sm:px-1.5">
+              <table aria-label={`${row.label}, quarter beside quarter`} className="w-full table-fixed text-sm max-sm:text-[12px]">
+                <thead>
+                  <tr className="border-b">
+                    <th scope="col" className={cn("type-meta w-[17%] py-2 text-left align-bottom font-semibold text-ink-2 max-sm:w-[19%]", narrow && "max-sm:hidden")}>Quarter</th>
+                    {columns.map((column) => (
+                      <th key={column.id} scope="col" title={column.name} className="type-meta py-2 pl-1 text-right align-bottom font-semibold">
+                        <span className="inline-flex max-w-full items-center gap-1">
+                          <Swatch place={column.place} />
+                          <span className="break-words">{column.short}</span>
+                        </span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                {places.map((place) => (
+                  <tbody key={place.end} className="border-b last:border-b-0" data-place={place.end}>
+                    {narrow ? (
+                      <tr className="sm:hidden">
+                        <th scope="rowgroup" colSpan={columns.length} className="type-meta pt-1.5 text-left font-normal text-ink-2">{place.head}</th>
+                      </tr>
+                    ) : null}
+                    <tr>
+                      <th scope="row" className={cn("type-meta text-left font-normal text-ink-2", narrow && "max-sm:hidden")}>{place.head}</th>
+                      {place.row.cells.map((cell, i) => (
+                        <td key={columns[i].id} className="py-0.5 pl-1 text-right align-top tabular-nums">
+                          <Figure cell={cell} row={row} column={columns[i]} day={place.ends[i]} />
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                ))}
+              </table>
+            </div>
+          </details>
+        ))}
+      </div>
+    </SectionCard>
   );
 }
 
@@ -190,19 +253,17 @@ export default function CompareView({ compare, choice, companies, waiting = [], 
   const few = columns.length < FEWEST;
   const rows = angle.id === "price" ? (price && price !== "unread" ? [price.row] : []) : (compare.angles[angle.id] ?? []);
   const lead = rows.find((row) => row.id === angle.lead && row.cells.some((c) => c.value !== null)) ?? rows.find((row) => row.cells.filter((c) => c.value !== null).length > 1) ?? rows[0];
+  // the other companies are matched to the first one alone: two of them can lie further apart from each other
+  const matched = compare.quarters ? `The newest quarter, matched to ${compare.quarters.lead} quarters, at most ${MOST_APART} days apart. Growth is ${GROWTH_AGAINST}.` : "";
+  const over = compare.quarters?.angles[angle.id] ?? [];
+  const empty = choice.period === "quarter" && !compare.quarters && angle.id !== "price"; // no company has a quarter: the notes above say why
   const shown = (id: AngleId): boolean => id !== "industry" || compare.industry !== null;
   return (
     <ExplainFrame reports={compare.reports}>
       {choice.companies.length ? <Chosen columns={columns} waiting={waiting} choice={choice} /> : null}
       <CompareChoice chosen={choice.companies} tail={`&angle=${choice.angle}&period=${choice.period}`} mine={mineOf(companies)} most={MOST} left={waiting.reduce<number | null>((most, { left }) => (left === null ? most : Math.max(left, most ?? 0)), null)} />
       {few ? null : (
-        <nav aria-label="Period" className="flex gap-1">
-          {PERIODS.map(({ id, title }) => (
-            <Link key={id} href={to({ period: id })} aria-current={id === choice.period ? "page" : undefined} className={PILL}>
-              {title}
-            </Link>
-          ))}
-        </nav>
+        <PeriodSwitch view={choice.period} to={(period) => to({ period })} />
       )}
       <CompareNotes
         lines={[
@@ -221,6 +282,7 @@ export default function CompareView({ compare, choice, companies, waiting = [], 
                 <Link key={row.id} href={to({ angle: id })} className={cn(CARD, "flex flex-col gap-2 hover:bg-ctl-hover max-sm:p-2.5", row.id === lead?.id && "max-sm:hidden")} data-glance={row.id}>
                   {/* on a phone the picture of the open angle is the chart directly under this row: it is not drawn twice */}
                   <span className={KPI_LABEL}>{row.label}</span>
+                  {row.over ? <span className="type-meta -mt-1 leading-tight text-ink-2">{row.over}</span> : null}
                   <Bars row={row} columns={columns} small />
                 </Link>
               ))}
@@ -233,7 +295,7 @@ export default function CompareView({ compare, choice, companies, waiting = [], 
               </Link>
             ))}
           </nav>
-          <SectionCard label={angle.title} title={angle.id === "industry" && compare.industry ? `Industry: ${compare.industry}` : angle.title} caption={angle.id === "price" ? "The closes the site stores, over the last year." : choice.period === "year" ? "Each company’s latest filed fiscal year." : "Each company’s last twelve months."}>
+          {empty ? null : <SectionCard label={angle.title} title={angle.id === "industry" && compare.industry ? `Industry: ${compare.industry}` : angle.title} caption={angle.id === "price" ? "The closes the site stores, over the last year: this block does not follow the switch of the periods." : choice.period === "year" ? "Each company’s latest filed fiscal year." : choice.period === "twelve" ? "Each company’s last twelve months." : matched}>
             <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-testid="compare-angle" data-angle={angle.id}>
               {price === "unread" && angle.id === "price" ? (
                 <p className="type-body text-ink-2 max-sm:px-3">The prices cannot be shown now: the stored closes could not be read.</p>
@@ -248,7 +310,8 @@ export default function CompareView({ compare, choice, companies, waiting = [], 
                 </>
               )}
             </div>
-          </SectionCard>
+          </SectionCard>}
+          {over.length ? <Quarters over={over} columns={columns} lead={compare.quarters!.lead} /> : null}
           <details className={CARD} data-testid="compare-more">
             <summary className="type-card-title flex min-h-11 cursor-pointer items-center">More detail</summary>
             <ul className="type-body mt-2 flex flex-col gap-4">

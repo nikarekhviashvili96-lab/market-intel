@@ -5,12 +5,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { FAKE_URL } from "./fake-supabase";
+import { dress } from "./dress";
 import { logIn } from "./session";
 
 const FOUR = "/companies/compare?companies=ZZTOOL,ZZFORG,ZZMILL,ZZLOSS";
 const TWO = "/companies/compare?companies=ZZTOOL,ZZFORG";
 const be = (role: "owner" | "viewer" | "none") => fetch(`${FAKE_URL}/__fake/today?role=${role}&quiet=1`, { method: "POST" });
-const dress = (page: Page, theme: string) => page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 /** The page with this angle open: the content itself, not the grey that stands while it loads. */
 const shown = (page: Page, angle: string) => expect(page.locator(`[data-testid="compare-angle"][data-angle="${angle}"]`)).toBeVisible();
@@ -212,9 +212,9 @@ test("Compare: choose, copy the address and open it again; odd addresses; a bank
   await page.getByRole("navigation", { name: "Angle" }).getByRole("link", { name: "Debt" }).click();
   await expect(page).toHaveURL(/angle=debt&period=year$/);
   await shown(page, "debt");
-  await page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "Last twelve months" }).click();
+  await page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "Last 12 months" }).click();
   await expect(page).toHaveURL(/companies=ZZTOOL,ZZMILL,ZZLOSS&angle=debt&period=twelve$/);
-  await expect(page.locator('[data-period]:visible').first()).toHaveText("12m to Sep 2026");
+  await expect(page.locator('[data-period]:visible').first()).toHaveText("12 months");
   // the copied address opens the same view in a new window
   const [address, seen] = [page.url(), await view(page)];
   const second = await context.newPage();
@@ -222,7 +222,7 @@ test("Compare: choose, copy the address and open it again; odd addresses; a bank
   await second.goto(address);
   await shown(second, "debt");
   expect(await view(second)).toBe(seen);
-  expect(seen).toContain("12m to Sep 2026");
+  expect(seen).toContain("12 months");
   await second.close();
 
   // a fifth company is refused with a sentence, after unknown and doubled names are dropped; a name that is none; an angle that does not exist

@@ -26,6 +26,7 @@ import { IndustryBlock, IndustryNotes, PlaybookText } from "@/app/companies/Indu
 import { companiesTables } from "@/e2e/companies-sample";
 import type { IndustryRow, Stored } from "@/lib/companies/load";
 import { calculated, isDraft, OUTSIDE, parseChoice, playbookOf, PLAYBOOKS, referenceOf, refused, sentence, type Playbook } from "@/lib/companies/playbooks";
+import { buildShown } from "@/lib/companies/periods";
 import { buildPage, LINE_ORDER } from "@/lib/companies/view";
 import { percent } from "@/lib/companies/words";
 
@@ -46,7 +47,7 @@ function tool(industry: Partial<IndustryRow> | null = {}): Stored {
 const parsed = (node: React.ReactNode) => new DOMParser().parseFromString(renderToStaticMarkup(node), "text/html");
 /** The part "Industry" alone: the whole page is drawn once, for the company as it is stored. */
 const shown = (stored: Stored) => parsed(<IndustryBlock page={buildPage(stored)} />);
-const doc = parsed(<CompanyView page={buildPage(tool())} />);
+const doc = parsed(<CompanyView page={buildShown(tool(), "year").page} />);
 const part = (doc: Document, id: string) => doc.querySelector(`[data-testid="${id}"]`);
 const words = (doc: Document, id: string) => part(doc, id)!.textContent!;
 
@@ -145,7 +146,7 @@ describe("the industry on the page", () => {
     expect(words(shown(tool({ playbook: "none", reason: null, created_by: "x" })), "industry-which")).toBe("No playbook fitsYour choice.");
   });
   it("the head says “No playbook fits” when that is stored or chosen, and “No industry yet” only when nothing is (C9)", () => {
-    const head = (industry: Partial<IndustryRow> | null) => words(parsed(<CompanyView page={buildPage(tool(industry))} />), "head-industry");
+    const head = (industry: Partial<IndustryRow> | null) => words(parsed(<CompanyView page={buildShown(tool(industry), "year").page} />), "head-industry");
     expect(head({ playbook: "none", reason: null, created_by: "x" })).toBe("No playbook fits");
     expect(head({ playbook: "none", reason: "The SEC lists the company under industry code 4911, which none of the five playbooks fits." })).toBe("No playbook fits");
     expect(head(null)).toBe("No industry yet");

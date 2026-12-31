@@ -23,6 +23,11 @@ LINE_UNITS = ("money", "shares", "rate")
 ONE_OFFS = ("charge", "gain", "tax")
 # the words an expression may use → how many arguments each takes
 FUNCTIONS = {"opening": 1, "average": 1, "prior": 1, "average_growth": 2, "if_filed": 1, "tax_rate": 0, "latest": 1, "close": 0}
+# What a measure is calculated over when a quarter is asked for (SPEC-0026, D-761 point 2): see Registry.over_a_quarter
+QUARTER, TWELVE_MONTHS, AT_END = "quarter", "last twelve months", "at the quarter's end"
+# Debt against profit made of two amounts over a period: by the rule below it would be of the quarter, and the owner's rule (2026-12-31)
+# is that debt against profit is never made from a single quarter
+DEBT_AGAINST_PROFIT = ("cover",)
 _ID = re.compile(r"[a-z][a-z0-9_]*")
 _TAG = re.compile(r"(?:dei:)?[A-Z][A-Za-z0-9]*")
 
@@ -78,6 +83,34 @@ class Registry:
         if place not in self.places:
             raise KeyError(place)
         return [measure for measure in self.measures.values() if place in measure.places]
+
+    def over_a_quarter(self, measure_id: str) -> str:
+        """What a measure is calculated over when a quarter is asked for, decided by its definition alone. A measure that sets an
+        amount over a period against one that stands at a day (a return on assets, debt against profit, a market value against
+        earnings, inventory against revenue) is never made from a single quarter: three months against a whole balance would be a
+        quarter of the truth, so it uses the last twelve months to the quarter's end and says so. So does one that holds a rate of
+        a year. One made only of amounts over a period (a margin, a growth, a cash flow) is of the quarter itself; one made only of
+        what stands at a day is given at the quarter's end."""
+        if self._names(measure_id) & {*DEBT_AGAINST_PROFIT}:
+            return TWELVE_MONTHS
+        flows, days, rates = self._made_of(self.measures[measure_id].tree)
+        return TWELVE_MONTHS if rates or flows and days else QUARTER if flows else AT_END
+
+    def _names(self, measure_id: str) -> set[str]:
+        """The measure and every measure it is made of."""
+        return {measure_id}.union(*(self._names(name) for name in names_in(self.measures[measure_id].tree) if name in self.measures))
+
+    def _made_of(self, tree: ast.AST) -> tuple[bool, bool, bool]:
+        """Whether it holds an amount over a period, one at a day, a rate of a year."""
+        flows, days, rates = calls(tree, "tax_rate"), calls(tree, "close"), False
+        for name in names_in(tree):
+            if name in self.measures:
+                inner = self._made_of(self.measures[name].tree)
+                flows, days, rates = flows or inner[0], days or inner[1], rates or inner[2]
+            else:
+                line = self.lines[name]
+                flows, days, rates = flows or line.period == "flow", days or line.period == "date", rates or line.unit == "rate"
+        return flows, days, rates
 
     def fingerprint(self, measure_id: str) -> str:
         """Of the whole definition, the measures it is made of included: it changes when any of them does."""

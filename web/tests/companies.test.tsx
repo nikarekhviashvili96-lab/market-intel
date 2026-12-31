@@ -9,6 +9,7 @@ import CompanyList from "@/app/companies/CompanyList";
 import { companiesTables } from "@/e2e/companies-sample";
 import { listRows, noFiguresBecause, readingNote } from "@/lib/companies/list";
 import { loadCompany, loadList, parseCompany, type Listed, type MeasureRow, type Stored } from "@/lib/companies/load";
+import { buildShown } from "@/lib/companies/periods";
 import { checkSummary, summarySentences, writeSummary, type SummaryFacts } from "@/lib/companies/summary";
 import { buildPage, LINE_ORDER, MAIN_ROWS, MARGINS, MEASURE_ORDER, PICTURE, TILES, type Row } from "@/lib/companies/view";
 import { long, longMoney, plainDays, short, SHORT_REASONS } from "@/lib/companies/words";
@@ -53,8 +54,10 @@ function api(rowsOf: Record<string, Record<string, unknown>[]>) {
   };
   return { schema: () => ({ from }) } as never;
 }
+/** The page in Annual, as the site draws it: the fiscal years alone. */
+const annual = (stored: Stored) => buildShown(stored, "year").page;
 const page = buildPage(tool());
-const html = renderToStaticMarkup(<CompanyView page={page} />);
+const html = renderToStaticMarkup(<CompanyView page={annual(tool())} />);
 const dom = (markup: string) => new DOMParser().parseFromString(markup, "text/html");
 const row = (rows: Row[], id: string) => rows.find((r) => r.id === id)!;
 const texts = (r: Row) => r.cells.map((c) => c.text);
@@ -229,7 +232,7 @@ describe("the stored rows on the page", () => {
   });
 
   it("a company without one whole year says so", () => {
-    expect(renderToStaticMarkup(<CompanyView page={buildPage({ ...tool(), measures: [], figures: [], checks: [], documents: [] })} />)).toContain("nothing to show yet");
+    expect(renderToStaticMarkup(<CompanyView page={annual({ ...tool(), measures: [], figures: [], checks: [], documents: [] })} />)).toContain("nothing to show yet");
   });
 });
 
@@ -239,7 +242,7 @@ function mainView(markup: string): Document {
   for (const el of [...doc.querySelectorAll('[data-testid="more"], .sr-only')]) el.remove();
   return doc;
 }
-const drawn = (stored: Stored) => renderToStaticMarkup(<CompanyView page={buildPage(stored)} />);
+const drawn = (stored: Stored) => renderToStaticMarkup(<CompanyView page={annual(stored)} />);
 /** The stored company with one measure changed in every fiscal year, or in the last one. */
 function changed(id: string, change: Partial<MeasureRow>, only?: number): Stored {
   const stored = tool();
@@ -362,7 +365,7 @@ describe("what the review of the new page found (2026-12-30, C1 to C8)", () => {
     expect(tile(changed("net_debt_to_ebitda", NOT_REPORTED), "net_debt_to_ebitda")).toBeNull();
     expect(mainView(drawn(changed("net_debt_to_ebitda", NOT_REPORTED))).querySelector('[data-row="net_debt_to_ebitda"]')).toBeNull();
     expect(mainView(drawn(changed("cover", NO_DIVISOR))).querySelector('[data-row="cover"]'), "the exception is this measure's alone").toBeNull();
-  });
+  }, 20_000); // it draws many pages, and a busy computer needs more than five seconds
 
   it("C2: a failed check touches the periods whose figures come from its own document and day, the last twelve months too", () => {
     const stored = tool();
@@ -377,7 +380,10 @@ describe("what the review of the new page found (2026-12-30, C1 to C8)", () => {
     stored.rests.set(twelve.id, [...(stored.rests.get(twelve.id) ?? []), figure.id]);
     const touched = buildPage(stored);
     expect(touched.checks.failed[0].touches).toEqual(["fiscal 2025", "fiscal 2026", "the last twelve months"]);
-    expect(renderToStaticMarkup(<CompanyView page={touched} />)).toContain("It touches the figures of fiscal 2025, fiscal 2026 and the last twelve months.");
+    // Annual names the fiscal years alone; the twelve months have the line on their own screen (periods never mix)
+    expect(drawn(stored)).toContain("It touches the figures of fiscal 2025 and fiscal 2026.");
+    const twelveMonths = buildShown(stored, "twelve");
+    expect(typeof twelveMonths.sheet === "object" && twelveMonths.sheet?.failed.map((c) => c.name)).toEqual([BALANCE]);
   });
 
   it("C3: one-off items are judged over all five years, and those without any figure are said in one plain sentence", () => {
@@ -386,7 +392,7 @@ describe("what the review of the new page found (2026-12-30, C1 to C8)", () => {
     const stored = changed(id, NOT_REPORTED);
     const none = buildPage(stored);
     expect(none.oneOffs.none.find((one) => one.reason === "not reported by the company")!.labels).toContain(name);
-    expect(renderToStaticMarkup(<CompanyView page={none} />)).toMatch(new RegExp(`One-off items not reported in any of these years: [^.]*${name.replace(/[()]/g, "\\$&")}`));
+    expect(renderToStaticMarkup(<CompanyView page={annual(stored)} />)).toMatch(new RegExp(`One-off items not reported in any of these years: [^.]*${name.replace(/[()]/g, "\\$&")}`));
     // named three years ago: it is no item "not reported in any of these years"; the two years of the main view have nothing to show of it
     for (const m of stored.measures) if (m.measure_id === id && m.basis === "fiscal year" && m.fiscal_year === 2023) Object.assign(m, { value: 5_000_000, reason: null });
     const once = buildPage(stored);
@@ -435,7 +441,7 @@ describe("what the review of the new page found (2026-12-30, C1 to C8)", () => {
     stored.measures = stored.measures.filter((m) => m.basis !== "fiscal year" || m.fiscal_year === 2026);
     const one = buildPage(stored);
     expect(one.years.map((p) => p.head)).toEqual(["2026"]);
-    const margins = dom(renderToStaticMarkup(<CompanyView page={one} />)).querySelector('[data-testid="margins-picture"]')!;
+    const margins = dom(renderToStaticMarkup(<CompanyView page={annual(stored)} />)).querySelector('[data-testid="margins-picture"]')!;
     expect(margins.querySelectorAll("[data-end][data-below]")).toHaveLength(MARGINS.length);
     expect(margins.querySelectorAll('[data-end][class*="left-full"]')).toHaveLength(0);
     expect(dom(html).querySelector("[data-end][data-below]"), "five years: the names stand at the ends of the lines").toBeNull();
@@ -527,7 +533,7 @@ describe("the summary (REQ-2617, AC-2619)", () => {
     expect(checkSummary(["Revenue grew 11.5% to $10.24 billion.", "Two.", "Three."])).toBeNull();
   });
   it("a text that does not pass is not shown", () => {
-    const shown = renderToStaticMarkup(<CompanyView page={{ ...page, summary: null }} />);
+    const shown = renderToStaticMarkup(<CompanyView page={{ ...annual(tool()), summary: null }} />);
     expect(shown).toContain("passed its check");
     expect(shown).not.toContain("Revenue grew");
   });

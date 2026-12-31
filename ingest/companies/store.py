@@ -142,6 +142,15 @@ class Store:
             found.setdefault((measure, basis, year, segment), []).append(fingerprint)
         return found
 
+    def quarter_results(self, company: uuid.UUID) -> dict[tuple[str, str, dt.date], list[str]]:
+        """(line or measure, its name, the quarter's end) → the fingerprints of its stored results, the newest last, in the order of
+        the view quarters_current (supabase/migrations/20261231000400_spec0026_quarters.sql)."""
+        found: dict[tuple[str, str, dt.date], list[str]] = {}
+        for kind, item, end, fingerprint in self._read(
+                "select kind, item_id, quarter_end, fingerprint from companies.quarters where company_id = %s order by calculated_at, id", company):
+            found.setdefault((kind, item, end), []).append(fingerprint)
+        return found
+
     # ── the inputs of the valuation (SPEC-0027; supabase/migrations/20261230130000_spec0027_valuation_inputs.sql) ──
     def inputs_newest(self, company: uuid.UUID) -> tuple[str, int] | None:
         """The fingerprint of the newest stored document of a company's inputs and the mapping it was read under, in the order of the

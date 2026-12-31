@@ -12,12 +12,14 @@ import ast
 import calendar
 import datetime as dt
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, localcontext
 
+from ingest.companies import quarters
 from ingest.companies.audit import Check
 from ingest.companies.figures import Column, Document, Figures, Reported
-from ingest.companies.registry import Line, Measure, Registry
+from ingest.companies.quarters import Quarter
+from ingest.companies.registry import AT_END, QUARTER, TWELVE_MONTHS, Line, Measure, Registry
 
 NOT_REPORTED = "not reported by the company"
 NOT_PUBLISHED = "not published by the company"
@@ -37,6 +39,7 @@ MOST_COMPARED = 4
 # The only multiples whose value below zero may be the best of a row (the owner, 2026-12-30; the one adjusted for leases: PLAN-0017, a choice): see best()
 NET_CASH_MAY_BE_BEST = ("net_debt_to_ebitda", "net_debt_to_ebitda_leases")
 _DAY = dt.timedelta(days=1)
+Period = Column | Quarter  # what a measure is calculated over
 
 
 @dataclass(frozen=True)
@@ -61,13 +64,16 @@ class Result:
 
     measure: str
     version: int
-    column: Column | None
+    column: Column | Quarter | None
     value: Decimal | None
     reason: str = ""
     detail: str = ""  # which line, which period
     notes: tuple[str, ...] = ()
     figures: tuple[Reported, ...] = ()  # what it rests on
     failed_checks: tuple[Check, ...] = ()  # not empty: the value is marked "audit check failed"
+    basis: str = ""  # for a quarter: registry.QUARTER, TWELVE_MONTHS or AT_END, by the measure's definition
+    calculated: tuple[str, ...] = ()  # the lines of a quarter that no report gives and that were made from year-to-date figures, each with how
+    over: Column | Quarter | None = None  # what it was calculated over: for a quarter's return or debt against profit, the twelve months to its end
 
     @property
     def restated(self) -> bool:
@@ -82,7 +88,7 @@ class Result:
         """As Compare shows it (REQ-2615): a value that rests on a failed check is an empty cell there, with that reason."""
         if self.value is None or not self.failed_checks:
             return self
-        return Result(self.measure, self.version, self.column, None, CHECK_FAILED, self.failed_checks[0].name, self.notes, self.figures, self.failed_checks)
+        return replace(self, value=None, reason=CHECK_FAILED, detail=self.failed_checks[0].name)
 
 
 class _Empty(Exception):
@@ -92,23 +98,46 @@ class _Empty(Exception):
 
 
 # ── one measure ────────────────────────────────────────────────────────────────────────────────────────────────────
-def calculate(registry: Registry, company: Company, measure_id: str, column: Column | None, segment: str | None = None) -> Result:
+def calculate(registry: Registry, company: Company, measure_id: str, column: Column | Quarter | None, segment: str | None = None) -> Result:
+    """For a quarter the measure's own definition says what it is calculated over (Registry.over_a_quarter): a return or debt against
+    profit over the last twelve months to the quarter's end, never over the quarter alone."""
     measure = registry.measures[measure_id]
     working = _Working(registry, company, segment)
     value, reason, detail = None, "", ""
+    basis, over = registry.over_a_quarter(measure_id) if isinstance(column, Quarter) else "", column
     try:
         if company.kind not in measure.fits:
             raise _Empty(DOES_NOT_FIT, "")
         if column is None:
             raise _Empty(NOT_ENOUGH, "the stored reports do not give this period")
+        if isinstance(column, Quarter) and basis == TWELVE_MONTHS:
+            over = quarters.twelve_months(company.figures, column)
+            if over is None:
+                raise _Empty(NOT_ENOUGH, f"the twelve months to {column.end:%Y-%m-%d} are not stored")
+            working.notes.append(f"last twelve months to {column.end:%Y-%m-%d}: this measure is never made from a single quarter")
         with localcontext(prec=34):
-            value = working.value(measure.tree, column)
+            value = working.value(measure.tree, over)
     except _Empty as empty:
         reason, detail = empty.reason, empty.detail
     checks = {id(check): check for used in working.used.values() for document in used.documents
               for check in company.failed.get((document.id, used.last.end), ())}
     return Result(measure.id, measure.version, column, value, reason, detail, tuple(dict.fromkeys(working.notes)), tuple(working.used.values()),
-                  tuple(checks.values()))
+                  (*checks.values(), *dict.fromkeys(working.failed)), basis, tuple(dict.fromkeys(working.calculated)), over if column else None)
+
+
+def line_of_quarter(registry: Registry, company: Company, line_id: str, quarter: Quarter) -> Result:
+    """One line of the registry in one quarter, in the shape of a measure's result: the three months as reported or made from the
+    year-to-date figures (`calculated` says how), what stands at a day at the quarter's end, or the reason why there is none."""
+    line, working = registry.lines[line_id], _Working(registry, company, None)
+    value, reason, detail = None, "", ""
+    try:
+        value = working.line(line, quarter)
+    except _Empty as empty:
+        reason, detail = empty.reason, empty.detail
+    checks = {id(check): check for used in working.used.values() for document in used.documents
+              for check in company.failed.get((document.id, used.last.end), ())}
+    return Result(line.id, registry.version[0], quarter, value, reason, detail, tuple(dict.fromkeys(working.notes)), tuple(working.used.values()),
+                  (*checks.values(), *dict.fromkeys(working.failed)), QUARTER if line.period == "flow" else AT_END, tuple(dict.fromkeys(working.calculated)), quarter)
 
 
 class _Working:
@@ -118,8 +147,10 @@ class _Working:
         self.registry, self.company, self.figures, self.segment = registry, company, company.figures, segment
         self.used: dict[tuple[str, dt.date | None, dt.date], Reported] = {}
         self.notes: list[str] = []
+        self.calculated: list[str] = []
+        self.failed: list[Check] = []  # of a quarter held against its year to date (quarters.QUARTERS_ADD_UP)
 
-    def value(self, node: ast.expr, column: Column, opening: bool = False) -> Decimal:
+    def value(self, node: ast.expr, column: Period, opening: bool = False) -> Decimal:
         match node:
             case ast.Constant(value=number):
                 return Decimal(number)
@@ -146,7 +177,7 @@ class _Working:
                 return self.call(name, args, column)
         raise TypeError(f"an expression holds {ast.dump(node)}")  # the registry lets nothing else in
 
-    def call(self, name: str, args: list[ast.expr], column: Column) -> Decimal:
+    def call(self, name: str, args: list[ast.expr], column: Period) -> Decimal:
         match name:
             case "opening":
                 return self.value(args[0], column, opening=True)
@@ -188,13 +219,20 @@ class _Working:
                 return self.close(column).value
         raise TypeError(f"an expression calls {name}")
 
-    def close(self, column: Column) -> Close:
+    def close(self, column: Period) -> Close:
         close = self.company.close
         if close is None or close.day < column.at:
             raise _Empty(NO_PRICE, f"the last stored close, of {close.day}, is older than the balance sheet of {column.at}" if close else "")
         return close
 
-    def prior(self, column: Column) -> Column:
+    def prior(self, column: Period) -> Period:
+        if isinstance(column, Quarter):
+            same = quarters.same_quarter_before(self.figures, column)
+            if same is None:  # never the quarter before it
+                raise _Empty(NOT_ENOUGH, f"the same quarter of the year before {column.end:%Y-%m-%d} is not stored")
+            if same.weeks != column.weeks:
+                self.notes.append(f"a quarter of {column.weeks} weeks against one of {same.weeks} weeks a year before")
+            return same
         before = self.figures.prior(column)
         if before is None:
             raise _Empty(NOT_ENOUGH, f"the year before {column.start:%Y-%m-%d} is not stored")
@@ -215,14 +253,16 @@ class _Working:
             self.notes.append(reported.last.note)
 
     # ── a line ──
-    def line(self, line: Line, column: Column, opening: bool = False) -> Decimal:
+    def line(self, line: Line, column: Period, opening: bool = False) -> Decimal:
         parts = self.parts(line, column, opening)
         for _, reported in parts:
             self.use(reported)
         return sum((sign * reported.last.value for sign, reported in parts), Decimal(0))
 
-    def parts(self, line: Line, column: Column, opening: bool = False) -> list[tuple[int, Reported]]:
+    def parts(self, line: Line, column: Period, opening: bool = False) -> list[tuple[int, Reported]]:
         """The stored figures a line is made of in this column, each with its sign."""
+        if isinstance(column, Quarter):
+            return self.of_quarter(line, column, opening)
         if line.period == "date":
             return [(1, self.stored(line, None, column.opening if opening else column.at))]
         if not column.to_date:
@@ -231,6 +271,30 @@ class _Working:
         if line.one_off or line.id in {other.total for other in self.registry.lines.values()}:
             return self.where_named(line, periods)
         return [(sign, self.stored(line, start, end)) for sign, start, end in periods]
+
+    def of_quarter(self, line: Line, quarter: Quarter, opening: bool) -> list[tuple[int, Reported]]:
+        """A line in one quarter (quarters.amount): as reported, or made from the year-to-date figures and said so, or empty with the
+        reason: a restated year, two amounts read in different ways, quarters that do not add up, a count of shares."""
+        if line.period == "date":
+            return [(1, self.stored(line, None, quarter.opening if opening else quarter.at))]
+        one_off = bool(line.one_off) or line.id in {other.total for other in self.registry.lines.values()}
+        got = quarters.amount(self.figures, line, quarter, self.segment, one_off)
+        when = f"{quarter.start:%Y-%m-%d} to {quarter.end:%Y-%m-%d}"
+        if got.reason:
+            raise _Empty(NOT_PUBLISHED, f"{line.name}, {when}: {got.reason}", part_missing=True)
+        if got.missing:
+            self.stored(line, *got.missing)  # says which period is missing, in the words of every other column
+        if quarter.weeks != quarters.USUAL_WEEKS:
+            self.notes.append(f"a quarter of {quarter.weeks} weeks")
+        if quarter.transition:
+            self.notes.append(quarters.TRANSITION)
+        if got.note:
+            self.notes.append(f"{line.name.lower()}: {got.note}")
+        self.failed += got.checks
+        if got.calculated:
+            self.calculated.append(f"{line.name.lower()}, {when}: {got.calculated}")
+            self.notes.append(f"{line.name.lower()} of the quarter is {got.calculated}")
+        return list(got.parts)
 
     def where_named(self, line: Line, periods: list[tuple[int, dt.date, dt.date | None]]) -> list[tuple[int, Reported]]:
         """A one-off item over the last twelve months: a report names it only where there was one, so it is taken from the
@@ -266,7 +330,7 @@ class _Working:
         return found
 
     # ── the tax rate (intent §7 question 2) ──
-    def tax_rate(self, column: Column) -> Decimal:
+    def tax_rate(self, column: Period) -> Decimal:
         lines = self.registry.lines
         tax, before_tax = self.line(lines["income_tax"], column), self.line(lines["pretax_income"], column)
         if before_tax == 0:
@@ -281,7 +345,7 @@ class _Working:
                 return self.statutory(column, f"the year's own rate is moved by more than five points by a one-off item: {line.name.lower()}")
         return rate
 
-    def moves_the_rate(self, line: Line, column: Column, tax: Decimal, before_tax: Decimal) -> bool:
+    def moves_the_rate(self, line: Line, column: Period, tax: Decimal, before_tax: Decimal) -> bool:
         """Whether the year's rate differs by more than five points from what it would be without this item. A cost or a
         gain is taken out together with tax at the statutory rate, so an item taxed as usual moves nothing."""
         try:
@@ -309,13 +373,13 @@ class _Working:
                 self.use(reported)
         return moved
 
-    def known_rate(self, column: Column) -> Decimal:
+    def known_rate(self, column: Period) -> Decimal:
         constant = self.registry.constants[STATUTORY]
         if column.start < constant.since:
             raise _Empty(NOT_ENOUGH, f"the US statutory tax rate is recorded for years beginning {constant.since:%Y-%m-%d} or later")
         return constant.value
 
-    def statutory(self, column: Column, because: str) -> Decimal:
+    def statutory(self, column: Period, because: str) -> Decimal:
         rate = self.known_rate(column)
         self.notes.append(f"US statutory tax rate of {rate * 100:f}% used, because {because}".replace(".00%", "%"))
         return rate

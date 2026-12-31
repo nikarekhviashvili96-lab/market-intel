@@ -152,6 +152,9 @@ class Figures:
             found.sort(key=_newest)
             if len({(figure.document.id, figure.value) for figure in found}) != len({figure.document.id for figure in found}):
                 raise ValueError(f"{key[0]}: one document gives two values for one period")
+        self._given: dict[tuple[str, str], list[Figure]] = {}
+        for figure in self.all:
+            self._given.setdefault((figure.document.id, figure.line), []).append(figure)
         self.segments = sorted({figure.segment for figure in self.all if figure.segment})
         self._days = {figure.end for figure in self.all if figure.start is None and figure.segment is None and figure.line != "shares_outstanding"}
         self._periods = {(figure.start, figure.end) for figure in self.all if figure.start and figure.segment is None}
@@ -165,6 +168,14 @@ class Figures:
         found = [figure for figure in found if not figure.stand_in] or [figure for figure in found if not figure.weak] or found
         last = found[-1]
         return Reported(last, found[0], tuple(figure.document for figure in found if figure.value == last.value))
+
+    def all_of(self, line: str, start: dt.date | None, end: dt.date, segment: str | None = None) -> list[Figure]:
+        """Every report's figure of one line at one period, the oldest filing first."""
+        return list(self._by.get((line, segment, start, end), ()))
+
+    def given_by(self, document: str, line: str) -> list[Figure]:
+        """What one report gives of one line, for every period: a report that recasts the year before shows it here (quarters.py)."""
+        return list(self._given.get((document, line), ()))
 
     def missing(self, line: str, start: dt.date | None, end: dt.date) -> tuple[str, ...]:
         """The parts the newest document lacks that gives this line only in part."""
@@ -183,6 +194,10 @@ class Figures:
     def latest(self, line: str, day: dt.date) -> Reported | None:
         ends = [end for name, segment, start, end in self._by if name == line and segment is None and start is None and end <= day]
         return self.get(line, None, max(ends)) if ends else None
+
+    def periods(self, kind: str) -> set[tuple[dt.date, dt.date]]:
+        """The periods of the reports of one kind, "annual" or "quarterly": the quarters are made from them (quarters.py)."""
+        return set(self._annual if kind == "annual" else self._quarterly)
 
     def _own_periods(self, kind: str) -> dict[tuple[dt.date, dt.date], int]:
         """The periods of the reports of one kind: those that most of the core flows share, each with how many do. One single
@@ -207,10 +222,10 @@ class Figures:
         year = next((year for year in self.years if year.end == column.start - _DAY), None)
         if year is None or column.to_date is None:
             return year
-        before = self._same_part(year, column.before)
+        before = self.same_part(year, column.before)
         return Column(year.start, year.end, column.before, before) if before else None
 
-    def _same_part(self, year: Column, day: dt.date | None) -> dt.date | None:
+    def same_part(self, year: Column, day: dt.date | None) -> dt.date | None:
         """The end of the part of `year` that ends one year before `day`."""
         if day is None:
             return None
@@ -226,7 +241,7 @@ class Figures:
         newest = max(end for _, end in [*self._annual, *self._quarterly])
         if newest <= year.end:
             return year
-        return Column(year.start, year.end, newest, self._same_part(year, newest)) if (year.end + _DAY, newest) in self._quarterly else None
+        return Column(year.start, year.end, newest, self.same_part(year, newest)) if (year.end + _DAY, newest) in self._quarterly else None
 
     def columns(self) -> list[Column]:
         """Five fiscal years, and the last twelve months when they are not the last year (intent §7 question 8)."""

@@ -980,3 +980,32 @@ The list as an overview, and Compare's search (the owner's orders of 2026-12-30)
 - 2026-12-31 — **the country** is that of the business address in the SEC's record; another country of registration is said beside it. The codes of `ingest/companies/sec.py` `country_of`
   are from memory: a foreign one counts only when the record's own words name the same country, else the page says "not known yet". Not verified against a real record. A company that was
   there before gets its country with its next reading (`refresh`). A flag stands only where the site has one.
+- 2026-12-31 — **the quarters, the figures only** (the owner's order of that day, D-761 point 2; branch `companies-periods`, no page yet). The stored figures already held every
+  period of every quarterly report; new is what is made of them (`ingest/companies/quarters.py`) and a table for it, `companies.quarters` with the view `quarters_current`
+  (migration 20261231000400, only adds, waits for its review). A quarter of the income statement is the three months as reported; the fourth quarter (the year less nine months) and a
+  quarter's cash flow (from the year to date) say "calculated", and are empty with the reason when either amount was restated later, the two are read in different ways, or the reported
+  quarters miss the year to date by more than two units of rounding; a count of shares is never subtracted. Choices made for the owner: (1) which measures use the last twelve months
+  is decided by the definition, not a list: every measure that sets an amount over a period against one at a day, or holds a yearly rate (`Registry.over_a_quarter`) — so also the market
+  multiples and inventory against revenue, beside the returns and debt against profit; interest cover and cash against profit, being period against period, are of the quarter; (2) strict
+  on restatements: both amounts restated together still leave the quarter empty, because the figures cannot prove they are of one version; (3) Compare matches each other company to the
+  FIRST company's quarter ends (nearest, at most 45 days, one to one), so two of the others may be further apart from each other; (4) only the newest closing price is stored, so a
+  measure with a price stands at the newest quarter alone; (5) no quarters by segment. Not verified: anything on real companies' printed reports
+  ([[companies-quarters-comparison]] says how it is to be done); the database tests, which run on GitHub only. SPEC-0026 has no requirement number for this yet.
+- 2026-12-31 — **the quarters, the repairs of the review** (two cases gave a wrong figure). A calculated quarter is now empty when the report that gives the larger amount recasts
+  the same line of the year before, or when an earlier quarter of the year was restated; where that report repeats no earlier-reported amount (the first stored year) the figure's note
+  says that the version cannot be told. So a year whose prior year was restated for any cause loses its calculated quarters of that line: strict on purpose. An item named only for the
+  year to date is the quarter's only where a stored report covers the earlier part of the year without it, and says so in its note; that case (an impairment named in the annual
+  report alone) is the owner's to look at once more. A reported quarter is held against the year to date: within two units of rounding a note, beyond it the failed check "the reported
+  quarters add up to the year to date" at the figure. Quarters of up to seventeen weeks are quarters and say their weeks; "twelve months ended" begins no year; after a year cut short
+  the quarters keep their own year and say "transition period"; a quarter after an absent one names the missing days in its note; interest cover uses the twelve months
+  (`registry.DEBT_AGAINST_PROFIT`); a fault while the quarters are made leaves the company stored without them, said in its reading and counted in the log, and the run ends red.
+- 2026-12-31 — **the quarters, the pages** (the same order, point 2; branch `companies-periods-page`). One switch, "Annual", "Quarterly", "Last 12 months", on a company's page and
+  in Compare, kept in the address (`period=year`, `quarter`, `twelve`). It holds for every company and every figure on the screen, and every column names the day its period ended. The
+  quarters are matched in Compare by `match` of `web/lib/companies/quarters.ts`, the same as the job's; `tests/fixtures/companies_quarters_match.json` holds both to one list of cases.
+  Choices made for the owner: (1) Annual no longer has the column of the last twelve months beside the years, and its large figures, sentences and price measures stand on the last
+  fiscal year; (2) the charts, the segments, Peers, the summary and the list of checks stay in Annual, and the other two views say so in one line with the way there; (3) on a phone the
+  quarters open at the newest, at the right, and the measure's name stays while the table moves; (4) Compare shows the newest quarter first, then "Quarter beside quarter", one table a
+  measure, with the day under each figure, and its heading names the company whose quarters lead; (5) a figure of a quarter that rests on a failed check carries † on the company's page
+  and is empty in Compare, as for years; (6) a count of shares has a row and no growth. Not verified: real companies (the pages were seen on two invented ones), and the live database.
+- 2026-12-31 — **the quarters beside three companies' printed reports: 208 of 208 figures agree** ([[companies-quarters-comparison]]). One repair came of it: the unit of rounding is
+  read from the amounts themselves, for Microsoft's notes round to tenths of a billion. An empty quarter that the job would not calculate says "not calculated" on the page, not "not published".
