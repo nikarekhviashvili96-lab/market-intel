@@ -58,11 +58,12 @@ def _period(of: Document, year: int, first: int, last: int, shift: int, changed:
 
 
 def reports(years: tuple[int, ...] = (2023, 2024, 2025), shift: int = 0, changed: dict[tuple[tuple[int, int, int], str], Any] | None = None,
-            upto: tuple[int, int] | None = None) -> list[Figure]:
+            upto: tuple[int, int] | None = None, again: dict[tuple[tuple[int, int, int], str], Any] | None = None) -> list[Figure]:
     """Three quarterly reports and the annual report of each year. A quarterly report repeats the same periods of the year before
     when that year is among `years`. `changed`: ((year, first quarter, last quarter), line) → another amount, None for no figure,
-    in the report of that year itself; `upto`: (year, quarter) of the last report that is there, 0 to 3."""
-    changed = changed or {}
+    in the report of that year itself; `again`: the same, in the quarterly report of the NEXT year that repeats the period;
+    `upto`: (year, quarter) of the last report that is there, 0 to 3."""
+    changed, again = changed or {}, again or {}
     found: list[Figure] = []
     for year in years:
         for quarter in range(3):
@@ -71,7 +72,7 @@ def reports(years: tuple[int, ...] = (2023, 2024, 2025), shift: int = 0, changed
             filed = ends(year, shift)[quarter] + dt.timedelta(days=30)
             of = document(f"quarter-{year}-{quarter + 1}", str(filed), "quarterly")
             for when in (year, year - 1) if year - 1 in INCOME and year - 1 >= min(years) else (year,):
-                own = changed if when == year else {}
+                own = changed if when == year else again
                 found += _period(of, when, quarter, quarter, shift, own)
                 if quarter:
                     found += _period(of, when, 0, quarter, shift, own)

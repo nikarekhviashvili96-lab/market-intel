@@ -991,3 +991,11 @@ The list as an overview, and Compare's search (the owner's orders of 2026-12-30)
   FIRST company's quarter ends (nearest, at most 45 days, one to one), so two of the others may be further apart from each other; (4) only the newest closing price is stored, so a
   measure with a price stands at the newest quarter alone; (5) no quarters by segment. Not verified: anything on real companies' printed reports
   ([[companies-quarters-comparison]] says how it is to be done); the database tests, which run on GitHub only. SPEC-0026 has no requirement number for this yet.
+- 2026-12-31 — **the quarters, the repairs of the review** (two cases gave a wrong figure). A calculated quarter is now empty when the report that gives the larger amount recasts
+  the same line of the year before, or when an earlier quarter of the year was restated; where that report repeats no earlier-reported amount (the first stored year) the figure's note
+  says that the version cannot be told. So a year whose prior year was restated for any cause loses its calculated quarters of that line: strict on purpose. An item named only for the
+  year to date is the quarter's only where a stored report covers the earlier part of the year without it, and says so in its note; that case (an impairment named in the annual
+  report alone) is the owner's to look at once more. A reported quarter is held against the year to date: within two units of rounding a note, beyond it the failed check "the reported
+  quarters add up to the year to date" at the figure. Quarters of up to seventeen weeks are quarters and say their weeks; "twelve months ended" begins no year; after a year cut short
+  the quarters keep their own year and say "transition period"; a quarter after an absent one names the missing days in its note; interest cover uses the twelve months
+  (`registry.DEBT_AGAINST_PROFIT`); a fault while the quarters are made leaves the company stored without them, said in its reading and counted in the log, and the run ends red.

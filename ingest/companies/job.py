@@ -67,6 +67,10 @@ class Enough(Exception):
     """The reports' own files of one start have reached their size together (MAX_SEGMENT_BYTES): no further one is asked for."""
 # Only the newest closing price is stored: it is set against the newest quarter alone, never against an earlier one
 PRICE_OF_TODAY = "only the newest closing price is stored, and it is not set against an earlier quarter"
+QUARTERS_NOT_MADE = "The figures are stored, but the quarters could not be made from them through a fault of the site ({kind})."
+QUARTERS_FAULT = "the quarters, {kind}"  # the kind of a fault in the log: fixed words and the name of the error's class
+ABSENT = ("the period {start} to {end} before this quarter is no quarter here: no stored report gives it by itself, and the year-to-date "
+          "figures around it are not both stored")
 SAME_AS_YEAR = "the same as the fiscal year: no quarterly report has followed it yet"
 
 NO_SUCH_TICKER = "The SEC's list has no company with this ticker."
@@ -452,8 +456,15 @@ class Job:
         self.about = measures.Company("ordinary", whole, None, audit.failed(checks))  # without a close: the document holds nothing of a day
         self.measure(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers,
                      None if parts is None else min((part.start for _, part in parts), default=dt.date.max))
-        self.quarters(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers)
-        return (f"The SEC now gives other figures for {differ} of the reports already stored; the figures stored first were kept." if differ else None)
+        no_quarters = None
+        try:  # a fault here costs the company nothing else: its own transaction is taken back alone, the reading says so, the run ends red
+            with self.store.transaction():
+                self.quarters(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers)
+        except Exception as exc:  # noqa: BLE001 — the company stays stored; the text of the error could hold anything
+            self.faults[QUARTERS_FAULT.format(kind=type(exc).__name__)] += 1
+            no_quarters = QUARTERS_NOT_MADE.format(kind=type(exc).__name__)
+        told = f"The SEC now gives other figures for {differ} of the reports already stored; the figures stored first were kept." if differ else None
+        return " ".join(filter(None, (told, no_quarters))) or None
 
     def document(self, company: uuid.UUID, document: Document, found: Sequence[Figure], print_: str) -> Row:
         start, end = own_period(found)
@@ -536,6 +547,7 @@ class Job:
         Not by segment: a report's file gives no quarter by segment here."""
         found = quarters.last(about.figures)
         before, rows = self.store.quarter_results(company), []
+        absent = {found[place].end: [ABSENT.format(start=gap[0], end=gap[1])] for place in range(len(found)) if (gap := quarters.gap_before(found, place))}
         results: list[tuple[str, str, measures.Result]] = []
         for line in self.registry.lines.values():
             of_line = [measures.line_of_quarter(self.registry, about, line.id, quarter) for quarter in found]
@@ -557,7 +569,8 @@ class Job:
                    "period_end": over.at if over else None, "value": result.value,
                    "currency": CURRENCY if unit == "money" and result.value is not None else None,
                    "calculated": "; ".join(result.calculated) or None if result.value is not None else None,
-                   "reason": result.reason or None, "detail": result.detail or None, "notes": list(result.notes), "restated": result.restated,
+                   "reason": result.reason or None, "detail": result.detail or None, "notes": [*result.notes, *absent.get(quarter.end, ())],
+                   "restated": result.restated,
                    "failed_checks": list(dict.fromkeys(check.name for check in result.failed_checks)),
                    "figure_ids": sorted({numbers[reported.last] for reported in result.figures}) if result.value is not None else [],
                    "close_day": close.day if close else None, "close_price": close.value if close else None}
