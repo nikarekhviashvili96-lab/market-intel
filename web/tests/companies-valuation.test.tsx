@@ -749,10 +749,143 @@ describe("the block", () => {
     expect(asked.at(-1)).toEqual({ shared: { wacc_direct: "9" } });
     await type("wacc_direct", "8.270");
     expect(asked.at(-1)).toEqual({});
-    expect(asShown({ field: "wacc_direct", which: "base", value: "8.3" }, "8.27").value).toBe("8.3");
-    expect(asShown({ field: "wacc_direct", which: "base", value: "8.30" }, "8.3").value).toBeNull();
-    expect(asShown({ field: "wacc_direct", which: "base", value: "9" }, null).value).toBe("9"); // a part is missing: there is no cost of the parts
-    expect(asShown({ field: "risk_free", which: "base", value: "8.27" }, "8.27").value).toBe("8.27");
+    expect(asShown("8.3", "8.27")).toBe(false);
+    expect(asShown("8.30", "8.3")).toBe(true);
+    expect(asShown("9", null)).toBe(false); // a part is missing: there is no cost of the parts
+    expect(asShown(undefined, "8.27")).toBe(false);
+  });
+  // ------------------------------------------------- the same assumptions, the same value: a cost that is the parts' own (night of 2027-01-01)
+  /** The sample holds no answer for a cost set directly at the parts' own cost as shown. A real answer of the engine with a cost set
+   *  directly (ZZFORG at 9) stands in for it: its values are not Base's, and it names the cost of the parts of the other values asked for,
+   *  as every such answer does. */
+  const standIn = () =>
+    vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => {
+      const { mine } = JSON.parse(init.body as string) as { mine: Mine };
+      asked.push(mine);
+      if (gate) await gate;
+      if (init.signal?.aborted) throw new DOMException("stopped", "AbortError");
+      if (down) return Response.json({ error: "the calculation did not answer" }, { status: 502 });
+      const { wacc_direct: direct, ...rest } = mine.shared ?? {};
+      const others: Mine = { ...mine, shared: rest };
+      if (!Object.keys(rest).length) delete others.shared;
+      if (direct === undefined || (direct === "9" && !Object.keys(rest).length)) return Response.json(sampleAnswer(ticker, mine));
+      const answer = sampleAnswer("ZZFORG", { shared: { wacc_direct: "9" } }) as { answer: { cases: Record<string, { cost_of_capital: { wacc_parts: object } | null }> } };
+      // the cost of the parts is that of the other values, whatever is set directly
+      const parts = read(ticker, others).cost.parts;
+      for (const one of Object.values(answer.answer.cases)) if (one.cost_of_capital && parts) Object.assign(one.cost_of_capital.wacc_parts, parts);
+      return Response.json(answer);
+    }));
+  /** A gate that the test opens by hand: every request made while it stands waits for it. */
+  const hold = () => {
+    let open = () => {};
+    const mine = (gate = new Promise<void>((done) => (open = done)));
+    return async () => {
+      if (gate === mine) gate = null;
+      open();
+      await settle();
+    };
+  };
+  const DIRECT = "171.95"; // Base with a cost set directly at 9: the value of the stand-in, never Base's own 190.35
+
+  it("a link that holds the parts' own cost as shown is Base: the value set directly is never shown, one more question, the address cleaned", async () => {
+    standIn();
+    const go = hold();
+    await open("ZZFORG", "?wacc_direct=8.27");
+    expect(asked).toEqual([{ shared: { wacc_direct: "8.27" } }]);
+    const second = hold(); // the first answer arrives, the second question waits
+    await go();
+    expect(asked).toEqual([{ shared: { wacc_direct: "8.27" } }, {}]); // the second and last question
+    expect(document.body.textContent).not.toContain(DIRECT);
+    expect(shownValues()).toEqual([]);
+    await second();
+    expect(shownValues()[1]).toBe(`$${read("ZZFORG").cases!.base.value!.text}`);
+    expect(window.location.search).toBe("");
+    expect(slider("wacc_direct").queryByText(/changed by me/)).toBeNull();
+    expect(screen.queryByTestId("valuation-address")).toBeNull(); // nothing was refused: it is the same value
+    await settle(50);
+    expect(asked).toHaveLength(2); // no loop
+  });
+  it("the same with other values in the link: a part, a return on new capital of the owner's own, a case shown", async () => {
+    standIn();
+    const beta = read("ZZFORG", { shared: { beta_unlevered: "1.1" } });
+    const its = beta.cost.parts!.text;
+    expect(its).not.toBe("8.27");
+    // the cost of the changed parts is the one that counts
+    await open("ZZFORG", `?beta_unlevered=1.1&wacc_direct=${its}`);
+    expect(asked).toEqual([{ shared: { beta_unlevered: "1.1", wacc_direct: its } }, { shared: { beta_unlevered: "1.1" } }]);
+    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(shownValues()[1]).toBe(`$${beta.cases!.base.value!.text}`);
+    cleanup();
+    asked = [];
+    await open("FARBELOW", "?case=bear&return_new_capital=12&wacc_direct=8.30");
+    expect(asked.at(-1)).toEqual({ shared: { return_new_capital: "12" } });
+    expect(window.location.search).toBe("?case=bear&return_new_capital=12");
+    expect(shownValues()[1]).toBe(`$${read("FARBELOW", { shared: { return_new_capital: "12" } }).cases!.base.value!.text}`);
+  });
+  it("a cost typed while a changed part is still calculated is held against the answer of the parts in use, not the old one", async () => {
+    standIn();
+    const its = read("ZZFORG", { shared: { beta_unlevered: "1.1" } }).cost.parts!.text;
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: SAY.assumptions }));
+    const part = () => screen.getByTestId("valuation-behind").querySelector<HTMLInputElement>("[data-input=beta_unlevered] input")!;
+    const setPart = async (text: string) => {
+      fireEvent.change(part(), { target: { value: text } });
+      fireEvent.submit(part().closest("form")!);
+      await settle();
+    };
+    // the old parts' cost, typed while beta is on its way: it is a value of the owner's and stays
+    let go = hold();
+    await setPart("1.1");
+    fireEvent.change(field("wacc_direct"), { target: { value: "8.2" } }); // the field shows 8.27 already: he types it again
+    await type("wacc_direct", "8.27");
+    await go();
+    expect(asked.at(-1)).toEqual({ shared: { beta_unlevered: "1.1", wacc_direct: "8.27" } });
+    expect(readAddress(window.location.search).mine).toEqual({ shared: { beta_unlevered: "1.1", wacc_direct: "8.27" } });
+    expect(slider("wacc_direct").getByText(/changed by me/)).toBeTruthy();
+    // the opposite: the new parts' cost, typed before their answer is there, is those parts' own and is taken away
+    cleanup();
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: SAY.assumptions }));
+    go = hold();
+    await setPart("1.1");
+    await type("wacc_direct", its);
+    expect(field("wacc_direct").value).toBe(its); // what he typed stands there while it is calculated
+    await go();
+    expect(asked.slice(-2)).toEqual([{ shared: { beta_unlevered: "1.1", wacc_direct: its } }, { shared: { beta_unlevered: "1.1" } }]);
+    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(field("wacc_direct").value).toBe(its);
+    expect(slider("wacc_direct").queryByText(/changed by me/)).toBeNull();
+  });
+  it("a request that fails after the link's first answer: nothing is lost, and \"Try again\" asks the same and ends at Base", async () => {
+    standIn();
+    const go = hold();
+    await open("ZZFORG", "?wacc_direct=8.27");
+    const second = hold();
+    await go(); // the first answer is there; the second question is on its way and will fail
+    expect(asked).toHaveLength(2);
+    down = true;
+    await second();
+    expect(screen.getByTestId("valuation-failed")).toBeTruthy();
+    expect(document.body.textContent).not.toContain(DIRECT);
+    expect(window.location.search).toBe("?wacc_direct=8.27");
+    down = false;
+    fireEvent.click(screen.getByRole("button", { name: /again/i }));
+    await settle();
+    expect(asked.slice(-2)).toEqual([{ shared: { wacc_direct: "8.27" } }, {}]);
+    expect(window.location.search).toBe("");
+    expect(shownValues()[1]).toBe(`$${read("ZZFORG").cases!.base.value!.text}`);
+  });
+  it("back to the suggestion while a cost set directly is still calculated: the suggestion it is, and the address is empty", async () => {
+    standIn();
+    await open();
+    await type("wacc_direct", "9");
+    const go = hold();
+    await type("wacc_direct", "8.5");
+    fireEvent.click(slider("wacc_direct").getByRole("button", { name: new RegExp(SAY.back) }));
+    await go();
+    expect(asked.at(-1)).toEqual({});
+    expect(window.location.search).toBe("");
+    expect(shownValues()[1]).toBe(`$${read("ZZFORG").cases!.base.value!.text}`);
   });
   it("a cost of capital set directly: the engine's own sentence above the parts (C6)", async () => {
     await open();

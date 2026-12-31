@@ -19,7 +19,9 @@ export default function ValuationSlider({ slider, own, suggestion, refused, onSe
   const { name, about, unit, said } = slider === "growth_forever" ? { ...FIELD_NAMES[slider], ...FOREVER.names } : SLIDER_NAMES[slider];
   const range = slider === "growth_forever" ? FOREVER.range : RANGE[slider];
   const id = useId();
-  const draft = useDraft({ field: slider, own, now: suggestion?.text ?? "", back: suggestion, onSet, cleared, old: false, stands });
+  // the cost of the parts shown here may be from before a part that is still calculated: whether a cost set directly is that cost is
+  // decided where the answer of the parts in use is known (useValuation), so every number typed or stopped at is handed on
+  const draft = useDraft({ field: slider, own, now: suggestion?.text ?? "", back: suggestion, counts: slider === "wacc_direct", onSet, cleared, old: false, stands });
   const bar = useRef<HTMLInputElement | null>(null);
   const hand = useRef(draft.takeLatest);
   const { text, bad } = draft;

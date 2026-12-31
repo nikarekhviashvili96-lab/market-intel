@@ -4,7 +4,7 @@
 // after each change, what is accepted, what is refused with its reason, and the address. It stores nothing and makes no figure.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Case, Field, Line, Mine, Valuation } from "@/lib/companies/valuation";
-import { asShown, causeOf, changesOf, inAddress, nothingMine, readAddress, sameField, sameMine, withAll, writeAddress, type Change } from "@/lib/companies/valuation-address";
+import { asShown, causeOf, changesOf, inAddress, nothingMine, readAddress, sameField, sameMine, withAll, withoutDirect, writeAddress, type Change } from "@/lib/companies/valuation-address";
 import { FIELD_NAMES, SAY } from "@/lib/companies/valuation-words";
 
 /** Asks for one calculation: the block's own question, or the lab's with its views. It never throws. */
@@ -47,11 +47,30 @@ export function useValuation<V extends Valuation>(company: string, askFor: Ask<V
     now.stop?.abort();
     const stop = (now.stop = new AbortController());
     const { accepted } = now;
-    const changes = now.pending.filter((one) => !sameMine(withAll(accepted, [one]), accepted)); // the mark of the cost in use is a difference too
-    const target = withAll(accepted, changes);
+    const settle = (mine: Mine, shown: V, refused: Refused[] = []) => {
+      Object.assign(now, { accepted: mine, pending: [], shown });
+      write(mine, now.which);
+      setState({ phase: "ready", why: "", mine, shown, refused });
+    };
+    const real = (all: Pending[]) => all.filter((one) => !sameMine(withAll(accepted, [one]), accepted)); // the mark of the cost in use is a difference too
+    let changes = real(now.pending);
+    let target = withAll(accepted, changes);
+    /** The cost set directly is the parts' own cost as shown (valuation-address `asShown`): it is taken away, as when the owner clears it.
+     *  `pending` keeps what he set until an answer is accepted, so that "Try again" asks the same. */
+    const plain = () => {
+      changes = real([...changes.filter((one) => one.field !== "wacc_direct"), { field: "wacc_direct", which: now.which, value: null }]);
+      target = withAll(accepted, changes);
+    };
+    // the answer shown says what the parts give only if nothing but the cost set directly differs from it; otherwise the answer asked for
+    // below decides: a cost typed while a part is still on its way is never held against the cost of the old parts
+    if (now.shown && sameMine(withoutDirect(target), withoutDirect(accepted)) && asShown(target.shared?.wacc_direct, now.shown.cost.parts?.text)) {
+      plain();
+      // nothing of his own is left: the answer shown is the answer, and there is nothing to ask
+      if (!changes.length) return settle(accepted, now.shown);
+    }
     setState((s) => ({ ...s, phase: "asking", mine: target, refused: [] }));
     /** null: a newer change took over, or it failed and the page says so with no number left on it. */
-    const get = async (values: Mine): Promise<V | null> => {
+    const one = async (values: Mine): Promise<V | null> => {
       const answer = await askFor(company, values, stop.signal);
       if (stop.signal.aborted) return null;
       if (answer.ok) return answer.valuation;
@@ -59,16 +78,27 @@ export function useValuation<V extends Valuation>(company: string, askFor: Ask<V
       setState((s) => ({ ...s, phase: "failed", why: answer.why, shown: null }));
       return null;
     };
-    const settle = (mine: Mine, shown: V, refused: Refused[] = []) => {
-      Object.assign(now, { accepted: mine, pending: [], shown });
-      write(mine, now.which);
-      setState({ phase: "ready", why: "", mine, shown, refused });
+    /** The answer for these values and the values it is of: without the cost set directly where the answer says that it is the parts' own
+     *  cost as shown. That is one more question and never a third: what is asked then holds no cost set directly. */
+    const own = async (values: Mine): Promise<[Mine, V] | null> => {
+      const first = await one(values);
+      if (!first || !asShown(values.shared?.wacc_direct, first.cost.parts?.text)) return first && [values, first];
+      const second = await one(withoutDirect(values));
+      return second && [withoutDirect(values), second];
     };
-    const got = await get(target);
+    let got = await one(target);
     if (!got) return;
+    if (asShown(target.shared?.wacc_direct, got.cost.parts?.text)) {
+      // never shown: the value of the cost set directly is not the value of the same cost from its parts
+      plain();
+      const mine = target;
+      setState((s) => ({ ...s, mine }));
+      got = await one(target);
+      if (!got) return;
+    }
     // the company's own suggestions are never refused, and neither is what was accepted before
     if (nothingMine(target) || !changes.length || !hard(got).length) return settle(target, got);
-    const before = now.shown ?? (await get(accepted));
+    const before = now.shown ?? (await one(accepted));
     if (!before) return;
     // held against what stood before, by the sentence alone: the engine may say one matter of all three cases, or of each
     const known = new Set(hard(before).map((one) => one.sentence));
@@ -85,15 +115,15 @@ export function useValuation<V extends Valuation>(company: string, askFor: Ask<V
     const out = named.length ? named : changes.slice(-1);
     const kept = changes.filter((change) => !out.includes(change));
     if (kept.length) {
-      const mine = withAll(accepted, kept);
-      const second = await get(mine);
-      if (!second) return;
+      const its = await own(withAll(accepted, kept));
+      if (!its) return;
+      const [mine, second] = its;
       const again = fresh(second);
       if (nothingMine(mine) || !again.length) return settle(mine, second, refuse(out, said, target, true));
       // and the other half by itself, before all of them are dropped
-      const other = withAll(accepted, out);
-      const third = await get(other);
-      if (!third) return;
+      const alone = await own(withAll(accepted, out));
+      if (!alone) return;
+      const [other, third] = alone;
       if (nothingMine(other) || !fresh(third).length) return settle(other, third, refuse(kept, again, mine, true));
       return settle(accepted, before, [...refuse(kept, again, mine, false), ...refuse(out, said, target, false)]);
     }
@@ -116,8 +146,7 @@ export function useValuation<V extends Valuation>(company: string, askFor: Ask<V
 
   const change = (...asked: Change[]) => {
     const now = last.current;
-    const changes = asked.map((one) => asShown(one, now.shown?.cost.parts?.text));
-    now.pending = [...now.pending.filter((one) => !changes.some((newer) => sameField(one, newer))), ...changes];
+    now.pending = [...now.pending.filter((one) => !asked.some((newer) => sameField(one, newer))), ...asked];
     setWrong([]);
     void ask();
   };
