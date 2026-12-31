@@ -69,6 +69,7 @@ function Row({ row, headings, marked, mark }: { row: OverviewRow; headings: Head
           </span>
         </span>
         {row.note ? <span className="type-meta mt-1 block text-ink-2">{row.note}</span> : null}
+        {row.waiting ? <span className="type-meta mt-1 block text-ink-2">{row.waiting}</span> : null}
       </th>
       <Cell label="Sector" column="sector">
         <span className="text-sm leading-snug xl:text-[13px]">{row.sector.title}</span>
@@ -120,7 +121,13 @@ function Row({ row, headings, marked, mark }: { row: OverviewRow; headings: Head
         ) : null}
       </Cell>
       <Cell label="Newest report" column="filed" className="col-span-2">
-        <span className={cn("type-meta leading-tight text-ink-2", row.filed && "whitespace-nowrap")}>{row.filed ? formatDate(row.filed) : row.state}</span>
+        <span className="type-meta leading-tight text-ink-2">
+          {row.filed && row.form ? `${row.form}, ` : null}
+          {row.filed ? <span className="whitespace-nowrap">{formatDate(row.filed)}</span> : row.state}
+        </span>
+        <span className="type-meta block leading-tight text-ink-2 xl:mt-0.5" data-testid="last-checked">
+          Last checked: {row.checked}
+        </span>
       </Cell>
     </tr>
   );

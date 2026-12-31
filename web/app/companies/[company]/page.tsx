@@ -7,6 +7,7 @@ import BackLink from "@/app/components/BackLink";
 import { CardBlock } from "@/app/components/CardBlock";
 import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
+import { checkedLines, checkedOf } from "@/lib/companies/checked";
 import { noFiguresBecause, readingNote, wishState } from "@/lib/companies/list";
 import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
@@ -76,7 +77,7 @@ function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view:
     const shown = buildShown(found.stored, view);
     return <CompanyView {...shown} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} />;
   }
-  const facts = [company.ticker, company.latest_filed && `Latest report filed ${formatDate(company.latest_filed)}`].filter(Boolean);
+  const facts = [company.ticker, ...checkedLines(checkedOf(company))].filter(Boolean);
   return (
     <>
       <PageTitle title={company.name} right={<span className="type-meta text-ink-2">{facts.join(" · ")}</span>} />
