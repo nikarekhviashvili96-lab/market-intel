@@ -3,7 +3,7 @@
 // The football field (D-774; the owner's repairs of 2026-12-31): one bar for each method from low to high with its middle marked, and the price
 // as one line through all. A method without figures shows its name in grey and the reason, and no shape. What is there for orientation has the
 // second line colour. A bar opens its working, and in the full form each can be switched off. Nothing is averaged.
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { field, isDrawn, isPoint, type Drawn, type Placed } from "@/lib/companies/lab-picture";
 import { barAbout, barName, LAB, notHanded } from "@/lib/companies/lab-words";
@@ -73,7 +73,7 @@ export default function Field({ title, caption, bars, price, old, small = false 
           <div className={cn("border-t sm:grid sm:gap-x-3", columns)}>
             <span />
             <p className={cn(PLOT, "h-7")}>
-              <span className="type-meta absolute top-1.5 -translate-x-1/2 font-semibold whitespace-nowrap" style={{ left: `clamp(48px, ${placed.price}%, calc(100% - 48px))` }} data-testid="lab-field-price">
+              <span className="type-meta absolute top-1.5 left-[clamp(48px,var(--at),calc(100%-48px))] -translate-x-1/2 font-semibold whitespace-nowrap sm:left-[var(--at)]" style={{ "--at": `${placed.price}%` } as CSSProperties} data-testid="lab-field-price">
                 Price {dollars(price)}
               </span>
             </p>

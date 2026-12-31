@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import type { LabValuation } from "@/lib/companies/lab-ask";
+import { isDrawn } from "@/lib/companies/lab-picture";
 import { LAB } from "@/lib/companies/lab-words";
 import { CASES, type Bar, type Case, type LabViews, type Num } from "@/lib/companies/valuation";
 import { CASE_NAMES, lastYear, noValue, SAY, warningLines, whole } from "@/lib/companies/valuation-words";
@@ -14,6 +15,7 @@ import { Waterfall, YearLines } from "./Charts";
 import Field from "./Field";
 
 const MOST = 4;
+const BESIDE = 5; // so many bars of the football field are about as high as the chart
 const isNum = (raw: unknown): raw is Num => typeof raw === "object" && raw !== null && "text" in raw;
 
 export default function Summary({ valuation, views, which, bars, implied, old }: { valuation: LabValuation; views: LabViews; which: Case; bars: Bar[]; implied: boolean; old: boolean }) {
@@ -39,7 +41,8 @@ export default function Summary({ valuation, views, which, bars, implied, old }:
       <SectionCard label={LAB.comesFrom} title={LAB.comesFrom} caption={`${CASE_NAMES[which]}, dollars a share${day ? ` on ${day}` : ""}`}>
         {its?.summary ? <Waterfall walk={its.summary} price={price} priceDay={priceDay} old={old} /> : <p className="type-body text-ink-2 max-sm:px-3">{CASE_NAMES[which]} has no value, so there are no parts to show.</p>}
       </SectionCard>
-      <div className="grid min-w-0 gap-[var(--card-gap)] xl:grid-cols-2">
+      {/* few bars stand beside the chart; many need the whole width to be told apart, and would leave the chart's card half empty */}
+      <div className={cn("grid min-w-0 gap-[var(--card-gap)]", bars.filter(isDrawn).length <= BESIDE && "xl:grid-cols-2")}>
         <Returns valuation={valuation} views={views} which={which} old={old} />
         <Field small title={LAB.methods} caption="The methods that have figures; all of them under Scenarios" bars={bars} price={price} old={old} />
       </div>

@@ -9,7 +9,7 @@ import { TickerLogo } from "@/app/components/Logo";
 import { buttonClass } from "@/app/portfolio/ui";
 import { askLab } from "@/lib/companies/lab-ask";
 import { isDrawn } from "@/lib/companies/lab-picture";
-import { isMultiple, LAB, METHOD_WORDS, methodOf, type Method, type Tab } from "@/lib/companies/lab-words";
+import { isMultiple, LAB, METHOD_WORDS, methodOf, notHanded, type Method, type Tab } from "@/lib/companies/lab-words";
 import type { Bar, Num } from "@/lib/companies/valuation";
 import { missingLines, SAY, whole } from "@/lib/companies/valuation-words";
 import { formatDate } from "@/lib/format";
@@ -167,12 +167,17 @@ function Multiples({ bars, price, old }: { bars: Bar[]; price: Num | null; old: 
   if (bars.some(isDrawn)) return <Field title="Multiples" bars={bars} price={price} old={old} />;
   return (
     <div className={cn(CARD, "type-body text-ink-2")} data-testid="lab-no-multiples">
-      <p>No multiples can be shown for this company yet:</p>
+      <p>No multiples can be shown:</p>
       <ul className="mt-1.5 flex list-disc flex-col gap-1.5 pl-4">
         {[...new Set(bars.flatMap(({ reason }) => (reason ? [reason] : [])))].map((one) => (
           <li key={one}>{one}</li>
         ))}
       </ul>
+      {bars.some(notHanded) ? (
+        <p className="type-meta mt-2" data-testid="lab-not-handed">
+          {LAB.notHanded}
+        </p>
+      ) : null}
     </div>
   );
 }
