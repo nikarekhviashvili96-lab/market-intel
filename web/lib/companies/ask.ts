@@ -30,6 +30,8 @@ export type CompanySuggestion = {
   source: string;
   symbol: string;
   name: string;
+  /** The source's own spelling, which is searched too. */
+  legal?: string;
   /** Null when the list names none. */
   exchange: string | null;
   /** The page of the company when it is on the site already, and the ticker it has there. */

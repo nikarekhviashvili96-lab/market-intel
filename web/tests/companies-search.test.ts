@@ -30,8 +30,8 @@ describe("the suggestions", () => {
       { source: "sec", ticker: "ZZN", name: "INVENTED NEW", exchange: null, site_id: null, site_ticker: null },
     ];
     expect(await get("inv")).toEqual([200, { ok: true, suggestions: [
-      { source: "sec", symbol: "ZZA", name: "INVENTED INC", exchange: "Nasdaq", site: { href: "/companies/ZZB", ticker: "ZZB", comparison: false } },
-      { source: "sec", symbol: "ZZN", name: "INVENTED NEW", exchange: null, site: null },
+      { source: "sec", symbol: "ZZA", name: "Invented", legal: "INVENTED INC", exchange: "Nasdaq", site: { href: "/companies/ZZB", ticker: "ZZB", comparison: false } },
+      { source: "sec", symbol: "ZZN", name: "Invented New", legal: "INVENTED NEW", exchange: null, site: null },
     ] }, "private, no-store"]);
     expect(asked).toEqual([["companies.search_listings", { p_query: "INV" }]]);
     known = { data: [{ id: "c-1", for_comparison: true }], error: null };

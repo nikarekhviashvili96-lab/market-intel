@@ -1,56 +1,78 @@
 "use client";
 
 // The logo tile (DESIGN.md section 5; SPEC-0016 REQ-1616, was a round badge): a square tile with a 6 px radius, a 1 px rule
-// border and a neutral fill, two letters drawn at once, the picture fading in over it when
-// it arrives, so nothing moves; a picture that fails tries the next one tied to the company (lib/logos.ts logoSources:
+// border and a neutral fill, two letters drawn at once; when a picture arrives the letters fade out as it fades in, so
+// nothing moves, and the tile turns light, or dark for a white mark, as the picture's own pixels say (lib/logo-look.ts,
+// D-764); a picture that fails or is almost empty tries the next one tied to the company (lib/logos.ts logoSources:
 // its website's logo, its issuer's, FMP's for a US ticker), and when none loads the initials stay. Ticker logos come
 // through the site's image route (next/image); publisher and regulator logos are the site's own files.
 import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { domainLogoUrl, initialsOf, sourceInitials, isAllowedImage, isLogoShape, logoSources, sourceLogoPath, type LogoProfile } from "@/lib/logos";
+import { lookOf, type LogoLook } from "@/lib/logo-look";
+import { domainLogoUrl, initialsOf, sourceInitials, isAllowedImage, isLogoShape, logoSources, routedLogo, sourceLogoPath, type LogoProfile } from "@/lib/logos";
 
-function Circle({ label, srcs, size, optimized, className, from }: { label: string; srcs: string[]; size: number; optimized: boolean; className?: string; from?: string }) {
+/** The longer side of the small copy a picture is judged on. */
+const JUDGED = 96;
+/** How a picture stands when its pixels cannot be read: whole, on the light tile. */
+const PLAIN: LogoLook = { tile: "light", place: { left: 0.13, top: 0.13, width: 0.74, height: 0.74 } };
+
+/** Judges a loaded picture by its own pixels (lib/logo-look.ts); null: nothing is to be seen on it. */
+function judge(img: HTMLImageElement): LogoLook | null {
+  const zoom = Math.min(1, JUDGED / Math.max(img.naturalWidth, img.naturalHeight));
+  const [width, height] = [Math.max(1, Math.round(img.naturalWidth * zoom)), Math.max(1, Math.round(img.naturalHeight * zoom))];
+  let data: Uint8ClampedArray;
+  try {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [width, height];
+    const pen = canvas.getContext("2d", { willReadFrequently: true })!;
+    pen.drawImage(img, 0, 0, width, height);
+    data = pen.getImageData(0, 0, width, height).data;
+  } catch {
+    return PLAIN; // a browser that gives no pixels: the picture is shown all the same
+  }
+  return lookOf({ data, width, height });
+}
+
+const share = (part: number): string => `${(part * 100).toFixed(2)}%`;
+
+function Circle({ label, srcs, size, judgeShape, className, from }: { label: string; srcs: string[]; size: number; /** An outside logo that is no mark but a photo or a banner is passed over. */ judgeShape: boolean; className?: string; from?: string }) {
   const [tried, setTried] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const [look, setLook] = useState<LogoLook | null>(null);
   const src = srcs[tried] ?? null;
-  // a site's own file (/logos/…) is served as it is; only an outside picture goes through the image route and is judged
-  const remote = src?.startsWith("https://") ?? false;
+  const next = () => {
+    setLook(null);
+    setTried((t) => t + 1);
+  };
   return (
     <span
       aria-hidden="true"
-      className={cn("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-tile border border-rule bg-[var(--logo-tile)] font-semibold text-ink-2 select-none", className)}
+      className={cn("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-tile border border-rule font-semibold text-ink-2 transition-colors duration-300 select-none motion-reduce:transition-none", look === null ? "bg-[var(--logo-tile)]" : look.tile === "dark" ? "bg-[var(--logo-dark)]" : "bg-[var(--logo-light)]", className)}
       style={{ width: size, height: size, fontSize: Math.round(size * (label.length > 1 ? 0.36 : 0.42)), letterSpacing: label.length > 1 ? "-0.02em" : undefined }}
-      data-logo={loaded ? "picture" : "initials"}
+      data-logo={look ? "picture" : "initials"}
+      data-logo-tile={look?.tile}
       data-logo-from={from}
     >
-      {label}
+      <span className={cn("transition-opacity duration-300 motion-reduce:transition-none", look && "opacity-0")}>{label}</span>
       {src ? (
         <Image
           key={src}
-          src={src}
+          src={routedLogo(src)}
           alt=""
           width={size}
           height={size}
-          unoptimized={!optimized || !remote}
+          unoptimized // the address of the image route is made in lib/logos.ts routedLogo; a file of the site is served as it is
           onLoad={(e) => {
             // a ticker logo is about square; a wide or tall picture is a photo or a banner (jnj.com on Hunter, BGEO.L on
             // FMP, 2026-12-11), not the company's mark: try the next source instead (the site's own publisher logos are not judged)
             const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-            if (optimized && remote && !isLogoShape(w, h)) {
-              setTried((t) => t + 1);
-              return;
-            }
-            setLoaded(true);
+            const seen = judgeShape && src.startsWith("https://") && !isLogoShape(w, h) ? null : judge(e.currentTarget);
+            if (seen) setLook(seen);
+            else next();
           }}
-          onError={() => {
-            setLoaded(false);
-            setTried((t) => t + 1);
-          }}
-          className={cn(
-            "absolute inset-0 size-full object-contain p-[15%] transition-opacity duration-300 dark:saturate-[0.8] dark:brightness-95",
-            loaded ? "opacity-100" : "opacity-0",
-          )}
+          onError={next}
+          className={cn("absolute max-w-none transition-opacity duration-300 motion-reduce:transition-none", look ? "opacity-100" : "opacity-0")}
+          style={{ left: share((look ?? PLAIN).place.left), top: share((look ?? PLAIN).place.top), width: share((look ?? PLAIN).place.width), height: share((look ?? PLAIN).place.height) }}
         />
       ) : null}
     </span>
@@ -71,7 +93,7 @@ export function TickerLogo({ ticker, name, profile, size = 28, className, pictur
       label={initialsOf(ticker, name)}
       srcs={srcs}
       size={size}
-      optimized
+      judgeShape
       className={className}
       from={sources.map((s) => s.source).join(" ")}
     />
@@ -83,7 +105,7 @@ export function TickerLogo({ ticker, name, profile, size = 28, className, pictur
 export function SourceLogo({ name, size = 20, className, domain }: { name: string; size?: number; className?: string; domain?: string | null }) {
   const path = sourceLogoPath(name);
   const srcs = [...(path ? [path] : []), ...(domain ? [domainLogoUrl(domain)] : [])];
-  return <Circle key={srcs.join(" ")} label={sourceInitials(name)} srcs={srcs} size={size} optimized={Boolean(domain)} className={className} />;
+  return <Circle key={srcs.join(" ")} label={sourceInitials(name)} srcs={srcs} size={size} judgeShape={Boolean(domain)} className={className} />;
 }
 
 /** A headline's picture (News cards): the story's own through the image route; without one, or when it fails to load, the

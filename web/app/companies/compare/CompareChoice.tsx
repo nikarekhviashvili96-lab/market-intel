@@ -25,7 +25,7 @@ async function askFor(ticker: string): Promise<string | null> {
   return body.error ?? null;
 }
 
-const words = (text: string) => ` ${text.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim()}`;
+const words = (text: string) => ` ${text.toUpperCase().replace(/['’]/g, "").replace(/[^A-Z0-9]+/g, " ").trim()}`;
 
 /** `chosen`: the companies as the address names them; `tail`: the rest of the address; `left`: how long one of them may still be on its way. */
 export default function CompareChoice({ chosen, tail, mine, most, left }: { chosen: string[]; tail: string; mine: CompanySuggestion[]; most: number; left: number | null }) {
@@ -38,7 +38,7 @@ export default function CompareChoice({ chosen, tail, mine, most, left }: { chos
   const open = mine.filter(({ symbol }) => !chosen.includes(symbol));
   const offered = (typed: string) => {
     const asked = words(typed);
-    return open.filter((one) => asked === " " || words(one.symbol).startsWith(asked) || words(one.name).includes(asked)).slice(0, MOST_ROWS);
+    return open.filter((one) => asked === " " || words(one.symbol).startsWith(asked) || words(one.name).includes(asked) || words(one.legal ?? "").includes(asked)).slice(0, MOST_ROWS);
   };
 
   async function choose({ symbol, suggestion }: Taken<CompanySuggestion>): Promise<null | "keep"> {

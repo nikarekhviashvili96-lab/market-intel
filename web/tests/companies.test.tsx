@@ -638,7 +638,7 @@ describe("the address and the reads", () => {
     const answered = { id: 902, addition_id: wish.id, company_id: TOOL.id, ended_at: "2026-12-20T11:00:00Z", outcome: "already on the site", detail: null };
     for (const additions of [[wish], [wish, later]]) {
       const found = await loadCompany(api({ ...tables, additions, readings: [...tables.readings, answered] }), { ticker: "ZZ-OLD" });
-      expect(found.is === "company" && found.stored.company.name).toBe("Invented Tools Company");
+      expect(found.is === "company" && found.stored.company.name).toBe("Invented Tools");
     }
     const waiting = await loadCompany(api({ ...tables, additions: [wish] }), { ticker: "ZZ-OLD" });
     expect(waiting).toMatchObject({ is: "waiting", ticker: "ZZ.OLD", reading: null });

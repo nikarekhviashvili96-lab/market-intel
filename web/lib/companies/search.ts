@@ -5,13 +5,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CompanyAnswer } from "./ask";
 import { linkOf } from "./list";
 import { schema, type CompanyRow } from "./load";
+import { readableName } from "./names";
 
 const MOST_LETTERS = 40;
 type Row = { source: string; ticker: string; name: string; exchange: string | null; site_id: string | null; site_ticker: string | null };
 
-/** What is typed, as it may reach the database: letters, digits and single spaces; everything else only parts two words. */
+/** What is typed, as it may reach the database: letters, digits and single spaces; everything else only parts two words, but an apostrophe
+ *  parts nothing: "McDonald's" is "MCDONALDS CORP" in the SEC's list. */
 export const cleanQuery = (raw: unknown): string =>
-  typeof raw === "string" ? raw.slice(0, MOST_LETTERS).toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim() : "";
+  typeof raw === "string" ? raw.slice(0, MOST_LETTERS).toUpperCase().replace(/['’]/g, "").replace(/[^A-Z0-9]+/g, " ").trim() : "";
 
 /** Before the migration has run there is no such function: then nothing is suggested, and the box works by the ticker as before. */
 const NOT_THERE = ["PGRST202", "42883"];
@@ -31,9 +33,10 @@ export async function searchCompanies(supabase: SupabaseClient, raw: unknown): P
     suggestions: (data as Row[]).map((row) => ({
       source: row.source,
       symbol: row.ticker,
-      name: row.name,
+      name: readableName(row.name),
+      legal: row.name,
       exchange: row.exchange,
-      site: row.site_id ? { href: linkOf({ id: row.site_id, name: row.name, ticker: row.site_ticker }).href, ticker: row.site_ticker, comparison: compared.has(row.site_id) } : null,
+      site: row.site_id ? { href: linkOf({ id: row.site_id, name: readableName(row.name), ticker: row.site_ticker }).href, ticker: row.site_ticker, comparison: compared.has(row.site_id) } : null,
     })),
   };
 }

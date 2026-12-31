@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { github, listRuns } from "@/lib/newsletter-generate";
 import { MOST_A_DAY, OPEN_MS } from "./ask";
 import { every, sameTicker, schema, type CompanyRow } from "./load";
+import { withReadableName } from "./names";
 
 const WORKFLOW = "companies.yml";
 /** GitHub lists a new run some seconds after its start: for so long a second press is held by the stored wish. */
@@ -21,7 +22,7 @@ export async function onTheSite(supabase: SupabaseClient, ticker: string): Promi
   const { data, error } = await table(supabase, "company_list").select("*").eq("ticker", sameTicker(ticker));
   if (error) throw new Error("the companies could not be read");
   // two can carry one ticker after a renaming: one on his list is the one meant
-  return (data as CompanyRow[]).sort((a, b) => Number(a.for_comparison ?? false) - Number(b.for_comparison ?? false))[0] ?? null;
+  return (data as CompanyRow[]).map(withReadableName).sort((a, b) => Number(a.for_comparison ?? false) - Number(b.for_comparison ?? false))[0] ?? null;
 }
 
 /** Whether the SEC's list, as the job stored it, has this ticker. Throws when it cannot be read. */

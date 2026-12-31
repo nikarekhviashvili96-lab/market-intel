@@ -242,8 +242,8 @@ Three rules that hold for the home page Today and for no other page until the ow
 
 ### Logo tile
 - Same tile for every company: 24–30px square, radius 6, 1px `rule` border, neutral fill (`#222222` dark, `#EEEEEB` light).
-- Real logo as `<img>` at 70% of the tile, `object-fit: contain`. In dark, `filter: saturate(0.8) brightness(0.95)`.
-- Fallback: first two letters of the ticker, 600 weight, ink2.
+- A loaded logo stands on a white tile (`--logo-light`), in dark the same; a white or very light mark on a transparent ground gets the dark tile (`--logo-dark`, `#222529`), decided by the picture's own pixels (`web/lib/logo-look.ts`), never by a list. Its empty edge is cut: a square mark covers 74% of the tile's side, a wide one up to 88%; a picture with its own coloured ground fills the tile. No filter in dark (owner, 2026-12-31, D-764).
+- Fallback: two letters, 600 weight, ink2, on the neutral fill. They fade out when a logo is shown; an almost empty picture counts as failed.
 - Placed left of ticker + company name, 10–12px gap. Tables: 24px; watchlists: 30px; phone list: 30px; dark Overview: 20px.
 
 ### Sparkline (1Y)

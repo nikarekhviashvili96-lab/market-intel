@@ -26,6 +26,7 @@ import AnalystTrend from "./AnalystTrend";
 import BackLink from "@/app/components/BackLink";
 import { FinancialBars, PriceChart } from "./lazy-charts";
 import WatchButton from "./WatchButton";
+import { readableName } from "@/lib/companies/names";
 import { shownTitle } from "@/lib/shown-title";
 
 type Params = Promise<{ symbol: string }>;
@@ -112,6 +113,8 @@ async function CompanyPage({ params }: { params: Params }) {
   }
   const { view: v, chart, usdRate } = data;
   const isIndex = v.kind === "index";
+  // the everyday name in the head; the source's own stands in its description and when the name is pointed at (D-764)
+  const name = v.kind === "stock" ? readableName(v.name) : v.name;
   const level = (x: number | null) => (isIndex ? (x === null ? DASH : x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : moneyIn(x, v.currency));
   const range = (lo: number | null, hi: number | null) => (lo === null || hi === null ? DASH : `${level(lo)} – ${level(hi)}`);
   const sign = signOfChange(v.changePct);
@@ -166,9 +169,9 @@ async function CompanyPage({ params }: { params: Params }) {
       {/* the page's first card: who it is at the left, the price at the right */}
       <header className={cn(CARD, "flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between")} data-testid="company-header">
         <div className="flex min-w-0 items-start gap-4">
-          <TickerLogo ticker={v.symbol} name={v.name} profile={data.logo} size={52} />
+          <TickerLogo ticker={v.symbol} name={name} profile={data.logo} size={52} />
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className={cn("type-page-title min-w-0 break-words", keepCase(v.name))}>{v.name}</h1>
+            <h1 className={cn("type-page-title min-w-0 break-words", keepCase(name))} title={v.name}>{name}</h1>
             <p className="type-body text-ink-2">
               <span className="font-semibold text-foreground">{v.symbol}</span>
               {v.exchange ? ` · ${v.exchange}` : ""}

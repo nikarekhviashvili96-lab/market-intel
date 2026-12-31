@@ -44,7 +44,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
 
         await page.goto("/company/MSFT");
         await expect(page.getByTestId("company-header")).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Microsoft Corporation");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Microsoft");
         await expect(page.getByTestId("usd-value")).toHaveCount(0); // already in dollars
         await expect(page.getByTestId("profile")).toContainText("223,000");
         await page.getByTestId("range-1Y").click();
@@ -73,7 +73,7 @@ test("a ticker on the Watchlist opens its company page", async ({ page }) => {
   await expect(page.getByTestId("watchlist")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("watchlist").getByRole("link", { name: "MSFT", exact: true }).click();
   await page.waitForURL("**/company/MSFT");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Microsoft Corporation", { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Microsoft", { timeout: 30_000 });
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Portfolio" })).toHaveAttribute("aria-current", "page");
 });
 

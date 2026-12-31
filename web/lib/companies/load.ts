@@ -9,6 +9,7 @@ import { readObservations } from "@/lib/load-many";
 import type { Point } from "@/lib/observations";
 import { sameTicker } from "./ask";
 import { waitingOf } from "./list";
+import { withReadableName } from "./names";
 import { LIST_MEASURES } from "./overview";
 import { PEER_MEASURES, proposePeers } from "./peer-rules";
 import type { Unit } from "./words";
@@ -17,7 +18,9 @@ export { sameTicker };
 
 export type CompanyRow = {
   id: string;
+  /** Its everyday name (./names); `legal` is the one the source gives, which the list's rows carry in `name`. */
   name: string;
+  legal?: string;
   ticker: string | null;
   year_end_month: number;
   kind: "ordinary" | "financial";
@@ -158,6 +161,9 @@ export const every = <T,>(db: Db, table: string, columns: string, order: string[
 
 export type Listed = { companies: CompanyRow[]; readings: Reading[]; wishes: Wish[]; industries: Industry[] };
 
+/** Every company of the site, with its everyday name. */
+const companiesOf = async (db: Db): Promise<CompanyRow[]> => (await every<CompanyRow>(db, "company_list", COMPANY, ["name", "id"], (query) => query)).map(withReadableName);
+
 /** The companies on his list, and the ones he asked for it: what was only read for a comparison is not among them. */
 const onList = <T extends { for_comparison?: boolean }>(rows: T[]): T[] => rows.filter((row) => !row.for_comparison);
 
@@ -166,7 +172,7 @@ export async function loadList(supabase: SupabaseClient): Promise<Listed | null>
   const db = schema(supabase);
   try {
     const [companies, readings, wishes, industries] = await Promise.all([
-      every<CompanyRow>(db, "company_list", COMPANY, ["name", "id"], (query) => query),
+      companiesOf(db),
       every<Reading>(db, "readings", READING, ["-ended_at", "-id"], (query) => query),
       every<Wish>(db, "additions", WISH, ["-created_at", "id"], (query) => query),
       every<Industry>(db, "industries_current", "company_id, playbook", ["company_id"], (query) => query),
@@ -208,7 +214,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
   try {
     const listed = db.from("company_list").select(COMPANY);
     // two companies can carry one ticker after a renaming: the one with the newer report is meant
-    const found = await rows<CompanyRow>("id" in wanted ? listed.eq("id", wanted.id) : listed.eq("ticker", wanted.ticker));
+    const found = (await rows<CompanyRow>("id" in wanted ? listed.eq("id", wanted.id) : listed.eq("ticker", wanted.ticker))).map(withReadableName);
     const company = found.sort((a, b) => (b.latest_filed ?? "").localeCompare(a.latest_filed ?? ""))[0];
     if (company) return await loadFound(db, company, quarterly);
     if ("id" in wanted) return { is: "nothing" };
@@ -217,7 +223,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
     const answers = (await Promise.all(chunked(wishes.map((w) => w.id), 150).map((ids) => every<Reading>(db, "readings", READING, ["-ended_at", "-id"], (query) => query.in("addition_id", ids))))).flat();
     // a company renamed since, or asked for by the ticker of another share class: the answer to the wish names it
     const named = answers.find((r) => r.company_id !== null && (r.outcome === "stored" || r.outcome === ALREADY))?.company_id;
-    const [renamed] = named ? await rows<CompanyRow>(db.from("company_list").select(COMPANY).eq("id", named)) : [];
+    const [renamed] = named ? (await rows<CompanyRow>(db.from("company_list").select(COMPANY).eq("id", named))).map(withReadableName) : [];
     if (renamed) return await loadFound(db, renamed, quarterly);
     const reading = answers.find((r) => r.addition_id === wishes[0].id) ?? null;
     return { is: "waiting", ticker: wishes[0].ticker, asked: wishes[0].created_at, reading };
@@ -249,7 +255,7 @@ async function loadLinks(db: Db, measures: { id: number }[]): Promise<Map<number
 
 async function loadPeers(db: Db, own: CompanyRow): Promise<PeerRows> {
   const [companies, industries, his] = await Promise.all([
-    every<CompanyRow>(db, "company_list", COMPANY, ["name", "id"], (query) => query),
+    companiesOf(db),
     every<Omit<IndustryRow, "reason" | "created_by">>(db, "industries_current", "company_id, playbook, second_playbook", ["company_id"], (query) => query),
     // his own set only: nothing writes a stored proposal yet
     rows<{ place: number; peer_id: string; created_by: string | null }>(db.from("peers_current").select("place, peer_id, created_by").eq("company_id", own.id)),
@@ -319,7 +325,7 @@ async function loadAsked(db: Db, tickers: string[], companies: CompanyRow[], now
   if (!wishes.length) return new Map();
   const [answers, names] = await Promise.all([
     Promise.all(chunked(wishes.map((w) => w.id), 150).map((ids) => every<Reading>(db, "readings", READING, ["-ended_at", "-id"], (query) => query.in("addition_id", ids)))).then((all) => all.flat()),
-    rows<{ ticker: string; name: string }>(db.from("listings_current").select("ticker, name").in("ticker", tickers)).catch(() => []),
+    rows<{ ticker: string; name: string }>(db.from("listings_current").select("ticker, name").in("ticker", tickers)).then((all) => all.map(withReadableName)).catch(() => []),
   ]);
   return new Map(tickers.flatMap((ticker): [string, CompanyRow | Waiting][] => {
     const his = wishes.filter((wish) => sameTicker(wish.ticker) === ticker); // the newest first
@@ -339,7 +345,7 @@ async function loadAsked(db: Db, tickers: string[], companies: CompanyRow[], now
 export async function loadCompared(supabase: SupabaseClient, wanted: readonly string[], most = 4, now = new Date(), quarterly = false): Promise<Compared | null> {
   const db = schema(supabase);
   try {
-    const companies = await every<CompanyRow>(db, "company_list", COMPANY, ["name", "id"], (query) => query);
+    const companies = await companiesOf(db);
     // two companies can carry one ticker after a renaming: the one with the newer report is meant
     const named = wanted.map((name) => companies.filter((c) => c.id === name || c.ticker === name).sort((a, b) => (b.latest_filed ?? "").localeCompare(a.latest_filed ?? ""))[0] as CompanyRow | undefined);
     const asked = await loadAsked(db, wanted.filter((name, i) => !named[i] && !UUID.test(name)), companies, now);
