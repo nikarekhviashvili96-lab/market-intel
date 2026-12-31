@@ -76,7 +76,7 @@ function blocks(stored: Stored, page: Page, rows: ReadonlyMap<string, Row>, pric
 }
 
 const UNITS_IN_DOLLARS = new Set(["revenue_shown", "free_cash_flow"]);
-/** The four large figures at the newest period. `before`: what it was, and when. */
+/** The five large figures at the newest period. `before`: what it was, and when. */
 function tilesOf(rows: ReadonlyMap<string, Row>, currency: boolean, about: { grew: string; before: ((row: Row) => string | null) | null; from: string; to: string }): Tile[] {
   return TILES.flatMap((id): Tile[] => {
     const row = rows.get(id);

@@ -94,7 +94,7 @@ export function buildQuarters(stored: Stored, last = LAST): Quarters | null {
       ],
     };
   };
-  const rowOf = (kind: "line" | "measure", id: string, label: string, words: string): Row => {
+  const rowOf = (kind: "line" | "measure", id: string, label: string, words: string, everyday?: string | null): Row => {
     const stands = periods.map((p) => at.get(`${kind}|${id}|${p.end}`));
     const told = periods.map((p, i): [Cell, Detail] => {
       const [q, cell, detail] = [stands[i], cellOf(stands[i]), detailOf(stands[i], p)];
@@ -104,7 +104,7 @@ export function buildQuarters(stored: Stored, last = LAST): Quarters | null {
       return [written, { ...detail, text: written.full, notes: [noteBelowZero(below), ...detail.notes] }];
     });
     const any = stands.find((q) => q !== undefined);
-    return { id, label, words, cells: told.map(([cell]) => cell), details: told.map(([, detail]) => detail).reverse(), over: any && overOf(any) };
+    return { id, label, short: everyday ?? undefined, measure: kind === "measure", words, cells: told.map(([cell]) => cell), details: told.map(([, detail]) => detail).reverse(), over: any && overOf(any) };
   };
 
   const ids = (kind: QuarterRow["kind"], order: string[]): string[] => [...new Set(all.flatMap((q) => (q.kind === kind ? [q.item_id] : [])))].sort((a, b) => place(order, a) - place(order, b) || a.localeCompare(b));
@@ -113,7 +113,7 @@ export function buildQuarters(stored: Stored, last = LAST): Quarters | null {
     const version = periods.findLast((p) => measure(id, p.end))?.end;
     const made = stored.definitions.filter((d) => d.id === id).sort((a, b) => b.version - a.version);
     const definition = made.find((d) => d.version === (version && measure(id, version)?.item_version)) ?? made[0];
-    return definition ? [[id, rowOf("measure", id, definition.label, definition.words)]] : [];
+    return definition ? [[id, rowOf("measure", id, definition.label, definition.words, definition.short)]] : [];
   }));
   const standing = ids("line", LINE_ORDER).flatMap((id) => {
     const line = lines.get(id);

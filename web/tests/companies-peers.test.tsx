@@ -122,7 +122,9 @@ describe("the block on the page", () => {
     // ZZBOLT's margin is higher, and rests on a failed check; ZZGEAR has more cash than debt
     expect(top).toEqual({ revenue_shown: [], revenue_growth: ["ZZRAIL"], operating_margin: ["ZZGEAR"], return_on_operating_assets: ["ZZGEAR"], net_debt_to_ebitda: ["ZZGEAR"], free_cash_flow_margin: ["ZZGEAR", "ZZPUMP"] });
     expect([...block.querySelectorAll("[data-best]")].map((el) => el.textContent)).toEqual(Array(6).fill("best"));
-    expect(peers.failed).toEqual(["ZZTOOL: Revenue growth over one year, Return on operating assets, plain", "ZZBOLT: Operating margin"]);
+    expect(peers.failed).toEqual(["ZZTOOL: Revenue growth, Return on capital", "ZZBOLT: Operating margin"]);
+    // the everyday names on the page, the exact ones behind the tap (D-762)
+    expect([...block.querySelectorAll("tbody th")].map((th) => th.textContent)).toEqual(["Revenue", "Revenue growth", "Operating margin", "Return on capital", "Net debt to EBITDA", "Free cash flow margin"]);
     expect(block.querySelector('[data-testid="peers-failed"]')!.textContent).toContain("never marked as best");
   });
   it("every company has its tile, in the table's heads and on the phone's buttons; one without a ticker has initials and no picture", async () => {
@@ -191,7 +193,7 @@ describe("the block on the page", () => {
     const { peers, doc, block } = await opened(six, ["peers_current"]);
     expect(peers).toBeNull();
     expect(block.textContent).toContain("cannot be shown now");
-    expect(doc.querySelectorAll('[data-testid="tile"]')).toHaveLength(4);
+    expect(doc.querySelectorAll('[data-testid="tile"]')).toHaveLength(5);
   });
   it("the way to Compare: the company and its first three, only when that page exists", async () => {
     expect(compareHref(["A", "B", null, "C", "D", "E"], true)).toBe("/companies/compare?companies=A,B,C,D");

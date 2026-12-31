@@ -41,13 +41,16 @@ export type Period = { key: string; year: number | null; head: string; name: str
  *  begin with the newest period. */
 export type Detail = { period: string; text: string; empty: boolean; from: [line: string, value: string][]; reports: number[]; notes: string[] };
 export type Cell = { text: string; full: string; value: number | null; reason: string | null; restated: boolean; failed: string[]; /** A quarter no report gives: made from year-to-date figures. */ calculated?: boolean };
-export type Row = { id: string; label: string; words: string; cells: Cell[]; details: Detail[]; /** In the quarterly view: what the row's values are over, where it is not simply the quarter. */ over?: string };
+export type Row = { id: string; label: string; /** The everyday name, where the definition has one. */ short?: string; /** The row is a measure of the whole company, and `id` its name in the registry. */ measure?: boolean; words: string; cells: Cell[]; details: Detail[]; /** In the quarterly view: what the row's values are over, where it is not simply the quarter. */ over?: string };
 export type Report = { text: string; filed: string; amended: boolean; href: string | null };
 export type FailedCheck = { name: string; day: string; difference: string; reports: number[]; /** The fiscal years whose shown figures rest on it. */ touches: string[] };
-/** One of the four large figures on top: the last fiscal year's stored value, what it was the year before, and the five years as a small line. */
+/** One of the five large figures on top: the last fiscal year's stored value, what it was the year before, and the five years as a small line. */
 export type Tile = { row: Row; text: string; /** Words stand where a number would mislead. */ words: boolean; change: string | null; points: (number | null)[]; from: string; to: string };
-/** The four large figures, in this order; the charts draw `MARGINS`. */
-export const TILES = ["revenue_shown", "operating_margin", "free_cash_flow", "net_debt_to_ebitda"];
+/** What a press on a row's name or figure opens: the everyday name, and the exact one where it is another. */
+export const ofRow = ({ id, label, short, measure, words, details }: Row) => ({ label: short ?? label, exact: short && short !== label ? label : undefined, measure: measure ? id : undefined, words, details });
+
+/** The five large figures, in this order; the charts draw `MARGINS`. */
+export const TILES = ["revenue_shown", "operating_margin", "return_on_operating_assets", "free_cash_flow", "net_debt_to_ebitda"];
 export const MARGINS = ["gross_margin", "operating_margin", "free_cash_flow_margin"];
 /** The few rows of Quality and debt that stand on the main view; all the others stand under "More detail". */
 export const MAIN_ROWS = ["cash_against_profit", "return_on_operating_assets", "return_on_operating_assets_leases", "net_debt", "net_debt_to_ebitda", "cover"];
@@ -99,7 +102,6 @@ export type Page = {
   summary: string[] | null;
   business: Row[];
   /** The one table under the charts of Business: its rows with a figure, then the margins, the last twelve months beside the years. */
-  businessTable: Row[];
   /** null: none is stored; a text: one segment only, said in a sentence. */
   segments: Segments | string | null;
   quality: Row[];
@@ -258,7 +260,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
         const [detail, words] = [detailOf(stands[i], p), below(stands[i], p)];
         return { end: p.end, detail: words ? { ...detail, text: cells[i].full, notes: [noteBelowZero(words), ...detail.notes] } : detail };
       });
-      return { id: d.id, label: said.label, words: said.words, cells, details: details.sort((a, b) => b.end.localeCompare(a.end)).map((one) => one.detail) };
+      return { id: d.id, label: said.label, short: said.short ?? undefined, measure: true, words: said.words, cells, details: details.sort((a, b) => b.end.localeCompare(a.end)).map((one) => one.detail) };
     });
 
   // ── the blocks
@@ -285,7 +287,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
   const taken = books.flatMap((book, i) => calculated(book).filter((m) => !books.slice(0, i).some((before) => before.measures.some((o) => o.id === m.id))).map((measure) => ({
     book, measure, row: rowOfMeasure(measure), reference: referenceOf(stored.company.industry_code, measure),
   })));
-  const labelsOf = (same: typeof taken): string[] => same.map(({ row }) => row.label);
+  const labelsOf = (same: typeof taken): string[] => same.map(({ row }) => row.short ?? row.label);
   const industryBlock: Industry = {
     books: books.map((book) => ({
       book, draft: isDraft(book),
@@ -392,7 +394,6 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
   const some = (row: Row | undefined): Row | null => (row && row.cells.some((c) => c.value !== null || saysNoMeaning(row.id, c.reason)) ? row : null);
   const over = (id: string): Row | null => some(rowsOf(versions.filter((d) => d.id === id && whole.some((m) => m.measure_id === id)), years)[0]);
   const business = rowsOf(at("business"), all);
-  const marginRows = MARGINS.flatMap((id) => some(rowsOf(versions.filter((d) => d.id === id && whole.some((m) => m.measure_id === id)), all)[0]) ?? []);
   const lastYear = years.at(-1);
   const before = years.at(-2);
   const tiles = TILES.flatMap((id): Tile[] => {
@@ -426,14 +427,13 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     years, twelve, reports,
     summary: writeSummary(sentences),
     business,
-    businessTable: [...business.filter((row) => !MARGINS.includes(row.id) && some(row)), ...marginRows],
     segments: buildSegments(stored, { years, measure: (id, segment, year) => cellOf.get(`${id}|${segment ?? ""}|${year}`), detail: detailOf, reportOf, byAge, line: (id) => lines.get(id) }),
     quality: rowsOf(quality.filter((d) => !isDebt(d) && !isOneOff(d)), near),
     debt: rowsOf(quality.filter(isDebt), near),
     oneOffs: {
       // on the main view stand those with a figure in the two years it shows; one named only in an older year stands under "More detail"
       named: oneOffs.filter((row) => row.cells.some((c) => c.value !== null)),
-      none: group(nothing, (row) => reasonsOf.get(row)!.join("; ")).map((same) => ({ reason: reasonsOf.get(same[0])!.join("; "), labels: same.map((row) => row.label.replace(/^One-off: /, "")) })),
+      none: group(nothing, (row) => reasonsOf.get(row)!.join("; ")).map((same) => ({ reason: reasonsOf.get(same[0])!.join("; "), labels: same.map((row) => row.short ?? row.label.replace(/^One-off: /, "")) })),
     },
     industry: industryBlock,
     cash: rowsOf(at("where the cash went"), years),
