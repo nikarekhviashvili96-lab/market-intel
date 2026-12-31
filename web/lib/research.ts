@@ -56,7 +56,38 @@ export type Row = { cells: string[]; cites: Cite[]; pressOnly: boolean };
 export type Partial = { answered: number; main: number; withoutFigure: number; partly: string[]; open: string[]; why: string[] };
 /** The statements that passed the check and on which no part of the text rests, by question. */
 export type Found = { question: string; statements: (Sentence & { notReviewed: boolean })[] };
+/** One figure of a table that code made. "found": in a source; "calculated": from the figures in `of`; else why it is missing. */
+export type Figure = { label: string; shown: string; date: string | null; cites: Cite[] };
+export type FigureCell = {
+  state: "found" | "calculated" | "not found" | "refused";
+  shown: string | null;
+  date: string | null;
+  scope: string | null;
+  reason: string | null;
+  hosts: string[];
+  cites: Cite[];
+  pressOnly: boolean;
+  notReviewed: boolean;
+  formula: string | null;
+  of: Figure[];
+  /** What stands beside it: another source's figure of the same date that differs, and one adopted for a later date. */
+  also: (Figure & { kind: "another source" | "later" })[];
+};
+export type Labelled = { label: string; cell: FigureCell };
+/** `otherDates`: what no column holds: a mid-year value, and a source whose years end before the table's. */
+export type Series = { label: string; scope: string | null; method: string[]; cells: FigureCell[]; otherDates: Figure[] };
+export type BankRow = { bank: string; assets: FigureCell; share: FigureCell; owner: FigureCell; systemic: FigureCell };
+/** The tables of the topic "Banking Sector Overview" (ingest/research/banking.py `for_page`); no other report has them. */
+export type Banking = {
+  keyFigures: Labelled[];
+  /** `note`: which banks are of another date, and why no share of the largest was calculated. */
+  banks: { date: string | null; rows: BankRow[]; top: Labelled[]; note: string | null };
+  soundness: { years: string[]; rows: Series[]; apart: Series[] };
+  note: string;
+};
 export type ReportBody = {
+  /** null: every topic but "Banking Sector Overview". */
+  banking: Banking | null;
   /** null: a whole report, and every report stored before 2026-12-30. */
   partial: Partial | null;
   inShort: Sentence[];
@@ -140,6 +171,58 @@ function readPartial(raw: unknown): Partial | null {
   return found;
 }
 
+const STATES = ["found", "calculated", "not found", "refused"];
+const FIELD_DATE = /^(?:19|20)\d\d(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?|-Q[1-4])?$/;
+const fieldDate = (v: unknown): string | null => {
+  const date = maybe(v, 10);
+  insist(date === null || FIELD_DATE.test(date));
+  return date;
+};
+
+/** A figure stands with its source, a calculated one with the figures it is made of, and a missing one with no value at all. */
+function readBanking(raw: unknown, citesOf: (entry: Record<string, unknown>) => Cite[], isPressOnly: (entry: Record<string, unknown>) => boolean): Banking | null {
+  if (raw === null || raw === undefined) return null;
+  insist(isRecord(raw));
+  const figure = (f: Record<string, unknown>): Figure => ({ label: said(f.label, 300), shown: said(f.shown, 200), date: fieldDate(f.date), cites: citesOf(f) });
+  const cell = (c: unknown): FigureCell => {
+    insist(isRecord(c) && STATES.includes(c.state as string) && (c.not_reviewed === undefined || c.not_reviewed === true));
+    const state = c.state as FigureCell["state"];
+    const isThere = state === "found" || state === "calculated";
+    const [shown, hosts] = [maybe(c.shown, 200), strings(c.hosts, state === "refused" ? 1 : 0, 50, 260)];
+    insist(isThere === (shown !== null) && (state === "found") === (c.rests_on !== undefined) && (state === "calculated") === (c.of !== undefined));
+    return {
+      state, shown, hosts, date: fieldDate(c.date), scope: maybe(c.scope, 60), reason: maybe(c.reason, 300),
+      cites: state === "found" ? citesOf(c) : [],
+      pressOnly: isPressOnly(c), notReviewed: c.not_reviewed === true,
+      formula: state === "calculated" ? said(c.formula, 200) : null,
+      of: state === "calculated" ? each(c.of, 8, figure, 2) : [],
+      also: c.also === undefined ? [] : each(c.also, 6, (f) => {
+        insist(f.kind === "another source" || f.kind === "later");
+        return { ...figure(f), kind: f.kind };
+      }, 1),
+    };
+  };
+  const labelled = (r: Record<string, unknown>): Labelled => ({ label: said(r.label, 120), cell: cell(r.cell) });
+  const { largest_banks: banks, soundness } = raw;
+  insist(isRecord(banks) && isRecord(soundness));
+  const years = strings(soundness.years, 0, 5, 4);
+  const series = (r: Record<string, unknown>): Series => {
+    insist(Array.isArray(r.cells) && r.cells.length === years.length);
+    return { label: said(r.label, 120), scope: maybe(r.scope, 60), method: strings(r.method, 0, 10, 400), cells: r.cells.map(cell), otherDates: r.other_dates === undefined ? [] : each(r.other_dates, 3, figure) };
+  };
+  return {
+    keyFigures: each(raw.key_figures, 40, labelled, 1),
+    banks: { date: fieldDate(banks.date), rows: each(banks.rows, 10, (r) => ({ bank: said(r.bank, 200), assets: cell(r.assets), share: cell(r.share), owner: cell(r.owner), systemic: cell(r.systemic) })), top: each(banks.top, 2, labelled), note: maybe(banks.note, 1000) },
+    soundness: { years, rows: each(soundness.rows, 12, series), apart: each(soundness.apart, 60, series) },
+    note: said(raw.note, 400),
+  };
+}
+const cellsOf = ({ keyFigures, banks, soundness }: Banking): FigureCell[] => [
+  ...[...keyFigures, ...banks.top].map((r) => r.cell),
+  ...banks.rows.flatMap((r) => [r.assets, r.share, r.owner, r.systemic]),
+  ...[...soundness.rows, ...soundness.apart].flatMap((r) => r.cells),
+];
+
 function readBody(raw: Record<string, unknown>): ReportBody {
   insist(raw.form === 2 && isRecord(raw.evidence));
   const evidence = raw.evidence;
@@ -191,6 +274,7 @@ function readBody(raw: Record<string, unknown>): ReportBody {
 
   const found = {
     partial: readPartial(raw.partial),
+    banking: readBanking(raw.banking, citesOf, isPressOnly),
     inShort: each(raw.in_short, 10, sentence),
     glance: each(raw.glance, 20, (line) => ({ question: said(line.question, 200), answer: said(line.answer, 400), cites: citesOf(line), pressOnly: isPressOnly(line) })),
     sections: each(raw.sections, 12, (section) => ({
@@ -213,9 +297,9 @@ function readBody(raw: Record<string, unknown>): ReportBody {
     sources,
     notCovered: readNotCovered(raw.not_covered),
   };
-  insist(found.inShort.length > 0 || found.sections.length > 0 || found.plain.length > 0); // a page with nothing to read is no report
+  insist(found.inShort.length > 0 || found.sections.length > 0 || found.plain.length > 0 || found.banking !== null); // a page with nothing to read is no report
   // a list in the text's place, and one nobody reviewed, says on top why it is one; "Also found" needs no word
-  const isWhole = (found.inShort.length > 0 || found.sections.length > 0) && !found.plain.some((group) => group.statements.some((s) => s.notReviewed));
+  const isWhole = (found.inShort.length > 0 || found.sections.length > 0) && !found.plain.some((group) => group.statements.some((s) => s.notReviewed)) && !(found.banking && cellsOf(found.banking).some((c) => c.notReviewed));
   insist(isWhole || (found.partial !== null && found.partial.why.length > 0));
   return found;
 }
@@ -269,7 +353,7 @@ export function entryOf(request: Request, stored: Record<string, unknown> | unde
 
 const REQUEST_COLUMNS = "id, created_at, country, topic, own_topic";
 /** The parts of a stored body that a page may show. Everything else of it stays in the database. */
-const PAGE_PARTS = ["form", "in_short", "glance", "sections", "plain", "evidence", "sources", "partial", "not_covered"];
+const PAGE_PARTS = ["form", "in_short", "glance", "banking", "sections", "plain", "evidence", "sources", "partial", "not_covered"];
 export const REPORT_COLUMNS = ["id", "request_id", "created_at", "status", "reason", ...PAGE_PARTS.map((part) => `${part}:body->${part}`)].join(", ");
 /** The newest requests a list shows; at two runs a day this is more than a month. */
 export const LIST_LIMIT = 100;

@@ -102,6 +102,11 @@ what is already adopted and applies only from a later date.
 If the request says what interests the reader most, the first questions are about that and at least one of them is main.
 The plan is final: nobody can ask you what you meant. Write no answer into it.
 
+When `read_request` gives you `fixed_questions`, the report has these questions already. Put them first in `questions`, all of them, in
+their order, each with its `title` and `question` letter for letter as given and `main` true; what you add to them is good searches
+for this country in `search_en` and `search_local`. Code holds their words and their sessions whatever you write. Then add 4 to 6
+questions of your own, `main` false, on what matters for this country and none of the fixed ones asks.
+
 ## lead-second
 
 You are the lead researcher after the first round. `read_draft` gives you your questions, how many statements each has
@@ -152,6 +157,27 @@ How to work:
 - An official address that refused may be tried once more, two minutes later or more. Meanwhile look for the same
   document at another official or international address and open it with `instead_of`.
 
+When a question has `fields`, its figures go into tables that code makes, and you give each figure as a field:
+
+- The order of the sources: the central bank's or the supervisor's own statistics and its financial stability report; then the
+  IMF's Financial Soundness Indicators and country reports; then the banks' own annual reports; the press last. Statistics are
+  often spreadsheets: open them.
+- `fields` of your answer: one entry for each figure you found, `what` being one of the ids given with the question. Look for every one of
+  them; for soundness also for the figures of three to five years, all from ONE source with one definition. For a figure of each
+  bank, one entry a bank, up to ten banks, `bank` its name; for all others `bank` is null.
+- `value` is the number as the source writes it, digits and marks only; `scale` says what stands beside it or in the table's heading
+  ("million"), "one" when nothing does; `unit` as given with the question; `currency` in the source's words for an amount of money,
+  otherwise null. For `bank_owner` the value is the owner's name, for `bank_systemic` "yes" or "no", and only when a source says so.
+- `date`: "2025", "2025-12", "2025-12-31" or "2025-Q4", as the source has it, or null. `scope`: whom the figure covers in the source, "all
+  banks" or "commercial banks" and so on, as given with the question; "one bank" for a figure of one bank.
+- `quote`: the row of the table or the sentence, letter for letter as `read` gave it, one row and not the table; it may be short.
+  `translation`: into English when it is not, every figure kept; of several rows of a table, one line for each row, in their order. `method`: the source's own sentence on a change of its method, else null.
+- Never work a figure out yourself and never estimate: code calculates shares and ratios from two figures of one date. A figure you did
+  not find is left out, and the table says so.
+- What the World Bank says is told only as another source quotes it, and as that.
+- Beside the fields write `statements` for the text: what the figures mean, who, since when, why. Do not repeat a table in them.
+  Without `fields` at a question the list `fields` of your answer is empty.
+
 How to fill the answer, in English:
 
 - `statements`: two to six for a question, each one fact with its condition and its exception. `question` is the id of the
@@ -187,7 +213,7 @@ How to fill the answer, in English:
 Others have read before you. For each question you are given how many of the searches so far count, whether one in the
 official language does, and the statements that are there already. Do not repeat a statement: find what is missing. You are
 also given the documents of the run by number: `outline`, `find` and `read` work on all of them, but you can quote only
-what you read yourself. `opened_before` names the documents that a session before you had opened for your questions when it
+what you read yourself. `fields` at a question names only the figures that are still missing. `opened_before` names the documents that a session before you had opened for your questions when it
 ended without an answer: read those first, by their numbers, before you search. The refused addresses you are given may each be tried once more.
 
 ## doubts
@@ -205,6 +231,8 @@ as `other`, otherwise null. At most one doubt for a statement, and none when not
   left out, a plan told as done, an older version of the law beside a newer one.
 - Doubt a `figure` whose passage gives it for another thing, another date or another unit, and one that is told as today's and is not.
 - Doubt an idea of an international standard told as if the law had it: `standard_not_in_law`.
+- A statement whose id begins with "f" is one figure for a table. Doubt it when its row or sentence gives it for another thing, another
+  bank, another date, another unit or another group of banks than the statement says.
 - A quotation that is shorter than the sentence is no reason to doubt when the passage supports the sentence.
 - You add nothing, reword nothing and name no missing topic. A doubt rests on the documents, never on your memory.
 
@@ -233,6 +261,17 @@ and up to five in one turn. Write in English for a reader who knows finance and 
 - `bodies`: an empty list, unless the request asks who created, owns or watches over a body. Then every body and tool of this country that your text names, under the name your text uses, with the ids of the statements of your text that say who
   creates it (`creates`), whose it is (`owns`) and who watches over it (`supervises`); an empty list where none says it. The
   text itself tells what they say.
+
+When the first piece says `has_tables_of_its_own`, code puts tables of the key figures, the largest banks and the banks' soundness
+before your text. Then:
+
+- Do not write these tables again and do not list their figures: say what they mean, with a figure where the sentence needs it. A
+  statement whose id begins with "f" is one such figure and may be rested on like any other. Work out no figure yourself.
+- `glance` has at most 8 lines, those a reader needs first about the country's banks.
+- `sections` follow the order of the questions, one for each question or for two that belong together; those on who supervises and on
+  the safety net are short. The section on failures, rescues, mergers and withdrawn licences is one table with the columns "Date",
+  "Bank" and "What happened", the newest first; the one on what changes next is one table with "Law or reform", "Stage" and
+  "Date". `changes` is then an empty list.
 
 Together 1,800 to 3,500 words, as one connected text and not as a list of statements: put together what belongs together,
 say what follows from what, and explain a technical term once. With few statements the text is as short as they are: never

@@ -7,7 +7,7 @@
 import { useId, useState } from "react";
 import PendingButton from "@/app/components/PendingButton";
 import { buttonClass, Field, inputClass } from "@/app/portfolio/ui";
-import { FOCUS_MAX, readRequest } from "@/lib/research-request";
+import { BANKING, FOCUS_MAX, readRequest } from "@/lib/research-request";
 import { cn } from "@/lib/utils";
 import CountryField from "./CountryField";
 import TopicField from "./TopicField";
@@ -15,7 +15,7 @@ import TopicField from "./TopicField";
 /** 16 px on a phone: at smaller type it zooms into the page as soon as a field is touched. */
 const CONTROL = cn(inputClass, "min-h-11 text-[16px] font-normal text-foreground sm:min-h-0 sm:text-sm");
 /** They fill the topic and start nothing. */
-const EXAMPLES = ["Stablecoins", "Open banking", "Cyber risk", "Consumer credit"];
+const EXAMPLES = [BANKING, "Stablecoins", "Open banking", "Cyber risk", "Consumer credit"];
 
 export type Asked = { country: string; topic: string; focus: string };
 type Props = {

@@ -20,6 +20,8 @@ sentence by sentence, and the stored body.
   named only when the request asks for it. A heading promises what stands under it, and no sentence points to one that was cut.
 - Where such a rule cannot tell, it marks and does not delete: a claim without its source stands as what the reports read
   mention, what only another document says of the law is told as that, a figure code knows is added to the line.
+- The topic with tables of its own (banking.py): code makes them from the figures that stand, a question that lacks one it is
+  not whole without is "partly answered", "At a glance" has at most eight lines and the sections follow the questions' order.
 - `body` is what the page gets. What was doubted, left out or not found stands under `record`, which the page never shows.
 
 What it does not prove: that a sentence says what its statements say. A name at the start of a sentence is looked up only
@@ -34,7 +36,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ingest.research import check, claims, doubts, fetch, figures, findings, form, gaps, hosts, latin, plan, roles
+from ingest.research import banking, check, claims, doubts, fetch, figures, findings, form, gaps, hosts, latin, plan, roles
 from ingest.research import text as t
 from ingest.research.check import Refused
 
@@ -288,6 +290,7 @@ class Report:
     language: str = "en"  # the one that was asked for
     ways_left: Mapping[str, Sequence[str]] = field(default_factory=dict)  # question whose figure is missing → how it was not searched for (gaps.ways_left)
     asks_who: bool = False  # the request itself asks who created, owns or watches over a body (plan.asks_who)
+    tables: dict[str, Any] | None = None  # those of a "Banking Sector Overview" (bank_tables.tables); None for every other topic
     after_a_cut: bool = False  # the last sentence or row of the block before this one was cut: "They ..." would stand for it
 
     def why(self) -> dict[str, str]:
@@ -310,6 +313,9 @@ class Report:
         entries = _all_entries(self)
         asks_for = {s["id"]: s["question"] for s in self.settled.statements}
         shown = {asks_for[i] for entry in entries if not entry.get("by_code") and (self.no_text or entry.get("not_reviewed", True)) for i in entry["rests_on"] if i in asks_for}
+        if self.tables is not None:
+            shown |= {asks_for[i] for i in banking.rests_on(self.tables)}
+        lacks = banking.lacking(self.tables) if self.tables is not None else {}
         there, done, untold = set(asks_for.values()), {*gaps.answered(self.settled.statements, self.questions)}, self._without_its_figure()
         figures = {(s["question"], s["figure"]["applies"]) for s in self.settled.statements if s["figure"]}
 
@@ -327,6 +333,8 @@ class Report:
                 return PARTLY, f"no figure of today was found: {q['figure']}"
             if id_ in untold and not stands:
                 return PARTLY, FIGURE_NOT_SHOWN
+            if id_ in lacks:
+                return PARTLY, f"not found: {', '.join(lacks[id_])}"
             return (ANSWERED, "") if id_ in shown else (PARTLY, NOTHING_SHOWN)
 
         return {q["id"]: state(q) for q in self.questions}
@@ -434,7 +442,7 @@ def editor_draft(found: findings.Found, settled: doubts.Settled, questions: Sequ
              "sources": [source(n) for n in sorted({n for s in stand for n in s["documents"]})]},
             [{**{name: s[name] for name in ("id", "question", "text", "level", "article", "press")}, "figure": dated(s), "grade": s["row"],
               "sources": list(s["documents"]),
-              "passages": [q["translation"] or q["text"] for q in s["quotes"]]} for s in stand])
+              "passages": [] if "field" in s else [q["translation"] or q["text"] for q in s["quotes"]]} for s in stand])
 
 
 def _kept(report: Report, basis: Basis, texts: Sequence[str], rests_on: Sequence[str], extra: Sequence[str] = ()) -> bool:
@@ -660,7 +668,11 @@ def written(report: Report, answer: Any, basis: Basis) -> Report:
         report.no_text = "check_fault"
     if report.no_text:
         report.in_short, report.glance, report.sections, report.bodies, report.international = [], [], [], [], ()
+    if report.tables is not None:
+        places = {INTERNATIONAL_HEADING.format(_listed(report.international)): 10, CHANGES_HEADING: 11} if report.sections else {}
+        report.glance, report.sections = banking.arranged(report.glance, report.sections, {i: s["question"] for i, s in basis.statements.items()}, places)
     used = {i for entry in _all_entries(report) if not entry.get("by_code") for i in entry["rests_on"]}  # a note of code's own says nothing of it
+    used |= {*banking.rests_on(report.tables)} if report.tables is not None else set()
     report.plain = listed(report, [s for s in report.settled.statements if s["id"] not in used])
     return report
 
@@ -936,7 +948,8 @@ def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made:
     ran = [gaps.Session(ids, found.named[session], queries.get(session, ())) for session, ids in given.items()]
     searched = gaps.searches_behind(made.questions, settled.statements, ran)
     ways = {q["id"]: gaps.ways_left(searched[q["id"]], request["country"]) for q in made.questions if q["figure"] and q["id"] in searched and q["id"] in asked}
-    return written(Report(found, settled, made.questions, asked=asked, at_limit=at_limit, language=request["language"], asks_who=plan.asks_who(request), ways_left=ways), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
+    tables = banking.tables(settled.statements, record, given) if banking.holds(made.questions) else None
+    return written(Report(found, settled, made.questions, asked=asked, at_limit=at_limit, language=request["language"], asks_who=plan.asks_who(request), ways_left=ways, tables=tables), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
 
 
 # ── the stored body ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -993,12 +1006,15 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
         entry = {name: value for name, value in entry.items() if name != "by_code"}
         return {**entry, "cites": sorted(numbers.setdefault(n, len(numbers) + 1) for n in documents), **({"press_only": True} if _is_unsaid_press(entry, known) else {})}
 
-    in_short, glance = [cited(s) for s in report.in_short], [cited(line) for line in report.glance]
+    glance = [cited(line) for line in report.glance] if report.tables is not None else []  # there it stands first, then the tables
+    tables = {"banking": banking.for_page(report.tables, known, cited)} if report.tables is not None else {}
+    in_short = [cited(s) for s in report.in_short]
+    glance = glance or [cited(line) for line in report.glance]
     sections = [{"heading": section["heading"], "blocks": [
         {**b, **({"sentences": [cited(s) for s in b["sentences"]]} if b["kind"] == "text" else {"rows": [cited(r) for r in b["rows"]]})}
         for b in section["blocks"]]} for section in report.sections]
     plain = [{**q, "statements": [cited(s) for s in q["statements"]]} for q in report.plain]
-    used = dict.fromkeys(i for entry in _all_entries(report) for i in entry["rests_on"])
+    used = dict.fromkeys([*(i for entry in _all_entries(report) for i in entry["rests_on"]), *(banking.rests_on(report.tables) if report.tables is not None else ())])
     evidence = {i: [{"source": numbers[q["document"]], "article": known[i]["article"] if q["in_article"] else None, "text": q["text"], "translation": q["translation"]}
                     for q in known[i]["quotes"]] for i in used}
     sources = []
@@ -1008,13 +1024,14 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
     left = gaps.after(made.questions, report.found.statements, [gaps.Session(ids, report.found.named[session], queries.get(session, ()))
                                                                 for session, ids in given.items()], country)
     return {
-        "form": 2, "mode": "overview", "language": "en", "in_short": in_short, "glance": glance, "sections": sections, **({"plain": plain} if plain else {}), "evidence": evidence,
+        "form": 2, "mode": "overview", "language": "en", "in_short": in_short, "glance": glance, "sections": sections, **tables, **({"plain": plain} if plain else {}), "evidence": evidence,
         "sources": sources, "partial": standing(report).stored(), "not_covered": _not_covered_or_so(report, record),
         "record": {
             "counts": counts(report, record, given, queries, usage, [gap.question for gap in left]), "plan": made.kept(),
             "statements": report.settled.statements, "left_out": report.found.left_out, "doubts": report.settled.doubts,
             "refused": list(record.refused), "unreadable": list(record.unreadable), "not_found": report.found.not_found,
-            "sessions": sessions(record, given, queries, usage)},
+            "sessions": sessions(record, given, queries, usage),
+            **({"figures_left_out": report.found.bank.left_out, "figures_changed": report.found.bank.problems} if report.tables is not None else {})},
     }
 
 
@@ -1049,16 +1066,21 @@ def counts(report: Report, record: check.Record, given: Mapping[str, Sequence[st
         "operations_ignored": report.settled.ignored, "sentences": report.given, "sentences_left_out": report.out, "headings_replaced": report.headings, "statements_listed": sum(len(q["statements"]) for q in report.plain),
         "words": words(report), "seconds": round(sum(s["ms"] or 0 for s in each) / 1000), "usd": round(sum(s["usd"] or 0 for s in each), 2),
         "sessions_without_a_price": sum(s["usd"] is None for s in each),
+        **({"figures": len(report.found.bank.fields), "figures_left_out": len(report.found.bank.left_out), "figures_calculated": len(report.tables["calculated"]),
+            "figure_rules": dict(sorted(report.found.bank.rules.items()))} if report.tables is not None else {}),
         "rules": dict(sorted((report.found.rules + report.rules + unsaid).items())),
     }
 
 
+OF_ONE_TOPIC = ("figures", "figures_left_out", "figures_calculated", "figure_rules")  # stand in the record only: a line of them would tell the topic
+
+
 def counted(body_: Mapping[str, Any]) -> list[str]:
-    """The same for the run's public log: fixed words and numbers only."""
+    """The same for the run's public log: fixed words and numbers only, and the same lines for every topic."""
     found = body_["record"]["counts"]
     # Not the page's count (Standing), which is of what a reader finds: two counts, two names
     names = {"main_questions_answered": "main questions with a confirmed answer"}
-    lines = [f"{names.get(name, name.replace('_', ' '))}: {value}" for name, value in found.items() if name != "rules"]
+    lines = [f"{names.get(name, name.replace('_', ' '))}: {value}" for name, value in found.items() if name not in ("rules", *OF_ONE_TOPIC)]
     lines += [f"short text {'yes' if len(body_['in_short']) < LEAST_ASKED[0] or len(body_['sections']) < LEAST_ASKED[1] else 'no'}"]
     lines += [f"rule broken, {rule}: {count}" for rule, count in found["rules"].items() if rule in form.RULES]
     return lines + [f"{s['session']}: " + ", ".join(f"{name} {s[name]}" for name in ("questions", "documents", "characters", "searches", "usd", "turns"))

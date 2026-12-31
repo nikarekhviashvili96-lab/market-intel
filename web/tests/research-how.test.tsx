@@ -7,6 +7,7 @@ import HowItWorks from "@/app/components/research/HowItWorks";
 import HowText, { AGENTS } from "@/app/components/research/HowText";
 import { PARTIAL, PRESS_ONLY } from "@/lib/research";
 import facts from "@/lib/research-how.json";
+import { BANKING } from "@/lib/research-request";
 import { STAGES } from "@/lib/research-stages";
 
 let usual: number | null; // null: the site does not answer
@@ -79,6 +80,14 @@ describe("the text", () => {
     await press();
     const terms = screen.getAllByRole("term").map((term) => term.textContent);
     for (const word of [PARTIAL, PRESS_ONLY, "Not covered", "Calculated"]) expect(terms).toContain(word);
+  });
+
+  it("what is calculated, and in which report: taken from the code that calculates, never that there is none", async () => {
+    show();
+    await press();
+    expect(facts.calculated.length).toBeGreaterThan(0);
+    expect(said()).toContain(`By our program, in “${BANKING}”: ${facts.calculated.join(", ")}.`);
+    expect(said()).not.toMatch(/has none/);
   });
 
   it("how many reports a day: today's number, and the later one only while it is another", async () => {

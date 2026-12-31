@@ -95,6 +95,8 @@ class Record:
     unreadable: Sequence[str] = ()  # what could not be read, as code names it
     refused: Sequence[str] = ()  # the addresses whose site refused: found, but not readable; at most MAX_REFUSED
     refused_more: int = 0  # how many more refused than are named
+    refused_by: Mapping[str, Sequence[str]] = field(default_factory=dict)  # session → those of `refused` it had asked for
+    day: str | None = None  # the run's day, "2026-12-31": that of the document opened last
 
 
 @dataclass(frozen=True)

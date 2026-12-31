@@ -395,7 +395,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("research-empty")).toHaveText("Your reports will appear here.");
       await expect(page.getByTestId("research-when")).toHaveText("Usually ready in about 45 minutes. You can leave the page.");
       await expect(form.getByRole("button", { name: /research|save|start/i }), "one button").toHaveText(["Start research"]);
-      await expect(form, "a choice with one option is not shown").not.toContainText(/mode|language|overview|english/i);
+      await expect(form, "a choice with one option is not shown").not.toContainText(/mode|language|(?<!Banking Sector )overview|english/i);
       await expect(form).toContainText("What you type is sent to a web search. Write nothing private.");
       const [country, topic, focus] = [form.getByLabel("Country"), form.getByRole("combobox", { name: "Topic" }), form.getByLabel("What interests me most")];
       const boxes = await Promise.all([country, topic].map(async (x) => (await x.boundingBox())!));
@@ -420,7 +420,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(topic).toHaveValue("Open banking");
       await topic.fill("");
       const names = form.getByRole("option");
-      await expect(names).toHaveText(["Resolution", "Supervision", "Deposit insurance", "Emergency liquidity", "Crypto", "Payments", "AML"]);
+      await expect(names).toHaveText(["Banking Sector Overview", "Resolution", "Supervision", "Deposit insurance", "Emergency liquidity", "Crypto", "Payments", "AML"]);
       await scan(page, `the open list of topics at ${width} px`);
       await pictures(page, "topics", width);
       await topic.pressSequentially("su");

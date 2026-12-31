@@ -1,0 +1,2806 @@
+{
+ "form": 2,
+ "in_short": [
+  {
+   "text": "The Bank of Freedonia names the three largest banks as systemically important.",
+   "rests_on": [
+    "s4"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "text": "Deposits grew more slowly than loans in 2025.",
+   "rests_on": [
+    "s10"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "text": "The Bank of Freedonia names fast lending to households as the main risk in its report of November 2025.",
+   "rests_on": [
+    "s8"
+   ],
+   "cites": [
+    1
+   ]
+  }
+ ],
+ "glance": [
+  {
+   "question": "The sector on one page",
+   "answer": "Lending to households grew faster than deposits in 2025.",
+   "rests_on": [
+    "s1"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "The largest banks",
+   "answer": "The Bank of Freedonia names the three largest banks as systemically important.",
+   "rests_on": [
+    "s4"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "Who owns the banks",
+   "answer": "Two banks belong to foreign groups, Firefly Group and Sylvania Holding.",
+   "rests_on": [
+    "s2"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "Soundness",
+   "answer": "Banks must keep a capital conservation buffer of 2.5 per cent.",
+   "rests_on": [
+    "s7"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "Loans, deposits and funding",
+   "answer": "Deposits grew more slowly than loans in 2025.",
+   "rests_on": [
+    "s10"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "Bank failures, rescues, mergers and withdrawn licences",
+   "answer": "The licence of Pottsylvania Bank was withdrawn in March 2024, and Ruritania Bank was merged into Firefly Bank in October 2022.",
+   "rests_on": [
+    "s5"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "Main risks",
+   "answer": "The Bank of Freedonia names fast lending to households as the main risk in its report of November 2025.",
+   "rests_on": [
+    "s8"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "What changes next",
+   "answer": "A draft Law on Bank Resolution was sent to parliament in September 2025 and is planned to apply from 2027.",
+   "rests_on": [
+    "s14"
+   ],
+   "cites": [
+    1
+   ]
+  }
+ ],
+ "banking": {
+  "key_figures": [
+   {
+    "label": "Number of banks",
+    "cell": {
+     "state": "found",
+     "date": "2025-12-31",
+     "scope": "all banks",
+     "reason": null,
+     "shown": "17",
+     "hosts": [],
+     "rests_on": [
+      "f1"
+     ],
+     "cites": [
+      2
+     ]
+    }
+   },
+   {
+    "label": "Total assets",
+    "cell": {
+     "state": "found",
+     "date": "2025-12-31",
+     "scope": "all banks",
+     "reason": null,
+     "shown": "5,120.4 billion pesos",
+     "hosts": [],
+     "rests_on": [
+      "f2"
+     ],
+     "cites": [
+      2
+     ]
+    }
+   },
+   {
+    "label": "Total assets in US dollars",
+    "cell": {
+     "state": "calculated",
+     "date": "2025-12-31",
+     "scope": "all banks",
+     "reason": null,
+     "shown": "10.0 billion US dollars",
+     "hosts": [],
+     "formula": "total assets divided by the exchange rate of the same date",
+     "of": [
+      {
+       "label": "Total assets",
+       "shown": "5,120.4 billion pesos",
+       "date": "2025-12-31",
+       "rests_on": [
+        "f2"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "label": "Exchange rate, local currency for one US dollar",
+       "shown": "512.04 pesos",
+       "date": "2025-12-31",
+       "rests_on": [
+        "f5"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "GDP",
+    "cell": {
+     "state": "found",
+     "date": "2025",
+     "scope": "economy",
+     "reason": null,
+     "shown": "9,850 billion pesos",
+     "hosts": [],
+     "rests_on": [
+      "f4"
+     ],
+     "cites": [
+      3
+     ]
+    }
+   },
+   {
+    "label": "Assets to GDP",
+    "cell": {
+     "state": "calculated",
+     "date": "2025-12-31",
+     "scope": "all banks",
+     "reason": null,
+     "shown": "52.0%",
+     "hosts": [],
+     "formula": "total assets divided by GDP of the same year",
+     "of": [
+      {
+       "label": "Total assets",
+       "shown": "5,120.4 billion pesos",
+       "date": "2025-12-31",
+       "rests_on": [
+        "f2"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "label": "GDP",
+       "shown": "9,850 billion pesos",
+       "date": "2025",
+       "rests_on": [
+        "f4"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "Share of banks in the financial system",
+    "cell": {
+     "state": "not found",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": []
+    }
+   },
+   {
+    "label": "State-owned banks, share of assets",
+    "cell": {
+     "state": "found",
+     "date": "2025",
+     "scope": "all banks",
+     "reason": null,
+     "shown": "41.5%",
+     "hosts": [],
+     "rests_on": [
+      "f6"
+     ],
+     "cites": [
+      3
+     ]
+    }
+   },
+   {
+    "label": "Foreign-owned banks, share of assets",
+    "cell": {
+     "state": "found",
+     "date": "2025",
+     "scope": "all banks",
+     "reason": null,
+     "shown": "22.0%",
+     "hosts": [],
+     "rests_on": [
+      "f7"
+     ],
+     "cites": [
+      3
+     ]
+    }
+   },
+   {
+    "label": "Private domestic banks, share of assets",
+    "cell": {
+     "state": "not found",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": []
+    }
+   },
+   {
+    "label": "Total capital ratio",
+    "cell": {
+     "state": "found",
+     "date": "2025",
+     "scope": "commercial banks",
+     "reason": null,
+     "shown": "18.4%",
+     "hosts": [],
+     "rests_on": [
+      "f46"
+     ],
+     "cites": [
+      3
+     ]
+    }
+   },
+   {
+    "label": "Tier 1 capital ratio",
+    "cell": {
+     "state": "found",
+     "date": "2025",
+     "scope": "commercial banks",
+     "reason": null,
+     "shown": "15.2%",
+     "hosts": [],
+     "rests_on": [
+      "f47"
+     ],
+     "cites": [
+      3
+     ]
+    }
+   },
+   {
+    "label": "CET1 ratio",
+    "cell": {
+     "state": "not found",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": []
+    }
+   },
+   {
+    "label": "Non-performing loans",
+    "cell": {
+     "state": "found",
+     "date": "2025",
+     "scope": "commercial banks",
+     "reason": null,
+     "shown": "3.1%",
+     "hosts": [],
+     "rests_on": [
+      "f48"
+     ],
+     "cites": [
+      3
+     ]
+    }
+   },
+   {
+    "label": "Provisions to non-performing loans",
+    "cell": {
+     "state": "not found",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": []
+    }
+   },
+   {
+    "label": "Return on assets",
+    "cell": {
+     "state": "found",
+     "date": "2025",
+     "scope": "commercial banks",
+     "reason": null,
+     "shown": "2.6%",
+     "hosts": [],
+     "rests_on": [
+      "f49"
+     ],
+     "cites": [
+      3
+     ]
+    }
+   },
+   {
+    "label": "Return on equity",
+    "cell": {
+     "state": "found",
+     "date": "2025",
+     "scope": "commercial banks",
+     "reason": null,
+     "shown": "19.3%",
+     "hosts": [],
+     "rests_on": [
+      "f50"
+     ],
+     "cites": [
+      3
+     ]
+    }
+   },
+   {
+    "label": "Liquidity coverage ratio",
+    "cell": {
+     "state": "found",
+     "date": "2025",
+     "scope": "commercial banks",
+     "reason": null,
+     "shown": "182%",
+     "hosts": [],
+     "rests_on": [
+      "f51"
+     ],
+     "cites": [
+      3
+     ]
+    }
+   },
+   {
+    "label": "Net stable funding ratio",
+    "cell": {
+     "state": "not found",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": []
+    }
+   },
+   {
+    "label": "Liquidity ratio (local)",
+    "cell": {
+     "state": "not found",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": []
+    }
+   },
+   {
+    "label": "Loans",
+    "cell": {
+     "state": "found",
+     "date": "2025-12-31",
+     "scope": "all banks",
+     "reason": null,
+     "shown": "3,005.8 billion pesos",
+     "hosts": [],
+     "rests_on": [
+      "f55"
+     ],
+     "cites": [
+      2
+     ]
+    }
+   },
+   {
+    "label": "Loans to companies",
+    "cell": {
+     "state": "refused",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": [
+      "www.fsb.org"
+     ]
+    }
+   },
+   {
+    "label": "Loans to households",
+    "cell": {
+     "state": "refused",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": [
+      "www.fsb.org"
+     ]
+    }
+   },
+   {
+    "label": "Deposits",
+    "cell": {
+     "state": "found",
+     "date": "2025-12-31",
+     "scope": "all banks",
+     "reason": null,
+     "shown": "3,420.0 billion pesos",
+     "hosts": [],
+     "rests_on": [
+      "f56"
+     ],
+     "cites": [
+      2
+     ]
+    }
+   },
+   {
+    "label": "Loans to deposits",
+    "cell": {
+     "state": "calculated",
+     "date": "2025-12-31",
+     "scope": "all banks",
+     "reason": null,
+     "shown": "87.9%",
+     "hosts": [],
+     "formula": "loans divided by deposits of the same date",
+     "of": [
+      {
+       "label": "Loans",
+       "shown": "3,005.8 billion pesos",
+       "date": "2025-12-31",
+       "rests_on": [
+        "f55"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "label": "Deposits",
+       "shown": "3,420.0 billion pesos",
+       "date": "2025-12-31",
+       "rests_on": [
+        "f56"
+       ],
+       "cites": [
+        2
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "Loans in foreign currency, share",
+    "cell": {
+     "state": "refused",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": [
+      "www.fsb.org"
+     ]
+    }
+   },
+   {
+    "label": "Deposits in foreign currency, share",
+    "cell": {
+     "state": "refused",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": [
+      "www.fsb.org"
+     ]
+    }
+   },
+   {
+    "label": "Deposit insurance limit",
+    "cell": {
+     "state": "refused",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": [
+      "www.fsb.org"
+     ]
+    }
+   },
+   {
+    "label": "Deposit insurance fund",
+    "cell": {
+     "state": "refused",
+     "date": null,
+     "scope": null,
+     "reason": null,
+     "shown": null,
+     "hosts": [
+      "www.fsb.org"
+     ]
+    }
+   }
+  ],
+  "largest_banks": {
+   "date": "2025-12-31",
+   "rows": [
+    {
+     "bank": "Freedonia Savings Bank",
+     "assets": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "1,450,200 million pesos",
+      "hosts": [],
+      "rests_on": [
+       "f8"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "share": {
+      "state": "calculated",
+      "date": "2025-12-31",
+      "scope": "all banks",
+      "reason": null,
+      "shown": "28.3%",
+      "hosts": [],
+      "formula": "the bank's assets divided by the total assets of the same date",
+      "of": [
+       {
+        "label": "Assets, Freedonia Savings Bank",
+        "shown": "1,450,200 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f8"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Total assets",
+        "shown": "5,120.4 billion pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f2"
+        ],
+        "cites": [
+         2
+        ]
+       }
+      ]
+     },
+     "owner": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "Ministry of Finance of Freedonia",
+      "hosts": [],
+      "rests_on": [
+       "f9"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "systemic": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "yes",
+      "hosts": [],
+      "rests_on": [
+       "f10"
+      ],
+      "cites": [
+       4
+      ]
+     }
+    },
+    {
+     "bank": "Sylvania Commercial Bank",
+     "assets": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "980,500 million pesos",
+      "hosts": [],
+      "rests_on": [
+       "f11"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "share": {
+      "state": "calculated",
+      "date": "2025-12-31",
+      "scope": "all banks",
+      "reason": null,
+      "shown": "19.1%",
+      "hosts": [],
+      "formula": "the bank's assets divided by the total assets of the same date",
+      "of": [
+       {
+        "label": "Assets, Sylvania Commercial Bank",
+        "shown": "980,500 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f11"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Total assets",
+        "shown": "5,120.4 billion pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f2"
+        ],
+        "cites": [
+         2
+        ]
+       }
+      ]
+     },
+     "owner": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "Sylvania Holding",
+      "hosts": [],
+      "rests_on": [
+       "f12"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "systemic": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "yes",
+      "hosts": [],
+      "rests_on": [
+       "f13"
+      ],
+      "cites": [
+       4
+      ]
+     }
+    },
+    {
+     "bank": "Firefly Bank",
+     "assets": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "720,000 million pesos",
+      "hosts": [],
+      "rests_on": [
+       "f14"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "share": {
+      "state": "calculated",
+      "date": "2025-12-31",
+      "scope": "all banks",
+      "reason": null,
+      "shown": "14.1%",
+      "hosts": [],
+      "formula": "the bank's assets divided by the total assets of the same date",
+      "of": [
+       {
+        "label": "Assets, Firefly Bank",
+        "shown": "720,000 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f14"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Total assets",
+        "shown": "5,120.4 billion pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f2"
+        ],
+        "cites": [
+         2
+        ]
+       }
+      ]
+     },
+     "owner": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "Firefly Group",
+      "hosts": [],
+      "rests_on": [
+       "f15"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "systemic": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "yes",
+      "hosts": [],
+      "rests_on": [
+       "f16"
+      ],
+      "cites": [
+       4
+      ]
+     }
+    },
+    {
+     "bank": "Trentino Credit Bank",
+     "assets": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "512,040 million pesos",
+      "hosts": [],
+      "rests_on": [
+       "f17"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "share": {
+      "state": "calculated",
+      "date": "2025-12-31",
+      "scope": "all banks",
+      "reason": null,
+      "shown": "10.0%",
+      "hosts": [],
+      "formula": "the bank's assets divided by the total assets of the same date",
+      "of": [
+       {
+        "label": "Assets, Trentino Credit Bank",
+        "shown": "512,040 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f17"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Total assets",
+        "shown": "5,120.4 billion pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f2"
+        ],
+        "cites": [
+         2
+        ]
+       }
+      ]
+     },
+     "owner": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "Trentino Capital",
+      "hosts": [],
+      "rests_on": [
+       "f18"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "systemic": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "no",
+      "hosts": [],
+      "rests_on": [
+       "f19"
+      ],
+      "cites": [
+       4
+      ]
+     }
+    },
+    {
+     "bank": "Chicolini Bank",
+     "assets": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "256,020 million pesos",
+      "hosts": [],
+      "rests_on": [
+       "f20"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "share": {
+      "state": "calculated",
+      "date": "2025-12-31",
+      "scope": "all banks",
+      "reason": null,
+      "shown": "5.0%",
+      "hosts": [],
+      "formula": "the bank's assets divided by the total assets of the same date",
+      "of": [
+       {
+        "label": "Assets, Chicolini Bank",
+        "shown": "256,020 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f20"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Total assets",
+        "shown": "5,120.4 billion pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f2"
+        ],
+        "cites": [
+         2
+        ]
+       }
+      ]
+     },
+     "owner": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "Chicolini family",
+      "hosts": [],
+      "rests_on": [
+       "f21"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "systemic": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "no",
+      "hosts": [],
+      "rests_on": [
+       "f22"
+      ],
+      "cites": [
+       4
+      ]
+     }
+    },
+    {
+     "bank": "Pinky Agricultural Bank",
+     "assets": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "128,010 million pesos",
+      "hosts": [],
+      "rests_on": [
+       "f23"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "share": {
+      "state": "calculated",
+      "date": "2025-12-31",
+      "scope": "all banks",
+      "reason": null,
+      "shown": "2.5%",
+      "hosts": [],
+      "formula": "the bank's assets divided by the total assets of the same date",
+      "of": [
+       {
+        "label": "Assets, Pinky Agricultural Bank",
+        "shown": "128,010 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f23"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Total assets",
+        "shown": "5,120.4 billion pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f2"
+        ],
+        "cites": [
+         2
+        ]
+       }
+      ]
+     },
+     "owner": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "Ministry of Finance of Freedonia",
+      "hosts": [],
+      "rests_on": [
+       "f24"
+      ],
+      "cites": [
+       4
+      ]
+     },
+     "systemic": {
+      "state": "found",
+      "date": "2025-12-31",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "no",
+      "hosts": [],
+      "rests_on": [
+       "f25"
+      ],
+      "cites": [
+       4
+      ]
+     }
+    },
+    {
+     "bank": "Teasdale Bank",
+     "assets": {
+      "state": "found",
+      "date": "2025-06",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "64 billion pesos",
+      "hosts": [],
+      "rests_on": [
+       "f26"
+      ],
+      "cites": [
+       5
+      ],
+      "press_only": true
+     },
+     "share": {
+      "state": "not found",
+      "date": null,
+      "scope": null,
+      "reason": "not calculated: the bank's assets and the total assets do not stand on one date",
+      "shown": null,
+      "hosts": []
+     },
+     "owner": {
+      "state": "found",
+      "date": "2025-06",
+      "scope": "one bank",
+      "reason": null,
+      "shown": "Teasdale family",
+      "hosts": [],
+      "rests_on": [
+       "f27"
+      ],
+      "cites": [
+       5
+      ],
+      "press_only": true
+     },
+     "systemic": {
+      "state": "not found",
+      "date": null,
+      "scope": null,
+      "reason": null,
+      "shown": null,
+      "hosts": []
+     }
+    }
+   ],
+   "top": [
+    {
+     "label": "Share of the three largest banks",
+     "cell": {
+      "state": "calculated",
+      "date": "2025-12-31",
+      "scope": "all banks",
+      "reason": null,
+      "shown": "61.5%",
+      "hosts": [],
+      "formula": "the assets of the 3 largest banks of this table divided by the total assets of the same date",
+      "of": [
+       {
+        "label": "Assets, Freedonia Savings Bank",
+        "shown": "1,450,200 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f8"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Assets, Sylvania Commercial Bank",
+        "shown": "980,500 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f11"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Assets, Firefly Bank",
+        "shown": "720,000 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f14"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Total assets",
+        "shown": "5,120.4 billion pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f2"
+        ],
+        "cites": [
+         2
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "label": "Share of the five largest banks",
+     "cell": {
+      "state": "calculated",
+      "date": "2025-12-31",
+      "scope": "all banks",
+      "reason": null,
+      "shown": "76.5%",
+      "hosts": [],
+      "formula": "the assets of the 5 largest banks of this table divided by the total assets of the same date",
+      "of": [
+       {
+        "label": "Assets, Freedonia Savings Bank",
+        "shown": "1,450,200 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f8"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Assets, Sylvania Commercial Bank",
+        "shown": "980,500 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f11"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Assets, Firefly Bank",
+        "shown": "720,000 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f14"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Assets, Trentino Credit Bank",
+        "shown": "512,040 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f17"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Assets, Chicolini Bank",
+        "shown": "256,020 million pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f20"
+        ],
+        "cites": [
+         4
+        ]
+       },
+       {
+        "label": "Total assets",
+        "shown": "5,120.4 billion pesos",
+        "date": "2025-12-31",
+        "rests_on": [
+         "f2"
+        ],
+        "cites": [
+         2
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "note": "Ranked by assets among the banks of 2025-12-31 only. Of another date, and not ranked with them: Teasdale Bank (2025-06)."
+  },
+  "soundness": {
+   "years": [
+    "2021",
+    "2022",
+    "2023",
+    "2024",
+    "2025"
+   ],
+   "rows": [
+    {
+     "label": "Total capital ratio",
+     "scope": "commercial banks",
+     "method": [],
+     "cells": [
+      {
+       "state": "found",
+       "date": "2021",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "19.8%",
+       "hosts": [],
+       "rests_on": [
+        "f28"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2022",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "20.1%",
+       "hosts": [],
+       "rests_on": [
+        "f34"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2023",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "18.9%",
+       "hosts": [],
+       "rests_on": [
+        "f40"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "found",
+       "date": "2025",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "18.4%",
+       "hosts": [],
+       "rests_on": [
+        "f46"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ],
+     "other_dates": []
+    },
+    {
+     "label": "Tier 1 capital ratio",
+     "scope": "commercial banks",
+     "method": [],
+     "cells": [
+      {
+       "state": "found",
+       "date": "2021",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "16.0%",
+       "hosts": [],
+       "rests_on": [
+        "f29"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2022",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "16.4%",
+       "hosts": [],
+       "rests_on": [
+        "f35"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2023",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "15.8%",
+       "hosts": [],
+       "rests_on": [
+        "f41"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "found",
+       "date": "2025",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "15.2%",
+       "hosts": [],
+       "rests_on": [
+        "f47"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ],
+     "other_dates": []
+    },
+    {
+     "label": "CET1 ratio",
+     "scope": null,
+     "method": [],
+     "cells": [
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      }
+     ],
+     "other_dates": []
+    },
+    {
+     "label": "Non-performing loans",
+     "scope": "commercial banks",
+     "method": [
+      "From 2023 non-performing loans are counted by the 90 days past due rule."
+     ],
+     "cells": [
+      {
+       "state": "found",
+       "date": "2021",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "6.1%",
+       "hosts": [],
+       "rests_on": [
+        "f30"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2022",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "5.2%",
+       "hosts": [],
+       "rests_on": [
+        "f36"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2023",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "4.4%",
+       "hosts": [],
+       "rests_on": [
+        "f42"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "found",
+       "date": "2025",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "3.1%",
+       "hosts": [],
+       "rests_on": [
+        "f48"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ],
+     "other_dates": []
+    },
+    {
+     "label": "Provisions to non-performing loans",
+     "scope": null,
+     "method": [],
+     "cells": [
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      }
+     ],
+     "other_dates": []
+    },
+    {
+     "label": "Return on assets",
+     "scope": "commercial banks",
+     "method": [],
+     "cells": [
+      {
+       "state": "found",
+       "date": "2021",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "1.9%",
+       "hosts": [],
+       "rests_on": [
+        "f31"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2022",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "2.2%",
+       "hosts": [],
+       "rests_on": [
+        "f37"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2023",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "2.4%",
+       "hosts": [],
+       "rests_on": [
+        "f43"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "found",
+       "date": "2025",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "2.6%",
+       "hosts": [],
+       "rests_on": [
+        "f49"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ],
+     "other_dates": []
+    },
+    {
+     "label": "Return on equity",
+     "scope": "commercial banks",
+     "method": [],
+     "cells": [
+      {
+       "state": "found",
+       "date": "2021",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "14.0%",
+       "hosts": [],
+       "rests_on": [
+        "f32"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2022",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "16.5%",
+       "hosts": [],
+       "rests_on": [
+        "f38"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2023",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "17.8%",
+       "hosts": [],
+       "rests_on": [
+        "f44"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "found",
+       "date": "2025",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "19.3%",
+       "hosts": [],
+       "rests_on": [
+        "f50"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ],
+     "other_dates": []
+    },
+    {
+     "label": "Liquidity coverage ratio",
+     "scope": "commercial banks",
+     "method": [],
+     "cells": [
+      {
+       "state": "found",
+       "date": "2021",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "160%",
+       "hosts": [],
+       "rests_on": [
+        "f33"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2022",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "171%",
+       "hosts": [],
+       "rests_on": [
+        "f39"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2023",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "168%",
+       "hosts": [],
+       "rests_on": [
+        "f45"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "found",
+       "date": "2025",
+       "scope": "commercial banks",
+       "reason": null,
+       "shown": "182%",
+       "hosts": [],
+       "rests_on": [
+        "f51"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ],
+     "other_dates": []
+    },
+    {
+     "label": "Net stable funding ratio",
+     "scope": null,
+     "method": [],
+     "cells": [
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      }
+     ],
+     "other_dates": []
+    }
+   ],
+   "apart": [
+    {
+     "label": "Total capital ratio",
+     "scope": "all banks",
+     "method": [],
+     "cells": [
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "not found",
+       "date": null,
+       "scope": null,
+       "reason": null,
+       "shown": null,
+       "hosts": []
+      },
+      {
+       "state": "found",
+       "date": "2023",
+       "scope": "all banks",
+       "reason": null,
+       "shown": "18.7%",
+       "hosts": [],
+       "rests_on": [
+        "f52"
+       ],
+       "cites": [
+        6
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2024",
+       "scope": "all banks",
+       "reason": null,
+       "shown": "18.6%",
+       "hosts": [],
+       "rests_on": [
+        "f53"
+       ],
+       "cites": [
+        6
+       ]
+      },
+      {
+       "state": "found",
+       "date": "2025",
+       "scope": "all banks",
+       "reason": null,
+       "shown": "18.3%",
+       "hosts": [],
+       "rests_on": [
+        "f54"
+       ],
+       "cites": [
+        6
+       ]
+      }
+     ],
+     "other_dates": []
+    }
+   ]
+  },
+  "note": "The World Bank's own site was not read: its terms do not allow it. What stands here from the World Bank is what other sources quote."
+ },
+ "sections": [
+  {
+   "heading": "Who owns the banks",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "Two banks belong to foreign groups, Firefly Group and Sylvania Holding.",
+       "rests_on": [
+        "s2"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Soundness",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "Banks must keep a capital conservation buffer of 2.5 per cent.",
+       "rests_on": [
+        "s7"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "Non-performing loans were 3.1% at the end of 2025.",
+       "rests_on": [
+        "f30"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Loans and deposits",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "Deposits grew more slowly than loans in 2025.",
+       "rests_on": [
+        "s10"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Who supervises and licenses",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Bank of Freedonia licenses and supervises all banks under the Law on Banks of 12 May 2009.",
+       "rests_on": [
+        "s11"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "The main requirements",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "One borrower may owe a bank at most 15 per cent of its capital.",
+       "rests_on": [
+        "s13"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "The safety net",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "Deposits are insured up to a limit, and the Bank of Freedonia may lend against collateral.",
+       "rests_on": [
+        "s12"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Bank failures, rescues, mergers and licences withdrawn",
+   "blocks": [
+    {
+     "kind": "table",
+     "columns": [
+      "Date",
+      "Bank",
+      "What happened"
+     ],
+     "rows": [
+      {
+       "cells": [
+        "March 2024",
+        "Pottsylvania Bank",
+        "Its licence was withdrawn"
+       ],
+       "rests_on": [
+        "s5"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "cells": [
+        "October 2022",
+        "Ruritania Bank",
+        "Merged into Firefly Bank"
+       ],
+       "rests_on": [
+        "s5"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "What changes next",
+   "blocks": [
+    {
+     "kind": "table",
+     "columns": [
+      "Law or reform",
+      "Stage",
+      "Date"
+     ],
+     "rows": [
+      {
+       "cells": [
+        "Law on Bank Resolution",
+        "Draft sent to parliament in September 2025",
+        "Planned to apply from 2027"
+       ],
+       "rests_on": [
+        "s14"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "plain": [
+  {
+   "question": "The sector on one page",
+   "statements": [
+    {
+     "text": "Total assets: 4,480.0 billion pesos (2024-12-31, all banks).",
+     "rests_on": [
+      "f3"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 0",
+   "statements": [
+    {
+     "text": "Two banks belong to foreign groups, Firefly Group and Sylvania Holding.",
+     "rests_on": [
+      "s3"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 1",
+   "statements": [
+    {
+     "text": "Two banks belong to foreign groups, Firefly Group and Sylvania Holding.",
+     "rests_on": [
+      "s6"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 2",
+   "statements": [
+    {
+     "text": "Two banks belong to foreign groups, Firefly Group and Sylvania Holding.",
+     "rests_on": [
+      "s9"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Matter 3",
+   "statements": [
+    {
+     "text": "Two banks belong to foreign groups, Firefly Group and Sylvania Holding.",
+     "rests_on": [
+      "s15"
+     ],
+     "not_reviewed": false,
+     "cites": [
+      1
+     ]
+    }
+   ]
+  }
+ ],
+ "evidence": {
+  "s4": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "The three banks with the largest assets are named by the Bank of Freedonia as systemically important.",
+    "translation": null
+   }
+  ],
+  "s10": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Households took more loans in 2025 than in any year before, and deposits grew more slowly than loans.",
+    "translation": null
+   }
+  ],
+  "s8": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "The Bank of Freedonia names fast lending to households as the main risk in its report of November 2025.",
+    "translation": null
+   }
+  ],
+  "s1": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Households took more loans in 2025 than in any year before, and deposits grew more slowly than loans.",
+    "translation": null
+   }
+  ],
+  "s2": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Foreign groups own two banks: Firefly Group and Sylvania Holding.",
+    "translation": null
+   }
+  ],
+  "s7": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Banks keep a capital conservation buffer of 2.5 per cent above the required ratio, and one borrower may owe at most 15 per cent of capital.",
+    "translation": null
+   }
+  ],
+  "s5": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "In March 2024 the licence of Pottsylvania Bank was withdrawn. In October 2022 Ruritania Bank was merged into Firefly Bank.",
+    "translation": null
+   }
+  ],
+  "s14": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "The Ministry of Finance sent the draft Law on Bank Resolution to parliament in September 2025; it is planned to apply from 2027.",
+    "translation": null
+   }
+  ],
+  "f30": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Non-performing loans to total loans | 6.1 | 5.2 | 4.4 | 3.1",
+    "translation": null
+   }
+  ],
+  "s11": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "The Bank of Freedonia licenses and supervises all banks under the Law on Banks of 12 May 2009, and the Deposit Fund insures deposits.",
+    "translation": null
+   }
+  ],
+  "s13": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Banks keep a capital conservation buffer of 2.5 per cent above the required ratio, and one borrower may owe at most 15 per cent of capital.",
+    "translation": null
+   }
+  ],
+  "s12": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Deposits of one person are insured up to a limit, and the Bank of Freedonia may lend to a bank in need against collateral.",
+    "translation": null
+   }
+  ],
+  "f3": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "Total assets | 4,480.0 | 5,120.4",
+    "translation": null
+   }
+  ],
+  "s3": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Foreign groups own two banks: Firefly Group and Sylvania Holding.",
+    "translation": null
+   }
+  ],
+  "s6": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Foreign groups own two banks: Firefly Group and Sylvania Holding.",
+    "translation": null
+   }
+  ],
+  "s9": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Foreign groups own two banks: Firefly Group and Sylvania Holding.",
+    "translation": null
+   }
+  ],
+  "s15": [
+   {
+    "source": 1,
+    "article": null,
+    "text": "Foreign groups own two banks: Firefly Group and Sylvania Holding.",
+    "translation": null
+   }
+  ],
+  "f1": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "Number of banks | 19 | 17",
+    "translation": null
+   }
+  ],
+  "f2": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "Total assets | 4,480.0 | 5,120.4",
+    "translation": null
+   }
+  ],
+  "f5": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "The official exchange rate stood at 512.04 pesos per US dollar on 31 December 2025.",
+    "translation": null
+   }
+  ],
+  "f4": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "The gross domestic product of Freedonia was 9,850 billion pesos in 2025.",
+    "translation": null
+   }
+  ],
+  "f6": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "State-owned banks held 41.5 per cent of the assets of the banking sector at the end of 2025.",
+    "translation": null
+   }
+  ],
+  "f7": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Foreign-owned banks held 22.0 per cent of the assets of the banking sector at the end of 2025.",
+    "translation": null
+   }
+  ],
+  "f46": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Capital adequacy ratio | 19.8 | 20.1 | 18.9 | 18.4",
+    "translation": null
+   }
+  ],
+  "f47": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Tier 1 capital ratio | 16.0 | 16.4 | 15.8 | 15.2",
+    "translation": null
+   }
+  ],
+  "f48": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Non-performing loans to total loans | 6.1 | 5.2 | 4.4 | 3.1",
+    "translation": null
+   }
+  ],
+  "f49": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Return on assets | 1.9 | 2.2 | 2.4 | 2.6",
+    "translation": null
+   }
+  ],
+  "f50": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Return on equity | 14.0 | 16.5 | 17.8 | 19.3",
+    "translation": null
+   }
+  ],
+  "f51": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Liquidity coverage ratio | 160 | 171 | 168 | 182",
+    "translation": null
+   }
+  ],
+  "f55": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "Loans | 2,610.5 | 3,005.8",
+    "translation": null
+   }
+  ],
+  "f56": [
+   {
+    "source": 2,
+    "article": null,
+    "text": "Deposits | 3,100.2 | 3,420.0",
+    "translation": null
+   }
+  ],
+  "f8": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Freedonia Savings Bank | 1,450,200 | Ministry of Finance of Freedonia | yes",
+    "translation": null
+   }
+  ],
+  "f9": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Freedonia Savings Bank | 1,450,200 | Ministry of Finance of Freedonia | yes",
+    "translation": null
+   }
+  ],
+  "f10": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Freedonia Savings Bank | 1,450,200 | Ministry of Finance of Freedonia | yes",
+    "translation": null
+   }
+  ],
+  "f11": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Sylvania Commercial Bank | 980,500 | Sylvania Holding | yes",
+    "translation": null
+   }
+  ],
+  "f12": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Sylvania Commercial Bank | 980,500 | Sylvania Holding | yes",
+    "translation": null
+   }
+  ],
+  "f13": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Sylvania Commercial Bank | 980,500 | Sylvania Holding | yes",
+    "translation": null
+   }
+  ],
+  "f14": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Firefly Bank | 720,000 | Firefly Group | yes",
+    "translation": null
+   }
+  ],
+  "f15": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Firefly Bank | 720,000 | Firefly Group | yes",
+    "translation": null
+   }
+  ],
+  "f16": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Firefly Bank | 720,000 | Firefly Group | yes",
+    "translation": null
+   }
+  ],
+  "f17": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Trentino Credit Bank | 512,040 | Trentino Capital | no",
+    "translation": null
+   }
+  ],
+  "f18": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Trentino Credit Bank | 512,040 | Trentino Capital | no",
+    "translation": null
+   }
+  ],
+  "f19": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Trentino Credit Bank | 512,040 | Trentino Capital | no",
+    "translation": null
+   }
+  ],
+  "f20": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Chicolini Bank | 256,020 | Chicolini family | no",
+    "translation": null
+   }
+  ],
+  "f21": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Chicolini Bank | 256,020 | Chicolini family | no",
+    "translation": null
+   }
+  ],
+  "f22": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Chicolini Bank | 256,020 | Chicolini family | no",
+    "translation": null
+   }
+  ],
+  "f23": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Pinky Agricultural Bank | 128,010 | Ministry of Finance of Freedonia | no",
+    "translation": null
+   }
+  ],
+  "f24": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Pinky Agricultural Bank | 128,010 | Ministry of Finance of Freedonia | no",
+    "translation": null
+   }
+  ],
+  "f25": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Pinky Agricultural Bank | 128,010 | Ministry of Finance of Freedonia | no",
+    "translation": null
+   }
+  ],
+  "f26": [
+   {
+    "source": 5,
+    "article": null,
+    "text": "The Daily Freedonian: Teasdale Bank, owned by the Teasdale family, reported assets of 64 billion pesos at the end of June 2025.",
+    "translation": null
+   }
+  ],
+  "f27": [
+   {
+    "source": 5,
+    "article": null,
+    "text": "The Daily Freedonian: Teasdale Bank, owned by the Teasdale family, reported assets of 64 billion pesos at the end of June 2025.",
+    "translation": null
+   }
+  ],
+  "f28": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Capital adequacy ratio | 19.8 | 20.1 | 18.9 | 18.4",
+    "translation": null
+   }
+  ],
+  "f34": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Capital adequacy ratio | 19.8 | 20.1 | 18.9 | 18.4",
+    "translation": null
+   }
+  ],
+  "f40": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Capital adequacy ratio | 19.8 | 20.1 | 18.9 | 18.4",
+    "translation": null
+   }
+  ],
+  "f29": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Tier 1 capital ratio | 16.0 | 16.4 | 15.8 | 15.2",
+    "translation": null
+   }
+  ],
+  "f35": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Tier 1 capital ratio | 16.0 | 16.4 | 15.8 | 15.2",
+    "translation": null
+   }
+  ],
+  "f41": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Tier 1 capital ratio | 16.0 | 16.4 | 15.8 | 15.2",
+    "translation": null
+   }
+  ],
+  "f36": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Non-performing loans to total loans | 6.1 | 5.2 | 4.4 | 3.1",
+    "translation": null
+   }
+  ],
+  "f42": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Non-performing loans to total loans | 6.1 | 5.2 | 4.4 | 3.1",
+    "translation": null
+   }
+  ],
+  "f31": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Return on assets | 1.9 | 2.2 | 2.4 | 2.6",
+    "translation": null
+   }
+  ],
+  "f37": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Return on assets | 1.9 | 2.2 | 2.4 | 2.6",
+    "translation": null
+   }
+  ],
+  "f43": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Return on assets | 1.9 | 2.2 | 2.4 | 2.6",
+    "translation": null
+   }
+  ],
+  "f32": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Return on equity | 14.0 | 16.5 | 17.8 | 19.3",
+    "translation": null
+   }
+  ],
+  "f38": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Return on equity | 14.0 | 16.5 | 17.8 | 19.3",
+    "translation": null
+   }
+  ],
+  "f44": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Return on equity | 14.0 | 16.5 | 17.8 | 19.3",
+    "translation": null
+   }
+  ],
+  "f33": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Liquidity coverage ratio | 160 | 171 | 168 | 182",
+    "translation": null
+   }
+  ],
+  "f39": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Liquidity coverage ratio | 160 | 171 | 168 | 182",
+    "translation": null
+   }
+  ],
+  "f45": [
+   {
+    "source": 3,
+    "article": null,
+    "text": "Liquidity coverage ratio | 160 | 171 | 168 | 182",
+    "translation": null
+   }
+  ],
+  "f52": [
+   {
+    "source": 6,
+    "article": null,
+    "text": "Regulatory capital to risk-weighted assets | 18.7 | 18.6 | 18.3",
+    "translation": null
+   }
+  ],
+  "f53": [
+   {
+    "source": 6,
+    "article": null,
+    "text": "Regulatory capital to risk-weighted assets | 18.7 | 18.6 | 18.3",
+    "translation": null
+   }
+  ],
+  "f54": [
+   {
+    "source": 6,
+    "article": null,
+    "text": "Regulatory capital to risk-weighted assets | 18.7 | 18.6 | 18.3",
+    "translation": null
+   }
+  ]
+ },
+ "sources": [
+  {
+   "n": 1,
+   "title": "The banks in 2025",
+   "publisher": "Official",
+   "date": "2025",
+   "address": "https://bank-of-freedonia.gov/banks-2025"
+  },
+  {
+   "n": 2,
+   "title": "Banking sector statistics",
+   "publisher": "Official",
+   "date": "2025",
+   "address": "https://bank-of-freedonia.gov/statistics"
+  },
+  {
+   "n": 3,
+   "title": "Financial Stability Report 2025",
+   "publisher": "Official",
+   "date": "2025",
+   "address": "https://bank-of-freedonia.gov/stability-report"
+  },
+  {
+   "n": 4,
+   "title": "Assets of banks",
+   "publisher": "Official",
+   "date": "2025",
+   "address": "https://bank-of-freedonia.gov/banks"
+  },
+  {
+   "n": 5,
+   "title": "Teasdale Bank reports its assets",
+   "publisher": "Press",
+   "date": "2025",
+   "address": "https://daily.example/teasdale"
+  },
+  {
+   "n": 6,
+   "title": "Financial Soundness Indicators, Freedonia",
+   "publisher": "International body",
+   "date": "2025",
+   "address": "https://www.imf.org/freedonia"
+  }
+ ],
+ "partial": null,
+ "not_covered": {
+  "lines": [
+   "The safety net (not found: Deposit insurance limit)"
+  ],
+  "more": [
+   "What the IMF, the World Bank and the FSB found (the site of the FSB could not be read, and the country's own authorities' pages were not asked for it)"
+  ]
+ }
+}
