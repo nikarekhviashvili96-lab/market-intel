@@ -8,7 +8,8 @@ A name counts whole, without its legal form ("Intel" for INTEL CORP). One that i
 same report, or in ORDINARY) needs its legal form behind it or a capitalised neighbour in a list ("Costco, Target and Kroger"). Two companies of
 one name are nobody. The company itself and the names it is known by (KNOWN_AS) are never found.
 
-Used by the proof ingest/companies/prove_peers.py alone, until its answers for the ten companies have been looked at.
+A single word alone in a sentence is weak evidence: in the ten reports of 2026-12-31 "DoW" was a department, "CSP" a kind of customer, "Cosmos" a
+product. It counts only right behind the words that say who competes, or beside another company of the list.
 """
 
 from __future__ import annotations
@@ -30,6 +31,8 @@ HEADING = re.compile(r"(?:our |the )?(?:compet(?:ition|itors|itive (?:conditions
 SPEAKS = re.compile(r"\bcompet(?:e|es|ed|ing|itors?|ition)\b", re.IGNORECASE)
 OTHER_TIES = re.compile(r"\b(?:partner|supplier|supplies|acquired|acquisition|merger|lawsuit|plaintiff|complaint|director|officer)", re.IGNORECASE)
 MOST_LETTERS = 12_000  # of one part on competition; without a clear next heading it ends there
+# "compete with", "competitors such as", "competition from": the name follows within one breath
+WITH_WHOM = r"\b[Cc]ompet(?:e|es|ed|ing|itors?|ition(?! (?:[Aa]uthorit|[Cc]ommission|[Bb]ureau|[Ll]aw|[Rr]ule|[Aa]ct\b)))\b[^.;:]{0,60}?\b(?:with|against|from|as|like|include|includes|including|are|is)\b[^.;:]*?(?<![\w-])"
 LONGEST = 600  # letters of a quote, as the table takes it
 _WORD = re.compile(r"[A-Za-z0-9&]+(?:'[A-Za-z]+)?")
 _SENTENCE = re.compile(r"(?<=[.!?;])(?<!Inc\.)(?<!Corp\.)(?<!Co\.)(?<!Ltd\.)(?<!U\.S\.)\s+(?=[A-Z\"'(])")
@@ -118,8 +121,8 @@ def _names(listed: Iterable[tuple[str, str]]) -> dict[str, dict[tuple[str, ...],
     return found
 
 
-def _in(sentence: str, names: dict[str, dict[tuple[str, ...], tuple[str | None, bool]]], small: set[str]) -> Iterator[tuple[str, str]]:
-    """(the SEC's number, the name as it is written) for each name of the sentence, the longest at each place."""
+def _in(sentence: str, names: dict[str, dict[tuple[str, ...], tuple[str | None, bool]]], small: set[str]) -> Iterator[tuple[str, str, bool]]:
+    """(the SEC's number, the name as it is written, whether it is more than one bare word) for each name of the sentence, the longest at each place."""
     words = list(_WORD.finditer(sentence))
     at = 0
     while at < len(words):
@@ -135,7 +138,9 @@ def _in(sentence: str, names: dict[str, dict[tuple[str, ...], tuple[str | None, 
                 continue
             step = size
             if hit[0] and _counts(sentence, words, at, size, hit[1], small):
-                yield hit[0], sentence[run[0].start():run[-1].end()].removesuffix("'s")
+                behind = words[at + size] if at + size < len(words) else None
+                is_whole = size > 1 and not hit[1] or bool(behind and sentence[run[-1].end():behind.start()] in (" ", ", ") and _key(behind[0]) in LEGAL - {"THE", "NEW", "DE"} and behind[0][0].isupper())
+                yield hit[0], sentence[run[0].start():run[-1].end()].removesuffix("'s"), is_whole
             break
         at += step
 
@@ -170,9 +175,9 @@ def find(page: str, own: str, listed: Iterable[tuple[str, str]]) -> list[Found]:
         for sentence in _SENTENCE.split(text):
             if OTHER_TIES.search(sentence) and not SPEAKS.search(sentence):
                 continue
-            for cik, name in dict(_in(sentence, names, small)).items():
-                if cik == own:
-                    continue
+            there = [one for one in _in(sentence, names, small) if one[0] != own]
+            is_list = len({cik for cik, _, _ in there}) > 1 or len(text) < 150 and not SPEAKS.search(sentence)  # an item of a list under its introduction
+            for cik, name in {cik: name for cik, name, is_whole in there if is_whole or is_list or re.search(WITH_WHOM + re.escape(name), sentence)}.items():
                 before = found.get(cik)
                 found[cik] = Found(cik, before.name if before else name, before.quote if before else quote(sentence, name), before.times + 1 if before else 1)
     return sorted(found.values(), key=lambda one: -one.times)

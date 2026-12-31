@@ -562,7 +562,7 @@ def main() -> int:
     logging.getLogger("psycopg").setLevel(logging.CRITICAL + 1)  # it writes the text of a failed rollback to stderr by itself
     try:
         hand = by_hand(os.environ.get(EVENT))
-        reader = sec.Reader(sec.contact_line())
+        reader = sec.Reader(sec.contact_line(), also=(peers.REPORT,))  # one annual report of each company, for the competitors it names
         url = os.environ.get("INGEST_DATABASE_URL", "").strip()
         if not url:
             raise Stop("INGEST_DATABASE_URL is not set")

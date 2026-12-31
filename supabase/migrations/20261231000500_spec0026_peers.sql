@@ -21,6 +21,10 @@ create table companies.filers (
   industry_code text check (industry_code ~ '^[0-9]{3,4}$'),
   industry text check (btrim(industry) <> '' and length(industry) <= 200),  -- the SEC's words for the code
   code_read_on date,  -- the day its record was asked for the industry; empty: not asked yet
+  -- of a company on the site only: its annual report that was looked through for the competitors it names, and those found, [["the SEC's number", "the quote"], …]
+  report text check (report ~ '^https://www\.sec\.gov/Archives/edgar/data/[0-9A-Za-z/_.-]{1,200}$'),
+  names text check (jsonb_typeof(names::jsonb) = 'array' and length(names) <= 100000),
+  check ((report is null) = (names is null)),
   check ((revenue is null) = (revenue_end is null)),
   check (code_read_on is not null or (industry_code is null and industry is null))
 );
@@ -95,7 +99,7 @@ grant insert (company_id, created_by, peer_cik, choice) on companies.peer_choice
 
 -- The job: no right on the choices or on a view, and none on `id`, `as_of` or `created_at`: a row dated by hand could stand before a newer one.
 grant select on companies.filers, companies.peer_proposals to ingest_writer;
-grant insert (cik, name, revenue, revenue_end, industry_code, industry, code_read_on) on companies.filers to ingest_writer;
+grant insert (cik, name, revenue, revenue_end, industry_code, industry, code_read_on, report, names) on companies.filers to ingest_writer;
 grant insert (company_id, place, peer_cik, ticker, name, evidence, weak, reason, quote, link) on companies.peer_proposals to ingest_writer;
 create policy read_job on companies.filers for select to ingest_writer using (true);
 create policy read_job on companies.peer_proposals for select to ingest_writer using (true);

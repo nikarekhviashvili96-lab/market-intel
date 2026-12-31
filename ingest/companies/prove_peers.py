@@ -3,7 +3,7 @@
 It has no database and stores nothing on the site. It answers what must be seen in a real answer before the job relies on it:
   1. the SEC's list of tickers: how many companies;
   2. the "frames" of the last year: their fields, how many companies each holds, and whether the ten are among them;
-  3. the main file of each one's newest annual report, an address the job may not ask yet (REPORT below): whether the part on competition is found,
+  3. the main file of each one's newest annual report, an address only the job and this proof may ask (peers.REPORT): whether the part on competition is found,
      which companies it names, with the quote (ingest/companies/competitors.py).
 Lines begin with PROOF or NOTE. The names of competitors and the quotes stand in peers.json, not in the log. Every answer is looked through for
 the contact line before it is saved, as in prove.py, and a refusal ends the asking.
@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -21,8 +20,7 @@ from typing import Any
 from ingest.companies import competitors, listings, peers, sec
 from ingest.companies.prove import COMPANIES, HoldsContact, Proof, ciks, listed, names, newest_annual
 
-# the report itself, one file of its folder: "x.htm" as the company's record names it
-REPORT = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/[1-9][0-9]{0,9}/[0-9]{18}/[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.htm")
+REPORT = peers.REPORT
 
 
 class PeersProof(Proof):

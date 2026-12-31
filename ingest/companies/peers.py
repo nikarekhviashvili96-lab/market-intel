@@ -6,19 +6,20 @@ What is known of the others stands in companies.filers, one row whenever somethi
   the size      the revenue of a year, from the SEC's "frames" service: one question gives a figure for every company, six questions a run;
   the industry  the code of the SEC's record, one question a company. No file read here gives the codes of all at once, so only companies of
                 a similar size are asked, the nearest first, until each company on the site has enough good peers, at most MOST_CODES a day.
-Competitors named in an annual report are found by ingest/companies/competitors.py. Its address is not yet one the job may ask, so today the job
-hands over none; `propose` takes them already.
+  the names     the competitors a company on the site names in its newest annual report (ingest/companies/competitors.py), looked for once a report.
+                Few name anybody: of the ten looked at on 2026-12-31 only Boeing and Meta did.
 
 A bank stands only beside banks, and one whose industry is not known is never proposed. The owner's own choices are rows the job does not read:
 the site lays them over the proposal, so no run can bring back what he removed (web/lib/companies/peer-set.ts).
 
-FROM MEMORY, NOT FROM A PAGE WE READ: the form of a frame's address and its fields ("data" with "cik", "val", "end"). A frame that is odd is not
-used, and what is stored stays. The log is public: counts and fixed words only.
+The form of a frame was seen in run 52882865846 (2026-12-31: 2,280, 2,734 and 668 companies). A frame that is odd is not used, what is stored
+stays, and a run in which no frame can be used ends as a fault. The log is public: counts and fixed words only.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import uuid
 from collections.abc import Iterable, Sequence
@@ -26,10 +27,13 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 
-from ingest.companies import listings, sec
+from ingest.companies import competitors, listings, sec
 from ingest.companies.industries import financial_kind
+from ingest.companies.prove import newest_annual
 from ingest.companies.store import Store
 
+# the report itself, one file of its folder, as the company's record names it: given to the job's reader and the proof's, no other may ask it
+REPORT = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/[1-9][0-9]{0,9}/[0-9]{18}/[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.htm")
 REVENUE = ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax")
 FEWEST_IN_FRAME = 100  # companies; a frame of a whole year holds thousands
 MOST_REVENUE = Decimal("1.5e12")  # dollars a year; above it somebody filed in the wrong unit
@@ -37,12 +41,21 @@ NEAR = 25  # times as large or as small: still a similar size. The largest compa
 SIZE_ONLY = 3  # times, when nothing but the size speaks for it
 ENOUGH = 8  # good peers of a company after which no more industries are asked for it: six to show and two in place of removed ones
 KEPT = 12  # peers stored for a company: the site shows six of them, and the next one when the owner removes one
-MOST_CODES = 400  # industries asked in a day: four minutes at the reader's pace
+MOST_CODES = 1_500  # industries asked in a day: fifteen minutes at the reader's pace. About 1,300 companies are near one of the ten in size: one run asks them all
 BATCH = 40  # industries asked between two looks at who still needs peers; each batch is stored at once
 
 NAMED, SAME, NEXT, FAR, BROAD, SIZE = "named", "same code", "related code", "same code, other size", "broad code", "size"
 EVIDENCE = (NAMED, SAME, NEXT, FAR, BROAD, SIZE)  # the order in which they are proposed
 WEAK = (FAR, BROAD, SIZE)
+
+
+@dataclass(frozen=True)
+class Named:
+    """A competitor the company names itself (competitors.py): the quote stands in the report word for word."""
+
+    cik: str
+    quote: str
+    link: str
 
 
 @dataclass(frozen=True)
@@ -57,20 +70,13 @@ class Filer:
     industry_code: str | None = None
     industry: str | None = None  # the SEC's words for the code
     code_read_on: dt.date | None = None  # the day its record was asked, whatever it said
+    report: str | None = None  # of a company on the site: its annual report that was looked through for names
+    named: tuple[Named, ...] = ()
 
     @property
     def group(self) -> str | None:
         """What it may stand beside: companies with this word only."""
         return (financial_kind(self.industry_code) or "ordinary") if self.industry_code else None
-
-
-@dataclass(frozen=True)
-class Named:
-    """A competitor the company names itself (competitors.py): the quote stands in the report word for word."""
-
-    cik: str
-    quote: str
-    link: str
 
 
 @dataclass(frozen=True)
@@ -116,7 +122,7 @@ def amount(value: Decimal) -> str:
 
 
 def reason(own: Filer, other: Filer, found: str) -> str:
-    size = f"revenue {amount(other.revenue)}" if other.revenue and other.revenue > 0 else "its revenue is not known"
+    size = f"revenue {amount(other.revenue)}{f' in the year to {other.revenue_end:%b %Y}' if other.revenue_end else ''}" if other.revenue and other.revenue > 0 else "its revenue is not known"
     industry = other.industry or f"code {other.industry_code}"
     if found == NAMED:
         return "The company names it as a competitor in its annual report."
@@ -218,16 +224,19 @@ class Peers:
 
     def __init__(self, db: Store, reader: sec.Reader, today: dt.date) -> None:
         self.db, self.reader, self.today = db, reader, today
-        self.stored = {row[0]: Filer(row[0], row[1], "", *row[2:]) for row in db.filers()}
+        self.stored = {row[0]: Filer(row[0], row[1], "", *row[2:8], tuple(Named(*one, row[7]) for one in json.loads(row[8] or "[]"))) for row in db.filers()}
         self.filers = listed(db, self.stored)
-        self.sites = db.for_peers()  # (company, cik, name, ticker, industry code, revenue)
+        self.sites = db.for_peers()  # (company, cik, name, ticker, industry code, revenue, its last day, folder of the newest annual report)
+        self.is_blind = False  # no frame could be used
 
     def owns(self) -> list[tuple[uuid.UUID, Filer]]:
         """The companies on the site as their own reading knows them: their code always, their revenue where it is stored."""
         found = []
-        for company, cik, name, ticker, code, revenue in self.sites:
+        for company, cik, name, ticker, code, revenue, end, _ in self.sites:
             known = self.filers.get(cik) or self.stored.get(cik) or Filer(cik, name, ticker or "")
-            its = replace(known, industry_code=code or known.industry_code, revenue=revenue if revenue and revenue > 0 else known.revenue)
+            its = replace(known, industry_code=code or known.industry_code)
+            if revenue and revenue > 0:
+                its = replace(its, revenue=revenue, revenue_end=end)
             self.filers[cik] = replace(its, code_read_on=known.code_read_on or self.today) if cik in self.filers else its
             found.append((company, its))
         return found
@@ -236,15 +245,37 @@ class Peers:
         """Stores what is new or changed."""
         new = [row for row in rows if self.stored.get(row.cik) != replace(row, ticker="")]
         self.db.add("filers", [{"cik": row.cik, "name": row.name, "revenue": row.revenue, "revenue_end": row.revenue_end, "industry_code": row.industry_code,
-                                "industry": row.industry, "code_read_on": row.code_read_on} for row in new])
+                                "industry": row.industry, "code_read_on": row.code_read_on, "report": row.report,
+                                "names": json.dumps([[one.cik, one.quote] for one in row.named], ensure_ascii=False) if row.report else None} for row in new])
         self.stored |= {row.cik: replace(row, ticker="") for row in new}
         self.filers |= {row.cik: row for row in new}
         return len(new)
 
     def measure(self) -> int:
         found = sizes(self.reader, self.today)
+        self.is_blind = not found
         with self.db.transaction():
             return self.keep(replace(row, revenue=found[cik][0], revenue_end=found[cik][1]) for cik, row in list(self.filers.items()) if cik in found)
+
+    def names(self) -> int:
+        """Looks through each annual report that is new for the competitors it names; one that names nobody is remembered too. How many were read."""
+        everyone = [(row.cik, row.name) for row in self.filers.values()]
+        read = 0
+        for _, cik, name, _, _, _, _, folder in self.sites:
+            known = self.stored.get(cik) or Filer(cik, name, "")
+            if not folder or (known.report or "").startswith(folder):
+                continue
+            try:
+                address = sec.report_file(int(cik), *newest_annual(sec.parsed(self.reader.get(sec.submissions(int(cik))))))
+                if not address.startswith(folder):
+                    continue  # the record has a newer report than the figures: it is looked through when they are here
+                found = competitors.find(sec.text_of(self.reader.get(address)), cik, everyone)
+            except sec.NotRead:
+                continue
+            read += 1
+            with self.db.transaction():
+                self.keep([replace(known, ticker=self.filers[cik].ticker if cik in self.filers else "", report=address, named=tuple(Named(one.cik, one.quote, address) for one in found))])
+        return read
 
     def industries(self) -> int:
         """Asks the SEC for the industries still needed, a batch at a time, within the day's number. What was asked is kept when the SEC refuses."""
@@ -279,7 +310,7 @@ class Peers:
         words = {row.industry_code: row.industry for row in self.filers.values() if row.industry}  # one on the site has its code from its reading, without them
         others = [replace(row, industry=row.industry or words.get(row.industry_code)) for row in self.filers.values()]
         for company, own in owns:
-            found = propose(own, others)
+            found = propose(own, others, own.named)
             good += sum(not peer.weak for peer in found) >= 4
             rows = [{"company_id": company, "place": place, "peer_cik": peer.cik, "ticker": peer.ticker, "name": peer.name, "evidence": peer.evidence, "weak": peer.weak,
                      "reason": peer.reason, "quote": peer.quote, "link": peer.link} for place, peer in enumerate(found, 1)]
@@ -298,6 +329,7 @@ def refresh(db: Store, reader: sec.Reader, today: dt.date) -> str | None:
             return None
         try:
             print(f"companies: peers, sizes new or changed: {one.measure()}")
+            print(f"companies: peers, annual reports looked through for names: {one.names()}")
             print(f"companies: peers, industries asked: {one.industries()}")
         except sec.Stopped as exc:
             print(f"companies: peers, the SEC was asked nothing more: {exc}")
@@ -305,4 +337,4 @@ def refresh(db: Store, reader: sec.Reader, today: dt.date) -> str | None:
         print(f"companies: peers for {count} companies, {good} with four good ones or more, {new} proposals new or changed")
     except Exception as exc:  # noqa: BLE001 — its text could hold anything, and the log is public
         return type(exc).__name__
-    return None
+    return "NoFrame" if one.is_blind else None

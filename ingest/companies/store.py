@@ -107,16 +107,19 @@ class Store:
     # ── the peers (peers.py; supabase/migrations/20261231000500_spec0026_peers.sql) ──
     def filers(self) -> list[tuple[Any, ...]]:
         """What is known of the companies of the SEC's list, the newest row of each."""
-        return self._read("select distinct on (f.cik) f.cik, f.name, f.revenue, f.revenue_end, f.industry_code, f.industry, f.code_read_on"
+        return self._read("select distinct on (f.cik) f.cik, f.name, f.revenue, f.revenue_end, f.industry_code, f.industry, f.code_read_on, f.report, f.names"
                           " from companies.filers f order by f.cik, f.as_of desc, f.id desc")
 
     def for_peers(self) -> list[tuple[Any, ...]]:
-        """The companies on the site the SEC knows: (company, its number, name, ticker, industry code, revenue of its latest fiscal year)."""
+        """The companies on the site the SEC knows: (company, its number, name, ticker, industry code, revenue of its latest fiscal year,
+        that year's last day, the folder of its newest annual report)."""
         return self._read(
-            "select c.id, c.cik, d.name, d.ticker, d.industry_code, m.value from companies.companies c"
+            "select c.id, c.cik, d.name, d.ticker, d.industry_code, m.value, m.period_end, r.link from companies.companies c"
             " join lateral (select * from companies.company_details x where x.company_id = c.id order by x.as_of desc, x.id desc limit 1) d on true"
-            " left join lateral (select y.value from companies.measures y where y.company_id = c.id and y.measure_id = 'revenue_shown' and y.segment is null"
+            " left join lateral (select y.value, y.period_end from companies.measures y where y.company_id = c.id and y.measure_id = 'revenue_shown' and y.segment is null"
             " and y.basis = 'fiscal year' and y.value is not null order by y.fiscal_year desc, y.calculated_at desc, y.id desc limit 1) m on true"
+            " left join lateral (select z.link from companies.documents z where z.company_id = c.id and z.way = 'sec' and z.form = '10-K' and not z.is_amendment"
+            " order by z.filed desc, z.source_id desc limit 1) r on true"
             " where c.cik is not null order by c.added_at, c.id")
 
     def proposed(self, company: uuid.UUID) -> list[tuple[Any, ...]]:

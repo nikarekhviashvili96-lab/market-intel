@@ -79,11 +79,11 @@ def test_at_most_twelve() -> None:
 
 
 @pytest.mark.parametrize("other, said", [
-    (filer(2, revenue=97.69), "The same industry at the SEC: Trade 3711; revenue $97.7bn."), (filer(2, "3714", 275.2), "A neighbouring industry at the SEC: Trade 3714; revenue $275bn."),
-    (filer(2, revenue=0.0052), "The same industry at the SEC: Trade 3711; but far smaller: revenue $5.2m."),
-    (filer(2, revenue=9_000), "The same industry at the SEC: Trade 3711; but far larger: revenue $9,000bn."),
-    (filer(2, "3790"), "Only the wide industry group is the same: Trade 3790; revenue $100bn."), (filer(2, "2000"), "Only the size is similar: revenue $100bn; its industry is Trade 2000."),
-    (replace(filer(2), industry=None), "The same industry at the SEC: code 3711; revenue $100bn."),
+    (filer(2, revenue=97.69), "The same industry at the SEC: Trade 3711; revenue $97.7bn in the year to Dec 2025."), (filer(2, "3714", 275.2), "A neighbouring industry at the SEC: Trade 3714; revenue $275bn in the year to Dec 2025."),
+    (filer(2, revenue=0.0052), "The same industry at the SEC: Trade 3711; but far smaller: revenue $5.2m in the year to Dec 2025."),
+    (filer(2, revenue=9_000), "The same industry at the SEC: Trade 3711; but far larger: revenue $9,000bn in the year to Dec 2025."),
+    (filer(2, "3790"), "Only the wide industry group is the same: Trade 3790; revenue $100bn in the year to Dec 2025."), (filer(2, "2000"), "Only the size is similar: revenue $100bn in the year to Dec 2025; its industry is Trade 2000."),
+    (replace(filer(2), industry=None), "The same industry at the SEC: code 3711; revenue $100bn in the year to Dec 2025."),
 ])
 def test_each_peer_has_one_short_reason(other: Filer, said: str) -> None:
     assert [peer.reason for peer in peers.propose(OWN, [other])] == [said]
@@ -145,7 +145,7 @@ class World:
         self.sec.answers[sec.frame(peers.REVENUE[0], self.today.year - 1)] = frame(self.amounts)
         with_figures = self.db.transaction
         self.db.transaction = lambda: _plain(with_figures)  # type: ignore[method-assign]
-        return peers.refresh(self.db, self.sec.reader(), self.today)
+        return peers.refresh(self.db, self.sec.reader(peers.REPORT), self.today)
 
     def codes_asked(self) -> list[int]:
         return [int(found[1]) for address in self.sec.asked if (found := re.search(r"submissions/CIK0*(\d+)", address))]
@@ -247,7 +247,7 @@ def test_the_reading_of_the_site_counts_for_its_own_companies(world: World) -> N
     world.amounts = {1: 1, 2: 1}  # the frames give another size; the stored figures win
     world.run()
     assert world.proposed(first) == [("2", "same code")] and world.proposed(second) == [("1", "same code")] and world.codes_asked() == []
-    assert "revenue $90.0bn" in world.db.proposed(first)[0][6]
+    assert "revenue $90.0bn in the year to Dec 2025" in world.db.proposed(first)[0][6]
 
 
 def test_one_company_is_one_peer_by_its_ordinary_share(world: World) -> None:
@@ -256,6 +256,53 @@ def test_one_company_is_one_peer_by_its_ordinary_share(world: World) -> None:
     world.run()
     assert [row[2] for row in world.db.proposed(company)] == ["T10"]
     assert peers.ticker_of(["GOOXL", "GOOX", "GX-A"]) == "GOOX"
+
+
+def with_report(world: World, *said: str, number: str = "0000000001-26-000001") -> uuid.UUID:
+    company = world.site(1, "3711", 100)
+    folder = sec.report_file(1, number, "")
+    world.db.add("documents", [{"company_id": company, "way": "sec", "source_id": number, "link": folder, "form": "10-K", "kind": "annual", "is_amendment": False,
+                                "period_start": dt.date(2025, 1, 1), "period_end": dt.date(2025, 12, 31), "filed": dt.date(2026, 2, 1)}])
+    recent = {"form": ["10-K"], "filingDate": ["2026-02-01"], "accessionNumber": [number], "primaryDocument": ["inv-1.htm"]}
+    world.sec.answers[sec.submissions(1)] = {**record(cik=1, sic="3711"), "filings": {"recent": recent}}
+    world.sec.answers[folder + "inv-1.htm"] = "".join(f"<p>{one}</p>" for one in said).encode()
+    return company
+
+
+def test_a_competitor_the_report_names_stands_first_with_its_quote_and_the_report_is_read_once(world: World) -> None:
+    company = with_report(world, "We compete with Invented 20 Inc. and others.")
+    world.other(10, "3711", 90)
+    world.other(20, "2000", 5000)  # neither its size nor its trade speaks for it
+    assert world.run() is None
+    first = world.db.proposed(company)[0]
+    assert first[1:3] == ("20", "T20") and first[4:6] == ("named", False)
+    assert first[7:] == ("We compete with Invented 20 Inc. and others.", sec.report_file(1, "0000000001-26-000001", "inv-1.htm"))
+    assert world.proposed(company)[1] == ("10", "same code")
+    before = world.db.count()
+    assert world.run() is None and world.db.count() == before and not any("Archives" in one for one in world.sec.asked)
+
+
+def test_a_report_that_names_nobody_is_read_once_too_and_one_that_cannot_be_read_costs_no_peer(world: World) -> None:
+    company = with_report(world, "We compete with many.")
+    world.other(10, "3711", 90)
+    world.run()
+    assert world.proposed(company) == [("10", "same code")] and sum("Archives" in one for one in world.sec.asked) == 1
+    world.run()
+    assert not any("Archives" in one for one in world.sec.asked)
+    other = World()
+    company = with_report(other, "x")
+    other.other(10, "3711", 90)
+    other.sec.answers[sec.report_file(1, "0000000001-26-000001", "inv-1.htm")] = 404
+    assert other.run() is None and other.proposed(company) == [("10", "same code")]
+
+
+def test_frames_nobody_can_read_are_a_fault_that_is_told(world: World) -> None:
+    world.site(1, "3711", 100)
+    world.other(10, "3711", 90)
+    world.run()
+    world.amounts = {}
+    world.sec.answers |= {sec.frame(tag, year): {"rows": []} for tag in peers.REVENUE for year in (2024, 2025)}
+    assert peers.refresh(world.db, world.sec.reader(), TODAY) == "NoFrame"
 
 
 def test_a_fault_gives_back_its_kind_only(world: World) -> None:

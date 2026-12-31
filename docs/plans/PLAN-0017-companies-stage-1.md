@@ -991,3 +991,8 @@ The list as an overview, and Compare's search (the owner's orders of 2026-12-30)
 - 2026-12-31 — **competitors named in the annual report** (`ingest/companies/competitors.py`) need an address the job may not ask: the report's main file. Today no peer comes from there. The mode
   `prove_peers` of `companies.yml` (`ingest/companies/prove_peers.py`, no database) reads the ten companies' reports and frames; the names and quotes stand in its `peers.json`. After it has been
   looked at, the address goes into `sec.ALLOWED` and the job hands the finds to `propose`.
+- 2026-12-31 — **Peers, the proof on real reports (run 52882865846) and what came of it.** The frames answer; all ten are in them. Of the ten annual reports only Boeing (General Dynamics, Lockheed Martin,
+  Northrop Grumman, RTX) and Meta (Apple, Google) name a competitor of the SEC's list; the other eight name nobody, so their peers rest on industry code and size. Four finds were no companies
+  ("DoW", "Premium", "Cosmos", "CSP"): a single word now counts only right behind the words that say who competes, or beside another company. The job looks through each annual report once (the address
+  `peers.REPORT` is given to its reader), asks up to 1,500 industry codes a day, so that one run knows them all, says the year of a peer's revenue, and ends as a fault when no frame can be used.
+  Known and left: a company whose code changes so that nothing is found keeps its old set; the owner's removals beyond the twelve stored are not filled up.

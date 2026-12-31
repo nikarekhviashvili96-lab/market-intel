@@ -81,11 +81,11 @@ class Sec:
         self.answers[sec.submissions(cik)] = record(**{"cik": cik, "tickers": (ticker,), **more})
         self.answers[sec.company_facts(cik)] = {**filings(), "cik": cik} if facts is None else {"cik": cik, **facts} if isinstance(facts, dict) else facts
 
-    def reader(self) -> sec.Reader:
+    def reader(self, *also: Any) -> sec.Reader:
         def sleep(seconds: float) -> None:
             self.clock += seconds
 
-        return sec.Reader(CONTACT, transport=httpx.MockTransport(self._answer), clock=lambda: self.clock, sleep=sleep)
+        return sec.Reader(CONTACT, also=also, transport=httpx.MockTransport(self._answer), clock=lambda: self.clock, sleep=sleep)
 
     def _answer(self, request: httpx.Request) -> httpx.Response:
         address = str(request.url)
@@ -129,7 +129,8 @@ def against_the_rules(table: str, row: Row) -> str | None:
         "industries": {"the same playbook twice": get("second_playbook") is not None and get("second_playbook") == get("playbook")},
         "peer_proposals": {"weak without cause, or strong": get("weak") != (get("evidence") in ("same code, other size", "broad code", "size")),
                            "a quote that names no report, or none where one is said": len({get("evidence") == "named", get("quote") is not None, get("link") is not None}) > 1},
-        "filers": {"half a revenue": (get("revenue") is None) != (get("revenue_end") is None),
+        "filers": {"a report without its names, or names without it": (get("report") is None) != (get("names") is None),
+                   "half a revenue": (get("revenue") is None) != (get("revenue_end") is None),
                    "an industry nobody asked for": get("code_read_on") is None and (get("industry_code") or get("industry")) is not None},
         "readings": {"no detail": get("outcome") in ("could not be refreshed", "failed") and get("detail") is None},
     }.get(table, {})
@@ -227,14 +228,16 @@ class Memory(Store):
 
     def filers(self) -> list[tuple[Any, ...]]:
         newest = {row["cik"]: row for row in self.tables["filers"]}
-        return [tuple(row[name] for name in ("cik", "name", "revenue", "revenue_end", "industry_code", "industry", "code_read_on")) for row in newest.values()]
+        return [tuple(row[name] for name in ("cik", "name", "revenue", "revenue_end", "industry_code", "industry", "code_read_on", "report", "names")) for row in newest.values()]
 
     def for_peers(self) -> list[tuple[Any, ...]]:
         found = []
         for row in self.tables["companies"]:
             years = [one for one in self._of("measures", company_id=row["id"], measure_id="revenue_shown", basis="fiscal year", segment=None) if one["value"] is not None]
             its = self.details(row["id"], ["name", "ticker", "industry_code"]) or {}
-            found.append((row["id"], row["cik"], *its.values(), max(years, key=lambda one: (one["fiscal_year"], one["number"]))["value"] if years else None))
+            last = max(years, key=lambda one: (one["fiscal_year"], one["number"])) if years else {}
+            annual = max((one for one in self._of("documents", company_id=row["id"], form="10-K", is_amendment=False)), key=lambda one: one["filed"], default={})
+            found.append((row["id"], row["cik"], *its.values(), last.get("value"), last.get("period_end"), annual.get("link")))
         return found
 
     def proposed(self, company: uuid.UUID) -> list[tuple[Any, ...]]:

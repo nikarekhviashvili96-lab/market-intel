@@ -38,6 +38,10 @@ def names(*paragraphs: str, own: str = "1") -> list[str]:
     ("We compete with Twin.", []),
     ("We compete with OWNER and with intel.", []),
     ("We compete with Intelligent Systems.", []),
+    ("The budget of Intel and the competition for it may change.", []),
+    ("We released Intel, a family of models, to compete better.", []),
+    ("The Competition Authority asked for information from us on the Intel market.", []),
+    ("Competition from new firms may grow, and Intel Corporation grows too.", ["2"]),
 ])
 def test_a_name_counts_whole_and_an_ordinary_word_only_when_it_is_plainly_a_name(sentence: str, found: list[str]) -> None:
     assert sorted(names("Our target is a gap.", sentence)) == sorted(found)
