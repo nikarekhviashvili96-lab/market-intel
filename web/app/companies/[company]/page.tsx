@@ -72,7 +72,7 @@ function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view:
   const { company, reading } = found.stored;
   const none = noFiguresBecause(company);
   const note = readingNote(reading);
-  // a company with figures draws its own head: logo, name, industry and the four large figures (CompanyView)
+  // a company with figures draws its own head: logo, name, industry and the five large figures (CompanyView)
   if (!none) {
     const shown = buildShown(found.stored, view);
     return <CompanyView {...shown} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} />;

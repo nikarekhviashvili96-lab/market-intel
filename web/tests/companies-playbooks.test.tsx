@@ -102,7 +102,10 @@ describe("the published figure beside a company", () => {
 describe("the industry on the page", () => {
   it("the playbook, and that it is proposed and why (AC-2612)", () => {
     expect(words(doc, "industry-which")).toBe("Industrials and aerospacedraftProposed from the SEC’s industry code, because the SEC lists the company under industry code 3490 (valves and other metal products), which fits the playbook “Industrials and aerospace”.");
-    expect(part(doc, "industry")!.closest("section")!.getAttribute("aria-label")).toBe("Quality and debt");
+    // the owner's wish of 2026-12-31: behind "More detail", first there, and his own choice with it
+    const folds = [...doc.querySelectorAll('[data-testid="more"] details')];
+    expect(folds.map((fold) => fold.contains(part(doc, "industry")))).toEqual(folds.map((_, i) => i === 0));
+    expect(part(doc, "industry")!.textContent).toContain("Change");
   });
   it("each measure with its values, its kind, its mark and its sentence (AC-2610)", () => {
     const table = doc.querySelector('table[aria-label="Industry: Industrials and aerospace"]')!;

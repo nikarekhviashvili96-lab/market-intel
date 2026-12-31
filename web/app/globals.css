@@ -94,6 +94,8 @@
   /* A phone's menu bar at the bottom (SPEC-0018 REQ-1816; lib/nav.ts): its height — 56 px and its top line — and the
      phone's own area below it (the home indicator). The one place the inset is read: a test sets it to 34 px. */
   --menu-bar-h: 57px;
+  /* the site's own bar at the top, its line included: what stays on top of a page stops under it (a company's line of sections) */
+  --site-bar-h: 57px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --radius-pill: 999px;
 
@@ -815,19 +817,5 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
   .country-band picture,
   .country-band::after {
     display: none;
-  }
-}
-
-/* A part that folds on a phone only (a company's industry measures): from 640 px its content is always shown and the summary
-   leaves. A browser that cannot open it this way keeps the summary, so nothing is ever out of reach. */
-@supports selector(details::details-content) {
-  @media (width >= 640px) {
-    details[data-phone-fold]::details-content {
-      content-visibility: visible;
-      display: block;
-    }
-    details[data-phone-fold] > summary {
-      display: none;
-    }
   }
 }

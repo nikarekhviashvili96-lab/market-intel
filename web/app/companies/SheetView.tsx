@@ -15,6 +15,8 @@ import { Draft } from "./Industry";
 import { FailedNote, YearTable } from "./Tables";
 
 const SUB = "type-body font-semibold max-sm:px-3";
+/** A section the line of sections (./SectionLine) jumps to: the jump stops under the site's bar and that line. */
+export const JUMP = "min-w-0 scroll-mt-[calc(var(--site-bar-h)+60px)] outline-none";
 
 function Rows({ label, rows, sheet }: { label: string; rows: Sheet["measures"]; sheet: Sheet }) {
   return (
@@ -61,26 +63,22 @@ export default function SheetView({ sheet, reports, annual }: { sheet: Sheet; re
     <>
       <NotTheBusiness found={sheet.gains} />
       <FailedChecks failed={sheet.failed} reports={reports} />
-      <SectionCard label="Business" title="Business" caption={quarterly ? `Growth is ${GROWTH_AGAINST}.` : undefined}>
-        <Rows label="Business" rows={sheet.business} sheet={sheet} />
-      </SectionCard>
-      <SectionCard label="Quality and debt" title="Quality and debt" caption={quarterly ? "A return, and debt against profit, are never of a single quarter: they use the last twelve months to the quarter’s end." : undefined}>
-        <div className="flex flex-col gap-5">
-          <Rows label="Quality and debt" rows={sheet.quality} sheet={sheet} />
-          {sheet.industry.map(({ title, draft, rows }) => (
-            <div key={title} className="flex flex-col gap-1 border-t pt-4" data-testid="sheet-industry">
-              <h3 className={cn(SUB, "flex items-center gap-2")}>
-                Industry: {title} <Draft on={draft} />
-              </h3>
-              <Rows label={`Industry: ${title}`} rows={rows} sheet={sheet} />
-            </div>
-          ))}
-        </div>
-      </SectionCard>
-      {sheet.cash.length ? (
-        <SectionCard label="Where the cash went" title="Where the cash went">
-          <Rows label="Where the cash went" rows={sheet.cash} sheet={sheet} />
+      <div id="business" className={JUMP}>
+        <SectionCard label="Business" title="Business" caption={quarterly ? `Growth is ${GROWTH_AGAINST}.` : undefined}>
+          <Rows label="Business" rows={sheet.business} sheet={sheet} />
         </SectionCard>
+      </div>
+      <div id="quality" className={JUMP}>
+        <SectionCard label="Quality and debt" title="Quality and debt" caption={quarterly ? "A return, and debt against profit, are never of a single quarter: they use the last twelve months to the quarter’s end." : undefined}>
+          <Rows label="Quality and debt" rows={sheet.quality} sheet={sheet} />
+        </SectionCard>
+      </div>
+      {sheet.cash.length ? (
+        <div id="cash" className={JUMP}>
+          <SectionCard label="Where the cash went" title="Where the cash went">
+            <Rows label="Where the cash went" rows={sheet.cash} sheet={sheet} />
+          </SectionCard>
+        </div>
       ) : null}
       <CardBlock label="Only in Annual" data-testid="annual-only">
         <p className="type-body max-w-3xl text-ink-2">
@@ -94,9 +92,17 @@ export default function SheetView({ sheet, reports, annual }: { sheet: Sheet; re
       <details className={cn(CARD, "group/more")} data-testid="more">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
           <span className="type-card-title whitespace-nowrap">More detail</span>
-          <span className="type-meta text-right text-ink-2 group-open/more:hidden">{quarterly ? "All measures, the statements and the reports" : "All measures and the reports"}</span>
+          <span className="type-meta text-right text-ink-2 group-open/more:hidden">{quarterly ? "Industry, all measures, the statements and the reports" : "Industry, all measures and the reports"}</span>
         </summary>
         <div className="mt-3 flex min-w-0 flex-col gap-6 border-t pt-4 max-sm:-mx-3">
+          {sheet.industry.map(({ title, draft, rows }) => (
+            <div key={title} className="flex flex-col gap-1" data-testid="sheet-industry">
+              <h3 className={cn(SUB, "flex items-center gap-2")}>
+                Industry: {title} <Draft on={draft} />
+              </h3>
+              <Rows label={`Industry: ${title}`} rows={rows} sheet={sheet} />
+            </div>
+          ))}
           <div className="flex flex-col gap-1">
             <h3 className={SUB}>All measures</h3>
             <Rows label="All measures" rows={sheet.measures} sheet={sheet} />
