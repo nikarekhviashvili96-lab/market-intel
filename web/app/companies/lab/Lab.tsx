@@ -149,7 +149,7 @@ function Generated({ company, methods }: { company: string; methods: Method[] })
                 {tab === "scenarios" ? <Scenarios valuation={shown} views={views} bars={bars} old={old} /> : null}
                 {tab === "sensitivity" ? <Sensitivity valuation={shown} old={old} /> : null}
                 {tab === "multiples" ? <Multiples bars={multiples} price={shown.price} old={old} /> : null}
-                {tab === "money-flow" ? <MoneyFlow views={views} which={which} /> : null}
+                {tab === "money-flow" ? <MoneyFlow views={views} which={which} old={old} /> : null}
                 {tab === "monte-carlo" ? (
                   <p className={cn(CARD, "type-body text-ink-2")} data-testid="lab-later">
                     {LAB.later[tab]}

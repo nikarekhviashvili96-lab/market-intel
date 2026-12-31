@@ -80,7 +80,9 @@ export default function CashRiver({ years, what, unit, testid = "cash-river", fi
       ) : null}
       {picture ? (
         <>
-          <p className="sr-only">A flow picture. The table behind the button &ldquo;Table&rdquo; holds the same figures.</p>
+          <p className="sr-only">
+            A flow picture. The table behind the button &ldquo;Table&rdquo; holds the same figures. {picture.behind.join(" ")}
+          </p>
           <svg viewBox={`0 0 960 ${picture.height}`} role="img" aria-label={`${year.name}: flow picture`} className="hidden w-full @[900px]:block" data-testid="river-wide" data-per-unit={picture.perUnit}>
             {picture.links.map((link) => (
               <g key={link.id} data-link={link.id} data-width={link.width}>
@@ -135,6 +137,23 @@ export default function CashRiver({ years, what, unit, testid = "cash-river", fi
                   <td className="py-1.5 pr-3">{flow.from}</td>
                   <td className="py-1.5 pr-3">{flow.to}</td>
                   <td className="py-1.5 text-right whitespace-nowrap tabular-nums">{flow.text}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <table aria-label="Cash river, every point of the year" className="mt-3 w-full text-sm max-sm:text-[13px]">
+            <caption className="type-meta pb-1 text-left text-ink-2">{year.name}: every point of the picture</caption>
+            <thead>
+              <tr className="border-b text-left text-ink-2">
+                <th scope="col" className="py-1.5 pr-3 font-semibold">Point</th>
+                <th scope="col" className="py-1.5 text-right font-semibold">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {picture.points.map((point) => (
+                <tr key={point.label} className="border-b last:border-b-0">
+                  <td className="py-1.5 pr-3">{point.label}</td>
+                  <td className="py-1.5 text-right whitespace-nowrap tabular-nums">{point.text}</td>
                 </tr>
               ))}
             </tbody>

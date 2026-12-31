@@ -230,6 +230,7 @@ class YearLine:
     margin: Num
     margin_origin: str
     ebit: Num
+    operating_costs: Num  # revenue less operating profit: what the year's sales cost before tax
     loss_carried_opening: Num
     taxed_profit: Num
     tax_rate: Num

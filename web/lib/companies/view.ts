@@ -86,6 +86,8 @@ export type Page = {
   /** As the source writes it. */
   legal: string;
   ticker: string | null;
+  /** The currency of the stored amounts: that of the newest one. Null: none is stored. */
+  currency: string | null;
   /** Its newest report and the last check for a new one. */
   checked: Checked;
   tiles: Tile[];
@@ -422,6 +424,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     charts: { revenue: over("revenue_shown"), growth: over("revenue_growth"), margins: MARGINS.flatMap((id) => over(id) ?? []), cashFlow: over("cash_from_business"), profit },
     main: MAIN_ROWS.flatMap((id) => (hasFigure(id) ? qualityRows.find((row) => row.id === id) ?? [] : [])),
     years, twelve, reports,
+    currency: whole.findLast((m) => m.unit === "money" && m.currency)?.currency ?? null,
     summary: writeSummary(sentences),
     segments: buildSegments(stored, { years, measure: (id, segment, year) => cellOf.get(`${id}|${segment ?? ""}|${year}`), detail: detailOf, reportOf, byAge, line: (id) => lines.get(id) }),
     quality: rowsOf(quality.filter((d) => !isDebt(d) && !isOneOff(d)), near),

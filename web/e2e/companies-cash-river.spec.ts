@@ -35,11 +35,11 @@ const faults = (box: Locator) => box.evaluate((root) => {
 });
 
 test.beforeEach(({ page }) => page.route("**/_next/image?*", (route) => route.abort()));
-// ZZLOSS, the invented company with a loss, is one of those the fake adds for Compare
-test.beforeEach(() => fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" }).then(() => undefined));
+// ZZBURN, the invented company whose business used cash in its newest year, is the one the fake adds for the river
+test.beforeEach(() => fetch(`${FAKE_URL}/__fake/river`, { method: "POST" }).then(() => undefined));
 test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" }).then(() => undefined));
 
-for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZLOSS", "loss"]]) {
+for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZBURN", "loss"]]) {
   test(`${ticker}: the wide form at 1440 px and the upright one at 375 px, light and dark; the year and the table`, async ({ page }) => {
     await logIn(page);
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -83,12 +83,21 @@ for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZLOSS", "loss"]]) {
     await expect(table).toBeVisible();
     await expect(river.getByTestId("river-table-button")).toHaveAttribute("aria-expanded", "true");
     const inPicture = await river.locator("[data-node]").evaluateAll((nodes) => nodes.map((g) => [...g.querySelectorAll("text")].map((t) => t.textContent).join(" ")));
-    const cells = await table.locator("tbody tr").evaluateAll((rows) => rows.map((tr) => [...tr.children].map((td) => td.textContent ?? "")));
+    const cells = await table.locator('table[aria-label="Cash river, every flow of the year"] tbody tr').evaluateAll((rows) => rows.map((tr) => [...tr.children].map((td) => td.textContent ?? "")));
     expect(cells.length).toBe(await river.locator("[data-link]").count());
     for (const [from, to] of cells) for (const name of [from, to]) expect(inPicture.some((text) => text.startsWith(name)), name).toBe(true);
     // a point with one flow in: the flow's amount is the point's
     const ends = cells.filter(([, to]) => cells.filter((row) => row[1] === to).length === 1 && !cells.some((row) => row[0] === to));
     for (const [, to, amount] of ends) expect(inPicture).toContain(`${to} ${amount}`);
+    // the second half: every point with its total, as the picture writes it
+    expect(await table.locator('table[aria-label="Cash river, every point of the year"] tbody tr').evaluateAll((rows) => rows.map((tr) => [...tr.children].map((td) => td.textContent).join(" "))).then((rows) => rows.sort())).toEqual([...inPicture].sort());
+    await expect(table).toContainText("Costs and timing: revenue less operating cash flow: costs, interest and tax, and money not yet received or not yet paid.");
+    if (ticker === "ZZBURN") {
+      // the business used cash: the negative form, an Other that is not nought, and the missing dividend said beside the picture
+      expect(inPicture).toEqual(expect.arrayContaining(["Operating cash flow, below nought 0.31bn", "Paid from other cash 0.31bn", "Costs and timing 5.71bn", "Debt raised 1.50bn", "Other, cash in 0.01bn"]));
+      await expect(river.getByTestId("river-note").first()).toContainText("inside \u201cOther\u201d");
+      await expect(river.getByTestId("river-caption")).toContainText("Amounts in dollars.");
+    }
     await river.getByTestId("river-table-button").click();
     await expect(table).toBeHidden();
 
@@ -156,18 +165,20 @@ test("Play runs through the years and Pause stops it; nothing moves before Play,
 // ---- "Money flow" in the lab (REQ-2850): the same picture for the ten forecast years, on what the real engine said (tests/fixtures/valuation-lab-sample.json)
 
 type Figure = { exact: string; text: string };
-type Year = { year: number; revenue: Figure; operating_profit: Figure; tax: Figure; reinvestment: Figure; free_cash_flow: Figure };
+type Year = { year: number; revenue: Figure; operating_profit: Figure; operating_costs: Figure; tax: Figure; reinvestment: Figure; free_cash_flow: Figure };
 type Sample = { answer: object; lab: { views: { cases: Record<string, { forecast: { years: Year[] } }> } } };
 const SAMPLE = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-sample.json"), "utf8")) as { whole: Sample };
 
 test("Money flow in the lab: the forecast years of the case on the screen, every figure the engine's own; 1440 and 375 px, light and dark", async ({ page }) => {
   test.setTimeout(90_000);
+  // ZZFORG, the company of the lab, stands among the compared ones
+  await fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" });
   await fetch(`${FAKE_URL}/__fake/today?role=owner&quiet=1`, { method: "POST" });
   await logIn(page);
   await page.route("**/api/companies/valuation", (route) => route.fulfill({ json: forPage(structuredClone(SAMPLE.whole) as never) }).catch(() => {}));
   const card = page.locator('section[aria-label="Money flow"]');
   const figure = card.getByTestId("money-flow");
-  const texts = (year: Year) => [`Revenue ${year.revenue.text}`, `Operating profit ${year.operating_profit.text}`, `Free cash flow ${year.free_cash_flow.text}`, `Lenders and shareholders ${year.free_cash_flow.text}`, `Reinvestment ${year.reinvestment.text}`, `Tax ${year.tax.text}`, "Operating costs no figure of the engine"].sort();
+  const texts = (year: Year) => [`Revenue ${year.revenue.text}`, `Operating profit ${year.operating_profit.text}`, `Free cash flow ${year.free_cash_flow.text}`, `Lenders and shareholders ${year.free_cash_flow.text}`, `Reinvestment ${year.reinvestment.text}`, `Tax ${year.tax.text}`, `Operating costs ${year.operating_costs.text}`].sort();
   const shown = async (wide: boolean) => (wide
     ? await card.locator("[data-node]").evaluateAll((nodes) => nodes.map((g) => [...g.querySelectorAll("text")].map((t) => t.textContent).join(" ")))
     : await card.locator("ol li > span:first-child").evaluateAll((rows) => rows.map((row) => [...row.children].map((c) => c.textContent).join(" ")))).sort();
@@ -196,14 +207,52 @@ test("Money flow in the lab: the forecast years of the case on the screen, every
       await shot(page, card, `river-lab-${wide ? "computer" : "phone"}${theme === "dark" ? "-dark" : ""}`);
     }
     await dress(page, "light");
-    // the table, and the sentence on the one point the engine gives no figure for
+    // the table: every flow and every point, operating costs with the engine's own amount; nothing says that an amount is missing
     await card.getByTestId("river-table-button").click();
-    await expect(card.getByTestId("river-table").locator("tbody tr")).toHaveCount(6);
-    await expect(card.getByTestId("river-note").first()).toContainText("The engine gives no figure for them");
+    await expect(card.getByTestId("river-table").locator('table[aria-label="Cash river, every flow of the year"] tbody tr')).toHaveCount(6);
+    await expect(card.getByTestId("river-table").locator('table[aria-label="Cash river, every point of the year"] tbody tr').filter({ hasText: "Operating costs" })).toContainText(cases.base.forecast.years[4].operating_costs.text);
+    await expect(card).not.toContainText(/no figure|not given/i);
     // another case: its own years, from the first (on a phone the cases stand under the views: the same switch, tried once)
     if (!wide) continue;
     await page.locator('input[type="radio"][value="bear"]').click();
     await expect(figure).toHaveAttribute("data-year", "y1");
     expect(await shown(wide)).toEqual(texts(cases.bear.forecast.years[0]));
+  }
+});
+
+// ---- a forecast whose reinvestment is above the profit after tax (tests/fixtures/valuation-lab-negative-sample.json): free cash flow below nought
+
+const NEGATIVE = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-negative-sample.json"), "utf8")) as { whole: Sample };
+
+test("Money flow with a free cash flow below nought: the money from outside under the engine's line name, the sign once; 1440 and 375 px", async ({ page }) => {
+  test.setTimeout(90_000);
+  // ZZFORG, the company of the lab, stands among the compared ones
+  await fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" });
+  await fetch(`${FAKE_URL}/__fake/today?role=owner&quiet=1`, { method: "POST" });
+  await logIn(page);
+  await page.route("**/api/companies/valuation", (route) => route.fulfill({ json: forPage(structuredClone(NEGATIVE.whole) as never) }).catch(() => {}));
+  const card = page.locator('section[aria-label="Money flow"]');
+  const year = NEGATIVE.whole.lab.views.cases.base.forecast.years[0];
+  expect(year.free_cash_flow.text.startsWith("\u2212")).toBe(true);
+  const texts = [`Revenue ${year.revenue.text}`, `Operating profit ${year.operating_profit.text}`, `Operating costs ${year.operating_costs.text}`, `Free cash flow, below nought ${year.free_cash_flow.text.slice(1)}`, "Cash handed out the flows that leave it, together", `Reinvestment ${year.reinvestment.text}`, `Tax ${year.tax.text}`].sort();
+  for (const width of [1440, 375]) {
+    const wide = width === 1440;
+    await page.setViewportSize({ width, height: wide ? 1000 : 812 });
+    await page.goto("/companies/ZZFORG/valuation?growth_base=12");
+    await page.getByTestId("lab-start").click();
+    await expect(page.getByTestId("lab")).toHaveAttribute("data-phase", "ready");
+    await page.getByRole("tab", { name: "Money flow" }).click();
+    await expect(card.getByTestId("money-flow")).toHaveAttribute("data-year", "y1");
+    await expect(card.getByTestId(wide ? "river-wide" : "river-upright")).toBeVisible();
+    const shown = (wide
+      ? await card.locator("[data-node]").evaluateAll((nodes) => nodes.map((g) => [...g.querySelectorAll("text")].map((t) => t.textContent).join(" ")))
+      : await card.locator("ol li > span:first-child").evaluateAll((rows) => rows.map((row) => [...row.children].map((c) => c.textContent).join(" ")))).sort();
+    expect(shown).toEqual(texts);
+    // the sign stands once, in the name; and the sentence on the one point that is a sum the engine never writes
+    await expect(card.getByTestId(wide ? "river-wide" : "river-upright")).not.toContainText("\u2212");
+    await expect(card.getByTestId("river-note").first()).toContainText("The engine has no line of its own for this sum");
+    expect(await faults(card), `lab below nought, ${width}`).toEqual([]);
+    expect(await sideways(page), `lab below nought, ${width}`).toBeLessThanOrEqual(0);
+    await shot(page, card, `river-lab-negative-${wide ? "computer" : "phone"}`);
   }
 });

@@ -8,7 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
-import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers, withProposals, withQuarters } from "./companies-sample";
+import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers, withProposals, withQuarters, withRiver } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1840,6 +1840,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       ...TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ")),
       ...closes.flatMap(([ticker, start, drift, seed, cut]) => demoCloses(start, drift, seed).slice(-400).slice(0, 400 - cut).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" }))),
     ];
+    return send(req, res, 204);
+  }
+  // SPEC-0028 REQ-2849, the cash river: one more invented company, whose business used cash; /__fake/reset takes it away
+  if (req.method === "POST" && url.pathname === "/__fake/river") {
+    putCompanies(withRiver(companiesTables()));
     return send(req, res, 204);
   }
   // the owner's order of 2026-12-31, "periods never mix": two more with their quarters; /__fake/reset takes them away
