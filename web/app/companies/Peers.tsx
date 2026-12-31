@@ -47,7 +47,7 @@ export default function PeersBlock({ peers }: { peers: Peers | null }) {
           </p>
         ) : null}
         {compare && !list ? (
-          <Link href={compare} className={buttonClass("outline", "self-start max-sm:mx-3")}>
+          <Link href={compare} className={buttonClass("outline", "self-start max-sm:mx-3 print:hidden")}>
             Compare with peers
           </Link>
         ) : null}

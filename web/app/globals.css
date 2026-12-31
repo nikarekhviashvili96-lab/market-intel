@@ -561,8 +561,8 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
  * so a dark token (light-grey text, dark panels) never reaches the printer.
  */
 @media print {
-  :root:has([data-factsheet], [data-letter], [data-issue]),
-  :root[data-theme="dark"]:has([data-factsheet], [data-letter], [data-issue]) {
+  :root:has([data-factsheet], [data-letter], [data-issue], [data-paper]),
+  :root[data-theme="dark"]:has([data-factsheet], [data-letter], [data-issue], [data-paper]) {
     --tint: rgba(43, 90, 158, 0.10);
     --tint-border: rgba(43, 90, 158, 0.40);
     --bg: #ffffff;
@@ -768,6 +768,76 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
 @media print {
   :root:has([data-quiet-links]) body > div {
     page: report;
+  }
+  /* a company's page and Compare (the same order): what stands open on the screen, without what only a finger needs */
+  :root:has([data-paper]) body {
+    background: var(--bg) !important;
+  }
+  :root:has([data-paper]) body > div {
+    page: report;
+    max-width: none !important;
+    padding: 0 1px 0 0 !important; /* the last card's own edge */
+  }
+  :root:has([data-paper]) :is(body > header, nav, footer),
+  [data-paper] :is([role="search"], form:not([data-typed]), dialog, details:not([open]), [data-testid="formula-sign"]) {
+    display: none !important;
+  }
+  /* columns of plain blocks: a flex or grid column that goes over a sheet laid one card over the text of another */
+  [data-paper],
+  [data-paper] > div,
+  [data-paper] :is(#summary, #business, #quality) {
+    display: block !important;
+  }
+  [data-paper] > * + *,
+  [data-paper] > div > * + *,
+  [data-paper] :is(#summary, #business, #quality) > * + * {
+    margin-top: 10px !important;
+  }
+  [data-paper] .bg-card {
+    height: auto;
+    padding: 10px 14px;
+    break-inside: avoid;
+  }
+  [data-paper] :is(tr, svg, [data-input], [data-testid="valuation-sensitivity"]) {
+    break-inside: avoid;
+  }
+  [data-paper] table {
+    font-size: 9.5pt;
+  }
+  [data-paper] :is(td, th) {
+    padding-block: 3px;
+  }
+  [data-paper] :is(td, th) * {
+    min-height: 0;
+    font-family: var(--stack-sans);
+  }
+  [data-paper] :is(h2, h3) {
+    break-after: avoid;
+  }
+  [data-paper] [data-testid="tiles"] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  [data-paper] [data-testid="tiles"] > * {
+    padding: 8px;
+  }
+  [data-paper] [data-tile] {
+    font-size: 14pt;
+  }
+  /* the valuation: every value it rests on as a plain number, without what moves it */
+  [data-paper] [data-testid="valuation"] :is(button, input[type="range"], [data-testid="suggestion-mark"], label:has(input[type="radio"]:not(:checked))) {
+    display: none !important;
+  }
+  [data-paper] [data-testid="valuation"] input[type="text"] {
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  [data-paper] * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   [data-quiet-links] p {
     max-width: none;

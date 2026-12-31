@@ -5,6 +5,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import BackLink from "@/app/components/BackLink";
+import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import { CardBlock } from "@/app/components/CardBlock";
 import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
@@ -37,14 +38,18 @@ async function Compared({ searchParams }: { searchParams: Asked }) {
   if (Array.isArray(params.companies) && params.companies.length <= MOST && !notes.length) redirect(compareAddress(asked));
   const loaded = await loadCompared(supabase, asked.companies, MOST, new Date(), asked.period === "quarter");
   return (
-    <main className="flex flex-col gap-[var(--card-gap)]">
-      <BackLink fallback="/companies" label="the list of companies" />
+    <main data-paper="" className="flex flex-col gap-[var(--card-gap)]">
+      <div className="flex items-center justify-between gap-2 print:hidden">
+        <BackLink fallback="/companies" label="the list of companies" />
+        {loaded && loaded.order.length > 1 ? <SavePdfButton name={`Compare — ${loaded.order.join(", ")}`} /> : null}
+      </div>
       <PageTitle title="Compare" />
       {loaded ? <Body asked={asked} notes={notes} loaded={loaded} supabase={supabase} /> : (
         <CardBlock label="Compare" data-testid="compare-unread">
           <p className="type-body">The comparison cannot be shown now: the stored figures could not be read.</p>
         </CardBlock>
       )}
+      <p className="type-meta hidden text-ink-2 print:block">Source: the reports the companies file with the SEC (www.sec.gov). On the site a press on a figure shows its own report.</p>
     </main>
   );
 }

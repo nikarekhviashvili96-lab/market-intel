@@ -181,7 +181,7 @@ export default function CompanyView({ page, note, peers = null, valuation = null
           <FailedChecks failed={page.checks.failed} reports={reports} />
           <CardBlock title="In short" data-testid="summary">
             {page.summary?.length ? <p className="max-w-3xl text-[15px] leading-relaxed">{page.summary.join(" ")}</p> : <p className="type-body text-ink-2">No summary: no sentence put together from the figures passed its check.</p>}
-            <p className="type-meta mt-2 text-ink-3">Press any figure for its source and its notes; one with the small fraction sign shows its formula.</p>
+            <p className="type-meta mt-2 text-ink-3 print:hidden">Press any figure for its source and its notes; one with the small fraction sign shows its formula.</p>
           </CardBlock>
         </div>
 
@@ -227,7 +227,7 @@ export default function CompanyView({ page, note, peers = null, valuation = null
 
         {valuation ? <div id="valuation" className={JUMP}>{valuation}</div> : null}
 
-        <p className="type-body px-1 text-ink-3" data-testid="stage-two">
+        <p className="type-body px-1 text-ink-3 print:hidden" data-testid="stage-two">
           {valuation ? "The conclusion comes in stage 2." : "Conclusion and valuation come in stage 2."}
         </p>
 
