@@ -31,15 +31,19 @@ TABLES = {
     "additions": "ticker", "companies": "country", "company_details": "name", "readings": "outcome", "lines": "name", "measure_definitions": "label",
     "documents": "form", "figures": "value", "document_events": "event", "checks": "status", "measures": "value", "measure_figures": "company_id",
     "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name", "list_marks": "company_id",
+    "filers": "name", "peer_proposals": "name", "peer_choices": "choice",
 }
-VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures")
-JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks"}
+VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures",
+         "peer_proposals_current", "peer_choices_current")
+JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks", "peer_choices"}
 CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
-           "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"}}
+           "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"},
+           "peer_choices": {"company_id", "created_by", "peer_cik", "choice"}}
 # what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
-       "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}, "listings": {"id", "as_of", "words"}}
+       "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}, "listings": {"id", "as_of", "words"},
+       "filers": {"id", "as_of"}, "peer_proposals": {"id", "created_at"}}
 LINES, MAPPING, RULES = REGISTRY.version[0], 1, 1
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.UTC)
 WAYS = ("sec", "xbrl_org", "pdf")
@@ -208,8 +212,11 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
     put(s, "peers", {"company_id": company, "place": 1, "peer_id": peer})
     put(s, "valuation_inputs", inputs_row(company))
     put(s, "listings", {"source": "sec", "ticker": "INV", "cik": "11", "name": "Invented", "list_order": 1, "listed": True})
+    put(s, "filers", {"cik": "11", "name": "Invented"})
+    put(s, "peer_proposals", {"company_id": company, "place": 1, "peer_cik": "12", "ticker": "PEER", "name": "Peer", "evidence": "same code", "weak": False, "reason": "Invented."})
     put(s, "readings", {"addition_id": addition, "company_id": company, "started_at": NOW, "ended_at": NOW, "outcome": "stored"})
     s.admin()
+    put(s, "peer_choices", {"company_id": company, "created_by": owner, "peer_cik": "12", "choice": "confirmed"})
     put(s, "document_events", {"company_id": company, "document_id": paper, "event": "confirmed", "mapping_version": 1, "created_by": owner})
     put(s, "list_marks", {"company_id": company, "created_by": owner})
     s.conn.execute("set constraints all immediate")
@@ -258,6 +265,7 @@ def test_an_outsider_reads_no_row_and_writes_nothing(s, who: str) -> None:
         s.refused(*insert("list_marks", {"company_id": company, "created_by": named}))
         s.refused(*insert("industries", {"company_id": company, "created_by": named, "playbook": "retail"}))
         s.refused(*insert("peers", {"company_id": company, "created_by": named, "place": 2, "peer_id": uuid.uuid4()}))
+        s.refused(*insert("peer_choices", {"company_id": company, "created_by": named, "peer_cik": "12", "choice": "removed"}))
     assert counts(s) == before
 
 
@@ -290,7 +298,8 @@ def test_the_owner_writes_only_his_choices_and_only_in_his_own_name(s) -> None:
     for table in set(TABLES) - set(CHOICES):
         s.refused(f"insert into companies.{table} default values")
     good = {"additions": {"ticker": "MSFT"}, "industries": {"company_id": company, "playbook": "retail", "second_playbook": "software"},
-            "peers": {"company_id": company, "place": 1, "peer_id": peer}, "list_marks": {"company_id": peer}}
+            "peers": {"company_id": company, "place": 1, "peer_id": peer}, "list_marks": {"company_id": peer},
+            "peer_choices": {"company_id": company, "peer_cik": "12", "choice": "removed"}}
     for table, row in good.items():
         s.refused(*insert(table, {**row, "created_by": uuid.uuid4()}))
         s.refused(*insert(table, {**row, "created_by": None}))  # not in the system's name either
@@ -309,6 +318,8 @@ def test_the_job_reads_what_it_needs_and_makes_no_choice_for_the_owner(s) -> Non
     s.refused("select for_comparison from companies.additions")  # it reads both kinds the same way
     s.refused("select * from companies.list_marks")
     s.refused(*insert("list_marks", {"company_id": company, "created_by": owner}))
+    s.refused("select * from companies.peer_choices")
+    s.refused(*insert("peer_choices", {"company_id": company, "created_by": owner, "peer_cik": "12", "choice": "removed"}))
     s.refused("select * from companies.document_events")
     s.refused("insert into companies.document_events default values")
     s.refused(*insert("additions", {"ticker": "NEW", "created_by": owner}))

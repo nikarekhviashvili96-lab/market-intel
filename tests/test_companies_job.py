@@ -749,6 +749,7 @@ def test_the_log_holds_words_and_counts_only(world: World, capsys: pytest.Captur
 def start(monkeypatch: pytest.MonkeyPatch, **settings: str) -> None:
     for name in ("SEC_CONTACT", "INGEST_DATABASE_URL", "COMPANIES_REFRESH", "GITHUB_EVENT_PATH"):
         monkeypatch.setenv(name, settings.get(name, ""))
+    monkeypatch.setattr(job.peers, "refresh", lambda db, reader, today: None)  # tests/test_companies_peers.py
 
 
 ADDRESS = "postgresql://invented:hidden@db.invented.example/x"  # gitleaks:allow — made up for these tests, no real address or password

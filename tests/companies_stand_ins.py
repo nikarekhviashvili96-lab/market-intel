@@ -118,7 +118,7 @@ def against_the_rules(table: str, row: Row) -> str | None:
     unread, no_value, money = get("status") == "not checked", get("value") is None, get("unit") == "money"
     rules = {
         "documents": {"filed before its period ends": table == "documents" and row["filed"] < end},
-        "figures": {"money without a currency": money != (get("currency") is not None), "a place too long": len(get("place") or "") > 1000},
+        "figures": {"money without a currency": money != (get("currency") is not None), "a place too long": len(str(get("place") or "")) > 1000},
         "checks": {"a difference where nothing was checked, or none where it was": unread != (get("difference") is None),
                    "a reason beside a check that ran, or none beside one that did not": unread != (get("because") is not None)},
         "measures": {"no value and no reason, or both": no_value != (get("reason") is not None),
@@ -127,6 +127,10 @@ def against_the_rules(table: str, row: Row) -> str | None:
                      "half a closing price": (get("close_day") is None) != (get("close_price") is None)},
         "company_details": {"a financial kind that does not fit": (get("kind") == "financial") != (get("financial_kind") is not None)},
         "industries": {"the same playbook twice": get("second_playbook") is not None and get("second_playbook") == get("playbook")},
+        "peer_proposals": {"weak without cause, or strong": get("weak") != (get("evidence") in ("same code, other size", "broad code", "size")),
+                           "a quote that names no report, or none where one is said": len({get("evidence") == "named", get("quote") is not None, get("link") is not None}) > 1},
+        "filers": {"half a revenue": (get("revenue") is None) != (get("revenue_end") is None),
+                   "an industry nobody asked for": get("code_read_on") is None and (get("industry_code") or get("industry")) is not None},
         "readings": {"no detail": get("outcome") in ("could not be refreshed", "failed") and get("detail") is None},
     }.get(table, {})
     every = {"a period that ends before it starts": bool(start and end and start > end),
@@ -140,7 +144,7 @@ class Memory(Store):
 
     def __init__(self) -> None:
         super().__init__(None)
-        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings", "valuation_inputs", "listings")}
+        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings", "valuation_inputs", "listings", "filers", "peer_proposals")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
         self._numbers = itertools.count(1)
@@ -220,6 +224,23 @@ class Memory(Store):
     def listings(self, source: str) -> list[tuple[Any, ...]]:
         newest = {row["ticker"]: row for row in self._of("listings", source=source)}
         return [tuple(row[name] for name in ("ticker", "cik", "name", "exchange")) for row in newest.values() if row["listed"]]
+
+    def filers(self) -> list[tuple[Any, ...]]:
+        newest = {row["cik"]: row for row in self.tables["filers"]}
+        return [tuple(row[name] for name in ("cik", "name", "revenue", "revenue_end", "industry_code", "industry", "code_read_on")) for row in newest.values()]
+
+    def for_peers(self) -> list[tuple[Any, ...]]:
+        found = []
+        for row in self.tables["companies"]:
+            years = [one for one in self._of("measures", company_id=row["id"], measure_id="revenue_shown", basis="fiscal year", segment=None) if one["value"] is not None]
+            its = self.details(row["id"], ["name", "ticker", "industry_code"]) or {}
+            found.append((row["id"], row["cik"], *its.values(), max(years, key=lambda one: (one["fiscal_year"], one["number"]))["value"] if years else None))
+        return found
+
+    def proposed(self, company: uuid.UUID) -> list[tuple[Any, ...]]:
+        rows = self._of("peer_proposals", company_id=company)
+        last = max((at for at, row in enumerate(rows) if row["place"] == 1), default=0)  # one statement is one set, and it begins with the first place
+        return [tuple(row[name] for name in ("place", "peer_cik", "ticker", "name", "evidence", "weak", "reason", "quote", "link")) for row in rows[last:]]
 
     def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
         found = self._of("company_details", company_id=company)

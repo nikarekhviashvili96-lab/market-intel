@@ -155,8 +155,9 @@ def test_a_name_from_outside_is_plain_and_short() -> None:
     assert listings.of_tickers([{"ticker": "INV", "cik_str": 1, "title": " -- "}]) == []
 
 
-@pytest.mark.parametrize("fault, code", [(None, 0), ("RuntimeError", 1)])
-def test_the_job_brings_the_list_up_to_date_after_the_companies(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fault: str | None, code: int) -> None:
+@pytest.mark.parametrize("fault, unpeered, code", [(None, None, 0), ("RuntimeError", None, 1), (None, "RuntimeError", 1)])
+def test_the_job_brings_the_list_and_then_the_peers_up_to_date_after_the_companies(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fault: str | None,
+                                                                                    unpeered: str | None, code: int) -> None:
     done: list[Any] = []
 
     def run(self: job.Job, refresh: bool, hand: Any = ()) -> int:
@@ -167,10 +168,11 @@ def test_the_job_brings_the_list_up_to_date_after_the_companies(monkeypatch: pyt
     monkeypatch.setattr(job, "connect", lambda url: contextlib.nullcontext(url))
     monkeypatch.setattr(job.Job, "run", run)
     monkeypatch.setattr(job.listings, "refresh", lambda db, reader, answer: done.append(answer) or fault)
+    monkeypatch.setattr(job.peers, "refresh", lambda db, reader, today: done.append("peers") or unpeered)
     monkeypatch.setenv("SEC_CONTACT", CONTACT)
     monkeypatch.setenv("INGEST_DATABASE_URL", "invented")
     monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
-    assert job.main() == code and done == ["companies", {"0": 1}]
+    assert job.main() == code and done == ["companies", {"0": 1}, "peers"]
     assert ("a fault of this code" in capsys.readouterr().out) is (code == 1)
 
 
