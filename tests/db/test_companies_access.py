@@ -41,7 +41,8 @@ CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries"
            "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"},
            "peer_choices": {"company_id", "created_by", "peer_cik", "choice"},
            "saved_valuations": {"company_id", "created_by", "name", "state", "inputs", "methods", "depth", "rules_version", "site_version", "price", "price_day", "risk_free",
-                                "risk_free_day", "report", "report_end", "figures"}}
+                                "risk_free_day", "report", "report_end", "figures", "equity_premium", "equity_premium_day", "beta_unlevered", "beta_group", "beta_of",
+                                "debt_spread", "debt_rating", "debt_spread_of"}}
 # what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},

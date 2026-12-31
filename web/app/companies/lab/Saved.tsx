@@ -7,7 +7,7 @@ import { useId, useState, useTransition } from "react";
 import { CARD } from "@/app/components/CardBlock";
 import PendingButton from "@/app/components/PendingButton";
 import { buttonClass, Field, inputClass } from "@/app/portfolio/ui";
-import { changesSince, LONGEST_NAME, notUsed, SAVED_WORDS, type Basis, type Named, type Saved, type SavedCase } from "@/lib/companies/saved-valuations";
+import { changesSince, LONGEST_NAME, methodsNotUsed, notUsed, SAVED_WORDS, type Basis, type Named, type Saved, type SavedCase } from "@/lib/companies/saved-valuations";
 import { METHOD_WORDS, type Method } from "@/lib/companies/lab-words";
 import { cn } from "@/lib/utils";
 import { putAway, saveCase } from "../saved-actions";
@@ -145,8 +145,9 @@ function Said({ one, title, now }: { one: SavedCase; title?: string; now: Basis 
   );
 }
 
-/** Above the values of an opened case: whose they are, what has changed since, and what of it is not used. `moved`: he has changed an input since. */
-export function Opened({ one, now, moved }: { one: SavedCase | null; now: Basis | null; moved: boolean }) {
+/** Above the values of an opened case: whose they are, what has changed since, and what of it is not used. `moved`: he has changed an input since.
+ *  `confirmed`: the owner's choice of peers stands. `methods`: those on the page. */
+export function Opened({ one, now, moved, confirmed, methods }: { one: SavedCase | null; now: Basis | null; moved: boolean; confirmed: boolean; methods: Method[] }) {
   if (!one)
     return (
       <p className="type-body text-ink-2" data-testid="lab-opened">
@@ -154,11 +155,12 @@ export function Opened({ one, now, moved }: { one: SavedCase | null; now: Basis 
       </p>
     );
   const { basis } = one;
+  const method = methodsNotUsed(one, confirmed, methods);
   return (
     <div className={cn(CARD, "type-body flex flex-col gap-1")} data-testid="lab-opened">
       <p className="break-words font-semibold">{one.name}</p>
       <p>{now ? SAVED_WORDS.since(one.day, changesSince(basis, now)) : SAVED_WORDS.unknown}</p>
-      {notUsed(one.inputs).map((said) => (
+      {[...(method ? [method] : []), ...notUsed(one.inputs)].map((said) => (
         <p key={said} className="text-down-text">
           {said}
         </p>

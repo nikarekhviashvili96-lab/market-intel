@@ -1,8 +1,9 @@
 -- SPEC-0027 REQ-2703, REQ-2729 (approved); the owner's orders of 2026-12-31 (D-772 point 2) and of the night of 2027-01-01 (D-779): "Save my
 -- case" and "My valuations" — the owner's own inputs of a valuation, under a name of his, with the day, the price and the figures they stood on.
 --
--- NOT A RESULT: no value per share, no scenario, no suggestion, no weight and no cost of capital has a column here, and `figures` takes the
--- seven named amounts of the balance sheet and the cover only (REQ-2703, ADR-0120 point 4). Whether the three values of the day may be kept
+-- NOT A RESULT: no value per share, no scenario, no suggestion, no weight and no cost of capital has a column here, `figures` takes the
+-- eight named amounts of the balance sheet and the cover only, and the premium, the beta and the spread are rows of the held sources as they
+-- stand there (section 4m, c), never what a rule made of them (REQ-2703, ADR-0120 point 4). Whether the three values of the day may be kept
 -- is a question the owner has not answered; a yes would be a later migration that only adds columns.
 --
 -- Only adds: one table, one index and one function with its trigger, in the schema `companies`. No existing table, role, right, policy or
@@ -32,22 +33,38 @@ create table companies.saved_valuations (
   risk_free_day date,
   report text constraint saved_valuations_report_check check (btrim(report) <> '' and length(report) <= 200),  -- the annual report the figures are from
   report_end date,
-  -- the stored amounts a suggestion simply is, in millions, each a number written as text
+  -- the held source values a suggestion simply is, as ingest/valuation_inputs/settings.json has them, each with its day or its table's date:
+  -- the equity risk premium in percent; the beta without debt of the company's industry group; the spread table's row, in percent
+  equity_premium numeric constraint saved_valuations_equity_premium_check check (equity_premium > -100 and equity_premium < 100),
+  equity_premium_day date,
+  beta_unlevered numeric constraint saved_valuations_beta_unlevered_check check (beta_unlevered >= 0 and beta_unlevered < 100),
+  beta_group text constraint saved_valuations_beta_group_check check (btrim(beta_group) <> '' and length(beta_group) <= 100),
+  beta_of text constraint saved_valuations_beta_of_check check (btrim(beta_of) <> '' and length(beta_of) <= 100),
+  debt_spread numeric constraint saved_valuations_debt_spread_check check (debt_spread >= 0 and debt_spread < 100),
+  debt_rating text constraint saved_valuations_debt_rating_check check (btrim(debt_rating) <> '' and length(debt_rating) <= 100),
+  debt_spread_of text constraint saved_valuations_debt_spread_of_check check (btrim(debt_spread_of) <> '' and length(debt_spread_of) <= 100),
+  -- the stored amounts a suggestion simply is, or is the sum of (the two parts of the pension deficit), in millions, each a number written as
+  -- text. `strict`: a list is refused as a list and not looked into; `true`: what is no object is left to the first line
   figures jsonb constraint saved_valuations_figures_check check (
     jsonb_typeof(figures) = 'object' and length(figures::text) <= 1500
-    and figures - array['cash', 'long_term_investments', 'debt', 'pension_deficit', 'preferred_shares', 'minority_interests', 'cover_shares'] = '{}'::jsonb
-    and not jsonb_path_exists(figures, '$.* ? (@.type() != "string" || !(@ like_regex "^-?[0-9]+([.][0-9]+)?(E[+-]?[0-9]+)?$"))')),
+    and figures - array['cash', 'long_term_investments', 'debt', 'pension_deficit', 'pension_deficit_current', 'preferred_shares', 'minority_interests', 'cover_shares'] = '{}'::jsonb
+    and not jsonb_path_exists(figures, 'strict $.* ? (@.type() != "string" || !(@ like_regex "^-?[0-9]+([.][0-9]+)?(E[+-]?[0-9]+)?$"))', '{}', true)),
   constraint saved_valuations_price_and_day_check check ((price is null) = (price_day is null)),
   constraint saved_valuations_rate_and_day_check check ((risk_free is null) = (risk_free_day is null)),
+  constraint saved_valuations_premium_and_day_check check ((equity_premium is null) = (equity_premium_day is null)),
+  constraint saved_valuations_beta_and_source_check check (num_nulls(beta_unlevered, beta_group, beta_of) in (0, 3)),
+  constraint saved_valuations_spread_and_source_check check (num_nulls(debt_spread, debt_rating, debt_spread_of) in (0, 3)),
   -- a saved case is whole; a row that puts a name away or brings it back holds the name and nothing else
   constraint saved_valuations_whole_check check (case when state = 'saved' then num_nulls(inputs, methods, depth, rules_version, figures) = 0
-    else num_nonnulls(inputs, methods, depth, rules_version, site_version, price, price_day, risk_free, risk_free_day, report, report_end, figures) = 0 end)
+    else num_nonnulls(inputs, methods, depth, rules_version, site_version, price, price_day, risk_free, risk_free_day, report, report_end, figures,
+      equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of) = 0 end)
 );
 create index saved_valuations_newest on companies.saved_valuations (company_id, created_at desc);
 
 -- How many: 20 names in the list of a company, 50 saved versions of a name. One save at a time for one company of one account, so that two at
--- once cannot both be the twentieth. Putting away and bringing back always work, but only for a name that has a saved case. It runs with
--- the rights of the one who saves, and so counts his own rows alone.
+-- once cannot both be the twentieth. Putting away and bringing back always work, but only for a name that has a saved case; bringing back may
+-- so make 21 or more, and a name that is in the list is saved again however many there are. It runs with the rights of the one who saves, and so
+-- counts his own rows alone.
 create function companies.saved_valuation_fits() returns trigger
 language plpgsql set search_path = ''
 as $$
@@ -64,6 +81,12 @@ begin
   if (select count(*) from companies.saved_valuations v
       where v.company_id = new.company_id and v.created_by = new.created_by and v.name = new.name and v.state = 'saved') >= 50 then
     raise exception 'this name has 50 versions' using errcode = 'check_violation';
+  end if;
+  -- the newest row of this name: with it in the list the list grows by nothing
+  if (select v.state from companies.saved_valuations v
+      where v.company_id = new.company_id and v.created_by = new.created_by and v.name = new.name
+      order by v.created_at desc, v.id desc limit 1) in ('saved', 'brought back') then
+    return new;
   end if;
   if (select count(*) from (
         select distinct on (v.name) v.name, v.state from companies.saved_valuations v
@@ -94,4 +117,5 @@ revoke all on companies.saved_valuations from public, anon, authenticated, servi
 grant select on companies.saved_valuations to authenticated;  -- the row rule lets only the owner through, to his own rows
 -- none on `id` or `created_at`: the database names and dates a row
 grant insert (company_id, created_by, name, state, inputs, methods, depth, rules_version, site_version, price, price_day, risk_free, risk_free_day,
-              report, report_end, figures) on companies.saved_valuations to authenticated;
+              report, report_end, figures, equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of)
+  on companies.saved_valuations to authenticated;

@@ -30,16 +30,20 @@ vi.mock("@/lib/supabase/server", () => {
   return { createClient: async () => ({ rpc, auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null } }), getSession: async () => ({ data: { session: { access_token: `x.${Buffer.from(JSON.stringify({ sub: "owner-id" })).toString("base64url")}.x` } } }) }, schema: () => ({ from, rpc }) }) };
 });
 
+import settings from "@/api/_engine/valuation_inputs/settings.json";
+import Lab from "@/app/companies/lab/Lab";
 import { MyValuations, Opened } from "@/app/companies/lab/Saved";
 import { putAway, saveCase, savedNow } from "@/app/companies/saved-actions";
 import { SAMPLE } from "@/e2e/valuation-sample";
 import { loadSaved, rulesVersion } from "@/lib/companies/saved-load";
 import { amount, changesSince, cleanInputs, cleanName, namesOf, notUsed, openedAddress, SAVED_WORDS, type Basis, type SavedRow } from "@/lib/companies/saved-valuations";
 import { createClient } from "@/lib/supabase/server";
+import { heldOf } from "@/lib/companies/valuation-inputs";
 
 const COMPANY = "00000000-0000-4000-8000-0000d0000001";
 const ID = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
-const NOW: Basis = { price: "195.20", price_day: "2026-02-27", risk_free: "4.31", risk_free_day: "2026-02-27", report: "10-K filed Feb 10, 2026", report_end: "2025-12-31", figures: { cash: "640", debt: "900" }, rules_version: 2, site_version: "aaaaaaaa" };
+const NOW: Basis = { price: "195.20", price_day: "2026-02-27", risk_free: "4.31", risk_free_day: "2026-02-27", report: "10-K filed Feb 10, 2026", report_end: "2025-12-31", figures: { cash: "640", debt: "900" }, equity_premium: "4.62", equity_premium_day: "2026-12-01",
+  beta_unlevered: "0.87", beta_group: "Aerospace/Defense", beta_of: "January 2026", debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026", rules_version: 2, site_version: "aaaaaaaa" };
 const row = (n: number, more: Partial<SavedRow> = {}): SavedRow => ({ ...NOW, id: ID(n), created_at: `2026-12-31T10:00:${String(n).padStart(2, "0")}+00:00`, name: "Mine", state: "saved", inputs: "growth_base=12", methods: ["dcf"], depth: "calculation", ...more });
 const mark = (n: number, name: string, state: "put away" | "brought back"): SavedRow => ({ ...(Object.fromEntries(Object.keys(row(1)).map((key) => [key, null])) as unknown as SavedRow), id: ID(n), created_at: row(n).created_at, name, state });
 const stored = (...rows: SavedRow[]) => (db.tables.saved_valuations = rows.map((one) => ({ ...one, company_id: COMPANY })));
@@ -60,6 +64,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("saving", () => {
@@ -70,9 +76,15 @@ describe("saving", () => {
         company_id: COMPANY, created_by: "owner-id", name: "My case", state: "saved", inputs: "case=bull&wacc_direct=8.5&growth_base=12", methods: ["dcf", "implied"], depth: "calculation",
         price: "195.20", price_day: "2026-02-27", risk_free: "4.31", risk_free_day: "2026-02-27", report: "10-K filed Feb 10, 2026", report_end: "2025-12-31",
         figures: { cash: "640", long_term_investments: "0", debt: "900", pension_deficit: "60", minority_interests: "0", cover_shares: expect.stringMatching(/^\d+$/) },
+        // the held source values, each with its day or its table's (section 4m, c); no group is named for this invented company, so no beta
+        equity_premium: "4.62", equity_premium_day: "2026-12-01", beta_unlevered: null, beta_group: null, beta_of: null, debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026",
         rules_version: rulesVersion, site_version: null,
       },
     ]);
+    const [newest] = db.tables.valuation_inputs_current;
+    db.tables.valuation_inputs_current = [{ ...newest, document: { ...(newest.document as Row), pension_deficit_current: "5" } }];
+    await saveCase(COMPANY, "My case", "", ["dcf"]);
+    expect(db.inserts[1].figures).toMatchObject({ pension_deficit: "60", pension_deficit_current: "5" });
     expect(db.kept).toBe(0); // and nothing of it stays between requests
   });
   it("holds no number but his own, the stored ones and the rules' version: every other one would be the engine's (REQ-2703)", async () => {
@@ -82,7 +94,7 @@ describe("saving", () => {
     const [{ inputs, ...saved }] = db.inserts;
     const numbers = leaves(saved).map(String).filter((one) => /^-?\d+(\.\d+)?$/.test(one));
     expect(numbers.length).toBeGreaterThan(6);
-    expect(numbers.filter((one) => !document.has(one) && !["195.20", "4.31", String(rulesVersion)].includes(one))).toEqual([]);
+    expect(numbers.filter((one) => !document.has(one) && !["195.20", "4.31", "4.62", "0.40", String(rulesVersion)].includes(one))).toEqual([]);
     expect(inputs).toBe("growth_base=12");
     // and no name of the engine's answer: neither a case, nor a value, nor a suggestion
     const names = JSON.stringify(Object.keys(saved)) + JSON.stringify(Object.keys(saved.figures as Row));
@@ -189,16 +201,64 @@ describe("opening", () => {
     expect(changesSince(NOW, { ...NOW, price: null })).toEqual(["the price $195.20 \u2192 not stored"]);
     expect(changesSince(NOW, NOW)).toEqual([]);
   });
+  it("names each held source value by its own words when it changes, and the part of the pension deficit due within a year (section 4m, c)", () => {
+    const said = (more: Partial<Basis>) => changesSince(NOW, { ...NOW, ...more });
+    expect(said({ equity_premium: "4.23", equity_premium_day: "2027-01-01" })).toEqual(["the equity risk premium 4.62% \u2192 4.23%"]);
+    expect(said({ beta_unlevered: "0.95" })).toEqual(["the industry\u2019s beta without debt 0.87 (Aerospace/Defense) \u2192 0.95 (Aerospace/Defense)"]);
+    expect(said({ beta_unlevered: null, beta_group: null, beta_of: null })).toEqual(["the industry\u2019s beta without debt 0.87 (Aerospace/Defense) \u2192 none"]);
+    expect(said({ debt_spread: "0.55", debt_rating: "Aa2/AA" })).toEqual(["the default spread of its rating 0.40% (Aaa/AAA) \u2192 0.55% (Aa2/AA)"]);
+    expect(said({ figures: { ...NOW.figures, pension_deficit_current: "5" } })).toEqual(["pension and other retirement deficits due within a year not stored \u2192 $5 million"]);
+    // the same values out of a newer table are no change
+    expect(said({ equity_premium_day: "2027-01-01", beta_of: "January 2027", debt_spread_of: "January 2027" })).toEqual([]);
+  });
+  it("the held values are those the real engine suggested, for every company of the sample", () => {
+    const seen = new Set<string>();
+    for (const [name, { request, suggestions }] of Object.entries(SAMPLE)) {
+      const suggested = (id: string) => (suggestions as { id: string; value: string }[]).find((one) => one.id === id)?.value ?? null;
+      if (!suggested("equity_premium")) continue; // no method, so no cost of capital
+      const held = heldOf(request.document as Row);
+      expect(held.equity_premium, name).toBe(suggested("equity_premium"));
+      // without operating income the engine takes the effective rate or the held row of the floor, the higher one: only the row is held
+      expect(held.debt_spread, name).toBe(name === "ZZLOSS" ? "1.11" : suggested("debt_spread"));
+      seen.add(String(held.debt_rating));
+    }
+    expect([...seen].sort()).toEqual(["A1/A+", "Aa2/AA", "Aaa/AAA", "Baa2/BBB", "Caa/CCC", "null"]);
+    expect(heldOf({ ...(SAMPLE.ZZFORG.request.document as Row), ticker: "BA" })).toMatchObject({ beta_unlevered: "0.87", beta_group: "Aerospace/Defense", beta_of: "January 2026" });
+  });
+  it("the row of the spread table begins at its bound, exactly; no interest expense takes the floor's; no debt, or none known, takes none", () => {
+    const rating = (income: string | null, interest: string | null, more: Row = {}) => heldOf({ ticker: "X", borrowings: "900", interest_expense: interest, years: [{ operating_income: income }], ...more }).debt_rating;
+    for (const { above, rating: its } of settings.spreads.rows) if (above) expect(rating(above, "1"), above).toBe(its);
+    expect([rating("2.7499999999999999999999", "0.5"), rating("2.75", "0.5"), rating("1E+3", "1E+2"), rating("0.1", "1")]).toEqual(["A2/A", "A1/A+", "Aaa/AAA", "D2/D"]);
+    expect([rating("100", null), rating("100", "-3"), rating("-5", "3"), rating("0", "3")]).toEqual(Array(4).fill("Baa2/BBB"));
+    expect([rating("100", "10", { borrowings: "0" }), rating("100", "10", { borrowings: null }), rating(null, "10")]).toEqual([null, null, null]);
+    // a gain on disposals inside operating income is taken out first, as the engine does
+    expect(rating("100", "10", { years: [{ operating_income: "100", disposal_gains_inside: "40" }] })).toBe("A1/A+");
+  });
+  it.each<[string, string[], boolean, RegExp | null, string]>([
+    ["peers beside another method", ["dcf", "peers"], false, /Not used: Peer multiples\. No peers of this company are confirmed\.(?! Shown)/, "Methods: DCF on free cash flow to the firm"],
+    ["peers alone", ["peers"], false, /Not used: Peer multiples\. No peers of this company are confirmed\. Shown in its place: DCF on free cash flow to the firm\./, "Methods: DCF on free cash flow to the firm"],
+    ["peers that are confirmed", ["peers"], true, null, "Methods: Peer multiples"],
+  ])("%s: a method that cannot be used is named above the opened case", async (_, methods, confirmed, words, shown) => {
+    vi.stubGlobal("fetch", async () => { throw new Error("no answer"); });
+    vi.stubGlobal("scrollTo", () => {});
+    stored(row(1, { methods }));
+    render(<Lab company={COMPANY} name="Invented Forge Works" ticker={null} bank={false} confirmed={confirmed} version={null} saved={await loadSaved(await createClient(), COMPANY)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open Mine" }));
+    const text = (await screen.findByTestId("lab-opened")).textContent;
+    if (words) expect(text).toMatch(words);
+    else expect(text).not.toContain("Not used");
+    expect(screen.getByTestId("lab-chosen").textContent).toMatch(new RegExp(`^${shown}Depth`));
+  });
   it("shows it above the values, with what is not used and a newer version of the site", () => {
     const [{ newest }] = namesOf([row(1, { inputs: "growth_base=12&former_input=3" })]).listed;
-    const { rerender } = render(<Opened one={newest} now={{ ...NOW, price: "200", site_version: "bbbbbbbb" }} moved />);
+    const { rerender } = render(<Opened one={newest} now={{ ...NOW, price: "200", site_version: "bbbbbbbb" }} moved confirmed methods={["dcf"]} />);
     const text = () => screen.getByTestId("lab-opened").textContent;
     for (const said of ["Since you saved this on Dec 31, 2026: the price $195.20 \u2192 $200.00.", "former_input is no longer an input", SAVED_WORDS.moved, "version aaaaaaaa"]) expect(text()).toContain(said);
-    rerender(<Opened one={newest} now={NOW} moved={false} />);
+    rerender(<Opened one={newest} now={NOW} moved={false} confirmed methods={["dcf"]} />);
     expect(text()).toContain("Nothing has changed since Dec 31, 2026.");
-    rerender(<Opened one={newest} now={null} moved={false} />);
+    rerender(<Opened one={newest} now={null} moved={false} confirmed methods={["dcf"]} />);
     expect(text()).toContain(SAVED_WORDS.unknown);
-    rerender(<Opened one={null} now={NOW} moved={false} />);
+    rerender(<Opened one={null} now={NOW} moved={false} confirmed methods={["dcf"]} />);
     expect(text()).toBe(SAVED_WORDS.gone);
   });
 });

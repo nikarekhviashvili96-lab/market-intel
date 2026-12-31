@@ -14,7 +14,7 @@ import { askLab, type LabValuation } from "@/lib/companies/lab-ask";
 import { isDrawn } from "@/lib/companies/lab-picture";
 import { isMultiple, LAB, METHOD_WORDS, methodOf, notHanded, type Method, type Tab } from "@/lib/companies/lab-words";
 import type { Bar, Case, Num } from "@/lib/companies/valuation";
-import { caseIn, inputsOf, openedAddress, SAVED, SAVED_WORDS, savedId, type Saved, type SavedCase } from "@/lib/companies/saved-valuations";
+import { caseIn, inputsOf, openedAddress, SAVED, SAVED_WORDS, savedId, usable, type Saved, type SavedCase } from "@/lib/companies/saved-valuations";
 import { readAddress, sameMine } from "@/lib/companies/valuation-address";
 import { missingLines, SAY, whole } from "@/lib/companies/valuation-words";
 import { formatDate } from "@/lib/format";
@@ -69,8 +69,8 @@ export default function Lab({ company, name, ticker, bank, confirmed, version, s
   const open = (one: SavedCase) => {
     const { pathname, search, hash } = window.location;
     window.history.replaceState(null, "", pathname + openedAddress(search, one) + hash);
-    // the peers may not be confirmed any more: that method is then grey, as in "Generate valuation"
-    const fitting = one.methods.filter((method) => method !== "peers" || confirmed);
+    // the peers may not be confirmed any more: that method is then grey, as in "Generate valuation", and the opened case says so
+    const fitting = usable(one.methods, confirmed);
     setList(false);
     generate(fitting.length ? fitting : ["dcf"]);
     window.scrollTo({ top: 0 });
@@ -149,7 +149,7 @@ export default function Lab({ company, name, ticker, bank, confirmed, version, s
       ) : null}
       {saving && chosen && !choosing && stands !== "none" ? <SaveCase company={company} name={caseIn(saved, opened)?.name ?? ""} inputs={inputs} methods={chosen.methods} onSaved={kept} onCancel={() => setSaving(false)} /> : null}
       {choosing || list || saved.is !== "ready" ? <MyValuations company={company} saved={saved} onOpen={open} onMoved={(now) => now.is === "ready" && setSaved(now)} /> : null}
-      {chosen ? <Generated key={chosen.run} company={company} methods={chosen.methods} sheet={{ name, ticker, day: chosen.day, version }} saved={saved} opened={opened} onStands={onStands} /> : null}
+      {chosen ? <Generated key={chosen.run} company={company} methods={chosen.methods} sheet={{ name, ticker, day: chosen.day, version }} saved={saved} opened={opened} confirmed={confirmed} onStands={onStands} /> : null}
     </>
   );
 }
@@ -163,7 +163,7 @@ function today(): string {
 /** What the printed document says of itself. */
 type Sheet = { name: string; ticker: string | null; day: string; version: string | null };
 
-function Generated({ company, methods, sheet, saved, opened, onStands }: { company: string; methods: Method[]; sheet: Sheet; saved: Saved; opened: string | null; onStands: (stands: Stands, inputs: string | null) => void }) {
+function Generated({ company, methods, sheet, saved, opened, confirmed, onStands }: { company: string; methods: Method[]; sheet: Sheet; saved: Saved; opened: string | null; confirmed: boolean; onStands: (stands: Stands, inputs: string | null) => void }) {
   const v = useValuation(company, askLab);
   const [tab, setTab] = useState<Tab>("summary");
   const { shown, phase, which } = v;
@@ -201,7 +201,7 @@ function Generated({ company, methods, sheet, saved, opened, onStands }: { compa
             {SAY.address(v.wrong, notUsed)}
           </p>
         ) : null}
-        {opened && saved.is === "ready" && phase !== "asking" ? <Opened one={its} now={saved.now} moved={its !== null && !sameMine(readAddress(its.inputs).mine, v.mine)} /> : null}
+        {opened && saved.is === "ready" && phase !== "asking" ? <Opened one={its} now={saved.now} moved={its !== null && !sameMine(readAddress(its.inputs).mine, v.mine)} confirmed={confirmed} methods={methods} /> : null}
         {shown?.cases ? <Strip valuation={shown} which={which} implied={implied} old={old} /> : null}
         <p role="status" className={cn("type-body text-ink-2", !old && "sr-only")} data-testid="lab-status">
           {old ? `${SAY.asking}${shown ? ` ${SAY.old}` : ""}` : ""}

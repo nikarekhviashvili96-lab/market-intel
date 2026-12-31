@@ -2083,7 +2083,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table saved_valuations", details: null, hint: null });
     const row = await readBody(req);
     const about = ["company_id", "created_by", "name", "state"];
-    const held = ["inputs", "methods", "depth", "rules_version", "site_version", "price", "price_day", "risk_free", "risk_free_day", "report", "report_end", "figures"];
+    const held = ["inputs", "methods", "depth", "rules_version", "site_version", "price", "price_day", "risk_free", "risk_free_day", "report", "report_end", "figures",
+      "equity_premium", "equity_premium_day", "beta_unlevered", "beta_group", "beta_of", "debt_spread", "debt_rating", "debt_spread_of"];
     if (fakeRole !== "owner" || row.created_by !== USER.id || Object.keys(row).some((key) => ![...about, ...held].includes(key))) {
       return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "saved_valuations"', details: null, hint: null });
     }

@@ -7,11 +7,12 @@
 // here but which rows to read; the calculation (ingest/valuation_inputs/beside.py) makes every figure and names every missing one.
 // These two reads take nothing from the valuation itself: when one fails, its entries say that they were not handed over.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import settings from "@/api/_engine/valuation_inputs/settings.json";
 import { cachedMany, ownerOnly } from "@/lib/cached";
 import { readAllRows } from "@/lib/paged";
 import { DGS10 } from "@/lib/registry";
 import { every, fits, loadClose, loadPeerSet, schema, type CompanyRow, type Db } from "./load";
-import type { Basis, Figures } from "./saved-valuations";
+import type { Basis, Figures, Held } from "./saved-valuations";
 import type { HandedClose, HandedOwn, HandedPeers, HandedPrices, HandedQuarter, StoredInputs } from "./valuation-service";
 
 const DAY_MS = 86_400_000;
@@ -63,7 +64,7 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
   });
 
 /** The stored figures a saved case stands on (REQ-2729; ./saved-valuations): the same rows as above, without the closes and the peers. Only
- *  amounts of the stored document whose suggestion is that very amount: nothing a rule makes. Asked inside `ownerOnly()` (./saved-load). */
+ *  amounts of the stored document whose suggestion is that very amount or the sum of two, and held source values: nothing a rule makes. Asked inside `ownerOnly()` (./saved-load). */
 export async function basisOf(supabase: SupabaseClient, company: string): Promise<Omit<Basis, "rules_version" | "site_version">> {
   const [[stored], close] = await Promise.all([
     every<{ document: unknown }>(schema(supabase), "valuation_inputs_current", "document", ["company_id"], (query) => query.eq("company_id", company)),
@@ -75,12 +76,54 @@ export async function basisOf(supabase: SupabaseClient, company: string): Promis
   const text = (raw: unknown) => (typeof raw === "string" && raw.trim() ? raw : null);
   const from: Record<keyof Figures, unknown> = {
     cash: document.cash_and_investments, long_term_investments: last?.long_term_investments, debt: document.borrowings, pension_deficit: document.pension_deficit,
+    pension_deficit_current: document.pension_deficit_current,
     preferred_shares: document.preferred_shares, minority_interests: document.minority_interests, cover_shares: document.cover_shares,
   };
   return {
     price: close?.close ?? null, price_day: close?.day ?? null, risk_free: rate?.value ?? null, risk_free_day: rate?.day ?? null,
     report: text(document.filing), report_end: text(last?.end), figures: Object.fromEntries(Object.entries(from).filter(([, amount]) => text(amount) !== null)),
+    ...heldOf(document),
   };
+}
+
+/** The held source values of the cost of capital this company's suggestions stand on (SPEC-0027 section 4m, c), as the settings beside the
+ *  calculation have them: the premium; the beta of its industry group, once the owner has confirmed the group; and the row of the spread table
+ *  its interest cover falls into. The row is chosen as the engine chooses it (rules.py, the cost of debt; settings.py, spread_of; a test holds
+ *  the two together); no cover is worked out, kept or shown. Without operating income the engine weighs the floor's row against the rate the
+ *  company pays: the row is the held value. */
+export function heldOf(document: Record<string, unknown>): Held {
+  const { equity_premium: premium, betas, spreads } = settings;
+  const group = (settings.groups as Record<string, { group: string; confirmed: boolean } | undefined>)[String(document.ticker)];
+  const beta = group?.confirmed ? betas.rows.find((row) => row.group === group.group) : undefined;
+  const last = (Array.isArray(document.years) ? document.years.at(-1) : null) as Record<string, unknown> | null | undefined;
+  const [debt, interest, income, gain] = [document.borrowings, document.interest_expense, last?.operating_income, last?.disposal_gains_inside ?? "0"].map(exact);
+  const spread = () => {
+    if (!debt || debt.n === ZERO || !income || !gain) return undefined;
+    const used = minus(income, gain);
+    if (used.n <= ZERO || !interest || interest.n <= ZERO) return spreads.rows.find((row) => row.rating === spreads.floor_rating);
+    // the cover reaches a bound when the income reaches the bound times the interest
+    return spreads.rows.find(({ above }) => above === null || minus(used, times(exact(above)!, interest)).n >= ZERO);
+  };
+  const row = spread();
+  return {
+    equity_premium: premium.value, equity_premium_day: premium.day,
+    beta_unlevered: beta?.beta ?? null, beta_group: beta?.group ?? null, beta_of: beta ? betas.data_as_of : null,
+    debt_spread: row?.spread ?? null, debt_rating: row?.rating ?? null, debt_spread_of: row ? spreads.data_as_of : null,
+  };
+}
+
+/** A decimal exactly as its text says: n times ten to the power e. Only to compare: a bound of a table must not turn on a rounding. */
+type Exact = { n: bigint; e: number };
+const ZERO = BigInt(0);
+function exact(raw: unknown): Exact | null {
+  const [, whole, part = "", power = "0"] = (typeof raw === "string" && /^(-?\d{1,40})(?:\.(\d{1,60}))?(?:E([+-]?\d{1,2}))?$/.exec(raw)) || [];
+  return whole === undefined ? null : { n: BigInt(whole + part), e: Number(power) - part.length };
+}
+const times = (a: Exact, b: Exact): Exact => ({ n: a.n * b.n, e: a.e + b.e });
+function minus(a: Exact, b: Exact): Exact {
+  const e = Math.min(a.e, b.e);
+  const at = (one: Exact) => one.n * BigInt(10) ** BigInt(one.e - e);
+  return { n: at(a) - at(b), e };
 }
 
 /** The stored yield of a day, the latest on or before it (SPEC-0027 §4c), in percent: the calculation takes any number for a percent, so a series whose registry row names another unit
