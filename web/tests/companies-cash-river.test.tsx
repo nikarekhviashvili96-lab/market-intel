@@ -6,8 +6,8 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import CashRiver from "@/app/companies/CashRiver";
-import { companiesTables } from "@/e2e/companies-sample";
-import { BAR, decimal, drawRiver, forecastRiver, HAIRLINE, NAMES, NOT_REPORTED, reportedRiver, reportedYears, toUnits, unbalanced, type Reported, type River } from "@/lib/companies/cash-river";
+import { companiesTables, withCompared, withRiver } from "@/e2e/companies-sample";
+import { BAR, COSTS_SAID, decimal, drawRiver, forecastRiver, HAIRLINE, INSIDE_OTHER, NAMES, NOT_REPORTED, REST_SAID, reportedRiver, reportedYears, toUnits, unbalanced, type Reported, type River } from "@/lib/companies/cash-river";
 import type { Stored } from "@/lib/companies/load";
 import { buildPage } from "@/lib/companies/view";
 import { oneUnit, shortMoney } from "@/lib/companies/words";
@@ -50,6 +50,7 @@ const CASES: Record<string, Reported> = {
   "operating cash flow above revenue": year({ revenue: 100, operating: 130, investing: -50, dividends: -30 }),
   "nothing but the business and its cash pile": year({ revenue: 100, operating: 30 }),
   "a very small flow beside a very large one": year({ revenue: 500_000, operating: 200_000, investing: -150_000, dividends: -3, buybacks: -49_000 }),
+  "a row of very small flows at one point": year({ revenue: 900_000, operating: 2, investing: -1, repaid: -1, dividends: -1, buybacks: -1, raised: 1, shortTerm: 1, other: 1 }),
 };
 
 describe("exact amounts", () => {
@@ -97,7 +98,9 @@ describe("a reported year", () => {
     expect(r.nodes.find((n) => n.id === "other")).toMatchObject({ column: 1, label: NAMES.otherIn });
     expect(r.nodes.find((n) => n.id === "cash")).toMatchObject({ column: 3, label: NAMES.toCash });
     // a line the company does not report is said, and a nought is said: neither is drawn
-    expect(r.absent).toEqual(["Short-term borrowing", "Dividends"]);
+    expect(r.absent).toEqual([{ label: "Short-term borrowing", reason: NOT_REPORTED }, { label: "Dividends", reason: NOT_REPORTED }]);
+    // the stored reason of a missing line is passed on as it is
+    expect(river({ ...CASES["a year with a loss and operating cash flow below nought"], dividends: { label: "Dividends", value: null, reason: "not readable in the company's file" } }).absent[1]).toEqual({ label: "Dividends", reason: "not readable in the company's file" });
     expect(r.nought).toEqual(["Buybacks"]);
     expect(r.nodes.some((n) => n.id === "dividends" || n.id === "buybacks")).toBe(false);
   });
@@ -126,7 +129,8 @@ describe("a reported year", () => {
     expect(amount(river({ ...lines, everythingElse: undefined }), "other")).toBe(40);
     const wrong = reportedRiver({ ...lines, everythingElse: line("Everything else", -41) });
     expect(wrong).toEqual({ is: "none", reason: "No river for this year: the stored lines do not add up to the change in cash (they differ by 1)." });
-    expect(reportedRiver({ ...lines, operating: line("Operating cash flow", null), revenue: line("Revenue", null) })).toEqual({ is: "none", reason: `No river for this year: revenue and operating cash flow are ${NOT_REPORTED}.` });
+    expect(reportedRiver({ ...lines, operating: line("Operating cash flow", null), revenue: line("Revenue", null) })).toEqual({ is: "none", reason: `No river for this year: revenue: ${NOT_REPORTED}; operating cash flow: ${NOT_REPORTED}.` });
+    expect(reportedRiver({ ...lines, change: { label: "Change in cash", value: null, reason: "the report has no cash flow statement" } })).toEqual({ is: "none", reason: "No river for this year: the change in cash: the report has no cash flow statement." });
     expect(reportedRiver({ ...lines, change: undefined })).toMatchObject({ is: "none" });
     expect(reportedRiver({ ...lines, revenue: line("Revenue", 0) })).toMatchObject({ is: "none" });
   });
@@ -141,7 +145,7 @@ describe("a reported year", () => {
 });
 
 describe("every stored year of every sample company", () => {
-  const tables = companiesTables();
+  const tables = withRiver(withCompared(companiesTables()));
   const of = <T,>(name: string, company: string) => tables[name].filter((row) => row.company_id === company) as T[];
   const companies = tables.company_list as unknown as Stored["company"][];
   const pages = companies.map((company) => {
@@ -179,6 +183,21 @@ describe("every stored year of every sample company", () => {
       });
     }
     expect(rivers).toBeGreaterThan(0);
+    expect(pages.map(({ ticker }) => ticker)).toEqual(expect.arrayContaining(["ZZTOOL", "ZZFORG", "ZZMILL", "ZZLOSS", "ZZBURN"]));
+  });
+
+  it("ZZBURN, whose business used cash in its newest year: the stored rows give the negative form, with an Other that is not nought", () => {
+    const { page } = pages.find(({ ticker }) => ticker === "ZZBURN")!;
+    expect(page.currency).toBe("USD");
+    const years = reportedYears(page.years, [page.charts.revenue, ...page.cash, page.more.statements.flatMap(({ rows }) => rows).find((row) => row.id === "capital_expenditure")], () => (amount) => String(amount / 1e6));
+    const newest = years.at(-1)!.picture!;
+    expect(Object.fromEntries(newest.points.map((p) => [p.label, p.text]))).toEqual({
+      Revenue: "5400", [NAMES.shortfall]: "310", [NAMES.costs]: "5710", "Debt raised": "1500", [NAMES.otherIn]: "12", [NAMES.pool]: "1512",
+      "Capital expenditure": "300", [NAMES.restOut]: "120", "Debt repaid": "200", [NAMES.toCash]: "582", [NAMES.used]: "310",
+    });
+    // the dividend the company does not name in that year carries the stored reason
+    expect(newest.behind.find((said) => said.startsWith("Dividends"))).toBe(`Dividends: ${page.cash.find((row) => row.id === "cash_to_dividends")!.cells.at(-1)!.reason}, so not drawn. Any amount of it is inside \u201cOther\u201d.`);
+    expect(newest.notes).toContain(INSIDE_OTHER);
   });
 });
 
@@ -206,6 +225,14 @@ describe("the picture", () => {
       expect(x1).toBeCloseTo(picture.nodes.find((n) => n.label === drawn.from)!.x + BAR, 2);
       expect(x2).toBeCloseTo(picture.nodes.find((n) => n.label === drawn.to)!.x, 2);
     }
+    // every flow leaves and arrives inside its point: none runs past the point's end, a row of hairlines neither
+    for (const link of picture.links) {
+      const [from, to] = [picture.nodes.find((n) => n.label === link.from)!, picture.nodes.find((n) => n.label === link.to)!];
+      for (const [point, y] of [[from, link.y1], [to, link.y2]] as const) {
+        expect(y - link.width / 2, `${link.id} at ${point.label}: above`).toBeGreaterThanOrEqual(point.y - 1e-9);
+        expect(y + link.width / 2, `${link.id} at ${point.label}: below`).toBeLessThanOrEqual(point.y + point.h + 1e-9);
+      }
+    }
     // no point stands on another of its column
     for (const a of picture.nodes) for (const b of picture.nodes) if (a !== b && a.x === b.x && a.y <= b.y) expect(a.y + a.h, `${a.label} over ${b.label}`).toBeLessThanOrEqual(b.y + 1e-9);
     // the upright form and the table hold the same figures
@@ -220,9 +247,16 @@ describe("the picture", () => {
     expect(picture.notes.join(" ")).toContain("hairline");
     // which lines are missing is said with the table: the main view of the page names no missing line
     const ordinary = drawRiver(river(CASES["an ordinary year, cash fell"]), write);
-    expect(ordinary.behind).toEqual(["Short-term borrowing: not reported by the company, so not drawn."]);
-    expect(ordinary.notes).toEqual(["Lines that are missing or nought in this year are not drawn; the table names them."]);
-    expect(drawRiver(river(CASES["a year with a loss and operating cash flow below nought"]), write).behind).toEqual(["Short-term borrowing, Dividends: not reported by the company, so not drawn.", "Nought in this year, so not drawn: Buybacks."]);
+    expect(ordinary.behind).toEqual(["Short-term borrowing: not reported by the company, so not drawn. Any amount of it is inside \u201cOther\u201d.", COSTS_SAID, REST_SAID]);
+    // beside the picture too: a missing line's amount is inside "Other"
+    expect(ordinary.notes).toEqual([INSIDE_OTHER]);
+    const used = drawRiver(river(CASES["a year with a loss and operating cash flow below nought"]), write);
+    expect(used.behind).toEqual(["Short-term borrowing: not reported by the company, so not drawn. Any amount of it is inside \u201cOther\u201d.", "Dividends: not reported by the company, so not drawn. Any amount of it is inside \u201cOther\u201d.", "Nought in this year, so not drawn: Buybacks.", COSTS_SAID]);
+    expect(used.notes).toEqual([INSIDE_OTHER, "A line that is nought in this year is not drawn; the table names it.", "A very small flow is drawn as a hairline, thicker than its amount, so that it can be seen."]);
+    // the table's second half: every point with its total, so that the table is the whole picture
+    expect(ordinary.points).toEqual(ordinary.nodes.map((n) => ({ label: n.label, text: n.text })));
+    expect(ordinary.points.map((p) => p.label)).toEqual(expect.arrayContaining(["Revenue", "Operating cash flow", NAMES.pool, NAMES.costs, NAMES.restOut]));
+    expect([NAMES.costs, NAMES.restOut]).toEqual(["Costs and timing", "Other investment, net"]);
   });
 
   it("shows the year, the switch, Play and the table with the picture's figures; a year without a river says why", () => {
@@ -239,14 +273,16 @@ describe("the picture", () => {
     expect(doc.querySelector('[data-testid="river-play"]')!.textContent).toBe("Play");
     expect(doc.querySelector('[data-testid="river-table"]')!.hasAttribute("hidden")).toBe(true);
     const picture = years[2].picture!;
-    expect([...doc.querySelectorAll('[data-testid="river-table"] tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent))).toEqual(picture.flows.map((f) => [f.from, f.to, f.text]));
+    expect([...doc.querySelectorAll('[data-testid="river-table"] table[aria-label="Cash river, every flow of the year"] tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent))).toEqual(picture.flows.map((f) => [f.from, f.to, f.text]));
     expect([...doc.querySelectorAll('[data-testid="river-wide"] [data-node]')].map((g) => [...g.querySelectorAll("text")].map((t) => t.textContent))).toEqual(picture.nodes.map((n) => [n.label, n.text]));
     expect([...doc.querySelectorAll('[data-testid="river-upright"] li')].length).toBe(picture.nodes.length);
     expect(doc.querySelector('[data-testid="river-caption"]')!.textContent).toContain("Fiscal year 2026");
+    expect([...doc.querySelectorAll('[data-testid="river-table"] table[aria-label="Cash river, every point of the year"] tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent))).toEqual(picture.points.map((p) => [p.label, p.text]));
+    expect(doc.querySelector(".sr-only")!.textContent).toContain(COSTS_SAID);
     expect([...doc.querySelectorAll('[data-testid="river-table"] [data-testid="river-behind"]')].map((p) => p.textContent)).toEqual(picture.behind);
-    expect(picture.behind.length).toBe(2);
+    expect(picture.behind.length).toBe(4);
     const none = new DOMParser().parseFromString(renderToStaticMarkup(<CashRiver years={years.slice(1, 2)} what="Year" unit="" />), "text/html");
-    expect(none.querySelector('[data-testid="river-none"]')!.textContent).toBe(`No river for this year: the change in cash is ${NOT_REPORTED}.`);
+    expect(none.querySelector('[data-testid="river-none"]')!.textContent).toBe(`No river for this year: the change in cash: ${NOT_REPORTED}.`);
     expect(none.querySelector("svg")).toBeNull();
     expect(none.querySelector('[data-testid="river-play"]')).toBeNull();
   });

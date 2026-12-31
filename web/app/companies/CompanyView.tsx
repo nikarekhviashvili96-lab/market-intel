@@ -229,7 +229,7 @@ export default function CompanyView({ page, note, peers = null, valuation = null
           </SectionCard>
           {/* the river stands after "Where the cash went", which stays until the owner has chosen (D-779) */}
           <SectionCard label="Cash river" title="Cash river" caption="Where the year's cash came from and where it went.">
-            <CashRiver what="Year" unit="Amounts in dollars." years={river} />
+            <CashRiver what="Year" unit={page.currency === "USD" ? "Amounts in dollars." : page.currency ? `Amounts in ${page.currency}.` : ""} years={river} />
           </SectionCard>
         </div>
 

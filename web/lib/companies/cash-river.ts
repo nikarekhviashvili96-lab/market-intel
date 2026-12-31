@@ -10,10 +10,10 @@ export type Side = "above" | "left" | "right" | "inside";
 export type RiverNode = { id: string; label: string; amount: bigint; column: 0 | 1 | 2 | 3; side: Side; tone: Tone };
 export type RiverLink = { from: string; to: string; amount: bigint };
 /** `places`: how many decimal places one unit of `amount` stands for. */
-export type River = { nodes: RiverNode[]; links: RiverLink[]; places: number; absent: string[]; nought: string[] };
+export type River = { nodes: RiverNode[]; links: RiverLink[]; places: number; /** The lines without a value, each with its stored reason. */ absent: { label: string; reason: string }[]; nought: string[] };
 export type Made = { is: "river"; river: River } | { is: "none"; reason: string };
 /** One stored line: its name on the page and its value as stored; null: the company did not report it. */
-export type Line = { label: string; value: number | string | null };
+export type Line = { label: string; value: number | string | null; /** Why there is no value, as stored. */ reason?: string | null };
 
 /** The project is built for browsers older than BigInt literals, so nought is made once here. */
 const ZERO = BigInt(0);
@@ -53,10 +53,14 @@ export function unbalanced({ nodes, links }: River): string[] {
 export const REPORTED = ["revenue", "operating", "investing", "equipment", "raised", "repaid", "shortTerm", "dividends", "buybacks", "everythingElse", "change"] as const;
 export type Reported = Partial<Record<(typeof REPORTED)[number], Line>>;
 export const NOT_REPORTED = "not reported by the company";
+/** What the two worked-out points are, said with the table and to a screen reader. */
+export const COSTS_SAID = "Costs and timing: revenue less operating cash flow: costs, interest and tax, and money not yet received or not yet paid.";
+export const REST_SAID = "Other investment, net: all investing cash flow except capital expenditure, acquisitions among it.";
+export const INSIDE_OTHER = "A line that is missing in this year is not drawn; any amount of it is inside \u201cOther\u201d. The table names the line.";
 export const NAMES = {
-  costs: "Costs paid in cash", pool: "Cash used", fromCash: "Taken from cash", toCash: "Added to cash", otherIn: "Other, cash in", otherOut: "Other, cash out",
+  costs: "Costs and timing", pool: "Cash used", fromCash: "Taken from cash", toCash: "Added to cash", otherIn: "Other, cash in", otherOut: "Other, cash out",
   shortfall: "Paid from other cash", used: "Operating cash flow, below nought", beyond: "Cash from the business beyond revenue",
-  restOut: "Companies and securities, net", restIn: "Companies and securities sold, net", back: "came back", paidBack: "paid back",
+  restOut: "Other investment, net", restIn: "Other investment, net, cash came in", back: "came back", paidBack: "paid back",
 };
 
 /** A reported year (REQ-2849): revenue goes to the costs paid in cash and to operating cash flow; that, new debt and what was taken from
@@ -64,7 +68,7 @@ export const NAMES = {
  *  that went out. What no named line explains is "Other" with its sign, never part of another flow. */
 export function reportedRiver(lines: Reported): Made {
   const need = (["revenue", "operating", "change"] as const).filter((id) => lines[id]?.value == null);
-  if (need.length) return { is: "none", reason: `No river for this year: ${need.map((id) => ({ revenue: "revenue", operating: "operating cash flow", change: "the change in cash" })[id]).join(" and ")} ${need.length > 1 ? "are" : "is"} ${NOT_REPORTED}.` };
+  if (need.length) return { is: "none", reason: `No river for this year: ${need.map((id) => `${{ revenue: "revenue", operating: "operating cash flow", change: "the change in cash" }[id]}: ${lines[id]?.reason ?? NOT_REPORTED}`).join("; ")}.` };
   const have = REPORTED.filter((id) => lines[id]?.value != null);
   const made = toUnits(have.map((id) => lines[id]!.value!));
   if (!made) return { is: "none", reason: "No river for this year: a stored amount is not a plain number." };
@@ -125,7 +129,7 @@ export function reportedRiver(lines: Reported): Made {
   const ids = ["investing", "raised", "repaid", "shortTerm", "dividends", "buybacks"] as const;
   const river: River = {
     nodes, links: total > ZERO ? links : links.filter((l) => l.to !== "pool"), places: made.places,
-    absent: ids.filter((id) => lines[id] && lines[id]!.value == null).map((id) => lines[id]!.label),
+    absent: ids.filter((id) => lines[id] && lines[id]!.value == null).map((id) => ({ label: lines[id]!.label, reason: lines[id]!.reason ?? NOT_REPORTED })),
     nought: [...ids.filter((id) => of.get(id) === ZERO).map((id) => label(id)), ...(change === ZERO ? [label("change")] : []), ...(operating === ZERO ? [label("operating")] : [])],
   };
   const wrong = unbalanced(river);
@@ -200,7 +204,7 @@ export const HAIRLINE = 1.5;
 const COLUMN_X = [24, 290, 520, 700];
 const [TOP, ROOM, LABEL, GAP] = [46, 340, 36, 12];
 export type DrawnNode = { id: string; label: string; text: string; tone: Tone; side: Side; x: number; y: number; h: number; hairline: boolean };
-export type DrawnLink = { id: string; d: string; width: number; tone: Tone; hairline: boolean; from: string; to: string; text: string; /** A name stands on this flow, so no streak runs through it. */ named: boolean };
+export type DrawnLink = { id: string; d: string; /** The middle of the flow where it leaves its point and where it arrives. */ y1: number; y2: number; width: number; tone: Tone; hairline: boolean; from: string; to: string; text: string; /** A name stands on this flow, so no streak runs through it. */ named: boolean };
 export type Picture = {
   height: number;
   /** Pixels for one unit of the amounts: every width in the picture is its amount times this, but a hairline. */
@@ -210,6 +214,7 @@ export type Picture = {
   upright: { id: string; label: string; text: string; tone: Tone; share: number; inner: boolean; hairline: boolean }[];
   /** The table: every flow, then every point. */
   flows: { from: string; to: string; text: string }[];
+  points: { label: string; text: string }[];
   notes: string[];
   /** Said with the table: the lines that are not in the picture, and why. The main view of a company's page names no missing line (SPEC-0026 REQ-2607). */
   behind: string[];
@@ -255,9 +260,11 @@ export function drawRiver(river: River, write: (decimal: string) => string): Pic
     const [from, to, w] = [drawn.get(link.from)!, drawn.get(link.to)!, height(link.amount)];
     const at = arrived.get(link.to) ?? 0;
     arrived.set(link.to, at + w);
-    const [x1, x2, y1, y2] = [from.x + BAR, to.x, from.y + startOf.get(link)! + w / 2, to.y + at + w / 2];
+    // hairlines are thicker than their amounts, so a row of them could run past the end of its point: none starts lower than its point lets it
+    const within = (point: DrawnNode, start: number) => point.y + Math.max(0, Math.min(start, point.h - w)) + w / 2;
+    const [x1, x2, y1, y2] = [from.x + BAR, to.x, within(from, startOf.get(link)!), within(to, at)];
     const mid = (x1 + x2) / 2;
-    return { id: `${link.from}-${link.to}`, d: `M${fixed(x1)},${fixed(y1)} C${fixed(mid)},${fixed(y1)} ${fixed(mid)},${fixed(y2)} ${fixed(x2)},${fixed(y2)}`, width: w, tone: !river.links.some((l) => l.from === link.to) || from.tone === "ink" ? to.tone : from.tone, hairline: number(link.amount) * perUnit < HAIRLINE, from: from.label, to: to.label, text: text(link.amount), named: to.side === "inside" };
+    return { id: `${link.from}-${link.to}`, d: `M${fixed(x1)},${fixed(y1)} C${fixed(mid)},${fixed(y1)} ${fixed(mid)},${fixed(y2)} ${fixed(x2)},${fixed(y2)}`, y1, y2, width: w, tone: !river.links.some((l) => l.from === link.to) || from.tone === "ink" ? to.tone : from.tone, hairline: number(link.amount) * perUnit < HAIRLINE, from: from.label, to: to.label, text: text(link.amount), named: to.side === "inside" };
   });
   const largest = Math.max(...river.nodes.map((n) => number(n.amount)));
   const hair = [...drawn.values()].some((n) => n.hairline) || links.some((l) => l.hairline);
@@ -265,12 +272,16 @@ export function drawRiver(river: River, write: (decimal: string) => string): Pic
     height: Math.ceil(bottom + 8), perUnit, nodes: [...drawn.values()], links,
     upright: river.nodes.map((n) => ({ id: n.id, label: n.label, text: text(n.amount), tone: n.tone, share: number(n.amount) / largest, inner: n.column === 3 || n.id === "costs", hairline: drawn.get(n.id)!.hairline })),
     flows: ordered.map((link) => ({ from: drawn.get(link.from)!.label, to: drawn.get(link.to)!.label, text: text(link.amount) })),
+    points: river.nodes.map((n) => ({ label: n.label, text: text(n.amount) })),
     behind: [
-      ...(river.absent.length ? [`${river.absent.join(", ")}: ${NOT_REPORTED}, so not drawn.`] : []),
+      ...river.absent.map(({ label, reason }) => `${label}: ${reason}, so not drawn. Any amount of it is inside \u201cOther\u201d.`),
       ...(river.nought.length ? [`Nought in this year, so not drawn: ${river.nought.join(", ")}.`] : []),
+      ...(river.nodes.some((n) => n.label === NAMES.costs) ? [COSTS_SAID] : []),
+      ...(river.nodes.some((n) => n.label === NAMES.restIn || n.label === NAMES.restOut) ? [REST_SAID] : []),
     ],
     notes: [
-      ...(river.absent.length + river.nought.length ? ["Lines that are missing or nought in this year are not drawn; the table names them."] : []),
+      ...(river.absent.length ? [INSIDE_OTHER] : []),
+      ...(river.nought.length ? ["A line that is nought in this year is not drawn; the table names it."] : []),
       ...(hair ? ["A very small flow is drawn as a hairline, thicker than its amount, so that it can be seen."] : []),
     ],
   };
@@ -279,7 +290,7 @@ export function drawRiver(river: River, write: (decimal: string) => string): Pic
 // ---- a company's reported years -------------------------------------------------------------------------------------------------
 
 /** A row of the page, as far as the river reads it: the stored value of each year, null where the company did not report it. */
-export type StoredRow = { id: string; label: string; short?: string; cells: { value: number | null }[] };
+export type StoredRow = { id: string; label: string; short?: string; cells: { value: number | null; reason?: string | null }[] };
 export type RiverYear = { key: string; head: string; name: string; picture: Picture | null; /** Why there is no picture. */ reason: string | null };
 const FROM: Record<string, (typeof REPORTED)[number]> = {
   revenue_shown: "revenue", cash_from_business: "operating", cash_to_investment: "investing", capital_expenditure: "equipment", cash_from_debt: "raised", cash_to_debt: "repaid",
@@ -290,7 +301,7 @@ const FROM: Record<string, (typeof REPORTED)[number]> = {
 export function reportedYears(periods: readonly { key: string; head: string; name: string }[], rows: readonly (StoredRow | null | undefined)[], unit: (amounts: number[]) => (amount: number) => string): RiverYear[] {
   const mine = rows.flatMap((row) => (row && FROM[row.id] && row.cells.length === periods.length ? [row] : []));
   return periods.map(({ key, head, name }, i) => {
-    const made = reportedRiver(Object.fromEntries(mine.map((row) => [FROM[row.id], { label: row.short ?? row.label, value: row.cells[i].value }])));
+    const made = reportedRiver(Object.fromEntries(mine.map((row) => [FROM[row.id], { label: row.short ?? row.label, value: row.cells[i].value, reason: row.cells[i].reason }])));
     if (made.is === "none") return { key, head, name, picture: null, reason: made.reason };
     const write = unit(made.river.nodes.map((n) => Number(decimal(n.amount, made.river.places))));
     return { key, head, name, picture: drawRiver(made.river, (text) => write(Number(text))), reason: null };

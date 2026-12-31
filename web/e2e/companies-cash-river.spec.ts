@@ -33,11 +33,11 @@ const faults = (box: Locator) => box.evaluate((root) => {
 });
 
 test.beforeEach(({ page }) => page.route("**/_next/image?*", (route) => route.abort()));
-// ZZLOSS, the invented company with a loss, is one of those the fake adds for Compare
-test.beforeEach(() => fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" }).then(() => undefined));
+// ZZBURN, the invented company whose business used cash in its newest year, is the one the fake adds for the river
+test.beforeEach(() => fetch(`${FAKE_URL}/__fake/river`, { method: "POST" }).then(() => undefined));
 test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" }).then(() => undefined));
 
-for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZLOSS", "loss"]]) {
+for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZBURN", "loss"]]) {
   test(`${ticker}: the wide form at 1440 px and the upright one at 375 px, light and dark; the year and the table`, async ({ page }) => {
     await logIn(page);
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -81,12 +81,21 @@ for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZLOSS", "loss"]]) {
     await expect(table).toBeVisible();
     await expect(river.getByTestId("river-table-button")).toHaveAttribute("aria-expanded", "true");
     const inPicture = await river.locator("[data-node]").evaluateAll((nodes) => nodes.map((g) => [...g.querySelectorAll("text")].map((t) => t.textContent).join(" ")));
-    const cells = await table.locator("tbody tr").evaluateAll((rows) => rows.map((tr) => [...tr.children].map((td) => td.textContent ?? "")));
+    const cells = await table.locator('table[aria-label="Cash river, every flow of the year"] tbody tr').evaluateAll((rows) => rows.map((tr) => [...tr.children].map((td) => td.textContent ?? "")));
     expect(cells.length).toBe(await river.locator("[data-link]").count());
     for (const [from, to] of cells) for (const name of [from, to]) expect(inPicture.some((text) => text.startsWith(name)), name).toBe(true);
     // a point with one flow in: the flow's amount is the point's
     const ends = cells.filter(([, to]) => cells.filter((row) => row[1] === to).length === 1 && !cells.some((row) => row[0] === to));
     for (const [, to, amount] of ends) expect(inPicture).toContain(`${to} ${amount}`);
+    // the second half: every point with its total, as the picture writes it
+    expect(await table.locator('table[aria-label="Cash river, every point of the year"] tbody tr').evaluateAll((rows) => rows.map((tr) => [...tr.children].map((td) => td.textContent).join(" "))).then((rows) => rows.sort())).toEqual([...inPicture].sort());
+    await expect(table).toContainText("Costs and timing: revenue less operating cash flow: costs, interest and tax, and money not yet received or not yet paid.");
+    if (ticker === "ZZBURN") {
+      // the business used cash: the negative form, an Other that is not nought, and the missing dividend said beside the picture
+      expect(inPicture).toEqual(expect.arrayContaining(["Operating cash flow, below nought 0.31bn", "Paid from other cash 0.31bn", "Costs and timing 5.71bn", "Debt raised 1.50bn", "Other, cash in 0.01bn"]));
+      await expect(river.getByTestId("river-note").first()).toContainText("inside \u201cOther\u201d");
+      await expect(river.getByTestId("river-caption")).toContainText("Amounts in dollars.");
+    }
     await river.getByTestId("river-table-button").click();
     await expect(table).toBeHidden();
 

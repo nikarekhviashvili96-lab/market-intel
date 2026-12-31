@@ -18,3 +18,8 @@ def test_the_companies_beside_them_in_compare_are_up_to_date() -> None:
 def test_the_companies_with_their_quarters_are_up_to_date() -> None:
     stored = sample.BY_QUARTER.read_text(encoding="utf-8")
     assert stored == sample.made_by_quarter(), "out of date: run  python -m tests.companies_site_sample  and look at what changed on the quarters"
+
+
+def test_the_company_of_the_cash_river_is_up_to_date() -> None:
+    stored = sample.RIVER.read_text(encoding="utf-8")
+    assert stored == sample.made_river(), "out of date: run  python -m tests.companies_site_sample  and look at what changed on the cash river"
