@@ -244,6 +244,7 @@ def test_the_answer_is_the_engines_own_for_the_rules_inputs_of_the_same_company(
     assert got["kind"] == {"name": "steady", "recommended": rules.DCF, "sentence": found.kind.sentence, "reasons": list(found.kind.reasons), "warned": False}
     assert got["missing"] == list(found.missing) and got["price_day"] == "Feb 27, 2026" and got["growth_cut"] is False
     assert [(one["id"], one["case"], one["value"], one["why"]) for one in got["suggestions"]] == [(s.id, s.case, str(s.value), s.why) for s in found.suggestions]
+    assert [(one["id"], one["case"], one["why"]) for one in got["reasons"]] == [(r.id, r.case, r.why) for r in found.reasons] and got["reasons"]
     assert json.loads(json.dumps(got)) == got
 
 
@@ -376,7 +377,7 @@ def test_a_calculation_of_the_rules_that_has_no_result_is_refused_in_words(monke
     monkeypatch.setattr(document.rules, "inputs", fails)
     got = asked()
     assert got["answer"]["refusals"] == [{"id": "calculation", "case": "all three", "sentence": "The rules have no result for these stored figures."}]
-    assert got["answer"]["cases"] == {} and set(got) == {"kind", "missing", "price_day", "growth_cut", "growth_cut_cases", "suggestions", "far_outside", "answer"}
+    assert got["answer"]["cases"] == {} and set(got) == {"kind", "missing", "price_day", "growth_cut", "growth_cut_cases", "suggestions", "reasons", "far_outside", "answer"}
 
 
 HUGE = "1E+9999999999999999999999"

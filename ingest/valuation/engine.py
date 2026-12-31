@@ -30,6 +30,7 @@ from .model import (
     InputAnswer,
     History,
     InputValue,
+    KeepsReturn,
     Note,
     Peer,
     PeerFigures,
@@ -52,6 +53,7 @@ from .sentences import (
     DIRECT_LINE_NO_PARTS,
     HAND_EXAMPLE_RETURN,
     DILUTED_BELOW_BASIC,
+    KEEPS_FINANCIAL,
     FINANCIAL,
     GROWTH_FOREVER,
     LINE_BELOW_ZERO,
@@ -133,6 +135,8 @@ class _Facts:
     price_day: date | None
     leases: Decimal | None
     last_growth: Decimal | None = None
+    last_sales: Decimal | None = None  # sales to capital of year 0 itself
+    sales_history: tuple[Decimal, ...] = ()  # the yearly sales to capital behind the rule, oldest first
     roic_median: Decimal | None = None
     roic_median_years: int | None = None
     roic_note: str = ""
@@ -316,7 +320,8 @@ def _facts(figures: Figures, refuse: Any) -> _Facts | None:
     elif balance_day is None:
         refuse("balance_day", NOT_AN_INPUT.format(id="balance_day"))
     optional: dict[str, Decimal | None] = {}
-    for name, positive in (("price", True), ("operating_lease_liabilities", False), ("last_growth", False)):
+    for name, positive in (("price", True), ("operating_lease_liabilities", False), ("last_growth", False),
+                           ("last_sales_to_capital", False)):
         raw = getattr(figures, name)
         optional[name] = to_decimal(raw)
         if raw is not None and (optional[name] is None or (positive and optional[name] <= 0)):
@@ -347,6 +352,7 @@ def _facts(figures: Figures, refuse: Any) -> _Facts | None:
         revenue=numbers["revenue"], margin=numbers["operating_margin"], capital=numbers["invested_capital"],
         balance_day=balance_day, price=optional["price"], price_day=price_day,
         leases=optional["operating_lease_liabilities"], last_growth=optional["last_growth"],
+        last_sales=optional["last_sales_to_capital"],
         cover=counts.get("cover"), averages=averages, cover_day=days.get("cover_day", ""),
         diluted=counts.get("diluted_average"), basic=counts.get("basic_average"),
         newest=counts.get("newest_cover"), newest_day=days.get("newest_cover_day", ""),
@@ -441,11 +447,13 @@ def _value(request: Request, made: list[Any]) -> Answer:
         return Answer(refusals=tuple(general), warnings=(), cases=blank)
     if figures.financial is not False:
         # §4a, REQ-2704: refused in the engine itself, whatever is asked; anything but a plain "no" counts as yes
-        return Answer(refusals=(Refusal("method", ALL_THREE, FINANCIAL),), warnings=(), cases={})
+        return Answer(refusals=(Refusal("method", ALL_THREE, FINANCIAL),), warnings=(), cases={},
+                      keeps_return=KeepsReturn(reason=KEEPS_FINANCIAL))
     facts = _facts(figures, refuse)
     history = History() if request.history is None else request.history
     median = median_years = None
     note = ""
+    sales_history: tuple[Decimal, ...] = ()
     if not isinstance(history, History):
         refuse("history", NOT_AN_INPUT.format(id="history"))
     else:
@@ -458,6 +466,13 @@ def _value(request: Request, made: list[Any]) -> Answer:
         note = history.return_on_capital_note or ""
         if not isinstance(note, str):
             refuse("return_on_capital_note", NOT_AN_INPUT.format(id="return_on_capital_note"))
+        yearly = history.sales_to_capital_values
+        if yearly is not None:
+            read = [to_decimal(one) for one in yearly] if isinstance(yearly, (list, tuple)) else [None]
+            if None in read:
+                refuse("sales_to_capital_values", NOT_AN_INPUT.format(id="sales_to_capital_values"))
+            else:
+                sales_history = tuple(read)
     notes = request.notes if isinstance(request.notes, (list, tuple)) else None
     if notes is None or not all(isinstance(n, Note) and isinstance(n.id, str) and isinstance(n.text, str)
                                 for n in notes):
@@ -466,6 +481,7 @@ def _value(request: Request, made: list[Any]) -> Answer:
     if general or facts is None:
         return Answer(refusals=tuple(general), warnings=(), cases=blank, notes=tuple(notes))
     facts.roic_median, facts.roic_median_years, facts.roic_note = median, median_years, note
+    facts.sales_history = sales_history
     facts.noted = tuple(n.id for n in notes if n.text.strip())  # a note that says nothing stands for nothing
     mine, refused = ((), ()) if request.document is None else values_from_document(request.document)
     book = _book([*values, *mine], years)
@@ -500,9 +516,11 @@ def _value(request: Request, made: list[Any]) -> Answer:
     around = Around(book, facts, years, growth_years, money, fixed_return, cases, base, settings.implied_driver)
     around.searches = settings.searches
     made.append(around)
+    keeps = around.keeps_return()
     return Answer(refusals=refusals, warnings=warnings, cases=cases, price=price, notes=tuple(notes),
                   effects=around.effects(), as_if=around.as_if(), implied=around.implied(),
-                  sensitivity=around.sensitivity(), order=around.order())
+                  sensitivity=around.sensitivity(), order=around.order(), keeps_return=keeps,
+                  gap=around.gap(keeps))
 
 
 # ---------------------------------------------------------------------------------------------------- one case
@@ -811,7 +829,7 @@ class _Case:
             present_value_mid_year=num(tv_mid, money),
             share=num(share, 1),
             losses_left=num(losses_left, money))
-        return_last = None if last.capital_opening == 0 else num(
+        return_last = None if last.capital_opening <= 0 else num(  # a loss on capital below zero would read as a profit
             last.ebit * (1 - last.tax_rate) / last.capital_opening * HUNDRED, 1)
 
         if return_last is not None and f.roic_median is not None and f.roic_median > 0 \

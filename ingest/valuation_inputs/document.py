@@ -244,9 +244,10 @@ def _engine() -> Any:
 def _refused(sentence: str, id_: str = "request") -> dict[str, Any]:
     """The same shape as an answer, with no case and the reason in words."""
     return {"kind": {"name": "not read", "recommended": None, "sentence": sentence, "reasons": [], "warned": True}, "missing": [],
-            "price_day": None, "growth_cut": False, "growth_cut_cases": [], "suggestions": [], "far_outside": [],
+            "price_day": None, "growth_cut": False, "growth_cut_cases": [], "suggestions": [], "reasons": [], "far_outside": [],
             "answer": {"refusals": [{"id": id_, "case": ALL_THREE, "sentence": sentence}], "warnings": [], "cases": {}, "price": None,
-                       "implied": None, "sensitivity": None, "as_if": None, "effects": None, "peer_multiples": None, "notes": [], "order": None}}
+                       "implied": None, "sensitivity": None, "as_if": None, "effects": None, "peer_multiples": None, "notes": [], "order": None,
+                       "keeps_return": None, "gap": None}}
 
 
 def _market(raw: Any) -> dict[str, Any]:
@@ -283,7 +284,8 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
     """What the service answers. `plain`: {"document": the stored document, "market": {"close", "close_day", "risk_free"
     (percent), "risk_free_day", "today"}, each a text or null, "values": the owner's own values in the form of §4m
     (`shared`, `bear`, `base`, `bull`) or absent, "settings": the engine's settings of a request or absent}.
-    Gives the kind of company, what is missing, the rules' suggestions with their reasons, and under `answer` the engine's
+    Gives the kind of company, what is missing, the rules' suggestions with their reasons (the reasons
+    of what has no suggestion apart), and under `answer` the engine's
     own plain answer; the rules' warnings stand in its `notes`. What cannot be read is refused in words, in the same shape.
     Never raises for what `plain` says."""
     try:
@@ -316,4 +318,5 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
             "growth_cut": bool(growth and growth.cut_by_limit), "growth_cut_cases": list(growth.cut_cases) if growth else [],
             "suggestions": [{"id": one.id, "case": one.case, "value": str(one.value), "why": one.why, "source": one.source, "date": one.date}
                             for one in found.suggestions],
+            "reasons": engine.to_plain(list(found.reasons)),
             "far_outside": engine.to_plain(list(found.far_outside)), "answer": result}

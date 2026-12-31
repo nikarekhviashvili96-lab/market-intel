@@ -1,0 +1,196 @@
+"""Every sentence the engine can say, in one place, so that the owner can read them all.
+
+PART ONE holds the sentences whose words SPEC-0027 fixes. PART TWO holds the sentences the specification asks for
+without giving their words: they were written by the builder and wait for the owner's eye. A word in braces is a
+slot filled by code; no sentence comes from an AI model.
+"""
+from __future__ import annotations
+
+# ============================================================================== PART ONE: the specification's words
+# §4a
+FINANCIAL = ("A bank's debt is its raw material, not its financing, so a cost of all capital has no meaning here; "
+             "it comes with the banks' method.")
+# §4m, the table: hard refusals
+NOT_AN_INPUT = "{id} is not an input."
+REVENUE_FALL = "Revenue cannot fall by 100% or more in a year."
+SALES_TO_CAPITAL = "Sales to capital must be above zero."
+COST_ABOVE_ZERO = "The cost of capital must be above zero."
+BETA_BELOW_ZERO = "A beta below zero is not accepted: it would say the shares rise when the market falls, for ever."
+RELEVER = "The debt weight for beta must be below 100%: with no equity left, beta has no value."
+WEIGHTS = "The weights of debt and equity add up to {sum}%, not 100%."
+GROWTH_FOREVER = ("Growth for ever of {g}% is at or above the cost of capital of {w}%: the value would be without "
+                  "limit. Lower the growth or raise the cost of capital.")
+RETURN_ZERO = ("With a return on new capital of 0% the investment that growth needs has no value: set a return, or "
+               "a growth for ever of 0%.")
+SHARES_ABOVE_ZERO = "The number of shares must be above zero."
+# §4m, the table: warnings with their own words
+MARGIN_WHOLE = "Operating profit would be the whole of revenue or more."
+BORROW_BELOW = "The company would borrow below the risk-free rate."
+RETURN_BELOW_GROWTH = ("A return of {r}% does not pay for growth of {g}%: the firm would invest more than it earns, "
+                       "for ever.")
+# §4m, rules 2 and 4, and "What each change did"
+DIRECT_LINE = ("The cost of capital is set directly at {x}%. The parts below are not used; they would give {y}%. "
+               "The value is carried from the balance-sheet day to the day of the price at this same {x}%.")
+SET_APART = ("Beta is given the debt of a company with {a}% debt; the cost of capital is weighted with {b}% debt. "
+             "You set them apart.")
+EFFECTS_LINE = "The single effects need not add up to the total: the assumptions work on each other."
+# §4f, step 12 (the specification gives the words and asks for "both counts and their days", added after the colon)
+SPLIT = ("the number of shares changed by a factor of {n} after the balance-sheet day (a split, or a very large "
+         "issue): {a} on {a_day}, {b} on {b_day}")
+# §4f step 3, §4g, REQ-2714
+NOT_COUNTED_INVESTMENTS = "long-term investments are not counted"
+NO_PRICE = "no stored price"
+MISSING = "{name} is missing"
+# §4e: when the three values do not come out in the order Bear, Base, Bull
+ORDER_LOSS = "More revenue at a loss costs cash, so faster growth lowers the value here"
+ORDER_RETURN = "Each new dollar of capital earns {x}% against a cost of {y}%, so faster growth lowers the value here"
+ORDER_NEITHER = ("The values follow the assumptions above; the forecast under Assumptions shows year by year where "
+                 "they part.")
+# §4g, what the price implies (revenue growth; the specification gives no form for the margin)
+IMPLIED_ONE = ("At {price} dollars the price equals our value if revenue grows {x}% a year for {n} years, the other "
+               "assumptions unchanged; the Base assumption is {base}%.")
+IMPLIED_NONE = "No growth rate between {low}% and {high}% gives today's price with the other assumptions at Base"
+IMPLIED_SEVERAL = ("{count} growth rates give today's price with the other assumptions at Base: {list}. Between "
+                   "them our value is {side} the price")
+
+# ================================================= PART TWO: written by the builder, for the owner to read and change
+# the cost of capital set directly while a part is missing: the specification's line without "they would give"
+DIRECT_LINE_NO_PARTS = ("The cost of capital is set directly at {x}%. The parts below are not used. The value is "
+                        "carried from the balance-sheet day to the day of the price at this same {x}%.")
+# an input set combination for which no formula has a result and no sentence of the specification fits
+NO_RESULT = "The calculation has no result for these inputs."
+# §4f step 12: "a warning shows both counts and their days"
+SHARES_CHANGED = ("The number of shares on the cover changed by more than 5% after the balance-sheet day: {a} on "
+                  "{a_day}, {b} on {b_day}.")
+# §4m rule 5: "a request with both and no such mark uses cost_of_debt and says so"
+BOTH_DEBT_COSTS = ("Both the cost of debt and its spread are set and neither is marked as in use: the cost of debt "
+                   "is used.")
+# §4d and §4j: "losses still carried after year 10"
+LOSSES_LEFT = "Losses of {amount} are still carried after the last forecast year; the terminal year does not use them."
+# the owner's answer of 2026-12-30 to the builder's point 16: a last forecast year at a loss
+TERMINAL_ON_LOSS = ("The terminal value rests on a loss: operating income of the last forecast year is {amount}, and "
+                    "the formula carries it on for ever.")
+# §4f step 12 with a rate at or below -100%: the power has no result
+NOT_CARRIED = "The value is not carried to the day of the price: the rate is at or below \u2212100% a year."
+# §4f step 6: "not taken off, with a warning"
+NOT_COUNTED_PENSION = "pension and other retirement deficits are not taken off"
+# §4m, the table's last column: "outside it a warning"
+OUTSIDE_RANGE = "{name} of {value} is outside the sensible range of {low} to {high}."
+# §4m: "below 0 the warning names the line"; "a weight below 0 is warned of"
+LINE_BELOW_ZERO = "{name} is below zero: {value}."
+WEIGHT_BELOW_ZERO = "The weight of {which} is below zero: {value}%."
+# §4c and §4m: "within one percentage point of it, a warning"
+NEAR_COST = "Growth for ever of {g}% is within one percentage point of the cost of capital of {w}%."
+# §4d and §4j: the terminal value above 75% of the value of the operating assets, "with the number"
+TERMINAL_SHARE = "The terminal value is {share}% of the value of the operating assets."
+# §4j: operating margin of year 0 below zero
+MARGIN_BELOW_ZERO = "The operating margin of year 0 is {margin}%: below zero."
+# §4m rule 6: "when tax_capital and tax_end differ, one line says so with both"
+TAX_RATES_DIFFER = ("The tax rate in the cost of capital is {a}%; the tax rate on operating profit in the last "
+                    "forecast year and after is {b}%.")
+# §4g, the sensitivity table: "a cell that breaks a limit of §4d is empty with its reason" uses GROWTH_FOREVER and
+# COST_ABOVE_ZERO of part one.
+
+# §4g with a price that has no day, or a day before the balance-sheet day: nothing is carried back silently
+PRICE_WITHOUT_DAY = "The price has no day: the value is not carried to it, and no difference from the price is shown."
+PRICE_DAY_BEFORE = ("The day of the price, {price_day}, is before the balance-sheet day, {balance_day}: the value is "
+                    "not carried back to it, and no difference from the price is shown.")
+# §4h: "the basic count is used, with a warning"; and a report whose diluted number is below its basic number
+NO_DILUTION = ("The diluted and basic numbers of shares could not both be read: the count on the cover is used "
+               "without the effect of options and awards.")
+DILUTED_BELOW_BASIC = "The diluted number of shares, {diluted}, is below the basic number, {basic}: the count is made smaller by it."
+
+# §4g with more than two solutions: the specification's form says "between them", which is true of two only
+IMPLIED_MANY = ("{count} growth rates give today's price with the other assumptions at Base: {list}. Between the "
+                "first two our value is {side} the price")
+# an answer made with the hand examples' own setting of the return on new capital says so (review, 2026-12-30)
+HAND_EXAMPLE_RETURN = ("The suggested return on new capital is held at {r}% by the setting of the hand examples, not "
+                       "by the rule.")
+# §4j: "the return on invested capital of year 10 more than twice the company's five-year median"
+RETURN_TWICE_MEDIAN = ("The return on invested capital of the last forecast year, {x}%, is more than twice the "
+                       "company's own median of {m}%{years}.")
+RETURN_MEDIAN_YEARS = " over {n} years"
+RETURN_MEDIAN_ONE_YEAR = " of one year"
+
+# §4i, peer multiples. The first two are the specification's words (AC-2718, §4i); the others are the builder's.
+PEERS_FEWER = "fewer than three peers"
+# §4i, "Why they differ", against peer multiples; the number of forecast years is filled in, ten in a real valuation
+PEERS_WHY = ("The peers' multiple values this year's profit; the DCF values {n} years of forecast. At the peers' "
+             "median multiple the price of this company would imply revenue growth of {x}% (Base: {y}%).")
+PEERS_PREFERRED_MISSING = "the amount of the preferred shares is missing"
+PEERS_NOT_ABOVE_ZERO = "The company's own {name} is not above zero: a multiple of it gives no value."
+PEERS_NOTE = ("Independent of the forecast. From enterprise value to one share this check takes off the lines the "
+              "enterprise value was built with (net debt, non-controlling and redeemable interests, preferred "
+              "shares) and divides by the newest number of shares at the stored close; the forecast's value has "
+              "its own bridge, counts dilution and is carried to the day of the price.")
+# how the two quartiles and the median are read (the builder's rule, confirmed 2026-12-30)
+PEERS_QUARTILES = ("The peers' multiples are put in order; the median and the two quartiles are read at the "
+                   "half and the two quarters of the way from the lowest to the highest, on a straight line between "
+                   "the two neighbouring multiples.")
+# why a confirmed peer is not in a multiple's median
+PEER_LEFT_NOT_ABOVE_ZERO = "multiple at or below zero"
+PEER_LEFT_NONE_STORED = "no multiple stored"
+# why a shown multiple has no sentence of "Why they differ"
+PEERS_WHY_NO_FORECAST = "the forecast gives no value at the day of the price to compare with"
+PEERS_WHY_NONE = "no growth rate between {low}% and {high}% gives the peers' value with the other assumptions at Base"
+PEERS_WHY_SEVERAL = "more than one growth rate gives the peers' value with the other assumptions at Base"
+PEERS_WHY_NOT_ASKED = "the searches were not asked for"
+PEER_NAMES = {"ebitda": "EBITDA", "revenue": "revenue", "net_income": "net income", "net_debt": "net debt",
+              "non_controlling_interests": "the amount of the non-controlling interests",
+              "redeemable_interests": "the amount of the redeemable interests", "share_count": "the number of shares"}
+
+# ---- beside the three values (owner, 2026-12-30): what Base would be if new capital kept its return, the
+# assumptions behind a distance of more than 25% from the price, and a last year's sales to capital far from the
+# median. They say what an assumption is and what it does to the value, never which of the two figures is right.
+KEEPS_RETURN = "If new capital after year {n} kept earning the {r}% of year {n} instead of {used}, Base would be {v} ({d})."
+KEEPS_USED = {"rule": "its cost of {m}%", "mine": "the {m}% you set",
+              "setting": "the {m}% of the hand examples' setting"}
+KEEPS_NO_BASE = "Base has no value per share, so there is nothing to compare this figure with."
+KEEPS_FINANCIAL = "A bank or an insurer is not valued by this method, so this figure is not made."
+KEEPS_NO_CAPITAL = "Year {n} of Base opens with invested capital at or below zero, so it shows no return to carry on."
+KEEPS_NOT_ABOVE_ZERO = "Capital earns {r}% in year {n} of Base: not above zero, so this figure is not made."
+KEEPS_BELOW_GROWTH = ("Capital earns {r}% in year {n} of Base, at or below the growth for ever of {g}%: such a "
+                      "return does not pay for that growth, so this figure is not made.")
+GAP_HEAD = "Why Base stands {x}% {side} the price"
+GAP_HOW = ("Each assumption is changed alone, the others as Base uses them. The one that closes most of the distance "
+           "stands first.")
+GAP_HOW_NONE = "None of the assumptions measured, changed alone, brings the value nearer the price."
+GAP_LINE = ("{name}: Base uses {a}{unit}; with {b}{unit}, {what}, the value would be {v} dollars a share, {d} "
+            "dollars {more}{past}.")
+GAP_PAST = ", past the price"
+GAP_TYPED = "Years you typed are left as they are."
+GAP_NAMES = {"return_new_capital": "The return on new capital after year {n}", "wacc_direct": "The cost of capital",
+             "growth": "Revenue growth of years 1 to {m}", "margin": "The operating margin reached",
+             "sales_to_capital": "Sales to capital"}
+GAP_WHAT = {"return_new_capital": "what capital earns in year {n} of Base",
+            "wacc_direct": "one point {lower}, set directly",
+            "growth": "the last fiscal year's own growth",
+            "margin": "the last fiscal year's own margin, in every year from now on",
+            "sales_to_capital": "the last fiscal year's own figure"}
+GAP_TOGETHER = "All of these together: {v} a share."
+GAP_OVERLAP = "The single effects overlap, because the assumptions work on each other: they do not add up."
+GAP_REACH = "{name} of about {x}% alone would give the price of ${p}; Base uses {b}%."
+GAP_REACH_NAMES = {"wacc_direct": "A cost of capital", "margin": "An operating margin reached",
+                   "growth": "Revenue growth of years 1 to {m}"}
+GAP_REACH_NONE = ("Searched one at a time, every other assumption as in Base, none of these gives the price of ${p}: "
+                  "{ranges}. Nothing outside these ranges was searched.")
+GAP_REACH_RANGE = "{name} between {low}% and {high}%"
+GAP_REACH_POINTS = " (three points either side of Base's)"
+SALES_FAR = ("Last year's sales to capital of {l} is the {end} of this company's five years, {x}% {side} their "
+             "median of {m}, which the rule takes; if {l} stood in every forecast year, Base would be {v} instead "
+             "of {w} \u2014 an \u201cas if\u201d figure, not a forecast.")
+
+# The name of each input inside a sentence of part two (§4m's table, "Name on the page", shortened).
+NAMES = {
+    "growth": "Revenue growth", "margin": "The operating margin reached", "sales_to_capital": "Sales to capital",
+    "wacc_direct": "The cost of capital", "risk_free": "The risk-free rate", "beta_unlevered": "Beta without debt",
+    "relever_debt_weight": "The debt weight for beta", "equity_premium": "The equity risk premium",
+    "debt_spread": "The spread of the cost of debt", "cost_of_debt": "The cost of debt",
+    "tax_capital": "The tax rate in the cost of capital", "debt_weight": "The weight of debt",
+    "equity_weight": "The weight of equity", "tax_start": "The tax rate on operating profit of year 1",
+    "tax_end": "The tax rate on operating profit of the last year", "growth_forever": "Growth for ever",
+    "return_new_capital": "The return on new capital", "cash": "Cash and short-term investments",
+    "long_term_investments": "Long-term investments", "debt": "Borrowings",
+    "pension_deficit": "Pension and other retirement deficits", "preferred_shares": "Preferred shares",
+    "minority_interests": "Non-controlling interests", "share_count": "The number of shares",
+}

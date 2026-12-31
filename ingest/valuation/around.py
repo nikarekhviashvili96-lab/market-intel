@@ -8,12 +8,12 @@ request names that day, else the value of the balance-sheet day.
 from __future__ import annotations
 
 from dataclasses import replace
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from typing import Any
 
 from . import core
-from .engine import HUNDRED, PER_SHARE_DIGITS, _Book, _Case, _Facts
+from .engine import DIGITS, HUNDRED, PER_SHARE_DIGITS, RANGES, _Book, _Case, _Facts
 from .model import (
     ALL,
     ALL_THREE,
@@ -23,18 +23,44 @@ from .model import (
     INPUTS,
     AsIf,
     AsIfDriver,
+    AsIfSales,
     CaseAnswer,
     Effect,
     Effects,
+    Gap,
+    GapLine,
+    GapReach,
     Implied,
+    KeepsReturn,
     Order,
     Sensitivity,
     SensitivityCell,
 )
-from .numbers import num, text
+from .numbers import Num, num, text
 from .sentences import (
     COST_ABOVE_ZERO,
     EFFECTS_LINE,
+    GAP_HEAD,
+    GAP_HOW,
+    GAP_HOW_NONE,
+    GAP_LINE,
+    GAP_NAMES,
+    GAP_OVERLAP,
+    GAP_PAST,
+    GAP_REACH,
+    GAP_REACH_NAMES,
+    GAP_REACH_NONE,
+    GAP_REACH_POINTS,
+    GAP_REACH_RANGE,
+    GAP_TOGETHER,
+    GAP_TYPED,
+    GAP_WHAT,
+    KEEPS_BELOW_GROWTH,
+    KEEPS_NO_BASE,
+    KEEPS_NO_CAPITAL,
+    KEEPS_NOT_ABOVE_ZERO,
+    KEEPS_RETURN,
+    KEEPS_USED,
     GROWTH_FOREVER,
     IMPLIED_MANY,
     IMPLIED_NONE,
@@ -47,6 +73,7 @@ from .sentences import (
     ORDER_RETURN,
     RETURN_ZERO,
     REVENUE_FALL,
+    SALES_FAR,
 )
 
 FAR = Decimal(5)  # §4l: more than 5 percentage points above the rule's Bull or below its Bear
@@ -58,6 +85,51 @@ HALF_A_CENT = Decimal(5) / 1000
 HALF_A_POINT = Decimal(5) / 10
 FINE = Decimal(1) / 1000
 NOT_ASKED = "not asked"
+GAP_FAR = Decimal(25)  # owner, 2026-12-30: Base more than 25% from the price, above or below
+QUARTER = Decimal(1) / 4  # and a last year's sales to capital more than a quarter of the median from the median
+FIVE = 5  # yearly values behind it: with fewer, no sentence
+POINT = Decimal(1)
+MOST_LINES = 3
+TENTH = Decimal(1) / 10  # a third assumption that closes less than a tenth of what the first does is not named
+REACH_ORDER = ("wacc_direct", "margin", "growth")
+# The cost of capital is searched no further than three points either side of what Base uses, and never outside
+# the range the owner himself may set; margin and growth over the whole range of §4g.
+REACH_POINTS = Decimal(3)
+COST_RANGE = tuple(Decimal(end) for end in RANGES["wacc_direct"])
+# the digits of what Base uses and of what it is changed to, as each stands elsewhere in the answer
+GAP_DIGITS = {"return_new_capital": (2, 1), "wacc_direct": (2, 2), "growth": (1, 1), "margin": (1, 1),
+              "sales_to_capital": (DIGITS["times"], DIGITS["times"])}
+
+
+def apart(a: Decimal, b: Decimal, signed: bool = True) -> Num:
+    """a - b in dollars a share: exact, and as text the difference of the two figures AS SHOWN, so that a reader
+    who subtracts the two figures on the page finds this one to the cent."""
+    cent = Decimal(1).scaleb(-PER_SHARE_DIGITS)
+    shown = a.quantize(cent, rounding=ROUND_HALF_UP) - b.quantize(cent, rounding=ROUND_HALF_UP)
+    return Num(a - b, text(shown if signed else abs(shown), PER_SHARE_DIGITS, signed=signed))
+
+
+def in_dollars(signed: str) -> str:
+    """"+49.39" as "+$49.39": the sign, if there is one, before the dollar."""
+    return f"{signed[0]}${signed[1:]}" if signed[0] in "+\u2212" else f"${signed}"
+
+
+def far_from_price(base: Decimal, price: Decimal) -> bool:
+    """More than 25% of the price away from it, above or below; exactly 25% is not far."""
+    return abs(base - price) * HUNDRED > GAP_FAR * price
+
+
+def sales_far(values: tuple[Decimal, ...], last: Decimal | None) -> tuple[str, Decimal] | None:
+    """"below" or "above" with the median, when five yearly values exist, the last year's is the lowest or the
+    highest of them and it lies more than a quarter of their median away from that median; else None."""
+    if last is None or len(values) != FIVE or values[-1] != last:
+        return None
+    ordered = sorted(values)
+    median = ordered[2]
+    if median <= 0 or last not in (ordered[0], ordered[-1]) or abs(last - median) <= QUARTER * median:
+        return None
+    return ("below" if last < median else "above"), median
+
 NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
 
@@ -166,7 +238,170 @@ class Around:
                              "base")
             both = None if worth is None else num(worth, PER_SHARE_DIGITS)
         return AsIf(base=None if base is None else num(base, PER_SHARE_DIGITS), growth=found["growth"],
-                    margin=found["margin"], both=both)
+                    margin=found["margin"], both=both, sales_to_capital=self.sales_as_if(base))
+
+    def sales_as_if(self, base: Decimal | None) -> AsIfSales | None:
+        """§4l for sales to capital: beside growth and margin, and in none of their figures."""
+        last = self.facts.last_sales
+        far = sales_far(self.facts.sales_history, last)
+        if far is None or base is None:
+            return None
+        side, median = far
+        worth = self.run(self.held(self.book, "sales_to_capital", last), "base")
+        if worth is None:
+            return None
+        digits = DIGITS["times"]
+        percent = (last / median - 1) * HUNDRED
+        sentence = SALES_FAR.format(
+            l=text(last, digits), end="lowest" if side == "below" else "highest", x=text(abs(percent), 1), side=side,
+            m=text(median, digits), v=in_dollars(text(worth, PER_SHARE_DIGITS)), w=in_dollars(text(base, PER_SHARE_DIGITS)))
+        return AsIfSales(last=num(last, digits), median=num(median, digits), direction=side,
+                         percent=num(percent, 1, signed=True), value=num(worth, PER_SHARE_DIGITS),
+                         base=num(base, PER_SHARE_DIGITS), sentence=sentence)
+
+    # ------------------------------------------ beside the three values: if new capital kept its return
+    def put(self, book: _Book, rid: str, worth: Decimal) -> _Book:
+        """Base with one assumption replaced as the owner himself would set it for Base alone."""
+        if rid in DRIVERS:
+            return self.held(book, rid, worth)
+        return replace(book, mine={**book.mine, (rid, "base"): worth})
+
+    def keeps_return(self) -> KeepsReturn:
+        state, case = self.base.state, self.cases.get("base")
+        base, n = shown_value(case), self.base.years
+        if state is None or base is None:
+            return KeepsReturn(reason=KEEPS_NO_BASE)
+        origin = case.inputs["return_new_capital"].origin
+        set_by = "mine" if origin == "mine" else "rule" if self.settings[3] is None else "setting"
+        known = dict(return_used=num(state.new_return, 2), set_by=set_by, base=num(base, PER_SHARE_DIGITS))
+        earned = case.return_on_capital_last_year
+        if earned is None:
+            return KeepsReturn(reason=KEEPS_NO_CAPITAL.format(n=n), **known)
+        known["return_on_capital"] = earned
+        if earned.exact <= 0:
+            return KeepsReturn(reason=KEEPS_NOT_ABOVE_ZERO.format(r=earned.text, n=n), **known)
+        if earned.exact <= state.forever:
+            return KeepsReturn(reason=KEEPS_BELOW_GROWTH.format(r=earned.text, n=n, g=text(state.forever, 2)),
+                               **known)
+        worth = self.run(self.put(self.book, "return_new_capital", earned.exact), "base")
+        if worth is None:
+            return KeepsReturn(reason=NO_RESULT, **known)
+        sentence = KEEPS_RETURN.format(
+            n=n, r=earned.text, used=KEEPS_USED[set_by].format(m=text(state.new_return, 2)),
+            v=in_dollars(text(worth, PER_SHARE_DIGITS)), d=in_dollars(apart(worth, base).text))
+        price = self.facts.price
+        from_price = apart(worth, price) if price is not None and state.priced else None
+        return KeepsReturn(value=num(worth, PER_SHARE_DIGITS), from_base=apart(worth, base),
+                           from_price=from_price, sentence=sentence, **known)
+
+    # ------------------------------------------ and what explains a Base far from the price
+    def has_years(self, rid: str) -> bool:
+        """Years of this driver that the owner typed for Base: its slider is then not what Base uses, and a change of
+        the driver would remove them. Such a driver is neither named nor searched."""
+        return bool(self.book.typed.get((rid, "base")))
+
+    def candidates(self, keeps: KeepsReturn, below: bool) -> list[tuple[str, Decimal, Decimal]]:
+        """Each assumption that may be named: its id, what Base uses, and what it is changed to."""
+        state, f = self.base.state, self.facts
+        found: list[tuple[str, Decimal | None, Decimal | None]] = [
+            ("return_new_capital", state.new_return,
+             None if keeps.value is None else keeps.return_on_capital.exact),
+            ("wacc_direct", state.cost, state.cost - POINT if below else state.cost + POINT),
+            ("growth", state.sliders["growth"], f.last_growth),
+            ("margin", state.sliders["margin"], f.margin),
+            ("sales_to_capital", state.sliders["sales_to_capital"], f.last_sales),
+        ]
+        return [(rid, used, to) for rid, used, to in found
+                if used is not None and to is not None and to != used and not self.has_years(rid)]
+
+    def gap(self, keeps: KeepsReturn) -> Gap | None:
+        state, price = self.base.state, self.facts.price
+        base = shown_value(self.cases.get("base"))
+        if state is None or base is None or price is None or not state.priced or not far_from_price(base, price):
+            return None
+        below = base < price
+        n, m = self.base.years, self.base.growth_years
+        measured: list[tuple[Decimal, str, Decimal, Decimal, Decimal]] = []
+        for rid, used, to in self.candidates(keeps, below):
+            worth = self.run(self.put(self.book, rid, to), "base")
+            if worth is None:
+                continue
+            closes = abs(price - base) - abs(price - worth)
+            if closes > 0:  # one that moves the value away from the price, or not at all, is not named
+                measured.append((closes, rid, used, to, worth))
+        measured.sort(key=lambda one: -one[0])  # equal effects keep the order of the list above
+        named = measured[:MOST_LINES]
+        if len(named) == MOST_LINES and named[-1][0] < named[0][0] * TENTH:
+            named = named[:-1]
+        lines = []
+        book = self.book
+        for closes, rid, used, to, worth in named:
+            book = self.put(book, rid, to)
+            was, now = GAP_DIGITS[rid]
+            unit = "" if rid == "sales_to_capital" else "%"
+            name = GAP_NAMES[rid].format(n=n, m=m)
+            what = GAP_WHAT[rid].format(n=n, lower="lower" if below else "higher")
+            past = worth > price if below else worth < price
+            sentence = GAP_LINE.format(
+                name=name, a=text(used, was), b=text(to, now), unit=unit, what=what,
+                v=text(worth, PER_SHARE_DIGITS), d=apart(worth, base, signed=False).text,
+                more="less" if worth < base else "more", past=GAP_PAST if past else "")
+            lines.append(GapLine(
+                id=rid, name=name, unit=unit, used=num(used, was), changed_to=num(to, now), what=what,
+                value=num(worth, PER_SHARE_DIGITS), dollars=apart(worth, base),
+                closes=num(closes, PER_SHARE_DIGITS), past=past, sentence=sentence))
+        together = self.run(book, "base") if len(lines) > 1 else None  # one alone is its own line already
+        percent = (base / price - 1) * HUNDRED
+        head = GAP_HEAD.format(x=text(abs(percent), 1), side="below" if below else "above")
+        return Gap(
+            direction="below" if below else "above", base=num(base, PER_SHARE_DIGITS),
+            price=num(price, PER_SHARE_DIGITS), percent=num(percent, 1, signed=True),
+            dollars=apart(price, base), head=head, how=GAP_HOW if lines else GAP_HOW_NONE, lines=tuple(lines),
+            together=None if together is None else num(together, PER_SHARE_DIGITS),
+            together_line=None if together is None else GAP_TOGETHER.format(v=in_dollars(text(together, PER_SHARE_DIGITS))),
+            overlap=GAP_OVERLAP, reach=self.reach(price),
+            typed=GAP_TYPED if any(self.has_years(rid) for rid in DRIVERS) else None)
+
+    def reach(self, price: Decimal) -> GapReach:
+        """The first of the cost of capital (set directly), the margin reached and growth that alone gives the
+        price inside its range; of several figures of one assumption, the one nearest what Base uses."""
+        state = self.base.state
+        if not self.searches:
+            return GapReach(NOT_ASKED)
+        used = {"wacc_direct": state.cost, "margin": state.sliders["margin"], "growth": state.sliders["growth"]}
+        ranges = {"wacc_direct": (max(COST_RANGE[0], state.cost - REACH_POINTS),
+                                  min(COST_RANGE[1], state.cost + REACH_POINTS)), **IMPLIED_RANGE}
+        searched = []
+        for rid in REACH_ORDER:
+            if used[rid] is None or ranges[rid][0] >= ranges[rid][1] or self.has_years(rid):
+                continue
+            searched.append(rid)
+            low, high = ranges[rid]
+
+            def gap(x: Decimal, rid: str = rid) -> Decimal | None:
+                if rid == "wacc_direct":
+                    worth = None if x <= state.forever or x <= 0 else self.again(cost=x, direct=True)
+                else:
+                    worth = self.again(**{rid: x})
+                return None if worth is None else worth - price
+
+            found = solve(gap, low, high, max(1, int((high - low) * STEPS_A_POINT)), HALF_A_CENT)
+            if found:
+                figure = min(found, key=lambda x: abs(x - used[rid]))
+                was = GAP_DIGITS[rid][0]  # the digits of what Base uses, beside which it stands
+                sentence = GAP_REACH.format(
+                    name=GAP_REACH_NAMES[rid].format(m=self.base.growth_years), x=text(figure, was),
+                    p=text(price, PER_SHARE_DIGITS), b=text(used[rid], was))
+                return GapReach("one", rid, num(figure, was), num(used[rid], was), sentence)
+        if not searched:
+            return GapReach("none")
+        named = []
+        for rid in searched:
+            (low, high), digits = ranges[rid], 2 if rid == "wacc_direct" else 0
+            name = GAP_REACH_NAMES[rid].format(m=self.base.growth_years)
+            named.append(GAP_REACH_RANGE.format(name=name[0].lower() + name[1:], low=text(low, digits), high=text(high, digits))
+                         + (GAP_REACH_POINTS if rid == "wacc_direct" and high - low == 2 * REACH_POINTS else ""))
+        return GapReach("none", sentence=GAP_REACH_NONE.format(ranges=", ".join(named), p=text(price, PER_SHARE_DIGITS)))
 
     @staticmethod
     def held(book: _Book, driver: str, last: Decimal) -> _Book:
@@ -199,20 +434,22 @@ class Around:
 
     # ------------------------------------------------- §4g: Base again, with a driver or a rate replaced
     def again(self, growth: Decimal | None = None, margin: Decimal | None = None, cost: Decimal | None = None,
-              forever: Decimal | None = None) -> Decimal | None:
+              forever: Decimal | None = None, direct: bool = False) -> Decimal | None:
         """Base's shown value per share with one slider, the cost of capital or growth for ever replaced, by the
         same formulas of `core` and without the answer's lines. Typed years stay typed; the return on new capital
-        stays what Base uses. A test holds it equal to a whole run of the engine."""
+        stays what Base uses. With `direct`, `cost` is the cost of capital set directly (§4m rule 2): the value is
+        carried at it, and a return on new capital that neither the owner nor a setting fixed follows it. A test
+        holds it equal to a whole run of the engine."""
         state = self.base.state
         if state is None or not state.each:
             return None
         try:
-            return self._again(state, growth, margin, cost, forever)
+            return self._again(state, growth, margin, cost, forever, direct)
         except ArithmeticError:
             return None
 
     def _again(self, state: Any, growth: Decimal | None, margin: Decimal | None, cost: Decimal | None,
-               forever: Decimal | None) -> Decimal:
+               forever: Decimal | None, direct: bool = False) -> Decimal:
         f, years, growth_years = self.facts, self.base.years, self.base.growth_years
         cost = state.cost if cost is None else cost
         forever = state.forever if forever is None else forever
@@ -235,12 +472,16 @@ class Around:
                 else:
                     path.append(sliders[driver])
             paths[driver] = path
+        new_return = state.new_return
+        if direct and self.settings[3] is None \
+                and self.cases["base"].inputs["return_new_capital"].origin != "mine":
+            new_return = cost
         rate = cost / HUNDRED
         rows, _ = core.forecast(
             f.revenue, f.capital, [g / HUNDRED for g in paths["growth"]], [m / HUNDRED for m in paths["margin"]],
             [core.tax_path(state.tax_start, state.tax_end, year, years) / HUNDRED for year in range(1, years + 1)],
             paths["sales_to_capital"])
-        end = core.terminal(rows[-1].ebit, forever / HUNDRED, state.tax_end / HUNDRED, state.new_return / HUNDRED,
+        end = core.terminal(rows[-1].ebit, forever / HUNDRED, state.tax_end / HUNDRED, new_return / HUNDRED,
                             rate)
         step, factor, total = 1 / (1 + rate), Decimal(1), Decimal(0)
         for row in rows:
@@ -254,7 +495,7 @@ class Around:
                   - amounts["pension_deficit"] - amounts["preferred_shares"] - amounts["minority_interests"])
         each = core.per_share(equity, state.count)
         if state.priced:
-            carry = cost if state.direct else state.carry_rate
+            carry = cost if state.direct or direct else state.carry_rate
             each = core.carried(each, carry / HUNDRED, state.days)
         return each
 

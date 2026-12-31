@@ -1,5 +1,6 @@
 // Browser checks (PLAN-0001 T8): the production build, served on 127.0.0.1:3100, talking to the fake Supabase of
 // e2e/fake-supabase.ts — never to the live project. Chromium only (approved), a phone-sized screen by default.
+import { randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_REVALIDATE_VALUE, E2E_SITE_PORT, E2E_SITE_URL, FAKE_URL } from "./e2e/fake-supabase";
 
@@ -40,6 +41,10 @@ export default defineConfig({
       E2E_CACHE_RUN: String(Date.now()),
       // no start token, whatever the machine holds: no browser check can ever start a run on GitHub (PLAN-0017 T9)
       GITHUB_DISPATCH_TOKEN: "",
+      // PLAN-0018 T4: the valuation block stands on these invented companies alone. Its base value is made anew for each run and
+      // signs nothing: the browser checks answer the calculation themselves (e2e/companies-valuation.spec.ts)
+      VALUATION_COMPANIES: "ZZFORG,ZZLOSS,ZZMILL",
+      VALUATION_BASE_KEY: randomBytes(32).toString("base64"),
     },
   },
 });
