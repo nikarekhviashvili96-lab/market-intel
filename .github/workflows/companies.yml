@@ -1,8 +1,10 @@
 # Companies (SPEC-0026; PLAN-0017 T0, T4). Started by hand only (Actions → companies → Run workflow); no schedule, no AI
-# model. Two modes, a job each:
+# model. Three modes, a job each:
 #   prove — the proof of the SEC's data on the first ten companies the owner named (ingest/companies/prove.py); no
 #           database, the answers are a file to download; at its end, for each of them, the own data files of its three
 #           newest annual reports from www.sec.gov/Archives, to see whether they hold five years of figures by segment
+#   prove_peers — the proof for the peers (ingest/companies/prove_peers.py): the frames of a year, and the text of the ten's newest annual
+#           reports, to see which competitors each names; no database, the answers are a file to download
 #   read  — reads the companies the owner asked for on the site and stores their figures, checks and measures; with
 #           `tickers` filled in, those companies too (at most ten in one start); with `refresh` ticked, the companies
 #           already on the site too. No company is named in this file or in the log.
@@ -15,10 +17,10 @@
 # company needs his press on the site. A company added this way has no wish behind it; one already on the site is read again only
 # with `refresh`; an unknown ticker is only counted. The limit of new companies of a Tbilisi day (MOST_A_DAY in the code) holds for the site's wishes
 # and these tickers together. The run writes with the same rights as before: it cannot add a wish or a
-# choice of the owner (an industry, a peer), and this code proposes no peer. NOT VERIFIED on GitHub itself: that its pages and its API show the inputs of a run to nobody but those
+# choice of the owner (an industry, a peer). At its end it proposes peers for every company on the site (ingest/companies/peers.py). NOT VERIFIED on GitHub itself: that its pages and its API show the inputs of a run to nobody but those
 # who may start one; its documents were not read for this.
 #
-# Both hold SEC_CONTACT, the line that tells the SEC who is asking, which its pages ask every script to send; "read" also
+# All hold SEC_CONTACT, the line that tells the SEC who is asking, which its pages ask every script to send; "read" also
 # holds INGEST_DATABASE_URL, the address the daily job writes through. Each is given to the one step that needs it, and the
 # code refuses to start when one is empty. The site's cache is not told after "read": no page keeps a row of Companies.
 #
@@ -39,9 +41,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: prove asks the SEC about the first ten companies and stores nothing on the site; read stores the companies asked for on the site
+        description: prove and prove_peers ask the SEC about the first ten companies and store nothing on the site; read stores the companies asked for on the site
         type: choice
-        options: [prove, read]
+        options: [prove, prove_peers, read]
         default: prove
       tickers:
         description: "Only with read: up to ten tickers to add, in capital letters, separated by commas or spaces"
@@ -91,6 +93,45 @@ jobs:
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.companies.prove "$RUNNER_TEMP/companies-proof"'
+      # also after a proof with an open question: what came is what tells why
+      - name: Keep the SEC's answers as a file to download
+        if: ${{ !cancelled() && steps.ask.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: companies-proof
+          path: ${{ runner.temp }}/companies-proof
+          retention-days: 7
+          if-no-files-found: warn
+
+  prove_peers:
+    if: inputs.mode == 'prove_peers'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Stop when this is a run again (a Companies run is never run again)
+        if: github.run_attempt != 1
+        run: |
+          echo "companies: stopped, because a Companies run is never run again; start a new one"
+          exit 1
+      - name: Stop when GitHub's debug log is on (the log is public)
+        if: runner.debug == '1'
+        run: |
+          echo "companies: stopped, because debug logging is on; start a new run without it"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        run: bash scripts/setup_venv.sh
+      - name: Ask the SEC (at most 2 requests a second; a refusal ends the run)
+        id: ask
+        timeout-minutes: 7  # below the job's 10: a slow SEC fails this step, and the answers that came are still kept
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.companies.prove_peers "$RUNNER_TEMP/companies-proof"'
       # also after a proof with an open question: what came is what tells why
       - name: Keep the SEC's answers as a file to download
         if: ${{ !cancelled() && steps.ask.outcome != 'skipped' }}

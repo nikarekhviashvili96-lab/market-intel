@@ -8,7 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
-import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers, withQuarters } from "./companies-sample";
+import { companiesTables, listMeasures, withCompared, withOneOffGains, withPeers, withProposals, withQuarters } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1209,6 +1209,9 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   // security answers (readableRows: nothing for a viewer or an account without a role)
   ...Object.fromEntries(Object.entries(companiesTables()).map(([table, rows]) => [`companies.${table}`, rows])),
   "companies.peers_current": [],
+  "companies.peer_proposals_current": [],
+  "companies.peer_choices_current": [],
+  "companies.peer_choices": [],
   "companies.listings_current": [],
   "companies.quarters_current": [],
   "companies.list_measures": listMeasures(companiesTables().measures_current),
@@ -1391,6 +1394,7 @@ function putCompanies(tables: ReturnType<typeof companiesTables>) {
   for (const [table, rows] of Object.entries(tables)) TABLES[`companies.${table}`] = rows;
   TABLES["companies.peers_current"] = [];
   TABLES["companies.quarters_current"] = tables.quarters_current ?? [];
+  for (const none of ["peers_current", "peer_proposals_current", "peer_choices_current", "peer_choices"]) TABLES[`companies.${none}`] = [];
   TABLES["companies.list_measures"] = listMeasures(tables.measures_current);
   companyListings = [];
   companyHidden = null;
@@ -1817,6 +1821,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // PLAN-0017 T7: ?n= invented companies of ZZTOOL's industry and one of another; /__fake/reset takes them away
   if (req.method === "POST" && url.pathname === "/__fake/peers") {
     putCompanies(withPeers(companiesTables(), Number(url.searchParams.get("n") ?? 6)));
+    // D-761 point 3: ?proposed=1 also a proposal of the job from the whole SEC list, most of it not on the site
+    if (url.searchParams.get("proposed")) {
+      const { proposals, listings } = withProposals(TABLES["companies.company_list"]);
+      TABLES["companies.peer_proposals_current"] = proposals;
+      companyListings = listings;
+      TABLES["companies.listings_current"] = listings.map(([ticker, name, exchange, cik]) => ({ source: "sec", ticker, name, exchange, cik }));
+    }
     return send(req, res, 204);
   }
   // PLAN-0017 T8: three more invented companies for Compare, and a year of invented closes for three of the four ordinary ones
@@ -2026,6 +2037,20 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       return send(req, res, 400, { code: "23514", message: "new row violates a check constraint of peers", details: null, hint: null });
     }
     TABLES["companies.peers_current"] = [...TABLES["companies.peers_current"].filter((row) => row.company_id !== set[0].company_id), ...set];
+    return send(req, res, 201);
+  }
+
+  // D-761 point 3: his words on single peers, as companies.peer_choices and its rules decide them; the view shows the newest of each
+  if (req.method === "POST" && url.pathname === "/rest/v1/peer_choices" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table peer_choices", details: null, hint: null });
+    const said = [await readBody(req)].flat() as Record<string, unknown>[];
+    if (fakeRole !== "owner" || said.some((row) => row.created_by !== USER.id || Object.keys(row).sort().join() !== "choice,company_id,created_by,peer_cik")) {
+      return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "peer_choices"', details: null, hint: null });
+    }
+    const name = "companies.peer_choices_current";
+    const now = new Date().toISOString();
+    TABLES[name] = [...TABLES[name].filter((row) => !said.some((one) => one.company_id === row.company_id && one.peer_cik === row.peer_cik)), ...said.map((row) => ({ ...row, created_at: now }))];
+    TABLES["companies.peer_choices"].push(...said.map((row) => ({ ...row, created_at: now })));
     return send(req, res, 201);
   }
 

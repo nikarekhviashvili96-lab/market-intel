@@ -9,9 +9,10 @@ import { readObservations } from "@/lib/load-many";
 import type { Point } from "@/lib/observations";
 import { sameTicker } from "./ask";
 import { waitingOf } from "./list";
-import { withReadableName } from "./names";
+import { readableName, withReadableName } from "./names";
 import { LIST_MEASURES } from "./overview";
 import { PEER_MEASURES, proposePeers } from "./peer-rules";
+import { peerSet, type PeerSet, type PeerWord, type Proposed } from "./peer-set";
 import type { Unit } from "./words";
 
 export { sameTicker };
@@ -22,6 +23,8 @@ export type CompanyRow = {
   name: string;
   legal?: string;
   ticker: string | null;
+  /** The SEC's number. */
+  cik?: string | null;
   year_end_month: number;
   kind: "ordinary" | "financial";
   financial_kind: string | null;
@@ -120,7 +123,11 @@ export type PeerRows = {
   none: string | null;
   others: { company: CompanyRow; /** It shares a playbook with this company. */ same: boolean }[];
   stored: Pick<Stored, "company" | "documents" | "figures" | "measures" | "rests">[];
+  /** The list with a reason for each (D-761 point 3), from all companies of the SEC; null until the job has proposed any for this company
+   *  and he has said nothing: then the companies of the site above stand alone, as before. */
+  list: PeerListRows | null;
 };
+export type PeerListRows = { confirmed: boolean; peers: (PeerSet["peers"][number] & { name: string; ticker: string; /** Null: not on the site. */ site: CompanyRow | null })[] };
 /** What an address leads to: a company, one that waits for its reading, nothing — or "unread", when the database did not answer. */
 export type Found = { is: "company"; stored: Stored; /** null: they could not be read, or the company has no such block. */ peers: PeerRows | null } | { is: "waiting"; ticker: string; asked: string; reading: Reading | null } | { is: "nothing" } | { is: "unread" };
 
@@ -144,7 +151,7 @@ export function parseCompany(raw: string): { id: string } | { ticker: string } |
 }
 
 export const schema = (supabase: SupabaseClient) => supabase.schema("companies");
-type Db = ReturnType<typeof schema>;
+export type Db = ReturnType<typeof schema>;
 
 async function rows<T>(ask: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
   const { data, error } = await ask;
@@ -232,7 +239,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
   }
 }
 
-const fits = (company: CompanyRow): boolean => company.kind === "ordinary" && company.accounting_rules === "us_gaap";
+export const fits = (company: CompanyRow): boolean => company.kind === "ordinary" && company.accounting_rules === "us_gaap";
 
 async function loadFound(db: Db, company: CompanyRow, quarterly: boolean): Promise<Found> {
   // peers that cannot be read take nothing from the company's own page
@@ -253,6 +260,41 @@ async function loadLinks(db: Db, measures: { id: number }[]): Promise<Map<number
   return rests;
 }
 
+/** Before the migration 20261231000500 has run there are no such views: then nothing is proposed yet. Any other refusal is a failure. */
+const NO_VIEW = ["PGRST205", "42P01"];
+async function rowsIfThere<T>(ask: PromiseLike<{ data: unknown; error: { code?: string } | null }>): Promise<T[]> {
+  const answer = await ask;
+  return answer.error?.code && NO_VIEW.includes(answer.error.code) ? [] : rows<T>(Promise.resolve(answer));
+}
+
+/** The set as it stands for one company: the newest proposal under his own words. `before`: his peers of the time before, by the SEC's number. */
+export async function loadPeerSet(db: Db, company: string, before: string[]): Promise<{ set: PeerSet; proposals: Proposed[]; words: PeerWord[] }> {
+  const [proposals, words, once] = await Promise.all([
+    rowsIfThere<Proposed>(db.from("peer_proposals_current").select("place, peer_cik, ticker, name, evidence, weak, reason, quote, link").eq("company_id", company)),
+    rowsIfThere<PeerWord>(db.from("peer_choices_current").select("peer_cik, choice, created_at").eq("company_id", company)),
+    // the view above holds only his newest word on each peer; that he once confirmed a set stays true after he removed them all
+    rowsIfThere<{ peer_cik: string }>(db.from("peer_choices").select("peer_cik").eq("company_id", company).eq("choice", "confirmed").limit(1)),
+  ]);
+  return { set: peerSet(proposals, words, before, once.length > 0), proposals, words };
+}
+
+async function loadPeerList(db: Db, own: CompanyRow, companies: CompanyRow[], before: string[]): Promise<PeerListRows | null> {
+  const { set, proposals, words } = await loadPeerSet(db, own.id, before);
+  if (!proposals.length && !words.length) return null;
+  const site = new Map(companies.flatMap((company) => (company.cik ? [[company.cik, company] as const] : [])));
+  const unnamed = set.peers.filter(({ cik, proposed }) => !proposed && !site.has(cik)).map(({ cik }) => cik);
+  const listed = unnamed.length ? await rows<{ cik: string; ticker: string; name: string }>(db.from("listings_current").select("cik, ticker, name").in("cik", unnamed)) : [];
+  return {
+    confirmed: set.confirmed,
+    peers: set.peers.flatMap((peer) => {
+      const there = site.get(peer.cik) ?? null;
+      if (there?.kind === "financial") return []; // it became a bank: the measures do not fit it
+      const named = there?.ticker ? { ticker: there.ticker, name: there.name } : (peer.proposed ?? listed.filter(({ cik }) => cik === peer.cik).sort((a, b) => a.ticker.length - b.ticker.length || a.ticker.localeCompare(b.ticker))[0]);
+      return named ? [{ ...peer, name: there?.ticker ? there.name : readableName(named.name), ticker: named.ticker, site: there }] : [];
+    }),
+  };
+}
+
 async function loadPeers(db: Db, own: CompanyRow): Promise<PeerRows> {
   const [companies, industries, his] = await Promise.all([
     companiesOf(db),
@@ -266,15 +308,16 @@ async function loadPeers(db: Db, own: CompanyRow): Promise<PeerRows> {
   const choice = his.filter((row) => row.created_by !== null && still(row.peer_id)).sort((a, b) => a.place - b.place).map((row) => row.peer_id);
   const books = new Map(industries.map((row) => [row.company_id, [row.playbook, row.second_playbook]]));
   const others = onList(companies).filter((company) => company.id !== own.id && fits(company));
-  const revenue = choice.length ? [] : await yearly(db, [own.id, ...others.map((company) => company.id)], ["revenue_shown"]);
+  const list = await loadPeerList(db, own, companies, choice.flatMap((id) => known.get(id)!.cik ?? []));
+  const revenue = choice.length || list ? [] : await yearly(db, [own.id, ...others.map((company) => company.id)], ["revenue_shown"]);
   const proposal = proposePeers(own.id, others, books, new Map(revenue.map((m) => [m.company_id, m.value])));
-  const peers = choice.length ? choice : proposal.peers;
+  const peers = list ? list.peers.flatMap(({ site }) => (site && fits(site) ? [site.id] : [])) : choice.length ? choice : proposal.peers;
   const measures = await yearly(db, peers, PEER_MEASURES);
   const rests = await loadLinks(db, measures);
   const figures = (await Promise.all(chunked([...new Set([...rests.values()].flat())], 150).map((ids) => every<FigureRow>(db, "figures_current", FIGURE, ["id"], (query) => query.in("id", ids))))).flat();
   const documents = (await Promise.all(chunked([...new Set(figures.map((f) => f.document_id))], 150).map((ids) => every<DocumentRow>(db, "documents", DOCUMENT, ["filed", "id"], (query) => query.in("id", ids))))).flat();
   return {
-    peers, chosen: choice.length > 0, none: proposal.none,
+    peers, list, chosen: choice.length > 0, none: proposal.none,
     others: others.map((company) => ({ company, same: proposal.same.includes(company.id) })),
     stored: peers.map((id) => {
       const mine = measures.filter((m) => m.company_id === id);
