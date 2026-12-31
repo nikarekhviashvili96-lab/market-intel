@@ -23,7 +23,7 @@ from tests.companies_made_up import MILLION, REGISTRY, day
 from tests.companies_stand_ins import NAMES, NOW, Memory, Sec, filings
 
 JOB = "ingest_writer"
-WRITTEN = ("companies", "company_details", "readings", "lines", "measure_definitions", "documents", "figures", "checks", "measures", "measure_figures", "industries", "quarters")
+WRITTEN = ("companies", "company_details", "readings", "lines", "measure_definitions", "documents", "figures", "checks", "measures", "measure_figures", "industries", "quarters", "measure_names")
 # what both databases must hold, without the numbers each gives a row itself (and the fingerprints, which hold such numbers)
 SEEN = {
     "company_details": job.DETAILS, "readings": ("started_at", "ended_at", "outcome", "detail"),
@@ -33,6 +33,7 @@ SEEN = {
     "measures": ("measure_id", "measure_version", "unit", "basis", "fiscal_year", "period_start", "period_end", "value", "currency", "reason", "detail",
                  "notes", "restated", "failed_checks", "close_day", "close_price"),
     "industries": ("playbook", "second_playbook", "reason"),
+    "measure_names": ("measure_id", "short", "tells"),
     # the quarters (D-761 point 2), without the numbers of the figures they rest on
     "quarters": ("kind", "item_id", "item_version", "unit", "fiscal_year", "quarter", "quarter_start", "quarter_end", "basis", "period_start", "period_end",
                  "value", "currency", "calculated", "reason", "detail", "notes", "restated", "failed_checks", "close_day", "close_price"),
