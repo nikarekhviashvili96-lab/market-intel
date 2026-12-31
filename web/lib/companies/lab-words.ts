@@ -1,6 +1,7 @@
 // The names and sentences the valuation lab writes itself (D-772 to D-774), in one place, as ./valuation-words.ts is the block's. A figure in
 // a sentence is the engine's text in its slot. What the engine says of a bar, a cell or a method comes with its answer.
-import type { Bar, Field, Num } from "./valuation";
+import type { Bar, Case, Field, Num } from "./valuation";
+import { CASE_NAMES } from "./valuation-words";
 
 export const FOREVER = {
   names: { name: "Growth for ever", about: "a year, after year 10" },
@@ -87,6 +88,19 @@ export const PART_NAMES: Record<string, string> = {
   minority_interests: "Non-controlling interests",
 };
 export const partName = (id: string): string => PART_NAMES[id] ?? wordsOf(id);
+
+/** What only the printed document says (REQ-2852). */
+export const PAPER = {
+  multiples: "Every bar of multiples with its working",
+  assumptions: (which: Case) => `Assumptions of ${CASE_NAMES[which]}, with their sources`,
+  columns: ["Assumption", "In use", "Suggested", "Why, and where it comes from"],
+  changed: "Nothing: every assumption is the suggestion.",
+  about: "About this document",
+  version: (id: string) => `Version of the rules and the calculation: ${id}, the site's code they are part of.`,
+  noVersion: "Version of the rules and the calculation: not known, the site did not name it.",
+  sources: "The company's own figures are from the reports it files with the SEC (www.sec.gov); every other source stands beside its assumption.",
+  out: "Left out",
+};
 
 export const LAB = {
   generate: "Generate valuation",

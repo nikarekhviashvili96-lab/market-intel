@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { CasesTable } from "../ValuationValues";
 import { Waterfall, YearLines } from "./Charts";
 import Field from "./Field";
+import { useOnPaper } from "./on-paper";
 
 const MOST = 4;
 const BESIDE = 5; // so many bars of the football field are about as high as the chart
@@ -81,7 +82,9 @@ export function Returns({ valuation, views, which, old }: { valuation: LabValuat
 
 /** What weakens or explains the values, short: the rest behind one press (D-772 point 4). */
 function Before({ valuation, implied, old }: { valuation: LabValuation; implied: boolean; old: boolean }) {
-  const [all, setAll] = useState(false);
+  const paper = useOnPaper();
+  const [more, setAll] = useState(false);
+  const all = more || paper; // on paper nobody can press "N more"
   const { keeps } = valuation;
   const lines = [...new Set([keeps?.base ? (keeps.sentence ?? keeps.reason) : null, implied && valuation.implied ? whole(valuation.implied.sentence) : null, valuation.asIf.sales, lastYear(valuation), valuation.gap?.reach ?? null, ...warningLines(valuation)].filter((one) => one !== null))];
   if (!lines.length) return null;
@@ -95,7 +98,7 @@ function Before({ valuation, implied, old }: { valuation: LabValuation; implied:
             </li>
           ))}
         </ul>
-        {lines.length > MOST ? (
+        {lines.length > MOST && !paper ? (
           <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="type-body mt-1 inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline underline-offset-2">
             {all ? SAY.fewer : SAY.more(lines.length - MOST)}
           </button>

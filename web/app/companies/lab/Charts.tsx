@@ -8,6 +8,7 @@ import { LAB, partName } from "@/lib/companies/lab-words";
 import type { Num, Walk } from "@/lib/companies/valuation";
 import { dollars } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
+import { SHEET, useOnPaper } from "./on-paper";
 
 const TOP = 88; // percent of the height the highest step reaches: a figure stands on it
 
@@ -79,17 +80,18 @@ const PAD = { left: 44, right: 14, top: 18, bottom: 26 };
 /** Lines over the reported years and the forecast: what is forecast is dashed and stands on the soft ground. One axis. */
 export function YearLines({ series, years, history, unit, label, old }: Shape) {
   const box = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(520);
+  const paper = useOnPaper();
+  const [width, setWidth] = useState(paper ? SHEET : 520);
   // drawn at the width it has, so that its letters keep their size on every screen
   useEffect(() => {
     const el = box.current;
-    if (!el) return;
+    if (!el || paper) return; // a sheet has one width, and is not on the screen to be measured
     const measure = () => setWidth(Math.max(260, Math.round(el.clientWidth)));
     measure();
     const seen = new ResizeObserver(measure);
     seen.observe(el);
     return () => seen.disconnect();
-  }, []);
+  }, [paper]);
   const values = series.flatMap((one) => one.values.flatMap((each) => (each ? [exact(each)] : [])));
   if (!values.length) return <p className="type-body text-ink-2 max-sm:px-3">There are no figures to draw.</p>;
   const marks = axis(values);
