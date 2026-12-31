@@ -3,6 +3,7 @@
 // What needs no browser is in tests/companies-periods.test.tsx.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { dress } from "./dress";
 import { FAKE_URL } from "./fake-supabase";
 import { logIn } from "./session";
 
@@ -40,14 +41,14 @@ const faults = (page: Page, phone: boolean) =>
 
 async function look(page: Page, name: string, width: number, whole = true) {
   for (const theme of ["light", "dark"]) {
-    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await dress(page, theme);
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), `${name}, ${theme}`).toEqual([]);
     if (process.env.CI) continue;
     const style = width < 640 ? 'nav[aria-label="Sections"] { visibility: hidden !important; }' : "";
     await page.screenshot({ path: `test-results/screens/periods-${name}-${theme}-${width}.png`, fullPage: whole, style, animations: "disabled" });
   }
-  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  await dress(page, "light");
 }
 
 test.beforeAll(() => fetch(`${FAKE_URL}/__fake/quarters`, { method: "POST" }).then(() => undefined));
