@@ -5,7 +5,7 @@
 /** RGBA, row by row, as a canvas gives it. */
 export type Pixels = { data: ArrayLike<number>; width: number; height: number };
 /** `tile`: the ground it is read on. `place`: where the whole picture is drawn, in parts of the tile's side, so that the mark sits in the middle. */
-export type LogoLook = { tile: "light" | "dark"; place: { left: number; top: number; width: number; height: number } };
+export type LogoLook = { tile: "light" | "dark"; place: { left: number; top: number; width: number; height: number }; /** The tile takes this colour, the picture's own ground, where the picture does not reach. */ ground?: string };
 
 /** Under this alpha a pixel is not seen; so far from the ground (0 to 441) it is told apart from it. */
 const SEEN = 40;
@@ -54,14 +54,17 @@ export function lookOf({ data, width, height }: Pixels): LogoLook | null {
   if (ink < width * height * LEAST_INK) return null;
   const [w, h] = [right - left + 1, bottom - top + 1];
   const zoom = Math.min(SQUARE / Math.sqrt(w * h), LONGEST / Math.max(w, h), MOST_ZOOM / Math.max(width, height));
+  const middled = { left: 0.5 - (left + w / 2) * zoom, top: 0.5 - (top + h / 2) * zoom, width: width * zoom, height: height * zoom };
   // its own coloured ground is part of the mark (an app's icon): it fills the whole tile, and no edge of the picture is seen
   if (!clear && Math.min(...ground) < 250) {
     const over = Math.max(zoom, 1 / Math.min(width, height));
+    // a wide mark on a picture that is not square would be cut: then the tile carries the ground on
+    if (Math.max(w, h) * over > LONGEST) return { tile: "light", place: middled, ground: `rgb(${ground.join(" ")})` };
     const from = (middleOfMark: number, side: number): number => Math.min(0, Math.max(1 - side * over, 0.5 - middleOfMark * over));
     return { tile: "light", place: { left: from(left + w / 2, width), top: from(top + h / 2, height), width: width * over, height: height * over } };
   }
   return {
     tile: clear && light > ink * 0.6 ? "dark" : "light",
-    place: { left: 0.5 - (left + w / 2) * zoom, top: 0.5 - (top + h / 2) * zoom, width: width * zoom, height: height * zoom },
+    place: middled,
   };
 }
