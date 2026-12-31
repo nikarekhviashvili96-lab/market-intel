@@ -1,8 +1,8 @@
 // The rows of the overview, made on the server from the stored rows (./overview.ts is what the browser needs of it). A figure is a stored one
 // or a reason in words; the price and its change are those of the last two closes the site stores for the ticker.
-import { flagOfName } from "@/lib/country-faces";
 import type { Point } from "@/lib/observations";
 import { dayMove } from "@/lib/portfolio-math";
+import { countryNamed } from "@/lib/research-countries";
 import { listRows, type ListRow } from "./list";
 import type { CompanyRow, Definition, Listed, ListFigures, Result } from "./load";
 import { LIST_MEASURES, type Heading, type Headings, type Measured, type MeasureId, type Named, type OverviewRow } from "./overview";
@@ -24,8 +24,8 @@ const sectorOf = (company: CompanyRow, playbook: string | null): Named =>
 
 function countryOf({ business_country: business, registered_country: registered }: CompanyRow): OverviewRow["country"] {
   if (!business) return null;
-  const title = countryName.of(business) ?? business;
-  return { id: business, title, flag: flagOfName(title) ?? null, registered: registered && registered !== business ? (countryName.of(registered) ?? registered) : null };
+  const title = (countryName.of(business) ?? business).replace(" SAR China", ""); // Hong Kong and Macao
+  return { id: business, title, flag: countryNamed(title)?.flag ?? null, registered: registered && registered !== business ? (countryName.of(registered) ?? registered) : null };
 }
 
 /** One measure of the company's latest fiscal year. */

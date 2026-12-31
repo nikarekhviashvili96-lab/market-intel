@@ -102,7 +102,7 @@ describe("what a row says", () => {
     const made = overview();
     expect(rowOf(made, "ZZTOOL").country).toMatchObject({ id: "US", title: "United States", registered: null });
     expect(rowOf(made, "ZZTOOL").country!.flag).not.toBeNull();
-    expect(rowOf(made, "ZZMILL").country).toMatchObject({ id: "IE", title: "Ireland", flag: null, registered: "Bermuda" });
+    expect(rowOf(made, "ZZMILL").country).toMatchObject({ id: "IE", title: "Ireland", flag: { code: "ie" }, registered: "Bermuda" });
     const before = sheet(); // as the view answers before the migration has run
     for (const company of before.companies) { delete company.business_country; delete company.registered_country; }
     show(overview(before));
