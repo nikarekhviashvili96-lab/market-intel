@@ -158,6 +158,12 @@ def test_a_new_list_with_fewer_good_ones_than_the_older_does_not_take_over(world
     assert [(row[4], row[9]) for row in world.db.proposed(company, True)][:4] == [("same code", None)] * 4
 
 
+@pytest.mark.parametrize("new, old, turn", [(4, 11, True), (3, 11, False), (3, 3, True), (1, 4, False), (0, 0, True), (2, 1, True)])
+def test_a_whole_set_of_good_ones_is_enough_for_the_turn(new: int, old: int, turn: bool) -> None:
+    """The older rule calls every company of the same code good: to ask for as many would keep the lists the new rule is there to replace."""
+    assert peers.takes_over(new, old) is turn
+
+
 def test_the_site_company_is_never_stored_with_the_figures_of_its_own_reading(world: World) -> None:
     town(world)
     world.amounts[1] = 7 * 10**9  # the frames give it another revenue than the site's reading

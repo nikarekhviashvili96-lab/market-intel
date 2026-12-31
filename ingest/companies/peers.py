@@ -20,8 +20,9 @@ applied; without it one line says so and everything is as before. What it needs 
                 and some megabytes of text each: run 52960103375 read 50 in about 200 seconds. A report that cannot be read is remembered
                 as tried and asked again after RETRY_DAYS days.
   the turn      a company gets the new rule's list when ENOUGH_READ of its candidates (or all there are) and its own report were tried and the
-                new list has at least as many proposals that are not weak as the older rule's; else the older rule's list stays, row for row
-                as before. A fault of the new part leaves the older list, and is told at the end of the run.
+                new list has a whole set (GOOD_SET) of proposals that are not weak, or as many as the older rule's; else the older rule's
+                list stays, row for row as before. More is not asked: the older rule calls every company of the same code good, and that
+                was its fault. A fault of the new part leaves the older list, and is told at the end of the run.
 
 A bank stands only beside banks, and one whose industry is not known is never proposed. The owner's own choices are rows the job does not read:
 the site lays them over the proposal, so no run can bring back what he removed (web/lib/companies/peer-set.ts).
@@ -67,6 +68,7 @@ READ_SECONDS = 240.0  # of a run for them: the job has thirty minutes and took s
 YEAR = 365  # days after which a company's newest annual report is read again
 RETRY_DAYS = 7  # days after which a report that could not be read is asked again
 ENOUGH_READ = 25  # candidates of a company whose reports were tried before the new rule may take over; fewer when it has fewer
+GOOD_SET = 4  # proposals that are not weak: a set to compare with
 MOST_WORDS = 2000  # words kept of one description with their counts: all it has, as a rule (the ten of run 52967965137 had 485 to 1,287)
 WORDS_LETTERS = 30_000  # of them as the table takes them (the longest of those ten: 19,124)
 
@@ -308,6 +310,11 @@ def missing(owns: Sequence[Filer], filers: dict[str, Filer]) -> list[str]:
     return sorted(apart, key=lambda cik: (apart[cik], cik))
 
 
+def takes_over(new: int, old: int) -> bool:
+    """Whether a list with `new` proposals that are not weak replaces the older rule's with `old` of them."""
+    return new >= min(GOOD_SET, old)
+
+
 class Peers:
     """One look at the peers of all companies on the site."""
 
@@ -499,7 +506,7 @@ class Peers:
     def write(self) -> tuple[int, int, int]:
         """(companies, those with at least four good peers, those whose proposal is new). A set is stored only when it says something new; a
         company for which nothing is found keeps the set it has. The new rule's list is taken for a company that is ready for it (ready) when
-        it has at least as many proposals that are not weak as the older rule's; a fault of the new rule leaves the older list."""
+        it has enough proposals that are not weak (takes_over); a fault of the new rule leaves the older list."""
         good = new = 0
         owns = self.owns()
         words = {row.industry_code: row.industry for row in self.filers.values() if row.industry}  # one on the site has its code from its reading, without them
@@ -523,7 +530,7 @@ class Peers:
                         rule = "old, not enough read"
                     else:
                         scored = peer_score.propose(own, others, facts)
-                        if sum(not peer_score.is_weak(one) for one in scored) >= sum(not peer.weak for peer in old) and scored:
+                        if scored and takes_over(sum(not peer_score.is_weak(one) for one in scored), sum(not peer.weak for peer in old)):
                             found = [(one.peer, peer_score.is_weak(one), one.score, json.dumps({name: str(value) for name, value in one.parts.items()})) for one in scored]
                             rule = "new"
                         else:
@@ -531,7 +538,7 @@ class Peers:
                 except Exception as exc:  # noqa: BLE001 — this company keeps the older rule's list
                     self.new_fault, rule = type(exc).__name__, "old, a fault of the new"
             self.rules[rule] += 1
-            good += sum(not weak for _, weak, _, _ in found) >= 4
+            good += sum(not weak for _, weak, _, _ in found) >= GOOD_SET
             rows = [{"company_id": company, "place": place, "peer_cik": peer.cik, "ticker": peer.ticker, "name": peer.name, "evidence": peer.evidence, "weak": weak,
                      "reason": peer.reason, "quote": peer.quote, "link": peer.link, **({"score": score, "parts": parts} if self.scored else {})}
                     for place, (peer, weak, score, parts) in enumerate(found, 1)]
