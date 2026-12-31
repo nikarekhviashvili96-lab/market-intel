@@ -10,11 +10,12 @@ import { KPI_LABEL, KPI_VALUE, SectionCard } from "@/app/components/SectionCard"
 import { checkedLines } from "@/lib/companies/checked";
 import { noIndustry, NONE, PLAYBOOKS } from "@/lib/companies/playbooks";
 import type { Peers } from "@/lib/companies/peers";
+import type { Formula } from "@/lib/companies/formula";
 import type { Shown } from "@/lib/companies/periods";
 import { ofRow, PICTURE, type Page, type Tile } from "@/lib/companies/view";
 import { lower, upper } from "@/lib/companies/words";
 import { cn } from "@/lib/utils";
-import { ExplainFrame, FigureButton, ReportLine } from "./Explain";
+import { ExplainFrame, FigureButton, FormulaSign, ReportLine } from "./Explain";
 import { Draft, IndustryBlock, IndustryNotes, PlaybookText } from "./Industry";
 import IndustryChoice from "./IndustryChoice";
 import PeersBlock from "./Peers";
@@ -73,7 +74,10 @@ function Head({ page }: { page: Page }) {
 function Figure({ tile: { row, text, words, change, points, from, to } }: { tile: Tile }) {
   return (
     <FigureButton {...ofRow(row)} period={row.details.at(0)?.period} className={cn(CARD, "flex flex-col items-stretch gap-1 text-left hover:bg-ctl-hover max-sm:p-3")} data-testid="tile">
-      <span className={cn(KPI_LABEL, "leading-tight")}>{row.short ?? row.label}</span>
+      <span className={cn(KPI_LABEL, "leading-tight")}>
+        {row.short ?? row.label}
+        <FormulaSign measure={row.measure ? row.id : undefined} />
+      </span>
       {row.over ? <span className="type-meta -mt-1 leading-tight text-ink-2">{row.over}</span> : null}
       <span className={words ? "type-card-title" : KPI_VALUE} data-tile={row.id}>
         {text}
@@ -81,7 +85,7 @@ function Figure({ tile: { row, text, words, change, points, from, to } }: { tile
       {row.cells.at(-1)?.calculated ? <span className="type-meta -mt-1 text-ink-2">calculated</span> : null}
       <span className="type-meta min-h-[17px] text-ink-2">{change}</span>
       {points.length ? <Spark points={points} /> : null}
-      <span aria-hidden="true" className="type-meta flex justify-between text-ink-3">
+      <span aria-hidden="true" className="type-meta flex justify-between text-ink-2">
         <span>{from}</span>
         <span>{to}</span>
       </span>
@@ -98,7 +102,7 @@ const SECTIONS = { summary: "Summary", business: "Business", quality: "Quality a
 const sectionsOf = (there: Partial<Record<keyof typeof SECTIONS, boolean>>): SectionName[] => (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).flatMap((id) => (there[id] ? [{ id, title: SECTIONS[id] }] : []));
 
 /** `view`, `said`, `sheet`: the periods the screen stands on (lib/companies/periods.ts); without them the page is Annual. */
-export default function CompanyView({ page, note, peers = null, view = "year", said = "", sheet = null }: Partial<Omit<Shown, "page">> & { page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null }) {
+export default function CompanyView({ page, note, peers = null, view = "year", said = "", sheet = null, formulas }: Partial<Omit<Shown, "page">> & { /** The formulas of its calculated measures (lib/companies/formula.ts). */ formulas?: Record<string, Formula>; page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null }) {
   const { years, reports, charts } = page;
   const near = years.slice(-2).reverse();
   const last = near[0];
@@ -149,7 +153,7 @@ export default function CompanyView({ page, note, peers = null, view = "year", s
   if (view !== "year") {
     const shown = sheet && typeof sheet !== "string" ? sheet : null;
     return (
-      <ExplainFrame reports={reports}>
+      <ExplainFrame reports={reports} formulas={formulas}>
         <div className={PAGE}>
           {top(shown ? sectionsOf({ summary: shown.tiles.length > 0, business: true, quality: true, cash: shown.cash.length > 0 }) : [])}
           {shown?.tiles.length ? <div id="summary" className={JUMP}>{figures(shown.tiles)}</div> : null}
@@ -166,7 +170,7 @@ export default function CompanyView({ page, note, peers = null, view = "year", s
   const against = [charts.cashFlow, charts.profit].flatMap((row) => row ?? []);
   const few = [...page.main, ...page.oneOffs.named];
   return (
-    <ExplainFrame reports={peers ? [...reports, ...peers.reports] : reports}>
+    <ExplainFrame reports={peers ? [...reports, ...peers.reports] : reports} formulas={formulas}>
       <div className={PAGE}>
         {top(sectionsOf({ summary: true, business: true, quality: against.length + few.length > 0, cash: true, peers: true }))}
 
@@ -176,7 +180,7 @@ export default function CompanyView({ page, note, peers = null, view = "year", s
           <FailedChecks failed={page.checks.failed} reports={reports} />
           <CardBlock title="In short" data-testid="summary">
             {page.summary?.length ? <p className="max-w-3xl text-[15px] leading-relaxed">{page.summary.join(" ")}</p> : <p className="type-body text-ink-2">No summary: no sentence put together from the figures passed its check.</p>}
-            <p className="type-meta mt-2 text-ink-3">Tap any figure for its source, its formula and its notes.</p>
+            <p className="type-meta mt-2 text-ink-3">Press any figure for its source and its notes; one with the small fraction sign shows its formula.</p>
           </CardBlock>
         </div>
 
