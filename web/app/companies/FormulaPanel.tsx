@@ -194,6 +194,19 @@ function barsEnd(always = false): number {
   return line && (always || line.top <= end + 1) ? end + line.height : end;
 }
 
+/** Calls `settle` when the panel's body has another size. A part that opens makes it higher at once, and a ResizeObserver speaks only when the
+ *  screen is drawn next: until then the panel would lie over the figure. */
+function whenGrown(body: Element, settle: () => void): () => void {
+  const size = new ResizeObserver(settle);
+  const parts = new MutationObserver(settle);
+  size.observe(body);
+  parts.observe(body, { attributeFilter: ["hidden"], subtree: true });
+  return () => {
+    size.disconnect();
+    parts.disconnect();
+  };
+}
+
 type Frame = { opened: Opened; reports: Report[]; close: () => void };
 
 /** A computer: a panel laid on the page beside the figure. It scrolls away with it, and the page stays in use. */
@@ -214,11 +227,10 @@ function Beside({ opened, reports, close }: Frame) {
   useLayoutEffect(() => {
     settle();
     // it grows when a part is opened: then it is placed again
-    const grown = new ResizeObserver(settle);
-    grown.observe(box.current!.firstElementChild!);
+    const done = whenGrown(box.current!.firstElementChild!, settle);
     window.addEventListener("resize", settle);
     return () => {
-      grown.disconnect();
+      done();
       window.removeEventListener("resize", settle);
     };
   }, [settle]);
@@ -292,10 +304,9 @@ function Below({ opened, reports, close }: Frame) {
     };
     el.showModal();
     settle();
-    const grown = new ResizeObserver(settle);
-    grown.observe(el.lastElementChild!);
+    const done = whenGrown(el.lastElementChild!, settle);
     return () => {
-      grown.disconnect();
+      done();
       if (el.open) el.close();
       // back to where the reader was, unless he moved the page himself
       if (moved !== before && Math.abs(window.scrollY - moved) < 2) window.scrollTo(0, before);
