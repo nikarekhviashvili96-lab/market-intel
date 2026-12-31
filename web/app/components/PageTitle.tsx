@@ -8,12 +8,15 @@
 export function PageTitle({
   title,
   mark,
+  after,
   right,
   band,
 }: {
   title: string;
   /** stands before the title: a section's Signal mark, a country's flag */
   mark?: React.ReactNode;
+  /** stands right behind the title and is no part of it: the small button of an explanation */
+  after?: React.ReactNode;
   /** stands at the right of the title, in its row; under the band where there is one */
   right?: React.ReactNode;
   /** the photo behind the title: its file for a wide screen and for a phone */
@@ -23,6 +26,7 @@ export function PageTitle({
     <div className="flex min-w-0 items-center gap-3">
       {mark}
       <h1 className="type-page-title min-w-0 break-words">{title}</h1>
+      {after}
     </div>
   );
   return (

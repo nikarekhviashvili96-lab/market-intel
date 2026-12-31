@@ -5,12 +5,14 @@
 // owner's own session; how far a run is, the card asks by itself once the page stands.
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageTitle } from "@/app/components/PageTitle";
+import HowItWorks from "@/app/components/research/HowItWorks";
+import HowText from "@/app/components/research/HowText";
 import ResearchDesk from "@/app/components/research/ResearchDesk";
 import ResearchList from "@/app/components/research/ResearchList";
 import { RowsSkeleton } from "@/app/components/Skeleton";
 import { loadEntries } from "@/lib/research";
 import { storedState } from "@/lib/research-live";
+import { tbilisiDay } from "@/lib/research-start";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,10 +30,14 @@ async function Reports() {
   const role = await roleAnswer(supabase);
   if (role.error || role.data !== "owner") notFound();
   const entries = await loadEntries(supabase);
+  const now = new Date();
+  const initial = storedState(entries?.at(0) ?? null, now);
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
-      <PageTitle title="Research" />
-      <ResearchDesk initial={storedState(entries?.at(0) ?? null, new Date())} />
+      <HowItWorks title="Research">
+        <HowText day={tbilisiDay(now)} usual={initial.usual} />
+      </HowItWorks>
+      <ResearchDesk initial={initial} />
       <ResearchList entries={entries} />
     </main>
   );
