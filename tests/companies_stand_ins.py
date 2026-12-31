@@ -149,11 +149,12 @@ class Memory(Store):
 
     def __init__(self) -> None:
         super().__init__(None)
-        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings", "valuation_inputs", "listings")}
+        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "measure_names", "additions", "company_details", "industries", "readings", "valuation_inputs", "listings")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
         self._numbers = itertools.count(1)
         self._own_numbers = itertools.count(1)  # of the valuation's inputs: the table has its own, as in the database
+        self._name_numbers = itertools.count(1)
         self._quarter_numbers = itertools.count(1)  # and so have the quarters: the rows of the older tables keep the numbers they had
 
     def ask(self, *tickers: str) -> None:
@@ -194,7 +195,7 @@ class Memory(Store):
                     continue
                 raise DatabaseRefuses(f"{table}: there already")
             there.add(mark)
-            number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._numbers)
+            number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._name_numbers if table == "measure_names" else self._numbers)
             new = {"id": uuid.uuid4() if table in ("companies", "documents") else number, **row, "number": number}
             self.tables[table].append(new)
             found.append(tuple(new[name] for name in returning.split(", ")) if returning else ())
@@ -230,6 +231,9 @@ class Memory(Store):
     def listings(self, source: str) -> list[tuple[Any, ...]]:
         newest = {row["ticker"]: row for row in self._of("listings", source=source)}
         return [tuple(row[name] for name in ("ticker", "cik", "name", "exchange")) for row in newest.values() if row["listed"]]
+
+    def names(self) -> dict[str, tuple[str, str]]:
+        return {row["measure_id"]: (row["short"], row["tells"]) for row in self.tables["measure_names"]}
 
     def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
         found = self._of("company_details", company_id=company)

@@ -51,6 +51,34 @@ def test_each_place_holds_the_measures_of_the_specification(place: str, labels: 
     assert [measure.label for measure in REGISTRY.at(place)] == labels
 
 
+def test_every_measure_has_an_everyday_name_of_its_own_and_one_sentence() -> None:
+    """The owner's order of 2026-12-31: no "plain" and no long name on the page; the one with leases can be told from the one without."""
+    every = list(REGISTRY.measures.values())
+    assert len({one.short for one in every}) == len(every)
+    for one in every:
+        assert len(one.short) <= 40 and "plain" not in one.short.lower(), one.id
+        assert one.tells.endswith(".") and len(one.tells) <= 200 and "\n" not in one.tells, one.id
+        assert one.short not in {other.label for other in every if other is not one}, f"{one.id}: the exact name of another measure"
+        if one.id.endswith("_leases"):
+            assert "lease" in one.short or "rent" in one.short, one.id
+    assert REGISTRY.measures["return_on_operating_assets"].short == "Return on capital"
+
+
+def test_two_measures_with_one_everyday_name_do_not_load_and_the_words_are_no_part_of_the_definition(tmp_path: Path) -> None:
+    def same(found: dict[str, Any]) -> None:
+        row(found, "net_debt")["short"] = row(found, "ebitda")["short"]
+
+    with pytest.raises(RegistryError, match="everyday name of another one"):
+        registry.load(files(tmp_path, "measures.json", same))
+
+    def other(found: dict[str, Any]) -> None:
+        row(found, "net_debt").update(short="Debt after cash", tells="Something else.")
+
+    changed = registry.load(files(tmp_path, "measures.json", other))
+    assert changed.measures["net_debt"].short == "Debt after cash"
+    assert changed.fingerprint("net_debt") == REGISTRY.fingerprint("net_debt")
+
+
 def test_quality_and_debt_shows_leases_beside_the_plain_figures() -> None:
     shown = {measure.id for measure in REGISTRY.at("quality and debt")}
     for plain in ("ebitda_margin", "net_debt", "net_debt_to_ebitda", "return_on_operating_assets"):

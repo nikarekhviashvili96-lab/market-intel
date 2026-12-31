@@ -92,7 +92,7 @@ export type QuarterRow = {
   close_day: string | null;
   close_price: number | null;
 };
-export type Definition = { id: string; version: number; label: string; words: string; unit: Unit; places: string[]; /** Which direction is the better one: the rule of "best" (./peer-rules) reads it. */ better: "high" | "low" | "none" };
+export type Definition = { id: string; version: number; label: string; words: string; unit: Unit; places: string[]; /** Which direction is the better one: the rule of "best" (./peer-rules) reads it. */ better: "high" | "low" | "none"; /** What the job calculates: ./formula draws it. */ expression?: string | null; /** The everyday name, and one sentence on what the measure tells (companies.measure_names). Not there before the job has stored them: the exact name then stands. */ short?: string | null; tells?: string | null };
 export type LineRow = { id: string; version: number; name: string; meaning: string; unit: Unit; statement: string; period: "flow" | "date" };
 
 export type Stored = {
@@ -232,6 +232,18 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
   }
 }
 
+const DEFINITION = "id, version, label, words, unit, places, better";
+/** The definitions with what the job calculates, each with its measure's everyday name and sentence. The names stand in a table of their
+ *  own (20261231000700): until its migration has run and the job has filled it, the exact names stand. */
+async function definitionsOf(db: Db): Promise<Definition[]> {
+  const [definitions, names] = await Promise.all([
+    every<Definition>(db, "measure_definitions", `${DEFINITION}, expression`, ["id", "version"], (query) => query),
+    every<{ measure_id: string; short: string; tells: string }>(db, "measure_names_current", "measure_id, short, tells", ["measure_id"], (query) => query).catch(() => []),
+  ]);
+  const named = new Map(names.map((name) => [name.measure_id, name]));
+  return definitions.map((d) => ({ ...d, short: named.get(d.id)?.short ?? null, tells: named.get(d.id)?.tells ?? null }));
+}
+
 const fits = (company: CompanyRow): boolean => company.kind === "ordinary" && company.accounting_rules === "us_gaap";
 
 async function loadFound(db: Db, company: CompanyRow, quarterly: boolean): Promise<Found> {
@@ -305,7 +317,7 @@ async function loadStored(db: Db, company: CompanyRow, quarterly: boolean): Prom
     of<FigureRow>("figures_current", FIGURE, ["id"]),
     of<CheckRow>("checks_current", "document_id, name, period_start, period_end, status, difference, because", ["id"]),
     of<MeasureRow>("measures_current", MEASURE, ["id"]),
-    every<Definition>(db, "measure_definitions", "id, version, label, words, unit, places, better", ["id", "version"], (query) => query),
+    definitionsOf(db),
     every<LineRow>(db, "lines", "id, version, name, meaning, unit, statement, period", ["version", "id"], (query) => query),
     of<IndustryRow>("industries_current", "company_id, playbook, second_playbook, reason, created_by", ["company_id"]),
     // quarters that cannot be read take nothing from the page: it says so

@@ -31,9 +31,9 @@ TABLES = {
     "additions": "ticker", "companies": "country", "company_details": "name", "readings": "outcome", "lines": "name", "measure_definitions": "label",
     "documents": "form", "figures": "value", "document_events": "event", "checks": "status", "measures": "value", "measure_figures": "company_id",
     "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name", "list_marks": "company_id",
-    "quarters": "value",
+    "quarters": "value", "measure_names": "short",
 }
-VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures", "quarters_current")
+VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures", "quarters_current", "measure_names_current")
 JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks"}
 CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"}}
@@ -41,7 +41,7 @@ CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries"
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
        "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}, "listings": {"id", "as_of", "words"},
-       "quarters": {"id", "calculated_at"}}
+       "quarters": {"id", "calculated_at"}, "measure_names": {"id", "given_at"}}
 LINES, MAPPING, RULES = REGISTRY.version[0], 1, 1
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.UTC)
 WAYS = ("sec", "xbrl_org", "pdf")
@@ -210,6 +210,7 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
     put(s, "peers", {"company_id": company, "place": 1, "peer_id": peer})
     put(s, "valuation_inputs", inputs_row(company))
     put(s, "listings", {"source": "sec", "ticker": "INV", "cik": "11", "name": "Invented", "list_order": 1, "listed": True})
+    put(s, "measure_names", {"measure_id": "net_debt", "short": "Net debt", "tells": "What it would still owe."})
     put(s, "quarters", {"company_id": company, "kind": "measure", "item_id": "net_debt", "item_version": 1, "unit": "money", "fiscal_year": 2025, "quarter": 4,
                         "quarter_start": day("2025-10-01"), "quarter_end": day("2025-12-31"), "basis": "at the quarter's end",
                         "reason": "not enough history", "fingerprint": sha("quarter")})
