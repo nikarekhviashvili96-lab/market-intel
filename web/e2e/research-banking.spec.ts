@@ -57,6 +57,20 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await page.setViewportSize({ width: 718, height: 1000 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth), "print: sideways").toBeLessThanOrEqual(718);
         await page.screenshot({ path: "test-results/screens/research-banking-print.png", fullPage: true, animations: "disabled" });
+        // the owner's order of 2026-12-31: no frame for the sheet's edge to cut, no row tied to the next, and a file with the report's own name
+        const paper = await page.getByTestId("research-report").evaluate((el) => ({
+          sides: [...new Set([...el.querySelectorAll("table")].flatMap((t) => [t, t.parentElement!]).map((x) => getComputedStyle(x).borderLeftWidth + getComputedStyle(x).borderRightWidth))],
+          tied: [...el.querySelectorAll("tr *")].filter((x) => getComputedStyle(x).breakAfter === "avoid").length,
+          sheet: getComputedStyle(document.querySelector("main")!.closest("body > div")!).getPropertyValue("page"),
+        }));
+        expect(paper).toEqual({ sides: ["0px0px"], tied: 0, sheet: "report" });
+        await page.emulateMedia({ media: null });
+        await page.evaluate(() => { window.print = () => { document.documentElement.dataset.file = document.title; window.dispatchEvent(new Event("afterprint")); }; });
+        const before = await page.title();
+        await page.getByRole("button", { name: "Save as PDF", exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("data-file", "Freedonia — Banking Sector Overview");
+        expect(await page.title(), "the page has its own title again").toBe(before);
+        await page.pdf({ path: "test-results/screens/research-banking.pdf", preferCSSPageSize: true });
       }
     });
   });
