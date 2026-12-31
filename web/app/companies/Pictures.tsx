@@ -3,6 +3,7 @@
 // went". Each draws stored values only, all marks of a picture on one scale that holds zero; a year without a figure is a gap,
 // never a zero. The names stand at the marks themselves, a line has its own stroke as well as its own colour, and every picture
 // says the same figures in words to a screen reader. data-value carries the figures for the tests.
+import { linePath } from "@/lib/companies/line-path";
 import { ofRow, type Period, type Row } from "@/lib/companies/view";
 import { ExplainButton, FigureButton } from "./Explain";
 
@@ -10,10 +11,6 @@ const share = (value: number, top: number): string => `${(Math.abs(value) / (top
 const nameOf = (row: Row): string => row.short ?? row.label;
 /** The same figures in words, for a reader who does not see the picture. */
 const said = (row: Row, periods: Period[]): string => `${nameOf(row)}: ${periods.map(({ head }, i) => `${head} ${row.cells[i].value === null ? "no figure" : row.cells[i].full}`).join("; ")}.`;
-/** A line through the points that are there; it breaks where a year has none. */
-function path(points: (readonly [number, number] | null)[]): string {
-  return points.map((p, i) => (p ? `${points[i - 1] ? "L" : "M"}${p[0].toFixed(2)},${p[1].toFixed(2)}` : "")).join(" ").trim();
-}
 const across = (i: number, n: number): number => (n < 2 ? 50 : (i / (n - 1)) * 100);
 
 /** The small line of five years in a large figure: its own scale, no axis, a dot on the newest year. */
@@ -26,7 +23,7 @@ export function Spark({ points }: { points: (number | null)[] }) {
   return (
     <span className="relative block h-7 w-full" data-testid="spark" data-points={known.length}>
       <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-        <path d={path(at)} fill="none" stroke="var(--ink-2)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={linePath(at)} fill="none" stroke="var(--ink-2)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
       </svg>
       <span aria-hidden="true" className="absolute size-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--bar-fill)]" style={{ left: `${end[0]}%`, top: `${(end[1] / 28) * 100}%` }} />
     </span>
@@ -129,7 +126,7 @@ export function Lines({ title, rows, periods, ...rest }: { title: string; rows: 
         </span>
         <svg viewBox={`0 0 100 ${HEIGHT}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
           {rows.map((row, n) => (
-            <path key={row.id} data-line={row.id} d={path(row.cells.map((c, i) => (c.value === null ? null : ([across(i, periods.length), y(c.value)] as const))))} fill="none" stroke={STROKES[n].colour} strokeWidth={2} strokeDasharray={STROKES[n].dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            <path key={row.id} data-line={row.id} d={linePath(row.cells.map((c, i) => (c.value === null ? null : ([across(i, periods.length), y(c.value)] as const))))} fill="none" stroke={STROKES[n].colour} strokeWidth={2} strokeDasharray={STROKES[n].dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
           ))}
         </svg>
         {rows.map((row, n) =>

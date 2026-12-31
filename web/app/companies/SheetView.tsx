@@ -10,8 +10,8 @@ import { GROWTH_AGAINST } from "@/lib/companies/quarters";
 import type { Page, Report } from "@/lib/companies/view";
 import { upper } from "@/lib/companies/words";
 import { cn } from "@/lib/utils";
-import { ReportLine } from "./Explain";
 import { Draft } from "./Industry";
+import { ReportLine } from "./ReportLine";
 import { FailedNote, YearTable } from "./Tables";
 
 const SUB = "type-body font-semibold max-sm:px-3";

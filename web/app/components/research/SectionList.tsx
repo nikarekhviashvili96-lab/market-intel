@@ -58,7 +58,7 @@ export default function SectionList({ parts }: { parts: Part[] }) {
   }, [open]);
 
   return (
-    <nav ref={box} aria-label="In this report" className="sticky top-[57px] z-30 -mx-4 bg-background px-4 py-1.5 sm:mx-0 sm:px-0 lg:top-20 lg:z-0 lg:col-start-2 lg:row-start-2 lg:bg-transparent lg:py-0" data-testid="research-sections">
+    <nav ref={box} aria-label="In this report" className="sticky top-[var(--site-bar-h)] z-30 -mx-4 bg-background px-4 py-1.5 sm:mx-0 sm:px-0 lg:top-20 lg:z-0 lg:col-start-2 lg:row-start-2 lg:bg-transparent lg:py-0" data-testid="research-sections">
       <button
         type="button"
         aria-expanded={open}

@@ -100,8 +100,6 @@ export type Page = {
   reports: Report[];
   /** null: the check refused the text, so none is shown. */
   summary: string[] | null;
-  business: Row[];
-  /** The one table under the charts of Business: its rows with a figure, then the margins, the last twelve months beside the years. */
   /** null: none is stored; a text: one segment only, said in a sentence. */
   segments: Segments | string | null;
   quality: Row[];
@@ -393,7 +391,6 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
   // ── the top of the page and its charts: stored values only, each row over the five fiscal years
   const some = (row: Row | undefined): Row | null => (row && row.cells.some((c) => c.value !== null || saysNoMeaning(row.id, c.reason)) ? row : null);
   const over = (id: string): Row | null => some(rowsOf(versions.filter((d) => d.id === id && whole.some((m) => m.measure_id === id)), years)[0]);
-  const business = rowsOf(at("business"), all);
   const lastYear = years.at(-1);
   const before = years.at(-2);
   const tiles = TILES.flatMap((id): Tile[] => {
@@ -426,7 +423,6 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     main: MAIN_ROWS.flatMap((id) => (hasFigure(id) ? qualityRows.find((row) => row.id === id) ?? [] : [])),
     years, twelve, reports,
     summary: writeSummary(sentences),
-    business,
     segments: buildSegments(stored, { years, measure: (id, segment, year) => cellOf.get(`${id}|${segment ?? ""}|${year}`), detail: detailOf, reportOf, byAge, line: (id) => lines.get(id) }),
     quality: rowsOf(quality.filter((d) => !isDebt(d) && !isOneOff(d)), near),
     debt: rowsOf(quality.filter(isDebt), near),
