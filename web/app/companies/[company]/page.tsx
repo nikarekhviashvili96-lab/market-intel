@@ -8,6 +8,7 @@ import { CardBlock } from "@/app/components/CardBlock";
 import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
 import { checkedLines, checkedOf } from "@/lib/companies/checked";
+import { formulasOf } from "@/lib/companies/formula";
 import { noFiguresBecause, readingNote, wishState } from "@/lib/companies/list";
 import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
@@ -72,10 +73,10 @@ function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view:
   const { company, reading } = found.stored;
   const none = noFiguresBecause(company);
   const note = readingNote(reading);
-  // a company with figures draws its own head: logo, name, industry and the four large figures (CompanyView)
+  // a company with figures draws its own head: logo, name, industry and the five large figures (CompanyView)
   if (!none) {
     const shown = buildShown(found.stored, view);
-    return <CompanyView {...shown} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} />;
+    return <CompanyView {...shown} formulas={formulasOf(found.stored, shown)} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} />;
   }
   const facts = [company.ticker, ...checkedLines(checkedOf(company))].filter(Boolean);
   return (

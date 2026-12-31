@@ -51,7 +51,7 @@ const faults = (page: Page, phone: boolean) =>
     for (const box of document.querySelectorAll("main .overflow-x-auto")) {
       const name = box.querySelector("table")?.getAttribute("aria-label");
       // six columns of amounts do not fit a phone: this one table, behind "More detail", scrolls in its own box
-      if (box.checkVisibility() && box.scrollWidth > box.clientWidth && !(phone && name === "All measures")) found.push(`table scrolls: ${name} by ${box.scrollWidth - box.clientWidth} px`);
+      if (name && box.checkVisibility() && box.scrollWidth > box.clientWidth && !(phone && name === "All measures")) found.push(`table scrolls: ${name} by ${box.scrollWidth - box.clientWidth} px`);
     }
     if (phone) for (const el of document.querySelectorAll("main a, main button, main summary")) {
       if (!el.checkVisibility()) continue;
@@ -113,17 +113,17 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(page.getByTestId("summary")).toContainText("Revenue grew 11.5% to $10.24 billion in fiscal 2026");
       await look(page, "page-top", width, { whole: false });
       await look(page, "page", width, { scan: phone ? BOTH : [] });
-      // a: what the company is and four large figures, each with its five years, then "In short"
+      // a: what the company is and five large figures, each with its five years, then "In short"
       const head = page.getByTestId("company-head");
       await expect(head.locator("[data-logo]")).toBeVisible();
       await expect(head).toContainText("ZZTOOL");
       await expect(head.getByTestId("head-industry")).toHaveText("Industrials and aerospacedraft");
       await expect(head).toContainText("Newest report filed Nov 5, 2026");
       const tiles = page.getByTestId("tile");
-      await expect(tiles).toHaveCount(4);
+      await expect(tiles).toHaveCount(5);
       await expect(tiles.nth(0)).toContainText("$10.24bnUp 11.5% on 2025");
-      await expect(tiles.nth(3)).toContainText("0.37×0.40× in 2025");
-      await expect(page.getByTestId("spark")).toHaveCount(4);
+      await expect(tiles.nth(4)).toContainText("0.37×0.40× in 2025");
+      await expect(page.getByTestId("spark")).toHaveCount(5);
       // d: the failed check in one line near the top; what passed or could not run is not on the main view
       await expect(page.locator("p[data-testid=failed-check]")).toHaveText("An audit check failed: “the balance sheet balances” does not hold at Jun 30, 2025, off by $12 million. It touches the figures of fiscal 2025 and fiscal 2026. Annual report to Jun 30, 2026 (10-K), filed Aug 14, 2026");
       await expect(page.getByTestId("checks")).toBeHidden();
@@ -134,43 +134,46 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       expect(await shownWords(page)).not.toMatch(/restated|not reported|†|Sources?:|could not run|passed|not checked/i);
       // f: on a phone no table of more than three columns, and shorter than it was; the line in the log says by how much
       const tables = await tablesShown(page);
-      if (!phone) expect(tables.length).toBeGreaterThan(1);
+      expect(tables, "look B: the charts carry the page, with one table of three columns").toEqual(["Quality and debt: 3"]);
       if (phone) {
-        expect(tables, "the one table of a phone's main view, with its columns").toEqual(["Quality and debt: 3"]);
         const height = await page.evaluate(() => document.documentElement.scrollHeight);
         console.log(`PHONE HEIGHT ${height} of ${PHONE_BEFORE}`);
         expect(height).toBeLessThan(PHONE_BEFORE);
       }
       expect(await faults(page, phone)).toBe("");
+      await sections(page);
 
-      // the measure's words, where it comes from, and an empty cell's reason on a tap; Escape gives the place back
+      // a calculated measure opens its formula (e2e/companies-formula.spec.ts has the panel itself): its exact name, the period, the
+      // figures it was worked out from with their reports, and its notes; Escape gives the place back
       const open = page.getByTestId("explain");
-      const ratio = page.getByRole("button", { name: "Return on operating assets, plain", exact: true }).first();
+      const panel = page.getByTestId("formula-panel");
+      const ratio = page.getByRole("button", { name: "Return on capital", exact: true }).first();
       await (phone ? ratio.tap() : ratio.click());
-      await expect(open).toContainText("operating lease liabilities are deducted");
-      await expect(open.getByTestId("explain-period")).toHaveCount(2);
-      await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2026");
-      await expect(open.getByTestId("explain-from").first()).toContainText("Operating income$1.71 billion");
-      await expect(open.getByRole("link").first()).toHaveAttribute("href", /^https:\/\/www\.sec\.gov\//);
-      await look(page, "words", width, { scan: phone ? BOTH : [], whole: false });
+      await expect(panel.getByTestId("formula-exact")).toHaveText("Return on operating assets, plain");
+      await expect(panel).toContainText("Fiscal 2026");
+      await expect(panel.getByTestId("formula-history")).toContainText("The last 5 years");
+      await expect(panel.getByTestId("formula-parts").getByRole("button").first()).toHaveText(/Operating income\$1\.71 billion$/);
+      await panel.getByTestId("formula-parts").getByRole("button").first().click();
+      await expect(panel.getByRole("link").first()).toHaveAttribute("href", /^https:\/\/www\.sec\.gov\//);
       await page.keyboard.press("Escape");
-      await expect(open).toBeHidden();
+      await expect(panel).toHaveCount(0);
       await expect(ratio).toBeFocused();
       // a tap on a figure: its own period first, with what it rests on, its notes and its report
       await page.getByRole("table", { name: "Quality and debt" }).locator('[data-row="return_on_operating_assets"] [data-figure]').nth(1).click();
-      await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2025");
-      await expect(open.getByTestId("explain-period").first()).toContainText("Audit check failed: the balance sheet balances.");
-      await open.getByRole("button", { name: "Close" }).click();
+      await expect(panel).toContainText("Fiscal 2025");
+      await expect(panel.getByTestId("formula-notes")).toContainText("Audit check failed: the balance sheet balances.");
+      await panel.getByRole("button", { name: "Close" }).click();
       await tiles.nth(0).click();
       await expect(open).toContainText("Revenue as the company reports it.");
       await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2026");
       await expect(open.getByTestId("explain-period").nth(1)).toContainText("Restated");
+      await look(page, "words", width, { scan: phone ? BOTH : [], whole: false });
       await open.getByRole("button", { name: "Close" }).click();
       // a figure in the bars opens its own row at its own year
       await page.getByTestId("bar-growth").nth(2).click();
-      await expect(open).toContainText("Revenue growth over one year");
-      await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2024");
-      await open.getByRole("button", { name: "Close" }).click();
+      await expect(panel).toContainText("Revenue growth over one year");
+      await expect(panel).toContainText("Fiscal 2024");
+      await panel.getByRole("button", { name: "Close" }).click();
       await page.getByTestId("bar-amount").nth(1).click();
       await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2023");
       await open.getByRole("button", { name: "Close" }).click();
@@ -181,9 +184,9 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       const more = page.getByTestId("more");
       await more.locator("> summary").click();
       for (const part of await more.locator("details > summary").all()) await part.click();
-      await page.getByRole("table", { name: "All measures" }).getByRole("button", { name: "Revenue growth a year on average over five years", exact: true }).click();
-      await expect(open.getByTestId("explain-period").last()).toContainText("Not enough history");
-      await open.getByRole("button", { name: "Close" }).click();
+      await page.getByRole("table", { name: "All measures" }).getByRole("button", { name: "Yearly revenue growth, five years", exact: true }).click();
+      await expect(panel.getByTestId("formula-notes")).toContainText(/Fiscal 2022.*Not enough history/);
+      await panel.getByRole("button", { name: "Close" }).click();
       await expect(page.getByTestId("check-not-run")).toHaveCount(5);
       await expect(page.getByTestId("check-not-run").first()).toBeVisible();
       await expect(page.getByTestId("more")).toContainText("restated");
@@ -209,12 +212,36 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
   });
 }
 
-/** On a phone the industry's measures wait behind one tap; on a wide screen they are open and there is nothing to tap. */
-async function openIndustry(page: Page, phone: boolean) {
-  const fold = page.getByTestId("industry-fold");
-  await expect(fold.getByRole("table").first()).toBeVisible({ visible: !phone });
-  await expect(fold.locator("> summary")).toBeVisible({ visible: phone });
-  if (phone) await fold.locator("> summary").tap();
+/** The industry stands behind "More detail", the first part there (the owner's wish of 2026-12-31): two presses. */
+async function openIndustry(page: Page) {
+  const block = page.getByTestId("industry");
+  await expect(block).toBeHidden();
+  await page.getByTestId("more").locator("> summary").click();
+  await page.getByTestId("more-industry").locator("> summary").click();
+  await expect(block).toBeVisible();
+}
+
+/** The line of sections: under the site's own bar wherever the page stands; a press jumps to the section, below the line, and marks it. */
+async function sections(page: Page) {
+  const line = page.getByRole("navigation", { name: "On this page" });
+  await expect(line.getByRole("link")).toHaveText(["Summary", "Business", "Quality and debt", "Cash", "Peers"]);
+  await expect(line.locator("[aria-current]")).toHaveText("Summary");
+  const place = () => line.evaluate((el) => [el.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom, el.getBoundingClientRect().bottom]);
+  const steps = await page.evaluate(() => window.history.length);
+  for (const [name, id] of [["Quality and debt", "quality"], ["Business", "business"]]) {
+    await line.getByRole("link", { name }).click();
+    await expect(line.locator("[aria-current]")).toHaveText(name);
+    const [apart, under] = await place();
+    expect(Math.abs(apart), "right under the site's bar").toBeLessThanOrEqual(1);
+    const top = await page.locator(`#${id}`).evaluate((el) => el.getBoundingClientRect().top);
+    expect(top, `${name} starts below the line`).toBeGreaterThanOrEqual(under);
+    expect(top).toBeLessThan(under + 40);
+  }
+  expect(await page.evaluate(() => window.history.length), "a jump is no step of the way back").toBe(steps);
+  await line.getByRole("link", { name: "Peers" }).click();
+  await expect(line.locator("[aria-current]")).toHaveText("Peers");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(line.locator("[aria-current]")).toHaveText("Summary");
 }
 
 /** The part "Industry" by itself, in both looks, for the eye (only on the builder's own machine). */
@@ -236,15 +263,14 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
     test(`industry measures at ${width} px: the proposal with its reason, and each measure with its sentence`, async ({ page }) => {
       await logIn(page);
       await page.goto(PAGE);
+      await openIndustry(page);
       const block = page.getByTestId("industry");
       await expect(block.getByTestId("industry-which")).toContainText("Proposed from the SEC’s industry code, because the SEC lists the company under industry code 3490");
-      await openIndustry(page, phone);
       const table = page.getByRole("table", { name: "Industry: Industrials and aerospace" });
       await expect(table.locator("[data-under]")).toHaveCount(3);
       await expect(table).toContainText("Inventory equalled 16.6% of a year's revenue at the end of fiscal 2026, up from 16.5% in fiscal 2022; for comparison: the total of the US group “Machinery” was 16.6% (January 2026).");
-      await table.getByRole("button", { name: "Inventory as a share of revenue", exact: true }).click();
-      // in the order of our lines: revenue stands before inventory
-      await expect(page.getByTestId("explain").getByTestId("explain-from").first()).toHaveText("Worked out from:Revenue$10.24 billionInventory$1.70 billion");
+      await table.getByRole("button", { name: "Inventory to revenue", exact: true }).click();
+      await expect(page.getByTestId("formula-parts").getByRole("button")).toHaveText([/Inventory\$1\.70 billion$/, /Revenue\$10\.24 billion$/]);
       await page.keyboard.press("Escape");
       expect(await faults(page, phone)).toBe("");
       await part(page, "industry", "industry", width);
@@ -256,6 +282,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       const which = page.getByTestId("industry-which");
       const box = page.getByTestId("industry-choice");
       const change = page.getByRole("button", { name: "Change the industry" });
+      await openIndustry(page);
       await change.click();
       await expect(box.getByRole("group", { name: "Playbook", exact: true }).getByRole("radio")).toHaveCount(6);
       await box.getByRole("radio", { name: /^Retail/ }).check();
@@ -270,8 +297,8 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(box).toBeHidden();
       await expect(which).toContainText("Your choice.");
       await page.reload();
+      await openIndustry(page);
       await expect(which).toContainText(/Retail.*and Software.*Your choice\./);
-      await openIndustry(page, phone);
       await expect(page.getByRole("table", { name: "Industry: Retail" })).toBeVisible();
       await part(page, "industry", "industry-two", width);
 
@@ -282,6 +309,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(box.getByRole("alert")).toHaveText("Not saved: only the site's owner can do this.");
       await be("owner");
       await page.reload();
+      await openIndustry(page);
       await expect(which).toContainText("Retail");
       await change.click();
       await box.getByRole("radio", { name: "No playbook" }).check();
@@ -628,7 +656,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await look(page, "one-off-gains", width, { scan: phone ? BOTH : [], whole: false });
       await part(page, "not-the-business", "one-off-gains-box", width);
       await page.getByTestId("tile").nth(1).click();
-      await expect(page.getByTestId("explain").getByTestId("explain-period").first()).toContainText("Operating income of fiscal 2026 may include a gain of $860 million on things the company sold: this figure rests on it.");
+      await expect(page.getByTestId("formula-notes")).toContainText("Operating income of fiscal 2026 may include a gain of $860 million on things the company sold: this figure rests on it.");
       await look(page, "one-off-gains-words", width, { whole: false });
       await page.goto(`${PAGE}?period=twelve`);
       await expect(said).toHaveCount(1);

@@ -85,10 +85,10 @@ describe("no column of one kind beside another", () => {
     const [s, tool] = [await stored("ZZGRID"), await stored("ZZTOOL")];
     const { page } = buildShown(tool, "year");
     expect(page.twelve).toBeNull();
-    expect(JSON.stringify([page.tiles, page.businessTable, page.main, page.more.measures, page.more.priced, page.notTheBusiness])).not.toMatch(/twelve months, to|12 months to/i);
+    expect(JSON.stringify([page.tiles, page.charts, page.main, page.more.measures, page.more.priced, page.notTheBusiness])).not.toMatch(/twelve months, to|12 months to/i);
     const doc = draw(tool, "year");
     for (const table of doc.querySelectorAll("table:not([aria-label='Segments']):not([aria-label^='Peers'])")) for (const head of heads(table)) expect(head).toMatch(/^20\d\d [A-Z][a-z]{2} \d+, 20\d\d$/);
-    expect(heads(doc.querySelector('table[aria-label="Business"]')).at(-1)).toBe("2026 Jun 30, 2026");
+    expect(heads(doc.querySelector('table[aria-label="All measures"]')).at(-1)).toBe("2026 Jun 30, 2026");
     expect(draw(s, "year").body.textContent).not.toMatch(/Q\d FY/);
   });
   it("Quarterly: quarters only, the last eight, the newest at the right, each with the day it ended", async () => {
@@ -188,7 +188,7 @@ describe("a quarter's figures", () => {
     const { tiles } = sheetOf(await stored("ZZGRID"), "quarter");
     expect(tiles.map((t) => [t.row.id, t.text, t.change])).toEqual([
       ["revenue_shown", "$5.32bn", "Up 11.5% on the same quarter a year before"], ["operating_margin", "16.7%", "15.5% in Q3 FY2025"],
-      ["free_cash_flow", "Not calculated", null], ["net_debt_to_ebitda", "0.39×", "0.43× in Q3 FY2025"],
+      ["return_on_operating_assets", "20.0%", "17.1% in Q3 FY2025"], ["free_cash_flow", "Not calculated", null], ["net_debt_to_ebitda", "0.39×", "0.43× in Q3 FY2025"],
     ]);
     expect(tiles.map((t) => [t.from, t.to])[0]).toEqual(["Q4 FY2024", "Q3 FY2026"]);
   });

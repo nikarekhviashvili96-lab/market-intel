@@ -3,16 +3,14 @@
 // went". Each draws stored values only, all marks of a picture on one scale that holds zero; a year without a figure is a gap,
 // never a zero. The names stand at the marks themselves, a line has its own stroke as well as its own colour, and every picture
 // says the same figures in words to a screen reader. data-value carries the figures for the tests.
-import type { Period, Row } from "@/lib/companies/view";
+import { linePath } from "@/lib/companies/line-path";
+import { ofRow, type Period, type Row } from "@/lib/companies/view";
 import { ExplainButton, FigureButton } from "./Explain";
 
 const share = (value: number, top: number): string => `${(Math.abs(value) / (top || 1)) * 100}%`;
+const nameOf = (row: Row): string => row.short ?? row.label;
 /** The same figures in words, for a reader who does not see the picture. */
-const said = (row: Row, periods: Period[]): string => `${row.label}: ${periods.map(({ head }, i) => `${head} ${row.cells[i].value === null ? "no figure" : row.cells[i].full}`).join("; ")}.`;
-/** A line through the points that are there; it breaks where a year has none. */
-function path(points: (readonly [number, number] | null)[]): string {
-  return points.map((p, i) => (p ? `${points[i - 1] ? "L" : "M"}${p[0].toFixed(2)},${p[1].toFixed(2)}` : "")).join(" ").trim();
-}
+const said = (row: Row, periods: Period[]): string => `${nameOf(row)}: ${periods.map(({ head }, i) => `${head} ${row.cells[i].value === null ? "no figure" : row.cells[i].full}`).join("; ")}.`;
 const across = (i: number, n: number): number => (n < 2 ? 50 : (i / (n - 1)) * 100);
 
 /** The small line of five years in a large figure: its own scale, no axis, a dot on the newest year. */
@@ -25,7 +23,7 @@ export function Spark({ points }: { points: (number | null)[] }) {
   return (
     <span className="relative block h-7 w-full" data-testid="spark" data-points={known.length}>
       <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-        <path d={path(at)} fill="none" stroke="var(--ink-2)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={linePath(at)} fill="none" stroke="var(--ink-2)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
       </svg>
       <span aria-hidden="true" className="absolute size-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--bar-fill)]" style={{ left: `${end[0]}%`, top: `${(end[1] / 28) * 100}%` }} />
     </span>
@@ -38,7 +36,7 @@ export function RevenueBars({ row, growth, periods }: { row: Row; growth: Row | 
   return (
     <figure className="flex flex-col gap-2 max-sm:px-3" data-testid="revenue-picture">
       <figcaption className="type-meta text-ink-2">
-        <ExplainButton label={row.label} words={row.words} details={row.details} />
+        <ExplainButton {...ofRow(row)} />
         {growth ? " and its growth on the year before" : " by fiscal year"}
       </figcaption>
       <p className="sr-only">
@@ -57,7 +55,7 @@ export function RevenueBars({ row, growth, periods }: { row: Row; growth: Row | 
               {cell.value === null ? (
                 <span className="block h-32 border-b sm:h-40" />
               ) : (
-                <FigureButton label={row.label} words={row.words} details={row.details} period={name} shown={cell.text} className="relative block h-32 w-full border-b hover:bg-ctl-hover sm:h-40" data-testid="bar-amount">
+                <FigureButton {...ofRow(row)} period={name} shown={cell.text} className="relative block h-32 w-full border-b hover:bg-ctl-hover sm:h-40" data-testid="bar-amount">
                   {/* the room above the tallest bar holds its amount */}
                   <span className="absolute inset-x-0 top-6 bottom-0">
                     <span aria-hidden="true" data-bar={key} data-value={cell.value} className="absolute inset-x-0 bottom-0 mx-auto block w-full max-w-14 rounded-t-[3px] bg-[var(--bar-fill)]" style={{ height }} />
@@ -68,7 +66,7 @@ export function RevenueBars({ row, growth, periods }: { row: Row; growth: Row | 
                 </FigureButton>
               )}
               {growth && grown !== null ? (
-                <FigureButton label={growth.label} words={growth.words} details={growth.details} period={name} shown={`${head} ${grown}`} className="type-meta flex min-h-11 w-full flex-col items-center justify-start pt-1.5 hover:bg-ctl-hover sm:min-h-0" data-testid="bar-growth">
+                <FigureButton {...ofRow(growth)} period={name} shown={`${head} ${grown}`} className="type-meta flex min-h-11 w-full flex-col items-center justify-start pt-1.5 hover:bg-ctl-hover sm:min-h-0" data-testid="bar-growth">
                   <span className="text-ink-2">{head}</span>{" "}
                   <span className="font-semibold tabular-nums" data-growth={grew!.value ?? undefined}>{grown}</span>
                 </FigureButton>
@@ -128,7 +126,7 @@ export function Lines({ title, rows, periods, ...rest }: { title: string; rows: 
         </span>
         <svg viewBox={`0 0 100 ${HEIGHT}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
           {rows.map((row, n) => (
-            <path key={row.id} data-line={row.id} d={path(row.cells.map((c, i) => (c.value === null ? null : ([across(i, periods.length), y(c.value)] as const))))} fill="none" stroke={STROKES[n].colour} strokeWidth={2} strokeDasharray={STROKES[n].dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            <path key={row.id} data-line={row.id} d={linePath(row.cells.map((c, i) => (c.value === null ? null : ([across(i, periods.length), y(c.value)] as const))))} fill="none" stroke={STROKES[n].colour} strokeWidth={2} strokeDasharray={STROKES[n].dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
           ))}
         </svg>
         {rows.map((row, n) =>
@@ -149,12 +147,12 @@ export function Lines({ title, rows, periods, ...rest }: { title: string; rows: 
             </span>
             {/* on a phone the ends stand too close for a finger: there the figure is only drawn, and its button is the name under the picture */}
             <span aria-hidden="true" className="font-semibold tabular-nums sm:hidden">{cell.text}</span>
-            <FigureButton label={row.label} words={row.words} details={row.details} period={period.name} shown={cell.text} className="font-semibold tabular-nums hover:underline max-sm:hidden">
+            <FigureButton {...ofRow(row)} period={period.name} shown={cell.text} className="font-semibold tabular-nums hover:underline max-sm:hidden">
               {cell.text}
             </FigureButton>
             {/* a line that ends before the last year says which year its figure is of */}
             {period === periods.at(-1) ? null : <span className="text-ink-2" data-end-year="">{period.head}</span>}
-            <span className="text-ink-2 max-sm:hidden">{row.label}</span>
+            <span className="text-ink-2 max-sm:hidden">{nameOf(row)}</span>
           </span>
         ))}
       </div>
@@ -166,9 +164,9 @@ export function Lines({ title, rows, periods, ...rest }: { title: string; rows: 
       <ul className="type-meta flex flex-wrap gap-x-4 gap-y-1 text-ink-2 sm:hidden">
         {rows.map((row, n) => (
           <li key={row.id}>
-            <FigureButton label={row.label} words={row.words} details={row.details} period={ends[n].period.name} shown={row.label} className="flex min-h-11 items-center gap-1.5" data-testid="line-name">
+            <FigureButton {...ofRow(row)} period={ends[n].period.name} shown={nameOf(row)} className="flex min-h-11 items-center gap-1.5" data-testid="line-name">
               <Stroke n={n} />
-              <span className="underline decoration-ctl-border decoration-dotted underline-offset-4">{row.label}</span>
+              <span className="underline decoration-ctl-border decoration-dotted underline-offset-4">{nameOf(row)}</span>
             </FigureButton>
           </li>
         ))}
@@ -191,7 +189,7 @@ export function CashPicture({ rows, periods }: { rows: Row[]; periods: Period[] 
           const newest = row.cells.findLastIndex((c) => c.value !== null);
           return (
             <div key={row.id} className="flex min-w-0 flex-col gap-1.5" data-picture={row.id}>
-              <span className="type-meta flex min-h-8 items-end leading-tight font-semibold">{row.label}</span>
+              <span className="type-meta flex min-h-8 items-end leading-tight font-semibold">{nameOf(row)}</span>
               <div aria-hidden="true" className="flex h-16 gap-1 sm:h-28 sm:gap-1.5">
                 {periods.map(({ key }, i) => {
                   const value = row.cells[i].value;
@@ -211,7 +209,7 @@ export function CashPicture({ rows, periods }: { rows: Row[]; periods: Period[] 
                 <span>{periods[0].head}</span>
                 {periods.length > 1 ? <span>{periods.at(-1)!.head}</span> : null}
               </span>
-              <FigureButton label={row.label} words={row.words} details={row.details} period={periods[newest].name} shown={`${periods[newest].head} ${row.cells[newest].text}`} className="type-meta inline-flex min-h-6 items-center gap-1.5 self-start text-left tabular-nums hover:underline max-sm:min-h-11 max-sm:w-full">
+              <FigureButton {...ofRow(row)} period={periods[newest].name} shown={`${periods[newest].head} ${row.cells[newest].text}`} className="type-meta inline-flex min-h-6 items-center gap-1.5 self-start text-left tabular-nums hover:underline max-sm:min-h-11 max-sm:w-full">
                 <span className="text-ink-2">{periods[newest].head}</span>{" "}
                 <span className="text-sm font-semibold">{row.cells[newest].text}</span>
               </FigureButton>

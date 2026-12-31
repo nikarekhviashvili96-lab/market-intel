@@ -16,10 +16,12 @@ const TAP = "inline-flex min-h-11 min-w-11 items-center justify-end text-right s
 const Tile = ({ column }: { column: PeerColumn }) => <TickerLogo ticker={column.ticker ?? column.short} name={column.name} size={24} pictured={column.ticker !== null} />;
 const HEAD = "type-meta py-2 pl-2 text-right align-bottom font-semibold text-ink-2 sm:w-[11%] sm:pl-4";
 
+const exactOf = ({ label, short }: PeerRow): string | undefined => (short && short !== label ? label : undefined);
+
 function Figure({ cell, row, column }: { cell: PeerCell; row: PeerRow; column: PeerColumn }) {
   const { text, value, reason, best, detail } = cell;
   return (
-    <FigureButton label={`${row.label}, ${column.short}`} words={row.words} details={[detail]} period={detail.period} shown={`${best ? "best " : ""}${text}`} className={TAP}>
+    <FigureButton label={`${row.short ?? row.label}, ${column.short}`} exact={exactOf(row)} words={row.words} details={[detail]} period={detail.period} shown={`${best ? "best " : ""}${text}`} className={TAP}>
       {best ? <span className="type-meta mr-1.5 rounded-ctl border px-1 font-sans leading-tight font-semibold text-foreground" data-best="">best</span> : null}
       {best ? " " : null}
       {reason === null ? (
@@ -80,7 +82,7 @@ export default function PeersTable({ columns, rows, named }: { columns: PeerColu
             {rows.map((row) => (
               <tr key={row.id} data-row={row.id} className="border-b last:border-b-0">
                 <th scope="row" className="py-0.5 text-left font-normal">
-                  <ExplainButton label={row.label} words={row.words} details={row.cells.map(({ detail }, i) => ({ ...detail, period: `${columns[i].short}: ${detail.period}` }))} />
+                  <ExplainButton label={row.short ?? row.label} exact={exactOf(row)} words={row.words} details={row.cells.map(({ detail }, i) => ({ ...detail, period: `${columns[i].short}: ${detail.period}` }))} />
                 </th>
                 {row.cells.map((cell, i) => (
                   <td key={columns[i].id} className={cn("pl-2 text-right align-middle tabular-nums sm:pl-4", off(i))}>

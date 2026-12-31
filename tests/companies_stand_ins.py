@@ -169,7 +169,7 @@ class Memory(Store):
 
     def __init__(self) -> None:
         super().__init__(None)
-        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings", "valuation_inputs", "listings", "filers", "peer_proposals",
+        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "measure_names", "additions", "company_details", "industries", "readings", "valuation_inputs", "listings", "filers", "peer_proposals",
                                                                   "report_checks", "list_marks")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
@@ -177,6 +177,7 @@ class Memory(Store):
         self._own_numbers = itertools.count(1)  # of the valuation's inputs: the table has its own, as in the database
         self._check_numbers = itertools.count(1)
         self._turns: dict[tuple[str, int], int] = {}  # the order in which rows of all tables came: the database compares their times
+        self._name_numbers = itertools.count(1)
         self._quarter_numbers = itertools.count(1)  # and so have the quarters: the rows of the older tables keep the numbers they had
 
     def ask(self, *tickers: str) -> None:
@@ -217,7 +218,7 @@ class Memory(Store):
                     continue
                 raise DatabaseRefuses(f"{table}: there already")
             there.add(mark)
-            number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._check_numbers if table == "report_checks" else self._numbers)
+            number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._check_numbers if table == "report_checks" else self._name_numbers if table == "measure_names" else self._numbers)
             new = {"id": uuid.uuid4() if table in ("companies", "documents") else number, **row, "number": number}
             self.tables[table].append(new)
             self._turns[table, number] = len(self._turns)
@@ -288,6 +289,9 @@ class Memory(Store):
         rows = self._of("peer_proposals", company_id=company)
         last = max((at for at, row in enumerate(rows) if row["place"] == 1), default=0)  # one statement is one set, and it begins with the first place
         return [tuple(row[name] for name in ("place", "peer_cik", "ticker", "name", "evidence", "weak", "reason", "quote", "link")) for row in rows[last:]]
+
+    def names(self) -> dict[str, tuple[str, str]]:
+        return {row["measure_id"]: (row["short"], row["tells"]) for row in self.tables["measure_names"]}
 
     def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
         found = self._of("company_details", company_id=company)

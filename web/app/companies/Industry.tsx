@@ -1,7 +1,7 @@
-// "Industry" in Quality and debt, and the playbook to read under "More detail" (SPEC-0026 REQ-2609 to REQ-2611; PLAN-0017 T6). Whatever
-// is taken from a playbook the owner has not read carries the mark "draft". No word and no colour says how the company stands. The
-// main view holds each measure that has a figure with its one sentence; where the comparisons were read, and what has no level or
-// no comparison, stands with the playbook under "More detail". `change`: the owner's own choice, beside the heading.
+// "Industry" and the playbook to read, both under "More detail" since the owner's choice of 2026-12-31 (SPEC-0026 REQ-2609 to REQ-2611). Whatever
+// is taken from a playbook the owner has not read carries the mark "draft". No word and no colour says how the company stands. "Industry"
+// holds each measure that has a figure with its one sentence; where the comparisons were read, and what has no level or no
+// comparison, stands with the playbook. `change`: the owner's own choice, beside the playbook's name.
 import { SOURCE_LINK } from "@/lib/issue-look";
 import { formatDate } from "@/lib/format";
 import { safeLink } from "@/lib/issues";
@@ -53,41 +53,32 @@ function Which({ industry }: { industry: Page["industry"] }) {
 
 export function IndustryBlock({ page: { industry, years }, change }: { page: Page; change?: React.ReactNode }) {
   const near = years.slice(-2).reverse();
-  const any = industry.books.some(({ measures }) => measures.some((one) => one.any));
   return (
-    <div className="mt-5 flex flex-col gap-2 border-t pt-4" data-testid="industry">
-      <div className="flex max-w-3xl items-center justify-between gap-3 max-sm:px-3">
-        <h3 className="type-body font-semibold">Industry</h3>
-        {change}
+    <div className="flex max-w-3xl flex-col gap-3" data-testid="industry">
+      <div className="flex items-start justify-between gap-3">
+        <Which industry={industry} />
+        {change ? <span className="shrink-0 max-sm:pr-3">{change}</span> : null}
       </div>
-      <Which industry={industry} />
-      {/* on a phone the measures and their sentences wait behind one tap; on a wide screen (globals.css, data-phone-fold) they are open */}
-      {any ? (
-        <details data-phone-fold="" data-testid="industry-fold">
-          <summary className="type-body flex min-h-11 cursor-pointer items-center text-primary underline underline-offset-2 max-sm:px-3">The industry’s measures and what they say</summary>
       {industry.books.map(({ book, draft, measures: every }) => {
         const measures = every.filter((one) => one.any);
         return measures.length ? (
-          <div key={book.playbook} className="max-w-3xl">
-            <YearTable
-              quiet
-              label={`Industry: ${book.title}`}
-              rows={measures.map(({ row }) => row)}
-              periods={near}
-              under={measures.map(({ sentence, kind }) => (
-                <>
-                  {sentence ? <span className="type-body">{sentence} </span> : null}
-                  <span className="type-meta inline-flex items-center gap-2 text-ink-2">
-                    {upper(kind)} <Draft on={draft} />
-                  </span>
-                </>
-              ))}
-            />
-          </div>
+          <YearTable
+            key={book.playbook}
+            quiet
+            label={`Industry: ${book.title}`}
+            rows={measures.map(({ row }) => row)}
+            periods={near}
+            under={measures.map(({ sentence, kind }) => (
+              <>
+                {sentence ? <span className="type-body">{sentence} </span> : null}
+                <span className="type-meta inline-flex items-center gap-2 text-ink-2">
+                  {upper(kind)} <Draft on={draft} />
+                </span>
+              </>
+            ))}
+          />
         ) : null;
       })}
-        </details>
-      ) : null}
     </div>
   );
 }
