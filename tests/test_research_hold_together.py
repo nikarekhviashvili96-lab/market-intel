@@ -192,7 +192,7 @@ def test_not_covered_says_which_way_was_not_gone(run: Kept) -> None:  # noqa: F8
     marked(run.folder, "q6", figure="the number of licensed insurers")
     ids = ready(run)
     run.write(text((BANK, ids[BANK])))
-    assert f"Matter 5 (the figure sought: the number of licensed insurers; no search {report._listed([gaps.IN_ENGLISH, gaps.IN_THE_LANGUAGE, gaps.AT_THE_SITE])} was named for it)" in a.missing(page(run.row()))
+    assert f"Matter 5 (the figure sought: the number of licensed insurers; {report.NO_SEARCH.format(report._listed([gaps.IN_ENGLISH, gaps.IN_THE_LANGUAGE, gaps.AT_THE_SITE]))})" in a.missing(page(run.row()))
     assert said and statement  # the names the other files share
 
 
@@ -270,7 +270,7 @@ def test_a_search_that_was_made_is_not_called_not_made(run: Kept) -> None:  # no
     ids = ready(run)
     body = sections(run, ("Matter", [text_block(sentence(BANK, ids[BANK]))]))
     assert "not searched" not in json.dumps(body["not_covered"])
-    assert line_of(body, 1).endswith(f"; no search {report._listed([gaps.IN_ENGLISH, gaps.IN_THE_LANGUAGE, gaps.AT_THE_SITE])} was named for it)")
+    assert line_of(body, 1).endswith(f"; {report.NO_SEARCH.format(report._listed([gaps.IN_ENGLISH, gaps.IN_THE_LANGUAGE, gaps.AT_THE_SITE]))})")
 
 
 # ── the small points of the two reviews: more pointers, "They" in the next block, the cap of "More" ──────────────────
