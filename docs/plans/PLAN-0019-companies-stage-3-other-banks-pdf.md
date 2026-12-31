@@ -51,9 +51,9 @@ whatever of the orders of 30 and 31 December is not on the site by the freeze.
 | 5 to 7 January | T2a (foreign companies at the SEC), T2 (Other), T3 (banks' measures and page), T4 (the banks' engine) | the valuation's sliders | **very tight.** T2a and T2 fit; T3 and T4 probably end on the 8th or 9th |
 | 8 to 10 January | T5 (the banks' valuation on the page), T6 (Compare, peers, list) | **Saturday the 9th: the first Weekly**, started by hand, facts only, no automatic start | T5 fits, T6 fits in its small form |
 | 10 to 12 January | checks and repairs only | the ten companies and Lion once more against print | must stay free |
-| from 12 January | T9 and T13 (kept valuations and the card; "How it works"), then T10 to T12 (the cash river, "Multiples" and "Money flow", the methods' own workings, the valuation as PDF) | T2b and T6b when the owner has Korea's key | about a week on the smaller plan (**assumption**) |
+| from 12 January | **T6a (peers from the whole world) first, if it did not fit before the 10th;** then T9 and T13 (kept valuations and the card; "How it works"), then T10 to T12 (the cash river, "Multiples" and "Money flow", the methods' own workings, the valuation as PDF) | | about a week on the smaller plan (**assumption**) |
 | after them | **"Deep analysis" and the investment memo, small form first:** T8a, T8b, T15, the exam, then T8c, T8d | they take the place of the agents of Companies: one team that reads the reports serves both | about two weeks on the smaller plan (**assumption**); the exam waits for the owner's points |
-| after the memo | T16 (the round for looks), T14 (Monte Carlo, if the hosting is fast enough), then **T7, the PDF way** | the rest of the agents of Companies, where the memo leaves something to do | not dated |
+| after the memo | T2b (Korea's database, when the owner has the key) and T6b (the press "Suggest better peers", which needs T8a's decision record); T16 (the round for looks); T14 (Monte Carlo, if the hosting is fast enough); then **T7, the PDF way** | the rest of the agents of Companies, where the memo leaves something to do | not dated |
 
 This table follows the one order below, place by place.
 
@@ -62,17 +62,19 @@ reports typed by hand), T3 two, T4 two, T5 two, T6 one: 13. Beside them: the res
 branches waiting from the freeze about four: 26 in all, against about 24 that seven days carry. The PDF way (three or four) and the
 agents (five) are not in that sum, and neither is the memo: T8a one, T8b two, T8c two, T8d one, together six.
 
-**What D-769 adds:** T2a two pieces, T6a one, T2b one, T6b two: six more, three of them before 12 January (T2a, T6a). **So 29 pieces stand against about 24.** What falls
-by the order below: peers for "Other" companies (T6a) and the banks' extras in T5; if that is not enough, T6 waits too. T2a takes the first place among the sources, because its reader exists and it opens the most
+**What D-769 adds:** T2a two pieces, T6a one, T2b one, T6b two: six more, three of them before 12 January (T2a, T6a). **So 29 pieces stand against about 24.** Nothing is cut for that: what does not fit
+before the 10th is built later, in the places of the one order below. The first to move behind 12 January is T6a (peers from the whole world, place 3), because it is the last
+place of that window: the order D-769 gives it no date and puts it into these documents, while the dates of "Other" and the banks are the owner's of 30 December. If that is not
+enough, the banks' extras in T5 follow (the parts named under "Inside a place that stays"), then T6. T2a takes the first place among the sources, because its reader exists and it opens the most
 companies for the least work; filings.xbrl.org moves behind it, and Lion Finance with it, unless the owner wants Lion first. T2b and T6b do not fit
 before 12 January.
 
 **The memo does not fit before 12 January.** It rests on the valuation's page (PLAN-0018 T4 to T7), and that is not finished. What can be
 ready by the 12th without risk is its form (shown already) and the decision record. *Recommendation:* the memo takes the
-place of the agents of Companies, for one analyst who reads the reports is what both need. If the owner wants the memo
+place of the agents of Companies, for one team that reads the reports is what both need. If the owner wants the memo
 sooner, T5 and T6 (the banks' valuation on the page, Compare for unlike companies) wait for it.
 
-**My honest view:** a and b fit by the 10th, not by the 7th, and only without T6a. **The PDF way does not fit before the 12th together with the
+**My honest view:** a and b fit by the 10th, not by the 7th, and only if T6a moves behind the 12th, where it is built first. **The PDF way does not fit before the 12th together with the
 Saturday letter and the agents.** One of the three has room. *Recommendation:* the Saturday letter, for it is almost built. If
 the owner wants the PDF way first, the Saturday letter starts on the 16th and the agents later. **Without the PDF way, CET1 and
 non-performing loans stay empty for Lion and the other banks outside the US on 12 January.**
@@ -92,7 +94,7 @@ here is about 19 more (T9 two, T10 two, T11 three, T12 one, T13 one, T14 two, T1
 hours a piece. The owner's dates for "Other" and the banks are older and are promises, and his orders of the evening give the lab's later parts no
 date: so the banks keep their place. If he wants the lab first, T9 and T13 are the two small ones to take, and T5 and T6 move by about two days.
 
-**"Deep analysis" and the memo are one piece of work now.** The team of the specification's §4i stands in the place of the memo's one analyst, so
+**"Deep analysis" and the memo are one piece of work now.** The team of the specification's §4i stands where the morning's draft had a single analyst's session, so
 T15 comes before T8c, and T8a's decision record and method files are written once for both. T8 loses its analyst's session and gains nothing.
 
 ### One order
@@ -104,7 +106,7 @@ place that is not yet built falls first, whole. What the lab builds before the f
 |---|---|---|---|
 | 1 | The two proofs; what a company is | T0, T1 | everything else rests on them |
 | 2 | "Other" and the banks, to the banks' valuation on the page and Compare | T2a, T2, T3, T4, T5, T6 | the owner's dates of 30 December |
-| 3 | Peers from the whole world | T6a | after the door of T2a |
+| 3 | Peers from the whole world | T6a | after the door of T2a and after T6. The order D-769 gives it no date, so it is the first to move behind 12 January when the window is full; it is not cut before anything below it |
 | 4 | Kept valuations, "My valuations", the card | T9 | the lab's own rest; the card and the memo need it |
 | 5 | "How it works", for "Calculation" | T13 | small, and it keeps the page honest |
 | 6 | The cash river on the company's page | T10 | the order: "first on the company's page" |
@@ -124,7 +126,8 @@ small forms stay); the river's movement and "Play" (the still picture and the ta
 check of every number and quote; the exam and its bar; the test that the river adds up at every point; the test that keeps "How it works" true;
 the equality of Monte Carlo's short path with the whole recalculation; the tests that a kept row cannot be changed.
 
-Earlier sentences of this section name single things that fall (T6a, the banks' extras): they are read by this order, not beside it.
+**Moving is not cutting.** A place that does not fit into its dated window is built later, in its rank; T6a is the first such. Only what the
+list above names is cut, and only from the bottom.
 
 ## 2. Tasks
 
@@ -170,7 +173,8 @@ Everything that calculates or maps is built and reviewed by the strongest model,
   - T8c — the committee's sessions in the small form (the analyst's place is taken by T15's team), on made-up answers first; the workflow, started by the press alone. Security review.
   - T8d — the memo's page and its print, the list of memos, "Update memo", the memo's word beside the valuation. The whole form comes here if there is time, after its own exam.
 
-  The first real memo is the owner's press; its usage is measured and written beside the estimate. — verify:
+  The first real memo is the owner's press, and it cannot be pressed before the exam of T15 is passed for the same form (the specification's
+  REQ-2817); its usage is measured and written beside the estimate. — verify:
   `tests/test_companies_memo.py`, `tests/db/test_companies_memo_access.py`, `web/e2e/companies-memo.spec.ts`; the owner reads the first memo
 - [ ] T7 — **Way in (c), the PDF.** The decision record on the closed session that reads it first, for the owner's approval; private storage; the reading with page and quote; the checks by code; the confirmation page; the deletion.
   Security review before anything is uploaded; the first upload is the owner's. (REQ-2812 to REQ-2814; AC-2812 to AC-2814) —
@@ -203,7 +207,7 @@ Everything that calculates or maps is built and reviewed by the strongest model,
   - T15b — the exam: the list of six points with its written marks, the judge's method, where the result is stored, the switch that code sets
     from it. On made-up answers.
   - T15c — the sessions and the workflow, started by the press alone; refused and partial; the result kept. Security review.
-  - T15d — the result in the lab: the column "Analyst", the page with the texts and the reviewer's findings, "Out of date, because …".
+  - T15d — the result in the lab: the column "Analysts", the page with the texts and the reviewer's findings, "Out of date, because …".
 
   Then the exam itself, in the small form first: the owner's press, three companies, the session's points and the owner's. One point below 8
   and nothing is switched on, and the plan says so here with the date. The usage of the first real analysis and of the exam is written here
@@ -275,6 +279,7 @@ opened Lion Finance and one US bank on the site and found no unexplained differe
 
 ## Change history
 
+- 0.6 — 2026-12-31 — after the second review: T6a has one rank (place 3; it moves behind 12 January first and is not cut); T2b and T6b stand after the memo in the dated table; no memo before the passed exam.
 - 0.5 — 2026-12-31 — after the review of 0.4: one order only, the dated table follows it; T11 with the methods' own workings and the own multiples; Monte Carlo's one number and one fallback; the exam in the small form first.
 - 0.4 — 2026-12-31 — T9 to T16: the lab's later parts, "Deep analysis" with its exam, "How it works", the round for looks; the one order of building and cutting (D-772, D-774, D-775).
 - 0.3 — 2026-12-31 — T2a, T2b, T6a, T6b: the sources as modules, peers from the whole world, the peer analyst (D-769).

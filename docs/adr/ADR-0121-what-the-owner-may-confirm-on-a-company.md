@@ -38,9 +38,9 @@ valuation with its date … Nothing is calculated by itself when I open a compan
 3. The mapping of names that hold for every company stays a versioned file in the repository. Only what is true of **one** company
    stands in the database.
 4. A corrected figure is shown as "corrected by you", with the read value beside it, and passes the same audit checks.
-5. **An agent's proposal is a third thing, never the owner's choice and never the program's.** The assumptions the analyst of the
-   investment memo proposes are rows of their own kind, each with its reason, quote and page. They are shown beside the rule's and the
-   owner's, marked as the analyst's. They replace neither; only the owner can take one over, and then it is his choice (point 2).
+5. **An agent's proposal is a third thing, never the owner's choice and never the program's.** The assumptions the analysts of
+   "Deep analysis" propose are rows of their own kind, each with its reason, quote and page. They are shown beside the rule's and the
+   owner's, marked as the analysts'. They replace neither; only the owner can take one over, and then it is his choice (point 2).
 6. **A stored memo is never rewritten or deleted by the site or a job.** An update is a new row that names the one before it. "Out of
    date" is worked out when the page is opened and is not stored.
 7. **A memo keeps the values it was written on.** [[ADR-0120-valuation-is-calculated-by-python-beside-the-site]], point 4, "Nothing of a result is stored", stays in
@@ -58,17 +58,26 @@ valuation with its date … Nothing is calculated by itself when I open a compan
     on the company's page shows the newest row's values with its date and calculates nothing. The lab reads only the inputs of a row and
     calculates anew.
     **If the owner answers "no" to question A of the specification (§9a), this point reads instead:** a row holds the inputs, the date and
-    the price alone; the card shows the date, the price of that day and "Open valuation", and no value; point 14 then names the memo alone.
+    the price alone; the card shows the date, the price of that day and "Open valuation", and no value; point 14 then names two records, the memo and the
+    kept "Deep analysis".
 12. **A result of "Deep analysis" is kept like a memo** (point 6): never rewritten, an update is a new row. Its assumptions are an agent's
-    proposals (point 5).
+    proposals (point 5). It keeps the values the engine gave for the analysts' case on its day, as the record its texts were written on.
 13. **Whether "Deep analysis" may be started is not a switch a person sets:** code sets it, for one form, from a stored exam result that matches
     that form, the model of each session and the present version of every method file. The exam result is a row that is only added, with the
     points of the judging session and the owner's own points, which the owner types on the site. Nothing asks for the owner's own finished valuation.
 14. **What this record replaces in an accepted one.** [[ADR-0120-valuation-is-calculated-by-python-beside-the-site]] is accepted, and its
-    point 4 says: "Nothing of a result is stored." From the day this record is accepted, that point is replaced by this sentence: *nothing of
-    a result is stored, except the values a memo was written on (point 7) and the three values of a kept valuation with their date and price
-    (point 11); the valuation on the page and in the lab never reads either, and calculates anew.* Every other point of ADR-0120 stays as it
-    is. ADR-0120 is not superseded as a whole; its index line gets a note that points here.
+    point 4 has five sentences. From the day this record is accepted, **only these words of it are replaced:**
+    - its heading, "Nothing of a result is stored.", reads: "Nothing of a result is stored, except in three records of a day: a kept valuation
+      (its Bear, Base and Bull, with their date and price; ADR-0121 point 11), a memo (the values it was written on; point 7) and a kept
+      'Deep analysis' (the values of the analysts' case; point 12)."
+    - "inputs only, never a result" reads: "inputs, and for a kept valuation the three values of its day".
+    - its last sentence, "A saved case holds no number the engine calculated by a rule.", reads: "A saved case holds no number the engine
+      calculated by a rule, except those three values, which are shown only with their date and price."
+
+    **Kept expressly, word for word:** the site's server reads a saved case "only through `ownerOnly()`", "never kept between requests", "and
+    sends its inputs with the request; the engine still reads no database." The engine reads none of the three records; the valuation on the
+    page and in the lab reads only the inputs of a kept row and calculates anew. Every other point of ADR-0120 stays as it is. ADR-0120 is
+    not superseded as a whole; its index line gets a note that points here.
 
 How the memo's and the team's sessions run, what they may see and how they are closed is not decided here: it gets a record of its own before
 anything is built (PLAN-0019, T8a).
