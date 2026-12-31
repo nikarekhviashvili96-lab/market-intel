@@ -55,7 +55,7 @@ HOW_QUARTILES = ("The company's own {figure} of the last twelve months times the
 HOW_ENDS = ("The company's own {figure} of the last twelve months times the confirmed peers' multiple of the same: with fewer than four "
             "peers, the lowest, the median and the highest.")
 BASIS_ENTERPRISE = ("Each peer's multiple is its own enterprise value of the day of the price over its own last twelve months. From the "
-                    "company's enterprise value to one share by Base's bridge and share count, the same as the discounted cash flows'; "
+                    "company's enterprise value to one share by Base's own cash, debt and share count, the same as the discounted cash flows'; "
                     "not carried, because the multiple is of the day of the price.")
 BASIS_EQUITY = ("Each peer's multiple is its own market value of the day of the price over its own net income of the last twelve "
                 "months. Times the company's own net income of the last twelve months, divided by Base's share count, the same as the "
@@ -101,13 +101,13 @@ OWN: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
     "ev_to_revenue": ("EV/Sales", "revenue", "revenue_shown", ("revenue",)),
 }
 HOW_OWN = ("The company's own enterprise value over its own {figure} at each of its last five fiscal year ends: the lowest, the median and "
-           "the highest of those multiples, times its {figure} of the last twelve months; to one share by Base's bridge and share count, "
-           "the same as the discounted cash flows'. Shown is {label}, the first of EV/EBITDA, EV/EBIT and EV/Sales that has three "
+           "the highest of those multiples, times its {figure} of the last twelve months; to one share by Base's own cash, debt and share "
+           "count, the same as the discounted cash flows'. Shown is {label}, the first of EV/EBITDA, EV/EBIT and EV/Sales that has three "
            "years or more.")
 HOW_OWN_NONE = "The company's own enterprise value over its own profit at each of its last five fiscal year ends, applied to the last twelve months."
 OWN_WEAKNESS = ("Known weakness: the share count of a year end is the stored count nearest to it, from the cover or the balance sheet of a "
-                "report, a few days or weeks away from the close it is multiplied with; both days are given for each year. The bridge of a "
-                "year is what stage 1 adds to the market value for its enterprise value of that fiscal year.")
+                "report, a few days or weeks away from the close it is multiplied with; both days are given for each year. The debt and "
+                "cash of a year are those the site counts in its stored enterprise value of that fiscal year.")
 OWN_NOT_HANDED = "The company's yearly figures and year-end closes were not handed to the calculation."
 NO_YEARS = "{who}: no fiscal year is stored."
 YEAR_MISSING = "{name} of fiscal year {year}"
@@ -131,7 +131,7 @@ PEER_NOT_READ = "{who}: what was handed over could not be read: {why}"
 # of others. Base's bridge, which the owner ordered for the way to one share, also adds long-term investments and takes off a pension
 # deficit. Where Base counts either, every value here carries that amount, and the entry says it in dollars a share.
 BEYOND_STAGE_1 = {"long_term_investments": "long-term investments", "pension_deficit": "the pension deficit"}
-BRIDGE_APART = ("Base's bridge also {lines}, which the enterprise values behind these multiples, stage 1's, do not hold: that {does} "
+BRIDGE_APART = ("Base also {lines}, which the site's stored enterprise values behind these multiples do not count: that {does} "
                 "{amount} dollars a share {side} each value here.")
 BRIDGE_DOES = {"+": "adds {name}", "-": "takes off {name}"}
 OWN_FIGURE = "{label}: {what}"

@@ -51,7 +51,7 @@ function PeerMultiples({ bar }: { bar: Drawn }) {
     <>
       <Table
         title={`${name} of each peer`}
-        head={["Peer", name, "Twelve months to", "Stored close"]}
+        head={["Peer", name, "Twelve months to", "Day of the stored close"]}
         rows={recs(figures.peers).map((one) => [words(one.name), figure(one.multiple, "\u00d7"), day(one.twelve_months_to), day(one.stored_close)])}
       />
       <LeftOut title="Peers left out" rows={recs(figures.left_out).map((one) => [words(one.name), words(one.reason)])} />
@@ -64,7 +64,7 @@ function PeerMultiples({ bar }: { bar: Drawn }) {
 /** What the multiples are applied to, and the way to one share. */
 const own = (of: Rec, shared: Rec = of): [string, string][] => [
   [`The company's own ${words(of.figure_name)}, twelve months to ${day(of.twelve_months_to)}`, million(of.figure)],
-  ...(isNum(shared.bridge) ? [["Cash and investments less debt", million(shared.bridge)] as [string, string]] : []),
+  ...(isNum(shared.bridge) ? [["Cash and investments less debt and other claims", million(shared.bridge)] as [string, string]] : []),
   ["Diluted shares", figure(shared.shares, " million")],
 ];
 
@@ -146,7 +146,7 @@ function Weeks({ bar }: { bar: Drawn }) {
 /** What the engine hands with the DCF's bars and the economic profit. A figure without a name here is not shown. */
 const NAMES: [id: string, name: string, as: (raw: unknown) => string][] = [
   ["step", "Each moved by", (raw) => figure(raw, " points")],
-  ["carried_at", "Carried to the day of the price at", (raw) => figure(raw, "%")],
+  ["carried_at", "Grown from the balance-sheet day to the day of the price at", (raw) => figure(raw, "%")],
   ["capital_invested", "Capital in place", million],
   ["returns_in_forecast_years", "Returns above its cost in the forecast years, today", million],
   ["returns_after_forecast", "Returns above its cost after the forecast, today", million],

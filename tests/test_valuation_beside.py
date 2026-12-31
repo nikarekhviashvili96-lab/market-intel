@@ -378,8 +378,8 @@ def test_the_basis_says_in_dollars_a_share_what_bases_bridge_counts_beyond_stage
     by_hand = (D(lines["long_term_investments"]["amount"]["exact"]) - D(lines["pension_deficit"]["amount"]["exact"])) / D(base["shares"]["exact"])
     does, side = ("adds", "to") if by_hand > 0 else ("takes", "off")
     assert D(lines["long_term_investments"]["amount"]["exact"]) == 0  # a line of nought is not named
-    said = (f"Base's bridge also takes off the pension deficit, which the enterprise values behind these multiples, "
-            f"stage 1's, do not hold: that {does} {abs(by_hand):,.2f} dollars a share {side} each value here.")
+    said = (f"Base also takes off the pension deficit, which the site's stored enterprise values behind these multiples "
+            f"do not count: that {does} {abs(by_hand):,.2f} dollars a share {side} each value here.")
     assert by_hand != 0 and bars["peers_ev_to_ebitda"]["figures"]["basis"] == beside.BASIS_ENTERPRISE + " " + said
     assert bars["peers_ev_to_revenue"]["figures"]["basis"].endswith(said) and bars["own_multiples"]["figures"]["weakness"] == beside.OWN_WEAKNESS + " " + said
     assert bars["peers_price_to_earnings"]["figures"]["basis"] == beside.BASIS_EQUITY  # a multiple of the market value has no bridge
@@ -391,8 +391,8 @@ def test_the_basis_names_only_the_line_base_counts_and_says_nothing_where_the_tw
     got = service_answer(both, KNOWN)
     by_hand = (500 - 60) / D(got["answer"]["cases"]["base"]["shares"]["exact"])  # 500 added, the deficit of 60 taken off
     assert field(got)["peers_ev_to_ebit"]["figures"]["basis"] == beside.BASIS_ENTERPRISE + (
-        " Base's bridge also adds long-term investments and takes off the pension deficit, which the enterprise values behind these multiples, "
-        f"stage 1's, do not hold: that adds {by_hand:,.2f} dollars a share to each value here.")
+        " Base also adds long-term investments and takes off the pension deficit, which the site's stored enterprise values behind these multiples "
+        f"do not count: that adds {by_hand:,.2f} dollars a share to each value here.")
     values = {"shared": {"long_term_investments": "0", "pension_deficit": "0"}}
     without_deficit = {**plain, "values": values, "settings": {"searches": False, "lab": ["views"]},
                        "peers": handed(), "own": own_handed()}
@@ -531,3 +531,10 @@ def test_own_years_of_another_shape_cost_only_their_own_entry_which_says_why(own
     bar = bars["own_multiples"]
     assert bar["low"] is None and bar["reason"].startswith("The company's yearly figures and year-end closes handed to the calculation could not be read: The company's own years")
     assert bars["peers_ev_to_ebitda"]["reason"] is None and bars["price_range_52_weeks"]["reason"] is None
+
+
+def test_two_hundred_days_are_kept_and_one_more_is_too_old() -> None:
+    day = dt.date(2026, 7, 19)
+    assert not beside.too_old(day - dt.timedelta(days=beside.MOST_DAYS_OLD), day)
+    assert beside.too_old(day - dt.timedelta(days=beside.MOST_DAYS_OLD + 1), day)
+    assert not beside.too_old(None, day)  # no quarter at all has a reason of its own

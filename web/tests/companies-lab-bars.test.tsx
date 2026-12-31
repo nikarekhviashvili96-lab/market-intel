@@ -100,6 +100,17 @@ describe("the bars' names", () => {
     expect(lab.filter(notHanded).map(({ id }) => id).sort()).toEqual(["own_multiples", "peers_ev_to_ebit", "peers_ev_to_ebitda", "peers_ev_to_revenue", "peers_price_to_earnings", "price_range_52_weeks"]);
     expect(views.football_field.some(notHanded)).toBe(false);
   });
+  it("knows a part that reached the calculation damaged as the site's own fault too", () => {
+    expect(notHanded({ reason: "The confirmed peers handed to the calculation could not be read: one row has no basis." })).toBe(true);
+    expect(notHanded({ reason: "Missing: a stored close on Dec 31, 2023." })).toBe(false);
+    expect(notHanded({ reason: null })).toBe(false);
+  });
+  it("the way from the business to one share names everything it counts, and a day is called a day", () => {
+    const its = opened(bar("peers_ev_to_ebitda"));
+    const { bridge } = bar("peers_ev_to_ebitda").figures as { bridge: { text: string } };
+    expect(its.textContent).toContain(`Cash and investments less debt and other claims${bridge.text} million dollars`);
+    expect(within(its).getByRole("columnheader", { name: "Day of the stored close" })).toBeTruthy();
+  });
 });
 
 describe("the way to one share", () => {

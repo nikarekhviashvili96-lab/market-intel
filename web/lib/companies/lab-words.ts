@@ -70,8 +70,8 @@ export const multipleName = (id: string): string => barName({ id }).replace(/ of
 /** What the two ends and the mark of a range of multiples are. */
 export type Marks = { low: string; middle: string; high: string };
 export const marksOf = (range: unknown): Marks => (range === "quartiles" ? { low: "Lower quartile", middle: "Median", high: "Upper quartile" } : { low: "Lowest", middle: "Median", high: "Highest" });
-/** The site did not hand this part to the calculation: that says nothing about the company. */
-export const notHanded = ({ reason }: Pick<Bar, "reason">): boolean => reason !== null && /\bnot handed to the calculation\b/.test(reason);
+/** The site did not hand this part to the calculation, or it could not be read there: that says nothing about the company. */
+export const notHanded = ({ reason }: Pick<Bar, "reason">): boolean => reason !== null && /\b(not handed to the calculation|could not be read)\b/.test(reason);
 
 export const PART_NAMES: Record<string, string> = {
   years_first: "Cash flows, years 1\u20135",
@@ -106,7 +106,7 @@ export const LAB = {
   returns: "Return on capital against WACC",
   methods: "Every method beside the price",
   field: "Football field",
-  notHanded: "\u201cNot handed to the calculation\u201d is about this site, not about the company: the figures were not read or not sent this time. Generate the valuation again to try once more.",
+  notHanded: "\u201cNot handed to the calculation\u201d and \u201ccould not be read\u201d are about this site, not about the company: the figures were not read, not sent or damaged this time. Generate the valuation again to try once more.",
   neverAveraged: "Nothing is averaged into one number.",
   later: { "monte-carlo": "Monte Carlo comes later: the spread of values when all assumptions move at once.", "money-flow": "Money flow comes later: from revenue to the shareholder, for a year I choose." },
   atNought: (names: string[]) => `At nought, so not drawn: ${names.join(", ")}.`,

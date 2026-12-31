@@ -139,8 +139,8 @@ def walk(case: CaseAnswer, split: int) -> dict[str, Any] | None:
 
 def returns(case: CaseAnswer, opening: Decimal) -> list[dict[str, Any]]:
     """The return on invested capital of each forecast year, on the year's average capital: the row's own operating profit after
-    tax, so that a reader can redo it from the row. In a year with a profit that is operating profit less tax at the year's rate; in
-    a loss year it is not (no tax is taken back), and the row's figure is the one that enters the cash flow."""
+    tax, so that a reader can redo it from the row. Mostly that is operating profit less tax at the year's rate. It is not in
+    a loss year (no tax is taken back) nor in a year whose tax is cut by losses carried forward: the row's figure enters the cash flow."""
     out = []
     for line in case.years:
         mean = (opening + line.invested_capital.exact) / 2

@@ -209,7 +209,7 @@ LAB_TYPED = "Years of this input are typed for Base, so its slider is not what B
 LAB_SAME = "Base uses this value already."
 LAB_NO_PEERS = "No confirmed peers are given."
 LAB_NOT_STORED = {
-    "ev_to_ebit": "No EV/EBIT of the peers is stored: stage 1 stores EV/EBITDA, EV/Sales and P/E.",
+    "ev_to_ebit": "No EV/EBIT of the peers is stored: the site stores EV/EBITDA, EV/Sales and P/E.",
     "own_multiples": "The company's own multiples of the last five years are not in the calculation's reach: it is "
                      "handed the newest close only, not the closes of earlier years.",
     "price_range_52_weeks": "The closes of the last 52 weeks are not in the calculation's reach: it is handed the "
