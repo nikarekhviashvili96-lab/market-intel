@@ -29,7 +29,32 @@ export type Peers = {
   options: { id: string; text: string; same: boolean }[];
   /** The reports behind the peers' figures; their places go on after those of the page. */
   reports: Report[];
+  /** The peers with a reason for each, from all companies of the SEC (D-761 point 3); null: none proposed yet, and the site's own stand alone. */
+  list: PeerList | null;
 };
+export type PeerItem = { cik: string; ticker: string; name: string; /** Its page; null: not on the site. */ href: string | null; reason: string; quote: string | null; link: string | null; weak: boolean; his: boolean };
+export type PeerList = {
+  text: string;
+  peers: PeerItem[];
+  /** The company and its first three peers; `unread`: those of them the site has not read. */
+  compare: { href: string; with: string[]; unread: string[] } | null;
+};
+
+const HIS_OWN = "You chose it.";
+function listOf(own: Stored, rows: NonNullable<PeerRows["list"]>): PeerList {
+  const peers = rows.peers.map(({ cik, ticker, name, site, his, proposed }) => ({
+    cik, ticker, name, his, href: site ? `/companies/${encodeURIComponent(site.ticker ?? site.id)}` : null,
+    reason: proposed?.reason ?? HIS_OWN, quote: proposed?.quote ?? null, link: proposed?.link ?? null, weak: proposed?.weak ?? false,
+  }));
+  const few = peers.length < FEWEST_PEERS ? ` ${peers.length ? `Only ${peers.length} so far` : "None so far"}; add one yourself, or wait for the next reading.` : "";
+  const first = peers.slice(0, 3).map(({ ticker }) => ticker);
+  const href = compareHref([own.company.ticker, ...first]);
+  return {
+    text: (rows.confirmed ? "Your choice." : "Proposed from all companies that report to the SEC, the best evidence first.") + few,
+    peers,
+    compare: href ? { href, with: first, unread: rows.peers.slice(0, 3).filter(({ site }) => !site).map(({ ticker }) => ticker) } : null,
+  };
+}
 
 /** The address of Compare with this company and its first three peers, or null while there is no such page. */
 export function compareHref(tickers: (string | null)[], exists = COMPARE_PAGE): string | null {
@@ -88,5 +113,6 @@ export function buildPeers(own: Stored, page: Page, rows: PeerRows): Peers {
     compare: compareHref(all.map(({ company }) => company.ticker)),
     options: rows.others.map(({ company, same }) => ({ id: company.id, text: company.ticker ? `${company.ticker}, ${company.name}` : company.name, same })),
     reports,
+    list: rows.list && listOf(own, rows.list),
   };
 }

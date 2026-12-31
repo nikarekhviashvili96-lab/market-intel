@@ -60,7 +60,7 @@ ALLOWED = tuple(map(re.compile, (
     r"https://www\.sec\.gov/Archives/edgar/data/[1-9][0-9]{0,9}/[0-9]{18}/(?:index\.json|[a-z0-9][a-z0-9_-]{0,59}_htm\.xml)",
 )))
 _EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+")
-_ESCAPED = re.compile(r"\\+(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|[nrt])")
+_ESCAPED = re.compile(r"(?<!\\)\\+(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|[nrt])")
 _ROUNDS = 6  # an escape inside an escape inside an escape …
 _LONG_WORD = 8  # a single word of the line is looked for from this length on
 _LONG_NAME = 5  # a name of several words, with its spaces
@@ -125,8 +125,8 @@ def frame(tag: str, year: int) -> str:
 
 # ── the reader ─────────────────────────────────────────────────────────────────────────────────────────────────────
 class Reader:
-    """One for a run. Only the tests give a transport, a clock, a sleep or another time limit. `also`: addresses only a proof may ask, until
-    what it found is looked at (ingest/companies/prove_peers.py); the job gives none."""
+    """One for a run. Only the tests give a transport, a clock, a sleep or another time limit. `also`: one more form of address, the annual
+    report itself (peers.REPORT), for the job and the proof of the peers; every other reader refuses it."""
 
     def __init__(self, contact: str, *, also: tuple[re.Pattern[str], ...] = (), transport: httpx.BaseTransport | None = None, clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep, seconds: float = SECONDS) -> None:
