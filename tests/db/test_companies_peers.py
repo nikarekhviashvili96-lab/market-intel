@@ -188,7 +188,7 @@ def test_a_run_with_the_new_rule_writes_with_the_jobs_rights_and_leaves_his_choi
         counts = s.rows("select (select count(*) from companies.filers), (select count(*) from companies.peer_proposals)")
         if day == TODAY:
             first = counts
-            assert s.rows("select words::jsonb ->> 'gadgets', read_on, tried_on, report is not null from companies.filers where cik = '10' order by id desc limit 1") == [("2", TODAY, TODAY, True)]
+            assert s.rows("select words::jsonb ->> 'gadget', read_on, tried_on, report is not null from companies.filers where cik = '10' order by id desc limit 1") == [("2", TODAY, TODAY, True)]
     assert counts == first, "the second run reads no report again and stores nothing"
     s.role(JOB)
     s.refused("select 1 from companies.peer_choices", (), error=E.InsufficientPrivilege)
