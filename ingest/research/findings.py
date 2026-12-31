@@ -190,9 +190,9 @@ def _holds(s: dict[str, Any], read: check._Read, found: Found, questions: Sequen
 
 
 def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]], with_fields: bool = False) -> Found:
-    """The answers of the sessions that ran, checked: `given` names each of them with the questions it had. `with_fields`: the plan is one of the topic with tables of its own, and only then are figures given as fields looked at.
-    The limit on how
-    many statements may fall is no limit any more, but a line on the page (report.why)."""
+    """The answers of the sessions that ran, checked: `given` names each of them with the questions it had. The limit on how
+    many statements may fall is no limit any more, but a line on the page (report.why). `with_fields`: the plan is one of the
+    topic with tables of its own (banking.py); only then are figures given as fields looked at."""
     found = Found(check.Request("overview"), [])
     for session in (name for name in roles.ROUNDS if name in given):
         answer = answers.get(session)
