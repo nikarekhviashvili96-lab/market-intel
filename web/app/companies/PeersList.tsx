@@ -87,7 +87,7 @@ export default function PeersList({ company, list }: { company: string; list: Pe
       </ul>
       <div className="max-sm:px-3">
         {full ? (
-          <p className="type-meta text-ink-2">Six peers are the most: remove one to add another.</p>
+          <p className="type-meta text-ink-2 print:hidden">Six peers are the most: remove one to add another.</p>
         ) : (
           <SearchField<CompanySuggestion>
             onAdd={add}
@@ -154,7 +154,7 @@ function CompareWith({ href, with: names, unread }: NonNullable<PeerList["compar
           Compare with peers
         </PendingButton>
       ) : (
-        <Link href={href} className={buttonClass("outline")}>
+        <Link href={href} className={buttonClass("outline", "print:hidden")}>
           Compare with peers
         </Link>
       )}

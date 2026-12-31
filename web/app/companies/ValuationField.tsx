@@ -102,6 +102,7 @@ export function NumberField({ field, draft, told, wide = false }: { field: Field
   const { name, unit, said } = FIELD_NAMES[field];
   return (
     <form
+      data-typed="" // on paper its number stays, for it is what the values rest on
       className="flex shrink-0 items-center gap-1.5"
       onSubmit={(event) => {
         event.preventDefault();

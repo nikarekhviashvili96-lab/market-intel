@@ -22,7 +22,7 @@ export default function PeersChoice(props: Props) {
   const text = !props.now.length ? "Choose" : props.chosen ? "Change" : "Confirm or change";
   return (
     <>
-      <button type="button" aria-haspopup="dialog" aria-label={`${text} the peers`} onClick={() => setOpen(true)} className={buttonClass("outline")}>
+      <button type="button" aria-haspopup="dialog" aria-label={`${text} the peers`} onClick={() => setOpen(true)} className={buttonClass("outline", "print:hidden")}>
         {text}
       </button>
       <dialog

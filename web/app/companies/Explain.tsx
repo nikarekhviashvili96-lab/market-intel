@@ -133,6 +133,7 @@ export function ExplainButton({ label, exact, measure, words, details }: Asked) 
       aria-haspopup="dialog"
       onClick={(e) => ask({ label, exact, measure, words, details }, e.currentTarget)}
       data-of={measure}
+      data-explain=""
       className="inline-flex min-h-11 items-center text-left font-medium normal-nums text-foreground underline decoration-ctl-border decoration-dotted underline-offset-4 hover:decoration-solid sm:min-h-9"
     >
       <span>

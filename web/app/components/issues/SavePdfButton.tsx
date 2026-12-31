@@ -10,8 +10,9 @@ function putBack() {
   if (before !== null) document.title = before;
   before = null;
 }
-function print() {
-  const own = document.querySelector("main h1")?.textContent?.trim();
+/** `name`: the file's name where the page's heading alone does not say what it shows (Compare). */
+function print(name?: string) {
+  const own = name ?? document.querySelector("main h1")?.textContent?.trim();
   if (own) {
     before ??= document.title;
     document.title = own;
@@ -20,11 +21,11 @@ function print() {
   window.print();
 }
 
-export default function SavePdfButton() {
+export default function SavePdfButton({ name }: { name?: string }) {
   return (
     <button
       type="button"
-      onClick={print}
+      onClick={() => print(name)}
       className="inline-flex min-h-11 items-center rounded-ctl border border-ctl-border bg-ctl px-4 text-sm font-medium text-foreground hover:bg-ctl-hover print:hidden sm:min-h-9"
     >
       Save as PDF

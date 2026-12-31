@@ -4,6 +4,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import BackLink from "@/app/components/BackLink";
+import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import { CardBlock } from "@/app/components/CardBlock";
 import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
@@ -43,10 +44,14 @@ async function Company({ params, searchParams }: { params: Params; searchParams:
   const found = await loadCompany(supabase, wanted, view === "quarter");
   if (found.is === "nothing") notFound();
   return (
-    <main className="flex flex-col gap-[var(--card-gap)]">
-      <BackLink fallback="/companies" label="the list of companies" />
+    <main data-paper="" className="flex flex-col gap-[var(--card-gap)]">
+      <div className="flex items-center justify-between gap-2 print:hidden">
+        <BackLink fallback="/companies" label="the list of companies" />
+        {found.is === "company" ? <SavePdfButton /> : null}
+      </div>
       {found.is === "company" && found.stored.company.for_comparison ? <AddToList company={found.stored.company.id} /> : null}
       <Body found={found} view={view} />
+      <p className="type-meta hidden text-ink-2 print:block">Source: the reports the company files with the SEC (www.sec.gov). On the site a press on a figure shows its own report.</p>
     </main>
   );
 }

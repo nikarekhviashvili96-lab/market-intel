@@ -62,9 +62,9 @@ export default function CompareChoice({ chosen, tail, mine, most, left }: { chos
     return null;
   }
 
-  if (chosen.length >= most) return <p className="type-meta px-1 text-ink-2" data-testid="compare-full">Four companies are the most: take one away to choose another.</p>;
+  if (chosen.length >= most) return <p className="type-meta px-1 text-ink-2 print:hidden" data-testid="compare-full">Four companies are the most: take one away to choose another.</p>;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 print:hidden">
       <SearchField<CompanySuggestion>
         onAdd={choose}
         offered={offered}
