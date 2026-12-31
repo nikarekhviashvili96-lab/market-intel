@@ -3,6 +3,7 @@
 import type { Point } from "@/lib/observations";
 import { dayMove } from "@/lib/portfolio-math";
 import { countryNamed } from "@/lib/research-countries";
+import { checkedOf } from "./checked";
 import { listRows, type ListRow } from "./list";
 import type { CompanyRow, Definition, Listed, ListFigures, Result } from "./load";
 import { LIST_MEASURES, type Heading, type Headings, type Measured, type MeasureId, type Named, type OverviewRow } from "./overview";
@@ -60,7 +61,7 @@ export function buildOverview(listed: Listed, figures: ListFigures, now: Date): 
       sector: sectorOf(company, books.get(company.id) ?? null), country: countryOf(company),
       price, change: changePct, day: price === null ? null : (closes?.at(-1)?.date ?? null),
       revenue: of("revenue_shown", revenue), growth: of("revenue_growth", growth), margin: of("operating_margin", margin), capital: of("return_on_operating_assets", capital),
-      revenues: company.kind === "ordinary" && company.accounting_rules === "us_gaap" ? revenuesOf(results ?? []) : [], filed: company.latest_filed,
+      revenues: company.kind === "ordinary" && company.accounting_rules === "us_gaap" ? revenuesOf(results ?? []) : [], ...checkedOf(company),
     };
   });
   const words = ({ label, words: text }: Heading): Heading => ({ label, words: text });

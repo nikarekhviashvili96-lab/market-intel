@@ -270,6 +270,11 @@ class TwoValues(ValueError):
         self.name = name
 
 
+def numbers_in(facts: dict[str, Any]) -> set[Any]:
+    """The SEC's numbers of all reports the answer holds a figure of."""
+    return {row.get("accn") for _, _, _, row in _rows(facts)}
+
+
 def until(facts: dict[str, Any], last: dt.date) -> tuple[dict[str, Any], int]:
     """The answer without what was filed after `last`, and how many reports that leaves out: one with a wrong date to come would
     stand before every later report for good."""

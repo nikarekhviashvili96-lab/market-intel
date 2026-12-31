@@ -31,6 +31,12 @@ export type CompanyRow = {
   accounting_rules: "us_gaap" | "ifrs" | "other";
   industry_code: string;
   latest_filed: string | null;
+  /** The daily check (./checked): when it was last answered, the newest report known, and one that is out without its figures. Not there: the migration has not run. */
+  last_checked?: string | null;
+  newest_form?: string | null;
+  newest_filed?: string | null;
+  waiting_form?: string | null;
+  waiting_filed?: string | null;
   /** Of its business address and of its registration, as the source's record has them; empty or not there: not read yet. */
   business_country?: string | null;
   registered_country?: string | null;

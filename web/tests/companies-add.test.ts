@@ -276,9 +276,14 @@ describe("for a comparison only (the owner's order of 2026-12-30)", () => {
     expect((await ask())[0]).toBe(202);
     expect((await ask("ZZTWO"))[0], "within two minutes").toBe(202);
     expect([wishes(), starts().length]).toEqual([["ZZNEW", "ZZTWO"], 2]);
-    runs = [{ id: 1, status: "in_progress", created_at: NOW }, { id: 2, status: "pending", created_at: NOW }];
+    runs = [{ id: 1, status: "in_progress", created_at: NOW }, { id: 2, status: "pending", display_title: "companies read", created_at: NOW }];
     expect((await ask("ZZ-B"))[0]).toBe(202);
     expect([wishes().length, starts().length]).toEqual([3, 2]);
+  });
+  it.each(["schedule", "workflow_dispatch"])("a check that waits reads no wish, so the reading is started (%s)", async (event) => {
+    runs = [{ id: 1, status: "in_progress", created_at: NOW }, { id: 2, status: "pending", event, display_title: "companies check", created_at: NOW }];
+    expect((await ask())[0]).toBe(202);
+    expect([wishes(), starts().length]).toEqual([["ZZNEW"], 1]);
   });
   it("the same checks: the owner alone, from his own page, and only a ticker of the SEC's stored list", async () => {
     role = { data: "viewer", error: null };

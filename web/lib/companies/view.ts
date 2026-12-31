@@ -3,6 +3,7 @@
 // segment's share and the sum outside the segments, is in ./segments and is said where its source is shown.
 import { safeLink } from "@/lib/issues";
 import { formatDate, formatAxisDate } from "@/lib/format";
+import { checkedOf, type Checked } from "./checked";
 import type { CheckRow, Definition, DocumentRow, FigureRow, LineRow, MeasureRow, Stored } from "./load";
 import { findIn, isLarge, noteOf, REASONS, sentenceOf, startNote, type Found, type Reason } from "./not-the-business";
 import { calculated, isDraft, playbookOf, referenceOf, sentence, type Playbook, type PlaybookMeasure } from "./playbooks";
@@ -82,8 +83,8 @@ export type Page = {
   /** As the source writes it. */
   legal: string;
   ticker: string | null;
-  /** The day the newest report was filed. */
-  filed: string | null;
+  /** Its newest report and the last check for a new one. */
+  checked: Checked;
   tiles: Tile[];
   /** Large gains or losses outside the business in the last twelve months and the last fiscal year, one text each, or two when one sale brought a gain and another a loss. */
   notTheBusiness: { /** Its fiscal year; null: the last twelve months. */ year: number | null; sentence: string; sources: { text: string; href: string | null }[] }[];
@@ -413,7 +414,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     name: stored.company.name,
     legal: stored.company.legal ?? stored.company.name,
     ticker: stored.company.ticker,
-    filed: stored.company.latest_filed ? formatDate(stored.company.latest_filed) : null,
+    checked: checkedOf(stored.company),
     tiles,
     notTheBusiness: [twelve, last].flatMap((p) => (p ? (foundIn.get(p) ?? []).filter((found, _, [first]) => found.kind === first.kind).map((found) => ({
       year: p.year,

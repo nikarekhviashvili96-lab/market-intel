@@ -12,6 +12,12 @@ A refusal or silence of the SEC ends the asking, not the run: the companies left
 exit code is 0. One company's bad data ends only that company's reading. The exit code is 1 when a setting is missing, a
 definition changed without a new version, or this code or the database failed.
 
+With the word "check" (python -m ingest.companies.job check; once a day, .github/workflows/companies.yml) it does something else, and only
+that (D-758 A6): for each company on the owner's list it asks for ONE thing, the company's record, and reads the company as above only when
+the record names a report the stored reading does not rest on (ingest/companies/daily.py). When the figures do not hold that report yet,
+nothing is read, and the next day's check asks again. An answered check is a row of companies.report_checks; a failed one leaves none, so
+the day of the last check stays. Wishes, tickers by hand and the list for the search are left to the other mode.
+
 THE LOG IS PUBLIC: fixed words, counts and the kind of a fault; never a company, a ticker, a figure or the text of an error.
 """
 
@@ -31,9 +37,9 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ingest.companies import audit, industries, listings, measures, own_file, peers, playbooks, quarters, registry, sec, segments
+from ingest.companies import audit, daily, industries, listings, measures, own_file, peers, playbooks, quarters, registry, sec, segments
 from ingest.companies.figures import (
-    CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, until)
+    CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, numbers_in, until)
 from ingest.companies.industries import financial_kind
 from ingest.companies.prove import MAX_SEGMENT_BYTES, annuals, data_file
 from ingest.companies.prove import names as names_only
@@ -55,6 +61,8 @@ TBILISI = ZoneInfo("Asia/Tbilisi")
 CURRENCY = "USD"
 STORED, UNKNOWN, ALREADY, LIMIT, NOT_REFRESHED, FAILED = (
     "stored", "unknown ticker", "already on the site", "day limit reached", "could not be refreshed", "failed")
+CHECKED = "checked"  # in the log of the daily check, for every good end
+NOT_CHECKED = "could not be checked"  # in the log only: nothing is written, so the day of the last check stays
 FISCAL_YEAR, TWELVE_MONTHS = "fiscal year", "last twelve months"
 # By segment (PLAN-0017, the owner's yes of 2026-12-30): what a line of the report's own data file is → our line. Another profit of a segment
 # has no line of ours and is not stored. The measures are those of the block Business and the operating income itself, by fiscal year.
@@ -90,6 +98,8 @@ NO_YEAR_END = "The SEC's record does not say when the fiscal year ends."
 OTHER_SHAPE = "The SEC's figures have another shape than the one expected."
 INPUTS_NOT_MADE = "The figures are stored, but the inputs of the valuation could not be made from them through a fault of the site ({kind})."
 INPUTS_FAULT = "the inputs of the valuation, {kind}"  # the kind of a fault in the log: fixed words and the name of the error's class
+NOTHING_STORED = "Nothing new was read: {why}. What was stored before stays."
+NO_REPORTS = "The SEC's record names no annual or quarterly report of the last seven years."
 OUR_FAULT = "The reading failed through a fault of the site, not of the company; nothing of it was stored."
 
 DETAILS = ("name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code", "business_country",
@@ -106,6 +116,8 @@ NO_INPUTS = "what the run was started with could not be read"
 NOT_TICKERS = ("the tickers given by hand are not all written as the site takes them: capital letters and digits, a point or a hyphen inside,"
                " at most 15 signs, separated by commas or spaces")
 TOO_MANY = f"more than {MOST_BY_HAND} tickers were given by hand"
+CHECK = "check"  # the word that starts the daily check
+NO_SUCH_MODE = f"the only word this job can be started with is {CHECK}"
 NOT_NAMED = "a ticker given by hand is not one of the ten companies the owner named; any other is added on the site"
 
 
@@ -167,22 +179,82 @@ class Job:
         ends: Counter[str] = Counter()
         silent = ""  # why the SEC is asked nothing more
         for one in [*waiting, *given, *there]:
-            started = self.now()
-            try:
-                if silent:
-                    raise sec.Stopped(silent)
-                end = self.read(one, started)
-            except sec.Stopped as exc:
-                silent, end = str(exc), NOT_REFRESHED
-                self.say(one, started, end, f"Nothing new was read: {exc}. What was stored before stays.")
-            except (Refused, sec.NotRead) as exc:
-                end = FAILED
-                self.say(one, started, end, str(exc) if isinstance(exc, Refused) else f"The SEC's answer could not be used: {exc}.")
-            except Exception as exc:  # noqa: BLE001 — the next company is still read; its text could hold anything
-                end = FAILED
-                self.faults[type(exc).__name__] += 1
-                self.say(one, started, end, OUR_FAULT)
+            end, silent = self.turn(one, silent)
             ends[end] += 1
+        return self.told(ends, silent)
+
+    def daily(self) -> int:
+        """The daily check: one question for each company on the list, and a reading only of those with a new report. The peers are not
+        proposed anew here, not even after a new annual report: the mode "read" does that.
+        The company at which the SEC refused or did not answer gets a line, so that it is the last one asked the next day: were it the
+        first again, one address that fails every day would keep every other company from being checked.
+        The log is public and runs on known days: how many companies had a new report would, beside the SEC's public list of the day, tell
+        over time which companies are on the owner's list. So the good ends are one count, and nothing is said of the segments."""
+        self.definitions()
+        there = self.store.on_the_list()
+        print(f"companies: to be checked {len(there)}", flush=True)
+        ends: Counter[str] = Counter()
+        silent = ""
+        for one in there:
+            watch, end, started = None, NOT_CHECKED, self.now()
+            try:
+                if not silent:
+                    watch = self.look(one)
+                    if not watch.new:
+                        self.checked(one, watch, end := daily.NOTHING_NEW)
+            except sec.Stopped as exc:
+                silent = str(exc)
+                self.say(one, started, NOT_REFRESHED, NOTHING_STORED.format(why=silent))
+            except (Refused, sec.NotRead):
+                pass  # it is counted, and asked again the next day
+            except Exception as exc:  # noqa: BLE001 — the next company is still checked; its text could hold anything
+                end = NOT_CHECKED
+                self.faults[type(exc).__name__] += 1
+            if watch and watch.new:
+                end, silent = self.turn(one, silent, watch)
+            ends[CHECKED if end in (daily.NOTHING_NEW, daily.NOT_THERE, STORED) else end] += 1
+        self.by_segment.clear()
+        return self.told(ends, silent)
+
+    def look(self, one: Asked) -> daily.Watch:
+        """The company's record, and what is new in it."""
+        assert one.cik is not None and one.company is not None
+        about = sec.parsed(self.reader.get(sec.submissions(one.cik)))
+        if not sec.is_about(about, one.cik):
+            raise Refused(NOT_ABOUT_IT)
+        today = self.now().date()
+        found = daily.reports(about, today - HISTORY, today + dt.timedelta(days=1))  # the days a reading takes reports of
+        if not found:
+            raise Refused(NO_REPORTS)
+        return daily.Watch(about, found[0], daily.unread(found, self.store.reports_read(one.company), today))
+
+    def checked(self, one: Asked, watch: daily.Watch, outcome: str, read: Sequence[daily.Report] = ()) -> None:
+        self.store.add("report_checks", [{"company_id": one.company, **watch.row(outcome, read)}])
+
+    def turn(self, one: Asked, silent: str, watch: daily.Watch | None = None) -> tuple[str, str]:
+        """One company's turn: how it ended, and why the SEC is asked nothing more, when that is so."""
+        started = self.now()
+        try:
+            if silent:
+                raise sec.Stopped(silent)
+            end = self.read(one, started, watch)
+        except sec.Stopped as exc:
+            silent, end = str(exc), NOT_REFRESHED
+            self.say(one, started, end, NOTHING_STORED.format(why=exc))
+        except Enough:  # only of the daily check; the next company may have its file already
+            end = NOT_REFRESHED
+            self.say(one, started, end, NOTHING_STORED.format(why="the reports' own files of this run have reached their size together"))
+        except (Refused, sec.NotRead) as exc:
+            end = FAILED
+            self.say(one, started, end, str(exc) if isinstance(exc, Refused) else f"The SEC's answer could not be used: {exc}.")
+        except Exception as exc:  # noqa: BLE001 — the next company is still read; its text could hold anything
+            end = FAILED
+            self.faults[type(exc).__name__] += 1
+            self.say(one, started, end, OUR_FAULT)
+        return end, silent
+
+    def told(self, ends: Counter[str], silent: str) -> int:
+        """The end of the log, in fixed words and counts, and the exit code."""
         for end, count in sorted(ends.items()):
             print(f"companies: {end}: {count}")
         for end, count in sorted(self.by_segment.items()):
@@ -217,8 +289,9 @@ class Job:
                     raise Stop("a line or a measure changed without a new version")
 
     # ── one company ──
-    def read(self, one: Asked, started: dt.datetime) -> str:
-        """Reads and stores one company and says how it ended; what is refused or fails is raised, and nothing of it is stored."""
+    def read(self, one: Asked, started: dt.datetime, watch: daily.Watch | None = None) -> str:
+        """Reads and stores one company and says how it ended; what is refused or fails is raised, and nothing of it is stored.
+        `watch`: it is read because the daily check found new reports. When the figures hold none of them yet, only the check is stored."""
         ticker, cik = one.ticker.replace(".", "-"), one.cik  # the SEC and the stored prices write BRK-B
         if cik is None:
             cik = self.number(ticker)
@@ -232,7 +305,7 @@ class Job:
                 if one.addition and not self.store.refused_since(one.addition, midnight):
                     self.say(one, started, LIMIT, ENOUGH_TODAY)
                 return LIMIT
-        about = sec.parsed(self.reader.get(sec.submissions(cik)))
+        about = watch.about if watch else sec.parsed(self.reader.get(sec.submissions(cik)))
         if not sec.is_about(about, cik):
             raise Refused(NOT_ABOUT_IT)
         record = sec.record_of(about)
@@ -243,8 +316,18 @@ class Job:
         facts = sec.parsed(body)
         if not sec.is_about(facts, cik):
             raise Refused(NOT_ABOUT_IT)
+        arrived: list[daily.Report] = []
+        if watch:
+            try:
+                numbers = numbers_in(facts)
+            except (KeyError, TypeError, AttributeError):
+                raise Refused(OTHER_SHAPE) from None
+            arrived = [report for report in watch.new if report.number in numbers]
+            if not arrived:
+                self.checked(one, watch, daily.NOT_THERE)
+                return daily.NOT_THERE
         details, found, late = self.understood(record, facts, cik, ticker, one)
-        parts = self.segments(one.company, cik, about, found) if found else None  # before the transaction: it asks the SEC
+        parts = self.segments(one.company, cik, about, found, needed=watch is not None) if found else None  # before the transaction: it asks the SEC
         with self.store.transaction():
             company = one.company
             if company is None:
@@ -258,6 +341,8 @@ class Job:
             self.propose(company, details, found)
             no_inputs = self.inputs(company, details)  # after the playbooks: the document names them
             self.say(one, started, STORED, " ".join(filter(None, (detail, left_out(late), no_inputs))) or None, company)
+            if watch:
+                self.checked(one, watch, daily.NEW_READ, arrived)
         return STORED
 
     def inputs(self, company: uuid.UUID, details: Row) -> str | None:
@@ -344,11 +429,14 @@ class Job:
                         strict=True)), found, late
 
     # ── its segments ──
-    def segments(self, company: uuid.UUID | None, cik: int, about: Any, found: Figures) -> list[tuple[str, segments.Kept]] | None:
+    def segments(self, company: uuid.UUID | None, cik: int, about: Any, found: Figures, needed: bool = False) -> list[tuple[str, segments.Kept]] | None:
         """Revenue and the profit line by segment out of the own data files of the three newest annual reports: (the report's number, the
         amount) for every year that adds up to the company's total, in the file and in the figures read above. Nothing is asked when the
         newest annual report has its segments stored: a new file comes once a year. WHATEVER FAILS HERE COSTS THE COMPANY NOTHING ELSE: its
         other figures are stored all the same, and the end is counted in the log.
+        `needed` is the one exception, for the daily check: when the SEC refuses or does not answer, or the files' size is reached, that is
+        raised and nothing of the company is stored. Stored without its segments, the report would count as read, and the new year would
+        stand beside last year's segments until the next report. The next day tries again.
         A list is the series as the newest reports give it, and what is shown by segment follows it alone; None says that nothing was read
         anew (stored already, or a failure), and then nothing that stands by segment changes.
         The same files give what stage 2 reads beside the segments (`own_file`; PLAN-0018 T2): kept in `self.own` for `figures`. So a report
@@ -378,7 +466,11 @@ class Job:
             self.by_segment[READ] += 1
             self.own = own
             return rows
-        except (sec.NotRead, sec.Stopped, Enough):  # after a refusal the next company's own reading says so
+        except (sec.Stopped, Enough):  # after a refusal the next company's own reading says so
+            self.by_segment[NOT_READ] += 1
+            if needed:
+                raise
+        except sec.NotRead:
             self.by_segment[NOT_READ] += 1
         except Exception as exc:  # noqa: BLE001 — its text could hold anything; the company's other figures are still stored
             self.by_segment[NOT_READ] += 1
@@ -611,12 +703,14 @@ def connect(url: str) -> Any:
     return psycopg.connect(url, autocommit=True, connect_timeout=20)
 
 
-def main() -> int:
+def main(words: Sequence[str] = ()) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]  # L-001
     logging.getLogger("psycopg").setLevel(logging.CRITICAL + 1)  # it writes the text of a failed rollback to stderr by itself
     try:
-        hand = by_hand(os.environ.get(EVENT))
+        if [*words] not in ([], [CHECK]):
+            raise Stop(NO_SUCH_MODE)
+        hand = [] if words else by_hand(os.environ.get(EVENT))
         reader = sec.Reader(sec.contact_line(), also=(peers.REPORT,))  # one annual report of each company, for the competitors it names
         url = os.environ.get("INGEST_DATABASE_URL", "").strip()
         if not url:
@@ -626,6 +720,8 @@ def main() -> int:
         with connect(url) as conn:
             store = Store(conn)
             one = Job(store, reader, found, names)
+            if words:
+                return one.daily()
             code = one.run(os.environ.get("COMPANIES_REFRESH") == "true", hand)
             fault = listings.refresh(store, reader, one.listed)  # last: a refusal here takes nothing from the companies
             if fault:
@@ -642,4 +738,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))
