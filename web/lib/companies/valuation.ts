@@ -335,6 +335,8 @@ export type Bar = { id: string; kind: "method" | "orientation"; low: Num | null;
 export type HistoryYear = { fiscal_year: number; end: string } & Record<string, Num | string | number | null>;
 export type LabViews = {
   return_on_capital_basis: { name: string; said: string };
+  /** Under the table of the cost of capital against growth for ever: it moves the cost of capital alone, the slider lets the return on new capital follow. */
+  cost_and_growth_said: string;
   cases: Partial<Record<Case, LabCase>>;
   scenarios: { cases: Partial<Record<Case, Scenario>>; mine: { changes: unknown[]; together: unknown; line: string | null } | null };
   football_field: Bar[];
@@ -374,6 +376,7 @@ export function readLab(raw: unknown): Lab {
   if (parts.includes("views")) {
     const views = rec(lab.views, "lab.views");
     str(rec(views.return_on_capital_basis, "lab.views.return_on_capital_basis").name, "lab.views.return_on_capital_basis");
+    str(views.cost_and_growth_said, "lab.views.cost_and_growth_said");
     for (const [name, one] of Object.entries(rec(views.cases, "lab.views.cases"))) {
       if (!CASES.some((known) => known === name)) wrong("lab.views.cases");
       const { summary, forecast, cost_of_capital: cost, discounting } = rec(one, `lab.views.cases.${name}`);

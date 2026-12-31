@@ -149,9 +149,17 @@ async function hisPeers(db: Db, company: string): Promise<{ confirmed: boolean; 
   const peers = set.peers.filter(({ his }) => his).flatMap(({ cik, proposed }) => {
     const site = byCik.get(cik) ?? null;
     if (site && !fitting(site)) return [];
-    return [{ name: site?.ticker ?? site?.name ?? proposed?.ticker ?? proposed?.name ?? `SEC number ${cik}`, site }];
+    return [{ name: site?.ticker ?? site?.name ?? proposed?.ticker ?? proposed?.name ?? `SEC number ${cik}`, cik, site }];
   });
-  return { confirmed: true, peers };
+  return { confirmed: true, peers: toldApart(peers) };
+}
+
+/** Two companies of the SEC's list may carry one ticker. Both stay the owner's peers: each of them is then named with its SEC number, so
+ *  that a reader can tell them apart and the calculation does not have to number them. */
+export function toldApart<T extends { name: string; cik: string }>(peers: T[]): Omit<T, "cik">[] {
+  const times = new Map<string, number>();
+  for (const { name } of peers) times.set(name, (times.get(name) ?? 0) + 1);
+  return peers.map(({ cik, ...rest }) => ({ ...rest, name: (times.get(rest.name) ?? 0) > 1 ? `${rest.name} (SEC number ${cik})` : rest.name }));
 }
 
 const handed = (row: QuarterRow): HandedQuarter => ({

@@ -47,7 +47,7 @@ import * as route from "@/app/api/companies/valuation/route";
 import { SAMPLE, sampleAnswer, wholeAnswer as whole } from "@/e2e/valuation-sample";
 import { readValuation } from "@/lib/companies/valuation";
 import { hasBlock, isCalculation, LONGEST_BODY, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
-import { storedInputs } from "@/lib/companies/valuation-inputs";
+import { storedInputs, toldApart } from "@/lib/companies/valuation-inputs";
 
 const VECTOR = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-signature.json"), "utf8")) as { letter: string; times: number; time: string; body: string; signature: string };
 const BASE = VECTOR.letter.repeat(VECTOR.times);
@@ -365,5 +365,12 @@ describe("the signature and the switch", () => {
     expect(hasBlock("ZZTOOL")).toBe(true);
     vi.stubEnv("VALUATION_BASE_KEY", "");
     expect([hasBlock("ZZFORG"), isCalculation("/api/valuation_service")]).toEqual([false, false]);
+  });
+});
+
+describe("two confirmed peers of one name (the review of 2026-12-31)", () => {
+  it("both stay peers, each named with its SEC number; a name that stands once stays as it is", () => {
+    const peers = [{ name: "SAME", cik: "0000000011", site: null }, { name: "ALONE", cik: "0000000012", site: null }, { name: "SAME", cik: "0000000013", site: null }];
+    expect(toldApart(peers)).toEqual([{ name: "SAME (SEC number 0000000011)", site: null }, { name: "ALONE", site: null }, { name: "SAME (SEC number 0000000013)", site: null }]);
   });
 });

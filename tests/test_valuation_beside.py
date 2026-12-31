@@ -30,14 +30,24 @@ def _the_engines_own_arithmetic() -> Any:
         yield
 
 
-def asked(prices: Any = "absent", peers: Any = "absent", ticker: str = "ZZFORG", lab: Any = ("views",), own: Any = "absent", counts: Any = None) -> dict[str, Any]:
+def asked(prices: Any = "absent", peers: Any = "absent", ticker: str = "ZZFORG", lab: Any = ("views",), own: Any = "absent", counts: Any = None,
+          market: Any = None) -> dict[str, Any]:
     plain = {**SAMPLE[ticker]["request"], "settings": {"searches": False, **({"lab": list(lab)} if lab else {})}}
     plain |= {} if own == "absent" else {"own": own}
     if counts is not None:
         plain["document"] = {**plain["document"], "counts": counts}
+    if market is not None:
+        plain["market"] = {**plain["market"], **market}
     plain |= {} if prices == "absent" else {"prices": prices}
     plain |= {} if peers == "absent" else {"peers": peers}
     return service_answer(plain, KNOWN)
+
+
+def stands(got: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """A fault in an optional part costs no value of the three cases (the review of 2026-12-31): the answer is the one without that
+    part, and the lab is there. Gives the football field."""
+    assert got["answer"] == asked()["answer"] and got["answer"]["cases"]["base"]["per_share_price_day"] is not None
+    return field(got)
 
 
 def field(got: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -100,9 +110,11 @@ def test_without_the_closes_the_entry_names_exactly_what_is_missing(prices: Any,
     {"closes": [["2026-02-27", "195.20", "1"], ["2026-02-27", "195.20", "1"]]}, {"closes": [["27.02.2026", "195.20", "1"]]},
     {"closes": [["2026-02-27", "195.20", "-2"]]}, {"closes": "all"}, {"rows": []}, [], {"closes": [["2020-01-01", "1", "1"]] * (beside.MOST_CLOSES + 1)},
 ])
-def test_prices_of_another_shape_are_refused_whole(prices: Any) -> None:
-    got = asked(prices)
-    assert "lab" not in got and got["answer"]["cases"] == {} and got["answer"]["refusals"][0]["id"] == "request"
+def test_prices_of_another_shape_cost_only_their_own_entry_which_says_why(prices: Any) -> None:
+    bars = stands(asked(prices, handed(), own=own_handed(), counts=COUNTS))
+    bar = bars["price_range_52_weeks"]
+    assert bar["low"] is None and bar["reason"].startswith("The stored daily closes handed to the calculation could not be read: The prices")
+    assert bars["peers_ev_to_ebitda"]["reason"] is None and bars["own_multiples"]["reason"] is None  # the other parts are read by themselves
 
 
 # ---------------------------------------------------------------------------------------------------------- peers
@@ -274,16 +286,113 @@ def test_a_company_without_a_value_of_base_has_no_peer_entry_and_says_why() -> N
 
 
 @pytest.mark.parametrize("peers", [
-    {"confirmed": "yes", "own": [], "peers": []}, {"confirmed": True, "peers": []}, {"confirmed": True, "own": OWN, "peers": [peer(0), peer(0)]},
+    {"confirmed": "yes", "own": [], "peers": []}, {"confirmed": True, "peers": []},
     {"confirmed": False, "own": OWN, "peers": [peer(0)]}, {"confirmed": True, "own": OWN, "peers": [peer(at % 5, name=f"P{at}") for at in range(7)]},
     {"confirmed": True, "own": [{**OWN[0], "item": "goodwill"}], "peers": []}, {"confirmed": True, "own": [{**OWN[0], "value": 5}], "peers": []},
     {"confirmed": True, "own": OWN + OWN[:1], "peers": []}, {"confirmed": True, "own": [{**OWN[0], "extra": "1"}], "peers": []},
-    {"confirmed": True, "own": OWN, "peers": [{"name": "", "quarters": None, "closes": []}]}, {"confirmed": True, "own": OWN, "peers": [{"name": "P", "quarters": None}]},
     {"confirmed": True, "own": [{**OWN[0], "close": "5.00"}], "peers": []}, "all",
 ])
-def test_peers_of_another_shape_are_refused_whole(peers: Any) -> None:
-    got = asked(peers=peers)
-    assert "lab" not in got and got["answer"]["cases"] == {} and got["answer"]["refusals"][0]["id"] == "request"
+def test_peers_of_another_shape_cost_only_the_peers_entries_which_say_why(peers: Any) -> None:
+    bars = stands(asked({"closes": closes()}, peers, own=own_handed(), counts=COUNTS))
+    for multiple in beside.MULTIPLES:
+        bar = bars[f"peers_{multiple}"]
+        assert bar["low"] is None and bar["reason"].startswith("The confirmed peers handed to the calculation could not be read: The peers"), bar["reason"]
+    assert bars["price_range_52_weeks"]["reason"] is None and bars["own_multiples"]["reason"] is None
+
+
+def test_one_peer_that_cannot_be_read_is_left_out_by_itself_with_the_reason() -> None:
+    broken = [{"name": "", "quarters": None, "closes": []}, {"name": "LOST", "quarters": None},
+              peer(2, name="ROW", quarters=peer(2)["quarters"] + [{"item": "goodwill"}]), peer(3, name="CLOSE", closes=[["2026-02-27", "0", "1"]])]
+    bars = stands(asked(peers=handed(peers=[peer(0), peer(1), *broken])))
+    figures = bars["peers_ev_to_ebitda"]["figures"]
+    assert [one["name"] for one in figures["peers"]] == ["PEER1", "PEER2"]
+    left = {one["name"]: one["reason"] for one in figures["left_out"]}
+    assert list(left) == ["Peer 3", "LOST", "ROW", "CLOSE"]
+    assert all(why.startswith(f"{name}: what was handed over could not be read: The peers, peer ") for name, why in left.items()), left
+
+
+def test_two_peers_of_one_name_stay_two_peers_and_are_told_apart() -> None:
+    """Two companies of the SEC's list may carry one ticker: both are the owner's confirmed peers, and both count."""
+    twice = [peer(0, name="SAME"), peer(4, name="SAME"), peer(1, name="SAME")]
+    bars = stands(asked(peers=handed(peers=twice)))
+    figures = bars["peers_ev_to_ebitda"]["figures"]
+    assert {one["name"]: one["multiple"]["exact"] for one in figures["peers"]} == {"SAME": "8", "SAME (2)": "22", "SAME (3)": "10"}
+    assert [D(figures[key]["exact"]) for key in ("multiple_low", "multiple_middle", "multiple_high")] == [8, 10, 22]
+
+
+def test_a_fault_in_a_required_part_is_refused_as_before() -> None:
+    plain = SAMPLE["ZZFORG"]["request"]
+    for wrong in ({**plain, "market": "none"}, {**plain, "document": {**plain["document"], "shape": 99}}, {**plain, "more": {}},
+                  {key: value for key, value in plain.items() if key != "market"}):
+        got = service_answer({**wrong, "peers": handed()}, KNOWN)
+        assert "lab" not in got and got["answer"]["cases"] == {} and got["answer"]["refusals"][0]["id"] == "request"
+
+
+# ------------------------------------------------------------------------------ twelve months that are too old (E5)
+def moved_back(rows: list[dict[str, Any]], quarters_back: int) -> list[dict[str, Any]]:
+    """The same rows, every quarter a number of quarters earlier."""
+    ends = ["2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"]
+    starts = ["2024-01-01", "2024-04-01", "2024-07-01", "2024-10-01", "2025-01-01", "2025-04-01", "2025-07-01", "2025-10-01"]
+    return [{**row, "quarter_end": ends[ends.index(row["quarter_end"]) - quarters_back], "quarter_start": starts[starts.index(row["quarter_start"]) - quarters_back]}
+            for row in rows]
+
+
+def test_a_peer_whose_newest_quarter_is_too_old_is_left_out_with_that_quarter_and_a_late_filer_is_kept() -> None:
+    peers = [peer(at) for at in range(5)]
+    peers[0]["quarters"] = moved_back(peers[0]["quarters"], 1)  # to Sep 30, 2025: 150 days before the price of Feb 27, 2026
+    peers[1]["quarters"] = moved_back(peers[1]["quarters"], 2)  # to Jun 30, 2025: 242 days
+    peers[2]["quarters"] = moved_back(peers[2]["quarters"], 4)  # to Dec 31, 2024
+    bars = stands(asked(peers=handed(peers=peers)))
+    for multiple in beside.MULTIPLES:
+        figures = bars[f"peers_{multiple}"]["figures"]
+        assert [one["name"] for one in figures["peers"]] == ["PEER1", "PEER4", "PEER5"]
+        assert figures["peers"][0]["twelve_months_to"] == "2025-09-30"
+        assert {one["name"]: one["reason"] for one in figures["left_out"]} == {
+            "PEER2": "PEER2: its newest stored quarter ends on Jun 30, 2025, more than 200 days before the day of the price (Feb 27, 2026): its last twelve months are too old to compare.",
+            "PEER3": "PEER3: its newest stored quarter ends on Dec 31, 2024, more than 200 days before the day of the price (Feb 27, 2026): its last twelve months are too old to compare."}
+    assert beside.MOST_DAYS_OLD == 200
+
+
+def test_the_companys_own_twelve_months_too_old_give_no_peer_entry_and_no_own_multiples() -> None:
+    late = {"close_day": "2026-07-20", "risk_free_day": "2026-07-20", "today": "2026-07-21"}  # 201 days after Dec 31, 2025
+    rows = closes(last=dt.date(2026, 7, 20), d20260720="195.20")
+    got = asked({"closes": rows}, handed(), own=own_handed(), counts=COUNTS, market=late)
+    assert got["answer"]["cases"]["base"]["per_share_price_day"] is not None
+    bars = field(got)
+    want = ("ZZFORG: its newest stored quarter ends on Dec 31, 2025, more than 200 days before the day of the price (Jul 20, 2026): its last twelve months are "
+            "too old for a multiple of them.")
+    assert [bars[f"peers_{multiple}"]["reason"] for multiple in beside.MULTIPLES] == [want] * 4 and bars["own_multiples"]["reason"] == want
+    assert bars["own_multiples"]["low"] is None and bars["price_range_52_weeks"]["reason"] is None
+    on_time = {"close_day": "2026-07-17", "risk_free_day": "2026-07-17", "today": "2026-07-20"}  # 198 days: a company that files late
+    kept = field(asked(peers=handed(peers=[peer(0, quarters=quarters([1000] * 4, [200] * 4, [50] * 4, [125] * 4, 8000, 6000, close_day="2026-07-17"))]),
+                       own=own_handed(), counts=COUNTS, market=on_time))
+    assert kept["peers_ev_to_ebitda"]["reason"] is None and kept["own_multiples"]["reason"] is None
+
+
+# -------------------------------------------------------------- what Base's bridge counts and stage 1's does not (E6)
+def test_the_basis_says_in_dollars_a_share_what_bases_bridge_counts_beyond_stage_1s_enterprise_value() -> None:
+    got = asked(peers=handed(), own=own_handed(), counts=COUNTS)
+    base, bars = got["answer"]["cases"]["base"], field(got)
+    lines = {line["id"]: line for line in base["bridge"]}
+    assert lines["pension_deficit"]["sign"] == "-" and lines["long_term_investments"]["sign"] == "+"  # ZZFORG: Base adds the one and takes off the other
+    by_hand = (D(lines["long_term_investments"]["amount"]["exact"]) - D(lines["pension_deficit"]["amount"]["exact"])) / D(base["shares"]["exact"])
+    does, side = ("adds", "to") if by_hand > 0 else ("takes", "off")
+    said = (f"The enterprise values behind these multiples are stage 1's, which hold no long-term investments and no pension deficit, while Base's bridge "
+            f"counts both: that {does} {abs(by_hand):,.2f} dollars a share {side} each value here.")
+    assert by_hand != 0 and bars["peers_ev_to_ebitda"]["figures"]["basis"] == beside.BASIS_ENTERPRISE + " " + said
+    assert bars["peers_ev_to_revenue"]["figures"]["basis"].endswith(said) and bars["own_multiples"]["figures"]["weakness"] == beside.OWN_WEAKNESS + " " + said
+    assert bars["peers_price_to_earnings"]["figures"]["basis"] == beside.BASIS_EQUITY  # a multiple of the market value has no bridge
+
+
+def test_the_basis_says_nothing_of_the_bridge_where_the_two_do_not_differ() -> None:
+    plain = SAMPLE["ZZFORG"]["request"]
+    values = {"shared": {"long_term_investments": "0", "pension_deficit": "0"}}
+    without_deficit = {**plain, "values": values, "settings": {"searches": False, "lab": ["views"]},
+                       "peers": handed(), "own": own_handed()}
+    without_deficit["document"] = {**plain["document"], "counts": COUNTS}
+    bars = field(service_answer(without_deficit, KNOWN))
+    assert bars["peers_ev_to_ebitda"]["reason"] is None and bars["peers_ev_to_ebitda"]["figures"]["basis"] == beside.BASIS_ENTERPRISE
+    assert bars["own_multiples"]["figures"]["weakness"] == beside.OWN_WEAKNESS
 
 
 def test_own_multiples_and_analysts_targets_stay_without_figures_and_name_what_is_missing() -> None:
@@ -410,6 +519,8 @@ def test_without_three_years_or_the_last_twelve_months_there_is_no_entry_and_the
     own_handed(splits=[["2023-01-10", "0"]]), own_handed(splits=[["2023-01-10", "4"], ["2023-01-10", "2"]]), own_handed(splits=[["2023-01-10"]]),
     own_handed(years=[own_years()[0] | {"fiscal_year": 2025 - at} for at in range(0)] + [{**own_years()[0], "fiscal_year": 1900 + at} for at in range(beside.MOST_YEAR_ROWS + 1)]), "all",
 ])
-def test_own_years_of_another_shape_are_refused_whole(own: Any) -> None:
-    got = asked(own=own)
-    assert "lab" not in got and got["answer"]["cases"] == {} and got["answer"]["refusals"][0]["id"] == "request"
+def test_own_years_of_another_shape_cost_only_their_own_entry_which_says_why(own: Any) -> None:
+    bars = stands(asked({"closes": closes()}, handed(), own=own))
+    bar = bars["own_multiples"]
+    assert bar["low"] is None and bar["reason"].startswith("The company's yearly figures and year-end closes handed to the calculation could not be read: The company's own years")
+    assert bars["peers_ev_to_ebitda"]["reason"] is None and bars["price_range_52_weeks"]["reason"] is None

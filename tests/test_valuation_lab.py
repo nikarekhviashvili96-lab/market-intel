@@ -115,6 +115,41 @@ def test_the_return_on_capital_is_on_average_capital_for_every_year_and_the_engi
 
 
 # ----------------------------------------------------------------------------------------------- c. cost of capital
+def test_the_forecasts_return_is_the_rows_own_profit_after_tax_over_average_capital_in_loss_years_too() -> None:
+    """A reader redoes it from the row: operating profit after tax over the mean of the capital at the start and at the end. In a loss
+    year the profit after tax is not operating profit less tax at the year's rate, so the return is made from the row's own figure."""
+    losses = 0
+    for ticker, one in SAMPLE.items():
+        got = service_answer({**one["request"], "settings": {"searches": False, "lab": ["views"]}}, KNOWN)
+        for case in (got.get("lab") or {"views": {"cases": {}}})["views"]["cases"].values():
+            if case["forecast"] is None:
+                continue
+            opening = None
+            for year in case["forecast"]["years"]:
+                capital, nopat, earned = D(year["invested_capital"]["exact"]), D(year["nopat"]["exact"]), year["return_on_capital"]
+                if opening is not None and earned is not None:
+                    assert abs(D(earned["exact"]) - nopat / ((opening + capital) / 2) * 100) < APART, (ticker, year["year"])
+                    by_rate = D(year["operating_profit"]["exact"]) * (1 - D(year["tax_rate"]["exact"]) / 100)
+                    losses += nopat < 0 and abs(by_rate - nopat) > APART
+                opening = capital
+    assert losses > 0  # the sample holds such years
+
+
+def test_the_moves_of_the_cost_of_capital_say_that_the_return_on_new_capital_stays_bases() -> None:
+    """SPEC-0027 §4g: the bar, the table and "one input at a time" keep the return on new capital at Base's; the slider lets it follow."""
+    got = lab_of("MSFT", ("views", "one_at_a_time"))
+    words = "the return on new capital after the last forecast year stays at Base's"
+    bar = bars(got)["dcf_cost_and_growth"]
+    assert words in bar["how"] and "slightly different value" in bar["how"]
+    said = got.lab["views"]["cost_and_growth_said"]
+    assert words in said and "slider" in said and "slightly different value" in said
+    by_id = {line["id"]: line for line in got.lab["one_at_a_time"]["lines"]}
+    assert words in by_id["wacc"]["moved_to"] and "slightly different value" in by_id["wacc"]["moved_to"] and by_id["wacc"]["moved_to"].startswith("half a point down and up")
+    assert by_id["growth_forever"]["moved_to"] == "half a point down and up"
+    assert [by_id["wacc"][end]["value"].text for end in ("low", "high")] == ["365.62", "318.93"]  # the specification's values stay
+    assert (bar["low"].text, bar["high"].text) == ("316.49", "370.40")
+
+
 def test_every_step_of_the_cost_of_capital_follows_from_its_operands() -> None:
     got = lab_of("MSFT", ("views",))
     cost = got.lab["views"]["cases"]["base"]["cost_of_capital"]
@@ -325,7 +360,7 @@ def test_the_service_hands_the_lab_out_beside_the_answer_and_only_when_asked() -
     assert "lab" not in plain and "lab" not in plain["answer"]
     got = asked_of("ZZFORG", {"searches": False, "lab": ["views"]})
     assert got["answer"] == plain["answer"] and set(got["lab"]) == {"parts", "views"}
-    assert set(got["lab"]["views"]) == {"return_on_capital_basis", "cases", "scenarios", "football_field", "history"}
+    assert set(got["lab"]["views"]) == {"return_on_capital_basis", "cases", "scenarios", "football_field", "history", "cost_and_growth_said"}
     json.dumps(got)  # plain all the way down
     alone = asked_of("ZZFORG", {"searches": False, "lab": ["one_at_a_time", "growth_by_margin"]})
     assert set(alone["lab"]) == {"parts", "one_at_a_time", "growth_by_margin"}
