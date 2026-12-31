@@ -139,6 +139,9 @@ class Settings:
     # this figure. Examples §4k (second), §4m (b) and (d) hold it at 12% while the cost of capital moves; in a real
     # valuation it stays None and the suggestion is the rule's, the cost of capital in use (§4d).
     return_new_capital: Any = None
+    # The valuation lab (lab.py): None for none, or a list of the parts wanted, of "views", "one_at_a_time" and
+    # "growth_by_margin". It stands beside the answer and changes no value of it.
+    lab: Any = None
 
 
 MULTIPLES = ("ev_to_ebitda", "ev_to_revenue", "price_to_earnings")  # §4i: stage 1's three measures
@@ -515,6 +518,7 @@ class Answer:
     order: Order | None = None  # §4e: None when the values come out as Bear, Base, Bull
     keeps_return: Any = None  # a KeepsReturn: Base if new capital kept the return of the last forecast year
     gap: Any = None  # a Gap, only where Base stands more than 25% from the price
+    lab: Any = None  # the figures of the valuation lab (lab.py), only where the setting `lab` asks for them
 
 
 def to_plain(node: Any) -> Any:

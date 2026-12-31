@@ -280,6 +280,37 @@ def one_line_each(notes: list[dict[str, Any]], warnings: list[dict[str, Any]], c
     return kept
 
 
+NOT_STORED_YEAR = "A figure this needs is not stored for the year."
+NO_YEAR_BEFORE = "It needs the year before, which is not stored."
+
+
+def history(stored: Stored, engine: Any) -> dict[str, Any]:
+    """The lab's five newest years of history, oldest first, on the forecast's own lines: money in millions of dollars, rates in
+    percent, the return on invested capital on the year's average capital (the forecast's basis in the lab). A cell that cannot be
+    made is null, with its reason under the line's name and `_reason`; never a nought."""
+    years = stored.years
+    out = []
+    with exact():
+        for at in range(max(0, len(years) - 5), len(years)):
+            year = years[at]
+            income, tax = year.operating_income_used, year.tax_rate_used
+            nopat = None if income is None or tax is None else income * (1 - tax / 100)
+            capital = rules.invested_capital(stored, at)
+            before = rules.invested_capital(stored, at - 1) if at >= 1 else None
+            reinvested = None if capital is None or before is None else capital - before
+            cells = (("revenue", year.revenue, 0), ("growth", rules.growth_of(years, at), 1), ("margin", rules.margin_of(years, at), 1),
+                     ("operating_profit", income, 0), ("tax_rate", tax, 1), ("nopat", nopat, 0), ("reinvestment", reinvested, 0),
+                     ("free_cash_flow", None if nopat is None or reinvested is None else nopat - reinvested, 0), ("invested_capital", capital, 0),
+                     ("sales_to_capital", rules.sales_to_capital_of(stored, at), 2), ("return_on_capital", rules.return_on_capital_of(stored, at), 1))
+            line: dict[str, Any] = {"fiscal_year": year.fiscal_year, "end": year.end.isoformat()}
+            for name, value, digits in cells:
+                line[name] = None if value is None else engine.to_plain(engine.numbers.num(value, digits))
+                needs_before = name in ("growth", "reinvestment", "free_cash_flow", "sales_to_capital", "return_on_capital")
+                line[f"{name}_reason"] = None if value is not None else NO_YEAR_BEFORE if needs_before and at == 0 else NOT_STORED_YEAR
+            out.append(line)
+    return {"years": out, "free_cash_flow_said": "Operating profit after tax less the change of invested capital in the year."}
+
+
 def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
     """What the service answers. `plain`: {"document": the stored document, "market": {"close", "close_day", "risk_free"
     (percent), "risk_free_day", "today"}, each a text or null, "values": the owner's own values in the form of §4m
@@ -287,6 +318,8 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
     Gives the kind of company, what is missing, the rules' suggestions with their reasons (the reasons
     of what has no suggestion apart), and under `answer` the engine's
     own plain answer; the rules' warnings stand in its `notes`. What cannot be read is refused in words, in the same shape.
+    With the setting `lab` (a list of "views", "one_at_a_time", "growth_by_margin": ingest/valuation/lab.py) the lab's figures stand
+    under `lab`, beside the answer, with the history of the forecast's lines under its views; without it there is no such key.
     Never raises for what `plain` says."""
     try:
         if not isinstance(plain, dict):
@@ -312,6 +345,9 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
             request[name] = plain[key]
     result = engine.to_plain(engine.value_of_document(request))
     result["notes"] = one_line_each(result["notes"], result["warnings"], result["cases"])
+    lab = result.pop("lab", None)  # beside the answer, and only where it was asked for: the answer keeps its shape
+    if isinstance(lab, dict) and "views" in lab:
+        lab["views"]["history"] = history(stored, engine)
     growth = next((far for far in found.far_outside if far.driver == "growth"), None)
     return {"kind": engine.to_plain(found.kind), "missing": list(found.missing),
             "price_day": in_words(market["close_day"]) if market["close_day"] else None,
@@ -319,4 +355,4 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
             "suggestions": [{"id": one.id, "case": one.case, "value": str(one.value), "why": one.why, "source": one.source, "date": one.date}
                             for one in found.suggestions],
             "reasons": engine.to_plain(list(found.reasons)),
-            "far_outside": engine.to_plain(list(found.far_outside)), "answer": result}
+            "far_outside": engine.to_plain(list(found.far_outside)), "answer": result, **({} if lab is None else {"lab": lab})}

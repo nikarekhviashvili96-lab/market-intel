@@ -194,3 +194,38 @@ NAMES = {
     "pension_deficit": "Pension and other retirement deficits", "preferred_shares": "Preferred shares",
     "minority_interests": "Non-controlling interests", "share_count": "The number of shares",
 }
+
+# ------------------------------------------------------------------------------- the valuation lab (lab.py)
+LAB_RETURN_BASIS_SAID = ("Operating profit after tax of the year, over the mean of the invested capital at the start and at the "
+                     "end of that year.")
+
+LAB_NO_VALUE = "Base has no value of one share."
+LAB_NO_CAPITAL = "The mean of the invested capital at the start and at the end of the year is not above zero."
+LAB_NO_SUGGESTION = "The rules give no value of this input for that case."
+LAB_TYPED = "Years of this input are typed for Base, so its slider is not what Base uses."
+LAB_SAME = "Base uses this value already."
+LAB_NO_PEERS = "No confirmed peers are given."
+LAB_NOT_STORED = {
+    "ev_to_ebit": "No EV/EBIT of the peers is stored: stage 1 stores EV/EBITDA, EV/Sales and P/E.",
+    "own_multiples": "The company's own multiples of the last five years are not in the calculation's reach: it is "
+                     "handed the newest close only, not the closes of earlier years.",
+    "price_range_52_weeks": "The closes of the last 52 weeks are not in the calculation's reach: it is handed the "
+                            "newest close only.",
+    "analyst_targets": "No analysts' targets are stored.",
+}
+LAB_HOW = {
+    "dcf_cases": "The value of one share in the Bear, Base and Bull cases; the middle is Base.",
+    "dcf_cost_and_growth": "Base again with the cost of capital and growth for ever each moved by half a point up and down: the "
+                           "lowest and the highest of the nine valuations; the middle is Base. The value is carried to the day of "
+                           "the price at Base's own rate.",
+    "economic_profit": "Capital in place plus the present value of the returns above its cost, counted at the end of each year. "
+                       "It must equal the discounted cash flows under the same assumptions and the same timing.",
+    "peers_quartiles": "The company's own figure times the confirmed peers' multiple: lower quartile, median, upper quartile.",
+    "own_multiples": "The company's own multiples of the last five years.",
+    "orientation": "For orientation only: no valuation.",
+    "peers_ends": "The company's own figure times the confirmed peers' multiple: with fewer than four peers, the lowest, the "
+                  "median and the highest.",
+}
+LAB_PEER_BASIS = ("The peers' multiples as stage 1 stores them and the company's own figures of the same period; from enterprise "
+              "value to one share by the lines and the share count stage 1 used at the stored close, not by the bridge and the "
+              "count of the discounted cash flows.")

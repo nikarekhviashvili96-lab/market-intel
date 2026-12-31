@@ -6,7 +6,7 @@
 // commas, or "all") the page is as it was and the route says "not found".
 import { createHmac } from "node:crypto";
 import { formatDate } from "@/lib/format";
-import { readValuation, type Mine } from "./valuation";
+import { readLab, readValuation, type LabPart, type Mine, type TypedYears } from "./valuation";
 
 export const SERVICE_PATH = "/api/valuation_service";
 /** The base value's name in the hosting account; the same in the Python file. */
@@ -76,16 +76,30 @@ export function forPage(raw: unknown): object {
   const { kind, missing, price_day, growth_cut_cases, suggestions, reasons: without, answer } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   // the values of the suggestions stand in the answer, as the engine's text; their reasons stand here alone, with those of what has none
   const reasons = Array.isArray(suggestions) && Array.isArray(without) ? [...suggestions, ...without].map(({ id, case: of, why, source, date = null }: Record<string, unknown>) => ({ id, case: of, why, source, date })) : null;
-  return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer) };
+  // the lab stands beside the answer, whole: its views show the working that the block on the company's page leaves out
+  const { lab } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer), ...(lab === undefined ? {} : { lab }) };
 }
+
+/** The owner's values as the calculation takes them (SPEC-0027 §4m): typed years stand under their case, beside its sliders. */
+export function valuesOf(mine: Mine, years: TypedYears | null): Record<string, unknown> {
+  if (!years || Object.keys(years.years).length === 0) return mine;
+  return { ...mine, [years.case]: { ...mine[years.case], years: years.years } };
+}
+
+/** The settings of a request. The searches stay on for the lab too: the page's strict reading of the answer refuses one without them
+ *  (`readValuation`, "the site always asks for it"). The calculation alone, measured on 2026-12-31 for Microsoft: the answer with the
+ *  searches 0.15 s, without 0.03 s; on top of it the views under 0.01 s, one input at a time 0.01 s, growth against margin 0.05 s. */
+export const settingsOf = (lab: LabPart[] | null): Record<string, unknown> => (lab ? { searches: true, lab } : { searches: true });
 
 export type Calculated = { ok: true; answer: object } | { ok: false; why: string };
 
-export async function calculate({ origin, cookie, inputs, mine, stop }: { origin: string; cookie: string; inputs: StoredInputs; mine: Mine; /** The page asked again or went away. */ stop: AbortSignal }): Promise<Calculated> {
+export async function calculate({ origin, cookie, inputs, mine, stop, years = null, lab = null }: { origin: string; cookie: string; inputs: StoredInputs; mine: Mine; /** The page asked again or went away. */ stop: AbortSignal; /** Years typed for one case. */ years?: TypedYears | null; /** The parts of the lab asked for; none: the block's own answer, with the searches. */ lab?: LabPart[] | null }): Promise<Calculated> {
   const base = baseValue();
   if (!base) return { ok: false, why: "the calculation is not set up on this site" };
   // `searches`: with what the price implies (0.3 to 0.9 s, not 0.1 s). All in one request: one change of a slider asks once (the owner, 2026-12-31)
-  const body = JSON.stringify({ ...inputs, settings: { searches: true }, ...(Object.keys(mine).length ? { values: mine } : {}) });
+  const values = valuesOf(mine, years);
+  const body = JSON.stringify({ ...inputs, settings: settingsOf(lab), ...(Object.keys(values).length ? { values } : {}) });
   const time = String(Math.floor(Date.now() / 1000));
   const headers: Record<string, string> = { "content-type": "application/json", "x-valuation-time": time, "x-valuation-signature": sign(base, time, body) };
   if (cookie) headers.cookie = cookie;
@@ -100,6 +114,7 @@ export async function calculate({ origin, cookie, inputs, mine, stop }: { origin
   const answer = forPage(raw);
   try {
     readValuation(answer); // the same strict reading as in the browser: a wrong shape stops here
+    if ("lab" in answer) readLab(answer.lab);
   } catch {
     return { ok: false, why: "the answer was not in the expected form" };
   }

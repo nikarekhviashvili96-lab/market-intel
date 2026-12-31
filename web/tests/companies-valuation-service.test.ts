@@ -122,6 +122,27 @@ describe("the request and its answer", () => {
     expect(said).toEqual(sampleAnswer("ZZFORG", { base: { growth: "12" } }));
     expect(JSON.stringify(said)).not.toContain(BASE);
   });
+  it("the lab's parts and typed years are checked, sent on under the same signature, and the lab comes back beside the answer (D-772)", async () => {
+    const lab = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-lab-sample.json"), "utf8")) as { whole: { lab: object } };
+    answer = () => Response.json(lab.whole);
+    const years = { case: "base", years: { margin: { "10": "19" } } };
+    const got = await press({ company: COMPANY, mine: { base: { growth: "12" } }, years, lab: ["growth_by_margin", "views"] });
+    expect(got.status).toBe(200);
+    const [{ headers, body }] = sent;
+    expect(headers.get("x-valuation-signature")).toBe(sign(BASE, headers.get("x-valuation-time")!, body));
+    const asked = JSON.parse(body);
+    expect(asked.settings).toEqual({ searches: true, lab: ["views", "growth_by_margin"] });
+    expect(asked.values).toEqual({ base: { growth: "12", years: { margin: { "10": "19" } } } });
+    expect(Object.keys(asked).sort()).toEqual(["document", "market", "settings", "values"]);
+    expect((await got.json()).lab).toEqual(lab.whole.lab);
+    // a lab that is not in the expected form stops at the site's server
+    answer = () => Response.json({ ...lab.whole, lab: { parts: ["views"] } });
+    expect((await press({ company: COMPANY, mine: {}, lab: ["views"] })).status).toBe(502);
+    sent = [];
+    for (const wrong of [{ lab: ["everything"] }, { lab: [] }, { lab: "views" }, { years: { case: "base", years: { cash: { "1": "5" } } } }, { years: { case: "base", years: { growth: { "11": "5" } } } }, { years: [] }])
+      expect((await press({ company: COMPANY, mine: {}, ...wrong })).status).toBe(400);
+    expect(sent).toEqual([]); // refused before anything is asked
+  });
   it("keeps nothing between requests, and reads the document, the close and the yield alone", async () => {
     await press();
     await press();

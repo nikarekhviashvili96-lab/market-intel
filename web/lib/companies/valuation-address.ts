@@ -1,6 +1,6 @@
 // The owner's own assumptions in the page's address (SPEC-0027 REQ-2703, §4m "The address"): fixed ids and numbers, nothing else, so a
 // reload or a copied link gives the same values. A value of the owner's stays the text he gave: the engine reads it exactly.
-import { CASES, DRIVERS, SHARED, type Case, type Driver, type Field, type Line, type Mine } from "./valuation";
+import { CASES, DRIVERS, SHARED, type Case, type Driver, type Field, type Line, type Mine, type TypedYears } from "./valuation";
 
 export type Slider = Driver | "wacc_direct";
 export const SLIDERS: readonly Slider[] = [...DRIVERS, "wacc_direct"];
@@ -161,4 +161,24 @@ export function readMine(raw: unknown): Mine | null {
     }
   }
   return inUse(mine, from);
+}
+
+/** Typed years as they arrive in a request, for one case (SPEC-0027 §4m rule 7): {case, years: {driver: {year: value}}}, the year "1" to
+ *  "10". Outside input, checked as every other value of the owner's is; the engine judges the numbers themselves. null: something is
+ *  not of the list. */
+export function readYears(raw: unknown): TypedYears | null {
+  const isPart = (one: unknown): one is Record<string, unknown> => typeof one === "object" && one !== null && !Array.isArray(one);
+  if (!isPart(raw) || Object.keys(raw).some((key) => key !== "case" && key !== "years") || !isPart(raw.years)) return null;
+  const which = CASES.find((known) => known === raw.case);
+  if (!which) return null;
+  const years: TypedYears["years"] = {};
+  for (const [id, byYear] of Object.entries(raw.years)) {
+    const driver = DRIVERS.find((known) => known === id);
+    if (!driver || !isPart(byYear)) return null;
+    for (const [year, value] of Object.entries(byYear)) {
+      if (!/^([1-9]|10)$/.test(year) || typeof value !== "string" || !isValue(driver, value)) return null;
+      years[driver] = { ...years[driver], [year]: value };
+    }
+  }
+  return { case: which, years };
 }

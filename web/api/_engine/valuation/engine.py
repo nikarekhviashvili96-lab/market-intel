@@ -184,13 +184,20 @@ def value(request: Request) -> Answer:
             from .peers import check  # §4i: beside the headline, after it, and with no way into it (identity 9)
 
             answer = replace(answer, peer_multiples=check(request.peers, made[0].growth_at if made else None))
+        if made and isinstance(request.settings, Settings) and request.settings.lab:
+            from . import lab  # beside the answer, after it: the lab reads the answer and changes no value of it
+
+            try:
+                answer = replace(answer, lab=lab.build(made[0], answer, lab.read_parts(request.settings.lab) or ()))
+            except ArithmeticError:
+                answer = replace(answer, lab={"parts": [], "reason": NO_RESULT})
         return answer
 
 
 # What a request that arrives as a document may say. `return_new_capital`, `years` and `growth_years` are not among
 # the settings: they are the hand examples' own, and only code that builds a `Settings` itself can set them
 # (reviews of 2026-12-30). A valuation asked for by a document has ten years, five of them of growth.
-SETTINGS_OF_A_DOCUMENT = ("money_digits", "implied_driver", "searches")
+SETTINGS_OF_A_DOCUMENT = ("money_digits", "implied_driver", "searches", "lab")
 
 
 def request_from_document(plain: Any) -> tuple[Request | None, tuple[Refusal, ...]]:
@@ -443,6 +450,10 @@ def _value(request: Request, made: list[Any]) -> Answer:
             refuse("implied_driver", NOT_AN_INPUT.format(id="implied_driver"))
         if settings.searches is not True and settings.searches is not False:
             refuse("searches", NOT_AN_INPUT.format(id="searches"))
+        from .lab import read_parts
+
+        if read_parts(settings.lab) is None:
+            refuse("lab", NOT_AN_INPUT.format(id="lab"))
     if general:
         return Answer(refusals=tuple(general), warnings=(), cases=blank)
     if figures.financial is not False:
