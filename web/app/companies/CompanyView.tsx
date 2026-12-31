@@ -74,6 +74,7 @@ function Figure({ tile: { row, text, words, change, points, from, to } }: { tile
       <span className={words ? "type-card-title" : KPI_VALUE} data-tile={row.id}>
         {text}
       </span>
+      {row.cells.at(-1)?.calculated ? <span className="type-meta -mt-1 text-ink-2">calculated</span> : null}
       <span className="type-meta min-h-[17px] text-ink-2">{change}</span>
       {points.length ? <Spark points={points} /> : null}
       <span aria-hidden="true" className="type-meta flex justify-between text-ink-3">

@@ -44,7 +44,7 @@ export type Quarters = {
   /** The version of a measure's definition in a quarter, by its end; and the day of the close it uses. */
   stands: (id: string, end: string) => QuarterRow | undefined;
 };
-const LAST = 8;
+export const LAST = 8;
 
 export const NO_QUARTERS = "Quarters come with the next reading";
 export const QUARTERS_UNREAD = "The quarters cannot be shown now: they could not be read";
@@ -53,12 +53,12 @@ export const NO_VALUE = "No quarter of this company has a figure that can be sho
 export const whyNone = ({ quarters }: Pick<Stored, "quarters">): string | null =>
   quarters === null ? QUARTERS_UNREAD : !quarters?.length ? NO_QUARTERS : quarters.some((q) => q.value !== null) ? null : NO_VALUE;
 
-/** null when the company has no quarters to show (`whyNone`). A report is named by its place in `reportOrder`, as in ./view. */
-export function buildQuarters(stored: Stored): Quarters | null {
+/** The newest `last` quarters; null when the company has none to show (`whyNone`). A report is named by its place in `reportOrder`, as in ./view. */
+export function buildQuarters(stored: Stored, last = LAST): Quarters | null {
   if (whyNone(stored)) return null;
   const placeOf = new Map(reportOrder(stored).map((d, i) => [d.id, i]));
   const all = stored.quarters ?? [];
-  const periods = [...new Map(all.map((q) => [q.quarter_end, q])).values()].sort((a, b) => a.quarter_end.localeCompare(b.quarter_end)).slice(-LAST)
+  const periods = [...new Map(all.map((q) => [q.quarter_end, q])).values()].sort((a, b) => a.quarter_end.localeCompare(b.quarter_end)).slice(-last)
     .map((q): Period => ({ key: q.quarter_end, year: null, head: `Q${q.quarter} FY${q.fiscal_year}`, name: `Quarter ${q.quarter} of fiscal ${q.fiscal_year}, ended ${formatDate(q.quarter_end)}`, start: q.quarter_start, end: q.quarter_end }));
   const at = new Map(all.map((q) => [`${q.kind}|${q.item_id}|${q.quarter_end}`, q]));
   const measure = (id: string, end: string): QuarterRow | undefined => at.get(`measure|${id}|${end}`);

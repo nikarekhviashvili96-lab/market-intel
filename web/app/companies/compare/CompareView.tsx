@@ -282,6 +282,7 @@ export default function CompareView({ compare, choice, companies, waiting = [], 
                 <Link key={row.id} href={to({ angle: id })} className={cn(CARD, "flex flex-col gap-2 hover:bg-ctl-hover max-sm:p-2.5", row.id === lead?.id && "max-sm:hidden")} data-glance={row.id}>
                   {/* on a phone the picture of the open angle is the chart directly under this row: it is not drawn twice */}
                   <span className={KPI_LABEL}>{row.label}</span>
+                  {row.over ? <span className="type-meta -mt-1 leading-tight text-ink-2">{row.over}</span> : null}
                   <Bars row={row} columns={columns} small />
                 </Link>
               ))}

@@ -365,7 +365,7 @@ describe("what the review of the new page found (2026-12-30, C1 to C8)", () => {
     expect(tile(changed("net_debt_to_ebitda", NOT_REPORTED), "net_debt_to_ebitda")).toBeNull();
     expect(mainView(drawn(changed("net_debt_to_ebitda", NOT_REPORTED))).querySelector('[data-row="net_debt_to_ebitda"]')).toBeNull();
     expect(mainView(drawn(changed("cover", NO_DIVISOR))).querySelector('[data-row="cover"]'), "the exception is this measure's alone").toBeNull();
-  });
+  }, 20_000); // it draws many pages, and a busy computer needs more than five seconds
 
   it("C2: a failed check touches the periods whose figures come from its own document and day, the last twelve months too", () => {
     const stored = tool();

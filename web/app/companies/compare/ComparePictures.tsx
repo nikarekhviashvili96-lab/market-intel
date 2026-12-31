@@ -58,7 +58,10 @@ export function Bars({ row, columns, small = false }: { row: CompareRow; columns
               <span className="absolute inset-y-[-3px] border-l border-ctl-border" style={{ left: `${bar.zero}%` }} />
               <span data-bar={column.short} data-value={cell.value} className="absolute inset-y-0 rounded-[2px]" style={{ left: `${bar.left}%`, width: `${bar.width}%`, background: LOOKS[column.place].colour }} />
             </span>
-            <span className={cn("text-right whitespace-nowrap tabular-nums", small ? "type-meta" : "text-[13px]", cell.best && "font-semibold")}>{cell.text}</span>
+            <span className={cn("text-right whitespace-nowrap tabular-nums", small ? "type-meta" : "text-[13px]", cell.best && "font-semibold")}>
+              {cell.text}
+              {cell.note ? <span className="type-meta block font-normal text-ink-2">{cell.note}</span> : null}
+            </span>
           </>
         )}
       </>
@@ -78,6 +81,7 @@ export function Bars({ row, columns, small = false }: { row: CompareRow; columns
     <figure className="flex min-w-0 flex-col gap-1 max-sm:gap-2 max-sm:px-3" data-testid="compare-chart">
       <figcaption className="type-meta text-ink-2">
         <ExplainButton label={row.label} words={row.words} details={row.cells.map((c) => c.detail)} />
+        {row.over ? <span className="block">{row.over}</span> : null}
       </figcaption>
       <p className="sr-only">{said(row, columns)}</p>
       <div className="flex flex-col max-sm:gap-1">{lines}</div>

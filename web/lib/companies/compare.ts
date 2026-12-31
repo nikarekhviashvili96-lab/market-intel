@@ -10,7 +10,7 @@ import { parseCompany, type CompanyRow, type Definition, type MeasureRow, type S
 import { best } from "./peer-rules";
 import { annualOnly, everyMeasure, VIEWS, type View } from "./periods";
 import { calculated, NONE, playbookOf } from "./playbooks";
-import { buildQuarters, match, MOST_APART, NO_QUARTERS, NO_VALUE, QUARTERS_UNREAD, whyNone, type Quarters } from "./quarters";
+import { buildQuarters, LAST, match, MOST_APART, NO_QUARTERS, NO_VALUE, QUARTERS_UNREAD, whyNone, type Quarters } from "./quarters";
 import { buildPage, MEASURE_ORDER, NO_DIVISOR, NO_MEANING, type Detail, type Page, type Period, type Report } from "./view";
 import { NOT_CALCULATED, oneUnit, SHORT_REASONS, upper, type Unit } from "./words";
 
@@ -151,7 +151,7 @@ export function buildCompare(chosen: readonly Stored[], period: View): Compare {
   const all = chosen.map((stored, place): One => {
     const { company } = stored;
     const page = fits(company) && stored.measures.length ? buildPage({ ...everyMeasure(period === "twelve" ? stored : annualOnly(stored)), reading: null, checks: [] }) : null;
-    const quarters = quarterly && page ? buildQuarters(stored) : null;
+    const quarters = quarterly && page ? buildQuarters(stored, Infinity) : null; // all of them: only the company that leads is cut to eight
     const shown = page && !quarterly ? (page.twelve ?? page.years.at(-1) ?? null) : null;
     const from = reports.length;
     reports.push(...(page?.reports ?? []));
@@ -167,7 +167,7 @@ export function buildCompare(chosen: readonly Stored[], period: View): Compare {
   // the quarters side by side by the calendar: the first company that has any leads
   const lead = all.find((one) => one.quarters);
   if (lead) {
-    const led = lead.quarters!.periods.map((p) => p.end);
+    const led = lead.quarters!.periods.slice(-LAST).map((p) => p.end);
     for (const one of all) {
       const own = one.quarters?.periods ?? [];
       const ends = one === lead ? led : match(led, own.map((p) => p.end));
@@ -244,8 +244,10 @@ export function buildCompare(chosen: readonly Stored[], period: View): Compare {
   const byQuarter = (id: string): ByQuarter[] => {
     const rows = lead!.seats.map((_, at) => rowsOf([id], at)[0] as CompareRow | undefined);
     const row = rows.find((one) => one);
-    return row ? [{ row, places: lead!.seats.map((seat, at) => ({ head: seat!.head, end: seat!.end, ends: all.map((one) => one.seats[at]?.end ?? null), row: rows[at] ?? { ...row, cells: all.map((one) => cellOf(one, id, at)) } })) }] : [];
+    return row ? [{ row, places: lead!.seats.map((seat, at) => ({ head: `${lead!.column.short} ${seat!.head}`, end: seat!.end, ends: all.map((one) => one.seats[at]?.end ?? null), row: rows[at] ?? { ...row, cells: all.map((one) => cellOf(one, id, at)) } })) }] : [];
   };
+
+  const byPlace = lead ? Object.fromEntries([...idsOf].map(([id, ids]) => [id, ids.flatMap(byQuarter)])) : null; // before `failed` is said: it fills `hidden`
 
   const read = all.filter(({ page, shown }) => page?.years.length && (!quarterly || shown));
   const same = period === "twelve" ? read.filter(({ page }) => page!.twelve === null).map(({ column }) => column.short) : [];
@@ -268,7 +270,7 @@ export function buildCompare(chosen: readonly Stored[], period: View): Compare {
     failed: hidden.size ? `An audit check failed, so the figures that rest on it are left empty here: ${failedOf(hidden)}.` : null,
     angles,
     glance: GLANCE.flatMap(({ angle, measure }) => angles[angle]?.filter((row) => row.id === measure).map((row) => ({ angle, row })) ?? []),
-    quarters: lead ? { lead: `${lead.column.name}${/s$/i.test(lead.column.name) ? "’" : "’s"}`, angles: Object.fromEntries([...idsOf].map(([id, ids]) => [id, ids.flatMap(byQuarter)])) } : null,
+    quarters: lead ? { lead: `${lead.column.name}${/s$/i.test(lead.column.name) ? "’" : "’s"}`, angles: byPlace! } : null,
     industry: shared?.title ?? null,
     reports,
     more: all.map(({ column, page, from }) => ({ short: column.short, href: column.href, period: column.periodName, reports: (page?.reports ?? []).map((_, i) => i + from) })),
