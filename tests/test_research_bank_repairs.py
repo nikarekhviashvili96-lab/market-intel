@@ -155,11 +155,11 @@ def test_two_sources_that_disagree_are_both_named_at_the_figure() -> None:
 
 
 def test_the_dollar_value_is_calculated_from_the_figure_in_the_row_above_it() -> None:
-    shown, other = stored("assets", "900", "2025", id="f1"), {**stored("assets", "750", "2025-12-31", id="f2", document=2), "scope": None}
+    shown, other = stored("assets", "900", "2026", id="f1"), stored("assets", "750", "2025-12-31", id="f2", document=2)
     rate = stored("usd_rate", "450", "2025-12-31", "none", id="f3")
     made = bank_tables.tables([shown, other, rate])
     assert key(made, "assets")["field"] == "f1" and made["calculated"] == []
-    assert key(made, "assets_usd")["reason"] == "not calculated: total assets is of 2025 and the exchange rate of 2025-12-31"
+    assert key(made, "assets_usd")["reason"] == "not calculated: total assets is of 2026 and the exchange rate of 2025-12-31"
 
 
 # ── 12. what no table shows ────────────────────────────────────────────────────────────────────────────────────────
@@ -205,3 +205,112 @@ def test_the_runs_day_is_the_day_its_last_document_was_opened() -> None:
     assert check.Record({}, []).day is None
     made = banking.tables([{"field": later}, {"field": now}, {"id": "s1"}], check.Record({}, [], day=TODAY), {})
     assert key(made, "deposit_limit")["field"] == "f2" and fields.parsed(TODAY)
+
+
+# ── the check of a field (fields.py) ───────────────────────────────────────────────────────────────────────────────
+REVIEW = """Bank of Sylvania. Banking sector review, 2025
+Total assets of the banking sector were 1.234 billion pesos on 31 December 2025.
+Gross domestic product was 2.5 billion pesos in 2025.
+Assets of Firefly Bank were 300 billion pesos at the end of 2025.
+The deposit insurance limit will rise to 100 thousand pesos from 1 January 2028; it is 50 thousand pesos in 2026.
+The capital adequacy ratio of banks fell to 18.4 per cent in 2025 from 19.0 per cent in 2024.
+Banking sector indicators, per cent
+Indicator | 2023 | 2024 | 2025
+Capital adequacy ratio | 17.1 | 17.9 | 18.4
+Non-performing loans | 4.2 | 3.6 | 3.1
+Assets of banks, 31.12.2025, million pesos
+Bank | Assets | Share, %
+Firefly Bank | 1,234 | 31.0
+Teasdale Bank | 987 | 24.8
+The exchange rate was 450 pesos for one US dollar on average in 2025.
+Total assets of all banks were 900 billion pesos at the end of 2025.
+"""
+COMMAS = """Bank of Sampleland. Review
+Total assets of banks were 1,234 billion pesos at the end of 2025.
+Non-performing loans of banks were 3,1 per cent of loans in 2025.
+"""
+BARE = """Bank of Sampleland. Note
+Total assets of banks were 1,234 billion pesos at the end of 2025.
+Banks, 2025, million pesos
+Item | Amount
+Loans of banks | 2.345
+"""
+POINTS = """Bank of Sampleland. Bulletin
+Total assets of banks were 1.234 billion pesos at the end of 2025.
+Deposits of banks were 1.234.567 million pesos at the end of 2025.
+"""
+ALL = [f"q{n}" for n in range(1, 12)]
+
+
+def judged(text: str, what: str, value: str, starts: tuple[str, ...], date: str | None, **more: Any) -> dict[str, Any]:
+    """The field as the check leaves it: with "rules" when it is left out, with "problems" when it stands."""
+    figure = fields.BY_ID[what]
+    record = check.Record({1: check.Document(1, "https://sylvania.example/1", "Review", "official", len(text), "en")}, [check.Part("reading-1", 1, 0, text)])
+    quote = "\n".join(next(x for x in text.splitlines() if x.startswith(s)) for s in starts)
+    given = {"question": f"q{figure.question}", "what": what, "bank": None, "value": value, "scale": "one", "unit": figure.unit, "currency": "pesos" if figure.unit == "currency" else None,
+             "date": date, "scope": figure.scopes[0], "document": 1, "quote": quote, "translation": None, "method": None, **more}
+    found = fields.check_fields([given], check._Read(record, "reading-1"), ALL)
+    return {**found.fields[0], "problems": found.problems} if found.fields else found.left_out[0]
+
+
+# ── 1. a point or a comma before three digits ──────────────────────────────────────────────────────────────────────
+def test_a_point_before_three_digits_is_a_decimal_one_beside_a_scale_word_or_where_the_document_writes_so() -> None:
+    assets = judged(REVIEW, "assets", "1.234", ("Total assets of the banking",), "2025-12-31", scale="billion")
+    assert fields.amount(assets) == 1_234_000_000 and not assets["problems"]  # never 1,234 billion
+    firefly = judged(REVIEW, "bank_assets", "1,234", ("Firefly Bank |",), "2025-12-31", scale="million", bank="Firefly Bank")
+    assert fields.amount(firefly) == 1_234_000_000  # the document's decimals have points: its comma parts thousands
+    assert fields.amount(judged(POINTS, "assets", "1.234", ("Total assets",), "2025", scale="billion")) == 1_234 * 10 ** 9  # "1.234.567": its points part thousands
+
+
+def test_a_comma_before_three_digits_is_a_decimal_one_where_the_document_writes_decimals_so() -> None:
+    assert fields.amount(judged(COMMAS, "assets", "1,234", ("Total assets",), "2025", scale="billion")) == 1_234_000_000
+
+
+def test_a_mark_nobody_can_read_leaves_the_field_out() -> None:
+    assert judged(BARE, "assets", "1,234", ("Total assets",), "2025", scale="billion")["rules"] == [fields.MARK]
+    assert judged(BARE, "loans", "2.345", ("Loans of banks",), "2025", scale="million")["rules"] == [fields.MARK]  # no scale word beside it
+
+
+# ── 2. the row and the column of a number ──────────────────────────────────────────────────────────────────────────
+def test_the_name_of_a_figure_stands_in_the_numbers_own_row_or_column() -> None:
+    both = ("Capital adequacy", "Non-performing loans |")
+    assert judged(REVIEW, "npl", "18.4", both, "2025")["rules"] == [fields.WHAT]  # the capital row's number
+    npl = judged(REVIEW, "npl", "3.1", both, "2025")
+    assert (npl["amount"], npl["date"], npl["problems"]) == ("3.1", "2025", [])
+    assert judged(REVIEW, "car", "18.4", both, "2025")["amount"] == "18.4"
+
+
+def test_the_name_of_a_bank_stands_in_the_numbers_own_row() -> None:
+    both = ("Firefly Bank |", "Teasdale Bank |")
+    assert judged(REVIEW, "bank_assets", "987", both, "2025-12-31", scale="million", bank="Firefly Bank", scope="one bank")["rules"] == [fields.BANK]
+    assert fields.amount(judged(REVIEW, "bank_assets", "987", both, "2025-12-31", scale="million", bank="Teasdale Bank", scope="one bank")) == 987_000_000
+    assert judged(REVIEW, "bank_share", "24.8", both, "2025-12-31", bank="Firefly Bank", scope="one bank")["rules"] == [fields.BANK]
+
+
+# ── 6. the year behind the amount ──────────────────────────────────────────────────────────────────────────────────
+def test_the_year_that_follows_the_amount_is_its_own() -> None:
+    ratio_line = ("The capital adequacy",)
+    old = judged(REVIEW, "car", "19.0", ratio_line, "2025")
+    assert (old["date"], old["problems"]) == (None, [f"f1: {fields.DATE}"])  # 2025 is nearer, and is the other amount's
+    assert (judged(REVIEW, "car", "19.0", ratio_line, "2024")["date"], judged(REVIEW, "car", "18.4", ratio_line, "2025")["date"]) == ("2024", "2025")
+    limit = ("The deposit insurance",)
+    assert judged(REVIEW, "deposit_limit", "50", limit, "2028-01-01", scale="thousand", scope="none")["date"] is None
+    assert judged(REVIEW, "deposit_limit", "50", limit, "2026", scale="thousand", scope="none")["date"] == "2026"
+    assert judged(REVIEW, "deposit_limit", "100", limit, "2028-01-01", scale="thousand", scope="none")["date"] == "2028-01-01"
+
+
+# ── 7. the end of a year ───────────────────────────────────────────────────────────────────────────────────────────
+def test_the_end_of_a_year_is_its_last_day_and_an_average_of_a_year_is_no_day() -> None:
+    assets = judged(REVIEW, "assets", "900", ("Total assets of all banks",), "2025-12-31", scale="billion")
+    assert (assets["date"], assets["problems"]) == ("2025-12-31", [])
+    rate = judged(REVIEW, "usd_rate", "450", ("The exchange rate",), "2025-12-31", scope="none")
+    assert (rate["date"], rate["problems"]) == ("2025", [f"f1: {fields.DATE_CUT}"])
+    made = bank_tables.tables([{**assets, "id": "f1"}, {**rate, "id": "f2"}])
+    assert made["calculated"] == [] and key(made, "assets_usd")["reason"] == "not calculated: total assets is of 2025-12-31 and the exchange rate of 2025"
+
+
+# ── 12. a sentence of one bank ─────────────────────────────────────────────────────────────────────────────────────
+def test_a_sentence_that_names_one_bank_is_no_figure_of_all_banks() -> None:
+    assert judged(REVIEW, "assets", "300", ("Assets of Firefly",), "2025", scale="billion")["rules"] == [fields.ONE_BANK_SAID]
+    assert fields.amount(judged(REVIEW, "bank_assets", "300", ("Assets of Firefly",), "2025", scale="billion", bank="Firefly Bank", scope="one bank")) == 300 * 10 ** 9
+    assert judged(REVIEW, "car", "18.4", ("The capital adequacy",), "2025")["scope"] == "all banks"

@@ -83,6 +83,39 @@ describe("the page of a banking sector overview", () => {
     expect(own.textContent).not.toContain("18.3%");
   });
 
+  it("two sources that disagree are both at the figure, and a figure for later stands beside the one in force", () => {
+    const [assets] = BODY.banking.key_figures.find((r: Json) => r.label === "Assets to GDP").cell.of;
+    show(withCell("Total assets", { also: [{ ...assets, kind: "another source", shown: "4,900 billion pesos" }, { ...assets, kind: "later", shown: "6,000 billion pesos", date: "2028-01-01" }] }));
+    const beside = within(row("Total assets")).getAllByTestId("research-beside").map((b) => b.textContent);
+    expect(beside[0]).toMatch(/^Another source: 4,900 billion pesos/);
+    expect(beside[1]).toMatch(/^From January 1, 2028: 6,000 billion pesos/);
+    expect(parseReportBody(withCell("Total assets", { also: [{ ...assets, kind: "estimate" }] }))).toBeNull();
+    expect(parseReportBody(withCell("Total assets", { also: [] }))).toBeNull();
+  });
+
+  it("the banks of another date are named in words, with why no share of the largest was calculated", () => {
+    show();
+    expect(screen.getByTestId("research-banks-note").textContent).toBe("Ranked by assets among the banks of December 31, 2025 only. Of another date, and not ranked with them: Teasdale Bank (June 2025).");
+    const copy = structuredClone(BODY);
+    copy.banking.largest_banks.note = null;
+    cleanup();
+    show(copy);
+    expect(screen.queryByTestId("research-banks-note")).toBeNull();
+  });
+
+  it("a mid-year value stands at its ratio with its date, never in a year's column", () => {
+    const copy = structuredClone(BODY);
+    const [figure] = BODY.banking.key_figures.find((r: Json) => r.label === "Assets to GDP").cell.of;
+    const series = copy.banking.soundness.rows[0];
+    series.other_dates = [{ ...figure, shown: "18%", date: "2025-06" }];
+    for (const cell of series.cells) Object.assign(cell, { state: "not found", shown: null, date: null }, { rests_on: undefined, cites: undefined });
+    for (const cell of series.cells) for (const name of ["rests_on", "cites", "press_only", "not_reviewed"]) delete cell[name];
+    show(copy);
+    const first = screen.getAllByTestId("research-ratio")[0];
+    expect(within(first).getByTestId("research-other-date").textContent).toMatch(/^June 2025: 18%/);
+    expect(first.textContent).not.toContain("Not found");
+  });
+
   it("dates as a reader writes them", () => expect(["2025", "2025-Q4", "2025-12", "2025-12-31"].map(dateSaid)).toEqual(["2025", "Q4 2025", "December 2025", "December 31, 2025"]));
 });
 

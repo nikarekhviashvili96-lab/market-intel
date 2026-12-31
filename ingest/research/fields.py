@@ -10,10 +10,15 @@ What stands, and where:
 - The number with its scale and its unit: by `figures.stands`, the one rule for that, in the quoted row or sentence or its
   translation. A table's own cell, its column's heading, its row's heading and the line above the table count as the
   place of the unit. A field that fails here is left out.
-- The name of the figure ("non-performing" for the NPL ratio) and, for a bank's figure, the bank's name: in the quotation,
-  those headings or the translation. Without them the field is left out: a capital ratio is never told as another.
-- The date: its year in the number's own cell, its column's or its row's heading; else the year nearest the number in the
-  quotation; else in the line above the table or in the translation. A month, a day or a quarter that stands nowhere is cut
+- The name of the figure ("non-performing" for the NPL ratio) and, for a bank's figure, the bank's name: for a number of a
+  table in ITS OWN row, its column's heading or the line above the table, never in another row of the quotation; for a
+  number of a sentence in the quotation or the translation. Without them the field is left out: a capital ratio is never
+  told as another, nor one bank's assets as another's. A sentence that names one bank is no figure of all banks.
+- "1.234" and "1,234": the mark is a decimal one where the document writes its decimals with it, and for a point beside a
+  scale word ("1.234 billion"); it parts thousands where the document shows that. Where nobody can tell, the field is left
+  out (`MARK`).
+- The date: its year in the number's own cell, its column's or its row's heading; else the year that follows the amount
+  ("19.0 per cent in 2024"); else the year nearest the number in the quotation; else in the line above the table or in the translation. A month, a day or a quarter that stands nowhere is cut
   off and the year stays. A field whose year stands nowhere keeps its value and loses its date: it is shown as "date not
   confirmed" and takes part in no calculation and no series.
 - The scope: its words in the same places. A scope that does not stand becomes None; the field stays and is calculated
@@ -122,6 +127,7 @@ FIELDS = form.list_of(FIELD, 200)  # a session's answer holds it beside its stat
 # The rules by which a field is left out, and those by which it only loses a part
 FORM, VALUE, WHAT, BANK, METHOD = "field form", "field value", "field what", "field bank", "field method"
 DATE, DATE_CUT, SCOPE = "field date", "field date cut to what stands", "field scope"
+MARK, ONE_BANK_SAID = "field number mark", "field of one bank"
 
 
 @dataclass
@@ -185,6 +191,44 @@ def _table_head(folded: str, at: int) -> list[str]:
     return [x for x in (above, rest[-1] if cells > 1 and rest and len(rest[-1]) <= 200 else "") if x]
 
 
+_DATE_WORDS = r"the|end|close|start|beginning|of|year|fiscal|financial|early|late|mid|first|second|third|fourth|quarter|half|q[1-4]|\d{1,2}(?:st|nd|rd|th)?|jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*"
+# "… per cent in 2024", "… pesos from 1 January 2028", "… at the end of 2025": the year behind an amount, before any other number
+_YEAR_BEHIND = re.compile(rf"[^\d;|\n()]{{0,40}}?\b(?:in|at|of|from|on|for)\s+(?:(?:{_DATE_WORDS})[\s-]+){{0,5}}((?:19|20)\d\d)(?![.,]?\d)", re.IGNORECASE)
+_ONE_BANK = re.compile(r"\b(?:[A-Z][\w'&-]*\s+){1,4}Bank\b(?!\s+of\b)|\bBank\s+of\s+[A-Z]")
+_MANY_BANKS = re.compile(r"\bbanks\b|\bbanking\s+(?:sector|system|industry)|\bcredit\s+institutions\b|\bdeposit[\s-]takers\b", re.IGNORECASE)
+
+
+def _decimal_marks(folded: str) -> frozenset[str]:
+    """The marks this document writes before one, two, or four and more digits: its decimal marks. A date is none."""
+    return frozenset(mark for mark in ".," if re.search(rf"(?<![\d.,])\d+{re.escape(mark)}(?:\d{{1,2}}|\d{{4,}})(?![\d.,])", folded))
+
+
+def _reads(mark: str, folded: str, has_scale_word: bool) -> str | None:
+    """How "1.234" or "1,234" is read in this document: "thousands", "decimal", or None where nobody can tell."""
+    decimal, other = _decimal_marks(folded), "," if mark == "." else "."
+    if mark in figures._thousands(folded) or decimal == {other}:
+        return "thousands"
+    if decimal == {mark} or mark == "." and has_scale_word and not decimal:
+        return "decimal"
+    return None
+
+
+def _own(folded: str, at: int, end: int) -> str | None:
+    """Of a number of a table: the words of its own row, its column's heading and what stands above the table. None for a
+    number of a sentence."""
+    column = _column(folded, at, end)
+    if column is None:
+        return None
+    first, last = folded.rfind("\n", 0, at) + 1, folded.find("\n", end)
+    row = [cell for cell in folded[first:last if last >= 0 else len(folded)].split(" | ") if re.search(r"[^\W\d_]", cell)]
+    return " ".join([*row, column[1], *figures._headings(folded, at, end)])
+
+
+def _sentence(text: str, at: int, end: int, start: int, stop: int) -> str:
+    first, last = text.rfind(". ", start, at), text.find(". ", end, stop)
+    return text[first + 2 if first >= 0 else start:last if last >= 0 else stop]
+
+
 def _years(said: str) -> list[tuple[int, int]]:
     return [(int(m[0]), m.start()) for m in _YEAR.finditer(said)]
 
@@ -197,6 +241,10 @@ def _year_stands(year: int, numbers: Sequence[tuple[int, int]], folded: str, sta
         own = _column(folded, at, to)
         if own and (told := {y for said in own for y, _ in _years(said)}):
             if year in told:
+                return True
+            continue
+        if not own and (behind := _YEAR_BEHIND.match(text, to, end)):
+            if year == int(behind[1]):
                 return True
             continue
         near: dict[int, int] = {}
@@ -223,6 +271,8 @@ def _rest_of_date(date: tuple[int, int, int, int], texts: Sequence[str]) -> str:
         return f"{year}-Q{quarter}" if re.search(told, said, re.IGNORECASE) else str(year)
     if not month:
         return str(year)
+    if month == 12 and day in (0, 31) and re.search(rf"\b(?:end|close)\s+of\s+(?:the\s+year\s+)?{year}\b|\b(?:year-?end|end-?of-?year)[\s-]+{year}\b|\bend-{year}\b", said, re.IGNORECASE):
+        return f"{year}-12-31" if day else f"{year}-12"  # "at the end of 2025" is 31 December 2025
     name = _MONTHS[month - 1]
     in_digits = [(int(m[1]), int(m[3]), int(m[4])) for m in t._DATE.finditer(said) if m[1]] + [(int(m[7]), int(m[6]), int(m[5])) for m in t._DATE.finditer(said) if m[5]]
     if day and ((day, month, year) in in_digits or re.search(rf"\b0?{day}(?:st|nd|rd|th)?\s+{name[:3]}|\b{name[:3]}\w*\.?\s+0?{day}\b", said, re.IGNORECASE)):
@@ -293,20 +343,40 @@ def _judge(given: Mapping[str, Any], read: check._Read, questions: Sequence[str]
             if not figures.stands(said, folded, start, end):
                 continue
             size = figures.amounts(said)[0].size  # the number that is this amount, with the scale its heading gives it
-            numbers = [(at, to) for x in figures.amounts(text[start:end]) for at, to in [(start + x.number_start, start + x.number_end)]
-                       if figures._with_heading(x, figures._headings(folded, at, to)).size == size]
+            there = [(at, to, x) for x in figures.amounts(text[start:end]) for at, to in [(start + x.number_start, start + x.number_end)]
+                     if figures._with_heading(x, figures._headings(folded, at, to)).size == size]
         else:
-            numbers = []
+            there = []
+        numbers = [(at, to) for at, to, _ in there]
         headings = [h for at, to in numbers for h in figures._headings(folded, at, to)] if said is not None else _table_head(folded, start)
         around = " ".join([text[start:end], *headings, translated])
         if figure.unit == "text" and not _holds_name(given["value"], around):
             continue
-        if not re.search(rf"(?<![^\W_])(?:{figure.named})", around, re.IGNORECASE):
-            lost = [WHAT]
+
+        def names(said_there: str) -> str | None:
+            """The rule by which these words do not name the figure or its bank."""
+            if not re.search(rf"(?<![^\W_])(?:{figure.named})", said_there, re.IGNORECASE):
+                return WHAT
+            return BANK if given["bank"] is not None and not _holds_name(given["bank"], said_there) else None
+
+        if not numbers:
+            missed = [names(around)]
+        else:  # a number of a table is named by its own row and column, never by another row of the quotation
+            in_translation = " ".join(line for line in translated.split("\n") if "\n" not in translated or given["value"] in line) if folded != translated else ""
+            missed = [names(f"{own} {in_translation}" if (own := _own(folded, at, to)) is not None else around) for at, to in numbers]
+            if not figure.per_bank and given["scope"] in _OF_BANKS:
+                missed = [rule or (ONE_BANK_SAID if _own(folded, at, to) is None and _ONE_BANK.search(said_one := _sentence(text, at, to, start, end)) and not _MANY_BANKS.search(said_one) else None)
+                          for rule, (at, to) in zip(missed, numbers, strict=True)]
+        if all(missed):
+            lost = [missed[0]] if missed else lost  # type: ignore[list-item]
             continue
-        if given["bank"] is not None and not _holds_name(given["bank"], around):
-            lost = [BANK]
-            continue
+        there = [number for number, rule in zip(there, missed, strict=True) if not rule] if there else there
+        numbers = [(at, to) for at, to, _ in there]
+        reading = "thousands"
+        if there and (mark := figures._AMBIGUOUS.fullmatch(text[there[0][0]:there[0][1]])):
+            if (reading := _reads(mark[1], folded, there[0][2].scale != 1)) is None:  # type: ignore[assignment]
+                lost = [MARK]
+                continue
         kept, lost = dict(given), []
         if date:
             others = [*headings, translated]
@@ -323,7 +393,7 @@ def _judge(given: Mapping[str, Any], read: check._Read, questions: Sequence[str]
             kept["method"] = None
             lost.append(METHOD)
         amount = figures.amounts(said)[0] if said is not None else None
-        kept["amount"] = str(amount.size) if amount else None
+        kept["amount"] = (str(amount.size) if reading == "thousands" else format(amount.size / 1000, "f")) if amount else None
         kept["currency_said"] = given["currency"]
         kept["currency"] = amount.unit if amount and figure.unit == _MONEY else None
         kept["label"] = read.label(given["document"])
