@@ -13,8 +13,13 @@ import CashRiver from "../CashRiver";
 /** The names of the five lines, as the table of Forecast writes them. */
 const NAMES = { revenue: "Revenue", profit: "Operating profit", tax: "Tax", reinvestment: "Reinvestment", free: "Free cash flow" };
 
-export default function MoneyFlow({ views, which, old }: { views: LabViews; which: Case; old: boolean }) {
-  const years = forecastYears(views.cases[which]?.forecast?.years ?? [], NAMES);
+/** Whether a year of this case can be drawn. */
+export const hasFlow = (views: LabViews, which: Case): boolean => forecastYears(views.cases[which]?.forecast?.years ?? [], NAMES).some((year) => year.picture);
+
+export default function MoneyFlow({ views, which, old, only }: { views: LabViews; which: Case; old: boolean; /** On paper: the one year it stands still on; null: the first that has a picture. */ only?: string | null }) {
+  const all = forecastYears(views.cases[which]?.forecast?.years ?? [], NAMES);
+  const one = all.find((year) => year.key === only) ?? all.find((year) => year.picture);
+  const years = only === undefined || !one ? all : [one];
   return (
     <SectionCard label="Money flow" title="Money flow, the forecast" caption={`From revenue to lenders and shareholders, in ${CASE_NAMES[which]}`}>
       {years.length ? (

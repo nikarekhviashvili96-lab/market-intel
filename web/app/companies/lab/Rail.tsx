@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { CARD } from "@/app/components/CardBlock";
 import { buttonClass } from "@/app/portfolio/ui";
 import type { LabValuation } from "@/lib/companies/lab-ask";
-import { LAB, RAIL, TO_ONE_SHARE } from "@/lib/companies/lab-words";
+import { LAB, PAPER, RAIL, TO_ONE_SHARE } from "@/lib/companies/lab-words";
 import { CASES, type Case, type Field, type Num } from "@/lib/companies/valuation";
 import { inAddress, mineOf, nothingMine, sameField, type Change } from "@/lib/companies/valuation-address";
 import { CASE_NAMES, dollars, FIELD_NAMES, reasonOf, SAY, unit } from "@/lib/companies/valuation-words";
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { refusedAt, refusedLine, type useValuation } from "../useValuation";
 import { CostFollows, InputRows } from "../ValuationBehind";
 import ValuationSlider from "../ValuationSlider";
+import { useOnPaper } from "./on-paper";
 
 type Its = { v: ReturnType<typeof useValuation<LabValuation>>; valuation: LabValuation; old: boolean };
 
@@ -170,15 +171,17 @@ function Inputs({ v, valuation, old }: Its) {
 const isCase = (scope: string): scope is Case => CASES.some((name) => name === scope);
 type Effect = { id: string; scope: string; measured_on: string; dollars: Num | null; value: Num | null };
 
-/** What he changed, each with its effect in dollars a share, and the way back. */
-function Changed({ v, valuation, old }: Its) {
+/** What he changed, each with its effect in dollars a share, and the way back; on paper without the way back. */
+export function Changed({ v, valuation, old }: { v: Pick<Its["v"], "mine"> & Partial<Pick<Its["v"], "change" | "returnAll">>; valuation: LabValuation; old: boolean }) {
+  const paper = useOnPaper();
+  const { change } = v;
   const all = (valuation.lab?.views?.scenarios.mine?.changes ?? []) as Effect[];
   const mine: Change[] = all.flatMap(({ id, scope }) => (id in FIELD_NAMES ? [{ field: id as Field, which: isCase(scope) ? scope : "base", value: null }] : []));
   return (
     <section aria-label={LAB.changed} className={cn("rounded-ctl bg-soft px-4 py-3", old && "text-ink-3")} data-testid="lab-changed" data-old={old}>
       <h3 className="type-body font-semibold">{LAB.changed}</h3>
       {nothingMine(v.mine) || !all.length ? (
-        <p className={cn("type-meta mt-0.5", !old && "text-ink-2")}>{LAB.nothing}</p>
+        <p className={cn("type-meta mt-0.5", !old && "text-ink-2")}>{paper ? PAPER.changed : LAB.nothing}</p>
       ) : (
         <ul className="mt-1 flex flex-col divide-y divide-[var(--rule)]">
           {all.map(({ id, scope, measured_on, dollars: by }, i) => {
@@ -197,8 +200,8 @@ function Changed({ v, valuation, old }: Its) {
                 </span>
                 <span className="type-meta flex flex-wrap items-center gap-x-3">
                   <span className={cn(!old && "text-ink-2")}>a share, in {isCase(measured_on) ? CASE_NAMES[measured_on] : "Base"}</span>
-                  {its ? (
-                    <button type="button" onClick={() => v.change(its)} aria-label={`${SAY.back}: ${FIELD_NAMES[its.field].name}`} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2 lg:min-h-6">
+                  {its && change ? (
+                    <button type="button" onClick={() => change(its)} aria-label={`${SAY.back}: ${FIELD_NAMES[its.field].name}`} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-2 lg:min-h-6">
                       {SAY.back}
                     </button>
                   ) : null}
@@ -208,7 +211,7 @@ function Changed({ v, valuation, old }: Its) {
           })}
         </ul>
       )}
-      {nothingMine(v.mine) ? null : (
+      {nothingMine(v.mine) || !v.returnAll ? null : (
         <button type="button" onClick={v.returnAll} className={buttonClass("outline", "mt-2")} data-testid="lab-return-all">
           {SAY.returnAll}
         </button>

@@ -5,6 +5,7 @@
 // place goes back to the figure.
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useOnPaper } from "./on-paper";
 
 export type Made = {
   name: string;
@@ -79,6 +80,7 @@ export function WorkingFrame({ children }: { children: React.ReactNode }) {
 /** A figure that a press opens. `shown`: what stands in its place where the unit is told beside it. */
 export function Figure({ made, shown, className }: { made: Made; shown?: string; className?: string }) {
   const open = useContext(Open);
+  if (useOnPaper()) return <span className={cn("whitespace-nowrap", className, "my-0")}>{shown ?? made.value}</span>;
   return (
     <button
       type="button"

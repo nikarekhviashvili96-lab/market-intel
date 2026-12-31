@@ -10,6 +10,7 @@ import type { Num } from "@/lib/companies/valuation";
 import { dollars, SAY, whole } from "@/lib/companies/valuation-words";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useOnPaper } from "./on-paper";
 
 type Rec = Record<string, unknown>;
 const isRec = (raw: unknown): raw is Rec => typeof raw === "object" && raw !== null && !Array.isArray(raw);
@@ -70,6 +71,7 @@ const own = (of: Rec, shared: Rec = of): [string, string][] => [
 
 /** The multiple the bar uses, open; the others closed behind one press. */
 function OwnMultiples({ figures }: { figures: Rec }) {
+  const paper = useOnPaper();
   const all = isRec(figures.multiples) ? figures.multiples : {};
   const shown = isRec(all[words(figures.shown)]) ? (all[words(figures.shown)] as Rec) : null;
   const others = Object.entries(all).flatMap(([id, one]) => (id !== figures.shown && isRec(one) ? [{ id, one }] : []));
@@ -77,7 +79,7 @@ function OwnMultiples({ figures }: { figures: Rec }) {
   return (
     <>
       {shown ? <OneMultiple of={shown} shared={figures} /> : null}
-      {others.length ? (
+      {paper ? others.map(({ id, one }) => <OneMultiple key={id} of={one} shared={figures} />) : others.length ? (
         <details className="group border-y">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-semibold">
             The same by {names}

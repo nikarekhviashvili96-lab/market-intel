@@ -39,7 +39,7 @@ async function Guarded({ params }: { params: Params }) {
   return (
     <main className="flex flex-col gap-[var(--card-gap)] lg:mx-[min(0px,calc((100%-min(1400px,100vw-80px))/2))]">
       <BackLink fallback={`/companies/${encodeURIComponent(company.ticker ?? company.id)}`} label={`the page of ${company.name}`} />
-      <Lab company={company.id} name={company.name} ticker={company.ticker} bank={company.kind === "financial"} confirmed={confirmed} />
+      <Lab company={company.id} name={company.name} ticker={company.ticker} bank={company.kind === "financial"} confirmed={confirmed} version={process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 8) || null} />
     </main>
   );
 }
