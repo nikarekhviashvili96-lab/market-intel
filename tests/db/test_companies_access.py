@@ -31,7 +31,7 @@ TABLES = {
     "additions": "ticker", "companies": "country", "company_details": "name", "readings": "outcome", "lines": "name", "measure_definitions": "label",
     "documents": "form", "figures": "value", "document_events": "event", "checks": "status", "measures": "value", "measure_figures": "company_id",
     "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name", "list_marks": "company_id",
-    "quarters": "value",
+    "quarters": "value", "report_checks": "outcome",
 }
 VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures", "quarters_current")
 JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks"}
@@ -41,7 +41,7 @@ CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries"
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
        "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}, "listings": {"id", "as_of", "words"},
-       "quarters": {"id", "calculated_at"}}
+       "quarters": {"id", "calculated_at"}, "report_checks": {"id", "checked_at"}}
 LINES, MAPPING, RULES = REGISTRY.version[0], 1, 1
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.UTC)
 WAYS = ("sec", "xbrl_org", "pdf")
@@ -214,6 +214,8 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
                         "quarter_start": day("2025-10-01"), "quarter_end": day("2025-12-31"), "basis": "at the quarter's end",
                         "reason": "not enough history", "fingerprint": sha("quarter")})
     put(s, "readings", {"addition_id": addition, "company_id": company, "started_at": NOW, "ended_at": NOW, "outcome": "stored"})
+    put(s, "report_checks", {"company_id": company, "outcome": "nothing new", "newest_id": "0000000001-26-000001", "newest_form": "10-K",
+                             "newest_filed": day("2026-02-01")})
     s.admin()
     put(s, "document_events", {"company_id": company, "document_id": paper, "event": "confirmed", "mapping_version": 1, "created_by": owner})
     put(s, "list_marks", {"company_id": company, "created_by": owner})
@@ -311,7 +313,9 @@ def test_the_job_reads_what_it_needs_and_makes_no_choice_for_the_owner(s) -> Non
         assert s.rows(f"select * from companies.{name}") != [], name
     assert [ticker for _, ticker in s.rows("select id, ticker from companies.additions")] == ["INV"]
     s.refused("select created_by from companies.additions")
-    s.refused("select for_comparison from companies.additions")  # it reads both kinds the same way
+    # the daily check leaves out what was read for a comparison (D-758 A6): the job reads the mark, and not who made it
+    assert s.rows("select for_comparison from companies.additions") == [(False,)] and s.rows("select company_id from companies.list_marks") == [(company,)]
+    s.refused("select created_by from companies.list_marks")
     s.refused("select * from companies.list_marks")
     s.refused(*insert("list_marks", {"company_id": company, "created_by": owner}))
     s.refused("select * from companies.document_events")
@@ -346,7 +350,7 @@ def test_the_rights_on_the_schema_are_exactly_these(s) -> None:
     assert set(s.rows(f"select c.relname, t.attname, {who} from pg_class c join pg_attribute t on t.attrelid = c.oid {given.format('t.attacl')}"
                       " where c.relnamespace = 'companies'::regnamespace and a.grantee <> c.relowner")) == {
         *((table, column, "authenticated", "INSERT") for table, columns in CHOICES.items() for column in columns),
-        *(("additions", column, JOB, "SELECT") for column in ("id", "created_at", "ticker")),
+        *(("additions", column, JOB, "SELECT") for column in ("id", "created_at", "ticker", "for_comparison")), ("list_marks", "company_id", JOB, "SELECT"),
         *((table, column, JOB, "INSERT") for table, column in columns if table in JOB_ADDS and column not in OWN.get(table, set()))}
     assert s.rows("select * from pg_default_acl where defaclnamespace = 'companies'::regnamespace") == []
 
@@ -359,7 +363,7 @@ def test_every_table_has_its_row_rules_and_no_view_goes_around_them(s) -> None:
         view: ["security_invoker=true"] for view in VIEWS}
     assert set(s.rows("select tablename, cmd, roles::text[]::text from pg_policies where schemaname = 'companies'")) == {
         *((table, "SELECT", "{authenticated}") for table in TABLES), *((table, "INSERT", "{authenticated}") for table in CHOICES),
-        *((table, "SELECT", f"{{{JOB}}}") for table in JOB_ADDS | {"additions"}), *((table, "INSERT", f"{{{JOB}}}") for table in JOB_ADDS)}
+        *((table, "SELECT", f"{{{JOB}}}") for table in JOB_ADDS | {"additions", "list_marks"}), *((table, "INSERT", f"{{{JOB}}}") for table in JOB_ADDS)}
 
 
 def test_the_functions_run_with_no_more_than_the_callers_rights_and_only_the_search_may_be_called(s) -> None:

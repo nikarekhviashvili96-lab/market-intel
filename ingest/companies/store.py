@@ -85,6 +85,25 @@ class Store:
             " from companies.companies c where c.cik is not null"
             " order by (select max(r.ended_at) from companies.readings r where r.company_id = c.id) nulls first, c.added_at, c.id")]
 
+    def on_the_list(self) -> list[Asked]:
+        """The companies on the owner's list, the one checked longest ago first, so that a refusal of the SEC does not always leave out the same
+        ones. One read for a comparison only is not among them: the rule is `for_comparison` of the view company_list, on which the job has no
+        right (supabase/migrations/20261231000600_spec0026_report_checks.sql); tests/db/test_companies_daily.py holds the two together."""
+        return [Asked(ticker or "", None, company, int(cik)) for company, cik, ticker in self._read(
+            "select c.id, c.cik, (select d.ticker from companies.company_details d where d.company_id = c.id order by d.as_of desc, d.id desc limit 1)"
+            " from companies.companies c where c.cik is not null"
+            " and not (exists (select 1 from companies.additions a where a.id = c.addition_id and a.for_comparison)"
+            " and not exists (select 1 from companies.list_marks m where m.company_id = c.id)"
+            " and not exists (select 1 from companies.readings r join companies.additions a on a.id = r.addition_id"
+            " where r.company_id = c.id and not a.for_comparison))"
+            " order by (select max(k.checked_at) from companies.report_checks k where k.company_id = c.id) nulls first, c.added_at, c.id")]
+
+    def reports_read(self, company: uuid.UUID) -> set[str]:
+        """The SEC's numbers of the reports a company's stored reading rests on: those with stored figures, and those a check read that held
+        no figure of ours."""
+        return {number for number, in self._read("select source_id from companies.documents where company_id = %s and way = 'sec'"
+                                                 " union select unnest(read_ids) from companies.report_checks where company_id = %s", company, company)}
+
     def company_of(self, cik: int) -> uuid.UUID | None:
         return next((company for company, in self._read("select id from companies.companies where cik = %s", str(cik))), None)
 
