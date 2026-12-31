@@ -173,7 +173,7 @@ for (const width of [375, 1440]) {
       await open(page, "ZZLOSS", "?case=bear&wacc_direct=9");
       await expect(slider(page, "wacc_direct")).toContainText("Suggested 8.10%, changed by me");
       await page.getByTestId("valuation-assumptions").click();
-      await expect(page.getByTestId("valuation-cost-line")).toContainText("The parts below are not used; they would give 8.10%.");
+      await expect(page.getByTestId("valuation-cost-line")).toContainText("The parts below do not make it; they would give 8.10%.");
       await look(page, "cost-set-directly", width);
     });
   });

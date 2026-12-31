@@ -3,7 +3,7 @@ id: companies-valuation-control
 type: domain
 title: Companies — the control calculations of the valuation for Microsoft, Walmart and Boeing, worked by hand on 2026-12-30
 status: living
-updated: 2026-12-30
+updated: 2026-12-31
 related:
   - "[[SPEC-0027-companies-stage-2-valuation]]"
   - "[[PLAN-0018-companies-stage-2-valuation]]"
@@ -190,7 +190,7 @@ Close of 2026-12-29: 461.84 dollars. Difference from the price: (340.763494 ÷ 4
 
 | Assumption | Lower | Effect | Higher | Effect |
 |---|---:|---:|---:|---:|
-| cost of capital, one point (set directly) | 383.12 | 42.35 | 305.52 | -35.25 |
+| cost of capital, one point (set directly) | 384.99 | 44.23 | 304.28 | -36.48 |
 | revenue growth of years 1 to 5, one point | 325.67 | -15.10 | 356.61 | 15.85 |
 | operating margin reached in year 5, one point | 332.93 | -7.83 | 348.59 | 7.83 |
 | growth for ever, one point lower (2%); the return on new capital stays the cost of capital | 334.09 | -6.67 | 340.76 | 0.00 |
@@ -314,7 +314,7 @@ Close of 2026-12-29: 124.61 dollars. Difference from the price: (40.177938 ÷ 12
 | Assumption | Lower | Effect | Higher | Effect |
 |---|---:|---:|---:|---:|
 | operating margin reached in year 5, one point | 28.79 | -11.39 | 51.57 | 11.39 |
-| cost of capital, one point (set directly) | 46.93 | 6.76 | 34.74 | -5.43 |
+| cost of capital, one point (set directly) | 47.41 | 7.23 | 34.51 | -5.66 |
 | revenue growth of years 1 to 5, one point | 38.63 | -1.55 | 41.81 | 1.63 |
 | sales to capital, a tenth of its value | 39.40 | -0.78 | 40.82 | 0.64 |
 | growth for ever, one point lower (2%); the return on new capital stays the cost of capital | 39.42 | -0.75 | 40.18 | 0.00 |
@@ -438,7 +438,7 @@ Close of 2026-12-29: 160.87 dollars. Difference from the price: (57.026491 ÷ 16
 
 | Assumption | Lower | Effect | Higher | Effect |
 |---|---:|---:|---:|---:|
-| cost of capital, one point (set directly) | 76.08 | 19.05 | 40.44 | -16.59 |
+| cost of capital, one point (set directly) | 77.99 | 20.96 | 40.71 | -16.32 |
 | operating margin reached in year 5, one point | 40.51 | -16.51 | 73.52 | 16.49 |
 | revenue growth of years 1 to 5, one point | 52.23 | -4.80 | 62.10 | 5.07 |
 | growth for ever, one point lower (2%); the return on new capital stays the cost of capital | 54.54 | -2.49 | 57.03 | 0.00 |
@@ -515,9 +515,9 @@ changes only what it names (dollars a share on 29 December 2026).
 | Close | 461.84 | 124.61 | 160.87 |
 | Base | 340.76 | 40.18 | 57.03 |
 | New capital after year 10 keeps earning what it earns in year 10 (36.6%, 16.8%, 21.3%), not only its cost | 390.15 | 47.19 | 81.38 |
-| Cost of capital one point lower | 383.12 | 46.93 | 76.08 |
-| Both together | 453.45 | 58.65 | 114.31 |
-| One assumption that alone would give the close | cost of capital 8.4% | margin 11.6% (4.2% today) | margin 14.95% (8.65% used) |
+| Cost of capital one point lower | 384.99 | 47.41 | 77.99 |
+| Both together | 455.59 | 59.24 | 117.20 |
+| One assumption that alone would give the close | cost of capital 8.5% | margin 11.6% (4.2% today) | margin 14.95% (8.65% used) |
 
 - **The first rule to question** is the return on new capital after year 10: the specification sets it equal to the cost
   of capital for every company. That is the cautious choice, and it is worth 49, 7 and 24 dollars a share here.
@@ -552,7 +552,12 @@ Each of these is a value the owner can change on the page; none of them is a mis
    preferred): Boeing 5,750 ÷ 187,329 = 3.1%, so no warning. Against book capital it would be far higher.
 8. **The spread when the cost of debt is a stand-in** (Boeing): shown as the stand-in less the risk-free rate, 1.11%.
 9. **One point of the cost of capital**, in "What to notice": set directly as §4m, rule 2 says, so the return on new
-   capital follows it and the value is carried to the day of the price at that same rate.
+   capital follows it. Since 2026-12-31 (the owner's order D-778) the value is carried to the day of the price at the
+   cost of equity of the parts, as Base's is, and no longer at the rate set, and the moved cost
+   is rounded to the two digits shown and calculated at exactly that (Microsoft 9.79%, not 9.7857…%); the figures of this line, of "both
+   together" and of the cost of capital that alone would give the close were calculated anew that day (before:
+   Microsoft 383.12 and 305.52, Walmart 46.93 and 34.74, Boeing 76.08 and 40.44). The calculation by hand was changed
+   by someone who had seen the engine, so in these lines it is no longer blind; a second session checks them.
 10. **The pension line.** The specification takes off "pension and other retirement deficits … at the amount on the
     balance sheet"; the stored line is the part due later than a year (6,378). The part due within a year (442) is on
     the balance sheet as well and is taken off too: the builder's reading, about 0.62 dollar a share. A surplus (221)

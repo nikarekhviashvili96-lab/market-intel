@@ -688,7 +688,10 @@ class _Case:
                 self.missing(rid)
             if parts is not None and parts <= 0:
                 self.refuse("wacc", COST_ABOVE_ZERO)
-        carry_rate = direct if direct is not None else equity_cost
+        # One rule (the owner, 2026-12-31): the value is carried at the cost of equity of the parts, whether the cost of
+        # capital comes from them or is set directly, so that a cost set at what the parts give is the same value.
+        # Only where a part is missing, and so no cost of equity is, it is carried at the cost set directly.
+        carry_rate = equity_cost if equity_cost is not None else direct
 
         # §4d: growth for ever and the return on new capital
         forever_s = None if risk_free is None else min(risk_free, GROWTH_FOREVER_CAP)
@@ -851,7 +854,8 @@ class _Case:
             self.warn("return_on_capital", sentence + (" " + f.roic_note if f.roic_note else ""))
         if direct is not None:
             form = DIRECT_LINE if parts is not None else DIRECT_LINE_NO_PARTS
-            line = form.format(x=text(direct, 2), y=text(parts, 2) if parts is not None else "")
+            line = form.format(x=text(direct, 2), y=text(parts, 2) if parts is not None else "",
+                               k=text(equity_cost, 2) if equity_cost is not None else "")
         else:
             line = None
         capital_cost = CostOfCapital(

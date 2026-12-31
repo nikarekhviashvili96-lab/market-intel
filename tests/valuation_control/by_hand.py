@@ -284,13 +284,15 @@ def what_moves_it(case: dict[str, Any]) -> list[tuple[str, str, Decimal, Decimal
     def with_(**changes: Decimal) -> Decimal:
         return value(dict(case, **changes))["on_price_day"]
 
-    def with_wacc(rate: Decimal) -> Decimal:  # §4m rule 2: set directly, new investment earns it, the value is carried at it
-        return with_(wacc=rate, return_new_capital=rate, carry_rate=rate)
+    # §4m rule 2: set directly, new investment earns it. The value is carried at the cost of equity of the parts, as Base is
+    # (the owner's one rule of 2026-12-31: a cost set at what the parts give is Base's own value).
+    def with_wacc(rate: Decimal) -> Decimal:
+        return with_(wacc=rate, return_new_capital=rate)
 
     return [
         ("growth", "revenue growth of years 1 to 5, one point", with_(growth=case["growth"] - point), with_(growth=case["growth"] + point)),
         ("margin", "operating margin reached in year 5, one point", with_(margin=case["margin"] - point), with_(margin=case["margin"] + point)),
-        ("wacc_direct", "cost of capital, one point (set directly)", with_wacc(base_wacc - point), with_wacc(base_wacc + point)),
+        ("wacc_direct", "cost of capital, one point (set directly)", with_wacc(as_shown(base_wacc - point)), with_wacc(as_shown(base_wacc + point))),
         ("sales_to_capital", "sales to capital, a tenth of its value", with_(sales_to_capital=case["sales_to_capital"] * D("0.9")),
          with_(sales_to_capital=case["sales_to_capital"] * D("1.1"))),
         ("growth_forever", "growth for ever, one point lower (2%); the return on new capital stays the cost of capital",
@@ -430,6 +432,12 @@ def halved(distance: Any, low: Decimal, high: Decimal) -> Decimal | None:
     return (low + high) / 2
 
 
+def as_shown(rate: Decimal) -> Decimal:
+    """A cost of capital moved off Base's is the number the page shows, two digits of a percent, and is used as exactly that
+    (the owner, 2026-12-31): typed into the field it gives the same value."""
+    return rate.quantize(D("0.0001"), rounding=ROUND_HALF_UP)
+
+
 def far_from_the_close(ticker: str) -> dict[str, Any]:
     """Owner, 2026-12-30, beside the three values: Base if new capital after year 10 kept earning what capital earns in year 10;
     the cost of capital one point lower, set directly (§4m rule 2); both; the one figure that alone gives the close; and the
@@ -444,10 +452,10 @@ def far_from_the_close(ticker: str) -> dict[str, Any]:
     def at(**changes: Decimal) -> Decimal:
         return value(dict(base, **changes))["on_price_day"]
 
-    def at_cost(rate: Decimal, **changes: Decimal) -> Decimal:  # set directly: new capital earns it, the value is carried at it
-        return at(**{"wacc": rate, "return_new_capital": rate, "carry_rate": rate, **changes})
+    def at_cost(rate: Decimal, **changes: Decimal) -> Decimal:  # set directly: new capital earns it; carried at the cost of equity, as Base
+        return at(**{"wacc": rate, "return_new_capital": rate, **changes})
 
-    lower = base["wacc"] - point
+    lower = as_shown(base["wacc"] - point)
     out: dict[str, Any] = {
         "base": result["on_price_day"], "close": close, "base_from_close_percent": (result["on_price_day"] / close - 1) * 100,
         "return_year_10": earned, "keeps_return": at(return_new_capital=earned),

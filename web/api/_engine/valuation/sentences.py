@@ -29,8 +29,9 @@ BORROW_BELOW = "The company would borrow below the risk-free rate."
 RETURN_BELOW_GROWTH = ("A return of {r}% does not pay for growth of {g}%: the firm would invest more than it earns, "
                        "for ever.")
 # §4m, rules 2 and 4, and "What each change did"
-DIRECT_LINE = ("The cost of capital is set directly at {x}%. The parts below are not used; they would give {y}%. "
-               "The value is carried from the balance-sheet day to the day of the price at this same {x}%.")
+DIRECT_LINE = ("The cost of capital is set directly at {x}%. The parts below do not make it; they would give {y}%. "
+               "Their cost of equity, {k}%, still carries the value from the balance-sheet day to the day of the price, "
+               "as it does when the cost of capital is not set directly.")
 SET_APART = ("Beta is given the debt of a company with {a}% debt; the cost of capital is weighted with {b}% debt. "
              "You set them apart.")
 EFFECTS_LINE = "The single effects need not add up to the total: the assumptions work on each other."
@@ -55,8 +56,9 @@ IMPLIED_SEVERAL = ("{count} growth rates give today's price with the other assum
 
 # ================================================= PART TWO: written by the builder, for the owner to read and change
 # the cost of capital set directly while a part is missing: the specification's line without "they would give"
-DIRECT_LINE_NO_PARTS = ("The cost of capital is set directly at {x}%. The parts below are not used. The value is "
-                        "carried from the balance-sheet day to the day of the price at this same {x}%.")
+DIRECT_LINE_NO_PARTS = ("The cost of capital is set directly at {x}%. The parts below do not make it, and one of them is "
+                        "missing, so there is no cost of equity: the value is carried from the balance-sheet day to the "
+                        "day of the price at this same {x}%.")
 # an input set combination for which no formula has a result and no sentence of the specification fits
 NO_RESULT = "The calculation has no result for these inputs."
 # §4f step 12: "a warning shows both counts and their days"
@@ -216,19 +218,14 @@ LAB_NOT_STORED = {
                             "newest close only.",
     "analyst_targets": "No analysts' targets are stored.",
 }
-# SPEC-0027 §4g: the table of the cost of capital against growth for ever, the bar made of it and "one input at a time" move the cost
-# of capital alone. The slider of the cost of capital moves a return on new capital that follows it as well. Both are right; the
-# reader is told that they differ, and why. Which of the two rules stays is the owner's choice.
-LAB_COST_MOVED = ("Here the cost of capital is moved alone: the return on new capital after the last forecast year stays at Base's. "
-                  "The slider of the cost of capital lets that return follow it where you have not set it yourself, so the slider "
-                  "gives a slightly different value.")
-LAB_COST_MOVED_SHORT = ("the return on new capital after the last forecast year stays at Base's, so the slider of the cost of capital, "
-                        "which lets that return follow it, gives a slightly different value")
+# The table of the cost of capital against growth for ever, the bar made of it and "one input at a time" count as the slider of the
+# cost of capital does (the owner, 2026-12-31): one rule, so nothing is said about a difference.
 LAB_HOW = {
     "dcf_cases": "The value of one share in the Bear, Base and Bull cases; the middle is Base.",
     "dcf_cost_and_growth": "Base again with the cost of capital and growth for ever each moved by half a point up and down: the "
-                           "lowest and the highest of the nine valuations; the middle is Base. The value is carried to the day of "
-                           "the price at Base's own rate. " + LAB_COST_MOVED,
+                           "lowest and the highest of the nine valuations; the middle is Base. Each is what the slider of the "
+                           "cost of capital gives at that cost: the return on new capital after the last forecast year "
+                           "follows the cost of capital unless you set that return yourself.",
     "economic_profit": "Capital in place plus the present value of the returns above its cost, the years after the forecast "
                        "included, with the same timing of the cash flows as the discounted cash flows. Under the same "
                        "assumptions the two must be equal; the difference between them is shown.",

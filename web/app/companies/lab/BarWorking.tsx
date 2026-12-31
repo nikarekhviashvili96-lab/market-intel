@@ -159,23 +159,31 @@ const CASES: [id: string, name: string][] = [["bear", "Bear"], ["base", "Base"],
 
 function Listed({ bar: { figures } }: { bar: Drawn }) {
   const cases = isRec(figures.cases) ? figures.cases : {};
+  const several = new Set(recs(figures.cells).flatMap((cell) => (isNum(cell.carried_at) ? [cell.carried_at.text] : []))).size > 1;
   const rows: [string, string][] = [
     ...CASES.flatMap(([id, name]): [string, string][] => (isNum(cases[id]) ? [[name, money(cases[id])]] : [])),
     ...(figures.timing === "middle" || figures.timing === "end" ? [["When in the year the cash is counted, in both", SAY.timings[figures.timing]] as [string, string]] : []),
-    ...NAMES.flatMap(([id, name, as]): [string, string][] => (isNum(figures[id]) ? [[name, as(figures[id])]] : [])),
+    ...NAMES.flatMap(([id, name, as]): [string, string][] => (isNum(figures[id]) && !(id === "carried_at" && several) ? [[name, as(figures[id])]] : [])),
   ];
   const cells = recs(figures.cells);
   const texts = (id: string) => [...new Set(cells.flatMap((cell) => (isNum(cell[id]) ? [cell[id].text] : [])))];
   const growths = texts("growth_forever");
   const is = (raw: unknown, text: string) => isNum(raw) && raw.text === text;
+  const carried = several; // a part is missing: each cost of capital carries its own valuations, so one rate for all would be wrong
+  const returns = cells.some((cell) => isNum(cell.return_new_capital)); // what each cost of capital's valuations used after the last forecast year
   return (
     <>
       <Lines rows={rows} />
       {cells.length ? (
         <Table
           title="Value a share by WACC and growth for ever"
-          head={["WACC", ...growths.map((one) => `${one}%`)]}
-          rows={texts("cost_of_capital").map((cost) => [`${cost}%`, ...growths.map((growth) => figure(cells.find((cell) => is(cell.cost_of_capital, cost) && is(cell.growth_forever, growth))?.value))])}
+          head={["WACC", ...growths.map((one) => `${one}%`), ...(returns ? ["Return on new capital"] : []), ...(carried ? ["Grown to the day of the price at"] : [])]}
+          rows={texts("cost_of_capital").map((cost) => [
+            `${cost}%`,
+            ...growths.map((growth) => figure(cells.find((cell) => is(cell.cost_of_capital, cost) && is(cell.growth_forever, growth))?.value)),
+            ...(returns ? [figure(cells.find((cell) => is(cell.cost_of_capital, cost))?.return_new_capital, "%")] : []),
+            ...(carried ? [figure(cells.find((cell) => is(cell.cost_of_capital, cost))?.carried_at, "%")] : []),
+          ])}
         />
       ) : null}
     </>

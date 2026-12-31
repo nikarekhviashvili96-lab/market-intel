@@ -4,7 +4,7 @@
 // after each change, what is accepted, what is refused with its reason, and the address. It stores nothing and makes no figure.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Case, Field, Line, Mine, Valuation } from "@/lib/companies/valuation";
-import { causeOf, changesOf, inAddress, nothingMine, readAddress, sameField, sameMine, withAll, writeAddress, type Change } from "@/lib/companies/valuation-address";
+import { asShown, causeOf, changesOf, inAddress, nothingMine, readAddress, sameField, sameMine, withAll, writeAddress, type Change } from "@/lib/companies/valuation-address";
 import { FIELD_NAMES, SAY } from "@/lib/companies/valuation-words";
 
 /** Asks for one calculation: the block's own question, or the lab's with its views. It never throws. */
@@ -114,8 +114,9 @@ export function useValuation<V extends Valuation>(company: string, askFor: Ask<V
     };
   }, [ask]);
 
-  const change = (...changes: Change[]) => {
+  const change = (...asked: Change[]) => {
     const now = last.current;
+    const changes = asked.map((one) => asShown(one, now.shown?.cost.parts?.text));
     now.pending = [...now.pending.filter((one) => !changes.some((newer) => sameField(one, newer))), ...changes];
     setWrong([]);
     void ask();

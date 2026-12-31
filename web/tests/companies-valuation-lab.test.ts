@@ -32,7 +32,7 @@ describe("the lab beside the answer", () => {
     expect(read.parts).toEqual(["views", "one_at_a_time", "growth_by_margin"]);
     const views = read.views!;
     expect(views.return_on_capital_basis.name).toBe("average capital");
-    expect(views.cost_and_growth_said).toContain("the return on new capital after the last forecast year stays at Base's");
+    expect(views).not.toHaveProperty("cost_and_growth_said"); // one rule since 2026-12-31: the table counts as the slider, and no note explains a difference
     for (const name of ["bear", "base", "bull"] as const) {
       const walk = views.cases[name]!.summary!;
       expect(walk.parts.map((part) => part.id)).toEqual(["years_first", "years_later", "terminal_value", "cash", "long_term_investments", "debt", "pension_deficit", "preferred_shares", "minority_interests"]);

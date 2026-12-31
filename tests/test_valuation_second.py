@@ -51,9 +51,9 @@ def test_example_a_three_parts_changed():
 
 def test_example_b_the_cost_of_capital_set_directly():
     c = base(e2(("wacc_direct", "8")))
-    assert (c.per_share_balance_day.text, c.per_share_price_day.text) == ("25.33", "25.98")
+    assert (c.per_share_balance_day.text, c.per_share_price_day.text) == ("25.33", "26.13")  # carried at the cost of equity (the one rule, 2026-12-31)
     assert c.terminal.value.text == "3,084.593"  # the return on new capital stays 12% while the cost is 8%
-    assert c.cost_of_capital.line.startswith("The cost of capital is set directly at 8.00%. The parts below are not")
+    assert c.cost_of_capital.line.startswith("The cost of capital is set directly at 8.00%. The parts below do not make it; they would give")
 
 
 def test_example_c_a_year_typed_then_the_slider_moved():
@@ -491,21 +491,18 @@ def test_sensitivity_five_costs_of_capital_against_five_growth_rates_none_above_
     assert priced(("growth", "-100", "base")).sensitivity is None
 
 
-def test_sensitivity_cells_are_whole_runs_with_the_return_on_new_capital_held():
+def test_sensitivity_cells_are_whole_runs_with_the_cost_of_capital_set_directly():
     rule = Settings(years=3, growth_years=3, money_digits=3)  # the suggested return is the Base cost of capital, 9%
     table = e2(("wacc_direct", "9"), figures=e2_figures(price="25"), settings=rule).sensitivity
     for r, c, cost, forever in ((4, 0, "10", "3"), (0, 2, "8", "2"), (3, 4, "9.5", "1")):
-        whole = base(e2(("wacc_direct", cost), ("growth_forever", forever), ("return_new_capital", "9"),
-                        figures=e2_figures(price="25"), settings=rule))
+        whole = base(e2(("wacc_direct", cost), ("growth_forever", forever), figures=e2_figures(price="25"), settings=rule))
         with numbers.exact():
             assert abs(table.rows[r][c].value.exact - whole.per_share_price_day.exact) < D("1e-40")
         assert (table.rows[r][c].cost_of_capital.exact, table.rows[r][c].growth_forever.exact) == (D(cost), D(forever))
-    # on the parts the cost of capital moves and the value is still carried at the cost of equity
-    parts = priced().sensitivity.rows[2][2].value.exact
-    direct = priced(("wacc_direct", "9")).sensitivity.rows[2][2].value.exact
-    assert parts != direct
-    with numbers.exact():
-        assert abs(parts / direct - (D("1.10") / D("1.09")) ** (D(120) / D(365))) < D("1e-40")
+    # one rule (the owner, 2026-12-31): the cost of capital set directly at what the parts give is the same table, cell for cell,
+    # carried at the cost of equity of the parts either way (before, the two differed by (1.10 / 1.09)^(120 / 365))
+    parts, direct = priced().sensitivity, priced(("wacc_direct", "9")).sensitivity
+    assert [[cell.value.exact for cell in row] for row in parts.rows] == [[cell.value.exact for cell in row] for row in direct.rows]
 
 
 def test_sensitivity_marks_the_cell_nearest_the_price_and_leaves_a_broken_cell_empty_with_its_reason():
