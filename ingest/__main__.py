@@ -12,7 +12,7 @@ ADR-0113; with them the 10-year Treasury yield, DGS10, from the Federal Reserve 
 Pension Fund of Georgia (ingest/georgia.py PensionFund; D-133).
 
 `python -m ingest --backfill` (SPEC-0005 REQ-503; the site starts it through `workflow_dispatch` when the owner adds a
-ticker): only the tracked tickers (the owner's Watchlist and portfolios, `portfolio.tracked_symbols`) that do not yet
+ticker): only the tracked tickers (the owner's Watchlist and portfolios, `portfolio.tracked_symbols`, and the companies of the page Companies) that do not yet
 have their 10 years, and their quote fields — no FRED, NBG, Geostat, News or Radar, so the FRED key is not needed.
 `python -m ingest --feeds-only` (SPEC-0008 REQ-810, the digest's Regenerate; SPEC-0013: the feeds run every 2 hours):
 News (Global, AI, Georgia) and the Regulatory Radar only — no prices, FRED, NBG or Geostat, so the digest is rebuilt
@@ -34,7 +34,8 @@ succeeded 7 days ago or more — see `weekly_check_line` for when it does not ru
 price series, whether Yahoo serves it and how far Yahoo's adjusted closes are from the stored FMP ones; stores nothing.
 
 Tracked tickers keep 10 years in the daily run too and get their quote fields; an owner-only ticker no longer tracked
-is not fetched — but for the seven companies of the page Today (ALWAYS_FETCHED), which every run counts as tracked.
+is not fetched — but for the seven companies of the page Today (ALWAYS_FETCHED) and every company of the page Companies
+(company_symbols), which every run counts as tracked.
 
 Logo profiles (owner, 2026-12-12): every run — the daily one and a backfill — keeps each shown price series' website and
 fund family on its registry row (core.series), from this run's quotes and, for a row still without one, from Yahoo
@@ -122,6 +123,19 @@ def tracked_symbols(conn: psycopg.Connection) -> set[str]:
     """The tickers in the owner's Watchlist and portfolios — names only (portfolio.tracked_symbols) — and the seven of
     ALWAYS_FETCHED."""
     return {r[0] for r in conn.execute("select symbol from portfolio.tracked_symbols").fetchall()} | ALWAYS_FETCHED
+
+
+def company_symbols(conn: Any) -> set[str]:
+    """The tickers of the page Companies, each with its registry row (migration 20261231000750; the owner's order of
+    2026-12-31, "the list with daily prices"). A fault is one line of the log and no reason for a failed run: the rest is
+    fetched as before. The log gets a count, no ticker."""
+    try:
+        found = {r[0] for r in conn.execute("select * from companies.track_prices()").fetchall()}
+    except psycopg.Error as exc:
+        print(f"companies: their tickers could not be read, so no price is fetched for them alone ({type(exc).__name__})")
+        return set()
+    print(f"companies: a daily close is asked for {len(found)} tickers")
+    return found
 
 
 def needs_history(today: dt.date, source: str, oldest: dt.date | None) -> bool:
@@ -305,6 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     notes: list[str] = []
     faults: list[str] = []  # feeds and economy sources whose reading hit an error nobody expected: the run ends red
     with conn, httpx.Client() as client:
+        of_companies = company_symbols(conn)  # before the registry is read: it may add rows
         registry: list[Row] = conn.execute(
             "select s.id, s.source_id, s.owner_only,"
             " (select min(o.observation_date) from markets.observations o where o.series_id = s.id)"
@@ -316,7 +331,8 @@ def main(argv: list[str] | None = None) -> int:
             "select id, quote_currency from core.series where quote_currency is not null").fetchall())
         owner_only = {sid for sid, _, private, _ in registry if private}
         oldest_of = {sid: oldest for sid, _, _, oldest in registry}
-        tracked = tracked_symbols(conn)
+        followed = tracked_symbols(conn)
+        tracked = followed | of_companies
         today = now().date()
         rows = select_series(registry, tracked, backfill, today)
         if basis_only:  # every price series the daily run fetches — tracked or not (ADR-0105 "the backfill")
@@ -430,7 +446,10 @@ def main(argv: list[str] | None = None) -> int:
                 )
             if is_price and result.result == "success" and price_results[series_id].source_id == "yahoo":
                 with_basis.append((series_id, result))
-            if in_pass and result.result != "success":
+            # A company that was bought or delisted keeps its last ticker, and Yahoo may have no price for it any more. Counted
+            # here it would make every day's run a full check; its own run record says that it failed.
+            gone = series_id not in followed and series_id in of_companies and (result.error or "").startswith(prices.SOFT_FAIL)
+            if in_pass and result.result != "success" and not gone:
                 pass_failed += 1
             if result.result != "success":
                 error = result.error or ""
