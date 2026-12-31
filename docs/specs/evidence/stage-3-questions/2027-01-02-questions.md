@@ -18,7 +18,7 @@ Time: one more change to the database that only adds, about one piece (**assumpt
 The one run you allowed was green and made no new list: a company needs 25 of its candidates read, and one run reads at most 90 reports
 for all ten companies.
 Recommendation: **yes, one run at a time, each with your yes.** Two or three more is an **estimate**, not measured.
-Time: the length of a run was not measured. Usage: not measured.
+Time: about four minutes a run (that one: 00:29 to 00:33). Usage: none, no AI takes part.
 
 **3. Do "Other" (companies outside the US regulator) and the banks keep their dates to 10 January, with the rest of the valuation lab
 after 12 January?**
@@ -82,7 +82,8 @@ of another change. Usage: none.
 A proposal only. SPEC-0027 is not touched. The figures come from the engine on `origin/main` (ad467e8f) with the inputs of the control
 calculation (`tests/fixtures/valuation_control.json`, price of 29 December 2026); the script is in
 [the script file](2027-01-02-distance-script.md). The engine gives 39.48 and 40.18 for Walmart there; your order names 39.49 and 40.19
-from the site. The cent between them was not looked into.
+from the site. The likely cause of the cent is a later price
+day on the site, because each day carries the value about a cent further; this was not checked.
 
 ### Why Walmart's cases lie so close
 
