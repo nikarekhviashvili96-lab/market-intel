@@ -152,6 +152,9 @@ class Figures:
             found.sort(key=_newest)
             if len({(figure.document.id, figure.value) for figure in found}) != len({figure.document.id for figure in found}):
                 raise ValueError(f"{key[0]}: one document gives two values for one period")
+        self._given: dict[tuple[str, str], list[Figure]] = {}
+        for figure in self.all:
+            self._given.setdefault((figure.document.id, figure.line), []).append(figure)
         self.segments = sorted({figure.segment for figure in self.all if figure.segment})
         self._days = {figure.end for figure in self.all if figure.start is None and figure.segment is None and figure.line != "shares_outstanding"}
         self._periods = {(figure.start, figure.end) for figure in self.all if figure.start and figure.segment is None}
@@ -165,6 +168,14 @@ class Figures:
         found = [figure for figure in found if not figure.stand_in] or [figure for figure in found if not figure.weak] or found
         last = found[-1]
         return Reported(last, found[0], tuple(figure.document for figure in found if figure.value == last.value))
+
+    def all_of(self, line: str, start: dt.date | None, end: dt.date, segment: str | None = None) -> list[Figure]:
+        """Every report's figure of one line at one period, the oldest filing first."""
+        return list(self._by.get((line, segment, start, end), ()))
+
+    def given_by(self, document: str, line: str) -> list[Figure]:
+        """What one report gives of one line, for every period: a report that recasts the year before shows it here (quarters.py)."""
+        return list(self._given.get((document, line), ()))
 
     def missing(self, line: str, start: dt.date | None, end: dt.date) -> tuple[str, ...]:
         """The parts the newest document lacks that gives this line only in part."""
