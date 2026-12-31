@@ -27,6 +27,7 @@ from tests.test_companies_segments import CORPORATE, ELIMINATION, ITEM, SEG, fac
 OUT = Path(__file__).parent.parent / "web" / "tests" / "fixtures" / "companies-sample.json"
 BESIDE = OUT.with_name("companies-compare-sample.json")
 BY_QUARTER = OUT.with_name("companies-quarters-sample.json")
+RIVER = OUT.with_name("companies-river-sample.json")
 NOW = dt.datetime(2026, 12, 28, 9, tzinfo=dt.UTC)
 YEARS = range(2021, 2027)
 COLUMNS = {
@@ -222,6 +223,17 @@ def losing(flows: dict[str, Any], held: dict[str, Any], of: int) -> None:
     flows |= {"operating_income": loss, "pretax_income": loss - flows["interest_expense"], "income_tax": 0, "net_income": loss - flows["interest_expense"]}
 
 
+def burning(flows: dict[str, Any], held: dict[str, Any], of: int) -> None:
+    """The newest year (2025: the report on 2026 is not filed yet) uses more cash than the business brings in: operating cash flow below nought, paid by new debt; no dividend,
+    no buyback; and the currencies moved the cash, so that the change in cash is not the sum of the three totals."""
+    balanced(held)
+    if of != 2025:
+        return
+    flows.pop("dividends", None)
+    flows |= {"revenue": 5400, "cost_of_revenue": 3294, "gross_profit": 2106, "operating_cash_flow": -310, "capital_expenditure": 300, "investing_cash_flow": -420,
+              "debt_raised": 1500, "debt_repaid": 200, "buybacks": 0, "financing_cash_flow": 1300, "exchange_rate_effect": 12, "change_in_cash": 582}
+
+
 GROSS, OPERATING = "us-gaap:GrossProfit", "us-gaap:OperatingIncomeLoss"
 
 
@@ -359,8 +371,18 @@ def made_by_quarter() -> str:
     return written(db, {name: columns for name, columns in (COLUMNS | QUARTERS).items() if name not in ONCE}, 0xE0000000, 1_000_000)
 
 
+def made_river() -> str:
+    """One company for the cash river (SPEC-0028 REQ-2849), in a file of its own: ZZBURN, whose newest year has an operating cash flow
+    below nought, new debt, no dividend, and a change in cash that the named lines do not explain whole."""
+    sec, db = Sec(), Memory()
+    sec.company(990031, "ZZBURN", beside(990031, 1, 12, 31, 2025, burning), name="Invented Burning Works", sic="3490", fiscalYearEnd="1231")
+    db.ask("ZZBURN")
+    run(db, sec)
+    return written(db, {name: columns for name, columns in COLUMNS.items() if name not in ONCE}, 0xF0000000, 1_500_000)
+
+
 def main() -> None:
-    for out, text in ((OUT, made()), (BESIDE, made_beside()), (BY_QUARTER, made_by_quarter())):
+    for out, text in ((OUT, made()), (BESIDE, made_beside()), (BY_QUARTER, made_by_quarter()), (RIVER, made_river())):
         out.write_text(text, encoding="utf-8", newline="\n")
         print(out.name, {name: len(table["rows"]) for name, table in json.loads(text).items()}, len(text))
 
