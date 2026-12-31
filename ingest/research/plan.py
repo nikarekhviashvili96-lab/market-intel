@@ -114,7 +114,7 @@ def _is_line(said: str) -> bool:
 
 
 # "site:bank.example" in words for a search: the lead researcher is asked to name the supervisor's own site so (skills/lead-researcher.md)
-_SITE = re.compile(r"(?<![^\s(])site:(?:https?://)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:/[A-Za-z0-9_-]+)*/?(?![^\s)])", re.IGNORECASE)
+_SITE = re.compile(r"(?<![^\s(])site: ?(?:https?://)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:/[A-Za-z0-9_-]+)*/?(?![^\s)])", re.IGNORECASE)
 
 
 def _is_search(said: str) -> bool:
@@ -123,8 +123,9 @@ def _is_search(said: str) -> bool:
 
 
 def _with_searches(q: Mapping[str, Any]) -> dict[str, Any]:
-    """The question without the search words that cannot be used, where others remain: a plan is not lost for one of them."""
-    return {**q, **{name: [said for said in q[name] if _is_search(said)] or q[name] for name in ("search_en", "search_local")}}
+    """The question without the search words that cannot be used; its title stands for them when none is left: a plan is not
+    lost for a search."""
+    return {**q, **{name: [said for said in q[name] if _is_search(said)] or [q["title"]] for name in ("search_en", "search_local")}}
 
 
 def _same(said: str) -> str:
