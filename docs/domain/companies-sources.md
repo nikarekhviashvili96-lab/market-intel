@@ -218,8 +218,12 @@ What follows for us: our repository is public, so a method file of ours that is 
 passed on. Such a file says at its top from which skill it comes and that we changed it, and a copy of the licence
 lies beside it.
 
-**Not verified:** the text of the single skills was not read, so "where they fit" is still to be judged skill by skill
-(the plan's T12).
+**The single skills were read on 2026-12-31**, whole, 27 files at commit `18162e3e891fc005e5e44523e392e73a1a202da8`: the ten that
+touch the investment memo, with their reference files. What is taken from each, for whom, and what not:
+[[SPEC-0028-companies-stage-3-other-banks-pdf]], §4e. Three things found while reading them, so that nobody copies them: they give
+many ranges as rules without a source (growth for ever, cost of capital, multiples, the share of the end value); their examples hold
+invented figures beside names of real companies; and comps-analysis calls "Gross margin > EBITDA margin" "always true by
+definition", which its own example breaks.
 
 ## 7. The US federal statutory tax rate for corporations
 

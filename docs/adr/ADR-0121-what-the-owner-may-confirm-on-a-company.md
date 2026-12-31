@@ -9,6 +9,7 @@ related:
   - "[[SPEC-0028-companies-stage-3-other-banks-pdf]]"
   - "[[PLAN-0019-companies-stage-3-other-banks-pdf]]"
   - "[[ADR-0119-company-figures-one-store-for-three-ways-in]]"
+  - "[[ADR-0120-valuation-is-calculated-by-python-beside-the-site]]"
 ---
 
 # ADR-0121: What the owner may confirm or correct on a company
@@ -21,6 +22,9 @@ related:
 proposes and I confirm; I can correct it any time." And many European reports give important lines under a name of the
 company's own (Lion Finance: customer loans, cost of risk), which no general file can know.
 
+The owner's orders of 31 December 2026 add the investment memo, and with it two new kinds of row: "the analyst may propose others …
+Both stand side by side, mine beside them; … never replaces the rule's silently", and "A stored memo is never rewritten".
+
 ## Decision
 
 1. The site may also write, for the owner alone: a company's kind; its registered and its main country; that one line of one
@@ -30,6 +34,18 @@ company's own (Lion Finance: customer loans, cost of risk), which no general fil
 3. The mapping of names that hold for every company stays a versioned file in the repository. Only what is true of **one** company
    stands in the database.
 4. A corrected figure is shown as "corrected by you", with the read value beside it, and passes the same audit checks.
+5. **An agent's proposal is a third thing, never the owner's choice and never the program's.** The assumptions the analyst of the
+   investment memo proposes are rows of their own kind, each with its reason, quote and page. They are shown beside the rule's and the
+   owner's, marked as the analyst's. They replace neither; only the owner can take one over, and then it is his choice (point 2).
+6. **A stored memo is never rewritten or deleted by the site or a job.** An update is a new row that names the one before it. "Out of
+   date" is worked out when the page is opened and is not stored.
+7. **A memo keeps the values it was written on.** [[ADR-0120-valuation-is-calculated-by-python-beside-the-site]], point 4, "Nothing of a result is stored", stays in
+   force for the valuation: the page never reads a value out of a memo. The memo is a record of one day, so its values are part of its text.
+8. **A view on the price is allowed in two places only,** the memo and the valuation (the owner, 31 December 2026). Everywhere else
+   the check in code against such words stays.
+
+How the memo's sessions run, what they may see and how they are closed is not decided here: it gets a record of its own before
+anything is built (PLAN-0019, T8a).
 
 ## Alternatives considered
 
@@ -46,4 +62,5 @@ company's own (Lion Finance: customer loans, cost of risk), which no general fil
 ## Verification
 
 Tests of the tables: a viewer reads and writes none; a run of the program after a choice leaves it standing; a corrected figure
-shows both values (AC-2804, AC-2806, AC-2812 of the specification).
+shows both values; an analyst's proposal leaves the rule's values as they were; a memo cannot be changed (AC-2804, AC-2806, AC-2812,
+AC-2820, AC-2823 of the specification).
