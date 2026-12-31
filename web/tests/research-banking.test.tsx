@@ -29,10 +29,11 @@ const withCell = (label: string, change: Json) => {
 const row = (label: string) => screen.getAllByTestId("research-key-figure").find((r) => r.querySelector("th")!.textContent!.startsWith(label))!;
 
 describe("the page of a banking sector overview", () => {
-  it("opens with At a glance, then the three tables, then the text; the list of sections says the same", () => {
+  it("opens with In short, then At a glance, then the three tables, then the text (the owner's order of 2026-12-31, point 7)", () => {
     show();
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings.slice(0, 5)).toEqual(["At a glance", "Key figures", "The largest banks", "Soundness, year by year", "In short"]);
+    expect(headings.slice(0, 5)).toEqual(["In short", "At a glance", "Key figures", "The largest banks", "Soundness, year by year"]);
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href")).filter((h) => h?.startsWith("#")).slice(0, 5)).toEqual(["#in-short", "#at-a-glance", "#key-figures", "#largest-banks", "#soundness"]);
     expect(headings).toContain("What changes next");
     for (const id of ["key-figures", "largest-banks", "soundness"]) expect(document.getElementById(id)).not.toBeNull();
     expect(screen.getByTestId("research-report").textContent).toContain("The World Bank's own site was not read");
@@ -58,11 +59,60 @@ describe("the page of a banking sector overview", () => {
     expect(within(more).getAllByRole("button", { hidden: true })).toHaveLength(2);
   });
 
-  it("a missing figure is a row that says which: not found, or the site refused us, with the site", () => {
+  it("the missing figures stand together in one short line, never in rows; the site that refused is named once", () => {
     show();
-    expect(row("CET1 ratio").textContent).toContain("Not found");
-    expect(row("Loans to households").textContent).toContain("The site refused us");
-    expect(row("Loans to households").textContent).toContain("www.fsb.org");
+    const figures = screen.getByTestId("research-key-figures");
+    expect(screen.getAllByTestId("research-key-figure").every((r) => !/Not found|refused/.test(r.textContent!))).toBe(true);
+    expect(screen.getAllByTestId("research-key-figure").some((r) => r.querySelector("th")!.textContent!.startsWith("CET1 ratio"))).toBe(false);
+    const missing = within(figures).getByTestId("research-missing").querySelector("p")!.textContent!;
+    expect(missing).toMatch(/^Not found: .*CET1 ratio.*Loans to households \(the site refused\)/);
+    expect(missing.match(/refused/g)).toHaveLength(1);
+    expect(within(figures).getByTestId("research-refused").textContent).toBe("A site refused us while a figure was sought there: www.fsb.org.");
+  });
+
+  it("an amount is rounded for the eye and the exact one stands behind a press", () => {
+    show(withCell("Total assets", { short: "FRP 5.12 tn" }));
+    const assets = row("Total assets");
+    expect(assets.querySelector("td")!.firstElementChild!.textContent).toMatch(/^FRP 5\.12 tn/);
+    const note = within(assets).getByTestId("research-figure-note");
+    expect(note.querySelector("summary")!.textContent).toBe("Note");
+    expect(note.textContent).toContain("As the source writes it: 5,120.4 billion pesos");
+  });
+
+  it("scope not confirmed and date not confirmed are a small note behind a press, and an old figure says newest found", () => {
+    show(withCell("Total assets", { scope: null, date: null, newest_found: true }));
+    const assets = row("Total assets");
+    const note = within(assets).getByTestId("research-figure-note");
+    expect(note.textContent).toMatch(/Scope not confirmed.*Date not confirmed/);
+    expect(assets.textContent!.replace(note.textContent!, "")).not.toMatch(/not confirmed/i);
+    expect(within(assets).getByTestId("research-newest-found").textContent).toBe("Newest found");
+    cleanup();
+    show();
+    expect(within(row("Number of banks")).queryByTestId("research-figure-note")).toBeNull();
+    expect(screen.queryByTestId("research-newest-found")).toBeNull();
+  });
+
+  it("a report stored before 2026-12-31 still opens: its empty rows become the one line", () => {
+    const old = structuredClone(BODY);
+    delete old.banking.refused_hosts;
+    delete old.banking.soundness.missing;
+    const [first] = old.banking.soundness.rows;
+    old.banking.soundness.rows.push({ label: "Net stable funding ratio", scope: null, method: [], cells: first.cells.map(() => ({ state: "not found", shown: null, date: null, scope: null, reason: null, hosts: [] })), other_dates: [] });
+    show(old);
+    expect(screen.getAllByTestId("research-ratio").some((r) => r.textContent!.includes("Net stable funding ratio"))).toBe(false);
+    expect(within(screen.getByTestId("research-soundness")).getByTestId("research-missing").textContent).toContain("Net stable funding ratio");
+    expect(screen.getByTestId("research-refused").textContent).toContain("www.fsb.org");
+  });
+
+  it("a report stored before 2026-12-31 names every site that refused, whichever table's cell holds it", () => {
+    const old = structuredClone(BODY);
+    delete old.banking.refused_hosts;
+    const gone = (host: string) => ({ state: "refused", shown: null, date: null, scope: null, reason: null, hosts: [host] });
+    old.banking.largest_banks.rows[0].owner = gone("owners.example");
+    old.banking.largest_banks.top[0].cell = gone("top.example");
+    old.banking.soundness.apart[0].cells[0] = gone("ratios.example");
+    show(old);
+    expect(screen.getByTestId("research-refused").textContent).toBe("Sites that refused us while a figure was sought there: www.fsb.org, top.example, owners.example, ratios.example.");
   });
 
   it("the banks: ten at most, each with assets, share, owner and whether it is systemically important; another date is told", () => {

@@ -36,7 +36,8 @@ function Said({ sentence }: { sentence: Sentence }) {
       <Cites cites={sentence.cites} word={sentence.text.slice(last)} />
       {sentence.pressOnly ? (
         <>
-          {" "}
+          {/* a space that does not break: the mark never begins a line or a page, away from its sentence */}
+          {"\u00a0"}
           <span className="text-xs whitespace-nowrap text-muted-foreground" data-testid="research-press-only">
             ({PRESS_ONLY})
           </span>
@@ -222,7 +223,9 @@ export default function ReportView({ report, children }: { report: Report; child
     </section>
   ) : null;
   const parts = [
-    ...(body.banking ? [...glance, ...BANKING_PARTS, ...short] : [...short, ...glance]),
+    ...short,
+    ...glance,
+    ...(body.banking ? BANKING_PARTS : []),
     ...body.sections.map((section, i) => ({ id: `section-${i + 1}`, label: section.heading })),
     ...lists.map((list) => ({ id: list.id, label: list.heading })),
     { id: "sources", label: "Sources" },
@@ -262,19 +265,14 @@ export default function ReportView({ report, children }: { report: Report; child
             ) : null}
             {body.partial ? <PartialNote partial={body.partial} /> : null}
           </header>
-          {body.banking ? null : inShort}
+          {inShort}
           {body.glance.length ? (
             <section id="at-a-glance" className={PART} data-testid="research-glance">
               <h2 className={TITLE}>At a glance</h2>
               <Table label="At a glance" columns={["Question", "Answer"]} rows={body.glance.map((line) => ({ cells: [line.question, line.answer], cites: line.cites, pressOnly: line.pressOnly }))} />
             </section>
           ) : null}
-          {body.banking ? (
-            <>
-              <BankingTables banking={body.banking} sources={body.sources} title={TITLE} part={PART} />
-              {inShort}
-            </>
-          ) : null}
+          {body.banking ? <BankingTables banking={body.banking} sources={body.sources} title={TITLE} part={PART} /> : null}
           {body.sections.map((section, i) => (
             <section key={i} id={`section-${i + 1}`} className={PART} data-testid="research-section">
               <h2 className={`${TITLE} ${keepCase(section.heading)}`}>{section.heading}</h2>

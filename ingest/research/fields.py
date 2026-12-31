@@ -38,7 +38,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Any
 
-from ingest.research import check, figures, form
+from ingest.research import check, fetch, figures, form, hosts
 from ingest.research import text as t
 
 SCALES = {"one": "", "thousand": "thousand", "million": "million", "billion": "billion", "trillion": "trillion"}
@@ -303,6 +303,31 @@ def _name_words(name: str) -> list[str]:
     return [w for w in re.findall(r"\w+", t.fold(name).casefold()) if w not in _NO_NAME]
 
 
+_LEGAL_FORM = frozenset("jsc ojsc cjsc pjsc llc plc ltd inc ag sa nv joint stock company".split())
+COMPANY = "company"  # the label of a bank's figure read on the bank's own site
+
+
+_SECOND_LEVEL = frozenset("com co org net gov edu ac".split())  # under a country's two letters these are no name of a site
+
+
+def is_own_site(bank: str, address: str) -> bool:
+    """The site is the bank's own (the owner's order of 2026-12-31, point 8; narrowed after the review of that day): the
+    one label a site is registered under, hyphens apart, IS the bank's whole name as the source writes it, its word "bank"
+    or "group" with it and its legal form without. Nothing less: no part of a label, no name without its "bank"
+    ("Standard Bank" is not at home at standard.example), and no label further left, which anybody may set
+    (fireflybank.another.example). A bank whose site is named otherwise stays "press"."""
+    try:
+        host = fetch.host(fetch.plain(address))
+    except fetch.NotRead:
+        return False
+    whole = "".join(w for w in re.findall(r"[^\W_]+", t.fold(bank).casefold()) if w not in _LEGAL_FORM)
+    labels = host.split(".")
+    if len(labels) < 2 or len(whole) < 4:
+        return False
+    shared = 2 if ".".join(labels[-2:]) in hosts.SUFFIXES or len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL else 1
+    return len(labels) > shared and labels[-shared - 1].replace("-", "") == whole
+
+
 def _holds_name(name: str, said: str) -> bool:
     """Every word of a name that is its own stands in the text, whole."""
     there = set(re.findall(r"\w+", said.casefold()))
@@ -421,6 +446,8 @@ def _judge(given: Mapping[str, Any], read: check._Read, questions: Sequence[str]
         kept["currency_said"] = given["currency"]
         kept["currency"] = amount.unit if amount and figure.unit == _MONEY else None
         kept["label"] = read.label(given["document"])
+        if kept["label"] == "press" and given["bank"] is not None and is_own_site(given["bank"], read.address(given["document"])):
+            kept["label"] = COMPANY  # the bank's own report or site: no authority, and no press either
         return [], kept, lost
     return lost or [VALUE], None, []
 
@@ -444,6 +471,29 @@ def check_fields(given: Any, read: check._Read, questions: Sequence[str], checke
         found.problems += [f"f{number}: {rule}" for rule in lost]
         found.rules.update(lost)
     return found
+
+
+# Figures that are published every month or quarter: one older than twelve months is looked for again, and the page says of
+# it "newest found" (the owner's order of 2026-12-31, point 1). A limit of a law may be old and in force: it is none of them.
+CURRENT = frozenset(("banks", "assets", "bank_assets", "car", "tier1", "cet1", "npl", "roa", "roe", "loans", "deposits"))
+OLD_AFTER_MONTHS = 12
+
+
+def period_end(date: str | None) -> tuple[int, int, int] | None:
+    """Year, month and day on which the period the date names ends: a year with its December, a quarter with its last
+    month, a month with a day no month has more of."""
+    told = parsed(date)
+    return (told[0], told[3] * 3 if told[3] else told[1] or 12, told[2] or 31) if told else None
+
+
+def is_old(date: str | None, today: str | None) -> bool:
+    """The period the date names ended more than twelve months before the run's day. Without a date or without a day of
+    the run nobody can say."""
+    ends, now = period_end(date), parsed(today)
+    if not ends or not now:
+        return False
+    months = (now[0] - ends[0]) * 12 + now[1] - ends[1]
+    return months > OLD_AFTER_MONTHS or months == OLD_AFTER_MONTHS and (now[2] or 1) > ends[2]
 
 
 def amount(stored: Mapping[str, Any]) -> Decimal | None:

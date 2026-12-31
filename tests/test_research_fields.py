@@ -66,7 +66,7 @@ def key(tables: dict[str, Any], what: str) -> dict[str, Any]:
 def test_the_whole_example_is_what_code_makes_of_it() -> None:
     found = fields.check_fields(WHOLE["given"], read(), QUESTIONS)
     assert {"fields": found.fields, "left_out": found.left_out, "problems": found.problems} == WHOLE["checked"]
-    assert bank_tables.tables(found.fields, {int(q): hosts for q, hosts in WHOLE["refused"].items()}) == WHOLE["tables"]
+    assert bank_tables.tables(found.fields, WHOLE["refused"]) == WHOLE["tables"]
     assert not found.left_out and len(found.fields) == len(WHOLE["given"])
     json.dumps(WHOLE["tables"])  # plain data
 
@@ -184,14 +184,15 @@ def test_a_change_of_method_stands_in_the_same_document_or_is_not_said() -> None
 
 # ── 5. the tables ──────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_missing_figure_is_a_row_that_says_not_found_or_that_the_site_refused() -> None:
-    made = bank_tables.tables([], {5: ["statistics.freedonia.example", "statistics.freedonia.example"]})
+    """"Refused" only for the figure that was sought at the site that refused (the owner's order of 2026-12-31, point 2)."""
+    made = bank_tables.tables([], {"loans": ["statistics.freedonia.example", "statistics.freedonia.example"], "car": ["bank.freedonia.example"]})
     assert [r["what"] for r in made["key_figures"]] == list(bank_tables.KEY)
     assert all(r["value"] is None and r["shown"] is None for r in made["key_figures"])  # never an estimate
-    assert {r["state"] for r in made["key_figures"] if fields.BY_ID.get(r["what"]) and fields.BY_ID[r["what"]].question == 5} == {bank_tables.REFUSED}
+    assert [r["what"] for r in made["key_figures"] if r["state"] == bank_tables.REFUSED] == ["car", "loans"]
     assert key(made, "loans")["hosts"] == ["statistics.freedonia.example"] and key(made, "banks")["state"] == bank_tables.NOT_FOUND and key(made, "banks")["hosts"] == []
     assert made["largest_banks"]["rows"] == [] and {r["state"] for r in made["largest_banks"]["top"]} == {bank_tables.NOT_FOUND}
-    assert made["soundness"]["years"] == [] and {r["state"] for r in made["soundness"]["rows"]} == {bank_tables.NOT_FOUND} and made["calculated"] == []
-    assert {r["state"] for r in bank_tables.tables([], {4: ["bank.freedonia.example"]})["soundness"]["rows"]} == {bank_tables.REFUSED}
+    assert made["soundness"]["years"] == [] and made["calculated"] == []
+    assert made["soundness"]["rows"] == [] and "Total capital ratio" in made["soundness"]["missing"]  # no row in which everything is empty
 
 
 def test_assets_to_gdp_only_from_two_figures_of_one_year_in_one_currency() -> None:
@@ -315,13 +316,14 @@ def test_a_series_has_five_years_at_most_and_a_figure_without_a_date_is_in_none(
 
 
 def test_the_local_liquidity_ratio_is_asked_for_only_where_there_is_no_lcr_and_no_nsfr() -> None:
-    assert "liquidity" in [r["what"] for r in bank_tables.tables([])["soundness"]["rows"]]
-    assert "liquidity" not in [r["what"] for r in bank_tables.tables([ratio("lcr", "182", "2025")])["soundness"]["rows"]]
+    local = fields.BY_ID["liquidity"].label  # a ratio that was not found has no row: it is named in "missing"
+    assert local in bank_tables.tables([])["soundness"]["missing"]
+    assert local not in bank_tables.tables([ratio("lcr", "182", "2025")])["soundness"]["missing"]
 
 
 def test_a_change_of_method_the_source_names_is_said_in_its_row() -> None:
     made = bank_tables.tables([ratio("npl", "4.4", "2023", method="From 2023 by the 90 days rule."), ratio("npl", "5.2", "2022")])
-    assert made["soundness"]["rows"][3]["method"] == ["From 2023 by the 90 days rule."]
+    assert next(r for r in made["soundness"]["rows"] if r["what"] == "npl")["method"] == ["From 2023 by the 90 days rule."]
 
 
 def test_the_key_figure_is_the_newest_of_the_best_source_and_the_others_are_named() -> None:
@@ -329,7 +331,8 @@ def test_the_key_figure_is_the_newest_of_the_best_source_and_the_others_are_name
     made = bank_tables.tables([press, stored("banks", "17", "2025-12-31", id="f2"), stored("banks", "19", "2024-12-31", id="f3"), stored("banks", "16", None, id="f4"),
                                {**stored("banks", "15", "2026-03-31", id="f5"), "scope": None}])
     row = key(made, "banks")
-    assert (row["field"], row["shown"], row["source_label"], row["others"]) == ("f2", "17", "official", ["f1", "f3", "f5", "f4"])
+    # the review of 2026-12-31: the newest period stands first; a missing scope only breaks a tie within one date
+    assert (row["field"], row["shown"], row["scope"], row["others"]) == ("f5", "15", None, ["f2", "f1", "f3", "f4"])
     assert key(bank_tables.tables([press]), "banks")["source_label"] == "press"
     calculated = bank_tables.tables([{**stored("loans", "1", "2025", id="f1"), "label": "press"}, stored("deposits", "2", "2025", id="f2")])
     assert key(calculated, "loans_to_deposits")["source_label"] == "press"  # as good as its worse source

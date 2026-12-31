@@ -90,7 +90,7 @@ def test_not_covered_says_which_figure_was_sought_and_no_line_goes_around_it(rea
     assert vague.glance == [] and vague.rules == {check.NO_FIGURE: 1}
     assert judged(ready, edited()).glance == []  # a figure that no statement marks as the one sought would read as if it were
     body = row(result(ready)).body
-    assert body is not None and any(x.startswith("Matter 0 (no figure of today was found: the assets today; no search ") for x in a.missing(body))
+    assert body is not None and any(x.startswith("Matter 0 (no figure of today was found: the assets today; we have no record of a search for it ") for x in a.missing(body))
 
 
 def test_the_line_holds_the_figure_itself_and_the_change_adopted_for_later(ready: Path) -> None:  # noqa: F811
@@ -250,7 +250,7 @@ def test_what_nobody_was_asked_is_never_told_as_looked_for(ready: Path) -> None:
     (ready / rounds.PLAN).write_text(json.dumps(made.kept()), encoding="utf-8")
     refusing(ready)
     body = row(result(ready)).body
-    assert body is not None and "Matter 40 (not asked)" in a.missing(body)
+    assert body is not None and f"Matter 40 ({report.NOT_ASKED})" in a.missing(body)
     assert "the site of the IMF could not be read, and the country's own authorities' pages were not asked for it" in str(body["not_covered"])
 
 
@@ -416,7 +416,7 @@ def test_their_findings_have_a_place_of_their_own(ready: Path) -> None:  # noqa:
     write(ready, roles.EDITOR, edited(text_block(sentence()), international=given))
     body = row(result(ready)).body
     assert body is not None and body["sections"][-1]["heading"] == "What the IMF found"
-    assert [s["text"] for s in body["sections"][-1]["blocks"][0]["sentences"]] == [given[0]["text"], "The IMF: It counted 250 billion."]
+    assert [s["text"] for s in body["sections"][-1]["blocks"][0]["sentences"]] == [given[0]["text"], "It counted 250 billion."]  # the heading names the one body: no "The IMF: " before its second finding
     assert body["not_covered"]["more"][-1] == "What the World Bank and the FSB found"
 
 
@@ -484,7 +484,7 @@ def test_letters_nobody_can_put_into_latin_ones_cost_the_sentence_and_the_title(
     assert latin.shown("The Banking Law (Закон) No 5") == "The Banking Law (Zakon) No 5" and not latin.is_latin(latin.shown("The قانون holds"))
     assert not latin.is_latin(latin.written("قانون 5"))
     document = check.Document(1, "https://bank.gov.uz/1", "قانون البنوك", "official", 10)
-    assert report._title(document, {"title": None}).endswith(": document")
+    assert "untitled document" in report._title(document, {"title": None}).casefold() and ": document" not in report._title(document, {"title": None})
 
 
 @pytest.mark.parametrize(("cells", "kept"), [

@@ -36,7 +36,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ingest.research import banking, check, claims, doubts, fetch, figures, findings, form, gaps, hosts, latin, plan, roles
+from ingest.research import banking, check, claims, doubts, fetch, fields, figures, findings, form, gaps, hosts, latin, plan, roles
 from ingest.research import text as t
 from ingest.research.check import Refused
 
@@ -68,7 +68,7 @@ MOST_SENTENCE, MOST_CELL = 1_000, 400
 LEAST_ASKED = (5, 6)  # sentences "In short" and sections the task asks for; fewer refuses nothing, the log says it
 WORDS = (1_800, 3_500)  # what the task asks for; the record holds the count, nothing is refused for it
 GLANCE_WORDS = 30  # the task asks for 25
-PUBLISHERS = {"official": "Official", "international": "International body", "press": "Press"}
+PUBLISHERS = {"official": "Official", "international": "International body", "company": "Company", "press": "Press"}
 NAME, PRESS = check.OTHER_NAME, check.PRESS_NOT_SAID
 _FREE = frozenset("""
     january february march april may june july august september october november december
@@ -90,6 +90,8 @@ NO_LIST = "The list of what is missing could not be made for this report."
 # Why the editor's text is not there, by the reason its check ended with (`written`)
 NO_TEXT = {"no_answer": "No text was written", "shape": "The written text came back in a form that cannot be used",
            "conclusion_basis": "No sentence of the written text could be proved", "check_fault": "The written text could not be checked"}
+NO_SEARCH = "we have no record of a search for it {}"  # the ways follow; never "not searched": another search may have been made
+NOT_ASKED = "not looked into in this run"
 NOTHING_SHOWN = 'what was found stands under "Also found"'
 FIGURE_NOT_SHOWN = "its figure of today was found, but is not in this report"
 ELSEWHERE = "its figure stands in another part of this report"
@@ -822,8 +824,11 @@ def _international(report: Report, basis: Basis, given: Sequence[Mapping[str, An
             own.search(x) for x in [*(s["text"] for s in known), *claims.passages(known)])
         text = e["text"] if own.search(e["text"]) else f"{e['by'][0].upper()}{e['by'][1:]}: {e['text']}"
         if _kept(report, basis, [text], e["rests_on"], extra=[] if is_theirs else [check.BASIS]):
-            kept.append({**e, "text": _marked(report, basis, text, e["rests_on"])})
+            kept.append({**e, "named": text})
     report.international = tuple(name for name in INSTITUTIONS if any(e["by"] == name for e in kept))
+    for n, e in enumerate(kept):  # the heading names the one body, and a finding right after one of the same body is plainly its own
+        said = e["text"] if len(report.international) == 1 or n and kept[n - 1]["by"] == e["by"] else e.pop("named")
+        kept[n] = {**{k: v for k, v in e.items() if k != "named"}, "text": _marked(report, basis, said, e["rests_on"])}
     if kept:
         report.sections.append({"heading": INTERNATIONAL_HEADING.format(_listed(report.international)),
                                 "blocks": [{"kind": "text", "sentences": [{"text": e["text"], "rests_on": e["rests_on"]} for e in kept]}]})
@@ -886,7 +891,7 @@ def not_covered(report: Report, record: check.Record) -> dict[str, list[str]] | 
         state, missing = states[q["id"]]
         ways = report.ways_left.get(q["id"], ()) if missing not in (ELSEWHERE, NOTHING_SHOWN, FIGURE_NOT_SHOWN, NO_DATE, NOT_CONFIRMED, ONLY_LATER) else ()
         # Only the searches a session named for a question are known to be its own: another one may have been made (the review of Part 1)
-        more = [*([missing] if missing else []), *([f"no search {_listed(ways)} was named for it"] if ways else []), *([] if q["id"] in report.asked else ["not asked"])]
+        more = [*([missing] if missing else []), *([NO_SEARCH.format(_listed(ways))] if ways else []), *([] if q["id"] in report.asked else [NOT_ASKED])]
         return q["title"] + (f" ({'; '.join(more)})" if more else "")
 
     def order(q: Mapping[str, Any]) -> int:
@@ -948,7 +953,7 @@ def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made:
     ran = [gaps.Session(ids, found.named[session], queries.get(session, ())) for session, ids in given.items()]
     searched = gaps.searches_behind(made.questions, settled.statements, ran)
     ways = {q["id"]: gaps.ways_left(searched[q["id"]], request["country"]) for q in made.questions if q["figure"] and q["id"] in searched and q["id"] in asked}
-    tables = banking.tables(settled.statements, record, given) if banking.holds(made.questions) else None
+    tables = banking.tables(settled.statements, record, given, answers) if banking.holds(made.questions) else None
     return written(Report(found, settled, made.questions, asked=asked, at_limit=at_limit, language=request["language"], asks_who=plan.asks_who(request), ways_left=ways, tables=tables), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
 
 
@@ -962,7 +967,8 @@ def _title(document: check.Document, said: Mapping[str, Any]) -> str:
     for title in (said.get("title"), document.title):
         if is_readable(title) and latin.is_latin(said_so := latin.written(" ".join(str(title).split()))):
             return said_so
-    return f"{hosts.body(fetch.host(fetch.plain(document.address))) or PUBLISHERS[document.label]}: document"
+    host = fetch.host(fetch.plain(document.address))  # no title a person would write: whose it is, or where it stands, said plainly
+    return f"{body}, untitled document" if (body := hosts.body(host)) else f"Untitled document at {host}"
 
 
 def _said_in(entry: Mapping[str, Any]) -> list[str]:
@@ -1018,9 +1024,11 @@ def body(report: Report, record: check.Record, made: plan.Plan, given: Mapping[s
     evidence = {i: [{"source": numbers[q["document"]], "article": known[i]["article"] if q["in_article"] else None, "text": q["text"], "translation": q["translation"]}
                     for q in known[i]["quotes"]] for i in used}
     sources = []
+    # a document from which a figure of a bank was read on that bank's own site is shown as "Company", never as "Press"
+    own_sites = {s["field"]["document"] for s in known.values() if "field" in s and s["field"]["label"] == fields.COMPANY}
     for document, n in numbers.items():
         d, said = record.documents[document], report.found.sources.get(document) or {}
-        sources.append({"n": n, "title": _title(d, said), "publisher": PUBLISHERS[d.label], "date": _date(said.get("date")), "address": d.address})
+        sources.append({"n": n, "title": _title(d, said), "publisher": PUBLISHERS[fields.COMPANY if document in own_sites else d.label], "date": _date(said.get("date")), "address": d.address})
     left = gaps.after(made.questions, report.found.statements, [gaps.Session(ids, report.found.named[session], queries.get(session, ()))
                                                                 for session, ids in given.items()], country)
     return {
