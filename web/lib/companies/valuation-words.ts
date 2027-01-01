@@ -151,11 +151,11 @@ export function noValue({ cases, refusals, missing, warnings }: Pick<Valuation, 
 }
 
 /** The sliders every case shares: a press on one of them changes all three cases, whichever is open. */
-const SHARED: readonly Slider[] = ["wacc_direct", "growth_forever"];
+const SHARED: readonly string[] = ["wacc_direct", "growth_forever"];
 
 /** The case to open before the jump to a slider that gives a missing value (D-783): the open one if it is among those without a value or the
  *  slider is shared by all cases, otherwise the first that has none, so that the press never leads to the slider of a case that has its value. */
-export function caseToOpen(slider: Slider, without: readonly Case[], open: Case): Case {
+export function caseToOpen(slider: Slider | "growth_forever", without: readonly Case[], open: Case): Case {
   if (SHARED.includes(slider) || without.includes(open)) return open;
   return (Object.keys(CASE_NAMES) as Case[]).find((one) => without.includes(one)) ?? open;
 }
