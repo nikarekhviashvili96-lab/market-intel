@@ -451,6 +451,111 @@ and §9.
 against the copies the study saved, not opened again for this section; studies that measure the speed of the fall
 (Fama and French 2000; McKinsey's long-term look at returns) were not reached and are not used.
 
+## 13. What similar US companies did in the next five years: the tables behind the line "two in three" (2027-01-01)
+
+This is the one place of the two tables that [[SPEC-0027-companies-stage-2-valuation]] §4e uses (REQ-2736,
+REQ-2737). The group rule, the words on the page and which companies get no line are the specification's; the
+points, the counts and the limits of the evidence are here.
+
+**What it is, and its source.** Our own count, not an outside publication: two sessions on 1 January 2027, each
+with its own program, on the yearly figures the SEC's service gives for US companies (§1 to §3 of this file),
+standing years 2011 to 2020, each company weighing once within a row and once in a total, without banks, insurers, real estate trusts and companies
+with revenue under 50 million dollars. The first session made the tables; the second rebuilt every row and found
+every count equal, and its corrections are written in below. The programs and the samples lay in the sessions' working
+folders and are **not in the repository**; a builder who needs them again must run the count again.
+
+**How a point is read.** A row's lower and upper point are added to the company's own middle of five years (for
+growth after it is held within −5% and +25%), and the sum is rounded to a whole percent, a half away from zero.
+Margin: points of operating margin, for the level around year 5 (the average of years 4 to 6). Growth: points a
+year, for the compounded average growth of the next five years. The points are those of both samples together
+(1,031 + 901 companies for the margin, 1,043 + 913 for growth).
+
+**Margin** (how steady = highest less lowest of five yearly margins, in points; how high = their middle, in %)
+
+| How steady | How high | Lower / upper point | Companies |
+|---|---|---|---|
+| at most 4 | below 0 | no line | 37 |
+| at most 4 | 0 to under 5 | −4 / +4 | 197 |
+| at most 4 | 5 to under 10 | −6 / +4 | 265 |
+| at most 4 | 10 to under 20 | −9 / +4 | 273 |
+| at most 4 | 20 and above | −10 / +3 | 99 |
+| over 4 to 9 | below 0 | −6 / +9 | 81 |
+| over 4 to 9 | 0 to under 5 | −6 / +5 | 228 |
+| over 4 to 9 | 5 to under 10 | −9 / +5 | 322 |
+| over 4 to 9 | 10 to under 20 | −13 / +4 | 397 |
+| over 4 to 9 | 20 and above | −16 / +4 | 187 |
+| over 9 to 21 | below 0 | −9 / +16 | 210 |
+| over 9 to 21 | 0 to under 5 | −7 / +7 | 254 |
+| over 9 to 21 | 5 to under 10 | −11 / +6 | 296 |
+| over 9 to 21 | 10 to under 20 | −14 / +6 | 307 |
+| over 9 to 21 | 20 and above | −28 / +3 | 189 |
+| over 21 | below 0 | −10 / +29 | 318 |
+| over 21 | 0 to under 5 | −11 / +12 | 160 |
+| over 21 | 5 to under 10 | −13 / +9 | 183 |
+| over 21 | 10 to under 20 | −21 / +8 | 198 |
+| over 21 | 20 and above | −47 / +5 | 145 |
+
+The three rows "below 0" with points are counted **without** the 101 companies whose middle margin was below
+−50%; a company below −50% gets no margin line (before that cut the rows held 85, 214 and 370 companies and the
+points −6 / +10, −9 / +16 and −8 / +40). The row "at most 4, below 0" has too few companies, and of its 37 only 46%
+were inside the points it would have borrowed: no line.
+
+**Growth** (how fast = the middle of five yearly growth rates, held within −5% and +25%, in %; how steady = highest
+less lowest of those rates, each first held within −50% and +100%, in points)
+
+| How fast | How steady | Lower / upper point | Companies |
+|---|---|---|---|
+| below 0 | at most 15 | −3 / +9 | 193 |
+| below 0 | over 15 to 28 | −1 / +13 | 270 |
+| below 0 | over 28 to 55 | −2 / +17 | 306 |
+| below 0 | over 55 | −2 / +20 | 242 |
+| 0 to under 5 | at most 15 | −4 / +7 | 412 |
+| 0 to under 5 | over 15 to 28 | −5 / +7 | 384 |
+| 0 to under 5 | over 28 to 55 | −7 / +8 | 330 |
+| 0 to under 5 | over 55 | −9 / +14 | 214 |
+| 5 to under 10 | at most 15 | −8 / +3 | 327 |
+| 5 to under 10 | over 15 to 28 | −8 / +4 | 372 |
+| 5 to under 10 | over 28 to 55 | −10 / +5 | 328 |
+| 5 to under 10 | over 55 | −12 / +7 | 181 |
+| 10 and above | at most 15 | −13 / +2 | 226 |
+| 10 and above | over 15 to 28 | −17 / +1 | 365 |
+| 10 and above | over 28 to 55 | −22 / 0 | 486 |
+| 10 and above | over 55 | −30 / 0 | 493 |
+
+In both tables the rows' counts, as the first session's table gives them, add up to more than the companies (4,406
+against 1,932 for the margin before the cut at −50%, 5,129 against 1,956 for growth). Rows add up to more than the
+companies because one company's years may fall into different groups: it is counted in each such row, once in that
+row. In the totals each company weighs once. Confirmed from the data: 1,244 of the 1,932 companies stand in
+several rows for the margin, and 1,345 of the 1,956 for growth. The second session found each row's count equal to
+the first's.
+
+**What was counted inside, below and above.**
+
+- With the number compared rounded to a whole percent first, as the limit is: margin 69.3% inside, 15.5% below,
+  15.2% above; growth 68.8 / 15.9 / 15.3; both ranges at once 51%. Row by row 67 to 74% inside and 10 to 17% on a
+  side. Without that rounding: 67.1 / 16.2 / 16.7 and 66.1 / 17.4 / 16.5, both at once 47.7% (55.7% above 5 billion).
+- The points of the first sample held 65.8% (margin) and 65.9% (growth) of the second sample; points made on nine
+  tenths of the companies held 66.6 to 66.9% and 66.2 to 66.3% of the other tenth.
+- Growth held at the limit of 25% (415 companies): 59% inside, 26% below, 15% above, counted without the rounding
+  of the compared number. So "at most about one in six
+  did worse" is untrue there, and the page says "about one in four".
+- Above 5 billion dollars: margin 72% inside, 9% below, 19% above; growth 74 / 16 / 10. With margins of 20% and
+  above (105 companies): 24% above the upper limit, 22% with the rounding; redrawn, 18 to 31%. So among large
+  companies with high margins about one in four did better, not one in six.
+- One company's own middle is the engine's figure, without a gain on a disposal: Boeing −5.3%, against −4.6% as
+  filed, which is how the samples were counted. The row and the limits are the same.
+
+**Limits of the evidence.**
+
+- One decade, and only companies that still reported five years later (about two in five had stopped by year 5).
+- The three corrections of the second session (rounding before comparing; the cut at −50%, chosen after looking;
+  the words "of all sizes") come from the same companies as the tables. All US filers of the samples are used: no
+  untouched sample is left to confirm them.
+- A point is less exact than it looks: with another draw of companies, 95 of 100 draws put a growth point within a
+  span of 1 to 6 points and a margin point within 1 to 15 (those spans were not rebuilt by the second session).
+- The samples' margins are as filed, and the site's leave out gains on disposals.
+- The groups do not ask for size or industry. In the study of the range industry added nothing and size little.
+
 ## What this file does not hold
 
 The definitions of our measures (intent §7; the specification), the decision where figures are stored
