@@ -24,7 +24,7 @@ export function Draft({ on }: { on: boolean }) {
 function Which({ industry }: { industry: Page["industry"] }) {
   const { books, chosen, playbook, reason } = industry;
   const why = chosen
-    ? "Your choice."
+    ? "Industry chosen by you."
     : playbook === null
       ? "None has been proposed yet: the next reading of the company does it."
       : !reason

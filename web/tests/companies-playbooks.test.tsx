@@ -144,9 +144,9 @@ describe("the industry on the page", () => {
     for (const id of ["industry-notes", "draft"]) expect(part(none, id), id).toBeNull();
     expect(words(shown(tool(null)), "industry-which")).toContain("None has been proposed yet");
     const his = shown(tool({ playbook: "retail", reason: null, created_by: "x" }));
-    expect(words(his, "industry-which")).toBe("RetaildraftYour choice.");
+    expect(words(his, "industry-which")).toBe("RetaildraftIndustry chosen by you.");
     expect(parsed(<IndustryNotes industry={buildPage(tool({ playbook: "retail", reason: null, created_by: "x" })).industry} />).body.textContent, "his playbook is not that of the industry code").toContain("the industry code does not place the company");
-    expect(words(shown(tool({ playbook: "none", reason: null, created_by: "x" })), "industry-which")).toBe("No playbook fitsYour choice.");
+    expect(words(shown(tool({ playbook: "none", reason: null, created_by: "x" })), "industry-which")).toBe("No playbook fitsIndustry chosen by you.");
   });
   it("the head says “No playbook fits” when that is stored or chosen, and “No industry yet” only when nothing is (C9)", () => {
     const head = (industry: Partial<IndustryRow> | null) => words(parsed(<CompanyView page={buildShown(tool(industry), "year").page} />), "head-industry");

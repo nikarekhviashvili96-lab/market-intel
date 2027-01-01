@@ -127,7 +127,7 @@ for (const peers of [true, false]) {
     const block = page.getByTestId("peers");
     await block.getByRole("button", { name: /the peers$/ }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(block.getByTestId("peers-which")).toContainText("Your choice.");
+    await expect(block.getByTestId("peers-which")).toContainText("Peers confirmed by you.");
     await open(page, FULL, "", 1440, (form) => form.getByRole("checkbox", { name: "Peer multiples" }).setChecked(peers));
     await page.getByRole("tab", { name: "Multiples" }).click();
     const tab = await barsOf(page.getByTestId("lab-multiples").getByTestId("lab-field"));

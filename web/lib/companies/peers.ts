@@ -50,7 +50,7 @@ function listOf(own: Stored, rows: NonNullable<PeerRows["list"]>): PeerList {
   const first = peers.slice(0, 3).map(({ ticker }) => ticker);
   const href = compareHref([own.company.ticker, ...first]);
   return {
-    text: (rows.confirmed ? "Your choice." : "Proposed from all companies that report to the SEC, the best evidence first.") + few,
+    text: (rows.confirmed ? "Peers confirmed by you." : "Proposed from all companies that report to the SEC, the best evidence first.") + few,
     peers,
     compare: href ? { href, with: first, unread: rows.peers.slice(0, 3).filter(({ site }) => !site).map(({ ticker }) => ticker) } : null,
   };

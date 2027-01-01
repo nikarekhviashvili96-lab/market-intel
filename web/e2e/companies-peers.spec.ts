@@ -43,9 +43,9 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await page.getByRole("option", { name: /Invented Saws/ }).click();
       await expect(rows.first()).toContainText("You chose it.");
       await block.getByRole("button", { name: "Confirm all" }).click();
-      await expect(block.getByTestId("peers-which")).toHaveText("Your choice.");
+      await expect(block.getByTestId("peers-which")).toHaveText("Peers confirmed by you.");
       await page.reload();
-      await expect(block.getByTestId("peers-which")).toHaveText("Your choice.");
+      await expect(block.getByTestId("peers-which")).toHaveText("Peers confirmed by you.");
       const his = await names();
       expect([...his].sort()).toEqual(["ZZANVL", "ZZBOLT", "ZZLATH", "ZZSAWS", "ZZVISE"].filter((ticker) => his.includes(ticker)));
       expect(his).not.toContain("ZZGEAR");
