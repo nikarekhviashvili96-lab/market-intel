@@ -98,6 +98,10 @@ def test_boeing_s_bear_and_bull_stand_around_its_industry_s_margin_as_far_as_its
         down, up = margin.history["base"] - margin.history["bear"], margin.history["bull"] - margin.history["base"]
         assert margin.used["bear"] == D("8.65") - min(down, D("4.325")) and margin.used["bull"] == D("8.65") + min(up, D("4.325"))
     assert 0 < margin.used["bear"] < margin.used["base"] < margin.used["bull"]
+    # worked from its five own margins: the second lowest, the middle and the second highest are -6.03, -5.28 and -4.61 %
+    assert [str(round(one, 2)) for one in margin.values] == ["-4.61", "-5.28", "-0.99", "-16.10", "-6.03"]
+    assert [str(round(margin.history[case], 2)) for case in CASES] == ["-6.03", "-5.28", "-4.61"]
+    assert [str(round(margin.used[case], 2)) for case in CASES] == ["7.91", "8.65", "9.33"]  # 8.65 - 0.74 and 8.65 + 0.68
     assert {one.weak for one in found.suggestions if one.id == "margin"} == {rules.WEAK_INDUSTRY}
     assert found.of("margin", "bear").why.startswith("This company's own margins give no target; this is the operating margin of Aerospace/Defense, 79 companies, January 2026. Bear lies ")
 
@@ -190,6 +194,9 @@ def test_a_last_year_is_never_called_far_from_the_company_s_own_years_where_the_
     # Boeing's margin of its last year is far below the industry's 8.65%: that is no distance from "this company's own years"
     got = asked("BA")
     as_if = got["answer"]["as_if"]
-    assert as_if["margin"] is None and as_if["both"] is None and [far["driver"] for far in got["far_outside"]] == ["growth"] or got["far_outside"] == []
+    assert as_if["margin"] is None and as_if["both"] is None
+    assert "margin" not in [far["driver"] for far in got["far_outside"]]
+    found = rules.inputs(cut("BA"), HELD)  # and it would be said: the last year's margin lies more than five points below the Bear in the field
+    assert found.year0["margin"] < found.of("margin", "bear").value - 5
     assert rules.inputs(cut("BA"), HELD).request()["history"]["stand_ins"] == ["margin"]
     assert rules.inputs(cut("MSFT"), HELD).request()["history"]["stand_ins"] == []

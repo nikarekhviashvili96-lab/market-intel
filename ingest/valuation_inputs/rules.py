@@ -560,9 +560,17 @@ class _Work:
     def listed(self, driver: Driver, as_percent: bool = True) -> str:
         return ", ".join(f"{year} {percent(value) if as_percent else shown(value, 2)}" for year, value in zip(driver.years, driver.values, strict=True))
 
-    def few(self, driver: Driver, name: str, because: str = "") -> None:
-        if driver.n < 5:
-            self.warn("few_values", f"{name} rests on {driver.row} ({self.listed(driver, driver.id != 'sales_to_capital') or 'no value stored'}){because}.")
+    def few(self, driver: Driver, name: str, because: str = "", group: str | None = None) -> None:
+        if driver.n >= 5:
+            return
+        listed = self.listed(driver, driver.id != "sales_to_capital")
+        found = self.row_standing_in(driver.id, group) if driver.n < 3 else None
+        if found is None:  # three or four values, or truly nothing to stand in
+            self.warn("few_values", f"{name} rests on {driver.row} ({listed or 'no value stored'}){because}.")
+            return
+        own = (f"this company's own {driver.n} yearly value{'' if driver.n == 1 else 's'} ({listed}) give{'s' if driver.n == 1 else ''} no rule value, which needs three"
+               if driver.n else "this company has no yearly value of its own")
+        self.warn("few_values", f"{name}: {own}, so the figure of {'its industry' if found[2] == INDUSTRY else 'the market'} stands in{because}.")
 
     def capital_stops(self, driver: Driver) -> str:
         """Why the series of sales to capital is no longer: which stored year lacks what."""
@@ -579,7 +587,7 @@ class _Work:
 
     def growth(self, group: str | None = None) -> Driver:
         driver = self.driver("growth", lambda at: growth_of(self.stored.years, at), GROWTH_LIMITS)
-        self.few(driver, "Revenue growth")
+        self.few(driver, "Revenue growth", group=group)
         if driver.n < 3:
             why = f"the history gives {driver.n} yearly growth rate{'' if driver.n == 1 else 's'}, and the rule needs three"
             stood = self.stand_in(driver, group, why[0].upper() + why[1:], GROWTH_LIMITS)
@@ -599,7 +607,7 @@ class _Work:
 
     def margin(self, group: str | None) -> Driver:
         driver = self.driver("margin", lambda at: margin_of(self.stored.years, at), None)
-        self.few(driver, "The operating margin")
+        self.few(driver, "The operating margin", group=group)
         if driver.n < 3:
             why = f"the history gives {driver.n} yearly margin{'' if driver.n == 1 else 's'}, and the rule needs three"
             stood = self.stand_in(driver, group, why[0].upper() + why[1:])
@@ -627,7 +635,7 @@ class _Work:
 
     def sales_to_capital(self, group: str | None = None) -> Driver:
         driver = self.driver("sales_to_capital", lambda at: sales_to_capital_of(self.stored, at), None)
-        self.few(driver, "Sales to capital", self.capital_stops(driver))
+        self.few(driver, "Sales to capital", self.capital_stops(driver), group)
         base = driver.used["base"]
         if base is None:
             why = f"the history gives {driver.n} yearly value{'' if driver.n == 1 else 's'}, and the rule needs three"

@@ -187,7 +187,19 @@ def test_three_values_and_two() -> None:
     # two values are no rule: the industry's growth stands in, with half the distance of the two on either side (tests/test_valuation_suggestions.py)
     assert [value(two, "growth", case) for case in ("bear", "base", "bull")] == [D("10.10"), D("11.10"), D("12.10")] and two.drivers["growth"].stand_in == "industry"
     assert not any(line.startswith("revenue growth is missing") for line in two.missing)
-    assert two.warned("few_values")[0].startswith("Revenue growth rests on 2 values: the rule gives none")
+    # the warning says what is in the field: not "the owner sets the slider" where a figure stands in
+    assert two.warned("few_values")[0] == ("Revenue growth: this company's own 2 yearly values (2024 3.0%, 2025 1.0%) give no rule value, which needs three, "
+                                           "so the figure of its industry stands in.")
+    bare = dataclasses.replace(CONFIRMED, growth={}, market={})  # truly nothing stands in: the old sentence
+    assert inputs(company(years=years(["1000", "1030", "1040.3"])), bare).warned("few_values")[0].startswith(
+        "Revenue growth rests on 2 values: the rule gives none, and the owner sets the slider (2024 3.0%, 2025 1.0%)")
+    none = inputs(company(years=years(["1000", "1030", "1040.3"]), ticker="NONE"), HELD).warned("few_values")
+    assert none[0].endswith("so the figure of the market stands in.") and none[1].startswith("The operating margin rests on three values")
+    short = made(years=years(STEADY[-2:]))  # one growth rate, two margins, one value of sales to capital: all three say so
+    assert [line.split(":")[0] for line in short.warned("few_values")] == ["Revenue growth", "The operating margin", "Sales to capital"]
+    assert all("the owner sets the slider" not in line and "so the figure of its industry stands in" in line for line in short.warned("few_values"))
+    assert short.warned("few_values")[0].startswith("Revenue growth: this company's own 1 yearly value (2025 10.0%) gives no rule value")
+    assert short.warned("few_values")[2].endswith("so the figure of its industry stands in; no balance sheet is stored before fiscal 2024.")
 
 
 def test_a_growth_outside_the_limits_is_held_and_the_history_s_own_value_named() -> None:
