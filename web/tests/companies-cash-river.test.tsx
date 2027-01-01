@@ -362,6 +362,22 @@ describe("every forecast year of the engine's own sample (tests/fixtures/valuati
     }
   });
 
+  it("draws no year whose operating costs are not its revenue less its operating profit, so that no width carries another amount's text", () => {
+    const made = (costs: { exact: string; text: string } | null | undefined): EngineYear => ({ year: 1, revenue: { exact: "1000", text: "1,000" }, operating_profit: { exact: "200", text: "200" }, operating_costs: costs, tax: { exact: "50", text: "50" }, reinvestment: { exact: "60", text: "60" }, free_cash_flow: { exact: "90", text: "90" } });
+    expect(forecastYears([made({ exact: "999", text: "999" })], LAB_NAMES)[0]).toEqual({ key: "y1", head: "1", name: "Forecast year 1", picture: null, reason: "No picture for this year: revenue less operating profit is not the engine's operating costs (they differ by 199)." });
+    expect(forecastYears([made({ exact: "abc", text: "abc" })], LAB_NAMES)[0]).toMatchObject({ picture: null, reason: "No picture for this year: an amount of the engine is not a plain number." });
+    // within the engine's last digits the year is drawn, with the engine's text
+    const near = forecastYears([made({ exact: `800.${"0".repeat(ENGINE_DIGITS)}1`, text: "800" })], LAB_NAMES)[0].picture!;
+    expect(near.nodes.find((n) => n.id === "costs")!.text).toBe("800");
+    expect(forecastYears([made({ exact: `800.${"0".repeat(ENGINE_DIGITS - 5)}1`, text: "800" })], LAB_NAMES)[0].picture).toBeNull();
+    // an answer from before the engine wrote the line is drawn as before
+    for (const none of [null, undefined]) expect(forecastYears([made(none)], LAB_NAMES)[0].picture!.nodes.find((n) => n.id === "costs")!.text).toBe(NOT_GIVEN);
+    // a loss: costs above revenue
+    const loss: EngineYear = { year: 3, revenue: { exact: "1000", text: "1,000" }, operating_profit: { exact: "-50", text: "\u221250" }, tax: { exact: "0", text: "0" }, reinvestment: { exact: "30", text: "30" }, free_cash_flow: { exact: "-80", text: "\u221280" }, operating_costs: { exact: "950", text: "950" } };
+    expect(forecastYears([loss], LAB_NAMES)[0]).toMatchObject({ picture: null, reason: expect.stringContaining("(they differ by 100)") });
+    expect(forecastYears([{ ...loss, operating_costs: { exact: "1050", text: "1,050" } }], LAB_NAMES)[0].picture).not.toBeNull();
+  });
+
   it("draws no year whose figures are apart by more than the engine's last digits, and a year below nought with the engine's own texts", () => {
     const year = structuredClone(cases[1][1].forecast.years[4]);
     const moved = { ...year, tax: { exact: decimal(toUnits([year.tax.exact, "0.000001"])!.units.reduce((a, b) => a + b), toUnits([year.tax.exact, "0.000001"])!.places), text: year.tax.text } };
