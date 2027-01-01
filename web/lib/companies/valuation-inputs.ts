@@ -11,6 +11,7 @@ import { cachedMany, ownerOnly } from "@/lib/cached";
 import { readAllRows } from "@/lib/paged";
 import { DGS10 } from "@/lib/registry";
 import { every, fits, loadClose, loadPeerSet, schema, type CompanyRow, type Db } from "./load";
+import { ASSUMES, NARROW } from "./quarters";
 import { newestClose, TICKER } from "./newest-close";
 import type { HandedClose, HandedOwn, HandedPeers, HandedPrices, HandedQuarter, StoredInputs } from "./valuation-service";
 
@@ -182,7 +183,7 @@ async function ownYears(supabase: SupabaseClient, company: string, ticker: strin
   const db = schema(supabase);
   const [yearly, quarters] = await Promise.all([
     every<YearRow>(db, "measures_current", "measure_id, fiscal_year, period_start, period_end, value::text, segment", ["id"], (query) => query.eq("company_id", company).eq("basis", "fiscal year").in("measure_id", YEARLY)),
-    every<QuarterRow>(db, "quarters_current", "company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text", ["quarter_end", "kind", "item_id"],
+    every<QuarterRow>(db, "quarters_current", "company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text, notes", ["quarter_end", "kind", "item_id"],
       (query) => query.eq("company_id", company).eq("kind", "line").eq("basis", "quarter").in("item_id", LINES).gte("quarter_end", daysFrom(day, -QUARTERS_DAYS))),
   ]);
   const whole = yearly.filter((row): row is YearRow & { fiscal_year: number; period_end: string } => row.segment === null && row.fiscal_year !== null && row.period_end !== null);
@@ -214,7 +215,7 @@ async function ownYears(supabase: SupabaseClient, company: string, ticker: strin
 }
 
 type Company = Pick<CompanyRow, "id" | "name" | "ticker" | "kind" | "accounting_rules"> & { cik: string | null };
-type QuarterRow = { company_id: string; kind: string; item_id: string; basis: string; quarter_start: string; quarter_end: string; value: string | number | null; close_day: string | null; close_price: string | number | null };
+type QuarterRow = { company_id: string; kind: string; item_id: string; basis: string; quarter_start: string; quarter_end: string; value: string | number | null; close_day: string | null; close_price: string | number | null; notes?: string[] | null };
 
 /** The peers the owner confirmed, never a proposed one, as the company's page decides the set (./peer-set, ./load): his own words on the
  *  SEC's list, and his set of before it. Not confirmed: no peer. A peer that is not on the site is named, with no figures; one that has
@@ -252,6 +253,10 @@ export function toldApart<T extends { name: string; cik: string }>(peers: T[]): 
 const handed = (row: QuarterRow): HandedQuarter => ({
   item: row.item_id, basis: row.basis, quarter_start: row.quarter_start, quarter_end: row.quarter_end, value: row.value === null ? null : String(row.value),
   close_day: row.close_day, close: row.close_price === null ? null : String(row.close_price),
+  // the mark of a quarter made on the assumption that nothing was changed twice within a year (SPEC-0027 §4o): the job writes it into the
+  // row's notes, and the twelve months and the multiples built on the row carry it (beside.py, `assumed`). Only a marked row names it
+  ...(Array.isArray(row.notes) && row.notes.some((note) => typeof note === "string" && note.includes(ASSUMES)) ? { assumes: true as const } : {}),
+  ...(row.item_id === "depreciation_amortisation" && Array.isArray(row.notes) && row.notes.some((note) => typeof note === "string" && note.includes(NARROW)) ? { narrow: true as const } : {}),
 });
 
 /** His confirmed peers with their stored quarters, and the company's own. `day`: the day of the company's price, or null without one. */
@@ -262,7 +267,7 @@ async function confirmedPeers(supabase: SupabaseClient, company: string, day: st
   if (!his.confirmed || !his.peers.length) return { confirmed: his.confirmed, own: [], peers: [] };
   const onSite = his.peers.flatMap(({ site }) => (site ? [site] : []));
   const since = daysFrom(day ?? iso(Date.now()), -QUARTERS_DAYS);
-  const rows = await every<QuarterRow>(db, "quarters_current", "company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text", ["company_id", "quarter_end", "kind", "item_id"],
+  const rows = await every<QuarterRow>(db, "quarters_current", "company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text, notes", ["company_id", "quarter_end", "kind", "item_id"],
     (query) => query.in("company_id", [company, ...onSite.map(({ id }) => id)]).in("item_id", [...LINES, ...AT_CLOSE]).gte("quarter_end", since));
   // a line of the quarter itself, or a measure that stands at a day: nothing else carries one of these names
   const wanted = rows.filter((row) => (row.kind === "line" && LINES.includes(row.item_id) && row.basis === "quarter") || (row.kind === "measure" && AT_CLOSE.includes(row.item_id)));

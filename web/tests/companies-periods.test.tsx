@@ -13,7 +13,7 @@ import { companiesTables, withCompared, withQuarters } from "@/e2e/companies-sam
 import { buildCompare, compareAddress, NONE_NEAR, parseChoice, type AngleId } from "@/lib/companies/compare";
 import { loadCompany, loadCompared, type QuarterRow, type Stored } from "@/lib/companies/load";
 import { buildShown, parseView, VIEWS, type Sheet, type View } from "@/lib/companies/periods";
-import { buildQuarters, match, NO_QUARTERS, NO_VALUE, QUARTERS_UNREAD } from "@/lib/companies/quarters";
+import { ASSUMES, buildQuarters, match, NO_QUARTERS, NO_VALUE, QUARTERS_UNREAD } from "@/lib/companies/quarters";
 import { formatDate } from "@/lib/format";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
@@ -166,6 +166,27 @@ describe("a quarter's figures", () => {
     expect(fourth.notes).toEqual(["Calculated, because no report gives it for this quarter: revenue, Oct 1, 2025 to Dec 31, 2025: the fiscal year less its first nine months."]);
     expect(fourth.from.map(([line]) => line)).toEqual(["Revenue (Jan 1, 2025 to Dec 31, 2025)", "Revenue (Jan 1, 2025 to Sep 30, 2025)"]);
     expect(revenue.details.map((d) => d.period)[0], "the newest first").toBe("Quarter 3 of fiscal 2026, ended Sep 30, 2026");
+  });
+  it("a figure that rests on the assumption of no second change carries the mark, in the short table too, and its panel opens the two amounts (SPEC-0027 §4o)", async () => {
+    const s = await stored("ZZGRID");
+    const note = "capital expenditure: assumes no second change within the year: 1,040 million less 730 million, both read as Capex, both as later reports give them (filed 2027-02-09 and 2026-10-30); the first reports give 300 million";
+    const end = "2025-12-31";
+    const marked = s.quarters!.filter((q) => q.quarter_end === end && q.value !== null && (q.item_id === "revenue_shown" || q.item_id === "operating_margin"));
+    expect(marked.map((q) => q.item_id).sort()).toEqual(["operating_margin", "revenue_shown"]);
+    for (const q of marked) q.notes = [...q.notes, note]; // as the job writes it: at the figure and at a measure made of it
+    const business = sheetOf(s, "quarter").business;
+    for (const id of ["revenue_shown", "operating_margin"]) {
+      const row = rowOf(business, id);
+      expect(row.cells.map((c) => c.assumes ?? false), id).toEqual([false, false, false, false, true, false, false, false]);
+      const panel = row.details.find((d) => d.period === "Quarter 4 of fiscal 2025, ended Dec 31, 2025")!;
+      expect(panel.notes, id).toContain("Capital expenditure: assumes no second change within the year: 1,040 million less 730 million, both read as Capex, both as later reports give them (filed Feb 9, 2027 and Oct 30, 2026); the first reports give 300 million.");
+    }
+    for (const view of ["quarter"] as const) {
+      const cells = [...draw(s, view).querySelectorAll('table[aria-label="Business"] [data-row="revenue_shown"] td')];
+      expect(cells.map((td) => td.querySelector("[data-assumes]")?.textContent!.trim() ?? null)).toEqual([null, null, null, null, ASSUMES, null, null, null]);
+      expect(cells[4].querySelector("button")!.getAttribute("aria-label") ?? cells[4].textContent).toContain(ASSUMES);
+    }
+    expect(ASSUMES).toBe("assumes no second change within the year");
   });
   it("a quarter of a year that was restated stays empty, with the reason and what it means", async () => {
     const cash = rowOf(sheetOf(await stored("ZZGRID"), "quarter").cash, "cash_from_business");

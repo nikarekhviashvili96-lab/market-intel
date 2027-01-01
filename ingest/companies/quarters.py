@@ -12,6 +12,15 @@ with the reason. So the difference is made only when all of this holds:
   first stored year), this cannot be told, and the figure's own note says so;
 - both are read from the reports in the same way, and both periods begin on the same day;
 - the reported quarters add up to the year to date they are taken off as.
+A FIGURE THAT A LATER REPORT GIVES DIFFERENTLY (SPEC-0027 §4o, REQ-2732; the owner, 2027-01-01). Where one of the first three refuses,
+and only there, like is held against like (`_like_against_like`): both amounts are read under the same names of the source, and whether
+a later report changed an amount is judged name by name, never total against total. Nothing changed under the same names: subtract.
+Both amounts changed by later reports: subtract the two later amounts and say what the first pair gives. Both reports already show
+last year's change: subtract and say so. Only one of the two changed, or the change lies between the two reports: the place stays
+empty, and the reason names both amounts and both answers. A figure made by the second or third way carries ASSUMES in its note, and
+with it every measure of the quarter that is made of it. A figure that exists without this rule is not touched by it. The quarters
+must still add up, and a restated earlier quarter of the year still leaves the place empty, except beside two later amounts: the
+later reports that changed them changed that quarter too, and the sum holds the three together.
 A count of shares is never made by subtraction. An item a report names only for the year to date is this quarter's only where a
 stored report covers the part of the year before it and names none. A reported quarter is held against the year to date too:
 within the rounding a note, beyond it a failed check said at the figure.
@@ -27,7 +36,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from ingest.companies.audit import FAILED, Check, rounding
-from ingest.companies.figures import Column, Figures, Reported
+from ingest.companies.figures import Column, Figure, Figures, Reported, place_of
 from ingest.companies.registry import Line
 
 YEAR_LESS_NINE = "calculated: the fiscal year less its first nine months"
@@ -41,6 +50,18 @@ RECAST = ("not calculated: the report that gives the larger amount gives the sam
 VERSION_UNKNOWN = ("the report that gives the larger amount repeats no earlier-reported amount of the year before, so it cannot be told "
                    "whether it is of the same version as the earlier part of the year")
 OTHER_SCOPE = "not calculated: the two year-to-date amounts are read from the reports in different ways"
+# SPEC-0027 §4o: the mark of a figure that rests on the assumption, and what is said beside a figure the rule made or refused
+ASSUMES = "assumes no second change within the year"
+READ_AS = "{whole} less {part}, both read as {names}"
+SAME_NAMES = "{said}, the names both reports give; under {them} no later report changed either amount"
+BOTH_LATER = "{mark}: {said}, both as later reports give them (filed {whole_filed} and {part_filed}); the first reports give {first}"
+BOTH_SHOW = ("{mark}: {said}; the report of the larger period (filed {whole_filed}) and the report of the earlier part (filed {part_filed}) "
+             "both already show last year's change")
+ONE_CHANGED = "{old}: {whole_name} is {whole}; {part_name} is {part}; the quarter would be {first} or {later}"
+AS_FIRST = "{amount} as first reported{again}"
+BETWEEN = "{old}: {whole_name} is {whole}; {part_name} is {part}; the quarter would be {made}"
+FIRST_AND_LATER = "{first} as first reported and {later} as given later"
+MORE_THAN_ONCE = "{old}: later reports changed it more than once"
 NOT_ADDING_UP = "not calculated: the reported quarters do not add up to the year to date"
 NEVER_SUBTRACTED = "no report gives it for these three months, and a count of shares or a figure per share is never made by subtraction"
 QUARTERS_ADD_UP = "the reported quarters add up to the year to date"  # the name of the check
@@ -166,8 +187,9 @@ def twelve_months(figures: Figures, quarter: Quarter) -> Column | None:
     return Column(year.start, year.end, quarter.end, before) if year and before else None
 
 
-def amount(figures: Figures, line: Line, quarter: Quarter, segment: str | None = None, where_named: bool = False) -> Amount:
-    """`where_named`: a one-off item, which a report names only where there was one."""
+def amount(figures: Figures, line: Line, quarter: Quarter, segment: str | None = None, where_named: bool = False, rule: bool = True) -> Amount:
+    """`where_named`: a one-off item, which a report names only where there was one. `rule=False`: without the rule on a figure that a
+    later report gives differently (§4o), as the quarters were read before it; the tests hold the two against each other."""
     if line.period == "date":
         found = figures.get(line.id, None, quarter.end, segment)
         return Amount(((1, found),)) if found else Amount(missing=(None, quarter.end))
@@ -187,23 +209,145 @@ def amount(figures: Figures, line: Line, quarter: Quarter, segment: str | None =
             return Amount(reason=NAMED_ONLY_TO_DATE)
         return Amount(((1, whole),), how, note=NOT_NAMED_BEFORE)
     earlier = _earlier(figures, line, quarter, quarter.start - _DAY, segment)
-    for one, which in ((whole, "the year to date" if quarter.number < 4 else "the fiscal year"), (part, "the earlier part of the year"),
-                       *((one, "an earlier quarter of the year") for one in earlier if one)):
-        if one.restated:
-            return Amount(reason=RESTATED.format(which=which))
-    if (whole.last.place, whole.last.stand_in) != (part.last.place, part.last.stand_in):
-        return Amount(reason=OTHER_SCOPE)
-    recast = _recast(figures, whole, segment)
+    names = ("the year to date" if quarter.number < 4 else "the fiscal year", "the earlier part of the year")
+    refused = next((RESTATED.format(which=which) for one, which in ((whole, names[0]), (part, names[1]), *((one, "an earlier quarter of the year") for one in earlier if one))
+                    if one.restated), "")
+    if not refused and (whole.last.place, whole.last.stand_in) != (part.last.place, part.last.stand_in):
+        refused = OTHER_SCOPE
+    recast = None if refused else _recast(figures, whole, segment)
     if recast:
-        return Amount(reason=RECAST)
+        refused = RECAST
+    made = None
+    if refused:  # only here is the rule asked: a figure that exists without it is never touched (§4o, point 5)
+        made = _like_against_like(figures, line, quarter.year_start, quarter.end, quarter.start - _DAY, segment, how, refused, names,
+                                  any(one and one.restated for one in earlier)) if rule else None
+        if not isinstance(made, Amount):
+            return Amount(reason=made or refused)
     short = _apart(earlier, part, quarter.number - 1)
     if short and short[1]:
         return Amount(reason=f"{NOT_ADDING_UP}: {short[0]:f} apart")
-    return replace(_difference(whole, part, how), note=VERSION_UNKNOWN if recast is None else "")
+    return made or replace(_difference(whole, part, how), note=VERSION_UNKNOWN if recast is None else "")
 
 
 def _difference(whole: Reported, part: Reported, how: str) -> Amount:
     return Amount(((1, whole), (-1, part)), how)
+
+
+# ── a figure that a later report gives differently (SPEC-0027 §4o) ─────────────────────────────────────────────────────
+def said(value: Decimal) -> str:
+    """An amount in words beside a figure: in millions where it is a whole number of them, else as it stands."""
+    return f"{value / 10 ** 6:,f} million" if value % 10 ** 6 == 0 else f"{value:,f}"
+
+
+def _under(figure: Figure, names: frozenset[tuple[int, str]]) -> Decimal | None:
+    """The figure's amount under these names of the source alone; None where its report does not give every one of them."""
+    own = figure.amounts
+    return sum((sign * own[(sign, name)] for sign, name in names), Decimal(0)) if names and names <= own.keys() else None
+
+
+def _taken(figure: Figure, names: frozenset[tuple[int, str]], value: Decimal) -> Figure:
+    """The figure as it is used: itself, or its amount under fewer names than its report adds up, which knows the figure it is read from."""
+    if value == figure.value and frozenset(figure.amounts) == names:
+        return figure
+    kept = tuple(sorted(((sign, name, figure.amounts[(sign, name)]) for sign, name in names), key=lambda one: (-one[0], one[1])))
+    return replace(figure, value=value, place=place_of((sign, name) for sign, name, _ in kept), note="", named=kept, read_from=figure.read_from or figure)
+
+
+def _changes_the_year_before(figures: Figures, given: Figure, segment: str | None) -> bool | None:
+    """Whether the report of `given` gives the same line of the year before otherwise than an earlier report did, name by name: the two
+    are held against each other under the names both give, so a report that begins to name one more line has changed nothing. Where
+    they share no name that is known, total against total as before. None: it gives no such period, or no earlier report gave it."""
+    of, told = given.document, None
+    for one in figures.given_by(of.id, given.line):
+        if one.segment != segment or one.start is None or given.start is None:
+            continue
+        if abs((given.end - one.end).days - 365) > _ABOUT.days or abs((given.start - one.start).days - 365) > _ABOUT.days:
+            continue
+        for other in figures.all_of(one.line, one.start, one.end, segment):
+            if other.document == of or (other.document.filed, other.document.id) >= (of.filed, of.id):
+                continue
+            both = frozenset(one.amounts.keys() & other.amounts.keys())
+            if (_under(one, both) != _under(other, both)) if both else (one.value != other.value):
+                return True
+            told = False
+    return told
+
+
+def _left_out_with_a_change(newest_first: list[Figure], periods: tuple[Any, Any], names: frozenset[tuple[int, str]]) -> frozenset[tuple[int, str]] | None:
+    """A report that does not give every one of `names` falls out of a reading under them. Where it gives some of them, for the same
+    period, with an amount no report inside the reading gives, it shows a change that must not fall away: the names it shares. None:
+    no report left out shows one."""
+    for one in newest_first:
+        shared = frozenset(names & one.amounts.keys())
+        if not shared or shared == names:
+            continue
+        inside = {_under(other, shared) for other in next(given for given in periods if one in given) if names <= other.amounts.keys()}
+        if inside and _under(one, shared) not in inside:
+            return shared
+    return None
+
+
+def _like_against_like(figures: Figures, line: Line, start: dt.date, end: dt.date, upto: dt.date, segment: str | None, how: str, old: str,
+                       names: tuple[str, str], earlier_restated: bool = False) -> Amount | str | None:
+    """The larger period (`start` to `end`) less the earlier part (`start` to `upto`), both read under the same names of the source
+    and of one generation of reports: the figure, or the reason why the place stays empty, or None where no names are given for both
+    periods, or the amounts under each name are not known for every report (then the reason from before the rule stands, `old`). The
+    readings are tried from the newest report's back, and the first one that both periods share decides: where it shows a change that
+    leaves the place empty, no reading under older names may fill it, since it would drop the very report that shows the change."""
+    wholes, parts = figures.all_of(line.id, start, end, segment), figures.all_of(line.id, start, upto, segment)
+    if not all(one.amounts for one in (*wholes, *parts)):
+        return None  # a report's amounts under each name are not known: it could hide a change, and nothing is judged name by name
+    newest_first = sorted([*wholes, *parts], key=lambda one: (one.document.filed, one.document.amends, one.document.id), reverse=True)
+    readings = list(dict.fromkeys(frozenset(one.amounts) for one in newest_first if one.amounts))
+    fewest = frozenset(wholes[0].amounts.keys() & parts[0].amounts.keys()) if wholes and parts else frozenset()  # what the first report of each period names
+    short: set[frozenset[tuple[int, str]]] = set()  # readings that would leave one of those names out of the quarter
+    while readings:
+        reading = readings.pop(0)
+        whole = [(one, value) for one in wholes if (value := _under(one, reading)) is not None]  # the oldest filing first
+        part = [(one, value) for one in parts if (value := _under(one, reading)) is not None]
+        if not whole or not part:
+            continue
+        hidden = _left_out_with_a_change(newest_first, (wholes, parts), reading)
+        if hidden in short:  # the change is there, and under the names it shares the quarter would lack one
+            return old
+        if hidden:  # fewer names, and both periods share them: the report that shows the change is then read too
+            readings.insert(0, hidden)
+            continue
+        gave_whole, gave_part = ({value: one for one, value in reversed(given)} for given in (whole, part))  # each amount → the first report that gave it
+        first, later = (whole[0][1], part[0][1]), (whole[-1][1], part[-1][1])
+        if len(gave_whole) > 2 or len(gave_part) > 2:
+            return MORE_THAN_ONCE.format(old=old)  # a second change: the assumption of the mark does not hold
+        as_names = place_of(sorted(reading, key=lambda one: (-one[0], one[1])))
+        them = "that name" if len(reading) == 1 else "those names"
+        if len(gave_whole) == 1 and len(gave_part) == 1:  # nothing changed under the same names
+            if earlier_restated:  # the two would stand beside a quarter of another version
+                return RESTATED.format(which="an earlier quarter of the year")
+            shows = [_changes_the_year_before(figures, given[0][0], segment) for given in (whole, part)]
+            if shows[0] and not shows[1]:
+                return BETWEEN.format(old=RECAST, whole_name=names[0], whole=said(first[0]), part_name=names[1], part=said(first[1]), made=said(first[0] - first[1]))  # the change lies between the two reports
+            read = READ_AS.format(whole=said(first[0]), part=said(first[1]), names=as_names)
+            if shows[0]:
+                note = BOTH_SHOW.format(mark=ASSUMES, said=read, whole_filed=whole[0][0].document.filed, part_filed=part[0][0].document.filed)
+            else:
+                note = "; ".join(filter(None, (SAME_NAMES.format(said=read, them=them), VERSION_UNKNOWN if shows[0] is None else "")))
+        elif len(gave_whole) == 2 and len(gave_part) == 2:  # both changed by later reports: the two later amounts
+            note = BOTH_LATER.format(mark=ASSUMES, said=READ_AS.format(whole=said(later[0]), part=said(later[1]), names=as_names),
+                                     whole_filed=gave_whole[later[0]].document.filed, part_filed=gave_part[later[1]].document.filed, first=said(first[0] - first[1]))
+        else:  # only one of the two: nothing shows which pair is of one version
+            told = [FIRST_AND_LATER.format(first=said(a), later=said(b)) if a != b else AS_FIRST.format(amount=said(a), again=" and repeated unchanged" if len(given) > 1 else "")
+                    for given, a, b in ((whole, first[0], later[0]), (part, first[1], later[1]))]
+            changed = RESTATED.format(which=names[0] if first[0] != later[0] else names[1])
+            return ONE_CHANGED.format(old=changed, whole_name=names[0], whole=told[0], part_name=names[1], part=told[1], first=said(first[0] - first[1]), later=said(later[0] - later[1]))
+        if not fewest <= reading:
+            short.add(reading)
+            continue
+        if any(not reading & one.amounts.keys() and one.value not in {other.value for other, _ in given}
+               for of_period, given in ((wholes, whole), (parts, part)) for one in of_period):
+            return old  # a report under wholly other names gives another total: no name tells what it changed
+        used = [Reported(_taken(given[-1][0], reading, given[-1][1]), _taken(given[0][0], reading, given[0][1]),
+                         tuple(one.document for one, value in given if value == given[-1][1])) for given in (whole, part)]
+        return Amount(((1, used[0]), (-1, used[1])), how, note=note)
+    return None
 
 
 def _as_reported(figures: Figures, line: Line, quarter: Quarter, reported: Reported, segment: str | None) -> Amount:

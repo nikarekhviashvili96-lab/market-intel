@@ -1,10 +1,12 @@
 // The tables of a company's page (SPEC-0026 REQ-2603, REQ-2604, REQ-2615, REQ-2621). A cell holds a stored value, or the reason why
 // there is none in a few words: never blank, never a zero, never a bare dash. A figure is a button: a tap opens its source, its
 // formula and every note. Under "More detail" "restated" stands in the cell and a value that rests on a failed audit check carries †,
-// with the line under the table that names the check; on the main view (`quiet`) both are told only behind the tap.
+// with the line under the table that names the check; on the main view (`quiet`) both are told only behind the tap. A quarter made
+// on the assumption that nothing was changed twice within a year says so in both (SPEC-0027 §4o).
 import { Fragment } from "react";
 import ScrollHint from "@/app/components/ScrollHint";
 import { formatDate } from "@/lib/format";
+import { ASSUMES } from "@/lib/companies/quarters";
 import { NO_DIVISOR, NO_MEANING, ofRow, type Cell, type Period, type Row } from "@/lib/companies/view";
 import { cn } from "@/lib/utils";
 import { ExplainButton, FigureButton } from "./Explain";
@@ -23,7 +25,7 @@ function Value({ cell, row, period, quiet }: { cell: Cell; row: Row; period: Per
     );
   }
   return (
-    <FigureButton {...ofRow(row)} period={period.name} shown={`${cell.text}${cell.restated && !quiet ? " restated" : ""}${cell.calculated && !quiet ? " calculated" : ""}`} className={TAP}>
+    <FigureButton {...ofRow(row)} period={period.name} shown={`${cell.text}${cell.restated && !quiet ? " restated" : ""}${cell.calculated && !quiet ? " calculated" : ""}${cell.assumes ? ` ${ASSUMES}` : ""}`} className={TAP}>
       <span title={cell.full} data-value={cell.value}>
         <span className="relative whitespace-nowrap">
           {cell.text}
@@ -36,6 +38,8 @@ function Value({ cell, row, period, quiet }: { cell: Cell; row: Row; period: Per
         </span>
         {cell.restated && !quiet ? <span className="type-meta block font-sans leading-tight text-ink-2"> restated</span> : null}
         {cell.calculated && !quiet ? <span className="type-meta block font-sans leading-tight text-ink-2" data-calculated=""> calculated</span> : null}
+        {/* wherever the figure is shown, also in the short table: it rests on an assumption (SPEC-0027 §4o); its panel says on which amounts */}
+        {cell.assumes ? <span className="type-meta block font-sans leading-tight whitespace-normal text-ink-2" data-assumes=""> {ASSUMES}</span> : null}
       </span>
     </FigureButton>
   );

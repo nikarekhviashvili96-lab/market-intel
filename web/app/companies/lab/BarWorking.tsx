@@ -34,7 +34,7 @@ export default function BarWorking({ bar }: { bar: Drawn }) {
       <p>{bar.how}</p>
       <p className="font-semibold">{bar.kind === "orientation" ? "No valuation: it only shows where the price has been or is expected." : bar.independent_of_dcf ? "Independent of the DCF: it uses none of its forecast." : "Not independent of the DCF: it stands on the same forecast."}</p>
       {bar.id === "own_multiples" ? <OwnMultiples figures={figures} /> : bar.id.startsWith("peers_") ? <PeerMultiples bar={bar} /> : bar.id === "price_range_52_weeks" ? <Weeks bar={bar} /> : <Listed bar={bar} />}
-      {[figures.basis, figures.weakness, figures.average_counts].filter((one) => typeof one === "string").map((one) => (
+      {[figures.basis, figures.weakness, figures.average_counts, figures.assumes].filter((one) => typeof one === "string").map((one) => (
         <p key={String(one)} className="type-meta max-w-4xl text-ink-2">
           {whole(String(one))}
         </p>
