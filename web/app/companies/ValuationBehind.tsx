@@ -3,7 +3,7 @@
 // methods with the reason why none is chosen here.
 import { mineOf } from "@/lib/companies/valuation-address";
 import type { Case, Field, Mine, Num, Valuation } from "@/lib/companies/valuation";
-import { GROUPS, OTHER_METHODS, reasonOf, SAY, SLIDER_NAMES, unit, warningLines } from "@/lib/companies/valuation-words";
+import { GROUPS, OTHER_METHODS, outsideOf, reasonOf, SAY, SLIDER_NAMES, unit, warningLines } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import ValuationField from "./ValuationField";
 import { Sensitivity } from "./ValuationPrice";
@@ -23,6 +23,7 @@ export function InputRows({ fields, which, valuation, mine, refusedAt, onSet, cl
   if (!cases) return null;
   const { inputs } = cases[which];
   const notesOf = (id: Field) => warningLines({ warnings: warnings.filter((one) => one.id === id && (one.case === which || one.case === "all three")) });
+  const besideOf = (id: Field) => [outsideOf(valuation, which, id)].flatMap((one) => (one ? [one] : []));
   const his = (field?: Field) => field !== undefined && mineOf(mine, field, which) !== undefined;
   // with a weight of his own the filing's debt sets no weight
   const filed = inputs.debt_weight.origin !== "mine" && inputs.equity_weight.origin !== "mine" && inputs.debt.origin === "mine" && inputs.debt.suggestion !== null && typeof inputs.debt.suggestion !== "string" ? inputs.debt.suggestion : null;
@@ -35,7 +36,7 @@ export function InputRows({ fields, which, valuation, mine, refusedAt, onSet, cl
           own={mineOf(mine, field, which) ?? null}
           input={inputs[field]}
           {...reasonOf(field, which, valuation)}
-          notes={field === "debt" && filed ? [...notesOf(field), SAY.bridgeDebt(filed.text)] : notesOf(field)}
+          notes={field === "debt" && filed ? [...notesOf(field), SAY.bridgeDebt(filed.text)] : [...besideOf(field), ...notesOf(field)]}
           refused={field in SLIDER_NAMES ? null : refusedAt(field)}
           follows={his(PARTNER[field])}
           counts={his(OTHER[field])}

@@ -9,7 +9,7 @@ import { cssText, paperViews } from "@/lib/companies/lab-paper";
 import { LAB, METHOD_WORDS, PAPER, RAIL, TAB_NAMES, TO_ONE_SHARE, type Method, type Tab } from "@/lib/companies/lab-words";
 import type { Bar, Case, Field as Id, Mine, Num } from "@/lib/companies/valuation";
 import { mineOf } from "@/lib/companies/valuation-address";
-import { CASE_NAMES, dollars, FIELD_NAMES, reasonOf, SAY, unit } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, dollars, FIELD_NAMES, outsideOf, reasonOf, SAY, unit } from "@/lib/companies/valuation-words";
 import Dcf from "./Dcf";
 import Field from "./Field";
 import Forecast from "./Forecast";
@@ -148,6 +148,13 @@ function Assumptions({ valuation, which, mine }: { valuation: LabValuation; whic
                     {why} {source ? <span className="text-ink-2">{source}.</span> : null}
                   </td>
                 </tr>
+                {outsideOf(valuation, which, id) ? (
+                  <tr>
+                    <td colSpan={4} className="type-meta font-sans normal-nums" data-testid="valuation-outside">
+                      {outsideOf(valuation, which, id)}
+                    </td>
+                  </tr>
+                ) : null}
                 {direct && cost.line ? (
                   <tr>
                     <td colSpan={4} className="type-meta font-sans normal-nums">

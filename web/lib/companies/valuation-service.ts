@@ -86,12 +86,12 @@ function withDays(raw: unknown): unknown {
 
 /** What the browser gets of the calculation's answer: what the page shows, and no more. */
 export function forPage(raw: unknown): object {
-  const { kind, missing, price_day, growth_cut_cases, suggestions, reasons: without, answer, weak: marks, premium_line: premium } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const { kind, missing, price_day, growth_cut_cases, suggestions, reasons: without, answer, weak: marks, premium_line: premium, two_in_three: alike } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   // the values of the suggestions stand in the answer, as the engine's text; their reasons stand here alone, with those of what has none
   const reasons = Array.isArray(suggestions) && Array.isArray(without) ? [...suggestions, ...without].map(({ id, case: of, why, source, date = null, weak }: Record<string, unknown>) => ({ id, case: of, why, source, date, ...(typeof weak === "string" ? { weak } : {}) })) : null;
   // the lab stands beside the answer, whole: its views show the working that the block on the company's page leaves out
   const { lab } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
-  return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer), ...(marks === undefined ? {} : { weak: marks }), ...(typeof premium === "string" ? { premium_line: premium } : {}), ...(lab === undefined ? {} : { lab }) };
+  return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer), ...(marks === undefined ? {} : { weak: marks }), ...(typeof premium === "string" ? { premium_line: premium } : {}), ...(alike === undefined ? {} : { two_in_three: alike }), ...(lab === undefined ? {} : { lab }) };
 }
 
 /** The owner's values as the calculation takes them (SPEC-0027 §4m): typed years stand under their case, beside its sliders. */

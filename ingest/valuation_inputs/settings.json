@@ -1,5 +1,5 @@
 {
- "version": 3,
+ "version": 4,
  "about": "The held sources of the valuation that are not ours (SPEC-0027 REQ-2703, §4c): the equity risk premium with its day, the rate it was solved against and its basis; the rows of the beta table and of the margin table for the industry groups in use; the table of default spreads by interest cover; the statutory tax rate. Every source has its address, the date of its data and the day we read it, and is named in docs/domain/ (a test holds that). Percentages are in percent. `groups`: the one industry group of each company; a group with \"confirmed\": false is a PROPOSAL and gives no Base beta and no margin stand-in until the owner has confirmed it. A confirmed group carries the day and \"by\": \"owner\". `beside`: a second group named for comparison only, with one sentence that the page shows beside the beta; it never enters a calculation. Changed by a pull request, with a new version.",
  "equity_premium": {
   "value": "4.62",
@@ -135,6 +135,54 @@
   "margin": "13.14",
   "sales_to_capital": "1.43",
   "growth": "13.75"
+ },
+ "two_in_three": {
+  "about": "What similar US companies did in the next five years (SPEC-0027 §4e, REQ-2736, REQ-2737). A row: how steady (the span of the company's own five yearly values, in points: over, up to) and how high or how fast (their middle, in percent: from, under), the lower and the upper point added to that middle, and the companies counted; a row without points gives no line. A row of these tables is changed only together with docs/domain/companies-sources.md, section 13.",
+  "source": "Our own count on the yearly figures of the SEC's service, two sessions",
+  "data_as_of": "the years 2011 to 2020",
+  "read": "2027-01-01",
+  "domain": "companies-sources",
+  "section": "13",
+  "margin": [
+   {"span_over": null, "span_to": "4", "middle_from": null, "middle_under": "0", "lower": null, "upper": null, "companies": 37},
+   {"span_over": null, "span_to": "4", "middle_from": "0", "middle_under": "5", "lower": "-4", "upper": "4", "companies": 197},
+   {"span_over": null, "span_to": "4", "middle_from": "5", "middle_under": "10", "lower": "-6", "upper": "4", "companies": 265},
+   {"span_over": null, "span_to": "4", "middle_from": "10", "middle_under": "20", "lower": "-9", "upper": "4", "companies": 273},
+   {"span_over": null, "span_to": "4", "middle_from": "20", "middle_under": null, "lower": "-10", "upper": "3", "companies": 99},
+   {"span_over": "4", "span_to": "9", "middle_from": null, "middle_under": "0", "lower": "-6", "upper": "9", "companies": 81},
+   {"span_over": "4", "span_to": "9", "middle_from": "0", "middle_under": "5", "lower": "-6", "upper": "5", "companies": 228},
+   {"span_over": "4", "span_to": "9", "middle_from": "5", "middle_under": "10", "lower": "-9", "upper": "5", "companies": 322},
+   {"span_over": "4", "span_to": "9", "middle_from": "10", "middle_under": "20", "lower": "-13", "upper": "4", "companies": 397},
+   {"span_over": "4", "span_to": "9", "middle_from": "20", "middle_under": null, "lower": "-16", "upper": "4", "companies": 187},
+   {"span_over": "9", "span_to": "21", "middle_from": null, "middle_under": "0", "lower": "-9", "upper": "16", "companies": 210},
+   {"span_over": "9", "span_to": "21", "middle_from": "0", "middle_under": "5", "lower": "-7", "upper": "7", "companies": 254},
+   {"span_over": "9", "span_to": "21", "middle_from": "5", "middle_under": "10", "lower": "-11", "upper": "6", "companies": 296},
+   {"span_over": "9", "span_to": "21", "middle_from": "10", "middle_under": "20", "lower": "-14", "upper": "6", "companies": 307},
+   {"span_over": "9", "span_to": "21", "middle_from": "20", "middle_under": null, "lower": "-28", "upper": "3", "companies": 189},
+   {"span_over": "21", "span_to": null, "middle_from": null, "middle_under": "0", "lower": "-10", "upper": "29", "companies": 318},
+   {"span_over": "21", "span_to": null, "middle_from": "0", "middle_under": "5", "lower": "-11", "upper": "12", "companies": 160},
+   {"span_over": "21", "span_to": null, "middle_from": "5", "middle_under": "10", "lower": "-13", "upper": "9", "companies": 183},
+   {"span_over": "21", "span_to": null, "middle_from": "10", "middle_under": "20", "lower": "-21", "upper": "8", "companies": 198},
+   {"span_over": "21", "span_to": null, "middle_from": "20", "middle_under": null, "lower": "-47", "upper": "5", "companies": 145}
+  ],
+  "growth": [
+   {"span_over": null, "span_to": "15", "middle_from": null, "middle_under": "0", "lower": "-3", "upper": "9", "companies": 193},
+   {"span_over": "15", "span_to": "28", "middle_from": null, "middle_under": "0", "lower": "-1", "upper": "13", "companies": 270},
+   {"span_over": "28", "span_to": "55", "middle_from": null, "middle_under": "0", "lower": "-2", "upper": "17", "companies": 306},
+   {"span_over": "55", "span_to": null, "middle_from": null, "middle_under": "0", "lower": "-2", "upper": "20", "companies": 242},
+   {"span_over": null, "span_to": "15", "middle_from": "0", "middle_under": "5", "lower": "-4", "upper": "7", "companies": 412},
+   {"span_over": "15", "span_to": "28", "middle_from": "0", "middle_under": "5", "lower": "-5", "upper": "7", "companies": 384},
+   {"span_over": "28", "span_to": "55", "middle_from": "0", "middle_under": "5", "lower": "-7", "upper": "8", "companies": 330},
+   {"span_over": "55", "span_to": null, "middle_from": "0", "middle_under": "5", "lower": "-9", "upper": "14", "companies": 214},
+   {"span_over": null, "span_to": "15", "middle_from": "5", "middle_under": "10", "lower": "-8", "upper": "3", "companies": 327},
+   {"span_over": "15", "span_to": "28", "middle_from": "5", "middle_under": "10", "lower": "-8", "upper": "4", "companies": 372},
+   {"span_over": "28", "span_to": "55", "middle_from": "5", "middle_under": "10", "lower": "-10", "upper": "5", "companies": 328},
+   {"span_over": "55", "span_to": null, "middle_from": "5", "middle_under": "10", "lower": "-12", "upper": "7", "companies": 181},
+   {"span_over": null, "span_to": "15", "middle_from": "10", "middle_under": null, "lower": "-13", "upper": "2", "companies": 226},
+   {"span_over": "15", "span_to": "28", "middle_from": "10", "middle_under": null, "lower": "-17", "upper": "1", "companies": 365},
+   {"span_over": "28", "span_to": "55", "middle_from": "10", "middle_under": null, "lower": "-22", "upper": "0", "companies": 486},
+   {"span_over": "55", "span_to": null, "middle_from": "10", "middle_under": null, "lower": "-30", "upper": "0", "companies": 493}
+  ]
  },
  "risk_free": {
   "series": "DGS10",

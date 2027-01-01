@@ -377,7 +377,7 @@ def test_a_calculation_of_the_rules_that_has_no_result_is_refused_in_words(monke
     monkeypatch.setattr(document.rules, "inputs", fails)
     got = asked()
     assert got["answer"]["refusals"] == [{"id": "calculation", "case": "all three", "sentence": "The rules have no result for these stored figures."}]
-    assert got["answer"]["cases"] == {} and set(got) == {"kind", "missing", "price_day", "growth_cut", "growth_cut_cases", "suggestions", "reasons", "far_outside", "weak", "answer", "premium_line"}
+    assert got["answer"]["cases"] == {} and set(got) == {"kind", "missing", "price_day", "growth_cut", "growth_cut_cases", "suggestions", "reasons", "far_outside", "weak", "answer", "premium_line", "two_in_three"}
 
 
 HUGE = "1E+9999999999999999999999"

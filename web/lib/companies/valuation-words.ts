@@ -280,3 +280,7 @@ export const SAY = {
   more: (n: number) => `${n} more`,
   fewer: "Fewer",
 } as const;
+
+/** The engine's sentence beside this input of this case, where its number lies outside what two in three similar companies did (SPEC-0027 REQ-2737). */
+export const outsideOf = ({ alike }: Pick<Valuation, "alike">, which: Case, field: string): string | null =>
+  (field === "growth" || field === "margin" ? alike?.outside[which][field] : undefined) ?? null;

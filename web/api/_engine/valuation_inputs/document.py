@@ -23,7 +23,7 @@ import re
 from decimal import Decimal, localcontext
 from typing import Any
 
-from . import rules, settings
+from . import alike, rules, settings
 from .rules import Stored, Year, exact, in_words
 
 SHAPE = 1  # of the document; another number is another shape, and is refused
@@ -267,7 +267,7 @@ def _refused(sentence: str, id_: str = "request") -> dict[str, Any]:
             "price_day": None, "growth_cut": False, "growth_cut_cases": [], "suggestions": [], "reasons": [], "far_outside": [], "weak": {},
             "answer": {"refusals": [{"id": id_, "case": ALL_THREE, "sentence": sentence}], "warnings": [], "cases": {}, "price": None,
                        "implied": None, "sensitivity": None, "as_if": None, "effects": None, "peer_multiples": None, "notes": [], "order": None,
-                       "keeps_return": None, "gap": None, "range_line": None, "margin_line": None}, "premium_line": None}
+                       "keeps_return": None, "gap": None, "range_line": None, "margin_line": None}, "premium_line": None, "two_in_three": None}
 
 
 def _market(raw: Any) -> dict[str, Any]:
@@ -416,4 +416,6 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
             "weak": weak_results(found, result["cases"]),
             "reasons": engine.to_plain(list(found.reasons)),
             "far_outside": engine.to_plain(list(found.far_outside)), "answer": result, "premium_line": premium_line(result),
+            # §4e, REQ-2736, REQ-2737: made from the finished answer, which it changes nowhere
+            "two_in_three": alike.two_in_three(stored, held or _held(), result["cases"], plain.get("values"), engine),
             **({} if lab is None else {"lab": lab})}
