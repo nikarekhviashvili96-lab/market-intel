@@ -426,6 +426,23 @@ def test_rule_2_wacc_direct_beats_the_parts_and_is_carried_at_the_cost_of_equity
     assert base(e2()).cost_of_capital.line is None
 
 
+def test_example_b_with_the_parts_of_4c_is_carried_at_their_cost_of_equity():
+    """SPEC-0027 §4m, example (b), and AC-2721: 8.00% set directly over the parts of §4c; 26.09 on the day of the price, 120 days later."""
+    parts = {"risk_free": "4.50", "equity_premium": "4.60", "beta_unlevered": "0.90", "tax_capital": "21",
+             "debt_weight": "20", "debt_spread": "0.89"}
+    c = base(e2(("wacc_direct", "8"), shared=parts))
+    k = c.cost_of_capital
+    assert c.days_carried == 120 and c.per_share_balance_day.text == "25.33"
+    assert numbers.text(k.cost_of_equity.exact, 3) == "9.458" and k.carried_at.exact == k.cost_of_equity.exact
+    assert c.per_share_price_day.text == "26.09"  # not 25.98, which 8.00% would give
+    assert k.line == ("The cost of capital is set directly at 8.00%. The parts below do not make it; they would give 8.42%. "
+                      "Their cost of equity, 9.46%, still carries the value from the balance-sheet day to the day of the "
+                      "price, as it does when the cost of capital is not set directly.")
+    # the risk-free rate from 4.50% to 4.00% moves nothing at the balance-sheet day, and the carrying alone after it
+    lower = base(e2(("wacc_direct", "8"), ("risk_free", "4.00"), shared=parts))
+    assert lower.per_share_balance_day.exact == c.per_share_balance_day.exact and lower.per_share_price_day.exact != c.per_share_price_day.exact
+
+
 def test_rule_8_wacc_direct_for_one_case_alone():
     a = e2(("wacc_direct", "8", "bull"))
     assert a.cases["bull"].cost_of_capital.direct is True
