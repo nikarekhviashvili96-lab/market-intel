@@ -2,7 +2,8 @@
 
 // The valuation lab (D-772 to D-774), in the form the owner accepted on 2026-12-31: "Generate valuation" with the methods and the depth, the
 // strip that stays on top, the rail of today's Assumptions, and the views as tabs. Nothing is asked before Generate; then one question for
-// each change (../useValuation). It calculates, rounds and stores nothing: every figure is the engine's text.
+// each change (../useValuation). It calculates and rounds nothing: every figure is the engine's text. What "Generate" gave, and what he
+// saves under a name, the server keeps (./Kept).
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CARD } from "@/app/components/CardBlock";
@@ -21,6 +22,7 @@ import Dcf from "./Dcf";
 import Field from "./Field";
 import Forecast from "./Forecast";
 import Generate from "./Generate";
+import KeptLine from "./Kept";
 import MoneyFlow from "./MoneyFlow";
 import Paper from "./Paper";
 import Rail from "./Rail";
@@ -145,6 +147,7 @@ function Generated({ company, methods, sheet, onStands }: { company: string; met
             {SAY.address(v.wrong, notUsed)}
           </p>
         ) : null}
+        <KeptLine company={company} methods={methods} mine={v.mine} shown={shown} phase={phase} />
         {shown?.cases ? <Strip valuation={shown} which={which} implied={implied} old={old} /> : null}
         <p role="status" className={cn("type-body text-ink-2", !old && "sr-only")} data-testid="lab-status">
           {old ? `${SAY.asking}${shown ? ` ${SAY.old}` : ""}` : ""}

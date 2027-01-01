@@ -45,6 +45,9 @@ export default defineConfig({
       // signs nothing: the browser checks answer the calculation themselves (e2e/companies-valuation.spec.ts)
       VALUATION_COMPANIES: "ZZFORG,ZZLOSS,ZZMILL",
       VALUATION_BASE_KEY: randomBytes(32).toString("base64"),
+      // the deployment's own address, as the host names it: without it the routes of the valuation refuse every request (ownOrigin)
+      VERCEL_URL: `127.0.0.1:${E2E_SITE_PORT}`,
+      VERCEL_BRANCH_URL: `localhost:${E2E_SITE_PORT}`, // the framework writes this machine's name so in a request's address
     },
   },
 });

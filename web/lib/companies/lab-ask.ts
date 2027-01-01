@@ -3,8 +3,10 @@
 import { LAB_PARTS, readLab, readValuation, Unreadable, VALUATION_PATH, type Lab, type Mine, type Num, type Valuation } from "./valuation";
 
 /** `lab`: null where the company has no working to show. `impliedAt`: the figure the price implies, where exactly one gives it. */
-export type LabValuation = Valuation & { lab: Lab | null; impliedAt: { driver: string; at: Num } | null };
+export type LabValuation = Valuation & { lab: Lab | null; impliedAt: { driver: string; at: Num } | null; /** The print of the whole answer, by which the server knows it again when it is to be kept (./valuation-service, `printOf`). */ print?: string | null };
 
+/** The name under which the site's answer carries its print. */
+export const PRINT_HEADER = "x-valuation-print";
 const PATIENCE_MS = 15_000; // as the block waits
 const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === "object" && raw !== null && !Array.isArray(raw);
 const isNum = (raw: unknown): raw is Num => isRecord(raw) && typeof raw.exact === "string" && typeof raw.text === "string" && /^\u2212?\d[\d,]*(\.\d+)?$/.test(raw.text);
@@ -36,7 +38,7 @@ export async function askLab(company: string, mine: Mine, stop: AbortSignal): Pr
   }
   if (!answer.ok) return { ok: false, why: isRecord(sent) && typeof sent.error === "string" ? sent.error : "the site did not answer" };
   try {
-    return { ok: true, valuation: readLabValuation(sent) };
+    return { ok: true, valuation: { ...readLabValuation(sent), print: answer.headers.get(PRINT_HEADER) } };
   } catch {
     return { ok: false, why: "the answer was not in the expected form" };
   }

@@ -205,7 +205,11 @@ for (const width of [375, 1440]) {
 test("a slider: one calculation when it is let go, the old values marked while it runs, the address, a reload, and back (AC-2703, AC-2712)", async ({ page }) => {
   const its = await service(page);
   const writes: string[] = [];
-  page.on("request", (r) => { if (r.method() !== "GET" && !r.url().endsWith("/api/companies/valuation")) writes.push(r.url()); });
+  const keeps: object[] = []; // "Generate" asks for its valuation to be kept (SPEC-0028 REQ-2846); a slider never does
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/companies/valuation/kept")) keeps.push((r.postDataJSON() as { mine: object }).mine);
+    else if (r.method() !== "GET" && !r.url().endsWith("/api/companies/valuation")) writes.push(r.url());
+  });
   await open(page, "ZZFORG");
   const bar = slider(page, "growth").getByRole("slider");
   await bar.scrollIntoViewIfNeeded();
@@ -250,6 +254,7 @@ test("a slider: one calculation when it is let go, the old values marked while i
   await expect(shown(page, "base")).toHaveText(value("ZZFORG"));
   expect(new URL(page.url()).search).toBe("");
   expect(writes, "nothing is written by opening or moving").toEqual([]);
+  expect(keeps, "three times Generate, and no slider, no address and no way back among them").toEqual([{}, both, both]);
 });
 
 test("a bar taken up again at once asks for its last place alone; a typed number asks after a pause, by itself and once", async ({ page }) => {
