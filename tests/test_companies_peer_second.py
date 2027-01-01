@@ -122,7 +122,11 @@ def test_ten_nights_at_the_border_keep_the_new_rule_and_a_clear_fall_ends_it(wor
         world.today += dt.timedelta(days=1)
     assert rules == ["new: 1"] * 11, "one good one fewer than a whole set is no reason to leave"
     lost[world.today.isoformat()] = peers.STAYS + 1
-    assert world.run() is None and rule(capsys.readouterr().out) == "old, the new has fewer good ones: 1", "more than the margin fewer: the older list again"
+    assert world.run() is None and rule(capsys.readouterr().out) == FIRST, "more than the margin fewer, for the first time: the new rule's list, as it is now"
+    assert [row[5] for row in world.db.proposed(company, True)][:4] == [False, False, True, True], "the two that fell are marked weak, never hidden"
+    world.today += dt.timedelta(days=1)
+    lost[world.today.isoformat()] = peers.STAYS + 1
+    assert world.run() is None and rule(capsys.readouterr().out) == "old, the new has fewer good ones: 1", "and in the next run too: the older list again"
     assert all(row[9] is None for row in world.db.proposed(company, True))
     world.today += dt.timedelta(days=1)
     lost[world.today.isoformat()] = 1
@@ -132,6 +136,64 @@ def test_ten_nights_at_the_border_keep_the_new_rule_and_a_clear_fall_ends_it(wor
 @pytest.mark.parametrize("new, old, turn", [(4, 11, True), (3, 11, True), (2, 11, False), (3, 4, True), (0, 1, True), (0, 2, False), (0, 0, True)])
 def test_a_company_on_the_new_rule_leaves_it_only_by_more_than_the_margin(new: int, old: int, turn: bool) -> None:
     assert peers.takes_over(new, old, True) is turn
+
+
+# ── two at the border at once: the list does not swing between the rules (night of 2027-01-01) ─────────────────────────────
+FIRST = "new, fewer good ones in this run only: 1"
+FAULT = "a fault"
+
+
+def runs(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], company: uuid.UUID, nights: list[Any], days: int = 1) -> list[str]:
+    """One run for each entry, `days` apart: so many of the new list's good ones are weak in it, or the scoring breaks (FAULT). Gives back
+    whose list the company has after each run."""
+    lost: dict[str, int] = {}
+    at_the_border(monkeypatch, world, lost)
+    falls = peer_score.propose
+
+    def breaks(*_: Any) -> Any:
+        raise ValueError("a text that could hold anything")
+
+    has = []
+    for night in nights:
+        lost[world.today.isoformat()] = 0 if night == FAULT else night
+        with monkeypatch.context() as patch:
+            patch.setattr(peer_score, "propose", breaks if night == FAULT else falls)
+            assert world.run() == ("NewRuleValueError" if night == FAULT else None)
+        capsys.readouterr()
+        stored = world.db.proposed(company, True)
+        assert len({row[9] is None for row in stored}) == 1, "a list is of one rule"
+        has.append("old" if stored[0][9] is None else "new")
+        world.today += dt.timedelta(days=days)
+    return has
+
+
+def test_two_at_the_border_at_once_for_ten_runs_never_change_the_rule(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    company = town(world, alike="3711", c13=GADGETS)  # four good ones by either rule
+    assert runs(world, monkeypatch, capsys, company, [0, 2] * 5) == ["new"] * 10, "four, two, four, two: the list never goes from one rule to the other"
+    assert [row[5] for row in world.db.proposed(company, True)][:4] == [False, False, True, True], "and in a run with two fewer they are shown as weak"
+
+
+def test_a_real_and_lasting_loss_goes_back_to_the_older_list_in_the_second_run(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    company = town(world, alike="3711", c13=GADGETS)
+    assert runs(world, monkeypatch, capsys, company, [0, 2, 2, 2, 2, 2, 2, 2, 0, 2]) == ["new", "new", *["old"] * 6, "new", "new"], \
+        "back after two runs; the older list stays while the loss lasts, and the way in needs the whole set again"
+
+
+def test_a_fault_in_between_is_no_run_of_the_two_and_two_runs_on_one_day_are_one(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    company = town(world, alike="3711", c13=GADGETS)
+    assert runs(world, monkeypatch, capsys, company, [0, 2, FAULT, 0, 2, FAULT, 2, 2, 2, 0]) == ["new"] * 6 + ["old"] * 3 + ["new"], \
+        "a fault keeps the stored list; the loss before it and the loss after it are two in a row, and a good run between them is not"
+    other = World()
+    company = town(other, alike="3711", c13=GADGETS)
+    assert runs(other, monkeypatch, capsys, company, [0, 2, 2, 2], days=0) == ["new"] * 4, "a second run on the same day says nothing new"
+    other.today += dt.timedelta(days=1)
+    assert runs(other, monkeypatch, capsys, company, [2]) == ["old"]
+
+
+@pytest.mark.parametrize("stored_good, days_ago, old, back", [(2, 1, 4, True), (2, 0, 4, False), (2, None, 4, False), (3, 1, 4, False), (4, 9, 4, False), (0, 1, 2, True), (0, 1, 1, False)])
+def test_only_a_stored_list_that_fell_short_on_an_earlier_day_makes_a_loss_lasting(stored_good: int, days_ago: int | None, old: int, back: bool) -> None:
+    today = dt.date(2027, 1, 1)
+    assert peers.lasting(stored_good, None if days_ago is None else today - dt.timedelta(days=days_ago), old, today) is back
 
 
 # ── C4: a new annual report of a company on the site that fails ────────────────────────────────────────────────────

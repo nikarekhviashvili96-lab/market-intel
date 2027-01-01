@@ -179,6 +179,8 @@ class Memory(Store):
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
         self.scored = False  # whether migration 20261231000900 is applied: the columns of the better choice of peers
+        self.day: dt.date | None = None  # the day the database stamps on a set of proposals; a test that needs it sets it before a run
+        self._proposed_on: dict[uuid.UUID, dt.date | None] = {}
         self._numbers = itertools.count(1)
         self._own_numbers = itertools.count(1)  # of the valuation's inputs: the table has its own, as in the database
         self._check_numbers = itertools.count(1)
@@ -227,6 +229,8 @@ class Memory(Store):
             number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._check_numbers if table == "report_checks" else self._name_numbers if table == "measure_names" else self._numbers)
             new = {"id": uuid.uuid4() if table in ("companies", "documents") else number, **row, "number": number}
             self.tables[table].append(new)
+            if table == "peer_proposals":
+                self._proposed_on[row["company_id"]] = self.day
             self._turns[table, number] = len(self._turns)
             found.append(tuple(new[name] for name in returning.split(", ")) if returning else ())
         return found if returning else []
@@ -304,6 +308,9 @@ class Memory(Store):
         last = max((at for at, row in enumerate(rows) if row["place"] == 1), default=0)  # one statement is one set, and it begins with the first place
         assert self.scored or not scored and not any("score" in row or "read_on" in row for table in ("peer_proposals", "filers") for row in self.tables[table]), "the columns are not there"
         return [tuple(row.get(name) for name in ("place", "peer_cik", "ticker", "name", "evidence", "weak", "reason", "quote", "link", *(("score", "parts") if scored else ()))) for row in rows[last:]]
+
+    def proposed_on(self, company: uuid.UUID) -> dt.date | None:
+        return self._proposed_on.get(company)
 
     def names(self) -> dict[str, tuple[str, str]]:
         return {row["measure_id"]: (row["short"], row["tells"]) for row in self.tables["measure_names"]}

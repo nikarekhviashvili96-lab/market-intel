@@ -152,6 +152,7 @@ class World:
         self.sec.answers[sec.frame(peers.REVENUE[0], self.today.year - 1)] = frame(self.amounts)
         with_figures = self.db.transaction
         self.db.transaction = lambda: _plain(with_figures)  # type: ignore[method-assign]
+        self.db.day = self.today  # the database stamps a set with the day it is stored on
         return peers.refresh(self.db, self.sec.reader(peers.REPORT, peers.FLOAT), self.today)
 
     def codes_asked(self) -> list[int]:

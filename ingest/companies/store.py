@@ -161,6 +161,11 @@ class Store:
                           " where p.company_id = %s and p.created_at = (select max(n.created_at) from companies.peer_proposals n where n.company_id = p.company_id)"
                           " order by p.place", company)
 
+    def proposed_on(self, company: uuid.UUID) -> dt.date | None:
+        """The day (UTC) on which the newest set proposed for a company was stored; None: there is none."""
+        [(day,)] = self._read("select (max(created_at) at time zone 'utc')::date from companies.peer_proposals where company_id = %s", company)
+        return day
+
     # ── what is stored ──
     def rows(self, table: str, columns: Sequence[str], version: str, value: int) -> list[Row]:
         """The rows of one of the two registries."""
