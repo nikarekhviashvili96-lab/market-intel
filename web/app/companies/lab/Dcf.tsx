@@ -6,10 +6,12 @@ import { SectionCard } from "@/app/components/SectionCard";
 import ScrollHint from "@/app/components/ScrollHint";
 import type { LabValuation } from "@/lib/companies/lab-ask";
 import { at as exact } from "@/lib/companies/lab-picture";
+import { parts } from "@/lib/companies/lab-paper";
 import { LAB, partName } from "@/lib/companies/lab-words";
 import type { Case, Discounting, ForecastYear, LabViews, Num } from "@/lib/companies/valuation";
 import { CASE_NAMES, dollars, noValue, reasonOf, SAY } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
+import { useOnPaper } from "./on-paper";
 import { Figure, type Made } from "./Working";
 
 const ROUNDED = "The engine calculates with every digit; the figures here are rounded for reading.";
@@ -67,6 +69,7 @@ function shareOf(its: Discounting, count: { why: string; source: string; mine: b
 }
 
 export default function Dcf({ valuation, views, which, old }: { valuation: LabValuation; views: LabViews; which: Case; old: boolean }) {
+  const paper = useOnPaper();
   const its = views.cases[which]?.discounting;
   if (!its)
     return (
@@ -90,15 +93,17 @@ export default function Dcf({ valuation, views, which, old }: { valuation: LabVa
   const sum: Made = { name: "The forecast years together", value: millions(its.years_sum), words: "The present values of all forecast years, added.", figures: `${its.years.map((line) => line.present_value.text).join(" + ")} = ${its.years_sum.text}`, notes: [ROUNDED] };
   return (
     <div className={cn("flex min-w-0 flex-col gap-[var(--card-gap)]", old && "text-ink-3")} data-testid="lab-working-dcf" data-old={old}>
-      <SectionCard label="Year by year" title="Year by year" caption={`${CASE_NAMES[which]}, ${LAB.millions.toLowerCase()}. Press any figure for its formula.`}>
-        <ScrollHint className="relative max-sm:px-3">
+      <SectionCard label="Year by year" title="Year by year" caption={`${CASE_NAMES[which]}, ${LAB.millions.toLowerCase()}.${paper ? "" : " Press any figure for its formula."}`}>
+        {/* on paper five years stand beside each other, so that no figure is made small */}
+        {(paper ? parts(0, its.years.length, 5) : [[0, its.years.length]]).map(([from, to]) => (
+        <ScrollHint key={from} className="relative max-sm:px-3">
           <table className="w-full border-collapse">
             <thead>
               <tr>
                 <th scope="col" className="type-meta sticky left-0 z-10 bg-card py-1.5 pr-3 text-left font-semibold text-ink-2">
                   Year
                 </th>
-                {its.years.map(({ year }) => (
+                {its.years.slice(from, to).map(({ year }) => (
                   <th key={year} scope="col" className="type-meta py-1.5 pl-3 text-right font-semibold text-ink-2">
                     {year}
                   </th>
@@ -111,9 +116,9 @@ export default function Dcf({ valuation, views, which, old }: { valuation: LabVa
                   <th scope="row" className={cn("type-body sticky left-0 z-10 bg-card py-1 pr-3 text-left whitespace-nowrap", at === 2 ? "font-semibold" : "font-normal")}>
                     {name}
                   </th>
-                  {its.years.map((line, i) => (
+                  {its.years.slice(from, to).map((line, i) => (
                     <td key={line.year} className="py-1 pl-3 text-right text-[13px]">
-                      <Figure made={made[i][at]} shown={shownOf(line)[at]} />
+                      <Figure made={made[from + i][at]} shown={shownOf(line)[at]} />
                     </td>
                   ))}
                 </tr>
@@ -121,6 +126,7 @@ export default function Dcf({ valuation, views, which, old }: { valuation: LabVa
             </tbody>
           </table>
         </ScrollHint>
+        ))}
         <Lines rows={[{ name: sum.name, made: sum, shown: its.years_sum.text, strong: true }]} />
       </SectionCard>
       <div className="grid min-w-0 gap-[var(--card-gap)] xl:grid-cols-2 xl:items-start">
@@ -138,6 +144,7 @@ export default function Dcf({ valuation, views, which, old }: { valuation: LabVa
 }
 
 function Lines({ rows }: { rows: Row[] }) {
+  const paper = useOnPaper();
   return (
     <ul className="flex flex-col max-sm:px-3">
       {rows.map(({ name, about, made, shown, strong }) => (
@@ -145,6 +152,7 @@ function Lines({ rows }: { rows: Row[] }) {
           <span className="min-w-0">
             {name}
             {about ? <span className="type-meta block font-normal text-ink-2">{about}</span> : null}
+            {paper && made.figures ? <span className="type-meta block font-normal text-ink-2">{made.figures}</span> : null}
           </span>
           <Figure made={made} shown={shown} />
         </li>
