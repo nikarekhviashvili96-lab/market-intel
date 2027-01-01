@@ -89,3 +89,4 @@ status: living
 | 2026-12-30 15:02 +0400 | SPEC-0027 | draft → approved | docs/specs/SPEC-0027-companies-stage-2-valuation.md | — |
 | 2026-12-30 15:02 +0400 | ADR-0120 | proposed → accepted | docs/adr/ADR-0120-valuation-is-calculated-by-python-beside-the-site.md | — |
 | 2026-12-30 15:03 +0400 | PLAN-0018 | draft → approved | docs/plans/PLAN-0018-companies-stage-2-valuation.md | — |
+| 2027-01-01 11:18 +0400 | SPEC-0027 | draft → approved | docs/specs/SPEC-0027-companies-stage-2-valuation.md | — |
