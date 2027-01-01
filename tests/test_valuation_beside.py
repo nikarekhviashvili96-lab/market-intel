@@ -544,9 +544,12 @@ def test_two_hundred_days_are_kept_and_one_more_is_too_old() -> None:
 AVERAGES = {2021: 25, 2022: 25, 2023: 100, 2024: 100, 2025: 100}  # the diluted average of each year, in millions; 2022's is of before the split
 
 
-def with_averages(rows: list[dict[str, Any]] | None = None, **other: int) -> list[dict[str, Any]]:
+def with_averages(rows: list[dict[str, Any]] | None = None, filed: dict[int, str | None] | None = None, **other: int) -> list[dict[str, Any]]:
+    """Each year's average with the filing day of the report it was read from: Jan 5 of the next year (2022's: five days before the
+    split of Jan 10, 2023, so it is of before the split), or the day `filed` names."""
     return [*(own_years() if rows is None else rows), *({"measure": "weighted_shares_diluted", "fiscal_year": year, "period_end": f"{year}-12-31",
-                                                           "value": str(count * M)} for year, count in {**AVERAGES, **{int(year): count for year, count in other.items()}}.items())]
+                                                           "value": str(count * M), "filed": (filed or {}).get(year, f"{year + 1}-01-05")}
+                                                          for year, count in {**AVERAGES, **{int(year): count for year, count in other.items()}}.items())]
 
 
 def test_without_a_stored_count_the_diluted_average_of_the_same_year_stands_in_and_each_year_says_so() -> None:
@@ -585,6 +588,51 @@ def test_the_average_is_put_across_a_split_between_the_close_and_the_years_end_l
     bar = field(asked(own=own_handed(with_averages(**{"2022": 100}), splits=[["2022-12-31", "4"]]), counts=[]))["own_multiples"]
     year = next(one for one in bar["figures"]["multiples"]["ev_to_ebitda"]["years"] if one["fiscal_year"] == 2022)
     assert (year["close_day"], D(year["count"]["exact"]), D(year["multiple"]["exact"])) == ("2022-12-30", 25, 8)
+
+
+# A report gives its average in the shares of its FILING day, and stage 1 keeps the newest filing's word (the review of 7bc5cb50, C1).
+# Fiscal 2022 by hand: the close of Dec 30, 2022 is 480 a share, of before the four-for-one split of Jan 10, 2023; 25 million shares then.
+@pytest.mark.parametrize(("average", "filed", "splits"), [
+    (100, "2024-02-01", None),  # restated: a later report gives 2022's average in shares of after the split, 100; 100 / 4 = 25
+    (100, "2023-02-01", None),  # the first report itself is filed after the split, so its average is 100 already; 100 / 4 = 25
+    (25, "2023-02-01", []),  # no split at all: the average as filed
+    (25, "2023-01-09", None),  # filed the day before the split: of before it, as filed
+    (100, "2023-01-10", None),  # filed on the day of the split: of after it
+])
+def test_the_average_is_in_the_shares_of_the_day_its_report_was_filed(average: int, filed: str, splits: Any) -> None:
+    own = own_handed(with_averages(filed={2022: filed}, **{"2022": average}), splits=splits)
+    year = next(one for one in field(asked(own=own, counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]["years"] if one["fiscal_year"] == 2022)
+    # 480 times 25 is 12,000; plus the year's 400 is 12,400; over an EBITDA of 1,550 is 8. On 100 it would be 48,400 / 1,550 = 31.2
+    assert (year["close_day"], D(year["count"]["exact"]), D(year["market_value"]["exact"]), D(year["multiple"]["exact"])) == ("2022-12-30", 25, 12000, 8)
+    assert year["count_day"] == "2022-12-31" and "diluted average of that year" in year["count_note"]  # it is of the year; only its shares are of the filing day
+    assert (D(480) * 25 + 400) / 1550 == 8
+
+
+def test_a_filing_years_after_the_year_end_still_dates_its_average_and_every_split_up_to_it_counts() -> None:
+    # 2021's average, restated twice: four for one on Jan 10, 2023 and two for one on Jun 3, 2024; the report of Feb 2025 says 200
+    own = own_handed(with_averages(filed={2021: "2025-02-03"}, **{"2021": 200}), splits=[["2023-01-10", "4"], ["2024-06-03", "2"], ["2025-06-02", "5"]])
+    years = {one["fiscal_year"]: one for one in field(asked(own=own, counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]["years"]}
+    assert D(years[2021]["count"]["exact"]) == 25 and D(years[2021]["multiple"]["exact"]) == 10  # 200 / 4 / 2; the split after the filing is not in it
+
+
+def test_an_average_without_the_day_of_its_filing_is_no_count() -> None:
+    ebitda = field(asked(own=own_handed(with_averages(filed={2023: None})), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert {one["fiscal_year"]: one["reason"] for one in ebitda["left_out"]} == {2023: "Missing: a stored share count within 120 days of Dec 29, 2023 (fiscal year 2023)."}
+    assert [one["fiscal_year"] for one in ebitda["years"]] == [2025, 2024, 2022, 2021]
+
+
+@pytest.mark.parametrize("change", [{"filed": "2023-12-30"}, {"filed": "soon"}, "no filed", "filed on a measure"])
+def test_an_average_filed_before_its_year_ended_or_with_no_place_for_the_day_is_not_read(change: Any) -> None:
+    rows = with_averages()
+    at = next(at for at, row in enumerate(rows) if (row["measure"], row["fiscal_year"]) == ("weighted_shares_diluted", 2023))
+    if change == "no filed":
+        rows[at] = {key: value for key, value in rows[at].items() if key != "filed"}
+    elif change == "filed on a measure":
+        rows[0] = {**rows[0], "filed": "2022-01-05"}
+    else:
+        rows[at] = {**rows[at], **change}
+    bar = stands(asked({"closes": closes()}, handed(), own=own_handed(rows)))["own_multiples"]
+    assert bar["low"] is None and bar["reason"].startswith("The company's yearly figures and year-end closes handed to the calculation could not be read: The company's own years")
 
 
 def test_without_a_count_and_without_the_average_the_year_stays_empty_and_says_what_is_missing() -> None:

@@ -52,7 +52,8 @@ def handed(ticker: str, averages: bool) -> tuple[beside.Own, tuple[tuple[dt.date
                 values["market_value"] = average.last.value * STORED_CLOSE.value
                 values["enterprise_value"] = values["market_value"] + debt + sum((one.last.value for one in others if one is not None), D(0))
         values |= {beside.AVERAGE: average.last.value if average is not None and averages else None}
-        rows += [{"measure": name, "fiscal_year": column.fiscal_year, "period_end": column.end.isoformat(), "value": None if value is None else str(value)}
+        rows += [{"measure": name, "fiscal_year": column.fiscal_year, "period_end": column.end.isoformat(), "value": None if value is None else str(value),
+                  **({"filed": None if average is None else average.last.document.filed.isoformat()} if name == beside.AVERAGE else {})}
                  for name, value in values.items() if name != beside.AVERAGE or averages]
     ends = sorted({row["period_end"] for row in rows})
     own = beside.read_own({"years": rows, "closes": [[end, str(YEAR_END_CLOSE.get(ticker, D(100))), "1"] for end in ends], "splits": [], "quarters": []})
@@ -115,3 +116,17 @@ def test_a_year_of_the_other_eight_that_has_a_stored_count_does_not_change_by_on
             assert after[year] == one and one["count_note"] is None, (ticker, multiple, year)
         for year in set(after) - set(before):  # a year whose count the cut does not hold: the average, and it says so
             assert after[year]["count_note"] is not None and after[year]["count_day"] == after[year]["year_end"], (ticker, multiple, year)
+
+
+def test_walmarts_average_of_fiscal_2024_is_in_shares_of_after_its_split_and_is_put_back_before_it() -> None:
+    # real, of the cut: the year ended on Jan 31, 2024; its report was filed on Mar 15, 2024 and gives a diluted average of 8,108 million,
+    # which the report of Mar 13, 2026 repeats. Typed by hand, not of the cut: the three-for-one split of Feb 26, 2024, between the two.
+    figures = three.real("WMT")
+    column = next(column for column in figures.years if column.fiscal_year == 2024)
+    average = figures.get(beside.AVERAGE, column.start, column.end)
+    assert average is not None and (column.end, average.last.value, average.first.document.filed, average.last.document.filed) == (
+        dt.date(2024, 1, 31), 8_108 * MILLION, dt.date(2024, 3, 15), dt.date(2026, 3, 13))
+    split = ((dt.date(2024, 2, 26), D(3)),)
+    for filed in (average.first.document.filed, average.last.document.filed):  # the first report and the newest say the same, and both are of after the split
+        assert beside.average_at(average.last.value / MILLION, filed, split, column.end) == D(8_108) / 3  # about 2,703 million shares at the year's end
+    assert beside.average_at(average.last.value / MILLION, average.last.document.filed, split, dt.date(2024, 2, 26)) == 8_108  # from the split on, as filed

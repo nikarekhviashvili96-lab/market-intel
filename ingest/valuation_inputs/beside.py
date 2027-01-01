@@ -92,8 +92,12 @@ NONE_LEFT = "No confirmed peer has this multiple. {what}."
 # P/E is not among them: net income of a fiscal year is stored as a line of the reports only, not as a yearly measure.
 # A share count that is not stored (SPEC-0027 §4f; the owner, 2027-01-01: "The diluted average of the same year for a missing share count
 # is allowed, because it is the company's own figure"): where no stored count lies within COUNT_SLACK of a year end's close, the diluted
-# weighted average number of shares of that same fiscal year stands in, as a count of the year's end put on the close's day across a
-# split like any count. A stored count always wins; each such year carries AVERAGE_YEAR and the entry AVERAGE_ENTRY.
+# weighted average number of shares of that same fiscal year stands in. A stored count always wins; each such year carries AVERAGE_YEAR
+# and the entry AVERAGE_ENTRY. The average is of the year, but its SHARES are those of the day its report was filed: a report filed after
+# a split gives every year in shares of after it, and stage 1 keeps the newest filing's word (the review of 7bc5cb50). So its row carries
+# that filing day, and the average is divided by every split after the close up to that day, however far away: COUNT_SLACK is for a count
+# of a day, which says how many shares there were near it, and has no meaning for an average of the year itself. An average without
+# its filing day is no count.
 YEARS, FEWEST_YEARS = 5, 3
 CLOSE_SLACK, COUNT_SLACK = dt.timedelta(days=7), dt.timedelta(days=120)
 MOST_YEAR_ROWS, MOST_SPLITS = 80, 60
@@ -112,7 +116,7 @@ HOW_OWN_NONE = "The company's own enterprise value over its own profit at each o
 OWN_WEAKNESS = ("Known weakness: the share count of a year end is the stored count nearest to it, from the cover or the balance sheet of a "
                 "report, a few days or weeks away from the close it is multiplied with; both days are given for each year. The debt and "
                 "cash of a year are those the site counts in its stored enterprise value of that fiscal year.")
-AVERAGE = "weighted_shares_diluted"  # the line of stage 1, of a fiscal year, in shares; handed among the years' rows
+AVERAGE = "weighted_shares_diluted"  # the line of stage 1, of a fiscal year, in shares; handed among the years' rows, with "filed"
 AVERAGE_YEAR = "No share count is stored for fiscal year {year}; this is the diluted average of that year, the company's own figure."
 AVERAGE_ENTRY = ("No share count is stored for fiscal year {years}; there the diluted average number of shares of that same year is "
                  "used, the company's own figure.")
@@ -248,7 +252,8 @@ def read_quarters(raw: Any, where: str) -> tuple[Row, ...]:
 class Own:
     """The company's own past: stage 1's yearly measures, the closes at the year ends, every split, and its quarters."""
 
-    years: tuple[tuple[str, int, dt.date, Decimal | None], ...]  # measure, fiscal year, the year's end, the value in dollars
+    # measure, fiscal year, the year's end, the value in dollars (the average: in shares), and of the average the day its report was filed
+    years: tuple[tuple[str, int, dt.date, Decimal | None, dt.date | None], ...]
     closes: tuple[Close, ...]
     splits: tuple[tuple[dt.date, Decimal], ...]
     quarters: tuple[Row, ...]
@@ -256,7 +261,7 @@ class Own:
 
 def read_own(raw: Any) -> Own | None:
     """`own` of a request: null, or {"years": [{"measure", "fiscal_year", "period_end", "value"}], "closes": rows, "splits": [[day,
-    ratio]], "quarters": rows}."""
+    ratio]], "quarters": rows}. A row of the diluted average carries "filed" too: the filing day of the report it was read from, or null."""
     if raw is None:
         return None
     where = "The company's own years"
@@ -264,13 +269,17 @@ def read_own(raw: Any) -> Own | None:
     years = []
     for at, one in enumerate(_listed(raw["years"], MOST_YEAR_ROWS, where), 1):
         here = f"{where}, row {at}"
-        _keys(one, ("measure", "fiscal_year", "period_end", "value"), here)
+        averaged = isinstance(one, dict) and one.get("measure") == AVERAGE
+        _keys(one, ("measure", "fiscal_year", "period_end", "value", *(("filed",) if averaged else ())), here)
         if one["measure"] not in (*AT_YEAR, AVERAGE) and one["measure"] not in {measure for _, _, measure, _ in OWN.values()}:
             raise NotADocument(f"{here} is of {one['measure']!r}, which is not asked for.")
         if type(one["fiscal_year"]) is not int or not 1900 <= one["fiscal_year"] <= 2200:
             raise NotADocument(f"{here} names no fiscal year.")
-        years.append((one["measure"], one["fiscal_year"], _day_in(one["period_end"], here), None if one["value"] is None else _number_in(one["value"], here)))
-    if len({(measure, year) for measure, year, _, _ in years}) != len(years):
+        end, filed = _day_in(one["period_end"], here), _day_in(one["filed"], here) if averaged and one["filed"] is not None else None
+        if filed is not None and filed < end:
+            raise NotADocument(f"{here} was filed before its year ended.")
+        years.append((one["measure"], one["fiscal_year"], end, None if one["value"] is None else _number_in(one["value"], here), filed))
+    if len({(measure, year) for measure, year, *_ in years}) != len(years):
         raise NotADocument(f"{where} hold one figure of one year twice.")
     splits = []
     for at, one in enumerate(_listed(raw["splits"], MOST_SPLITS, f"{where}, splits"), 1):
@@ -483,21 +492,31 @@ def count_near(counts: tuple[tuple[dt.date, Decimal], ...], splits: tuple[tuple[
     return counted, count
 
 
+def average_at(average: Decimal, filed: dt.date, splits: tuple[tuple[dt.date, Decimal], ...], day: dt.date) -> Decimal:
+    """A diluted average, in the shares of the day its report was filed, as shares were counted on an earlier day: divided by every
+    split after that day up to the filing."""
+    for split, ratio in splits:
+        if day < split <= filed:
+            average /= ratio
+    return average
+
+
 def own_multiple(own: Own, counts: tuple[tuple[dt.date, Decimal], ...], multiple: str, balance_day: dt.date | None, bridge: Decimal,
                  shares: Decimal, who: str) -> dict[str, Any]:
     """One multiple over the last five fiscal years: {"low", "middle", "high", "points", "years", "left_out", ...} or {"reason", ...}."""
     label, name, measure, lines = OWN[multiple]
-    ends = {year: end for of, year, end, _ in own.years if of != AVERAGE}  # an average alone makes no fiscal year of the measures
-    value = {(of, year): worth for of, year, _, worth in own.years}
+    ends = {year: end for of, year, end, *_ in own.years if of != AVERAGE}  # an average alone makes no fiscal year of the measures
+    value = {(of, year): worth for of, year, _, worth, _ in own.years}
+    filed = {year: day for of, year, _, _, day in own.years if of == AVERAGE}
     used, left = [], []
     for year in sorted(ends, reverse=True)[:YEARS]:
         end = ends[year]
         close = max((row for row in own.closes if end - CLOSE_SLACK <= row.day <= end), key=lambda row: row.day, default=None)
         count = None if close is None else count_near(counts, own.splits, close.day)
         average = value.get((AVERAGE, year))
-        stands_in = close is not None and count is None and average is not None and average > 0
-        if stands_in:  # the year's own diluted average, as a count of the year's end
-            count = count_near(((end, average / MILLION),), own.splits, close.day)
+        stands_in = close is not None and count is None and average is not None and average > 0 and filed.get(year) is not None
+        if stands_in:  # the year's own diluted average: of the year, in the shares of its filing day
+            count = (end, average_at(average / MILLION, filed[year], own.splits, close.day))
         missing = [YEAR_MISSING.format(name=said, year=year) for of, said in (*AT_YEAR.items(), (measure, name)) if value.get((of, year)) is None]
         if close is None:
             missing.append(YEAR_CLOSE.format(day=in_words(end), year=year))
