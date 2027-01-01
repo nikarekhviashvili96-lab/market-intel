@@ -27,7 +27,9 @@ export type Line = { id: string; case: string; sentence: string };
 const ORIGINS = ["suggestion", "mine", "follows", "not used", "not counted", "missing"] as const;
 export type Input = { suggestion: Num | string | null; used: Num | string | null; origin: (typeof ORIGINS)[number] };
 /** Why the rules suggest what they suggest, with its source and day. */
-export type Reason = { id: string; case: string; why: string; source: string | null; date: string | null };
+export type Reason = { id: string; case: string; why: string; source: string | null; date: string | null; /** The one sentence of a stand-in for the company's own figures; null: the rule's own value. */ weak: string | null };
+/** An input whose value in use is a stand-in, with its one sentence. */
+export type Weak = { id: string; sentence: string };
 export type CaseAnswer = {
   /** The value of one share under these assumptions; null: there is none, and a refusal says why. */
   value: Num | null;
@@ -75,6 +77,8 @@ export type Valuation = {
    *  slider), what follows from them, the one in use, and the engine's sentence when it is set directly. */
   cost: { parts: Num | null; beta: Num | null; equity: Num | null; used: Num | null; line: string | null };
   reasons: Reason[];
+  /** For each case, the inputs whose value in use is a stand-in for the company's own figures: the mark at the result. A figure he set is not in it. */
+  weak: Record<Case, Weak[]>;
   refusals: Line[];
   warnings: Line[];
   order: string | null;
@@ -251,6 +255,13 @@ function tableOf(raw: unknown): Table | null {
   return { costs, growths, rows };
 }
 
+/** The marks at the result, by case; an answer made before they existed has none. */
+function weakOf(raw: unknown): Record<Case, Weak[]> {
+  const all = raw === undefined || raw === null ? {} : rec(raw, "weak");
+  const of = (name: Case): Weak[] => (all[name] === undefined ? [] : arr(all[name], "weak").map((raw) => { const one = rec(raw, "weak"); return { id: str(one.id, "weak"), sentence: str(one.sentence, "weak") }; }));
+  return { bear: of("bear"), base: of("base"), bull: of("bull") };
+}
+
 /** The site's answer: the kind of company and what the rules say of its inputs, and the engine's own answer (ingest/valuation/model.py, to_plain). */
 export function readValuation(raw: unknown): Valuation {
   const all = rec(raw, "answer");
@@ -280,8 +291,9 @@ export function readValuation(raw: unknown): Valuation {
     cost: costOf(none ? { bear: NO_COST, base: NO_COST, bull: NO_COST } : named),
     reasons: arr(all.suggestions, "suggestions").map((raw) => {
       const one = rec(raw, "suggestions");
-      return { id: str(one.id, "suggestions"), case: str(one.case, "suggestions"), why: str(one.why, "suggestions"), source: maybe(one.source, "suggestions", str), date: maybe(one.date, "suggestions", str) };
+      return { id: str(one.id, "suggestions"), case: str(one.case, "suggestions"), why: str(one.why, "suggestions"), source: maybe(one.source, "suggestions", str), date: maybe(one.date, "suggestions", str), weak: one.weak === undefined ? null : str(one.weak, "suggestions") };
     }),
+    weak: weakOf(all.weak),
     refusals,
     warnings: [...notes, ...arr(answer.warnings, "warnings").map((one) => line(one, "warnings"))],
     order: order && str(order.line, "order"),

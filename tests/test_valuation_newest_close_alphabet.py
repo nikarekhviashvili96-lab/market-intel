@@ -79,6 +79,8 @@ def test_with_the_newest_stored_close_alphabet_has_its_price_its_weight_of_debt_
         assert D(case["per_share_price_day"]["exact"]) > 0 and case["difference"] is not None, name
 
 
-def test_the_price_alone_is_what_was_missing_the_two_sliders_of_the_short_cut_are_named_apart() -> None:
+def test_the_price_alone_is_what_was_missing_the_two_sliders_of_the_short_cut_stand_on_its_industry_marked_weak() -> None:
     before, after = (answer({"document": document(), "market": market}) for market in (NO_PRICE, NEWEST))
-    assert refused(before) - refused(after) == {"debt_weight"} and refused(after) == {"growth", "sales_to_capital"}
+    assert refused(before) - refused(after) == {"debt_weight"} and refused(after) == set()
+    # the cut's history is too short for the rules' own growth and sales to capital: the industry's figures stand in, and say so
+    assert {one["id"] for one in after["weak"]["base"]} == {"growth", "sales_to_capital"}

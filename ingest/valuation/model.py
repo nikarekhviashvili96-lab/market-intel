@@ -114,6 +114,9 @@ class History:
     return_on_capital_note: Any = None  # the builder's own sentence when they are fewer than five, or ""
     # the yearly sales to capital behind the rule's value, oldest first, at most five; the last is year 0's own
     sales_to_capital_values: Any = None
+    # the drivers ("growth", "margin") whose suggestions are a stand-in and not made from the company's own years: §4l's sentence on a
+    # last year far from "what the rule takes from this company's own years" is not said of them
+    stand_ins: Any = None
 
 
 @dataclass(frozen=True)

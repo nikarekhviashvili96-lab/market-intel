@@ -137,6 +137,7 @@ class _Facts:
     last_growth: Decimal | None = None
     last_sales: Decimal | None = None  # sales to capital of year 0 itself
     sales_history: tuple[Decimal, ...] = ()  # the yearly sales to capital behind the rule, oldest first
+    stand_ins: tuple[str, ...] = ()  # the drivers whose suggestions are not made from the company's own years
     roic_median: Decimal | None = None
     roic_median_years: int | None = None
     roic_note: str = ""
@@ -493,6 +494,9 @@ def _value(request: Request, made: list[Any]) -> Answer:
         return Answer(refusals=tuple(general), warnings=(), cases=blank, notes=tuple(notes))
     facts.roic_median, facts.roic_median_years, facts.roic_note = median, median_years, note
     facts.sales_history = sales_history
+    if isinstance(history, History) and history.stand_ins is not None:
+        if isinstance(history.stand_ins, (list, tuple)) and all(one in ("growth", "margin") for one in history.stand_ins):
+            facts.stand_ins = tuple(history.stand_ins)  # anything else names no driver, and the sentence is said as before
     facts.noted = tuple(n.id for n in notes if n.text.strip())  # a note that says nothing stands for nothing
     mine, refused = ((), ()) if request.document is None else values_from_document(request.document)
     book = _book([*values, *mine], years)

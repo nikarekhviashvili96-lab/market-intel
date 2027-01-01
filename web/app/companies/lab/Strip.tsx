@@ -4,7 +4,7 @@ import { CARD } from "@/app/components/CardBlock";
 import ScrollHint from "@/app/components/ScrollHint";
 import type { LabValuation } from "@/lib/companies/lab-ask";
 import type { Case, Num } from "@/lib/companies/valuation";
-import { CASE_NAMES, dollars, SAY } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, dollars, SAY, weakShort } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 
 const DRIVEN: Record<string, string> = { growth: "growth a year", margin: "margin" };
@@ -27,6 +27,7 @@ export default function Strip({ valuation, which, implied, old }: { valuation: L
     { id: "terminal", name: "Terminal value", value: percent(end?.share), after: "of the value" },
   ];
   const none = <span className="type-body font-normal text-ink-2">none</span>;
+  const weak = weakShort(valuation, which);
   return (
     <div className="sticky top-[var(--site-bar-h)] z-20 bg-background max-sm:-mx-4 sm:pt-1" data-testid="lab-strip" data-old={old}>
       <dl className={cn(CARD, "grid grid-cols-[1fr_1.25fr_0.9fr] p-0! max-sm:rounded-none max-sm:border-x-0 lg:flex", old && "text-ink-3")}>
@@ -56,6 +57,11 @@ export default function Strip({ valuation, which, implied, old }: { valuation: L
         </ScrollHint>
       </div>
       {its.day === "balance sheet" ? <p className="type-meta bg-card px-4 pb-2 text-ink-2">{SAY.noClose}</p> : null}
+      {weak ? (
+        <p className={cn("type-meta border-b bg-card px-3 py-1.5 sm:px-4", old ? "text-ink-3" : "text-ink-2")} data-testid="lab-strip-weak">
+          {weak}
+        </p>
+      ) : null}
     </div>
   );
 }

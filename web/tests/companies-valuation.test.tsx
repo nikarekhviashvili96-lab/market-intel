@@ -166,19 +166,16 @@ describe("the words", () => {
   });
 
   it("the press to a missing slider opens a case that lacks the value, never the open case that has its own (D-783)", () => {
-    // Bear and Bull have no margin, Base has its value: with Base open the press leads to Bear's slider, not to Base's
-    const [both] = noValue(read("ZZLOSS"));
-    expect(both.cases).toEqual(["bear", "bull"]);
-    expect(caseToOpen(both.slider!, both.cases, "base")).toBe("bear");
+    // Bear and Bull lack a margin, Base has its value: with Base open the press leads to Bear's slider, not to Base's. Since every input has
+    // a suggestion (the owner's order of 2027-01-01) no sample is in this state, so the cases are named here
+    expect(caseToOpen("margin", ["bear", "bull"], "base")).toBe("bear");
     // a case he opened himself that lacks the value stays open
-    expect(caseToOpen(both.slider!, both.cases, "bull")).toBe("bull");
+    expect(caseToOpen("margin", ["bear", "bull"], "bull")).toBe("bull");
     // the second press, after Bear was filled: Bull alone is left, and Bear, now open, has its value
-    const [left] = noValue(read("ZZLOSS", { bear: { margin: "5" } }));
-    expect(left.cases).toEqual(["bull"]);
-    expect(caseToOpen(left.slider!, left.cases, "bear")).toBe("bull");
-    expect(noValue(read("ZZLOSS", { bear: { margin: "5" }, bull: { margin: "12" } }))).toEqual([]);
+    expect(caseToOpen("margin", ["bull"], "bear")).toBe("bull");
+    expect(noValue(read("ZZLOSS"))).toEqual([]);
     // the sliders all cases share are the same slider in every case: the open case stays
-    const [none] = noValue(read("NOGROUP"));
+    const [none] = noValue(read("UNPRICED"));
     expect(none.slider).toBe("wacc_direct");
     expect(caseToOpen("wacc_direct", none.cases, "bull")).toBe("bull");
     expect(caseToOpen("growth_forever", ["bear"], "base")).toBe("base");
@@ -199,20 +196,18 @@ describe("the words", () => {
     expect([said[0].slider, said[0].todo]).toEqual(["wacc_direct", "Set \u201cCost of capital\u201d below to see a value."]);
     expect(read("UNPRICED", { shared: { wacc_direct: "9" } }).cases!.base.value).not.toBeNull();
     expect(noValue(comes({ shared: { wacc_direct: "9" } }))).toEqual([]);
-    // another cause is still said as it is, with or without a price
-    expect(noValue(read("NOGROUP"))[0].why).toContain("the beta without debt is missing");
-    expect(noValue({ ...read("NOGROUP"), price: null, priceComes: true })[0].why).toContain("the beta without debt is missing");
-    expect(noValue(read("ZZLOSS"))[0].why).toContain("No value for Bear and Bull");
+    // a company without a confirmed industry, and one in losses, lack no value: the market's beta and the industry's margin stand in
+    expect(noValue(read("NOGROUP"))).toEqual([]);
+    expect(noValue(read("ZZLOSS"))).toEqual([]);
   });
 
   it("a value that is missing says which input and what to do", () => {
-    expect(noValue(read("ZZLOSS"))).toEqual([{ why: "No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.", todo: "Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value.", slider: "margin", cases: ["bear", "bull"] }]);
-    const [none] = noValue(read("NOGROUP"));
-    expect(none.why).toContain("No value for Bear, Base and Bull: the beta without debt is missing: no industry group is named");
+    const [none] = noValue(read("UNPRICED"));
+    expect(none.why).toBe("No value for Bear, Base and Bull: the weight of debt is missing.");
     expect(none.todo).toBe("Set \u201cCost of capital\u201d below to see a value.");
     // the slider that gives the value is named, so that the lab can lead to it by one press
     expect(none.slider).toBe("wacc_direct");
-    expect(read("NOGROUP", { shared: { wacc_direct: "9" } }).cases!.base.value).not.toBeNull(); // and that is true
+    expect(read("UNPRICED", { shared: { wacc_direct: "9" } }).cases!.base.value).not.toBeNull(); // and that is true
   });
 
   const BANNED = /\b(cheap|expensive|under-?valued|over-?valued|buy|sell|hold|upside|target|fair value|worth)\b/i;
@@ -353,7 +348,7 @@ describe("the block", () => {
     await open("FARBELOW", "?return_new_capital=12");
     expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% that year 10 earns on the capital at its start instead of the 12.00% you set, Base would be $235.25 (+$26.12).");
     cleanup();
-    await open("NOGROUP");
+    await open("UNPRICED");
     expect(screen.queryByTestId("valuation-keeps")).toBeNull();
     const all = sampleAnswer("ZZFORG") as { answer: { keeps_return: object } };
     Object.assign(all.answer.keeps_return, { value: null, sentence: null, reason: "Capital earns 2.0% in year 10 of Base: so this figure is not made." });
@@ -493,21 +488,17 @@ describe("the block", () => {
     await open("GREW");
     expect(screen.getAllByTestId("valuation-last-year").map((el) => el.textContent)).toEqual([lastYear(read("GREW")), said]);
   });
-  it("losses, so no Bear and no Bull: the reason once, with what he can do, and not in the box above too", async () => {
+  it("losses: Bear and Bull have their values too, around the industry's margin, and nothing is said to be missing", async () => {
     await open("ZZLOSS");
-    fireEvent.click(screen.getByTestId("valuation-more"));
-    const text = block().textContent!;
-    expect(text.match(/loss years/g)).toHaveLength(1);
-    expect(screen.getByTestId("valuation-no-value").textContent).toBe("No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them. Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value.");
+    expect(screen.queryByTestId("valuation-no-value")).toBeNull();
+    expect(shownValues()).toHaveLength(3);
   });
 
-  it("a company like Boeing: Base alone has a value, and setting Bear's margin gives Bear one", async () => {
+  it("a company like Boeing: all three have a value, and setting Bear's margin changes Bear's", async () => {
     await open("ZZLOSS");
-    expect(shownValues()).toEqual([`$${read("ZZLOSS").cases!.base.value!.text}`]);
-    expect(within(block()).getAllByText("No value")).toHaveLength(2);
-    expect(screen.getByTestId("valuation-no-value").textContent).toContain("for Bear and Bull below");
+    expect(shownValues()[1]).toBe(`$${read("ZZLOSS").cases!.base.value!.text}`);
+    expect(within(block()).queryAllByText("No value")).toHaveLength(0);
     fireEvent.click(screen.getByRole("radio", { name: "Bear" }));
-    expect(field("margin").value).toBe("");
     await type("margin", "5");
     expect(asked.at(-1)).toEqual({ bear: { margin: "5" } });
     expect(shownValues()[0]).toMatch(/^\u2212\$/); // the sign stands before the dollar
@@ -1235,16 +1226,16 @@ describe("the block", () => {
 
   it("without a suggestion the row says the rules' own reason (C2)", () => {
     const why = (ticker: string, field: Field, which: (typeof CASES)[number] = "base") => reasonOf(field, which, read(ticker)).why;
-    const losses = "This company's own margins are from loss years and give no Bear or Bull; set the margin to see them.";
-    expect([why("ZZLOSS", "margin", "bear"), why("ZZLOSS", "margin", "bull")]).toEqual([losses, losses]);
-    expect(why("ZZLOSS", "margin")).toMatch(/^This company's own margins give no target; this is the operating margin of /);
+    expect(why("ZZLOSS", "margin", "bear")).toMatch(/^Weak: the company's own figures give no usable value, so this is the average of its industry\. This company's own margins give no target; this is the operating margin of .* Bear lies /);
+    expect(why("ZZLOSS", "margin", "bull")).toMatch(/^Weak: the company's own figures give no usable value, so this is the average of its industry\. This company's own margins give no target; this is the operating margin of .* Bull lies /);
+    expect(why("ZZLOSS", "margin")).toMatch(/^Weak: the company's own figures give no usable value, so this is the average of its industry\. This company's own margins give no target; this is the operating margin of /);
     const none = "No borrowings stand in the balance sheet, so no cost of debt is needed unless you set a weight of debt.";
     expect([why("NODEBT", "debt_spread"), why("NODEBT", "cost_of_debt")]).toEqual([none, none]);
     expect(reasonOf("cost_of_debt", "base", read("NODEBT", { shared: { debt_spread: "2" } })).why).toBe("The risk-free rate plus the spread.");
     expect(why("NORATE", "cost_of_debt")).toBe("The risk-free rate is not stored.");
     expect(why("NORATE", "debt_spread")).toMatch(/^Interest cover of /);
-    expect(why("TURNS", "sales_to_capital")).toBe("Sales to capital cannot be read from this company's history (14.55).");
-    expect(why("NOGROUP", "beta_unlevered")).toMatch(/^No industry group is named for NOGROUP/);
+    expect(why("TURNS", "sales_to_capital")).toMatch(/^This company's own sales to capital is [\d.]+, above the rule's limit of 10; 10 is used\. It is the middle of 5 years of revenue for each dollar of capital in the business \(/);
+    expect(why("NOGROUP", "beta_unlevered")).toMatch(/^Weak: no industry is confirmed for this company, so this is the average of the market\. No industry group is named for NOGROUP/);
     expect(why("ZZMILL", "pension_deficit")).toBe("Not counted: the line could not be read.");
     expect(reasonOf("beta_unlevered", "base", { ...read("ZZFORG"), reasons: [] })).toEqual({ why: "The rules give no suggestion here.", source: "" });
   });
