@@ -21,6 +21,12 @@ FOLLOWS = {"days": "={price_day}-{balance_day}", "relever_debt_weight": "={debt_
 MONEY, RATE, SHARE, RATIO, DAY, WHOLE = "#,##0;(#,##0);-", "0.00;(0.00)", "#,##0.00;(#,##0.00)", "0.0000;(0.0000)", "d mmm yyyy", "0"
 FALL_YEARS, YEARS = 200, 10
 YEAR_COLUMNS = [chr(ord("D") + i) for i in range(YEARS)]  # D..M: years 1..10; C is year 0
+# Reported: the rows of the lines the valuation uses (one column a fiscal year), and the first row of the newest report's own lines
+TOP_ROW = {"revenue": 4, "operating_income": 5, "net_operating_assets": 6, "long_term_investments": 7, "tax_rate_used": 8, "gain_inside": 9,
+           "equity_method_investments": 10, "unlisted_equity_investments": 11, "investments_added": 12}
+NEWEST_TOP = 15
+WACC_COLUMN = {"use": "C", "bear": "D", "base": "E", "bull": "F"}
+NOT_READ = "not read"  # never "not reported": the reading gives no figure under the names it knows, and the company may still report the line
 
 
 def column_name(at: int) -> str:
@@ -73,7 +79,7 @@ class Book:
 
     def typed(self, ws: Any, cell: str, value: Any, number: str | None = MONEY) -> None:
         if value is None:
-            ws.write_string(cell, "not stored", self.fmt(italic=True, colour="#7F7F7F"))
+            ws.write_string(cell, NOT_READ, self.fmt(italic=True, colour="#7F7F7F", align="right"))
         elif hasattr(value, "year"):
             ws.write_datetime(cell, value, self.fmt(DAY, "#0000FF", align="right"))
         elif isinstance(value, str):
@@ -160,7 +166,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
             elif one.get("rules"):
                 b.f(ws, f"{column}{r}", "=" + one["rules"][case], number)
             elif one.get("link"):
-                b.f(ws, f"{column}{r}", "=" + one["link"], number)
+                b.f(ws, f"{column}{r}", "=" + one["link"].replace("{use}", use).replace("{at}", f"${WACC_COLUMN[case]}$"), number)
             elif "cases" in one:
                 b.typed(ws, f"{column}{r}", one["cases"][case], number)
             elif case == "bear":
@@ -182,13 +188,13 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     wide = [column_name(2 + n) for n in range(len(st["columns"]))]
     at_year = {one["fiscal_year"]: wide[n] for n, one in enumerate(st["columns"])}
     ws = b.sheet("Reported", "Reported: the figures of the annual reports", "US$ millions; fiscal years ended " + years[-1]["end"][5:],
-                 (58, 11, *([12] * max(len(years), len(wide)))))
+                 (84, 11, *([12] * max(len(years), len(wide)))))
     b.head(ws, 3, {"A": "Lines the valuation uses", "B": "Unit", **{c: f"FY{y['fiscal_year']}" for c, y in zip(past, years)}})
-    top, srow = 24, {}
+    top, srow = NEWEST_TOP + 13, {}
     blocks = (
         ("Income statement", (("Revenue", "revenue", None), ("Cost of revenue", "cost_of_revenue", None), ("Gross profit", "gross", "={revenue}-{cost_of_revenue}"),
                               ("Research and development", "research_development", None),
-                              ("Other operating costs, not named apart", "other_costs", "={revenue}-{cost_of_revenue}-{research_development}-{operating_income}"),
+                              ("Other operating costs, not named apart", "other_costs", "={revenue}-{cost_of_revenue}-{maybe:research_development}-{operating_income}"),
                               ("Operating income, as reported", "operating_income", None),
                               ("Other income less other expense, not named apart (interest is inside)", "other_income", "={pretax_income}-{operating_income}"),
                               ("Income before tax, as reported", "pretax_income", None), ("Income tax", "income_tax", None),
@@ -196,20 +202,23 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
                               ("Other between the two, not named apart", "net_other", "={net_income}-({pretax_income}-{income_tax})"),
                               ("Of which: interest expense", "interest_expense", None), ("Of which: depreciation and amortisation", "depreciation_amortisation", None))),
         ("Balance sheet", (("Cash and short-term investments", "cash_and_investments", None), ("Inventory", "inventory", None),
-                           ("Other current assets, not named apart", "other_current", "={current_assets}-{cash_and_investments}-{inventory}"),
+                           ("Other current assets, not named apart", "other_current", "={current_assets}-{cash_and_investments}-{maybe:inventory}"),
                            ("Current assets, as reported", "current_assets", None), ("Long-term investments", "long_term_investments", None), ("Goodwill", "goodwill", None),
-                           ("Other non-current assets, not named apart", "other_assets", "={total_assets}-{current_assets}-{long_term_investments}-{goodwill}"),
+                           ("Other non-current assets, not named apart", "other_assets", "={total_assets}-{current_assets}-{maybe:long_term_investments}-{maybe:goodwill}"),
                            ("Total assets, as reported", "total_assets", None), ("Current liabilities, as reported", "current_liabilities", None),
                            ("Non-current liabilities, not named apart", "other_liabilities", "={total_liabilities}-{current_liabilities}"),
-                           ("Total liabilities, as reported", "total_liabilities", None), ("Shareholders' equity, as reported", "equity", None),
-                           ("Liabilities and equity", "both", "={total_liabilities}+{equity}"),
-                           ("Check: total assets less liabilities and equity", "balance_check", "={total_assets}-({total_liabilities}+{equity})"),
+                           ("Total liabilities, as reported", "total_liabilities", None),
+                           ("Redeemable interests, between liabilities and equity", "redeemable_interests", None),
+                           ("Shareholders' equity, as reported", "equity", None), ("Non-controlling interests", "non_controlling_interests", None),
+                           ("Liabilities, redeemable interests and the equity of all owners", "both", "={total_liabilities}+{maybe:redeemable_interests}+{equity}+{maybe:non_controlling_interests}"),
+                           ("Check: total assets less liabilities and equity", "balance_check",
+                            "={total_assets}-({total_liabilities}+{maybe:redeemable_interests}+{equity}+{maybe:non_controlling_interests})"),
                            ("Of which: borrowings with finance leases", "borrowings", None), ("Of which: operating lease liabilities", "operating_lease_liabilities", None))),
         ("Cash flow statement", (("Cash from operations", "operating_cash_flow", None), ("Cash from investing", "investing_cash_flow", None),
                                  ("Cash from financing", "financing_cash_flow", None), ("Effect of exchange rates", "exchange_rate_effect", None),
-                                 ("Change in cash = the three flows and the exchange effect", "change", "={operating_cash_flow}+{investing_cash_flow}+{financing_cash_flow}+{exchange_rate_effect}"),
+                                 ("Change in cash = the three flows and the exchange effect", "change", "={operating_cash_flow}+{investing_cash_flow}+{financing_cash_flow}+{maybe:exchange_rate_effect}"),
                                  ("Change in cash, as reported", "change_in_cash", None),
-                                 ("Check: calculated less reported change", "flow_check", "={operating_cash_flow}+{investing_cash_flow}+{financing_cash_flow}+{exchange_rate_effect}-{change_in_cash}"),
+                                 ("Check: calculated less reported change", "flow_check", "={operating_cash_flow}+{investing_cash_flow}+{financing_cash_flow}+{maybe:exchange_rate_effect}-{change_in_cash}"),
                                  ("Cash at the end of the year, as reported", "cash_flow_cash", None),
                                  ("Check: opening cash + reported change less closing cash", "closing_check", "={before:cash_flow_cash}+{change_in_cash}-{cash_flow_cash}"),
                                  ("Of which: capital expenditure", "capital_expenditure", None), ("Of which: share-based pay", "share_based_pay", None),
@@ -235,47 +244,111 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
                 if formula is None:
                     worth = st["lines"].get(key, [None] * len(wide))[m]
                     if worth is None:
-                        b.text(ws, f"{c}{r}", "not reported", italic=True, colour="#7F7F7F", align="right")
+                        b.text(ws, f"{c}{r}", NOT_READ, italic=True, colour="#7F7F7F", align="right")
                     else:
                         b.typed(ws, f"{c}{r}", worth)
                     continue
-                parts = re.findall(r"\{(before:)?(\w+)\}", formula)
+                parts = [(before, name) for before, name in re.findall(r"\{(before:|maybe:)?(\w+)\}", formula) if before != "maybe:"]  # a "maybe" line counts nought where it is not read
                 follows = m > 0 and st["columns"][m - 1]["fiscal_year"] == st["columns"][m]["fiscal_year"] - 1
                 if any(st["lines"].get(name, [None] * len(wide))[m - 1 if before else m] is None or (before and not follows) for before, name in parts):
                     continue  # a part is not reported: the cell stays empty, and a check leaves the year out
-                b.f(ws, f"{c}{r}", re.sub(r"\{(before:)?(\w+)\}", lambda found: f"{wide[m - 1] if found.group(1) else c}{srow[found.group(2)]}", formula))
+                b.f(ws, f"{c}{r}", re.sub(r"\{(before:|maybe:)?(\w+)\}", lambda found: f"N({c}{srow[found.group(2)]})" if found.group(1) == "maybe:" else
+                                          f"{wide[m - 1] if found.group(1) else c}{srow[found.group(2)]}", formula))
+        # a later report may give one line of a year again (restated) and not the others: then the year's check does not tie, and the sheet says why
+        checked = sorted({name for label, _key, formula in lines_of if formula and "Check" in label for _before, name in re.findall(r"\{(before:|maybe:)?(\w+)\}", formula)})
+        apart = {}
+        for m, c in enumerate(wide):
+            days = {name: (st.get("filed") or {}).get(name, [None] * len(wide))[m] for name in checked}
+            days = {name: day for name, day in days.items() if day}
+            if days and (len({day for day in days.values()}) > 1 or len(days) < 3):  # given again together on one day, they belong together once more
+                apart[c] = "; ".join(f"{name.replace('_', ' ')}: {day}" for name, day in days.items())
+        if apart:
+            r = at + 2 + len(lines_of)
+            b.text(ws, f"A{r}", "Lines of the checks that a later report gave again with another amount, and the day it was filed: the year's other lines stand as first filed, "
+                                "so its check may not tie", italic=True, colour="#595959", text_wrap=True)
+            for c, words in apart.items():
+                b.text(ws, f"{c}{r}", words, italic=True, colour="#595959", text_wrap=True, font_size=8)
+            ws.set_row(r - 1, 58)
         at += len(lines_of) + 4
-    lines = (("revenue", "Revenue"), ("operating_income", "Operating income"), ("net_operating_assets", "Net operating assets, as the site's rules restate them (typed)"),
-             ("long_term_investments", "Long-term investments"), ("tax_rate_used", "Tax rate on profit = income tax / income before tax"))
-    for n, (key, label) in enumerate(lines):
-        b.text(ws, f"A{4 + n}", label), b.text(ws, f"B{4 + n}", "%" if key == "tax_rate_used" else "$m")
+    def read(name: str, fiscal_year: int) -> float | None:
+        """The statement's figure of that line and year; None where it is not read."""
+        row = st["lines"].get(name)
+        return None if row is None or fiscal_year not in at_year else row[list(at_year).index(fiscal_year)]
+
+    invest = data.get("investments")  # (formula, words): how the rule's amount comes from the lines above it; None: typed
+    lines = (("revenue", "Revenue"), ("operating_income", "Operating income, as reported"),
+             ("net_operating_assets", "Net operating assets = total assets - cash and short-term investments - (total liabilities - borrowings)"),
+             ("long_term_investments", "Long-term investments"), ("tax_rate_used", "Tax rate on profit = income tax / income before tax, or the statutory rate (Inputs says which)"),
+             ("gain_inside", "Gain (loss) on disposals that stands inside operating income"), ("equity_method_investments", "Equity-method investments"),
+             ("unlisted_equity_investments", "Unlisted equity investments"),
+             ("investments_added", "Investments the bridge adds apart: " + (invest[1] if invest else "as the site's rules state them (typed)")))
+    parts = ("total_assets", "cash_and_investments", "total_liabilities", "borrowings")
+    for key, label in lines:
+        r = TOP_ROW[key]
+        b.text(ws, f"A{r}", label), b.text(ws, f"B{r}", "%" if key == "tax_rate_used" else "$m")
         for c, y in zip(past, years):
-            number, w, have = RATE if key == "tax_rate_used" else MONEY, at_year.get(y["fiscal_year"]), lambda name, y=y: (st["lines"].get(name) or {}) and st["lines"][name][list(at_year).index(y["fiscal_year"])]
-            if w and key != "tax_rate_used" and key in st["lines"] and have(key) is not None and y[key] is not None and abs(have(key) - y[key]) < 1e-6:
-                b.f(ws, f"{c}{4 + n}", f"={w}{srow[key]}", number)
-            elif w and key == "tax_rate_used" and y[key] is not None and have("income_tax") is not None and have("pretax_income") and abs(have("income_tax") / have("pretax_income") * 100 - y[key]) < 1e-9:
-                b.f(ws, f"{c}{4 + n}", f"={w}{srow['income_tax']}/{w}{srow['pretax_income']}*100", number)
+            fy, w = y["fiscal_year"], at_year.get(y["fiscal_year"])
+            worth = y.get(key, y.get("long_term_investments") if key == "investments_added" else 0.0 if key == "gain_inside" else None)
+            if key == "tax_rate_used":
+                tax, pretax = read("income_tax", fy), read("pretax_income", fy)
+                if w and worth is not None and tax is not None and pretax and abs(tax / pretax * 100 - worth) < 1e-9:
+                    b.f(ws, f"{c}{r}", f"={w}{srow['income_tax']}/{w}{srow['pretax_income']}*100", RATE)
+                else:
+                    b.typed(ws, f"{c}{r}", worth, RATE)
+            elif key == "net_operating_assets" and w and worth is not None and all(read(name, fy) is not None for name in parts) and abs(
+                    read("total_assets", fy) - read("cash_and_investments", fy) - (read("total_liabilities", fy) - read("borrowings", fy)) - worth) < 1e-6:
+                b.f(ws, f"{c}{r}", f"={w}{srow['total_assets']}-{w}{srow['cash_and_investments']}-({w}{srow['total_liabilities']}-{w}{srow['borrowings']})")
+            elif key == "investments_added" and invest and worth is not None:
+                if invest[0]:
+                    b.f(ws, f"{c}{r}", "=" + invest[0].replace("{lti}", f"{c}{TOP_ROW['long_term_investments']}").replace("{equity}", f"{c}{TOP_ROW['equity_method_investments']}")
+                        .replace("{unlisted}", f"{c}{TOP_ROW['unlisted_equity_investments']}"))
+                else:
+                    b.typed(ws, f"{c}{r}", 0.0)
+            elif w and key in srow and worth is not None and read(key, fy) is not None and abs(read(key, fy) - worth) < 1e-6:
+                b.f(ws, f"{c}{r}", f"={w}{srow[key]}")
             else:
-                b.typed(ws, f"{c}{4 + n}", y[key], number)
-    b.head(ws, 10, {"A": f"Newest annual report only (FY{years[-1]['fiscal_year']})", "B": "Unit", "C": "Amount"})
+                b.typed(ws, f"{c}{r}", worth)
+    b.head(ws, NEWEST_TOP - 1, {"A": f"Newest annual report only (FY{years[-1]['fiscal_year']})", "B": "Unit", "C": "Amount"})
     for n, (label, unit, amount) in enumerate(data["newest"]):
-        b.text(ws, f"A{11 + n}", label), b.text(ws, f"B{11 + n}", unit), b.typed(ws, f"C{11 + n}", amount, SHARE if unit == "m shares" else MONEY)
-    b.note(ws, 12 + len(data["newest"]), data["reported_note"], "I")
+        b.text(ws, f"A{NEWEST_TOP + n}", label), b.text(ws, f"B{NEWEST_TOP + n}", unit), b.typed(ws, f"C{NEWEST_TOP + n}", amount, SHARE if unit == "m shares" else MONEY)
+    b.note(ws, NEWEST_TOP + 11, data["reported_note"], "I", 44)
     # ------------------------------------------------------------------------------------------------ Restated
     ws = b.sheet("Restated", "Restated: the operations apart from the financing", "US$ millions; fiscal years", (52, 11, *([12] * len(years))))
     b.head(ws, 3, {"A": "Line", "B": "Unit", **{c: f"FY{y['fiscal_year']}" for c, y in zip(past, years)}})
-    labels = ("Revenue", "Revenue growth", "Operating income", "Operating margin", "Tax rate on profit", "NOPAT (operating profit after tax)",
-              "Invested capital (net operating assets less long-term investments)", "Return on capital, on average capital", "Free cash flow (NOPAT less the rise in capital)",
+    labels = ("Revenue", "Revenue growth", "Operating income, without a gain on disposals inside it", "Operating margin", "Tax rate on profit", "NOPAT (operating profit after tax)",
+              "Invested capital (net operating assets less the investments the bridge adds apart)", "Return on capital, on average capital", "Free cash flow (NOPAT less the rise in capital)",
               "Return on capital as the site's rules state it (typed)", "Revenue per dollar of average capital")
     units = ("$m", "%", "$m", "%", "%", "$m", "$m", "%", "$m", "%", "x")
     for at, (label, unit) in enumerate(zip(labels, units)):
         b.text(ws, f"A{4 + at}", label), b.text(ws, f"B{4 + at}", unit)
+    def has(one: dict[str, Any] | None, *keys: str) -> bool:
+        return one is not None and all(one.get(key) is not None for key in keys)
+
+    def capital(one: dict[str, Any] | None) -> float | None:
+        """Invested capital of the year, or None where a part is not read: its cell and every cell built on it then say so, and no error stands there."""
+        if one is None or one.get("net_operating_assets") is None or one.get("investments_added", one.get("long_term_investments")) is None:
+            return None
+        return one["net_operating_assets"] - one.get("investments_added", one.get("long_term_investments"))
+
+    t = TOP_ROW
     for at, c in enumerate(past):
-        p = past[at - 1] if at else None
-        b.f(ws, f"{c}4", f"=Reported!{c}4"), b.f(ws, f"{c}6", f"=Reported!{c}5"), b.f(ws, f"{c}7", f"={c}6/{c}4*100", RATE)
-        b.f(ws, f"{c}8", f"=Reported!{c}8", RATE), b.f(ws, f"{c}9", f"={c}6*(1-{c}8/100)"), b.f(ws, f"{c}10", f"=Reported!{c}6-Reported!{c}7")
-        if p:
-            b.f(ws, f"{c}5", f"=({c}4/{p}4-1)*100", RATE), b.f(ws, f"{c}11", f"={c}9/(({p}10+{c}10)/2)*100", RATE), b.f(ws, f"{c}12", f"={c}9-({c}10-{p}10)"), b.f(ws, f"{c}14", f"={c}4/(({p}10+{c}10)/2)", RATIO)
+        p, y, before = past[at - 1] if at else None, years[at], years[at - 1] if at else None
+        both = capital(y) is not None and capital(before) is not None and capital(y) + capital(before) != 0
+        cells = {4: (has(y, "revenue"), f"=Reported!{c}{t['revenue']}", MONEY),
+                 5: (has(y, "revenue") and has(before, "revenue") and before["revenue"] != 0, f"=({c}4/{p}4-1)*100", RATE),
+                 6: (has(y, "operating_income"), f"=Reported!{c}{t['operating_income']}-Reported!{c}{t['gain_inside']}", MONEY),
+                 7: (has(y, "revenue", "operating_income") and y["revenue"] != 0, f"={c}6/{c}4*100", RATE),
+                 8: (has(y, "tax_rate_used"), f"=Reported!{c}{t['tax_rate_used']}", RATE),
+                 9: (has(y, "operating_income", "tax_rate_used"), f"={c}6*(1-{c}8/100)", MONEY),
+                 10: (capital(y) is not None, f"=Reported!{c}{t['net_operating_assets']}-Reported!{c}{t['investments_added']}", MONEY),
+                 11: (both and has(y, "operating_income", "tax_rate_used"), f"={c}9/(({p}10+{c}10)/2)*100", RATE),
+                 12: (capital(y) is not None and capital(before) is not None and has(y, "operating_income", "tax_rate_used"), f"={c}9-({c}10-{p}10)", MONEY),
+                 14: (both and has(y, "revenue"), f"={c}4/(({p}10+{c}10)/2)", RATIO)}
+        for r, (there, formula, number) in cells.items():
+            if there:
+                b.f(ws, f"{c}{r}", formula, number)
+            elif at or r not in (5, 11, 12, 14):  # the first year has no year before it: those cells stay empty
+                b.text(ws, f"{c}{r}", NOT_READ, italic=True, colour="#7F7F7F", align="right")
         if years[at].get("return_on_capital") is not None:
             b.typed(ws, f"{c}13", years[at]["return_on_capital"], RATE)
     for n, line in enumerate(data["restated_note"]):
@@ -336,6 +409,35 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
             formula = {4: f"={c}5*(1+(1-{c}6/100)*{c}7/(100-{c}7))", 6: f"={c}4+{c}8*{c}9", 10: f"=100-{c}13",
                        11: f"=({c}14*{c}10+{c}13*{c}12*(1-{c}6/100))/100"}.get(at) or f"={given(rid, case)}"
             b.f(ws, f"{c}{r}", formula, RATIO if unit == "x" else RATE, bold=at == 11)
+    spreads = (data.get("spreads") or {}).get("rows") or []
+    if spreads:
+        others = [above for above, _rating, _spread in spreads if above is not None]
+        table = sorted(((0.0 if others and min(others) > 0 else -1e99) if above is None else above, rating, spread) for above, rating, spread in spreads)
+        first_row, end_row = 32, 31 + len(table)
+        bounds, ratings, rates = (f"${column}${first_row}:${column}${end_row}" for column in "CDE")
+        b.head(ws, 18, {"A": "The spread of the debt, from the reported figures", "B": "Unit", **{c: TITLES[k].split(" (")[0] for c, k in zip("CDEF", CASES)}})
+        steps2 = (("Operating income of year 0, without a gain on disposals inside it", "$m", f"=Restated!${last}$6", MONEY),
+                  ("Interest expense", "$m", f"=Reported!$C${NEWEST_TOP}", MONEY), ("Borrowings at the start of the year", "$m", f"=Reported!$C${NEWEST_TOP + 8}", MONEY),
+                  ("Borrowings with finance leases", "$m", f"=Reported!$C${NEWEST_TOP + 1}", MONEY),
+                  ("Interest cover = operating income / interest expense, where both are above zero", "x", '=IF(AND(N({c}19)>0,N({c}20)>0),{c}19/{c}20,"none")', SHARE),
+                  ("Rating the cover gives in the table below", "text", f'=IF(ISNUMBER({{c}}23),LOOKUP({{c}}23,{bounds},{ratings}),"not used")', None),
+                  ("Effective rate = interest expense / average borrowings (the stand-in where operating income is not above zero)", "%",
+                   '=IF(AND(N({c}20)>0,ISNUMBER({c}21),N({c}21)+N({c}22)>0),{c}20/(({c}21+{c}22)/2)*100,"none")', RATE),
+                  ("Rating whose spread is the floor", "text", "=$C$26", None), ("Spread of the floor rating", "%", f"=INDEX({rates},MATCH({{c}}26,{ratings},0))", RATE),
+                  ("Spread of the debt: by the cover; without a cover the floor, or the effective rate less the risk-free rate where that is higher", "%",
+                   f"=IF(N({{c}}22)=0,0,IF(ISNUMBER({{c}}23),LOOKUP({{c}}23,{bounds},{rates}),IF(OR(N({{c}}20)<=0,NOT(ISNUMBER({{c}}25))),{{c}}27,MAX({{c}}25-{{c}}4,{{c}}27))))", RATE))
+        for n, (label, unit, formula, number) in enumerate(steps2):
+            b.text(ws, f"A{19 + n}", label, bold=n == 9, text_wrap=True), b.text(ws, f"B{19 + n}", unit)
+            for c in "CDEF":
+                if n == 7 and c == "C":
+                    b.typed(ws, "C26", data["spreads"]["floor"])
+                else:
+                    b.f(ws, f"{c}{19 + n}", formula.replace("{c}", c), number, align="right", bold=n == 9)
+        b.head(ws, 31, {"A": f"Rating table ({data['spreads'].get('table') or 'source on Inputs'}; its source stands on Inputs beside the spread)", "C": "Cover at or above", "D": "Rating", "E": "Spread, %"})
+        for n, (above, rating, spread) in enumerate(table):
+            b.text(ws, f"A{first_row + n}", "The lowest row: every cover below the next" if n == 0 else ""), b.text(ws, f"B{first_row + n}", "x")
+            b.typed(ws, f"C{first_row + n}", above, "0.00;(0.00)" if above > -1e90 else "0.0E+00"), ws.write_string(f"D{first_row + n}", rating, b.fmt(None, "#0000FF", align="right"))
+            b.typed(ws, f"E{first_row + n}", spread, RATE)
     # ------------------------------------------------------------------------------------------------ DCF
     ws = b.sheet("DCF", "DCF: discounting, the terminal value with the slow fall, and the bridge to one share",
                  "US$ millions; cash flows arrive at the middle of each year", (78, 9, *([13] * 24)))
@@ -371,7 +473,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
         fade = [chr(ord("C") + at * 6 + n) if ord("C") + at * 6 + n <= ord("Z") else "A" + chr(ord("A") + at * 6 + n - 24) for n in range(6)]
         b.f(ws, f"{c}28", f"=SUM(D{top + 3}:M{top + 3})")
         b.f(ws, f"{c}29", f"=Forecast!M{f10['ebit']}*(1+{c}34/100)*(1-{given('tax_end', case)}/100)")
-        b.f(ws, f"{c}30", f"=MEDIAN({returns})", RATE)
+        b.f(ws, f"{c}30", f'=IF(COUNT({returns})=0,"none",MEDIAN({returns}))', RATE, align="right")
         b.f(ws, f"{c}31", f"=Forecast!M{f10['ebit']}*(1-Forecast!M{f10['tax_rate']}/100)/Forecast!L{f10['capital']}*100", RATE)
         b.f(ws, f"{c}32", f"={given('return_limit', case)}", RATE), b.f(ws, f"{c}33", f"=WACC!{c}15", RATE), b.f(ws, f"{c}34", f"={given('growth_forever', case)}", RATE)
         b.f(ws, f"{c}35", f'=IF(AND(COUNT({returns})>=5,{c}30>{c}33,{c}34>=0,MIN({c}30:{c}32)>{c}33),"Yes","No")', None, align="right")
@@ -432,11 +534,14 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     b.head(ws, 3, {"A": "Part", "B": "State"})
     for n, (part, state) in enumerate(data["multiples"]):
         b.text(ws, f"A{4 + n}", part), ws.merge_range(f"B{4 + n}:E{4 + n}", state, b.fmt(text_wrap=True)), ws.set_row(3 + n, 30)
-    newest_row = {label: 11 + n for n, (label, _unit, _amount) in enumerate(data["newest"])}
+    newest_row = {label: NEWEST_TOP + n for n, (label, _unit, _amount) in enumerate(data["newest"])}
     if wide and all(srow.get(key) for key in ("revenue", "operating_income", "depreciation_amortisation", "net_income")) and "Shares on the cover of the annual report" in newest_row:
         w, base = wide[-1], 4 + len(data["multiples"]) + 1
         b.head(ws, base, {"A": f"The company's own multiples at the price, FY{st['columns'][-1]['fiscal_year']} figures", "B": "Unit", "C": "Amount"})
-        own = (("Share price", "$", f"={given('price', 'bear')}", SHARE), ("Shares on the cover of the annual report", "m shares", f"=Reported!C{newest_row['Shares on the cover of the annual report']}", SHARE),
+        cover_read = any(label == "Shares on the cover of the annual report" and amount is not None for label, _unit, amount in data["newest"])
+        own = (("Share price", "$", f"={given('price', 'bear')}", SHARE),
+               ("Shares on the cover of the annual report", "m shares", f"=Reported!C{newest_row['Shares on the cover of the annual report']}", SHARE) if cover_read else
+               ("Shares on the balance-sheet day, as the model counts them (the cover's count is not read)", "m shares", f"={given('share_count', 'bear')}", SHARE),
                ("Market value of the shares = price x shares", "$m", f"=C{base + 1}*C{base + 2}", MONEY),
                ("+ Borrowings with finance leases", "$m", f"=Reported!C{newest_row['Borrowings with finance leases']}", MONEY),
                ("- Cash and short-term investments", "$m", f"=Reported!C{newest_row['Cash and short-term investments']}", MONEY),
@@ -468,7 +573,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
         b.note(ws, 13, "Why table 1 is not live: its small valuations did not equal the engine's table when the file was made, so the engine's own figures stand here.", "G", 28)
     b.text(ws, "A16", "Table 2: revenue growth of years 1 to 5 (down) by operating margin from year 5 (across), %; LIVE", bold=True)
     b.note(ws, 17, "Each cell is a whole small valuation of its own, laid out below (one column a cell), on Base's other inputs. The middle cell is Base. "
-                   "It takes operating income to stay above zero in every year (no losses carried).", "G", 28)
+                   "Losses of a year are carried against the profit of later years, as on Forecast.", "G", 28)
     j = lambda rid: given(rid, "base").replace("Inputs!", "Inputs!")  # noqa: E731 - Base, as the model uses it
     w, ke, forever = "WACC!$E$15", "WACC!$E$10", j("growth_forever")
     for n in range(5):
@@ -482,38 +587,41 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
         g, m = f"{c}${30 + o}", f"{c}${31 + o}"
         for y in range(1, 11):
             before, year = j("revenue_0") if y == 1 else f"{c}{30 + o + y}", f"$B{31 + o + y}"
-            b.f(ws, f"{c}{31 + o + y}", f"={before}*(1+IF({year}<=5,{g},{g}+({forever}-{g})*({year}-5)/5)/100)")
-            b.f(ws, f"{c}{41 + o + y}", f"=({c}{31 + o + y}*({j('margin_0')}+({m}-{j('margin_0')})*MIN({year},5)/5)/100*(1-({j('tax_start')}+({j('tax_end')}-{j('tax_start')})*({year}-1)/9)/100)"
-                                        f"-({c}{31 + o + y}-{before})/{j('sales_to_capital')})*(1+{w}/100)^-({year}-0.5)")
-        b.f(ws, f"{c}{52 + o}", f"={c}{41 + o}*{m}/100*(1+{forever}/100)*(1-{j('tax_end')}/100)")
-        last_year = f"{c}{41 + o}*{m}/100*(1-{j('tax_end')}/100)/({j('capital_0')}+({c}{40 + o}-{j('revenue_0')})/{j('sales_to_capital')})*100"
-        lowest = f"MIN(MEDIAN({returns}),{last_year},{j('return_limit')})"
-        b.f(ws, f"{c}{53 + o}", f"=IF(AND(COUNT({returns})>=5,MEDIAN({returns})>{w},{forever}>=0,{lowest}>{w}),{lowest},{w})", RATE)
-        b.f(ws, f"{c}{54 + o}", f"=SUMPRODUCT({c}{52 + o}*(1+{forever}/100)^({k}-1)*(1-{forever}/({w}+({c}{53 + o}-{w})*0.5^(({k}-1)/5)))/(1+{w}/100)^{k})")
-        b.f(ws, f"{c}{55 + o}", f"={c}{52 + o}*(1+{forever}/100)^{FALL_YEARS}/(1+{w}/100)^{FALL_YEARS}/({w}/100)")
-        b.f(ws, f"{c}{56 + o}", f"=(SUM({c}{42 + o}:{c}{51 + o})+({c}{54 + o}+{c}{55 + o})*(1+{w}/100)^-9.5+{j('cash')}+{j('long_term_investments')}-{j('debt')}-{j('pension_deficit')}"
+            revenue, ebit, opening = f"{c}{31 + o + y}", f"{c}{41 + o + y}", "" if y == 1 else f"{c}{50 + o + y}"
+            b.f(ws, revenue, f"={before}*(1+IF({year}<=5,{g},{g}+({forever}-{g})*({year}-5)/5)/100)")
+            b.f(ws, ebit, f"={revenue}*({j('margin_0')}+({m}-{j('margin_0')})*MIN({year},5)/5)/100")
+            b.f(ws, f"{c}{51 + o + y}", f"=MAX(0,{opening}-{ebit})")  # losses carried, closing: what the year's profit has not used up
+            b.f(ws, f"{c}{61 + o + y}", f"=({ebit}-MAX(0,{ebit}{'-' + opening if opening else ''})*({j('tax_start')}+({j('tax_end')}-{j('tax_start')})*({year}-1)/9)/100"
+                                        f"-({revenue}-{before})/{j('sales_to_capital')})*(1+{w}/100)^-({year}-0.5)")
+        b.f(ws, f"{c}{72 + o}", f"={c}{51 + o}*(1+{forever}/100)*(1-{j('tax_end')}/100)")
+        last_year = f"{c}{51 + o}*(1-{j('tax_end')}/100)/({j('capital_0')}+({c}{40 + o}-{j('revenue_0')})/{j('sales_to_capital')})*100"
+        lowest = f"MIN(DCF!$E$30,{last_year},{j('return_limit')})"
+        b.f(ws, f"{c}{73 + o}", f"=IF(AND(COUNT({returns})>=5,DCF!$E$30>{w},{forever}>=0,{lowest}>{w}),{lowest},{w})", RATE)
+        b.f(ws, f"{c}{74 + o}", f"=SUMPRODUCT({c}{72 + o}*(1+{forever}/100)^({k}-1)*(1-{forever}/({w}+({c}{73 + o}-{w})*0.5^(({k}-1)/5)))/(1+{w}/100)^{k})")
+        b.f(ws, f"{c}{75 + o}", f"={c}{72 + o}*(1+{forever}/100)^{FALL_YEARS}/(1+{w}/100)^{FALL_YEARS}/({w}/100)")
+        b.f(ws, f"{c}{76 + o}", f"=(SUM({c}{62 + o}:{c}{71 + o})+({c}{74 + o}+{c}{75 + o})*(1+{w}/100)^-9.5+{j('cash')}+{j('long_term_investments')}-{j('debt')}-{j('pension_deficit')}"
                                 f"-{j('preferred_shares')}-{j('minority_interests')})/{j('share_count')}*(1+{ke}/100)^({j('days')}/365)", SHARE, bold=True)
-        b.f(ws, out, f"={c}{56 + o}", SHARE)
+        b.f(ws, out, f"={c}{76 + o}", SHARE)
 
     def labels(o: int, title: str) -> None:
         b.text(ws, f"A{28 + o}", title, bold=True)
-        for r, label in ((30, "Revenue growth, years 1 to 5, %"), (31, "Operating margin from year 5, %"), (52, "NOPAT of year 11"), (53, "Return on new capital in year 11, %"),
-                         (54, "Terminal value: 200 years summed"), (55, "Terminal value: the years after those"), (56, "Value of one share on the day of the price, $")):
+        for r, label in ((30, "Revenue growth, years 1 to 5, %"), (31, "Operating margin from year 5, %"), (72, "NOPAT of year 11"), (73, "Return on new capital in year 11, %"),
+                         (74, "Terminal value: 200 years summed"), (75, "Terminal value: the years after those"), (76, "Value of one share on the day of the price, $")):
             b.text(ws, f"A{r + o}", label)
         for y in range(1, 11):
-            b.text(ws, f"A{31 + o + y}", f"Revenue, year {y}"), b.text(ws, f"A{41 + o + y}", f"Present value of the free cash flow, year {y}")
-            ws.write_number(f"B{31 + o + y}", y, b.fmt(WHOLE)), ws.write_number(f"B{41 + o + y}", y, b.fmt(WHOLE))
+            for first_of, label in ((31, "Revenue"), (41, "Operating income (EBIT)"), (51, "Losses carried, closing"), (61, "Present value of the free cash flow")):
+                b.text(ws, f"A{first_of + o + y}", f"{label}, year {y}"), ws.write_number(f"B{first_of + o + y}", y, b.fmt(WHOLE))
 
     labels(0, "The 25 small valuations of table 2 (US$ millions unless a line says otherwise)")
     for n in range(25):
         small(0, n, f"$B${20 + n // 5}", f"{'CDEFG'[n % 5]}$19", base_w, forever, f"{'CDEFG'[n % 5]}{20 + n // 5}")
     if data.get("first_live"):
-        labels(32, "The 25 small valuations of table 1 (US$ millions unless a line says otherwise)")
+        labels(52, "The 25 small valuations of table 1 (US$ millions unless a line says otherwise)")
         for n in range(5):
             b.f(ws, f"{'CDEFG'[n]}6", f"={forever}-{0.5 * n}", RATE, bold=True)
             b.f(ws, f"B{7 + n}", f"={base_w}" if n == 2 else f"=ROUND({base_w}+{0.5 * (n - 2)},2)", RATE, bold=True)
         for n in range(25):
-            small(32, n, j("growth"), j("margin"), f"$B${7 + n // 5}", f"${'CDEFG'[n % 5]}$6", f"{'CDEFG'[n % 5]}{7 + n // 5}")
+            small(52, n, j("growth"), j("margin"), f"$B${7 + n // 5}", f"${'CDEFG'[n % 5]}$6", f"{'CDEFG'[n % 5]}{7 + n // 5}")
     # ------------------------------------------------------------------------------------------------ Checks
     ws = b.sheet("Checks", "Checks: each says OK or shows the difference", "", (74, 8, 14, 18, 70), freeze=(5, 0))
     b.head(ws, 5, {"A": "Check", "B": "Unit", "C": "Result", "D": "The engine's figure", "E": "Note"})
@@ -529,7 +637,8 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
         return f'=IF(AND(MAX({over})<0.5,MIN({over})>-0.5),"OK",IF(MAX({over})>-MIN({over}),MAX({over}),MIN({over})))'
 
     checks: list[tuple[str, str, str | None, Any, str]] = [
-        (f"{one[2]}: {one[1]} years", "$m", one[0], None, "The fiscal years the valuation uses. Older years have the same check line on Reported; a year whose totals were filed at different times may not tie there.") for one in (
+        (f"{one[2]}: {one[1]} years", "$m", one[0], None, "The fiscal years the valuation uses; the figure is the largest difference of a year. Older years have the same check line on Reported. A difference can be real: a later report "
+                                                        "gave one line of a year again (Reported names such years), or cash moved to assets held for sale.") for one in (
             (tied("balance_check"), counted("balance_check"), "Balance sheet: assets = liabilities + equity"),
             (tied("flow_check"), counted("flow_check"), "Cash flow: the three flows and the exchange effect = the reported change in cash"),
             (tied("closing_check"), counted("closing_check"), "Cash flow: opening cash + change = closing cash, where the year before is there"))]
@@ -541,8 +650,10 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     checks.append(("Sensitivity, table 2: the middle cell = Base", "$", "=IF(ABS(Sensitivity!E22-DCF!E54)<0.005,\"OK\",Sensitivity!E22-DCF!E54)", None, ""))
     if data.get("first_live"):
         checks.append(("Sensitivity, table 1: the cell at Base's own cost of capital and growth for ever = Base", "$", "=IF(ABS(Sensitivity!C9-DCF!E54)<0.005,\"OK\",Sensitivity!C9-DCF!E54)", None, ""))
-    for sheet in ("Inputs", "Reported", "Restated", "Forecast", "WACC", "DCF", name, "Multiples", "Sensitivity"):
-        checks.append((f"No error cell on {sheet}", "cells", f"=IF(SUMPRODUCT(--ISERROR({q(sheet)}!A1:Z270))=0,\"OK\",SUMPRODUCT(--ISERROR({q(sheet)}!A1:Z270)))", None, ""))
+    for sheet in ("Cover", "Inputs", "Reported", "Restated", "Forecast", "WACC", "DCF", name, "Multiples", "Sensitivity"):
+        # the Cover shows the result of all checks in row 13, so that row is left out of its own count
+        count = "+".join(f"SUMPRODUCT(--ISERROR({q(sheet)}!{area}))" for area in (("A1:AZ12", "A14:AZ300") if sheet == "Cover" else ("A1:AZ300",)))
+        checks.append((f"No error cell on {sheet}", "cells", f"=IF({count}=0,\"OK\",{count})", None, ""))
     for n, (label, unit, formula, engine, note) in enumerate(checks):
         r = 6 + n
         b.text(ws, f"A{r}", label), b.text(ws, f"B{r}", unit), b.text(ws, f"E{r}", note, **wrap)
@@ -553,7 +664,10 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
         if engine is not None:
             b.typed(ws, f"D{r}", engine, SHARE)
     over = f"C6:C{5 + len(checks)}"
-    b.text(ws, "A4", "All checks"), b.f(ws, "C4", f'=IF(COUNTIF({over},"OK")+COUNTIF({over},"Not checked")<{len(checks)},"Look below",IF(COUNTIF({over},"Not checked")=0,"OK","OK, "&COUNTIF({over},"Not checked")&" not checked"))', None, align="right", bold=True)
+    ok, unchecked, every = f'COUNTIF({over},"OK")', f'COUNTIF({over},"Not checked")', f"ROWS({over})"  # a check that was not made is never counted as passed
+    b.text(ws, "A4", "All checks")
+    b.f(ws, "C4", f'=IF({ok}+{unchecked}<{every},"Look below: "&({every}-{ok}-{unchecked})&" of "&{every}&" differ",IF({unchecked}=0,"OK: all "&{every},{ok}&" of "&{every}&" OK, "&{unchecked}&" not checked"))',
+        None, align="right", bold=True)
     # ------------------------------------------------------------------------------------------------ Sources
     ws = b.sheet("Sources and notes", "Sources and notes", "", (150,), freeze=(2, 0), landscape=False)
     for n, line in enumerate(data["notes"]):
