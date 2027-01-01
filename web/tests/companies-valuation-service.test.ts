@@ -222,7 +222,12 @@ describe("the request and its answer", () => {
       const comes = async () => ((await (await press()).json()) as { price_comes?: boolean }).price_comes;
       expect(await comes()).toBeUndefined(); // there is a price
       db.tables.price_basis_latest = [];
-      expect(await comes()).toBe(true); // a ticker whose dollar closes can be stored
+      db.tables.series = [{ id: "ZZFORG", currency: "USD" }];
+      expect(await comes()).toBe(true); // a series in dollars, as the registry says
+      db.tables.series = [{ id: "ZZFORG", currency: null }];
+      expect(await comes()).toBe(true); // or one whose currency is not told
+      db.tables.series = [];
+      expect(await comes()).toBeUndefined(); // the registry holds no such series: no ground for the promise
       db.tables.series = [{ id: "ZZFORG", currency: "EUR" }];
       expect(await comes()).toBeUndefined(); // closes in another currency are never taken
       db.tables.series = [];

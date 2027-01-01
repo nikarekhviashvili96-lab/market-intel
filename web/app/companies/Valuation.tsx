@@ -1,5 +1,7 @@
 "use client";
 
+// No page draws this block since 2027-01-01 (the small card ./PriceCard took its place, D-782); the unit tests of what it shares with the lab
+// (./useValuation, ./ValuationSlider, ./ValuationBehind) still run through it.
 // The block "Valuation" of a company's page (SPEC-0027 REQ-2703 to REQ-2705, REQ-2712, REQ-2714, REQ-2716, REQ-2717; PLAN-0018 T4, T5):
 // the method with its reason, what weakens the values, Bear, Base and Bull beside the stored close, and four sliders. It asks for one
 // calculation when it opens and one after each change; it calculates, rounds and stores nothing. Every figure is the engine's text.

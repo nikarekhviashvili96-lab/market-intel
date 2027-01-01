@@ -13,6 +13,7 @@ import { formulasOf } from "@/lib/companies/formula";
 import { noFiguresBecause, readingNote, wishState } from "@/lib/companies/list";
 import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
+import { cardPrice } from "@/lib/companies/price-card";
 import { buildShown, parseView, type View } from "@/lib/companies/periods";
 import { hasBlock } from "@/lib/companies/valuation-service";
 import { formatDate } from "@/lib/format";
@@ -20,7 +21,7 @@ import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import AddToList from "../AddToList";
 import CompanyView, { ValuationLink } from "../CompanyView";
-import ValuationBlock from "../lazy-valuation";
+import PriceCard from "../PriceCard";
 
 type Params = Promise<{ company: string }>;
 type Asked = Promise<Record<string, string | string[] | undefined>>;
@@ -43,6 +44,10 @@ async function Company({ params, searchParams }: { params: Params; searchParams:
   const view = parseView((await searchParams).period);
   const found = await loadCompany(supabase, wanted, view === "quarter");
   if (found.is === "nothing") notFound();
+  // the way to the valuation stands at the top, and its small card below, whatever periods the page stands on; neither calculates anything
+  const company = found.is === "company" ? found.stored.company : null;
+  const lab = company && hasBlock(company.ticker) ? `/companies/${encodeURIComponent(company.ticker ?? company.id)}/valuation` : null;
+  const card = lab && found.is === "company" ? <PriceCard price={await cardPrice(supabase, found.stored)} href={lab} /> : null;
   return (
     <main data-paper="" className="flex flex-col gap-[var(--card-gap)]">
       <div className="flex items-center justify-between gap-2 print:hidden">
@@ -50,13 +55,13 @@ async function Company({ params, searchParams }: { params: Params; searchParams:
         {found.is === "company" ? <SavePdfButton /> : null}
       </div>
       {found.is === "company" && found.stored.company.for_comparison ? <AddToList company={found.stored.company.id} /> : null}
-      <Body found={found} view={view} />
+      <Body found={found} view={view} lab={lab} card={card} />
       <p className="type-meta hidden text-ink-2 print:block">Source: the reports the company files with the SEC (www.sec.gov). On the site a press on a figure shows its own report.</p>
     </main>
   );
 }
 
-function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view: View }) {
+function Body({ found, view, lab, card }: { found: Exclude<Found, { is: "nothing" }>; view: View; /** The address of its valuation; null where it is switched off. */ lab: string | null; card: React.ReactNode }) {
   if (found.is === "unread") {
     return (
       <CardBlock label="Company" data-testid="company-unread">
@@ -81,12 +86,9 @@ function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view:
   const none = noFiguresBecause(company);
   const note = readingNote(reading);
   // a company with figures draws its own head: logo, name, industry and the five large figures (CompanyView)
-  // the way to the valuation stands at the top on every view of the page; the block itself is drawn on Annual alone
-  const lab = hasBlock(company.ticker) ? `/companies/${encodeURIComponent(company.ticker ?? company.id)}/valuation` : null;
-  const valuation = view === "year" && lab ? <ValuationBlock company={company.id} /> : null;
   if (!none) {
     const shown = buildShown(found.stored, view);
-    return <CompanyView {...shown} formulas={formulasOf(found.stored, shown)} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} valuation={valuation} lab={lab} />;
+    return <CompanyView {...shown} formulas={formulasOf(found.stored, shown)} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} valuation={card} lab={lab} />;
   }
   const facts = [company.ticker, ...checkedLines(checkedOf(company))].filter(Boolean);
   return (
@@ -108,7 +110,7 @@ function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view:
       <CardBlock label="Company" data-testid="company-without-figures">
         <p className="type-body max-w-3xl">{none}</p>
       </CardBlock>
-      {company.kind === "financial" ? valuation : null}
+      {company.kind === "financial" ? card : null}
     </>
   );
 }

@@ -112,12 +112,12 @@ function Figure({ tile: { row, text, words, change, points, from, to } }: { tile
 const PAGE = "flex min-w-0 flex-col gap-[var(--card-gap)]";
 /** Two cards side by side; one alone has the whole width. */
 const PAIR = cn(CARD_GRID, JUMP, "lg:grid-cols-2 [&>:only-child]:col-span-full");
-/** The line's sections, those that are on the page. "Valuation" is one of them where the block is shown. */
+/** The line's sections, those that are on the page. "Valuation" is one of them where its card is shown. */
 const SECTIONS = { summary: "Summary", business: "Business", quality: "Quality and debt", cash: "Cash", valuation: "Valuation", peers: "Peers" };
 const sectionsOf = (there: Partial<Record<keyof typeof SECTIONS, boolean>>): SectionName[] => (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).flatMap((id) => (there[id] ? [{ id, title: SECTIONS[id] }] : []));
 
 /** `view`, `said`, `sheet`: the periods the screen stands on (lib/companies/periods.ts); without them the page is Annual. */
-export default function CompanyView({ page, note, peers = null, valuation = null, lab = null, view = "year", said = "", sheet = null, formulas }: Partial<Omit<Shown, "page">> & { /** The address of its valuation, for the button at the top; null while it is switched off for the company. */ lab?: string | null; /** The formulas of its calculated measures (lib/companies/formula.ts). */ formulas?: Record<string, Formula>; page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null; /** The block "Valuation"; null while it is switched off (lib/companies/valuation-service.ts). */ valuation?: React.ReactNode }) {
+export default function CompanyView({ page, note, peers = null, valuation = null, lab = null, view = "year", said = "", sheet = null, formulas }: Partial<Omit<Shown, "page">> & { /** The address of its valuation, for the button at the top; null while it is switched off for the company. */ lab?: string | null; /** The formulas of its calculated measures (lib/companies/formula.ts). */ formulas?: Record<string, Formula>; page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null; /** The small card "Valuation" (./PriceCard); null while it is switched off (lib/companies/valuation-service.ts). */ valuation?: React.ReactNode }) {
   const { years, reports, charts } = page;
   const near = years.slice(-2).reverse();
   const last = near[0];
@@ -165,18 +165,20 @@ export default function CompanyView({ page, note, peers = null, valuation = null
       ) : null}
     </>
   );
+  const card = valuation ? <div id="valuation" className={JUMP}>{valuation}</div> : null;
   if (view !== "year") {
     const shown = sheet && typeof sheet !== "string" ? sheet : null;
     return (
       <ExplainFrame reports={reports} formulas={formulas}>
         <div className={PAGE}>
-          {top(shown ? sectionsOf({ summary: shown.tiles.length > 0, business: true, quality: true, cash: shown.cash.length > 0 }) : [])}
+          {top(shown ? sectionsOf({ summary: shown.tiles.length > 0, business: true, quality: true, cash: shown.cash.length > 0, valuation: Boolean(card) }) : [])}
           {shown?.tiles.length ? <div id="summary" className={JUMP}>{figures(shown.tiles)}</div> : null}
-          {shown ? <SheetView sheet={shown} reports={reports} annual={address("year")} /> : (
+          {shown ? <SheetView sheet={shown} reports={reports} annual={address("year")} valuation={card} /> : (
             <CardBlock label="Quarterly" data-testid="no-quarters">
               <p className="type-body">{typeof sheet === "string" ? sheet : null}</p>
             </CardBlock>
           )}
+          {shown ? null : card}
         </div>
       </ExplainFrame>
     );
@@ -189,7 +191,7 @@ export default function CompanyView({ page, note, peers = null, valuation = null
   return (
     <ExplainFrame reports={peers ? [...reports, ...peers.reports] : reports} formulas={formulas}>
       <div className={PAGE}>
-        {top(sectionsOf({ summary: true, business: true, quality: against.length + few.length > 0, cash: true, valuation: Boolean(valuation), peers: true }))}
+        {top(sectionsOf({ summary: true, business: true, quality: against.length + few.length > 0, cash: true, valuation: Boolean(card), peers: true }))}
 
         <div id="summary" className={cn(CARD_GRID, JUMP)}>
           {figures(page.tiles)}
@@ -245,7 +247,7 @@ export default function CompanyView({ page, note, peers = null, valuation = null
           </SectionCard>
         </div>
 
-        {valuation ? <div id="valuation" className={JUMP}>{valuation}</div> : null}
+        {card}
 
         <p className="type-body px-1 text-ink-3 print:hidden" data-testid="stage-two">
           {valuation ? "The conclusion comes in stage 2." : "Conclusion and valuation come in stage 2."}

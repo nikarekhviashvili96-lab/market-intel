@@ -44,6 +44,15 @@ export function countDay(stored: Stored): string | null {
   return days.size === 1 ? [...days][0] : null;
 }
 
+/** The day of the newest count of the whole company's shares among the stored figures; without one the end of its newest fiscal year: the rule
+ *  the lab has for its document (./valuation-inputs, `lastCount`), so that the card's price and the lab's stop at the same split. */
+export function newestCountDay(stored: Stored): string | null {
+  const cover = new Set(stored.lines.filter((line) => line.statement === "cover").map((line) => line.id));
+  const counts = stored.figures.filter((f) => cover.has(f.line_id) && f.segment === null && f.period_start === null).map((f) => f.period_end);
+  const years = stored.measures.flatMap((m) => (m.basis === "fiscal year" && m.period_end !== null ? [m.period_end] : []));
+  return [...counts].sort().at(-1) ?? years.sort().at(-1) ?? null;
+}
+
 /** The stored rows with the newest periods' priced figures worked out again with this close. The same rows when there is nothing newer. */
 export function repriced(stored: Stored, close: NewestClose | null): Stored {
   const price = close ? Number(close.close) : Number.NaN;
