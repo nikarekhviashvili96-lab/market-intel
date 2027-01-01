@@ -1,9 +1,11 @@
 """SPEC-0027 §4g, REQ-2734, AC-2736: the margin half way to the newest year is one line under the table, and no rule."""
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 from ingest.valuation import History, Request, Settings, sentences, value
+from ingest.valuation.around import Around
 from tests.test_valuation_engine import E2_DRIVERS, E2_SHARED, base, e2_figures, mine, suggestions
 
 OWN = Settings(years=3, growth_years=3, money_digits=3)
@@ -27,12 +29,31 @@ def test_the_line_by_hand_and_the_value_is_a_separate_run_with_that_margin_typed
     assert sentences.MARGIN_HALF.startswith(START) and sentences.MARGIN_HALF_NONE.startswith(START) and sentences.MARGIN_HALF_SAME.startswith(START)
 
 
-def test_it_changes_nothing_else_of_the_answer():
+def test_it_changes_nothing_else_of_the_answer(monkeypatch):
     answer = value(asked())
-    assert replace(answer, margin_line=None) == replace(value(asked()), margin_line=None)
+    assert answer.margin_line is not None
+    monkeypatch.setattr(Around, "margin_half_way", lambda self: None)  # an engine that never makes the line, nor the run behind it
+    without = value(asked())
+    assert without.margin_line is None and replace(answer, margin_line=None) == without
     c = base(answer)
     assert (c.inputs["margin"].suggestion.text, c.inputs["margin"].used.text) == ("6.0", "6.0")
     assert answer.sensitivity.rows[2][0].value.text == c.per_share_price_day.text
+
+
+def test_the_page_sample_is_what_an_engine_without_the_line_gives_but_for_the_line(monkeypatch):
+    """The site's test (web/tests/companies-valuation-under-table.test.tsx) reads this sample with the line and with the line deleted. That
+    proves nothing of the engine by itself: here the sample is made again by an engine that never makes the line."""
+    from tests import valuation_page_sample as sample
+
+    def less_the_line(node):
+        if isinstance(node, dict):
+            return {key: None if key == "margin_line" else less_the_line(one) for key, one in node.items()}
+        return [less_the_line(one) for one in node] if isinstance(node, list) else node
+
+    stored = json.loads(sample.OUT.read_text(encoding="utf-8"))
+    assert stored != less_the_line(stored)  # the sample does hold the line
+    monkeypatch.setattr(Around, "margin_half_way", lambda self: None)
+    assert json.loads(sample.made()) == less_the_line(stored)
 
 
 def test_everything_else_is_as_base_uses_it_the_owners_own_values_included():

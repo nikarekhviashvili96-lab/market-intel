@@ -320,8 +320,10 @@ class Around:
             ("margin", state.sliders["margin"], f.margin),
             ("sales_to_capital", state.sliders["sales_to_capital"], f.last_sales),
         ]
+        # §4d, rule A: a return that falls is only a start, so holding that very number for ever is a change all the same
+        start_only = {"return_new_capital"} if state.falls else set()
         return [(rid, used, to) for rid, used, to in found
-                if used is not None and to is not None and to != used and not self.has_years(rid)]
+                if used is not None and to is not None and (to != used or rid in start_only) and not self.has_years(rid)]
 
     def gap(self, keeps: KeepsReturn) -> Gap | None:
         state, price = self.base.state, self.facts.price

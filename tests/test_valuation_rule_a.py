@@ -253,3 +253,25 @@ def test_the_answer_as_plain_data_carries_the_rule():
     plain = to_plain(a(**AT_BALANCE_DAY))["cases"]["base"]["return_rule"]
     assert plain["used"] is True and plain["start"]["text"] == "21.00" and plain["count"] == 5
     assert isinstance(Figures, type)
+
+
+def test_where_year_3s_return_is_the_start_itself_holding_it_for_ever_is_still_named_as_a_reason_for_the_gap():
+    # the review of f5c3e0a5: year 3 earns 19.48%, below the middle of 21%, so it is the rule's start. "What Base uses" and "what it is
+    # changed to" are then one number, and yet they are two things: the one falls to its cost, the other is held for ever
+    answer = priced(("sales_to_capital", "0.4", "base"))
+    c, keeps = base(answer), answer.keeps_return
+    assert c.return_rule.used and c.return_rule.start.exact == c.return_rule.year_last.exact == keeps.return_on_capital.exact
+    assert (c.per_share_price_day.text, keeps.value.text) == ("14.92", "17.96") and answer.gap.head == "Why Base stands 32.2% below the price"
+    lines = {line.id: line for line in answer.gap.lines}
+    assert list(lines) == ["wacc_direct", "return_new_capital"]  # 3.66 and 3.04 dollars nearer the price of 22
+    held = lines["return_new_capital"]
+    assert (held.value.text, held.closes.text, held.used.exact == held.changed_to.exact) == ("17.96", "3.04", True)
+    assert held.sentence == ("The return on new capital after year 3: Base starts at 19.48% and lets the part above its cost halve every 5 years; with "
+                             "19.5% held for ever, what capital earns in year 3 of Base, the value would be 17.96 dollars a share, 3.04 dollars more.")
+
+
+def test_a_return_that_does_not_fall_and_equals_what_it_would_be_changed_to_is_not_named():
+    # typed by the owner at the very return year 3 earns: held for ever already, so a change to it changes nothing and is no line
+    earned = base(priced(("sales_to_capital", "0.4", "base"))).return_on_capital_last_year.exact
+    answer = priced(("sales_to_capital", "0.4", "base"), ("return_new_capital", str(earned)), price="40")
+    assert not base(answer).return_rule.used and "return_new_capital" not in [line.id for line in answer.gap.lines]

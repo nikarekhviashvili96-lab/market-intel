@@ -29,6 +29,9 @@ describe("the lines under the sensitivity table", () => {
   it("a company whose margin is a stand-in has no margin half way, with the reason", () => {
     expect(read("ZZLOSS").under[1]).toMatch(/^With a margin half way to the newest year: not available \(.+\)\.$/);
   });
+  // What is proven here is the page's part: it reads nothing out of the lines. That the engine's values are the same with and without the
+  // line is proven where the answer is made: tests/test_valuation_margin_line.py makes this very sample again with an engine that never
+  // makes the line, and holds it against the stored one.
   it("neither line changes a value, a mark or a cell: the answer without them reads the same", () => {
     const whole = sampleAnswer("ZZFORG") as { premium_line?: string; answer: { margin_line?: string } };
     const withLines = readValuation(whole);
