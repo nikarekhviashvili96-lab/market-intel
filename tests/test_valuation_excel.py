@@ -138,6 +138,16 @@ def test_all_checks_never_counts_a_check_that_was_not_made_as_passed(made: tuple
     assert "Cover!A1:AZ12" in checks and "Cover!A14:AZ300" in checks  # the Cover is searched for errors, without the cell that shows this result
 
 
+def test_a_figure_typed_by_the_owner_is_named_as_their_change_and_not_as_a_fault(made: tuple[zipfile.ZipFile, list[str]]) -> None:
+    checks, cover = sheet_of(made[0], "Checks"), sheet_of(made[0], "Cover")
+    changed = re.search(r'<c r="C3"[^>]*><f>([^<]*)</f>', checks)
+    said = re.search(r'<c r="C4"[^>]*><f>([^<]*)</f>', checks)
+    assert changed and changed.group(1).startswith("COUNTA(Inputs!F7:H") and "+(Inputs!C" in changed.group(1)  # the own columns, and a suggestion typed over
+    assert said and said.group(1).startswith("IF(AND(C3&gt;0,") and "Changed by you; the file no longer equals the site's " in said.group(1).replace("&apos;", "'")
+    assert said.group(1).index("Changed by you") < said.group(1).index("Look below")
+    assert re.search(r'<c r="B13"[^>]*><f>Checks!C4</f>', cover)
+
+
 def test_where_the_engine_gives_no_value_no_model_is_written_and_the_reason_is_said() -> None:
     worth = {"per_share_price_day": {"text": "57.80"}}
     whole = {"missing": [], "answer": {"cases": {"bear": worth, "base": worth, "bull": worth}}}
