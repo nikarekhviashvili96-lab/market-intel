@@ -7,6 +7,7 @@ import type { LabValuation } from "@/lib/companies/lab-ask";
 import type { Case, CostStep, Field, LabViews } from "@/lib/companies/valuation";
 import { FIELD_NAMES, reasonOf, SAY, unit } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
+import { useOnPaper } from "./on-paper";
 import { Figure, type Made } from "./Working";
 
 const MADE: Record<string, { name: string; unit: string }> = {
@@ -23,6 +24,7 @@ const PARTS: { title: string; about: string; steps: string[] }[] = [
 ];
 
 export default function Wacc({ valuation, views, which, old }: { valuation: LabValuation; views: LabViews; which: Case; old: boolean }) {
+  const paper = useOnPaper();
   const cost = views.cases[which]?.cost_of_capital;
   if (!cost)
     return (
@@ -68,7 +70,8 @@ export default function Wacc({ valuation, views, which, old }: { valuation: LabV
                     <span className={cn("type-body", formula ? "font-semibold" : "font-medium")}>{nameOf(id)}</span>
                     <span className="type-meta block font-normal break-words text-ink-2">
                       {one.origin === "mine" ? `${SAY.mine.charAt(0).toUpperCase()}${SAY.mine.slice(1)}. ` : ""}
-                      {formula ? formula.words : why} {source ? <span className="text-ink-3">{source}.</span> : null}
+                      {formula ? formula.words : why} {paper && formula?.figures?.includes("=") ? `${formula.figures}. ` : ""}
+                      {source ? <span className="text-ink-3">{source}.</span> : null}
                     </span>
                   </div>
                   {formula ? <Figure made={formula} className={cn("type-body -my-1.5 font-semibold", result && "text-[19px]")} /> : <span className="type-body font-medium whitespace-nowrap">{worth(id)}</span>}

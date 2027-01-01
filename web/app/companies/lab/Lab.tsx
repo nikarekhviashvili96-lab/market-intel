@@ -3,14 +3,16 @@
 // The valuation lab (D-772 to D-774), in the form the owner accepted on 2026-12-31: "Generate valuation" with the methods and the depth, the
 // strip that stays on top, the rail of today's Assumptions, and the views as tabs. Nothing is asked before Generate; then one question for
 // each change (../useValuation). It calculates, rounds and stores nothing: every figure is the engine's text.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CARD } from "@/app/components/CardBlock";
+import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import { TickerLogo } from "@/app/components/Logo";
 import { buttonClass } from "@/app/portfolio/ui";
-import { askLab } from "@/lib/companies/lab-ask";
+import { askLab, type LabValuation } from "@/lib/companies/lab-ask";
 import { isDrawn } from "@/lib/companies/lab-picture";
 import { isMultiple, LAB, METHOD_WORDS, methodOf, notHanded, type Method, type Tab } from "@/lib/companies/lab-words";
-import type { Bar, Num } from "@/lib/companies/valuation";
+import type { Bar, Case, Num } from "@/lib/companies/valuation";
 import { missingLines, SAY, whole } from "@/lib/companies/valuation-words";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -20,6 +22,7 @@ import Field from "./Field";
 import Forecast from "./Forecast";
 import Generate from "./Generate";
 import MoneyFlow from "./MoneyFlow";
+import Paper from "./Paper";
 import Rail from "./Rail";
 import Scenarios from "./Scenarios";
 import Sensitivity from "./Sensitivity";
@@ -29,12 +32,15 @@ import Tabs from "./Tabs";
 import Wacc from "./Wacc";
 import { WorkingFrame } from "./Working";
 
-type Company = { company: string; name: string; ticker: string | null; bank: boolean; /** The owner has confirmed peers of it. */ confirmed: boolean };
+type Company = { company: string; name: string; ticker: string | null; bank: boolean; /** The owner has confirmed peers of it. */ confirmed: boolean; /** The version of the site's code; null: not known. */ version: string | null };
 type Chosen = { methods: Method[]; /** The day it was made. */ day: string; /** One more after each "Generate". */ run: number };
+/** Whether figures stand that can be printed: none, those from before a change that is being calculated, or those of now. */
+type Stands = "none" | "old" | "now";
 
-export default function Lab({ company, name, ticker, bank, confirmed }: Company) {
+export default function Lab({ company, name, ticker, bank, confirmed, version }: Company) {
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [choosing, setChoosing] = useState(true);
+  const [stands, setStands] = useState<Stands>("none");
   const top = useRef<HTMLHeadingElement | null>(null);
   return (
     <>
@@ -47,9 +53,17 @@ export default function Lab({ company, name, ticker, bank, confirmed }: Company)
           <span className="type-meta text-ink-2 max-sm:hidden">{[ticker, "dollars a share"].filter(Boolean).join(" \u00b7 ")}</span>
         </div>
         {chosen && !choosing ? (
-          <button type="button" onClick={() => setChoosing(true)} className={buttonClass("primary")} data-testid="lab-generate-again">
-            {LAB.generate}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* while a change is calculated it keeps its place, out of reach: the figures on the screen are from before it */}
+            {stands === "none" ? null : (
+              <span className={cn("inline-flex", stands === "old" && "invisible")}>
+                <SavePdfButton />
+              </span>
+            )}
+            <button type="button" onClick={() => setChoosing(true)} className={buttonClass("primary")} data-testid="lab-generate-again">
+              {LAB.generate}
+            </button>
+          </div>
         ) : null}
       </header>
       {choosing ? (
@@ -60,7 +74,7 @@ export default function Lab({ company, name, ticker, bank, confirmed }: Company)
           before={chosen?.methods ?? null}
           onCancel={chosen ? () => setChoosing(false) : null}
           onGenerate={(methods) => {
-            setChosen({ methods, day: formatDate(new Date().toISOString().slice(0, 10)), run: (chosen?.run ?? 0) + 1 });
+            setChosen({ methods, day: today(), run: (chosen?.run ?? 0) + 1 });
             setChoosing(false);
             top.current?.focus({ preventScroll: true });
           }}
@@ -81,12 +95,21 @@ export default function Lab({ company, name, ticker, bank, confirmed }: Company)
           </button>
         </p>
       ) : null}
-      {chosen ? <Generated key={chosen.run} company={company} methods={chosen.methods} /> : null}
+      {chosen ? <Generated key={chosen.run} company={company} methods={chosen.methods} sheet={{ name, ticker, day: chosen.day, version }} onStands={setStands} /> : null}
     </>
   );
 }
 
-function Generated({ company, methods }: { company: string; methods: Method[] }) {
+/** The reader's own day: after midnight in Tbilisi the UTC day is still the one before. */
+function today(): string {
+  const now = new Date();
+  return formatDate([now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-"));
+}
+
+/** What the printed document says of itself. */
+type Sheet = { name: string; ticker: string | null; day: string; version: string | null };
+
+function Generated({ company, methods, sheet, onStands }: { company: string; methods: Method[]; sheet: Sheet; onStands: (stands: Stands) => void }) {
   const v = useValuation(company, askLab);
   const [tab, setTab] = useState<Tab>("summary");
   const { shown, phase, which } = v;
@@ -101,9 +124,22 @@ function Generated({ company, methods }: { company: string; methods: Method[] })
     return method === null || methods.includes(method) || (method === "peers" && !isDrawn(bar));
   });
   const implied = methods.includes("implied");
+  const box = useRef<HTMLDivElement | null>(null);
+  const [paper, setPaper] = useState<{ of: LabValuation; which: Case; year: string | null } | null>(null);
+  const stands: Stands = !shown?.cases || !views ? "none" : phase === "ready" ? "now" : "old";
+  useEffect(() => onStands(stands), [onStands, stands]);
+  // The document is made when the print window opens, by the button or by the browser's own keys, and asks for nothing. It is not taken away
+  // when the window closes, since a phone may say so before it has drawn the sheets: it goes with the next change of the figures.
+  useEffect(() => {
+    if (stands !== "now" || !shown) return;
+    const make = () => flushSync(() => setPaper({ of: shown, which, year: box.current?.querySelector<HTMLElement>("[data-testid=money-flow]")?.dataset.year ?? null }));
+    window.addEventListener("beforeprint", make);
+    return () => window.removeEventListener("beforeprint", make);
+  }, [stands, shown, which]);
   return (
+    <>
     <WorkingFrame>
-      <div className="flex flex-col gap-[var(--card-gap)] max-lg:pb-20" data-testid="lab" data-phase={phase} aria-busy={old}>
+      <div ref={box} className="flex flex-col gap-[var(--card-gap)] max-lg:pb-20" data-testid="lab" data-phase={phase} aria-busy={old}>
         {v.wrong.length || notUsed.length ? (
           <p className="type-body text-down-text" role="alert" data-testid="lab-address">
             {SAY.address(v.wrong, notUsed)}
@@ -161,6 +197,8 @@ function Generated({ company, methods }: { company: string; methods: Method[] })
         ) : null}
       </div>
     </WorkingFrame>
+    {paper && stands === "now" && paper.of === shown && paper.which === which ? <Paper {...sheet} methods={methods} valuation={paper.of} which={which} mine={v.mine} bars={bars} multiples={multiples} year={paper.year} /> : null}
+    </>
   );
 }
 

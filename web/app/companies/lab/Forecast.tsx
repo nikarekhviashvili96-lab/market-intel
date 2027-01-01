@@ -5,10 +5,12 @@
 import { SectionCard } from "@/app/components/SectionCard";
 import ScrollHint from "@/app/components/ScrollHint";
 import type { LabValuation } from "@/lib/companies/lab-ask";
+import { parts } from "@/lib/companies/lab-paper";
 import { DRIVERS, type Case, type ForecastYear, type LabViews, type Num } from "@/lib/companies/valuation";
 import { CASE_NAMES, FIELD_NAMES, reasonOf, SAY, unit } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import { YearLines } from "./Charts";
+import { useOnPaper } from "./on-paper";
 import { Returns } from "./Summary";
 
 type Line = { id: string; name: string; unit: string; strong?: boolean };
@@ -29,6 +31,7 @@ const LINES: Line[] = [
 const isNum = (raw: unknown): raw is Num => typeof raw === "object" && raw !== null && "text" in raw;
 
 export default function Forecast({ valuation, views, which, old }: { valuation: LabValuation; views: LabViews; which: Case; old: boolean }) {
+  const paper = useOnPaper();
   const past = views.history.years;
   const next = views.cases[which]?.forecast?.years ?? [];
   const cases = valuation.cases!;
@@ -42,9 +45,10 @@ export default function Forecast({ valuation, views, which, old }: { valuation: 
         <SectionCard label="Growth and margin" title="Growth and margin" caption={`Reported years, and the forecast in ${CASE_NAMES[which]}`}>
           <YearLines label="Revenue growth and operating margin over the reported years and the forecast. Every figure stands in the table below." series={[{ name: "Margin", colour: "a", values: all("margin") }, { name: "Growth", colour: "b", values: all("growth") }]} years={years} history={past.length} unit="%" old={old} />
         </SectionCard>
-        <Returns valuation={valuation} views={views} which={which} old={old} />
+        {/* the same picture stands under Summary, so the printed document holds it once */}
+        {paper ? null : <Returns valuation={valuation} views={views} which={which} old={old} />}
       </div>
-      <SectionCard label="Why these assumptions" title="Why these assumptions" caption="Each can be moved under Assumptions">
+      <SectionCard label="Why these assumptions" title="Why these assumptions" caption={paper ? undefined : "Each can be moved under Assumptions"}>
         <ul className={cn("flex flex-col max-sm:px-3", old && "text-ink-3")}>
           {DRIVERS.map((driver) => {
             const { why, source } = reasonOf(driver, which, valuation);
@@ -65,15 +69,17 @@ export default function Forecast({ valuation, views, which, old }: { valuation: 
         </ul>
       </SectionCard>
       <SectionCard label="All years" title="All years" caption="Millions of dollars, and percent where it says so. The shaded years are the forecast.">
-        <ScrollHint className="relative max-sm:px-3">
+        {/* on paper the reported years stand apart from the forecast, five beside each other: no figure is made small */}
+        {(paper ? parts(past.length, next.length, 5) : [[0, years.length]]).map(([from, to]) => (
+        <ScrollHint key={from} className="relative max-sm:px-3">
           <table className={cn("w-full border-collapse", old && "text-ink-3")} data-testid="lab-years" data-old={old}>
             <thead>
               <tr>
                 <th scope="col" className="type-meta sticky left-0 z-10 bg-card py-1.5 pr-3 text-left font-semibold text-ink-2">
                   Year
                 </th>
-                {years.map((name, i) => (
-                  <th key={name} scope="col" className={cn("type-meta px-2 py-1.5 text-right font-semibold whitespace-nowrap text-ink-2", i >= past.length && "bg-soft")}>
+                {years.slice(from, to).map((name, i) => (
+                  <th key={name} scope="col" className={cn("type-meta px-2 py-1.5 text-right font-semibold whitespace-nowrap text-ink-2", from + i >= past.length && "bg-soft")}>
                     {name}
                   </th>
                 ))}
@@ -85,7 +91,8 @@ export default function Forecast({ valuation, views, which, old }: { valuation: 
                   <th scope="row" className={cn("type-body sticky left-0 z-10 bg-card py-2 pr-3 text-left whitespace-nowrap max-sm:max-w-32 max-sm:whitespace-normal", strong ? "font-semibold" : "font-normal")}>
                     {name}
                   </th>
-                  {all(id).map((one, i) => {
+                  {all(id).slice(from, to).map((one, at) => {
+                    const i = from + at;
                     const mine = i >= past.length && own(next[i - past.length], id);
                     return (
                       <td key={years[i]} className={cn("px-2 py-2 text-right text-[13px] whitespace-nowrap", i >= past.length && "bg-soft", (strong || mine) && "font-semibold")}>
@@ -99,6 +106,7 @@ export default function Forecast({ valuation, views, which, old }: { valuation: 
             </tbody>
           </table>
         </ScrollHint>
+        ))}
         <p className="type-meta mt-2 text-ink-2 max-sm:px-3">
           {views.return_on_capital_basis.said} Free cash flow of a reported year: {views.history.free_cash_flow_said.charAt(0).toLowerCase()}
           {views.history.free_cash_flow_said.slice(1)}
