@@ -333,7 +333,7 @@ test("every empty state: a failed request, a value below nought, a case without 
   for (const theme of ["dark", "light"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
     const colour = (id: string) => field.locator(`[data-bar=${id}] [data-shape]`).evaluate((shape) => getComputedStyle(shape).backgroundColor);
-    expect(await colour("price_range_52_weeks"), theme).not.toBe(await colour("peers_ev_to_ebitda"));
+    expect(await colour("price_range_52_weeks"), theme).not.toBe(await colour("dcf_cases"));
   }
   await expect(field.locator("[data-bar=price_range_52_weeks] [data-middle]")).toHaveCount(0);
   await tab(page, "Multiples").click();
