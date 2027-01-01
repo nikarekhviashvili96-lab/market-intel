@@ -241,13 +241,33 @@ def _engine() -> Any:
         return importlib.import_module("valuation")
 
 
+# SPEC-0027 §4g, REQ-2731: the first line under the sensitivity table. The premium under our own rules is solved from the source's
+# monthly inputs, which the versioned file of REQ-2703 (settings.json) does not hold yet: until it does, and the solver is built, the
+# line says so in the specification's own form. It is no rule: no value, no suggestion and no slider mark reads it.
+PREMIUM_LINE_NONE = "With a premium worked out under our own rules: not available ({what})."
+PREMIUM_INPUTS_MISSING = ("the source's inputs of the month are not stored: the level of the S&P 500, its dividends and buybacks of the "
+                          "last twelve months, the earnings of the base year, the expected growth of earnings, and the ten-year "
+                          "average return on equity")
+PREMIUM_NO_BASE = "Base has no value"
+
+
+def premium_line(result: dict[str, Any]) -> str | None:
+    """The line for an answer with cases; None where there is no table to stand under."""
+    cases = result.get("cases") or {}
+    if not cases:
+        return None
+    base = cases.get("base") or {}
+    has_value = base.get("per_share_price_day") is not None or base.get("per_share_balance_day") is not None
+    return PREMIUM_LINE_NONE.format(what=PREMIUM_INPUTS_MISSING if has_value else PREMIUM_NO_BASE)
+
+
 def _refused(sentence: str, id_: str = "request") -> dict[str, Any]:
     """The same shape as an answer, with no case and the reason in words."""
     return {"kind": {"name": "not read", "recommended": None, "sentence": sentence, "reasons": [], "warned": True}, "missing": [],
             "price_day": None, "growth_cut": False, "growth_cut_cases": [], "suggestions": [], "reasons": [], "far_outside": [], "weak": {},
             "answer": {"refusals": [{"id": id_, "case": ALL_THREE, "sentence": sentence}], "warnings": [], "cases": {}, "price": None,
                        "implied": None, "sensitivity": None, "as_if": None, "effects": None, "peer_multiples": None, "notes": [], "order": None,
-                       "keeps_return": None, "gap": None}}
+                       "keeps_return": None, "gap": None, "range_line": None, "margin_line": None}, "premium_line": None}
 
 
 def _market(raw: Any) -> dict[str, Any]:
@@ -383,7 +403,8 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
         lab["views"]["history"] = history(stored, engine)
         try:  # the entries made from what the site has stored, each in the place of the engine's entry without figures
             beside.entries(lab["views"]["football_field"], result, prices, peers, market["close"], market["close_day"],
-                           stored.years[-1].end if stored.years else None, stored.ticker, engine, own, stored.counts, faults)
+                           stored.years[-1].end if stored.years else None, stored.ticker, engine, own, stored.counts, faults,
+                           stored.preferred_missing and stored.preferred_shares is None)
         except ArithmeticError:
             pass  # the engine's own entries stay, each with its reason
     growth = next((far for far in found.far_outside if far.driver == "growth"), None)
@@ -394,4 +415,5 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
                              **({"weak": one.weak} if one.weak else {})} for one in found.suggestions],
             "weak": weak_results(found, result["cases"]),
             "reasons": engine.to_plain(list(found.reasons)),
-            "far_outside": engine.to_plain(list(found.far_outside)), "answer": result, **({} if lab is None else {"lab": lab})}
+            "far_outside": engine.to_plain(list(found.far_outside)), "answer": result, "premium_line": premium_line(result),
+            **({} if lab is None else {"lab": lab})}

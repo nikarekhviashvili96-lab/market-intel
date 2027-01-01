@@ -37,6 +37,9 @@ export type CaseAnswer = {
   day: "price" | "balance sheet" | null;
   difference: Num | null;
   inputs: Record<string, Input>;
+  /** SPEC-0027 §4d, rule A: the engine's sentence on the return on new capital of this case (where it starts and how it falls, or why
+   *  new investment earns its cost); null in an answer made before the rule, and where the engine gives none. */
+  returnWhy: string | null;
 };
 export type Far = { last: Num; direction: "above" | "below"; base: Num | null; value: Num | null; tooFar: boolean };
 /** One assumption of Base changed alone: what Base uses, what it is changed to and what that figure is, the value of one share it gives,
@@ -82,12 +85,18 @@ export type Valuation = {
   refusals: Line[];
   warnings: Line[];
   order: string | null;
+  /** REQ-2735: the engine's one sentence on what the range from Bear to Bull is worth; null where it says none (and in an answer made before it). */
+  range: string | null;
   /** Under the three values: Base if new capital kept earning what it earns in the last forecast year, or why that is not made. `base`:
    *  Base has a value. */
   keeps: { base: boolean; sentence: string | null; reason: string | null } | null;
   gap: Gap | null;
   implied: Implied | null;
   table: Table | null;
+  /** SPEC-0027 §4g: the lines under the sensitivity table, in the engine's and the rules' own words: the premium under our own rules
+   *  (REQ-2731), then the margin half way to the newest year (REQ-2734). Neither is a rule, and no figure of the page reads them.
+   *  Empty in an answer made before they existed. */
+  under: string[];
   asIf: { /** The sentence on a last year's sales to capital far from the median. */ sales: string | null; base: Num | null; growth: Far | null; margin: Far | null; both: Num | null; /** Base's growth, which the sentence names, stands at the rule's limit. */ cut: boolean };
 };
 
@@ -164,6 +173,7 @@ function oneCase(raw: unknown, name: Case, price: Num | null): CaseAnswer {
     day: onPriceDay ? "price" : onBalanceDay ? "balance sheet" : null,
     difference,
     inputs,
+    returnWhy: one.return_rule === undefined || one.return_rule === null ? null : str(rec(one.return_rule, `${name}.return_rule`).sentence, `${name}.return_rule`),
   };
 }
 
@@ -297,10 +307,12 @@ export function readValuation(raw: unknown): Valuation {
     refusals,
     warnings: [...notes, ...arr(answer.warnings, "warnings").map((one) => line(one, "warnings"))],
     order: order && str(order.line, "order"),
+    range: answer.range_line === undefined ? null : maybe(answer.range_line, "range_line", str),
     keeps: keepsOf(maybe(answer.keeps_return, "keeps_return", rec)),
     gap: gapOf(maybe(answer.gap, "gap", rec)),
     implied: impliedOf(maybe(answer.implied, "implied", rec)),
     table: tableOf(maybe(answer.sensitivity, "sensitivity", rec)),
+    under: [all.premium_line, answer.margin_line].flatMap((one) => (typeof one === "string" ? [one] : [])),
     asIf: {
       sales: sales && str(sales.sentence, "as_if.sales_to_capital"),
       base: asIf && maybe(asIf.base, "as_if", num),
@@ -335,7 +347,7 @@ export type Discounting = {
   timing: string;
   years: { year: number; free_cash_flow: Num; factor: Num; present_value: Num }[];
   years_sum: Num;
-  terminal: Record<"operating_profit_last_year" | "growth_forever" | "tax_rate" | "nopat" | "return_new_capital" | "reinvestment" | "free_cash_flow" | "cost_of_capital" | "value" | "factor" | "present_value" | "share", Num> & { reinvestment_rate: Num | null };
+  terminal: Record<"operating_profit_last_year" | "growth_forever" | "tax_rate" | "nopat" | "return_new_capital" | "reinvestment" | "free_cash_flow" | "cost_of_capital" | "value" | "factor" | "present_value" | "share", Num> & { reinvestment_rate: Num | null; /** §4d, rule A: the return above is only the start, and the value is a sum of years. Absent in an answer made before the rule. */ fall?: { start: Num; after_5_years: Num; after_10_years: Num; years_summed: number } | null };
   operating_assets: Num; bridge: BridgeLine[]; equity: Num; shares: Num | null; per_share_balance_day: Num | null;
   carry: { rate: Num; days: number; factor: Num; per_share_price_day: Num } | null;
 };

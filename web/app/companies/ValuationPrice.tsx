@@ -18,7 +18,7 @@ export function Implies({ implied, old }: { implied: Implied | null; old: boolea
 
 const BASE_ROW = 2; // two costs below Base's, two above; Base's growth is the first column
 
-export function Sensitivity({ table: { costs, growths, rows }, price, old, headed = true }: { table: Table; price: Num | null; old: boolean; /** false where the card around it has the heading already (the lab) */ headed?: boolean }) {
+export function Sensitivity({ table: { costs, growths, rows }, price, old, headed = true, under = [] }: { table: Table; price: Num | null; old: boolean; /** false where the card around it has the heading already (the lab) */ headed?: boolean; /** SPEC-0027 §4g: the lines under the table, each once; they are no rule */ under?: string[] }) {
   const id = "valuation-table";
   const reasons = [...new Set(rows.flat().flatMap(({ reason }) => (reason ? [reason] : [])))];
   const quiet = !old && "text-ink-2";
@@ -74,6 +74,11 @@ export function Sensitivity({ table: { costs, growths, rows }, price, old, heade
         </table>
       </ScrollHint>
       <p className={cn("type-meta", quiet)}>{[SAY.table.base, price && rows.flat().some(({ nearest }) => nearest) ? SAY.table.nearest(price) : "", reasons.length ? SAY.table.empty(reasons) : ""].filter(Boolean).join(" ")}</p>
+      {under.map((line) => (
+        <p key={line} className={cn("type-body", quiet)} data-testid="valuation-under-table">
+          {line}
+        </p>
+      ))}
     </section>
   );
 }

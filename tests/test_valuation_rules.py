@@ -586,8 +586,12 @@ def test_the_request_carries_only_what_the_engine_takes() -> None:
     assert len(yearly) == 5 and all(round(one, 9) == round(D(1000) / D("477.2727272727"), 9) or one > 2 for one in yearly)
     assert request["history"] == {"return_on_capital_median": made().year0["return_on_capital_median"], "return_on_capital_years": 5, "return_on_capital_note": "",
                                   "sales_to_capital_values": yearly,  # the five yearly values behind the rule, the last year's last
+                                  "return_on_capital_values": made().year0["return_on_capital_values"],  # §4d, rule A: the newest five
                                   "stand_ins": []}  # no driver of this company is a stand-in for its own years
     assert request["figures"]["last_sales_to_capital"] == yearly[-1] and None not in yearly
+    returns = request["history"]["return_on_capital_values"]
+    assert len(returns) == 5 and sorted(returns)[2] == made().year0["return_on_capital_median"]  # oldest first, the newest unbroken run
+    assert len(made(years=years(STEADY[-3:])).request()["history"]["return_on_capital_values"]) == 2  # three years give two returns
     assert made(years=years(STEADY[-2:])).request()["history"]["sales_to_capital_values"] is None  # no value of the rule: no median to be far from
     short = made(years=years(STEADY[-4:])).request()["history"]
     assert (short["return_on_capital_years"], short["return_on_capital_note"]) == (3, "The median return on invested capital is of 3 years, fewer than five.")

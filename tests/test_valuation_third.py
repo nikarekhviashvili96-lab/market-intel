@@ -244,7 +244,7 @@ def test_review_a4_with_a_return_of_zero_the_tables_other_columns_give_the_sente
 # ------------------------------------------- B. rules found by breaking the code on purpose (val2/mutate2.py)
 def test_a_return_on_new_capital_equal_to_growth_for_ever_pays_for_it_exactly():
     at = said(base(e2(("return_new_capital", "3"))), "return_new_capital")
-    assert at == ["The return on new capital of 3.00% is outside the sensible range of 9.00% to 18.00%."]
+    assert at == ["The return on new capital of 3.00% is outside the sensible range of 9.00% to 30.00%."]
     assert said(base(e2(("return_new_capital", "2.9"))), "return_new_capital") == [
         "A return of 2.90% does not pay for growth of 3.00%: the firm would invest more than it earns, for ever."]
 

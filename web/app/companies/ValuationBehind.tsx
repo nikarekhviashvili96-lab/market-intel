@@ -95,7 +95,7 @@ export default function ValuationBehind(rest: Rest) {
           </section>
         </div>
       </div>
-      {table ? <Sensitivity table={table} price={valuation.price} old={old} /> : null}
+      {table ? <Sensitivity table={table} price={valuation.price} old={old} under={valuation.under} /> : null}
     </div>
   );
 }
