@@ -90,3 +90,6 @@ status: living
 | 2026-12-30 15:02 +0400 | ADR-0120 | proposed → accepted | docs/adr/ADR-0120-valuation-is-calculated-by-python-beside-the-site.md | — |
 | 2026-12-30 15:03 +0400 | PLAN-0018 | draft → approved | docs/plans/PLAN-0018-companies-stage-2-valuation.md | — |
 | 2027-01-01 11:18 +0400 | SPEC-0027 | draft → approved | docs/specs/SPEC-0027-companies-stage-2-valuation.md | — |
+| 2027-01-01 14:33 +0400 | SPEC-0028 | draft → approved | docs/specs/SPEC-0028-companies-stage-3-other-banks-pdf.md | — |
+| 2027-01-01 14:33 +0400 | ADR-0121 | proposed → accepted | docs/adr/ADR-0121-what-the-owner-may-confirm-on-a-company.md | — |
+| 2027-01-01 14:34 +0400 | PLAN-0019 | draft → approved | docs/plans/PLAN-0019-companies-stage-3-other-banks-pdf.md | — |

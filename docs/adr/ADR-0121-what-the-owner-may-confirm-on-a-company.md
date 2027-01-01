@@ -2,7 +2,7 @@
 id: ADR-0121
 type: adr
 title: What the owner may confirm or correct on a company — its kind, its countries, a line under a company's own name, a figure taken from a PDF — is stored as his own choice beside what the program found, and wins
-status: proposed
+status: accepted
 date: 2026-12-31
 deciders: owner (`/approve`); proposed by Claude
 related:
@@ -29,9 +29,17 @@ The orders of the evening of 31 December 2026 add the valuation lab's kept valua
 date, price and inputs (my "Save my case"), and can be opened again"; on the company's page "price beside Bear, Base and Bull of my last
 valuation with its date … Nothing is calculated by itself when I open a company"; and "Below 8 of 10 it is not switched on."
 
+The owner's answers of 1 January 2027 decide three things this record had left open or proposed. "Main country by the largest share of
+assets, confirmed by me once." "A kept valuation may hold Bear, Base and Bull of its day." And: ""Deep analysis", the memo and Monte Carlo:
+I decide later, separately. My approval of SPEC-0028 is NOT a yes to start them." His order of the same day on kept valuations (D-788) adds:
+"OPENED, a kept valuation shows exactly what it showed on its day … It is not calculated again. So the whole result is kept, not only the
+three values", "It makes a new dated row; the old one never changes", and "I can rename and delete a kept valuation, as in Research, with
+one question before deleting."
+
 ## Decision
 
-1. The site may also write, for the owner alone: a company's kind; its registered and its main country; that one line of one
+1. The site may also write, for the owner alone: a company's kind; its registered and its main country (the main country is
+   never set without his confirmation; until then the program's proposal is shown and used, marked "not confirmed yet"); that one line of one
    company, under the company's own name, is one of our lines; for a figure taken from a PDF, his confirmation or his correction.
 2. **Each is a new row of its own, with the time and what the program had found.** Nothing the program read is changed or deleted.
    The newest choice wins, and a later run of the program never overwrites it.
@@ -53,13 +61,29 @@ valuation with its date … Nothing is calculated by itself when I open a compan
    Which source a company uses is chosen by a fixed order and stored with the figures.
 10. **A peer the owner confirmed is the owner's choice** (point 2): no rule, job or agent changes it. The peer analyst's names are proposals (point 5).
 
-11. **A kept valuation is the owner's choice with the record of its day.** Each press on "Generate" and each "Save my case" adds a row: the
-    inputs, the date, the price, and the three values the engine gave then. Rows are only added; a row can be put away, never changed. The card
-    on the company's page shows the newest row's values with its date and calculates nothing. The lab reads only the inputs of a row and
-    calculates anew.
-    **If the owner answers "no" to question A of the specification (§9a), this point reads instead:** a row holds the inputs, the date and
-    the price alone; the card shows the date, the price of that day and "Open valuation", and no value; point 14 then names two records, the memo and the
-    kept "Deep analysis".
+11. **A kept valuation is the owner's choice with the record of its day, whole** (the owner, 1 January 2027: his answer 7 and his order
+    D-788). Each press on "Generate" and each "Save my case" adds a row, unless the same valuation is kept already: everything the
+    valuation stood on, the date, the price, the three values and the whole result the engine gave then, with the version of the
+    result's form. A "Generate" that fails adds nothing.
+    - **The result's row is changed by nobody,** the owner included: the database refuses every change of it.
+    - **Its name is kept apart,** in rows of their own that are only added; the newest is the name shown. A rename so changes nothing
+      of the valuation.
+    - **The owner alone may delete a kept valuation of his own,** by his press and after one question, as he deletes a report of
+      Research: the row and its names are then gone. No job, rule or renewal deletes one, and **no limit stops the keeping or
+      makes room by deleting**: every "Generate" that succeeds is kept; the library says how much space the kept valuations take
+      and warns from a stated level of the database's limit; a result the database refuses is shown as a fault, never dropped in
+      silence.
+      **What this deletion replaces, for kept valuations alone** (the owner's order D-788, point 5, of 1 January 2027, which is
+      later than both): the intent's "Never, in any stage of Companies … any deletion of data other than the automatic deletion
+      of uploaded PDFs" (owner, 28 December 2026), and approved SPEC-0027 §4m, "A row is never changed and never deleted by the
+      site", of which "never changed" stays whole. Everywhere else both stand: nothing the program read and no other choice of
+      the owner is deleted (point 2). The intent's line is corrected when the intent is next reopened; accepting this record is
+      the owner's word that his later order holds until then.
+    - The card on the company's page and the library show a row's values with its date and calculate nothing. An opened kept
+      valuation shows its kept result and is not calculated again. Today's valuation in the lab reads no kept row. Only "Renew"
+      reads one: of it the values the owner typed, to make a new row with today's price, report, rates and rules; the old row stays.
+
+    The earlier form of this point, for the case that the owner had answered "no", is gone with his answer.
 12. **A result of "Deep analysis" is kept like a memo** (point 6): never rewritten, an update is a new row. Its assumptions are an agent's
     proposals (point 5). It keeps the values the engine gave for the analysts' case on its day, as the record its texts were written on.
 13. **Whether "Deep analysis" may be started is not a switch a person sets:** code sets it, for one form, from a stored exam result that matches
@@ -68,16 +92,21 @@ valuation with its date … Nothing is calculated by itself when I open a compan
 14. **What this record replaces in an accepted one.** [[ADR-0120-valuation-is-calculated-by-python-beside-the-site]] is accepted, and its
     point 4 has five sentences. From the day this record is accepted, **only these words of it are replaced:**
     - its heading, "Nothing of a result is stored.", reads: "Nothing of a result is stored, except in three records of a day: a kept valuation
-      (its Bear, Base and Bull, with their date and price; ADR-0121 point 11), a memo (the values it was written on; point 7) and a kept
+      (its whole result, with its date and price; ADR-0121 point 11), a memo (the values it was written on; point 7) and a kept
       'Deep analysis' (the values of the analysts' case; point 12)."
-    - "inputs only, never a result" reads: "inputs, and for a kept valuation the three values of its day".
+    - "inputs only, never a result" reads: "inputs, and for a kept valuation the whole result of its day".
     - its last sentence, "A saved case holds no number the engine calculated by a rule.", reads: "A saved case holds no number the engine
-      calculated by a rule, except those three values, which are shown only with their date and price."
+      calculated by a rule, except the result of its day, which is shown only with its date and price."
 
     **Kept expressly, word for word:** the site's server reads a saved case "only through `ownerOnly()`", "never kept between requests", "and
-    sends its inputs with the request; the engine still reads no database." The engine reads none of the three records; the valuation on the
-    page and in the lab reads only the inputs of a kept row and calculates anew. Every other point of ADR-0120 stays as it is. ADR-0120 is
+    sends its inputs with the request; the engine still reads no database." The engine reads none of the three records; today's valuation on
+    the page and in the lab reads no kept row, and "Renew" sends only the owner's typed values of one with the request. Every other point of ADR-0120 stays as it is. ADR-0120 is
     not superseded as a whole; its index line gets a note that points here.
+
+15. **Accepting this record starts neither the memo, nor "Deep analysis", nor Monte Carlo** (the owner, 1 January 2027). Points 5 to 8, 12
+    and 13, and the words on the memo and on a kept "Deep analysis" in point 14, say only how such rows are kept **if** the owner later
+    decides to have them built. Until he has decided, no table, row or switch of theirs is made, and of point 14 only the words on a
+    kept valuation are in use. Point 10's sentence on the peer analyst waits in the same way (SPEC-0028 §3a).
 
 How the memo's and the team's sessions run, what they may see and how they are closed is not decided here: it gets a record of its own before
 anything is built (PLAN-0019, T8a).
@@ -97,11 +126,14 @@ anything is built (PLAN-0019, T8a).
 - An accepted rule changes in one point (point 14). A stored value can grow old: so each one is shown only with its date and its price, and
   never where today's valuation stands.
 - A wrong confirmation is the owner's own and can be taken back with a new one.
+- One more deletion exists in Companies beside the uploaded PDFs': a kept valuation, by the owner's own press (point 11). A deleted
+  one cannot be brought back.
 - A company deleted from the list keeps its choices, as it keeps its figures.
 
 ## Verification
 
 Tests of the tables: a viewer reads and writes none; a run of the program after a choice leaves it standing; a corrected figure
 shows both values; an analyst's proposal leaves the rule's values as they were; a memo cannot be changed (AC-2804, AC-2806, AC-2812,
-AC-2820, AC-2823 of the specification). For points 11 to 13: a kept row cannot be changed and the card calls no service (AC-2843); a result of
+AC-2820, AC-2823 of the specification). For points 11 to 13: a kept row cannot be changed by anybody and the card calls no service (AC-2843);
+an opened kept valuation calls no service (AC-2853); a rename leaves the result's row equal and only the owner's own press deletes (AC-2856); a result of
 "Deep analysis" cannot be changed (AC-2840); the switch is off without a passed exam and after a changed method file (AC-2839).
