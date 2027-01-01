@@ -11,7 +11,7 @@ import { TickerLogo } from "@/app/components/Logo";
 import { buttonClass } from "@/app/portfolio/ui";
 import { askLab, type LabValuation } from "@/lib/companies/lab-ask";
 import { isDrawn } from "@/lib/companies/lab-picture";
-import { isMultiple, LAB, METHOD_WORDS, methodOf, notHanded, type Method, type Tab } from "@/lib/companies/lab-words";
+import { barName, isMultiple, LAB, METHOD_WORDS, methodOf, notHanded, type Method, type Tab } from "@/lib/companies/lab-words";
 import type { Bar, Case, Num } from "@/lib/companies/valuation";
 import { missingLines, SAY, whole } from "@/lib/companies/valuation-words";
 import { formatDate } from "@/lib/format";
@@ -205,13 +205,16 @@ function Generated({ company, methods, sheet, onStands }: { company: string; met
 /** The bars of the peers and of the company's own multiples, or the reasons why there is none. */
 function Multiples({ bars, price, old }: { bars: Bar[]; price: Num | null; old: boolean }) {
   if (bars.some(isDrawn)) return <Field title="Multiples" bars={bars} price={price} old={old} />;
+  const why = new Map<string, string[]>(); // one reason is said once, for all the methods it is the reason of
+  for (const bar of bars) if (bar.reason) why.set(bar.reason, [...(why.get(bar.reason) ?? []), barName(bar)]);
   return (
     <div className={cn(CARD, "type-body text-ink-2")} data-testid="lab-no-multiples">
       <p>No multiples can be shown:</p>
       <ul className="mt-1.5 flex flex-col">
-        {[...new Set(bars.flatMap(({ reason }) => (reason ? [reason] : [])))].map((one) => (
-          <li key={one}>
-            <Why reason={one} />
+        {[...why].map(([reason, names]) => (
+          <li key={reason}>
+            <p className="type-meta pt-1 font-semibold">{names.join(", ")}</p>
+            <Why reason={reason} />
           </li>
         ))}
       </ul>

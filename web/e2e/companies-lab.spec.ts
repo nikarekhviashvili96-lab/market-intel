@@ -92,6 +92,26 @@ test("on a phone every tab is at least 44 px high, and an arrow shows that more 
   await generate(page);
   for (const one of await page.getByTestId("lab-tabs").getByRole("tab").all()) expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByTestId("lab-tabs").locator("[data-pill-arrow=right]")).toBeVisible();
+  // a tab chosen by key is moved into view
+  await tab(page, "Summary").focus();
+  await page.keyboard.press("End");
+  await expect(tab(page, "Money flow")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Money flow")).toBeInViewport({ ratio: 0.9 });
+});
+
+test("a grey method says one short sentence under its name, and the whole reason after one press (D-791)", async ({ page }) => {
+  const its = await service(page);
+  const years = [2025, 2024].map((year) => `a stored share count within 120 days of 31 December ${year} (fiscal year ${year})`).join("; ");
+  its.change = (one) => {
+    for (const bar of one.lab.views.football_field) if (bar.id === "own_multiples") Object.assign(bar, { low: null, middle: null, high: null, reason: `EV/EBITDA: fewer than three fiscal years have it. Missing: ${years}.` });
+  };
+  await generate(page);
+  await tab(page, "Multiples").click();
+  const one = page.getByTestId("lab-no-multiples").getByRole("listitem").filter({ hasText: "No share count is stored for these years." });
+  await expect(one).toHaveCount(1);
+  await expect(one.getByText(/fiscal year 2024/)).toBeHidden();
+  await one.locator("summary").filter({ hasText: "Why" }).click(); // the whole line is the press
+  await expect(one.getByText(/fiscal year 2024/)).toBeVisible();
 });
 
 for (const width of [375, 1440]) {

@@ -74,33 +74,41 @@ export const marksOf = (range: unknown): Marks => (range === "quartiles" ? { low
 /** The site did not hand this part to the calculation, or it could not be read there: that says nothing about the company. */
 export const notHanded = ({ reason }: Pick<Bar, "reason">): boolean => reason !== null && /\b(not handed to the calculation|could not be read)\b/.test(reason);
 
-/** Why a grey bar is grey: the words the calculation names a missing thing with, and the one short sentence said for it (D-791). The words
- *  are the engine's own (ingest/valuation_inputs/beside.py); a test holds each of them against that file. */
-export const SHORT_REASONS: [words: string, short: string][] = [
-  ["No confirmed peer has this multiple", "No confirmed peer has this multiple."],
-  ["not handed to the calculation", "The figures did not reach the calculation this time."],
-  ["could not be read", "The figures could not be read this time."],
-  ["a stored share count within 120 days of", "No share count is stored for these years."],
-  ["a stored close on", "No closing price is stored for these year ends."],
-  ["of the quarter that ends on", "A figure of the last four quarters is missing."],
-  ["at a stored close, for the quarter that ends on", "No market value is stored for the last quarter."],
-  ["of fiscal year", "A yearly figure is missing."],
-  ["are too old", "The last twelve months are too old."],
-  ["is not above zero", "The profit is not above zero, so a multiple says nothing."],
-  ["the stored daily closes begin on", "Not all closing prices of the 52 weeks are stored."],
-  ["is not among the stored daily closes", "Not all closing prices are stored."],
+/** Why a grey bar is grey (D-791): the form of words in which the calculation gives a reason (ingest/valuation_inputs/beside.py), and the one
+ *  short sentence said for it. The first ones win wherever they stand: a fault of this site is never said as the company's or its peers'. */
+const FIRST: [words: RegExp, short: string][] = [
+  [/could not be read/, "Some of the figures could not be read this time."],
+  [/not handed to the calculation/, "The figures did not reach the calculation this time."],
+  [/and the price of the valuation is/, "Two stored prices of the same day differ."],
+  [/^No confirmed peer has this multiple/, "No confirmed peer has this multiple."],
+];
+/** Of these the one that is named most often is said, the first of two named as often. */
+const COUNTED: [words: RegExp, short: string][] = [
+  [/a stored share count within 120 days of/g, "No share count is stored for these years."],
+  [/a stored close on/g, "No closing price is stored for these year ends."],
+  [/of the quarter that ends on/g, "A figure of the last four quarters is missing."],
+  [/at a stored close, for the quarter that ends on/g, "No market value is stored for the last quarter."],
+  [/of fiscal year \d{4}(?! is not above zero)/g, "A yearly figure is missing."],
+  [/is not above zero/g, "The figure is not above zero, so a multiple says nothing."],
+  [/are too old/g, "The last twelve months are too old."],
+  [/cannot be built from stored quarters/g, "The stored quarters are older than the balance sheet."],
+  [/a share split on/g, "A share split lies after the last stored price."],
+  [/no (quarter|fiscal year) is stored|no figures are stored/g, "No figures are stored."],
+  [/the stored daily closes begin on/g, "Not all closing prices of the 52 weeks are stored."],
+  [/is not among the stored daily closes/g, "The closing price of that day is not stored."],
+  [/Base has no value/g, "Base has no value to compare with."],
 ];
 const ENOUGH = 90; // characters: one sentence up to here is short by itself
-/** The one short sentence beside a grey bar, and the calculation's own whole reason where it says more. Of several causes the one that is
- *  named most often is said, the first of the table where two are named as often. Nothing is cut: an unknown reason gets a general sentence. */
+/** The one short sentence beside a grey bar, and the calculation's own whole reason where it says more. Nothing is cut: an unknown reason
+ *  gets a general sentence. */
 export function shortReason(reason: string | null): { short: string; whole: string | null } {
   const all = (reason ?? "").trim();
   if (!all) return { short: "There are no figures.", whole: null };
   if (all.length <= ENOUGH && !/[.;!?]\s/.test(all)) return { short: all, whole: null };
-  const [[none, said]] = SHORT_REASONS;
-  if (all.startsWith(none)) return { short: said, whole: all };
-  const most = SHORT_REASONS.map(([words, short]) => ({ short, times: all.split(words).length - 1 })).reduce((best, one) => (one.times > best.times ? one : best));
-  return { short: most.times ? most.short : "Not enough is stored for this method.", whole: all };
+  const first = FIRST.find(([words]) => words.test(all));
+  if (first) return { short: first[1], whole: all };
+  const most = COUNTED.map(([words, short]) => ({ short, times: all.match(words)?.length ?? 0 })).reduce((best, one) => (one.times > best.times ? one : best));
+  return { short: most.times ? most.short : "This method cannot be worked out.", whole: all };
 }
 
 export const PART_NAMES: Record<string, string> = {
