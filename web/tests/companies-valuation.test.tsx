@@ -186,6 +186,21 @@ describe("the words", () => {
     expect(caseToOpen("sales_to_capital", ["bear", "base", "bull"], "base")).toBe("base");
   });
 
+  it("no price yet: one plain sentence with the time of the next update, not the part of the calculation that lacks it (D-783)", () => {
+    const said = noValue(read("UNPRICED"));
+    expect(said).toHaveLength(1); // once, for all three cases
+    expect(said[0].why).toBe("The price is not here yet; it comes with the next update, at 02:30 Tbilisi time after a US trading day. Until then there is no value for Bear, Base and Bull.");
+    expect(said[0].why).not.toMatch(/weight of debt|No value for/);
+    // what gives a value without a price is still offered, and still gives one
+    expect([said[0].slider, said[0].todo]).toEqual(["wacc_direct", "Set \u201cCost of capital\u201d below to see a value."]);
+    expect(read("UNPRICED", { shared: { wacc_direct: "9" } }).cases!.base.value).not.toBeNull();
+    expect(noValue(read("UNPRICED", { shared: { wacc_direct: "9" } }))).toEqual([]);
+    // another cause is still said as it is, with or without a price
+    expect(noValue(read("NOGROUP"))[0].why).toContain("the beta without debt is missing");
+    expect(noValue({ ...read("NOGROUP"), price: null })[0].why).toContain("the beta without debt is missing");
+    expect(noValue(read("ZZLOSS"))[0].why).toContain("No value for Bear and Bull");
+  });
+
   it("a value that is missing says which input and what to do", () => {
     expect(noValue(read("ZZLOSS"))).toEqual([{ why: "No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.", todo: "Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value.", slider: "margin", cases: ["bear", "bull"] }]);
     const [none] = noValue(read("NOGROUP"));
@@ -506,7 +521,9 @@ describe("the block", () => {
     await open("UNPRICED");
     expect(shownValues()).toEqual([]);
     expect(screen.queryByTestId("valuation-close")).toBeNull();
-    expect(screen.getByTestId("valuation-no-value").textContent).toContain("the weight of debt is missing");
+    // the owner, 2027-01-01 (D-783): the missing price is said in one plain sentence, not as the weight of debt it leaves missing
+    expect(screen.getByTestId("valuation-no-value").textContent).toContain("The price is not here yet; it comes with the next update, at 02:30 Tbilisi time after a US trading day.");
+    expect(screen.getByTestId("valuation-no-value").textContent).not.toContain("weight of debt");
     expect(screen.getByTestId("valuation-no-value").textContent).toContain("Set \u201cCost of capital\u201d below to see a value.");
     await type("wacc_direct", "9");
     expect(shownValues()).toHaveLength(3);
