@@ -244,7 +244,7 @@ def _engine() -> Any:
 def _refused(sentence: str, id_: str = "request") -> dict[str, Any]:
     """The same shape as an answer, with no case and the reason in words."""
     return {"kind": {"name": "not read", "recommended": None, "sentence": sentence, "reasons": [], "warned": True}, "missing": [],
-            "price_day": None, "growth_cut": False, "growth_cut_cases": [], "suggestions": [], "reasons": [], "far_outside": [],
+            "price_day": None, "growth_cut": False, "growth_cut_cases": [], "suggestions": [], "reasons": [], "far_outside": [], "weak": {},
             "answer": {"refusals": [{"id": id_, "case": ALL_THREE, "sentence": sentence}], "warnings": [], "cases": {}, "price": None,
                        "implied": None, "sensitivity": None, "as_if": None, "effects": None, "peer_multiples": None, "notes": [], "order": None,
                        "keeps_return": None, "gap": None}}
@@ -278,6 +278,21 @@ def one_line_each(notes: list[dict[str, Any]], warnings: list[dict[str, Any]], c
         seen.add(note["text"])
         kept.append(note)
     return kept
+
+
+def weak_results(found: rules.Inputs, cases: dict[str, Any]) -> dict[str, list[dict[str, str]]]:
+    """For each case that has a result, the inputs whose value in use is a stand-in for the company's own figures, each with its one
+    sentence: the mark that stands at the result. A figure the owner set himself takes the mark away."""
+    out: dict[str, list[dict[str, str]]] = {}
+    for name, case in cases.items():
+        if not isinstance(case, dict):
+            continue
+        marks = []
+        for one in found.suggestions:
+            if one.weak and one.case in (name, rules.ALL) and ((case.get("inputs") or {}).get(one.id) or {}).get("origin") == "suggestion":
+                marks.append({"id": one.id, "sentence": one.weak})
+        out[name] = marks
+    return out
 
 
 NOT_STORED_YEAR = "A figure this needs is not stored for the year."
@@ -375,7 +390,8 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
     return {"kind": engine.to_plain(found.kind), "missing": list(found.missing),
             "price_day": in_words(market["close_day"]) if market["close_day"] else None,
             "growth_cut": bool(growth and growth.cut_by_limit), "growth_cut_cases": list(growth.cut_cases) if growth else [],
-            "suggestions": [{"id": one.id, "case": one.case, "value": str(one.value), "why": one.why, "source": one.source, "date": one.date}
-                            for one in found.suggestions],
+            "suggestions": [{"id": one.id, "case": one.case, "value": str(one.value), "why": one.why, "source": one.source, "date": one.date,
+                             **({"weak": one.weak} if one.weak else {})} for one in found.suggestions],
+            "weak": weak_results(found, result["cases"]),
             "reasons": engine.to_plain(list(found.reasons)),
             "far_outside": engine.to_plain(list(found.far_outside)), "answer": result, **({} if lab is None else {"lab": lab})}

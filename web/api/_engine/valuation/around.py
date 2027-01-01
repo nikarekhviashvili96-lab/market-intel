@@ -415,8 +415,8 @@ class Around:
 
     def far_outside(self, driver: str, last: Decimal | None) -> AsIfDriver | None:
         bear, bull = self.book.suggestion.get((driver, "bear")), self.book.suggestion.get((driver, "bull"))
-        if last is None or bear is None or bull is None:
-            return None  # two values or fewer behind the driver: no rule value and no sentence
+        if last is None or bear is None or bull is None or driver in self.facts.stand_ins:
+            return None  # two values or fewer behind the driver, or a stand-in for its own years: no rule value of its own and no sentence
         if last > bull + FAR:
             direction = "above"
         elif last < bear - FAR:

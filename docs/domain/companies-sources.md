@@ -3,7 +3,7 @@ id: companies-sources
 type: domain
 title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills, New York University's industry data) and the US statutory tax rate, read on 2026-12-28 to 2026-12-30
 status: living
-updated: 2026-12-30
+updated: 2027-01-01
 related:
   - "[[SPEC-0027-companies-stage-2-valuation]]"
   - "[[intent]]"
@@ -406,6 +406,63 @@ and Boeing both axes. For the part outside the segments both use a member of the
 segments on `IntersegmentEliminationMember` beside the segment, as a positive number: they are no elimination to add.
 
 **Not verified:** quarterly files, older reports, and any other company.
+
+## 11. Stand-ins for a missing input of the valuation: sales to capital and growth by industry, and the rows of the whole market
+
+Read on **2027-01-01** for the proposal [[PROPOSAL-valuation-suggestions]] (the owner's order of that day: every input of the
+valuation has a suggestion; a company's own figures first, then its industry's average "from the source we already use", then
+the market's). Each page was fetched once by a plain request with a generic client name, saved, its tags stripped by a script
+and the rows read directly, not through a tool's summary. The terms are those of §8 (the same site). The figures in force
+are in `ingest/valuation_inputs/settings.json` (version 3); nothing of this is live before the owner's yes.
+
+- **Sales to capital by industry.** `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/capex.html`, "Capital
+  Expenditures by Sector (US)", "Data Used : Multiple data services", "Data used is as of January 2026". Columns: "Industry
+  Name", "Number of Firms", "Capital Expenditures (US $ millions)", "Depreciation & Amort ((US $ millions)", "Cap
+  Ex/Deprecn", "Acquisitions (US $ millions)", "Net R&D (US $ millions)", "Net Cap Ex/Sales", "Net Cap Ex/ EBIT (1-t)",
+  **"Sales/ Invested Capital (LTM)"**. 96 rows carry a number in the last column, from 0.07 (Financial Svcs. (Non-bank &
+  Insurance)) to 11.75 (Healthcare Support Services). §8 left this page out for its capital expenditure against
+  depreciation; only its last column is taken here.
+- **What his invested capital is.** `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm`: "Invested
+  Capital: Book value of equity + Book value of debt - Cash". For a sector: "We use the cumulated values for both
+  variables" (said there of the return on capital, which divides by the same invested capital). **How it differs from
+  ours** (SPEC-0027 §4b: revenue on the average of the opening and the closing net operating assets, less the long-term
+  investments that the bridge adds): (1) his capital keeps long-term investments, ours takes them out, so for a group
+  that holds many his figure is lower than ours would be; (2) his is the whole group added up, so a few very large
+  companies weigh most; (3) "LTM" is the last twelve months of sales; whether the capital is that of one day or an average
+  the page does not say; (4) his starts from the financing side and ours from the assets: the two agree where a balance
+  sheet holds nothing else, and differ by what is neither (pension deficits, deferred taxes, non-controlling interests).
+  Near enough for a stand-in that is marked as weak; not the same figure.
+- **Growth of revenue by industry.** `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histgr.html`,
+  "Historical (Compounded Annual) Growth Rates by Sector", "Data used is as of January 2026". Columns: "Industry Name",
+  "Number of Firms", "CAGR in Net Income- Last 5 years", **"CAGR in Revenues- Last 5 years"**, "Expected Growth in
+  Revenues - Next 2 years", "Expected Growth in Revenues - Next 5 years", "Expected Growth in EPS - Next 5 years". The
+  column taken is the one of history, as the rules' own growth is; the expected ones are analysts' estimates.
+- **The rows, as printed** (sales to invested capital; growth of revenue over five years), and the rows of the market in
+  the four tables. "Total Market (without financials)", 4822 firms, is the row taken: the valuation leaves banks out, and
+  the row with them reads 0.82 for sales to capital because a bank's capital is its raw material.
+
+| Group, as printed | Number of firms | Sales/ Invested Capital (LTM) | CAGR in Revenues- Last 5 years |
+|---|---|---|---|
+| Aerospace/Defense | 79 | 2.74 | 11.10% |
+| Auto & Truck | 33 | 1.08 | 8.64% |
+| Computers/Peripherals | 36 | 3.62 | 6.71% |
+| Household Products | 110 | 2.21 | 8.09% |
+| Retail (General) | 23 | 3.51 | 9.92% |
+| Semiconductor | 66 | 1.21 | 11.18% |
+| Software (Entertainment) | 77 | 1.34 | 16.72% |
+| Software (System & Application) | 309 | 1.54 | 19.56% |
+| Total Market | 5994 | 0.82 | 12.77% |
+| Total Market (without financials) | 4822 | 1.43 | 13.75% |
+
+  "Total Market (without financials)" in the two tables of §8 and §9, read again the same day: "Pre-tax Unadjusted Operating
+  Margin" 13.14% (`…/datafile/margin.html`; "Total Market" 12.82%); "Unlevered beta corrected for cash" 0.90
+  (`…/datafile/Betas.html`; "Total Market" 0.76).
+
+**Not verified:** how the five-year growth of a group is made (of the added-up revenue, or an average of the companies' own
+rates: `variable.htm` defines a historical growth rate for earnings per share only); whether the capital under "Sales/
+Invested Capital" is of one day or an average; that the groups' rows hold the same companies as in §9; the figures were not
+compared with a second source. The betas table also prints a "Standard deviation in operating income (last 10 years)" for
+each group; `variable.htm` does not define it, so it is not used as a spread.
 
 ## What this file does not hold
 
