@@ -4,8 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatDate } from "@/lib/format";
 import { money } from "@/lib/money-format";
 import type { Stored } from "./load";
-import { canBePriced, newestClose } from "./newest-close";
-import { countDay } from "./reprice";
+import { canBePriced, newestClose, registered } from "./newest-close";
+import { newestCountDay } from "./reprice";
 import { SAY } from "./valuation-words";
 
 /** The close with its day, both as they are read; or the one sentence that stands in its place. */
@@ -17,12 +17,13 @@ export async function cardPrice(supabase: SupabaseClient, stored: Stored, today?
   const { ticker } = stored.company;
   let close;
   try {
-    close = await newestClose(supabase, ticker, countDay(stored), today);
+    close = await newestClose(supabase, ticker, newestCountDay(stored), today);
   } catch {
     // the closes cannot be read: the close the stored figures were made with, with its own day, as in the lab (./valuation-inputs)
     const made = stored.measures.filter((m) => m.close_day !== null && m.close_price !== null).sort((a, b) => b.close_day!.localeCompare(a.close_day!))[0];
     return made ? shown(made.close_price!, made.close_day!) : SAY.priceUnread;
   }
-  if (close) return shown(close.close, close.day);
+  // the card names the currency: while the registry does not answer, nobody can say that the close is in dollars
+  if (close) return (await registered(supabase, ticker)) === "unread" ? SAY.priceUnread : shown(close.close, close.day);
   return (await canBePriced(supabase, ticker)) ? SAY.noPriceYet : SAY.noPrice;
 }

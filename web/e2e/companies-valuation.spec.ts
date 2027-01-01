@@ -65,7 +65,7 @@ async function look(page: Page, name: string, width: number) {
 const faults = (page: Page, phone: boolean) =>
   page.evaluate((phone) => {
     const found: string[] = [];
-    for (const card of document.querySelectorAll(":is([data-testid=lab-cases], [data-testid=lab-before], [data-testid=lab-no-value], [data-testid=lab-failed])")) {
+    for (const card of document.querySelectorAll(":is([data-testid=lab-cases], [data-testid=lab-before], [data-testid=lab-no-value], [data-testid=lab-failed], [data-testid=lab-rail], [data-testid=lab-sheet], [data-testid=lab-address])")) {
       const room = (card.closest("section") ?? card).getBoundingClientRect();
       for (const el of card.querySelectorAll("*")) {
         if (!el.checkVisibility() || el.closest(".sr-only, caption")) continue;
@@ -130,6 +130,7 @@ for (const width of [375, 1440]) {
       await assumptions(page);
       await rail(page).locator("details > summary").first().click();
       for (const field of [...DRIVERS, ...SHARED]) await expect(rail(page).locator(`:is([data-slider=${field}], [data-input=${field}])`), field).toBeVisible();
+      await look(page, "assumptions-open", width);
 
       await open(page, "ZZLOSS");
       await expect(page.getByTestId("lab-cases").locator("[data-value]")).toHaveCount(1);
@@ -313,6 +314,9 @@ test("a calculation that fails, a value that is refused, a wrong address: words,
   await expect(page.getByTestId("lab-failed")).toContainText("Could not calculate: the calculation did not answer. No value is shown.");
   await expect(lab(page).locator("[data-value], [data-strip]")).toHaveCount(0);
   await look(page, "failed", 1440);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await look(page, "failed", 375);
+  await page.setViewportSize({ width: 1440, height: 900 });
   its.down = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { wacc_direct: "9" } }));

@@ -83,15 +83,27 @@ export async function newestCloses(supabase: SupabaseClient, wanted: readonly Pr
 export const newestClose = async (supabase: SupabaseClient, ticker: string | null, counted: string | null, today?: string): Promise<NewestClose | null> =>
   (await newestCloses(supabase, [{ ticker, counted }], today)).get(ticker ?? "") ?? null;
 
-/** Whether the daily update can bring this ticker a price at all: a text a filter may hold, and a series the registry itself answers with, in US
- *  dollars or with a currency that is not told. Only then is "the price comes with the next update" true: no row of it, or a registry that
- *  cannot be read, is no ground for that promise. */
-export async function canBePriced(supabase: SupabaseClient, ticker: string | null): Promise<boolean> {
-  if (ticker === null || !TICKER.test(ticker)) return false;
+/** What the registry itself says of a ticker's series: in US dollars or with a currency that is not told ("fits"), in another one, no such
+ *  series; "unread": the registry did not answer. */
+export async function registered(supabase: SupabaseClient, ticker: string | null): Promise<"fits" | "other" | "none" | "unread"> {
+  if (ticker === null || !TICKER.test(ticker)) return "none";
   try {
     const { data, error } = await supabase.schema("core").from("series").select("id, currency").in("id", [ticker]);
-    if (error || !Array.isArray(data)) return false;
-    return (data as { id: string; currency: string | null }[]).some((row) => row.id === ticker && (row.currency === null || row.currency === undefined || row.currency === "USD"));
+    if (error || !Array.isArray(data)) return "unread";
+    const row = (data as { id: string; currency: string | null }[]).find((one) => one.id === ticker);
+    return !row ? "none" : row.currency === null || row.currency === undefined || row.currency === "USD" ? "fits" : "other";
+  } catch {
+    return "unread";
+  }
+}
+
+/** Whether the daily update can bring this ticker its first price: a series the registry itself answers with ("fits"), and no close of it
+ *  stored yet. Only then is "the price comes with the next update" true. A close that is stored and could not be used (every one of them lies
+ *  after a split the count of shares does not know) is not mended by one day more. */
+export async function canBePriced(supabase: SupabaseClient, ticker: string | null): Promise<boolean> {
+  if ((await registered(supabase, ticker)) !== "fits") return false;
+  try {
+    return (await lastClose(supabase, ticker!, null)) === undefined;
   } catch {
     return false;
   }

@@ -87,9 +87,15 @@ describe("the newest stored close", () => {
 });
 
 describe("whether the next update can bring a price: only what the registry itself says is a promise", () => {
-  it("a series in US dollars, or one whose currency is not told: yes", async () => {
+  it("a series in US dollars, or one whose currency is not told, and no close of it stored yet: yes", async () => {
+    db.tables["markets.price_basis_latest"] = [close("ZZOTHER", "2026-12-30", "1.0000")];
     expect(await canBePriced(supabase, "ZZA")).toBe(true);
     expect(await canBePriced(supabase, "ZZB")).toBe(true);
+  });
+  it("a close is stored already, or the closes cannot be read: no, the next update brings no first price", async () => {
+    expect(await canBePriced(supabase, "ZZA")).toBe(false);
+    db.tables["markets.price_basis_latest"] = null;
+    expect(await canBePriced(supabase, "ZZB")).toBe(false);
   });
   it("a series in another currency: no", async () => {
     expect(await canBePriced(supabase, "ZZEUR")).toBe(false);
@@ -98,6 +104,7 @@ describe("whether the next update can bring a price: only what the registry itse
     expect(await canBePriced(supabase, "ZZNONE")).toBe(false);
   });
   it("a registry that cannot be read: no", async () => {
+    db.tables["markets.price_basis_latest"] = [];
     db.tables["core.series"] = null;
     expect(await canBePriced(supabase, "ZZA")).toBe(false);
     const broken = { schema: () => { throw new Error("down"); } } as never;

@@ -194,7 +194,7 @@ for (const width of [375, 1440]) {
       // no stored close: the sentence, and the button stays
       await priced([["ZZLOSS", daysAgo(1), 60]]);
       await page.goto("/companies/ZZFORG?period=twelve");
-      await expect(page.getByTestId("price-card")).toContainText("No stored price.");
+      await expect(page.getByTestId("price-card")).toContainText("No usable price is stored.");
       await expect(page.getByTestId("price-card").locator("[data-price]")).toHaveCount(0);
       await expect(page.getByTestId("generate-valuation")).toBeVisible();
       expect([asked, calls]).toEqual([[], []]);

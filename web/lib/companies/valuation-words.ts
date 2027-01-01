@@ -192,8 +192,9 @@ export const SAY = {
   close: (price: Num, day: string | null) => `Dashed line: the stored close, ${dollars(price)}${day ? `, ${day}` : ""}. The percent is each value's difference from it.`,
   /** The closes are stored once a day, after a US trading day (the daily run of 22:30 UTC): no promise for a day without one. */
   noPriceYet: "The price is not here yet; it comes with the next update, at 02:30 Tbilisi time after a US trading day.",
-  /** The card on a company's page: no close is stored and none is promised; and the closes could not be read. */
-  noPrice: "No stored price.",
+  /** The card on a company's page: no close is stored, or none that fits (another currency, a split after the last count of shares), and none is
+   *  promised; and the closes could not be read. */
+  noPrice: "No usable price is stored.",
   priceUnread: "The price could not be read now.",
   /** Beside the card's button: the lab asks for the methods first, so a second press starts the calculation. */
   opensLab: "You choose the methods first; nothing is calculated before that.",
