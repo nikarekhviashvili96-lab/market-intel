@@ -35,7 +35,7 @@ definition, unit, sign, timing, the source and date of every input and what happ
 no sense; §9 holds the owner's answers of 2026-12-30 to the eleven questions, and below them the questions as they
 were put. Where a line of §4 still says "question N", it means the owner's answer N of §9.
 
-**Reopened on 2027-01-01 for five rules the owner approved that day** (§9c holds his words): a suggestion for every
+**Reopened on 2027-01-01 for the rules the owner approved that day** (§9c holds the owner's words): a suggestion for every
 input (§4n), the return on new capital after year 10 that falls slowly (§4d, "rule A"), the premium that stays the
 source's (§4c, §4g), a figure that a later report gives differently (§4o), and the equity-method investments in
 invested capital (§4b). Where §9c and an older line of §9 differ, §9c holds. The text is a draft until
@@ -142,6 +142,8 @@ One user: the owner, signed in, on a laptop or a phone.
 | REQ-2731 | **The premium stays the source's** (owner, 2027-01-01). The equity risk premium in every value is the one the source publishes (§4c). A premium worked out under our own rules is shown only as one line under the sensitivity table, in the form "With a premium worked out under our own rules: …" (§4g); it is never the suggestion, never a slider mark and never in the headline. | G20, G16 | must |
 | REQ-2732 | **A figure that a later report gives differently** (owner, 2027-01-01). A quarter that no report gives alone is made by subtraction only when both amounts are read under the same names and come from one generation of reports (§4o). A figure that rests on the assumption that nothing was changed twice within a year is marked so; where only one of the two amounts was changed, the place stays empty and the reason names both amounts. | G15, G16 | must |
 | REQ-2733 | **Equity-method investments, every year alike** (owner, 2027-01-01). Where the equity-method amount is not reported in every year the valuation uses, it is taken out of the long-term investments in no year, so that invested capital is measured alike in all years; the value of these investments is still added in the bridge, once (§4b, §4f step 3). | G20, G15 | must |
+| REQ-2734 | **The margin half way to the newest year is one line, not a rule** (owner, 2027-01-01). Under the sensitivity table stands one line in the form "With a margin half way to the newest year: …" (§4g); it is never the suggestion, never a slider mark and never in the headline. | G20, G16 | must |
+| REQ-2735 | **The page says what its range is worth** (owner, 2027-01-01). Beside Bear, Base and Bull stands one sentence: "The range from Bear to Bull comes from the company's own past, and in most cases it has been too narrow." It stands on the page, on its phone view and in the PDF, wherever the three cases stand together. Where Base's growth or margin is a stand-in (§4n) that sentence would be untrue, and this one stands instead: "Part of this range comes from the industry or the market, not from the company's own past. Ranges made from companies' own past have been too narrow in most cases." In the first study on the companies of §4b the range held the margin of the next three years in about 25% of the cases; a second session has not yet repeated that one number. It stays until the owner approves another rule for the range (studied since 2027-01-01). | G20, G16 | must |
 
 ### 4a. The kind of company and the method
 
@@ -199,10 +201,30 @@ but that was **not verified** company by company, and a young company has fewer.
 
 The page says which row was used, with the years and their values.
 
-**The middle of five years is under examination** (owner, 2027-01-01). It stays the rule for growth, margin and
-sales to capital until a test on at least 200 US companies, chosen by a rule from the SEC's data, has compared it
-with the newest year, the average of three years and the point half way; a change of the rule would be a new text of
-this specification, approved by the owner.
+**The middle of five years was tested and stays** for growth, margin and sales to capital (owner, 2027-01-01, §9c, 7).
+*The test:* 1,823 US companies, a random draw by a written rule from the SEC's data, without banks, insurers and real
+estate trusts; 833 of them have no ticker today; 11,603 standing points from 2011 to 2024. At each point the middle
+of five, the newest year, the average of three and the point half way between middle and newest were held against what
+the company then did. A second session repeated it with its own program and got the same numbers.
+*The result,* as the mean distance from the later figure, in points for the margin:
+
+| Ahead | Middle of five | Half way | Newest year |
+|---|---|---|---|
+| Margin, average of the next 3 years | 8.21 | 7.56 | 8.34 |
+| Margin, year 5 | 10.68 | 10.58 | 11.32 |
+| Margin, year 7 | 10.96 | 11.00 | 11.73 |
+| Margin, year 10 (1,658 early cases) | 9.44 | 9.53 | 10.30 |
+| Margin, average of years 6 to 10 | 8.33 | 8.31 | 9.06 |
+
+Half way is nearer for the margin in the first years, and hardly at all from year 5 on, and a value hangs on those
+later years: over five to ten years no rule that looks back was nearer by more than 0.15 of a point. For growth, which
+is held for five years, the middle is clearly the nearest over the next three years (10.28 points, against 10.86 for
+the average of three, 11.13 half way and 11.99 for the newest year); further out the rules lie close together, and none
+was nearer by more than about 0.3 of a point. For sales to capital the
+newest year was nearer up to year 5 (0.86 against 0.96) and no longer at year 10 (1.08 against 1.08), but the test had
+to use a simpler figure of capital than this specification does (only 15 of 40 yearly values of ten companies lay
+within 20% of ours), so it cannot carry a rule. *Limits:* the SEC's service gives each year as last filed, not as
+first filed; the cases for year 10 are few and early. What half way would give is shown as one line in Sensitivity (§4g).
 
 - **Revenue growth, g.** The series: the yearly growth rates of revenue. Base, Bear and Bull for years 1 to 5 by the
   table; a value **made by the rule** is held within −5% and +25%, and when the limit was used a warning names the
@@ -590,6 +612,19 @@ with a cover count of 100 and a ratio of 1.02 stored it would be the same 102 an
   same range with the slow fall was not worked out. A second calculation with the formula of §4d, point 4, gives
   the same 3.61%. With the payout moved to what year 11 needs under rule A it would be 3.95%, and with our own
   mid-year timing 3.57%.
+
+- **A second line under the table: the margin half way to the newest year** (owner, 2027-01-01: "YES: one line in
+  Sensitivity, "With a margin half way to the newest year: ..."."). **It is no rule** either: it changes no suggestion,
+  no case, no slider mark and no other number on the page, and it is stored nowhere.
+  *How it is made.* The margin is (the middle of the company's own yearly margins, as §4b makes it + the margin of year
+  0) ÷ 2, both by §4b's definition of operating income. Base is calculated once more with this margin in place of Base's
+  target margin; everything else is as Base, the owner's own values included.
+  *The line.* "With a margin half way to the newest year: {m}% in place of {b}%, Base would be {v} dollars a share
+  ({d}% against Base). Not our rule: in a test it was nearer for the first years only." By hand: margins of 5, 2, 6, 11 and
+  11%, oldest first, have the middle 6; half way to the newest is (6 + 11) ÷ 2 = 8.5%.
+  Where the company has no usable margin of its own (§4n) or Base has no value: "With a margin half way to the newest
+  year: not available ({why})." Where the two margins are the same to the two digits shown, the line says that
+  nothing changes.
 
 ### 4h. Inputs that stage 1 does not yet store
 
@@ -1175,6 +1210,8 @@ EBITDA), and the figure says so. Tesla's net income of the fourth quarter of 202
 | AC-2733 | Given a Base valuation and the versioned file with the source's inputs of a month; the same file with one input missing; an invented index whose value under our rules equals its level at a known premium / When the page is made / Then under the sensitivity table stands exactly one line that begins "With a premium worked out under our own rules:", with the premium, the source's premium, the Base value it gives and the words "Not our rule"; the solver returns the known premium of the invented index to a hundredth of a point; the three values, the sliders' marks, the table's cells, the implied assumption and the suggestion of `equity_premium` are the same to the cent with and without the line; with an input missing the line says "not available" and names it | You read one line under the table and nothing else changes | engine tests; page test that compares the page with and without the line |
 | AC-2734 | Given the three invented cases (a), (b), (c) of §4o and the recorded SEC answers of Alphabet and Tesla / When the quarters are read / Then (a) gives 110 with no mark, also after the later report names a further line; (b) gives 310 with the mark "assumes no second change within the year" and "the first reports give 300"; (c) is empty and its reason names 2,000, 1,500 and 1,560 and the answers 500 and 440; Alphabet's depreciation of the fourth quarter of 2025 is 6,040 and its twelve-month EBITDA 185,891, marked as lacking the unnamed amortisation; Tesla's net income of the fourth quarter of 2024 is empty and names 2,317 and 2,128; every figure that existed before the rule is unchanged; a figure built on a marked one carries the mark | In the quarters table you press the mark and read the two amounts, their names and their generation | tests of the reading on invented and recorded answers; a test that counts the unchanged figures |
 | AC-2735 | Given the invented company of §4b (net operating assets 900, 1,000, 1,100; long-term investments 200, 220, 240) with equity-method amounts in every year, with the first year's missing, and with a year outside the six in use missing; and Microsoft's recorded answers / When invested capital and the bridge are made / Then 1.91 and 1.89 with 180 added in the bridge; 2.03 and 2.01 with 240 added and the sentence that names the years; the year outside the six changes nothing; never 1.96; with the amounts in every year and the income proven outside operating income the whole line leaves capital in every year (2.03 and 2.01) and 240 is added, with no sentence, as before the rule; for Microsoft the five values 2.02, 1.58, 1.21, 0.97 and 0.87, Base 1.21 and no stand-in, the bridge adding 36,348, and the sentence that the income cannot be told with the 12,000 and its amount per share | On Microsoft you read its own sales to capital with the sentence on equity-method investments | engine tests; the control document for Microsoft |
+| AC-2736 | Given a company with yearly margins of 5, 2, 6, 11 and 11%; one whose margin is a stand-in; one whose middle and newest margin are equal / When Sensitivity is opened / Then exactly one line begins "With a margin half way to the newest year:", with 8.50% in place of 6.00% and the Base value a separate run with 8.50% typed as the margin gives, to the cent; "not available" with the reason for the second; "nothing changes" for the third; and the three values, the sliders' marks, the table's cells and the suggestion of the margin are the same to the cent with and without the line | You read one more line under the table and nothing else changes | engine tests; page test |
+| AC-2737 | Given a valuation with Bear, Base and Bull, one from the company's own figures and one whose margin is a stand-in / When the page, its phone view and the PDF are made / Then the sentence of REQ-2735 that fits stands once beside the three cases in each, and not where there are no three cases | You read how far to trust the range | page test, browser test at 375 and 1440 px |
 
 ## 6. Success measures and evals
 
@@ -1375,7 +1412,7 @@ history and what the value would be if the last year held." — **owner**, 2026-
 
 ## 9c. Decided by the owner on 2027-01-01
 
-His words, from the two orders of that day (D-793, D-795), and where each stands in the text:
+The owner's words, from the three orders of that day (D-793, D-795, D-796), and where each stands in the text:
 
 1. **Suggestions.** "Suggestions: YES, with one change. Where the company's own sales to capital is above 10, take
    10, the limit itself, not the industry's average; otherwise 9.9 keeps 9.9 and 10.1 falls to 3.62. Mark it in one
@@ -1394,9 +1431,13 @@ His words, from the two orders of that day (D-793, D-795), and where each stands
 6. **Equity-method investments.** "YES to way 2 as a general rule, if it means this: where the equity-method amount
    is not reported in every year, it is taken out in no year, so that all years are measured alike. The value of
    these investments is still added in the bridge, once." → §4b, §4f step 3, REQ-2733.
-7. **The middle of five years.** "The rule of the middle stays until the test is done; write there that it is
-   under examination." and "Trend: no rule now." → §4b.
-8. **When.** "Nothing goes live before I have seen the issue of 3 January."
+7. **The middle of five years.** First "The rule of the middle stays until the test is done" and "Trend: no rule
+   now."; after the test: "YES: the middle of five stays for all three inputs." and "YES: one line in Sensitivity,
+   "With a margin half way to the newest year: ..."." → §4b, §4g, REQ-2734.
+8. **The range from Bear to Bull** is studied, and nothing of it is a rule yet. "Until then the page says in one
+   sentence beside the three cases that the range comes from the company's own past and has been too narrow in most
+   cases." → REQ-2735.
+9. **When.** "Nothing goes live before I have seen the issue of 3 January."
 
 ## 9a. Open questions
 
@@ -1425,8 +1466,8 @@ above is written on the recommendation; a word from him changes it before approv
    condition, but the paper the owner answered did not show it. On that study's figures it changes none of the ten.
    *Recommendation, written so in §4d:* keep it, so that new money never earns more than the forecast says.
 
-Not in this text, by his word: a rule for a clear trend ("no rule now"); whether the middle of five is the right
-start for any company (the test on at least 200 companies, §4b); and the second, third and fourth view beside
+Not in this text, by the owner's word: a rule for a clear trend ("no rule now"); another rule for the range from Bear to Bull
+(studied, D-796); and the second, third and fourth view beside
 "From history" — analysts' forecast, his own judgement with its reasons, deep analysis — which is studied only
 (D-794) and would be a text of its own.
 
@@ -1520,7 +1561,7 @@ their first form, and their text is never needed for the block to work.
   REQ-2706; §4b (the table by the number of values, the margin, sales to capital above 10 is 10); §4c (beta with no
   confirmed group, the tax rate of year 1); §4e; §4i; §4j; identities 6 and 15; §4m's rows for growth, margin, sales
   to capital, beta, tax and the return on new capital; AC-2706, AC-2707, AC-2715; M-2701; answers 10 and 11 of §9
-  keep their record and point to §9c. The middle of five years stays and is marked as under examination (§4b).
+  keep their record and point to §9c. The middle of five years stays (§4b).
   Points for the owner in §9a. Nothing is built by this text, and nothing goes live before the owner has seen the
   issue of 3 January.
 - 2027-01-01 — after a recalculation and the specification review, fifteen points. Rule A: the first year after
@@ -1534,3 +1575,7 @@ their first form, and their text is never needed for the block to work.
   when the rule switches back. The sensible range of the return on new capital reaches 30%. E of §4c keeps the
   newest report's average, apart from step 10. REQ-2710, §3 and §9b follow; the judgements are worded as
   judgements and their sources stand in [[companies-sources]] §12. Seven points for the owner in §9a.
+- 2027-01-01 — after the test of the middle of five years on 1,823 companies and its check by a second session (D-796):
+  the middle stays for all three inputs, with the result in §4b in place of "under examination"; one more line in
+  Sensitivity, the margin half way to the newest year (§4g, REQ-2734, AC-2736); the sentence beside the three cases that
+  their range has been too narrow in most cases (REQ-2735, AC-2737). No value changes by this.
