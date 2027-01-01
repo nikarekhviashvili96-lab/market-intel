@@ -1044,3 +1044,7 @@ The daily update (the owner's order of 2026-12-31, D-758 A6; his yes covers a da
   read is not stored without its segments, it is tried again the next day; every run waits for its turn (`queue: max`, read on GitHub's page that day: "Up to 100 jobs or workflow runs can be
   `pending`"), so a check never takes the place of a reading the owner asked for; the public log gives one count for all good ends, for the number of new reports a day would tell over time
   who is on the list. Known and left: a check proposes no new peers; how long a check runs is still a weak hint of how much was read.
+- 2027-01-01 — **the page works out the figures made with a price again, with the newest stored close** (the owner's order D-783, decided by the main session): a stored row keeps
+  the close of the day the company was last read, so `web/lib/companies/reprice.ts` evaluates the definition's own stored `expression` (`formula.ts`) with the newest close of the
+  ticker (`newest-close.ts`) for the newest periods. This departs from "the page calculates nothing": the definition and its expression stay the job's, the stored value is the proof
+  (a row is worked out again only if its own close gives its stored value), and no job or workflow was to change just before the freeze. A row that is empty stays empty.
