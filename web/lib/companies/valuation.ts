@@ -82,6 +82,8 @@ export type Valuation = {
   refusals: Line[];
   warnings: Line[];
   order: string | null;
+  /** REQ-2735: the engine's one sentence on what the range from Bear to Bull is worth; null where it says none (and in an answer made before it). */
+  range: string | null;
   /** Under the three values: Base if new capital kept earning what it earns in the last forecast year, or why that is not made. `base`:
    *  Base has a value. */
   keeps: { base: boolean; sentence: string | null; reason: string | null } | null;
@@ -297,6 +299,7 @@ export function readValuation(raw: unknown): Valuation {
     refusals,
     warnings: [...notes, ...arr(answer.warnings, "warnings").map((one) => line(one, "warnings"))],
     order: order && str(order.line, "order"),
+    range: answer.range_line === undefined ? null : maybe(answer.range_line, "range_line", str),
     keeps: keepsOf(maybe(answer.keeps_return, "keeps_return", rec)),
     gap: gapOf(maybe(answer.gap, "gap", rec)),
     implied: impliedOf(maybe(answer.implied, "implied", rec)),

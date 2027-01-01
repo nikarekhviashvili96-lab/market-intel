@@ -103,6 +103,8 @@ test("a computer and a phone give the same document: the strip, every view with 
     await expect(its.locator("[data-strip=terminal]")).toContainText("62.8% of the value");
     expect(await its.locator("[data-strip]").evaluateAll((all) => all.filter((one) => one.checkVisibility()).map((one) => (one as HTMLElement).dataset.strip)), "each figure of the strip once").toEqual(["value", "price", "difference", "wacc", "growth_forever", "implied", "terminal"]);
     await expect(its.getByRole("heading", { name: "Return on capital against WACC" })).toHaveCount(1);
+    // REQ-2735, AC-2737: the PDF says once what the range from Bear to Bull is worth
+    await expect(its.getByTestId("valuation-range")).toHaveText(/in most cases/);
     // the views in the order of the tabs; no multiple has figures here, and Monte Carlo was not run
     expect(await its.locator("[data-paper-title]").allInnerTexts()).toEqual(["Summary", "Forecast", "WACC", "DCF", "Scenarios", "Sensitivity", "Money flow", "Assumptions of Base, with their sources", "About this document"]);
     await expect(its.getByTestId("lab-left-out").getByRole("listitem")).toHaveText([/^Multiples: /, /^Monte Carlo: /]);

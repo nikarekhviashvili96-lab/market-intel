@@ -523,6 +523,9 @@ class Answer:
     keeps_return: Any = None  # a KeepsReturn: Base if new capital kept the return of the last forecast year
     gap: Any = None  # a Gap, only where Base stands more than 25% from the price
     lab: Any = None  # the figures of the valuation lab (lab.py), only where the setting `lab` asks for them
+    # REQ-2735: the one sentence beside Bear, Base and Bull on what their range is worth; None where the three values are equal
+    # to the cent or one of them is missing
+    range_line: str | None = None
 
 
 def to_plain(node: Any) -> Any:

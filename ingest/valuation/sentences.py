@@ -53,6 +53,11 @@ IMPLIED_ONE = ("At {price} dollars the price equals our value if revenue grows {
 IMPLIED_NONE = "No growth rate between {low}% and {high}% gives today's price with the other assumptions at Base"
 IMPLIED_SEVERAL = ("{count} growth rates give today's price with the other assumptions at Base: {list}. Between "
                    "them our value is {side} the price")
+# REQ-2735: what the range from Bear to Bull is worth, beside the three values
+RANGE_OWN_PAST = "The range from Bear to Bull comes from the company's own past, and in most cases it has been too narrow."
+RANGE_STAND_IN = ("Part of this range comes from the industry or the market, not from the company's own past. "
+                  "Ranges made from companies' own past have been too narrow in most cases.")
+RANGE_MINE = "Part of this range is your own figures. Ranges made from companies' own past have been too narrow in most cases."
 
 # ================================================= PART TWO: written by the builder, for the owner to read and change
 # the cost of capital set directly while a part is missing: the specification's line without "they would give"

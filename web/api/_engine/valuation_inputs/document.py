@@ -247,7 +247,7 @@ def _refused(sentence: str, id_: str = "request") -> dict[str, Any]:
             "price_day": None, "growth_cut": False, "growth_cut_cases": [], "suggestions": [], "reasons": [], "far_outside": [], "weak": {},
             "answer": {"refusals": [{"id": id_, "case": ALL_THREE, "sentence": sentence}], "warnings": [], "cases": {}, "price": None,
                        "implied": None, "sensitivity": None, "as_if": None, "effects": None, "peer_multiples": None, "notes": [], "order": None,
-                       "keeps_return": None, "gap": None}}
+                       "keeps_return": None, "gap": None, "range_line": None}}
 
 
 def _market(raw: Any) -> dict[str, Any]:

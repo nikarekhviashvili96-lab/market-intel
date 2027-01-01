@@ -123,6 +123,8 @@ for (const width of [375, 1440]) {
       await open(page, "ZZFORG");
       for (const name of ["bear", "base", "bull"]) await expect(shown(page, name)).toHaveText(value("ZZFORG", {}, name));
       await expect(before(page)).toContainText("the price equals our value if revenue grows 8.8% a year");
+      // REQ-2735, AC-2737: what the range is worth, once beside the three cases
+      await expect(page.getByTestId("lab-cases").getByTestId("valuation-range")).toHaveText("The range from Bear to Bull comes from the company's own past, and in most cases it has been too narrow.");
       // each mark stands where its value does: Bear and Base left of the close, Bull right of it
       const at = await lab(page).getByTestId("valuation-track").evaluateAll((all) => all.map((one) => Number((one as SVGElement).dataset.at) - Number((one as SVGElement).dataset.close)));
       expect(at.map(Math.sign)).toEqual([-1, -1, 1]);
@@ -135,6 +137,7 @@ for (const width of [375, 1440]) {
       // a company in losses has all three values; its margin is the industry's, and the result says so (the owner, 2027-01-01)
       await expect(page.getByTestId("lab-cases").locator("[data-value]")).toHaveCount(3);
       await expect(page.getByTestId("valuation-weak").first()).toHaveText("Weak: the company's own figures give no usable value, so this is the average of its industry. Input: Operating margin reached.");
+      await expect(page.getByTestId("lab-cases").getByTestId("valuation-range")).toHaveText("Part of this range comes from the industry or the market, not from the company's own past. Ranges made from companies' own past have been too narrow in most cases.");
       await look(page, "boeing-like", width);
 
       await open(page, "ZZMILL");

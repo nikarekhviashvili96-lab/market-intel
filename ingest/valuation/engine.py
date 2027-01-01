@@ -73,6 +73,9 @@ from .sentences import (
     OUTSIDE_RANGE,
     PRICE_DAY_BEFORE,
     PRICE_WITHOUT_DAY,
+    RANGE_MINE,
+    RANGE_OWN_PAST,
+    RANGE_STAND_IN,
     RELEVER,
     RETURN_BELOW_GROWTH,
     RETURN_MEDIAN_ONE_YEAR,
@@ -535,7 +538,19 @@ def _value(request: Request, made: list[Any]) -> Answer:
     return Answer(refusals=refusals, warnings=warnings, cases=cases, price=price, notes=tuple(notes),
                   effects=around.effects(), as_if=around.as_if(), implied=around.implied(),
                   sensitivity=around.sensitivity(), order=around.order(), keeps_return=keeps,
-                  gap=around.gap(keeps))
+                  gap=around.gap(keeps), range_line=_range_line(cases, book, facts))
+
+
+def _range_line(cases: dict[str, CaseAnswer], book: _Book, facts: _Facts) -> str | None:
+    """REQ-2735: which of the three sentences on the range stands beside Bear, Base and Bull, or none."""
+    worth = [case.per_share_price_day or case.per_share_balance_day for case in cases.values()]
+    if len(worth) != len(CASES) or None in worth or len({one.text for one in worth}) == 1:
+        return None
+    for name in ("bear", "bull"):
+        for driver in ("growth", "margin"):
+            if cases[name].inputs[driver].origin == "mine" or book.typed.get((driver, name)):
+                return RANGE_MINE
+    return RANGE_STAND_IN if facts.stand_ins else RANGE_OWN_PAST
 
 
 # ---------------------------------------------------------------------------------------------------- one case
