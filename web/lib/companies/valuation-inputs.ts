@@ -1,5 +1,5 @@
 // What one company's valuation is calculated from (SPEC-0027 REQ-2701, REQ-2703; ADR-0120 point 2): the document the Companies job stored
-// of the company's filings, the stored close its page uses, and the stored ten-year Treasury yield the site shows. Read only through
+// of the company's filings, the newest stored close of its ticker (./newest-close), and the stored ten-year Treasury yield the site shows. Read only through
 // `ownerOnly()`, and `keep` says no, so nothing of them stays between requests. The numbers go on as text: nothing is rounded here.
 //
 // For the lab's football field (the owner, 2026-12-31) it also hands on what is stored already: the company's own daily closes of 52
@@ -11,6 +11,7 @@ import { cachedMany, ownerOnly } from "@/lib/cached";
 import { readAllRows } from "@/lib/paged";
 import { DGS10 } from "@/lib/registry";
 import { every, fits, loadClose, loadPeerSet, schema, type CompanyRow, type Db } from "./load";
+import { newestClose, TICKER } from "./newest-close";
 import type { HandedClose, HandedOwn, HandedPeers, HandedPrices, HandedQuarter, StoredInputs } from "./valuation-service";
 
 const DAY_MS = 86_400_000;
@@ -23,8 +24,6 @@ const RANGE_DAYS = 53 * 7;
 const FURTHEST_CLOSE_DAYS = 120;
 /** The stored quarters read: the newest four are used; eight are stored. */
 const QUARTERS_DAYS = 800;
-/** The characters of a registered ticker (lib/load-portfolio.ts): the only text that goes into a filter of the prices. */
-const TICKER = /^[A-Za-z0-9.^=_-]{1,20}$/;
 /** What a multiple is made of (beside.py, LINES and AT_CLOSE): four lines of a quarter, and two values that stand at a stored close. */
 const LINES = ["revenue", "operating_income", "depreciation_amortisation", "net_income"];
 const AT_CLOSE = ["enterprise_value", "market_value"];
@@ -40,12 +39,12 @@ const COUNT_DAYS = 120;
 export const storedInputs = (supabase: SupabaseClient, company: string): Promise<StoredInputs | null> =>
   ownerOnly(supabase, { what: "valuation-inputs", params: company, tags: ["company"], age: "company", keep: () => false }, async () => {
     const today = iso(Date.now());
-    const [[stored], close] = await Promise.all([
-      every<{ document: unknown }>(schema(supabase), "valuation_inputs_current", "document", ["company_id"], (query) => query.eq("company_id", company)),
-      loadClose(supabase, company),
-    ]);
+    const [stored] = await every<{ document: unknown }>(schema(supabase), "valuation_inputs_current", "document", ["company_id"], (query) => query.eq("company_id", company));
     if (!stored) return null;
     const ticker = (stored.document as { ticker?: unknown } | null)?.ticker;
+    // the newest stored close of the ticker (./newest-close), not the close of the day the company was last read (D-783). When the daily
+    // closes cannot be read, the close its stored measures were made with stands, as before
+    const close = await newestClose(supabase, typeof ticker === "string" ? ticker : null, lastCount(stored.document), today).catch(() => loadClose(supabase, company));
     const [rate, prices, peers, own] = await Promise.all([
       rateOf(supabase, close?.day ?? today),
       close && typeof ticker === "string" ? ownCloses(supabase, ticker, close.day).catch(() => null) : null,
@@ -60,6 +59,15 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
       own,
     };
   });
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The day of the newest count of shares the stored document holds (the cover's and the dated counts): a close after a split never meets a
+ *  count from before it. null: the document names no day of a count. */
+export function lastCount(document: unknown): string | null {
+  const { cover_day: cover, counts } = (document ?? {}) as { cover_day?: unknown; counts?: unknown };
+  const days = [cover, ...(Array.isArray(counts) ? counts.map((one: { day?: unknown } | null) => one?.day) : [])].filter((day): day is string => typeof day === "string" && DAY.test(day));
+  return days.sort().at(-1) ?? null;
+}
 
 /** The stored yield of a day, the latest on or before it (SPEC-0027 §4c), in percent: the calculation takes any number for a percent, so a series whose registry row names another unit
  *  gives none, and so does a value that is no finite number. A stored yield has two decimals, and the shortest text of such a number is
