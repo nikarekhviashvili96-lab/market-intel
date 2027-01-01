@@ -1226,16 +1226,16 @@ describe("the block", () => {
 
   it("without a suggestion the row says the rules' own reason (C2)", () => {
     const why = (ticker: string, field: Field, which: (typeof CASES)[number] = "base") => reasonOf(field, which, read(ticker)).why;
-    expect(why("ZZLOSS", "margin", "bear")).toMatch(/^This company's own margins give no target; this is the operating margin of .* Bear lies /);
-    expect(why("ZZLOSS", "margin", "bull")).toMatch(/^This company's own margins give no target; this is the operating margin of .* Bull lies /);
-    expect(why("ZZLOSS", "margin")).toMatch(/^This company's own margins give no target; this is the operating margin of /);
+    expect(why("ZZLOSS", "margin", "bear")).toMatch(/^Weak: the company's own figures give no usable value, so this is the average of its industry\. This company's own margins give no target; this is the operating margin of .* Bear lies /);
+    expect(why("ZZLOSS", "margin", "bull")).toMatch(/^Weak: the company's own figures give no usable value, so this is the average of its industry\. This company's own margins give no target; this is the operating margin of .* Bull lies /);
+    expect(why("ZZLOSS", "margin")).toMatch(/^Weak: the company's own figures give no usable value, so this is the average of its industry\. This company's own margins give no target; this is the operating margin of /);
     const none = "No borrowings stand in the balance sheet, so no cost of debt is needed unless you set a weight of debt.";
     expect([why("NODEBT", "debt_spread"), why("NODEBT", "cost_of_debt")]).toEqual([none, none]);
     expect(reasonOf("cost_of_debt", "base", read("NODEBT", { shared: { debt_spread: "2" } })).why).toBe("The risk-free rate plus the spread.");
     expect(why("NORATE", "cost_of_debt")).toBe("The risk-free rate is not stored.");
     expect(why("NORATE", "debt_spread")).toMatch(/^Interest cover of /);
     expect(why("TURNS", "sales_to_capital")).toMatch(/^Limited: the company's own figure is above 10, so the limit of 10 is used\. Its own is the middle of 5 years of revenue for each dollar of capital in the business \(/);
-    expect(why("NOGROUP", "beta_unlevered")).toMatch(/^No industry group is named for NOGROUP/);
+    expect(why("NOGROUP", "beta_unlevered")).toMatch(/^Weak: no industry is confirmed for this company, so this is the average of the market\. No industry group is named for NOGROUP/);
     expect(why("ZZMILL", "pension_deficit")).toBe("Not counted: the line could not be read.");
     expect(reasonOf("beta_unlevered", "base", { ...read("ZZFORG"), reasons: [] })).toEqual({ why: "The rules give no suggestion here.", source: "" });
   });

@@ -62,7 +62,9 @@ export function reasonOf(field: Field, which: Case, { cases, cost, reasons }: Pi
   const lacks: Field = cases?.[which].inputs.debt_spread.used === null ? "debt_spread" : "risk_free";
   const own = of(field) ?? (field === "cost_of_debt" && origin === "missing" ? of(lacks) : undefined);
   // a filing the reason names already, with its day, is not said twice
-  if (own) return { why: whole(own.why), source: [own.source, own.date].every((one) => one === null || own.why.includes(one)) ? "" : from(field) };
+  // a stand-in for the company's own figures says so first, in the owner's sentence; a figure he set himself is no stand-in
+  const mark = own?.weak && origin === "suggestion" ? `${own.weak} ` : "";
+  if (own) return { why: `${mark}${whole(own.why)}`, source: [own.source, own.date].every((one) => one === null || own.why.includes(one)) ? "" : from(field) };
   const [rate, weight, parts] = [text("risk_free"), text("debt_weight"), cost.parts?.text];
   const direct = cases?.[which].inputs.wacc_direct.used != null;
   const follows: Partial<Record<Field, [string, Field[]]>> = {
@@ -91,14 +93,12 @@ const rank = (id: string) => (FIRST.includes(id) ? FIRST.indexOf(id) : FIRST.len
 
 /** Said by the engine for each case that has a value, but true of the company: no case is named. */
 const LAST_YEAR = "margin_year_0";
-/** Why losses leave Bear and Bull without a margin: said once, where their values would stand (`noValue`), not among the warnings too. */
-const NO_BEAR_BULL = "margin_no_bear_bull";
 /** The warnings as lines, each once: what the rules and the engine both say is one line, and the fuller one stays; a warning of one or
  *  two cases names them. */
 export function warningLines({ warnings }: Pick<Valuation, "warnings">): string[] {
   const plain = (text: string) => text.toLowerCase().replace(/\.$/, "");
   const said = new Map<string, Line[]>();
-  for (const one of warnings) if (one.id !== NO_BEAR_BULL) said.set(plain(one.sentence), [...(said.get(plain(one.sentence)) ?? []), one]);
+  for (const one of warnings) said.set(plain(one.sentence), [...(said.get(plain(one.sentence)) ?? []), one]);
   const all = [...said].filter(([text]) => ![...said.keys()].some((other) => other !== text && other.startsWith(text)));
   const lines = all.map(([, same]) => {
     const cases = same.map((one) => one.case);
@@ -134,7 +134,7 @@ const sliderFor = (id: string): Slider | null => (id === "growth" || id === "mar
 
 /** Why there is no value, and what the owner can do, one entry for each reason with the cases it is true of. The rules end a reason with
  *  "set the slider" where one can stand in: `todo` names that slider, so the reason does not say it a second time. */
-export function noValue({ cases, refusals, missing, warnings, price, priceComes }: Pick<Valuation, "cases" | "refusals" | "missing" | "warnings"> & Partial<Pick<Valuation, "price" | "priceComes">>): { why: string; todo: string; /** The slider that gives the value when it is set; null: none does. */ slider: Slider | null; /** The cases this reason leaves without a value, in the order of the page. */ cases: Case[] }[] {
+export function noValue({ cases, refusals, missing, price, priceComes }: Pick<Valuation, "cases" | "refusals" | "missing" | "warnings"> & Partial<Pick<Valuation, "price" | "priceComes">>): { why: string; todo: string; /** The slider that gives the value when it is set; null: none does. */ slider: Slider | null; /** The cases this reason leaves without a value, in the order of the page. */ cases: Case[] }[] {
   if (!cases) return [];
   const found = new Map<string, { id: string; sentence: string; cases: Case[] }>();
   for (const { id, case: of, sentence } of refusals) {
@@ -148,9 +148,33 @@ export function noValue({ cases, refusals, missing, warnings, price, priceComes 
     // the missing price is the cause, and the daily update can bring one (D-783): one plain sentence with the time of the next update, in place of
     // the part that lacks it. A company without a ticker, or with closes in another currency, keeps the reason below: no update brings its price
     if (price === null && priceComes === true && PRICED.includes(id) && missing.some((one) => one.startsWith(NO_MARKET_VALUE))) return { why: `${SAY.noPriceYet} Until then there is no value for ${names}.`, todo, slider, cases: its };
-    const losses = id === "margin" && !its.includes("base") && warnings.some((one) => one.id === NO_BEAR_BULL);
-    return { why: whole(`no value for ${names}: ${losses ? SAY.losses : (missing.find((one) => one.startsWith(sentence)) ?? sentence).replace(/: set the slider$/, "")}`), todo, slider, cases: its };
+    return { why: whole(`no value for ${names}: ${(missing.find((one) => one.startsWith(sentence)) ?? sentence).replace(/: set the slider$/, "")}`), todo, slider, cases: its };
   });
+}
+
+const inputName = (id: string): string => (Object.hasOwn(FIELD_NAMES, id) ? FIELD_NAMES[id as Field].name : id.replaceAll("_", " "));
+const ALL_CASES = Object.keys(CASE_NAMES) as Case[];
+
+/** The mark at the result (the owner, 2027-01-01): each sentence of a stand-in once, with the inputs it is said of. For all three cases
+ *  together an input names its cases where they are not all three; for one case (`only`) none is named. */
+export function weakLines({ weak }: Pick<Valuation, "weak">, only?: Case): string[] {
+  const said = new Map<string, Map<string, Case[]>>();
+  for (const name of only ? [only] : ALL_CASES)
+    for (const { id, sentence } of weak[name]) {
+      const inputs = said.get(sentence) ?? new Map<string, Case[]>();
+      said.set(sentence, inputs.set(id, [...(inputs.get(id) ?? []), name]));
+    }
+  return [...said].map(([sentence, inputs]) => {
+    const names = [...inputs].map(([id, its]) => `${inputName(id)}${only || its.length === ALL_CASES.length ? "" : ` (${list(its.map((one) => CASE_NAMES[one]))})`}`);
+    return `${sentence} Input${names.length > 1 ? "s" : ""}: ${list(names)}.`;
+  });
+}
+
+/** The same mark in the strip, where one case stands and there is room for one short line: which inputs are an average. */
+export function weakShort({ weak }: Pick<Valuation, "weak">, which: Case): string | null {
+  const names = [...new Set(weak[which].map(({ id }) => inputName(id)))];
+  if (!names.length) return null;
+  return names.length > 1 ? `Weak: ${list(names)} are averages, not this company's own figures.` : `Weak: ${names[0]} is an average, not this company's own figure.`;
 }
 
 /** What the calculation makes with the price: without one these are what it names as missing. */
@@ -202,7 +226,6 @@ export const SAY = {
   order: "The values follow the assumptions, so they need not stand in the order Bear, Base, Bull.",
   belowZero: "A value below zero means that these assumptions leave nothing for the shareholders.",
   none: "No value",
-  losses: "this company's own margins are from loss years, so the rules set no margin for them",
   gap: { assumption: "Assumption", uses: "Base uses", changed: "Changed to", to: "changed to", value: "Value of a share", past: ", past the price" },
   implied: "What the price implies",
   /** No growth gives the price: the values at both ends of the range searched. */

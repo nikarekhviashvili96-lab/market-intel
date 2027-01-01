@@ -132,8 +132,9 @@ for (const width of [375, 1440]) {
       for (const field of [...DRIVERS, ...SHARED]) await expect(rail(page).locator(`:is([data-slider=${field}], [data-input=${field}])`), field).toBeVisible();
 
       await open(page, "ZZLOSS");
-      await expect(page.getByTestId("lab-cases").locator("[data-value]")).toHaveCount(1);
-      await expect(page.getByTestId("lab-no-case")).toContainText("No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.");
+      // a company in losses has all three values; its margin is the industry's, and the result says so (the owner, 2027-01-01)
+      await expect(page.getByTestId("lab-cases").locator("[data-value]")).toHaveCount(3);
+      await expect(page.getByTestId("valuation-weak").first()).toHaveText("Weak: the company's own figures give no usable value, so this is the average of its industry. Input: Operating margin reached.");
       await look(page, "boeing-like", width);
 
       await open(page, "ZZMILL");
