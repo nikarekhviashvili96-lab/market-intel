@@ -299,6 +299,7 @@ test("a bar taken up again at once asks for its last place alone; a typed number
 });
 
 test("a calculation that fails, a value that is refused, a wrong address: words, and never a wrong number (AC-2712)", async ({ page }) => {
+  test.setTimeout(60_000); // three looks, each with two accessibility scans
   const its = await service(page);
   await open(page, "ZZFORG", "?margin_bull=lots");
   await expect(page.getByTestId("lab-address")).toHaveText("Not used from the address: margin_bull=lots is not a number.");

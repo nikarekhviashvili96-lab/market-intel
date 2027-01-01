@@ -46,8 +46,14 @@ describe("the price of the card", () => {
   it("closes in another currency: none is shown and none promised; while the registry does not answer, none is called dollars", async () => {
     db.tables["markets.price_basis_latest"]!.push(close("ZZEUR", "2026-12-30", "50.0000"));
     expect(await cardPrice(supabase, stored("ZZEUR"), TODAY)).toBe("No usable price is stored.");
+    const registry = db.tables["core.series"];
     db.tables["core.series"] = null;
     expect(await cardPrice(supabase, stored("ZZEUR"), TODAY)).toBe("The price could not be read now.");
+    // the registry fails once, and answers when the card asks: still no euro close in dollars
+    let asked = 0;
+    Object.defineProperty(db.tables, "core.series", { configurable: true, get: () => (asked++ ? registry : null) });
+    expect(await cardPrice(supabase, stored("ZZEUR"), TODAY)).toBe("No usable price is stored.");
+    expect(asked).toBe(2);
   });
   it("every stored close lies after a split the count does not know: no promise that the next update mends it", async () => {
     db.tables["core.series"]!.push({ id: "ZZS", currency: "USD" });

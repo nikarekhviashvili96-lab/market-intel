@@ -24,6 +24,9 @@ export async function cardPrice(supabase: SupabaseClient, stored: Stored, today?
     return made ? shown(made.close_price!, made.close_day!) : SAY.priceUnread;
   }
   // the card names the currency: while the registry does not answer, nobody can say that the close is in dollars
-  if (close) return (await registered(supabase, ticker)) === "unread" ? SAY.priceUnread : shown(close.close, close.day);
+  if (close) {
+    const its = await registered(supabase, ticker);
+    return its === "unread" ? SAY.priceUnread : its === "other" ? SAY.noPrice : shown(close.close, close.day);
+  }
   return (await canBePriced(supabase, ticker)) ? SAY.noPriceYet : SAY.noPrice;
 }
