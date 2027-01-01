@@ -116,7 +116,7 @@ One user: the owner, signed in, on a laptop or a phone.
 | REQ-2705 | **The headline comes from the chosen method alone.** Bear, Base and Bull are the output of the one method that is chosen (the recommended one until the owner chooses another). Other methods stand beside it under their own name, each marked "independent" or "shares inputs with …", and are never averaged, weighted or blended into the headline. Where two methods differ, a fixed sentence says from what the difference comes (§4i). | G20 | must |
 | REQ-2706 | **The forecast** rests on four drivers the owner knows: revenue growth, operating margin, sales to capital, cost of capital (§4b). Each driver's Base value is made from the company's own stored history by a written rule and is shown with that rule, the years it used and their values. Where the history gives no usable value, a stand-in takes its place by the fixed order of §4n, and the page says so at the field and at the result (REQ-2730); no value comes from an AI model, and no company's price enters a rule. | G20, G15 | must |
 | REQ-2707 | **The cost of capital** is built from the risk-free rate, the equity risk premium, beta, the cost of debt, the tax rate and the weights exactly as §4c defines them, and the page shows each of the six with its source, the date of the figure and the date we read it. A source whose terms are not recorded in `docs/domain/` is not used. | G20, G16 | must |
-| REQ-2708 | **The terminal value** follows §4d: the suggested growth for ever is the lower of the risk-free rate and 3% (owner, 2026-12-30), and the reinvestment it needs follows from the return on new capital. Its suggestion is the cost of capital, except for a company with at least five yearly returns of its own whose middle is above that cost: there it starts higher and the part above the cost halves every 5 years (§4d, rule A; owner, 2027-01-01). The owner can change both (REQ-2723); a growth for ever at or above the cost of capital is refused in words, and one above the lower of the risk-free rate and 3% is allowed with a warning (§4m). The share of the firm's value that the terminal value makes up is shown beside the value, always. | G20 | must |
+| REQ-2708 | **The terminal value** follows §4d: the suggested growth for ever is the lower of the risk-free rate and 3% (owner, 2026-12-30), and the reinvestment it needs follows from the return on new capital. Its suggestion is the cost of capital, except for a company with at least five yearly returns of its own whose middle is above that cost: there it starts higher and the part above the cost halves every 5 years, with the exceptions §4d names (§4d, rule A; owner, 2027-01-01). The owner can change both (REQ-2723); a growth for ever at or above the cost of capital is refused in words, and one above the lower of the risk-free rate and 3% is allowed with a warning (§4m). The share of the firm's value that the terminal value makes up is shown beside the value, always. | G20 | must |
 | REQ-2709 | **The bridge** from the value of the firm to the value of one share follows §4f and is shown line by line with each amount's source and date: non-operating assets added; borrowings with finance leases, preferred shares and non-controlling interests taken off; operating leases counted once; the diluted number of shares with its date; several classes of shares named. The lines add up to the cent. | G20, G16 | must |
 | REQ-2710 | **Bear, Base and Bull** follow the rule of §4e: each driver's Bear and Bull value comes from the company's own history by a rule that is shown, or, around a stand-in, by §4n; the owner can change each of the three by itself (REQ-2726). No probability is shown or used, no expected value is made, and the three are shown under their own names whatever order their values come out in (Bull below Base, Bear above Base, any other), with one line of reason chosen by code (§4e). | G20 | must |
 | REQ-2711 | **The price and what it implies.** Beside the three values stand the latest stored close with its date and source, and for each value the difference in percent (§4g). One sentence in a fixed form says which value of one driver, the others held at Base, makes our value equal the price; the owner can choose which driver. Where no value of that driver gives the price, the page says so and shows the values at both ends of the range. | G20 | must |
@@ -569,7 +569,10 @@ with a cover count of 100 and a ratio of 1.02 stored it would be the same 102 an
   of the last twelve months, the earnings of the base year, the expected growth of earnings in years 1 to 5, the
   Treasury rate the source solved against, and its ten-year average return on equity. The engine values the index
   as §4b and §4d value a company: the source's growth for five years; in years 6 to 10 growth steps to the lower of
-  that Treasury rate and 3%, and the share of earnings paid out steps to what year 11 needs; after year 10 new
+  that Treasury rate and 3%; over the ten years the share of earnings paid out moves in equal steps from the
+  source's share of the base year to 1 − growth for ever ÷ cost of equity, which is what that growth needs at the
+  cost (rule A changes no company's years 1 to 10, so it changes none of the index's); cash flows are timed as the
+  source times them, so that the two premiums can be set side by side; after year 10 new
   money earns as §4d says: rule A asked of the index, with the source's ten-year average return on equity in place
   of a middle of five, the cost of equity in place of the cost of capital, no "year 10" test, and **the same limit
   of 30%** (the average was 19.4% in December 2026, so the limit did not bind); see §9a, point 1. The premium is the one that makes this value equal the
@@ -584,8 +587,9 @@ with a cover count of 100 and a ratio of 1.02 stored it would be the same 102 an
   premium came out at 3.61% with the slow fall, which is what the line shows, and at 3.07% with new money at its
   cost, against the source's 4.62%. The range of about 0.9% to 3.1% belongs to the variant **without** the slow
   fall: it is how far that 3.07% moves with the way the source's five years of growth are laid onto our ten; the
-  same range with the slow fall was not worked out. The study's 3.61% was made before the formula of §4d, point 4,
-  was written as it now stands, and is not checked against it.
+  same range with the slow fall was not worked out. A second calculation with the formula of §4d, point 4, gives
+  the same 3.61%. With the payout moved to what year 11 needs under rule A it would be 3.95%, and with our own
+  mid-year timing 3.57%.
 
 ### 4h. Inputs that stage 1 does not yet store
 
@@ -1396,7 +1400,7 @@ His words, from the two orders of that day (D-793, D-795), and where each stands
 
 ## 9a. Open questions
 
-Seven points where the owner's words leave something to settle, one sentence and one recommendation each. The text
+Eight points where the owner's words leave something to settle, one sentence and one recommendation each. The text
 above is written on the recommendation; a word from him changes it before approval.
 
 1. **The premium line:** "our own rules" now hold rule A, and the line can be made with it on the index (3.61% in
@@ -1417,6 +1421,9 @@ above is written on the recommendation; a word from him changes it before approv
    a fault; only borrowings, cash, the share count and the others of §4n's list leave the value empty.
 7. **A missing fact the owner types** (borrowings, cash) is allowed by §4m, marked "changed by me", while his word
    says the field "stays empty". *Recommendation, read so:* empty of any stand-in, open to him.
+8. **Rule A never starts above the return the forecast itself shows in year 10.** The study of 2027-01-01 had this
+   condition, but the paper the owner answered did not show it. On that study's figures it changes none of the ten.
+   *Recommendation, written so in §4d:* keep it, so that new money never earns more than the forecast says.
 
 Not in this text, by his word: a rule for a clear trend ("no rule now"); whether the middle of five is the right
 start for any company (the test on at least 200 companies, §4b); and the second, third and fourth view beside
@@ -1442,11 +1449,9 @@ newest unbroken run (§4d, point 1); "every year" for the equity-method amount i
 (§4b); the inputs of the premium line may be 45 days old, as the premium itself (§4g); the words of the mark
 "assumes no second change within the year" and of the sentences for a missing fact (§4o, §4n).
 
-**Not new: three choices the owner has seen and said yes to,** in the paper "Three rules of the valuation: for
+**Not new: two choices the owner has seen and said yes to,** in the paper "Three rules of the valuation: for
 your decision" that he answered on 2027-01-01: Bear and Bull lie as far from a stand-in as the company's own lie
-from its own Base; for a margin never further than half of the stand-in, "a judgement, not a measurement"; and the
-start of rule A is never above the forecast's own year 10 (named in the study of the upper limit that he answered
-with "YES: 30 %").
+from its own Base; and for a margin never further than half of the stand-in, "a judgement, not a measurement".
 
 The earlier point on the upper limit of growth for ever is settled by the owner's point 7: above the risk-free rate
 is allowed with a warning; only at or above the cost of capital is it refused. What is **not verified** is named where it stands (§4b, §4c, §4f, ADR-0120) and is proved by
