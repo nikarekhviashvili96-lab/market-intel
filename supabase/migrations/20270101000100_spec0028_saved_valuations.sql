@@ -2,8 +2,8 @@
 -- kept valuations as a dated library: the whole result of a valuation as it was on its day, its names beside it, and the owner's way to delete one.
 --
 -- THE RESULT'S ROW IS CHANGED BY NOBODY, the owner and the owner of the table included. A name is a row of its own, only added; the newest is the
--- name shown. One function deletes one kept valuation of the caller's own, with its names; a delete in any other way is refused, for the owner of
--- the table too. Nothing is ever deleted by itself, and no number of kept valuations is a limit.
+-- name shown. One function deletes one kept valuation of the caller's own, with its names; a plain delete is refused, for the owner of
+-- the table too (who could still switch the trigger off). Nothing is ever deleted by itself, and no number of kept valuations is a limit.
 --
 -- Only adds: two tables, their indexes and triggers, two views and two functions, in the schema `companies`. No existing table, role, right,
 -- policy or function is touched. The owner alone reads and adds, and only rows of his own account; a viewer and an account without a role read 0
@@ -48,6 +48,9 @@ create table companies.kept_valuations (
   comparison json constraint kept_valuations_comparison_check check (json_typeof(comparison) = 'object'),
   constraint kept_valuations_price_and_day_check check ((price is null) = (price_day is null)),
   constraint kept_valuations_price_and_difference_check check (price is not null or difference is null),
+  -- a limit for ONE row, far above what a whole valuation needs, so that a few rows cannot fill the database. The number of rows has none
+  constraint kept_valuations_size_check check (octet_length(request::text) + octet_length(result::text) + octet_length(beside::text)
+    + coalesce(octet_length(comparison::text), 0) <= 5000000),
   constraint kept_valuations_renewed_and_comparison_check check ((renewed_from is null) = (comparison is null)),
   constraint kept_valuations_same_key unique (created_by, fingerprint)  -- the same valuation is kept once
 );

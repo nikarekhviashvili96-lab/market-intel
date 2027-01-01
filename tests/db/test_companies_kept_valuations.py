@@ -327,3 +327,17 @@ def test_what_the_site_does_write_is_taken(s, kept, good: dict[str, Any]) -> Non
 def test_a_wrong_name_is_refused(s, kept, name: str) -> None:
     s.refused(*insert(NAMES, name_row(kept.first, kept.owner, name)), error=E.CheckViolation)
     put(s, NAMES, name_row(kept.first, kept.owner, "x" * 60))
+
+
+def test_one_kept_valuation_has_a_limit_of_size_and_just_at_it_is_taken(s, kept) -> None:
+    """5,000,000 bytes for the four long values of one row together; without the rule one byte more gets through."""
+    def sized(total: int) -> dict[str, Any]:
+        letters = "x" * (total - len('{"a": ""}') - len("{}") * 2)
+        return row(kept.company, kept.owner, "large", request="{}", beside="{}", result='{"a": "' + letters + '"}')
+    s.user(kept.owner)
+    assert attempt(s, *insert(KEPT, sized(5_000_000))) == 1
+    assert attempt(s, *insert(KEPT, sized(5_000_001))) is E.CheckViolation
+    s.admin()
+    s.conn.execute("alter table companies.kept_valuations drop constraint kept_valuations_size_check")
+    s.user(kept.owner)
+    assert attempt(s, *insert(KEPT, sized(5_000_001))) == 1
