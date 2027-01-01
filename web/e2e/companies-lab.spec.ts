@@ -69,6 +69,31 @@ test.afterAll(async () => {
   await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
 });
 
+// the tabs are buttons (D-792). The other tests are an iPhone, which has no mouse: this one is a desktop
+test.describe("the tabs under a mouse", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+  test("a tab changes its ground under the mouse, and Monte Carlo, which comes later, does not", async ({ page }) => {
+    await service(page);
+    await generate(page);
+    const ground = (name: string) => tab(page, name).evaluate((el) => getComputedStyle(el).backgroundColor);
+    for (const [name, changes] of [["WACC", true], ["Monte Carlo", false]] as const) {
+      await page.getByTestId("lab-strip").hover();
+      const before = await ground(name);
+      await tab(page, name).hover();
+      if (changes) expect(await ground(name), name).not.toBe(before);
+      else expect(await ground(name), name).toBe(before);
+    }
+  });
+});
+
+test("on a phone every tab is at least 44 px high, and an arrow shows that more follow", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await service(page);
+  await generate(page);
+  for (const one of await page.getByTestId("lab-tabs").getByRole("tab").all()) expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByTestId("lab-tabs").locator("[data-pill-arrow=right]")).toBeVisible();
+});
+
 for (const width of [375, 1440]) {
   const phone = width === 375;
   test.describe(`${width} px`, () => {

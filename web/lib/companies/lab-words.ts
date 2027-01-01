@@ -74,6 +74,35 @@ export const marksOf = (range: unknown): Marks => (range === "quartiles" ? { low
 /** The site did not hand this part to the calculation, or it could not be read there: that says nothing about the company. */
 export const notHanded = ({ reason }: Pick<Bar, "reason">): boolean => reason !== null && /\b(not handed to the calculation|could not be read)\b/.test(reason);
 
+/** Why a grey bar is grey: the words the calculation names a missing thing with, and the one short sentence said for it (D-791). The words
+ *  are the engine's own (ingest/valuation_inputs/beside.py); a test holds each of them against that file. */
+export const SHORT_REASONS: [words: string, short: string][] = [
+  ["No confirmed peer has this multiple", "No confirmed peer has this multiple."],
+  ["not handed to the calculation", "The figures did not reach the calculation this time."],
+  ["could not be read", "The figures could not be read this time."],
+  ["a stored share count within 120 days of", "No share count is stored for these years."],
+  ["a stored close on", "No closing price is stored for these year ends."],
+  ["of the quarter that ends on", "A figure of the last four quarters is missing."],
+  ["at a stored close, for the quarter that ends on", "No market value is stored for the last quarter."],
+  ["of fiscal year", "A yearly figure is missing."],
+  ["are too old", "The last twelve months are too old."],
+  ["is not above zero", "The profit is not above zero, so a multiple says nothing."],
+  ["the stored daily closes begin on", "Not all closing prices of the 52 weeks are stored."],
+  ["is not among the stored daily closes", "Not all closing prices are stored."],
+];
+const ENOUGH = 90; // characters: one sentence up to here is short by itself
+/** The one short sentence beside a grey bar, and the calculation's own whole reason where it says more. Of several causes the one that is
+ *  named most often is said, the first of the table where two are named as often. Nothing is cut: an unknown reason gets a general sentence. */
+export function shortReason(reason: string | null): { short: string; whole: string | null } {
+  const all = (reason ?? "").trim();
+  if (!all) return { short: "There are no figures.", whole: null };
+  if (all.length <= ENOUGH && !/[.;!?]\s/.test(all)) return { short: all, whole: null };
+  const [[none, said]] = SHORT_REASONS;
+  if (all.startsWith(none)) return { short: said, whole: all };
+  const most = SHORT_REASONS.map(([words, short]) => ({ short, times: all.split(words).length - 1 })).reduce((best, one) => (one.times > best.times ? one : best));
+  return { short: most.times ? most.short : "Not enough is stored for this method.", whole: all };
+}
+
 export const PART_NAMES: Record<string, string> = {
   years_first: "Cash flows, years 1\u20135",
   years_later: "Cash flows, years 6\u201310",

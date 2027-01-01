@@ -13,7 +13,7 @@ import { WorkingFrame } from "../app/companies/lab/Working";
 import { readLabValuation } from "../lib/companies/lab-ask";
 import type { Drawn } from "../lib/companies/lab-picture";
 import { isDrawn } from "../lib/companies/lab-picture";
-import { barAbout, isMultiple, methodOf, notHanded } from "../lib/companies/lab-words";
+import { barAbout, isMultiple, methodOf, notHanded, SHORT_REASONS, shortReason } from "../lib/companies/lab-words";
 import { reasonOf } from "../lib/companies/valuation-words";
 import { forPage } from "../lib/companies/valuation-service";
 
@@ -151,6 +151,26 @@ describe("the way to one share", () => {
     const { why } = reasonOf("share_count", "base", valuation);
     expect(why).not.toBe("");
     expect(words("Diluted shares", false)).toContain(why);
+  });
+});
+
+describe("the short reason beside a grey bar (D-791)", () => {
+  const engine = readFileSync(path.resolve(__dirname, "../../ingest/valuation_inputs/beside.py"), "utf8");
+  it("every form of words it looks for is the calculation's own", () => {
+    for (const [words] of SHORT_REASONS) expect(engine, words).toContain(words);
+  });
+  it("Alphabet's: every year misses its share count, said once, with the whole list kept", () => {
+    const long = [2025, 2024, 2023].map((year) => `Missing: a stored share count within 120 days of 31 December ${year} (fiscal year ${year}).`).join(" ");
+    expect(shortReason(`EV/EBITDA: fewer than three fiscal years have it. ${long}`)).toEqual({ short: "No share count is stored for these years.", whole: `EV/EBITDA: fewer than three fiscal years have it. ${long}` });
+  });
+  it("the cause named most often is said; peers without the multiple are said as that; an unknown reason gets a general sentence", () => {
+    expect(shortReason("Missing: Example: depreciation of the quarter that ends on 30 June 2026; Example: depreciation of the quarter that ends on 30 September 2026.").short).toBe("A figure of the last four quarters is missing.");
+    expect(shortReason("No confirmed peer has this multiple. Missing: One: revenue of the quarter that ends on 30 June 2026. Two: no figures are stored.").short).toBe("No confirmed peer has this multiple.");
+    expect(shortReason("Something nobody has thought of. It is said in two sentences.")).toEqual({ short: "Not enough is stored for this method.", whole: "Something nobody has thought of. It is said in two sentences." });
+  });
+  it("a reason that is one short sentence stands as it is, with nothing behind a press", () => {
+    expect(shortReason("No analysts' targets are stored.")).toEqual({ short: "No analysts' targets are stored.", whole: null });
+    expect(shortReason(null)).toEqual({ short: "There are no figures.", whole: null });
   });
 });
 

@@ -6,7 +6,7 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { field, isDrawn, isPoint, type Drawn, type Placed } from "@/lib/companies/lab-picture";
-import { barAbout, barName, LAB, notHanded } from "@/lib/companies/lab-words";
+import { barAbout, barName, LAB, notHanded, shortReason } from "@/lib/companies/lab-words";
 import type { Bar, Num } from "@/lib/companies/valuation";
 import { dollars, whole } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export default function Field({ title, caption, bars, price, old, small = false,
                   )}
                   {isDrawn(bar) ? <Range bar={bar} /> : null}
                 </div>
-                {isDrawn(bar) ? <Plot bar={bar} at={at} price={placed.price} old={old} small={small} /> : <p className="type-meta py-2 text-ink-3 max-sm:pt-0" data-reason="">{whole(bar.reason ?? "There are no figures.")}</p>}
+                {isDrawn(bar) ? <Plot bar={bar} at={at} price={placed.price} old={old} small={small} /> : <Why reason={bar.reason} open={opened || paper} />}
               </div>
               {isDrawn(bar) ? (
                 <div id={`${id}${bar.id}`} hidden={!shown}>
@@ -99,6 +99,21 @@ export default function Field({ title, caption, bars, price, old, small = false,
         ) : null}
       </div>
     </SectionCard>
+  );
+}
+
+/** Beside a grey bar: one short sentence, and the calculation's whole reason behind one press (D-791); on paper it stands open. */
+export function Why({ reason, open = false }: { reason: string | null; open?: boolean }) {
+  const { short, whole: all } = shortReason(reason);
+  if (all === null) return <p className="type-meta py-2 text-ink-3 max-sm:pt-0" data-reason="">{whole(short)}</p>;
+  return (
+    <details className="type-meta text-ink-3" open={open}>
+      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 [&::-webkit-details-marker]:hidden">
+        <span data-short="">{short}</span>
+        <span className="font-semibold text-primary underline underline-offset-2 print:hidden">Why</span>
+      </summary>
+      <p className="pb-2" data-reason="">{whole(all)}</p>
+    </details>
   );
 }
 

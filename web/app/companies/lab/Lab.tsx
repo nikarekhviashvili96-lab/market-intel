@@ -18,7 +18,7 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { fromAddress, useValuation } from "../useValuation";
 import Dcf from "./Dcf";
-import Field from "./Field";
+import Field, { Why } from "./Field";
 import Forecast from "./Forecast";
 import Generate from "./Generate";
 import MoneyFlow from "./MoneyFlow";
@@ -208,9 +208,11 @@ function Multiples({ bars, price, old }: { bars: Bar[]; price: Num | null; old: 
   return (
     <div className={cn(CARD, "type-body text-ink-2")} data-testid="lab-no-multiples">
       <p>No multiples can be shown:</p>
-      <ul className="mt-1.5 flex list-disc flex-col gap-1.5 pl-4">
+      <ul className="mt-1.5 flex flex-col">
         {[...new Set(bars.flatMap(({ reason }) => (reason ? [reason] : [])))].map((one) => (
-          <li key={one}>{one}</li>
+          <li key={one}>
+            <Why reason={one} />
+          </li>
         ))}
       </ul>
       {bars.some(notHanded) ? (
