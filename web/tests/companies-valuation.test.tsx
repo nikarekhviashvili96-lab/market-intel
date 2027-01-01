@@ -9,7 +9,7 @@ import { SAMPLE, sampleAnswer } from "@/e2e/valuation-sample";
 import { askValuation, CASES, DRIVERS, readValuation, SHARED, type Field, type Mine, type Num } from "@/lib/companies/valuation";
 import { asShown, readAddress, readMine, typed, writeAddress } from "@/lib/companies/valuation-address";
 import { onSlider, places } from "@/lib/companies/valuation-picture";
-import { FIELD_NAMES, GROUPS, lastYear, noValue, OTHER_METHODS, reasonOf, SAY, SLIDER_NAMES, warningLines } from "@/lib/companies/valuation-words";
+import { caseToOpen, FIELD_NAMES, GROUPS, lastYear, noValue, OTHER_METHODS, reasonOf, SAY, SLIDER_NAMES, warningLines } from "@/lib/companies/valuation-words";
 
 const WEB = path.resolve(__dirname, "..");
 const ALL_FIELDS: Field[] = [...DRIVERS, ...SHARED];
@@ -165,8 +165,29 @@ describe("the words", () => {
     expect(lastYear({ asIf: oneTooFar })).toMatch(/; growth of [\d.]+% is too far from any history to carry forward\. This is not a forecast\.$/);
   });
 
+  it("the press to a missing slider opens a case that lacks the value, never the open case that has its own (D-783)", () => {
+    // Bear and Bull have no margin, Base has its value: with Base open the press leads to Bear's slider, not to Base's
+    const [both] = noValue(read("ZZLOSS"));
+    expect(both.cases).toEqual(["bear", "bull"]);
+    expect(caseToOpen(both.slider!, both.cases, "base")).toBe("bear");
+    // a case he opened himself that lacks the value stays open
+    expect(caseToOpen(both.slider!, both.cases, "bull")).toBe("bull");
+    // the second press, after Bear was filled: Bull alone is left, and Bear, now open, has its value
+    const [left] = noValue(read("ZZLOSS", { bear: { margin: "5" } }));
+    expect(left.cases).toEqual(["bull"]);
+    expect(caseToOpen(left.slider!, left.cases, "bear")).toBe("bull");
+    expect(noValue(read("ZZLOSS", { bear: { margin: "5" }, bull: { margin: "12" } }))).toEqual([]);
+    // the sliders all cases share are the same slider in every case: the open case stays
+    const [none] = noValue(read("NOGROUP"));
+    expect(none.slider).toBe("wacc_direct");
+    expect(caseToOpen("wacc_direct", none.cases, "bull")).toBe("bull");
+    expect(caseToOpen("growth_forever", ["bear"], "base")).toBe("base");
+    // every case lacks the value: the open one is one of them
+    expect(caseToOpen("sales_to_capital", ["bear", "base", "bull"], "base")).toBe("base");
+  });
+
   it("a value that is missing says which input and what to do", () => {
-    expect(noValue(read("ZZLOSS"))).toEqual([{ why: "No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.", todo: "Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value.", slider: "margin" }]);
+    expect(noValue(read("ZZLOSS"))).toEqual([{ why: "No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.", todo: "Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value.", slider: "margin", cases: ["bear", "bull"] }]);
     const [none] = noValue(read("NOGROUP"));
     expect(none.why).toContain("No value for Bear, Base and Bull: the beta without debt is missing: no industry group is named");
     expect(none.todo).toBe("Set \u201cCost of capital\u201d below to see a value.");

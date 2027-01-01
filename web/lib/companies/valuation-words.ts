@@ -134,7 +134,7 @@ const sliderFor = (id: string): Slider | null => (id === "growth" || id === "mar
 
 /** Why there is no value, and what the owner can do, one entry for each reason with the cases it is true of. The rules end a reason with
  *  "set the slider" where one can stand in: `todo` names that slider, so the reason does not say it a second time. */
-export function noValue({ cases, refusals, missing, warnings }: Pick<Valuation, "cases" | "refusals" | "missing" | "warnings">): { why: string; todo: string; /** The slider that gives the value when it is set; null: none does. */ slider: Slider | null }[] {
+export function noValue({ cases, refusals, missing, warnings }: Pick<Valuation, "cases" | "refusals" | "missing" | "warnings">): { why: string; todo: string; /** The slider that gives the value when it is set; null: none does. */ slider: Slider | null; /** The cases this reason leaves without a value, in the order of the page. */ cases: Case[] }[] {
   if (!cases) return [];
   const found = new Map<string, { id: string; sentence: string; cases: Case[] }>();
   for (const { id, case: of, sentence } of refusals) {
@@ -146,8 +146,18 @@ export function noValue({ cases, refusals, missing, warnings }: Pick<Valuation, 
     const slider = sliderFor(id);
     const todo = slider ? `Set \u201c${SLIDER_NAMES[slider].name}\u201d${slider === "wacc_direct" ? "" : ` for ${names}`} below to see a value.` : Object.hasOwn(FIELD_NAMES, id) ? `Set \u201c${FIELD_NAMES[id as Field].name}\u201d under Assumptions to see a value.` : "Nothing stands in for it.";
     const losses = id === "margin" && !its.includes("base") && warnings.some((one) => one.id === NO_BEAR_BULL);
-    return { why: whole(`no value for ${names}: ${losses ? SAY.losses : (missing.find((one) => one.startsWith(sentence)) ?? sentence).replace(/: set the slider$/, "")}`), todo, slider };
+    return { why: whole(`no value for ${names}: ${losses ? SAY.losses : (missing.find((one) => one.startsWith(sentence)) ?? sentence).replace(/: set the slider$/, "")}`), todo, slider, cases: its };
   });
+}
+
+/** The sliders every case shares: a press on one of them changes all three cases, whichever is open. */
+const SHARED: readonly Slider[] = ["wacc_direct", "growth_forever"];
+
+/** The case to open before the jump to a slider that gives a missing value (D-783): the open one if it is among those without a value or the
+ *  slider is shared by all cases, otherwise the first that has none, so that the press never leads to the slider of a case that has its value. */
+export function caseToOpen(slider: Slider, without: readonly Case[], open: Case): Case {
+  if (SHARED.includes(slider) || without.includes(open)) return open;
+  return (Object.keys(CASE_NAMES) as Case[]).find((one) => without.includes(one)) ?? open;
 }
 
 /** What a company with nothing to start from lacks: the rules' own reasons. They end with "set the slider" where a
