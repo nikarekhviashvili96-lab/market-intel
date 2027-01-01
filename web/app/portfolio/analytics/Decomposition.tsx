@@ -10,8 +10,8 @@ import type { Contribution } from "@/lib/wm/risk";
 import { pct } from "./fmt";
 
 const CONFIG: ChartConfig = {
-  share: { label: "Share of risk", color: "var(--chart-1)" },
-  weight: { label: "Share of value", color: "var(--chart-3)" },
+  share: { label: "Share of risk", color: "var(--line-a)" },
+  weight: { label: "Share of value", color: "var(--line-b)" },
 };
 const AXIS_TICK = { fontSize: 12 };
 
