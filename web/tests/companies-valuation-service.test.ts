@@ -159,7 +159,7 @@ describe("the request and its answer", () => {
     expect(db.kept).toBe(0);
     expect(new Set(db.asked)).toEqual(new Set(["companies.valuation_inputs_current: document", "companies.measures_current: close_day, close_price::text", "series: DGS10", "core.series: id, currency",
       "markets.price_basis_latest: series_id, observation_date, raw_close::text, split_ratio::text", "companies.company_list: id, cik, name, ticker, kind, accounting_rules", "companies.measures_current: measure_id, fiscal_year, period_start, period_end, value::text, segment",
-      "companies.quarters_current: company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text"]));
+      "companies.quarters_current: company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text, notes"]));
   });
   describe("what is stored already goes to the football field (the owner, 2026-12-31)", () => {
     const [P1, P2, BANK] = ["00000000-0000-4000-8000-0000d0000002", "00000000-0000-4000-8000-0000d0000003", "00000000-0000-4000-8000-0000d0000004"];
@@ -361,6 +361,19 @@ describe("the request and its answer", () => {
       // its values stand at a close of another day: its closes from that day to the day of the price go with it
       expect(one.closes).toEqual([["2026-02-20", "50.0000", "1"], ["2026-02-27", "55.0000", "1"]]);
       expect([two.quarters?.length, two.closes, away.quarters, away.closes]).toEqual([1, [], null, []]);
+    });
+    it("a quarter the job marked as resting on an assumption is handed over with the mark, and no other row names it (SPEC-0027 §4o)", async () => {
+      const note = "capital expenditure: assumes no second change within the year: 1,040 million less 730 million, both read as Capex";
+      db.tables.quarters_current = [
+        quarter(COMPANY, "line", "revenue", "2025-12-31", { notes: ["a quarter of 14 weeks", note] }), quarter(COMPANY, "line", "net_income", "2025-12-31", { notes: ["a quarter of 14 weeks"] }),
+        quarter(COMPANY, "line", "operating_income", "2025-12-31", { notes: null }), quarter(COMPANY, "line", "depreciation_amortisation", "2025-12-31"),
+        quarter(P1, "line", "net_income", "2025-12-31", { notes: [note] }),
+      ];
+      const { own, peers } = await handedBody();
+      const marks = (rows: readonly object[]) => Object.fromEntries((rows as { item: string; assumes?: true }[]).map((row) => [row.item, "assumes" in row ? row.assumes : "no key"]));
+      expect(marks(own!.quarters)).toEqual({ revenue: true, net_income: "no key", operating_income: "no key", depreciation_amortisation: "no key" });
+      expect(marks(peers!.own)).toEqual(marks(own!.quarters));
+      expect(marks(peers!.peers.find(({ name }) => name === "PONE")!.quarters!)).toEqual({ net_income: true });
     });
     it("a set that he has not confirmed hands over no peer, proposals or not", async () => {
       Object.assign(db.tables, { peer_choices_current: [], peer_choices: [] });

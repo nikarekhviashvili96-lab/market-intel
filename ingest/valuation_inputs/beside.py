@@ -173,6 +173,10 @@ BRIDGE_APART = ("Base also {lines}, which the site's stored enterprise values be
                 "{amount} dollars a share {side} each value here.")
 BRIDGE_DOES = {"+": "adds {name}", "-": "takes off {name}"}
 OWN_FIGURE = "{label}: {what}"
+# SPEC-0027 §4o: the mark of a quarter made from amounts a later report gives differently, as stage 1 writes it (ingest/companies/
+# quarters.py, ASSUMES), and what an entry says where its twelve months hold such a quarter
+ASSUMES = "assumes no second change within the year"
+ASSUMED = ("{who}: the last twelve months hold a figure that {mark}: {what}. The company's quarters table says from which amounts it is made.")
 
 
 # ---------------------------------------------------------------------------------------------- what is handed over
@@ -194,6 +198,7 @@ class Row:
     value: Decimal | None
     close_day: dt.date | None
     close: Decimal | None
+    assumes: bool = False  # stage 1 made it on the assumption that nothing was changed twice within a year (SPEC-0027 §4o)
 
 
 @dataclass(frozen=True)
@@ -256,7 +261,10 @@ def read_quarters(raw: Any, where: str) -> tuple[Row, ...]:
     out = []
     for at, one in enumerate(_listed(raw, MOST_QUARTER_ROWS, where), 1):
         here = f"{where}, row {at}"
-        _keys(one, ("item", "basis", "quarter_start", "quarter_end", "value", "close_day", "close"), here)
+        marked = isinstance(one, dict) and "assumes" in one  # only a row that carries the mark names it
+        _keys(one, ("item", "basis", "quarter_start", "quarter_end", "value", "close_day", "close", *(("assumes",) if marked else ())), here)
+        if marked and one["assumes"] is not True:
+            raise NotADocument(f"{here}: the mark of an assumption is there or it is not.")
         if one["item"] not in LINES and one["item"] not in AT_CLOSE:
             raise NotADocument(f"{here} is of {one['item']!r}, which is not asked for.")
         if (one["close_day"] is None) != (one["close"] is None):
@@ -264,7 +272,7 @@ def read_quarters(raw: Any, where: str) -> tuple[Row, ...]:
         row = Row(one["item"], _text(one["basis"], here), _day_in(one["quarter_start"], here), _day_in(one["quarter_end"], here),
                   None if one["value"] is None else _number_in(one["value"], here),
                   None if one["close_day"] is None else _day_in(one["close_day"], here),
-                  None if one["close"] is None else _above_zero(one["close"], here))
+                  None if one["close"] is None else _above_zero(one["close"], here), marked)
         if row.start > row.end:
             raise NotADocument(f"{here} ends before it starts.")
         out.append(row)
@@ -403,6 +411,23 @@ def twelve_months(rows: tuple[Row, ...], lines: tuple[str, ...], who: str) -> tu
     return (None if missing else total / MILLION), newest, missing
 
 
+def assumed(rows: tuple[Row, ...], lines: tuple[str, ...], who: str) -> str | None:
+    """The sentence for twelve months that hold a quarter stage 1 made on the assumption that nothing was changed twice within a year
+    (SPEC-0027 §4o): a sum built on a marked figure carries the mark, and so does a multiple of it. The same four quarters as
+    `twelve_months`. None: none of them is marked."""
+    of_quarter = [row for row in rows if row.item in LINES and row.basis == QUARTER]
+    starts = {row.end: row.start for row in of_quarter}
+    end, marked = max(starts, default=None), []
+    for _ in range(4):
+        if end is None or end not in starts:
+            break
+        marked += [(end, LINES[row.item]) for row in of_quarter if row.end == end and row.item in lines and row.assumes]
+        end = starts[end] - A_DAY
+    if not marked:
+        return None
+    return ASSUMED.format(who=who, mark=ASSUMES, what="; ".join(f"{name} of the quarter ended {in_words(day)}" for day, name in sorted(marked)))
+
+
 def too_old(end: dt.date | None, price_day: dt.date) -> bool:
     """Whether the newest stored quarter ended too long before the day of the price for four quarters to be its last twelve months."""
     return end is not None and (price_day - end).days > MOST_DAYS_OLD
@@ -498,8 +523,9 @@ def peer_range(given: Peers | None, multiple: str, price_day: dt.date | None, ba
     few = len(ordered) < FOUR
     points = [ordered[0], quartile(ordered, 2), ordered[-1]] if few else [quartile(ordered, quarter) for quarter in (1, 2, 3)]
     each = [(point * figure + bridge) / shares if enterprise else point * figure / shares for point in points]
+    marks = [said for said in (assumed(given.own, lines, who), *(assumed(peer.quarters, lines, peer.name) for peer in given.peers if peer.name in periods)) if said]
     return {"low": each[0], "middle": each[1], "high": each[2], "few": few, "points": points, "peers": used, "left_out": left_out,
-            "figure": figure, "figure_name": name, "twelve_months_to": end, "enterprise": enterprise, "periods": periods}
+            "figure": figure, "figure_name": name, "twelve_months_to": end, "enterprise": enterprise, "periods": periods, "assumes": marks}
 
 
 # ------------------------------------------------------------------------------------- the company's own five years
@@ -666,7 +692,8 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
                             "multiple_high": high, "peers": [{"name": peer, "multiple": num(worth, MULTIPLE_DIGITS), "twelve_months_to": got["periods"][peer][0].isoformat(),
                                        "stored_close": got["periods"][peer][1].isoformat()} for peer, worth in got["peers"]],
                             "figure": num(got["figure"], 0), "figure_name": name, "twelve_months_to": got["twelve_months_to"].isoformat(),
-                            "day": price_day.isoformat(), "shares": base["shares"], **({"bridge": num(bridge, 0)} if enterprise else {})}
+                            "day": price_day.isoformat(), "shares": base["shares"], **({"bridge": num(bridge, 0)} if enterprise else {}),
+                            **({"assumes": " ".join(got["assumes"])} if got["assumes"] else {})}
             put(f"peers_{multiple}", how.format(figure=name), got, **figures)
         if "own" in faults:
             put("own_multiples", HOW_OWN_NONE, not_read("own"))
@@ -704,6 +731,9 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
         averaged = sorted({one["fiscal_year"] for got in made.values() for one in got["years"] if one["count_note"]})
         if averaged:  # said once for the entry, beside the sentence of each year
             figures["average_counts"] = AVERAGE_ENTRY.format(years=listed(averaged))
+        marked = assumed(own.quarters, OWN[shown][3], who) if shown is not None else None
+        if marked:
+            figures["assumes"] = marked
         if shown is None:
             put("own_multiples", HOW_OWN_NONE, {"reason": " ".join(got["reason"] for got in made.values())}, **figures)
         else:

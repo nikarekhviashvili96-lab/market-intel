@@ -59,7 +59,7 @@ export type HandedClose = [day: string, close: string, split: string];
 /** The company's own stored daily closes, oldest first; null: they could not be read, or the company has no ticker. */
 export type HandedPrices = { closes: HandedClose[] };
 /** One line or one measure of one quarter, as companies.quarters_current stores it; the value in dollars, a text. */
-export type HandedQuarter = { item: string; basis: string; quarter_start: string; quarter_end: string; value: string | null; close_day: string | null; close: string | null };
+export type HandedQuarter = { item: string; basis: string; quarter_start: string; quarter_end: string; value: string | null; close_day: string | null; close: string | null; /** Only on a row stage 1 marked "assumes no second change within the year" (SPEC-0027 §4o). */ assumes?: true };
 /** The owner's confirmed peers with their stored quarters (null: the peer is not on the site) and their closes between their stored close and the day of the price. Never a proposed peer. */
 export type HandedPeers = { confirmed: boolean; own: HandedQuarter[]; peers: { name: string; quarters: HandedQuarter[] | null; closes: HandedClose[] }[] };
 

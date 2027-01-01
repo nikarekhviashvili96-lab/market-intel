@@ -801,3 +801,46 @@ def test_a_stored_count_of_before_a_split_meets_a_close_on_the_day_of_the_split_
     assert beside.count_near(counts, splits, day) == (dt.date(2022, 12, 20), 100)  # on the day of the split: times four
     assert beside.count_near(counts, splits, dt.date(2022, 12, 30)) == (dt.date(2022, 12, 20), 25)  # the day before: as counted
     assert beside.count_near(((dt.date(2023, 1, 27), D(100)),), splits, day) == (dt.date(2023, 1, 27), 100)  # a later count, a close on the day: both after it
+
+
+# ------------------------------------- a quarter that assumes no second change within the year (SPEC-0027 §4o, AC-2734)
+def marked(rows: list[dict[str, Any]], item: str, end: str) -> list[dict[str, Any]]:
+    """The same quarters, one line of one quarter with the mark stage 1 gave it."""
+    return [{**row, "assumes": True} if (row["item"], row["quarter_end"]) == (item, end) else row for row in rows]
+
+
+def test_twelve_months_built_on_a_marked_quarter_carry_the_mark_and_so_does_each_multiple_of_them() -> None:
+    plain = field(asked(peers=handed(), own=own_handed(), counts=COUNTS))
+    assert all("assumes" not in plain[rid]["figures"] for rid in ("peers_ev_to_ebitda", "peers_ev_to_revenue", "peers_price_to_earnings", "own_multiples"))
+    # the company's depreciation of the second of its four quarters is marked: EBITDA is built on it, revenue and net income are not
+    own = marked(OWN, "depreciation_amortisation", QUARTERS[1][1])
+    got = field(asked(peers=handed(own=own), own=own_handed(quarters=own), counts=COUNTS))
+    said = (f"ZZFORG: the last twelve months hold a figure that assumes no second change within the year: depreciation and amortisation of the quarter "
+            f"ended {beside.in_words(dt.date.fromisoformat(QUARTERS[1][1]))}. The company's quarters table says from which amounts it is made.")
+    assert got["peers_ev_to_ebitda"]["figures"]["assumes"] == said and got["own_multiples"]["figures"]["assumes"] == said  # EV/EBITDA is the one shown
+    assert "assumes" not in got["peers_ev_to_revenue"]["figures"] and "assumes" not in got["peers_price_to_earnings"]["figures"]
+    for rid in ("peers_ev_to_ebitda", "own_multiples"):  # a warning removes no value
+        assert {key: got[rid][key] for key in ("low", "middle", "high")} == {key: plain[rid][key] for key in ("low", "middle", "high")}
+
+
+def test_a_peers_marked_quarter_is_said_with_the_peers_name_and_only_in_the_multiple_built_on_it() -> None:
+    peers = handed()
+    peers["peers"][1]["quarters"] = marked(peers["peers"][1]["quarters"], "net_income", QUARTERS[3][1])
+    got = field(asked(peers=peers))
+    assert got["peers_price_to_earnings"]["figures"]["assumes"].startswith("PEER2: the last twelve months hold a figure that assumes no second change within the year: net income of the quarter ended ")
+    assert "assumes" not in got["peers_ev_to_ebitda"]["figures"]
+
+
+def test_a_quarter_older_than_the_four_of_the_twelve_months_marks_nothing() -> None:
+    rows = beside.read_quarters(marked(OWN, "revenue", QUARTERS[0][1]), "rows")
+    assert beside.assumed(rows, ("revenue",), "ZZFORG") is not None and beside.assumed(rows, ("net_income",), "ZZFORG") is None
+    older = beside.Row("revenue", "quarter", rows[0].start - dt.timedelta(days=92), rows[0].start - dt.timedelta(days=1), D(1), None, None, True)
+    assert beside.assumed((*[row for row in rows if not row.assumes], *beside.read_quarters(OWN, "rows")[:0], older), ("revenue",), "ZZFORG") is None
+
+
+@pytest.mark.parametrize("mark", [False, "yes", 1, None])
+def test_the_mark_is_there_or_it_is_not(mark: Any) -> None:
+    rows = [{**row, "assumes": mark} if at == 0 else row for at, row in enumerate(OWN)]
+    with pytest.raises(beside.NotADocument, match="the mark of an assumption is there or it is not"):
+        beside.read_quarters(rows, "rows")
+    assert beside.read_quarters(marked(OWN, "revenue", QUARTERS[0][1]), "rows")[0].assumes and not beside.read_quarters(OWN, "rows")[0].assumes
