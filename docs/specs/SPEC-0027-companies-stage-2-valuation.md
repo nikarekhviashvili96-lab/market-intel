@@ -2,7 +2,7 @@
 id: SPEC-0027
 type: spec
 title: Companies, stage 2 — the valuation of ordinary (non-financial) US companies, made when the page is opened — the method recommended by the kind of company, the full working, Bear, Base and Bull beside today's price, what the price implies, sliders and a sensitivity table
-status: draft
+status: approved
 created: 2026-12-30
 updated: 2027-01-01
 intent: "[[intent]]"
