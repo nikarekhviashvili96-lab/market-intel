@@ -1,6 +1,7 @@
 // The cash river in the browser (SPEC-0028 REQ-2849, REQ-2850; AC-2845; D-774 point 3, D-779) on the INVENTED companies of e2e/companies-sample.ts:
-// the year, "Play" and "Pause", the table behind one press, nothing that moves for whoever asked for less motion, the wide form at
-// 1440 pixels and the upright one at 375, light and dark. The sums are tests/companies-cash-river.test.tsx's. On the builder's own
+// the year, the table behind one press, the wide form at
+// 1440 pixels and the upright one at 375, light and dark; and the movement (D-783 C): it builds itself once in view, the current runs while
+// it is in view, "Play" and "Pause", nothing that moves on paper or for whoever asked for less motion. The sums are tests/companies-cash-river.test.tsx's. On the builder's own
 // machine it also leaves the pictures the owner looks at; GitHub's run has no use for them.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -18,6 +19,8 @@ async function shot(page: Page, box: Locator, name: string) {
   // the page's own bars stay on top while it scrolls: not part of the card's picture
   await box.screenshot({ path: path.join(SHOTS, `${name}.png`), animations: "disabled", style: "header, nav, [data-testid=lab-strip], .sticky, .fixed { visibility: hidden !important; }" });
 }
+/** The end of the building, or of the change to another year: from here on the widths and places are the layout's own. */
+const settled = (box: Locator) => expect(box.locator("figure").first()).not.toHaveAttribute("data-motion", /./, { timeout: 8000 });
 /** Every text of the picture inside its box and not smaller than the page's smallest text (12 px), and no text on another. */
 const faults = (box: Locator) => box.evaluate((root) => {
   const found: string[] = [];
@@ -54,6 +57,7 @@ for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZBURN", "loss"]]) {
     for (let i = 0; i < await years.count(); i++) {
       await years.nth(i).click();
       await expect(years.nth(i)).toHaveAttribute("aria-pressed", "true");
+      await settled(river);
       if (await river.getByTestId("river-none").count()) {
         await expect(river.getByTestId("river-none")).toHaveText(/^No river for this year: .+\.$/);
         await expect(river.locator("svg")).toHaveCount(0);
@@ -69,6 +73,7 @@ for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZBURN", "loss"]]) {
     }
     expect(drawn.length, `${ticker}: years with a river`).toBeGreaterThan(0);
     await years.nth(drawn.at(-1)!).click();
+    await settled(river);
     for (const theme of ["light", "dark"]) {
       await dress(page, theme);
       expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -116,35 +121,42 @@ for (const [ticker, name] of [["ZZTOOL", "company"], ["ZZBURN", "loss"]]) {
   });
 }
 
-test("Play runs through the years and Pause stops it; nothing moves before Play, and nothing at all with less motion", async ({ page }) => {
+const moving = (box: Locator) => box.evaluate((root) => root.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+/** Everything a reader sees of the drawing: every width, place and text, with what a movement may have left on it. */
+const drawing = (box: Locator) => box.evaluate((root) => ["river-wide", "river-upright"].map((id) => root.querySelector(`[data-testid="${id}"]`)!.outerHTML.replace(/ style=""/g, "").replace(/style="width: ?([\d.]+)%;?"/g, (_, width) => `style="width: ${Number(width).toFixed(2)}%"`)).join("\n"));
+const away = (page: Page) => page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+const back = (box: Locator) => box.evaluate((root) => root.scrollIntoView({ block: "center", behavior: "instant" }));
+
+test("Play runs through the years with smooth widths and Pause stops everything; nothing at all with less motion", async ({ page }) => {
   await logIn(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/companies/ZZTOOL");
   const river = card(page);
-  await river.scrollIntoViewIfNeeded();
   const figure = river.getByTestId("cash-river");
-  const play = river.getByTestId("river-play");
-  const moving = () => river.evaluate((root) => root.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+  const [play, pause] = [river.getByTestId("river-play"), river.getByTestId("river-pause")];
+  await back(river);
+  await settled(river);
   await expect(play).toHaveText("Play");
-  expect(await moving()).toBe(0);
   const last = await figure.getAttribute("data-year");
   await play.click();
-  await expect(play).toHaveText("Pause");
   await expect(figure).toHaveAttribute("data-playing", "yes");
   const first = await figure.getAttribute("data-year");
   expect(first).not.toBe(last); // from the last year it starts again at the first
-  expect(await moving()).toBeGreaterThan(0);
+  expect(await moving(river)).toBeGreaterThan(0);
   await expect(figure).not.toHaveAttribute("data-year", first!, { timeout: 6000 });
-  await play.click();
-  await expect(play).toHaveText("Play");
+  await pause.click();
+  await expect(figure).toHaveAttribute("data-playing", "no");
   const paused = await figure.getAttribute("data-year");
-  expect(await moving()).toBe(0);
+  expect(await moving(river)).toBe(0);
+  const stood = await drawing(river);
   await page.waitForTimeout(3200);
   await expect(figure).toHaveAttribute("data-year", paused!);
-  // run to the end: it stops by itself on the last year
+  expect(await drawing(river)).toBe(stood);
+  // run to the end: the years stop by themselves on the last one, and the current goes on
   await play.click();
   await expect(figure).toHaveAttribute("data-year", last!, { timeout: 20_000 });
-  await expect(play).toHaveText("Play", { timeout: 6000 });
+  await expect(figure).toHaveAttribute("data-playing", "no", { timeout: 6000 });
+  expect(await moving(river)).toBeGreaterThan(0);
   // the keyboard: a year by Enter
   await river.locator("[data-river-year]").first().focus();
   await page.keyboard.press("Enter");
@@ -152,14 +164,140 @@ test("Play runs through the years and Pause stops it; nothing moves before Play,
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(play).toBeDisabled();
+  await expect(pause).toBeDisabled();
   await expect(river.getByTestId("river-still")).toContainText("less motion");
-  expect(await moving()).toBe(0);
+  expect(await moving(river)).toBe(0);
   const now = await figure.getAttribute("data-year");
   await page.waitForTimeout(3200);
   await expect(figure).toHaveAttribute("data-year", now!);
   // the years and the table still answer
   await river.locator("[data-river-year]").last().click();
   await expect(figure).toHaveAttribute("data-year", last!);
+  await expect(figure).not.toHaveAttribute("data-motion", /./);
+});
+
+test("Pause also stops a light that is just fading in with a new year", async ({ page }) => {
+  await logIn(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/companies/ZZTOOL");
+  const river = card(page);
+  await expect(river.getByTestId("river-pause")).toBeVisible();
+  await page.waitForLoadState("networkidle"); // the page has its full height and the river's own code
+  await back(river);
+  await expect.poll(() => moving(river), { timeout: 12_000 }).toBeGreaterThan(0); // it has been seen, and something moves
+  await settled(river); // it is built, and the current runs
+  await expect(river.locator("figure").first()).toHaveClass(/river-run/);
+  const fading = () => river.evaluate((root) => root.getAnimations({ subtree: true }).filter((a) => a instanceof CSSTransition && a.playState === "running").length);
+  // the fade and the press in one go, so that a slow machine and a fast one see the same moment
+  const before = await river.evaluate((root) => {
+    const light = root.querySelector<SVGElement>(".river-streak")!;
+    void getComputedStyle(light).opacity; // the browser knows where the fade begins
+    light.style.opacity = "0";
+    const begun = light.getAnimations().filter((a) => a instanceof CSSTransition).length;
+    root.querySelector<HTMLElement>('[data-testid="river-pause"]')!.click();
+    return begun;
+  });
+  expect(before).toBe(1); // it does fade while the river runs
+  await expect(river.getByTestId("river-pause")).toHaveAttribute("aria-disabled", "true");
+  expect(await fading()).toBe(0);
+  expect(await moving(river)).toBe(0);
+});
+
+for (const width of [1440, 375]) {
+  test(`the river builds itself once when it comes into view, to the exact figures and without moving the page; ${width} px`, async ({ page }) => {
+    await logIn(page);
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 1000 });
+    await page.goto("/companies/ZZTOOL");
+    const river = card(page);
+    const figure = river.getByTestId("cash-river");
+    await expect(river.getByTestId("river-pause")).toBeVisible();
+    await page.waitForLoadState("networkidle"); // the river's own code has come
+    // out of view: as the server drew it, and nothing moves
+    expect(await river.evaluate((root) => root.getAnimations({ subtree: true }).length)).toBe(0);
+    const exact = await drawing(river);
+    const height = await river.evaluate((el) => el.getBoundingClientRect().height);
+    await back(river);
+    await expect(figure).toHaveAttribute("data-motion", "build");
+    // in the middle of it: another picture for the eye, the exact texts in the page, the same space, and something to press
+    await expect(river.locator("[data-counting]").first()).toBeAttached();
+    expect(await drawing(river)).not.toBe(exact);
+    const texts = await river.locator(`[data-testid="river-${width === 375 ? "upright" : "wide"}"] [data-amount]`).evaluateAll((all) => all.map((el) => el.textContent));
+    for (const text of texts) expect(exact).toContain(`>${text}<`);
+    expect(await river.evaluate((el) => el.getBoundingClientRect().height)).toBe(height);
+    await expect(river.getByTestId("river-pause")).toBeEnabled();
+    await settled(river);
+    expect(await drawing(river)).toBe(exact);
+    expect(await river.evaluate((el) => el.getBoundingClientRect().height)).toBe(height);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // the current: while it is in view, and not out of it
+    expect(await moving(river)).toBeGreaterThan(0);
+    await away(page);
+    await expect.poll(() => moving(river)).toBe(0);
+    await back(river);
+    await expect.poll(() => moving(river)).toBeGreaterThan(0);
+    await expect(figure).not.toHaveAttribute("data-motion", /./);
+    expect(await drawing(river)).toBe(exact);
+    // "Pause" stops the current, and it stays stopped on coming back
+    await river.getByTestId("river-pause").click();
+    expect(await moving(river)).toBe(0);
+    await away(page);
+    await back(river);
+    await page.waitForTimeout(300);
+    expect(await moving(river)).toBe(0);
+  });
+
+  test(`Pause, paper and less motion in the middle of the building leave the finished picture at once; ${width} px`, async ({ page }) => {
+    await logIn(page);
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 1000 });
+    const river = card(page);
+    const figure = river.getByTestId("cash-river");
+    for (const stop of ["pause", "print", "less"]) {
+      await page.emulateMedia({ media: "screen", reducedMotion: "no-preference" });
+      await page.goto("/companies/ZZTOOL");
+      await expect(river.getByTestId("river-pause")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const exact = await drawing(river);
+      await back(river);
+      await expect(figure).toHaveAttribute("data-motion", "build");
+      if (stop === "pause") await river.getByTestId("river-pause").click();
+      else await page.emulateMedia(stop === "print" ? { media: "print" } : { reducedMotion: "reduce" });
+      await expect(figure, stop).not.toHaveAttribute("data-motion", /./, { timeout: 500 });
+      expect(await drawing(river), stop).toBe(exact);
+      expect(await moving(river), stop).toBe(0);
+    }
+    // asked for less motion before the page opened: nothing ever moves
+    await page.goto("/companies/ZZTOOL");
+    await expect(river.getByTestId("river-still")).toBeVisible();
+    await back(river);
+    await page.waitForTimeout(400);
+    await expect(figure).not.toHaveAttribute("data-motion", /./);
+    expect(await moving(river)).toBe(0);
+  });
+}
+
+test("left by a link in the middle of the building, and back: the finished picture, not the half-built one", async ({ page }) => {
+  await logIn(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/companies/ZZTOOL");
+  const river = card(page);
+  const figure = river.getByTestId("cash-river");
+  await expect(river.getByTestId("river-pause")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const exact = await drawing(river);
+  // the same page comes back, not a new one: a mark on it tells
+  await figure.evaluate((el) => { el.dataset.mark = "kept"; });
+  await back(river);
+  await expect(river.locator("[data-counting]").first()).toBeAttached();
+  await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href="/companies"]')!.click());
+  await expect(page).toHaveURL(/\/companies$/);
+  await expect(river.filter({ visible: true })).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/companies\/ZZTOOL$/);
+  await expect(figure).toBeVisible();
+  await expect(figure).toHaveAttribute("data-mark", "kept");
+  await expect(figure).not.toHaveAttribute("data-motion", /./);
+  await expect(river.locator("[data-counting]")).toHaveCount(0);
+  expect(await drawing(river)).toBe(exact);
 });
 
 // ---- "Money flow" in the lab (REQ-2850): the same picture for the ten forecast years, on what the real engine said (tests/fixtures/valuation-lab-sample.json)
@@ -198,6 +336,7 @@ test("Money flow in the lab: the forecast years of the case on the screen, every
     await expect(card.getByTestId(wide ? "river-upright" : "river-wide")).toBeHidden();
     expect(await shown(wide)).toEqual(texts(cases.base.forecast.years[0]));
     await card.locator('[data-river-year="y5"]').click();
+    await settled(card);
     expect(await shown(wide)).toEqual(texts(cases.base.forecast.years[4]));
     expect(await faults(card), `lab, ${width}`).toEqual([]);
     if (!wide) expect(await card.locator("button").evaluateAll((buttons) => buttons.filter((b) => b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5).map((b) => b.textContent))).toEqual([]);
@@ -217,6 +356,22 @@ test("Money flow in the lab: the forecast years of the case on the screen, every
     await page.locator('input[type="radio"][value="bear"]').click();
     await expect(figure).toHaveAttribute("data-year", "y1");
     expect(await shown(wide)).toEqual(texts(cases.bear.forecast.years[0]));
+    // "Pause" holds over another case and over a tab that was left
+    await back(card);
+    await expect.poll(() => moving(card)).toBeGreaterThan(0);
+    await card.getByTestId("river-pause").click();
+    await page.locator('input[type="radio"][value="bull"]').click();
+    await expect(card).toContainText("in Bull");
+    await back(card);
+    await page.waitForTimeout(500);
+    expect(await moving(card), "another case").toBe(0);
+    await page.getByRole("tab", { name: "Forecast" }).click();
+    await page.getByRole("tab", { name: "Money flow" }).click();
+    await back(card);
+    await page.waitForTimeout(500);
+    expect(await moving(card), "the tab again").toBe(0);
+    await card.getByTestId("river-play").click();
+    await expect.poll(() => moving(card)).toBeGreaterThan(0);
   }
 });
 
@@ -248,6 +403,7 @@ test("Money flow with a free cash flow below nought: the money from outside unde
       ? await card.locator("[data-node]").evaluateAll((nodes) => nodes.map((g) => [...g.querySelectorAll("text")].map((t) => t.textContent).join(" ")))
       : await card.locator("ol li > span:first-child").evaluateAll((rows) => rows.map((row) => [...row.children].map((c) => c.textContent).join(" ")))).sort();
     expect(shown).toEqual(texts);
+    await settled(card);
     // the sign stands once, in the name; and the sentence on the one point that is a sum the engine never writes
     await expect(card.getByTestId(wide ? "river-wide" : "river-upright")).not.toContainText("\u2212");
     await expect(card.getByTestId("river-note").first()).toContainText("The engine has no line of its own for this sum");

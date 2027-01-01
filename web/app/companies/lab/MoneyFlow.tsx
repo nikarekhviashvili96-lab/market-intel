@@ -27,7 +27,7 @@ export default function MoneyFlow({ views, which, old, only }: { views: LabViews
         // while a new answer is on its way the lab says above that the values are from before the change; the block is marked as the other views are
         <div className={cn(old && "text-ink-3")} data-old={old ? "" : undefined}>
           {/* the case is the key: another case starts again at its own first year */}
-          <CashRiver key={which} years={years} what="Forecast year" unit="Amounts as in the table of Forecast." testid="money-flow" first />
+          <CashRiver key={which} years={years} what="Forecast year" unit="Amounts as in the table of Forecast." testid="money-flow" first paper={only !== undefined} />
           {only === null && one ? <p className="type-meta mt-2 text-ink-2">{PAPER.noYear(one.name)}</p> : null}
         </div>
       ) : (

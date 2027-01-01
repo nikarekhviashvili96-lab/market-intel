@@ -2,7 +2,7 @@
 // makes the river of one year from amounts that are already stored or already calculated by the engine, proves that what flows into
 // each point equals what flows out, and lays the picture out. It is the one place where the page's code adds and subtracts amounts,
 // and it does so in whole units of the smallest decimal place (BigInt), never in floating point: a sum is exact or the year has no river.
-// app/companies/CashRiver.tsx only draws what stands here; tests/companies-cash-river.test.tsx holds every point of every year.
+// app/companies/CashRiver.tsx only draws what stands here and ./river-motion.ts moves it; tests/companies-cash-river.test.tsx holds every point of every year.
 
 export type Tone = "ink" | "a" | "b" | "c";
 /** Where a point's name stands: above it, left or right of it, or left of it on its own flow ("inside": the costs, whose right side other flows cross). */
@@ -218,7 +218,7 @@ export const HAIRLINE = 1.5;
 const COLUMN_X = [24, 290, 520, 700];
 const [TOP, ROOM, LABEL, GAP] = [46, 340, 36, 12];
 export type DrawnNode = { id: string; label: string; text: string; tone: Tone; side: Side; x: number; y: number; h: number; hairline: boolean };
-export type DrawnLink = { id: string; d: string; /** The middle of the flow where it leaves its point and where it arrives. */ y1: number; y2: number; width: number; tone: Tone; hairline: boolean; from: string; to: string; text: string; /** A name stands on this flow, so no streak runs through it. */ named: boolean };
+export type DrawnLink = { id: string; d: string; /** The middle of the flow where it leaves its point and where it arrives. */ x1: number; y1: number; x2: number; y2: number; width: number; tone: Tone; hairline: boolean; from: string; to: string; text: string; /** A name stands on this flow, so no streak runs through it. */ named: boolean };
 export type Picture = {
   height: number;
   /** Pixels for one unit of the amounts: every width in the picture is its amount times this, but a hairline. */
@@ -234,6 +234,10 @@ export type Picture = {
   behind: string[];
 };
 const fixed = (n: number): string => String(Math.round(n * 100) / 100);
+/** The line of a flow from one place to another. */
+export const curve = (x1: number, y1: number, x2: number, y2: number): string => `M${fixed(x1)},${fixed(y1)} C${fixed((x1 + x2) / 2)},${fixed(y1)} ${fixed((x1 + x2) / 2)},${fixed(y2)} ${fixed(x2)},${fixed(y2)}`;
+/** Where the name of a point is written (its amount stands 18 under it), and which end of the text stands there. */
+export const labelAt = ({ x, y, h, side }: Pick<DrawnNode, "x" | "y" | "h" | "side">): [x: number, y: number, anchor: "start" | "end"] => (side === "above" ? [x, y - 26, "start"] : side === "right" ? [x + 20, y + h / 2 - 4, "start"] : [x - 10, y + h / 2 - 4, "end"]);
 
 /** The picture of one river. `write` turns an exact decimal into the text the page shows; it is the only thing that rounds, and only for the eye. */
 export function drawRiver(river: River, write: (decimal: string) => string, said: Record<string, string> = {}): Picture {
@@ -279,8 +283,7 @@ export function drawRiver(river: River, write: (decimal: string) => string, said
     // hairlines are thicker than their amounts, so a row of them could run past the end of its point: none starts lower than its point lets it
     const within = (point: DrawnNode, start: number) => point.y + Math.max(0, Math.min(start, point.h - w)) + w / 2;
     const [x1, x2, y1, y2] = [from.x + BAR, to.x, within(from, startOf.get(link)!), within(to, at)];
-    const mid = (x1 + x2) / 2;
-    return { id: `${link.from}-${link.to}`, d: `M${fixed(x1)},${fixed(y1)} C${fixed(mid)},${fixed(y1)} ${fixed(mid)},${fixed(y2)} ${fixed(x2)},${fixed(y2)}`, y1, y2, width: w, tone: !river.links.some((l) => l.from === link.to) || from.tone === "ink" ? to.tone : from.tone, hairline: number(link.amount) * perUnit < HAIRLINE, from: from.label, to: to.label, text: text(link.amount, link.to, link.from), named: to.side === "inside" };
+    return { id: `${link.from}-${link.to}`, d: curve(x1, y1, x2, y2), x1, y1, x2, y2, width: w, tone: !river.links.some((l) => l.from === link.to) || from.tone === "ink" ? to.tone : from.tone, hairline: number(link.amount) * perUnit < HAIRLINE, from: from.label, to: to.label, text: text(link.amount, link.to, link.from), named: to.side === "inside" };
   });
   const largest = Math.max(...river.nodes.map((n) => number(n.amount)));
   const hair = [...drawn.values()].some((n) => n.hairline) || links.some((l) => l.hairline);
