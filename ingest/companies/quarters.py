@@ -273,6 +273,20 @@ def _changes_the_year_before(figures: Figures, given: Figure, segment: str | Non
     return told
 
 
+def _left_out_with_a_change(newest_first: list[Figure], periods: tuple[Any, Any], names: frozenset[tuple[int, str]]) -> frozenset[tuple[int, str]] | None:
+    """A report that does not give every one of `names` falls out of a reading under them. Where it gives some of them, for the same
+    period, with an amount no report inside the reading gives, it shows a change that must not fall away: the names it shares. None:
+    no report left out shows one."""
+    for one in newest_first:
+        shared = names & one.amounts.keys()
+        if not shared or shared == names:
+            continue
+        inside = {_under(other, shared) for other in next(given for given in periods if one in given) if names <= other.amounts.keys()}
+        if inside and _under(one, shared) not in inside:
+            return shared
+    return None
+
+
 def _like_against_like(figures: Figures, line: Line, start: dt.date, end: dt.date, upto: dt.date, segment: str | None, how: str, old: str,
                        names: tuple[str, str], earlier_restated: bool = False) -> Amount | str | None:
     """The larger period (`start` to `end`) less the earlier part (`start` to `upto`), both read under the same names of the source
@@ -284,10 +298,16 @@ def _like_against_like(figures: Figures, line: Line, start: dt.date, end: dt.dat
     if not all(one.amounts for one in (*wholes, *parts)):
         return None  # a report's amounts under each name are not known: it could hide a change, and nothing is judged name by name
     newest_first = sorted([*wholes, *parts], key=lambda one: (one.document.filed, one.document.amends, one.document.id), reverse=True)
-    for reading in dict.fromkeys(frozenset(one.amounts) for one in newest_first if one.amounts):
+    readings = list(dict.fromkeys(frozenset(one.amounts) for one in newest_first if one.amounts))
+    while readings:
+        reading = readings.pop(0)
         whole = [(one, value) for one in wholes if (value := _under(one, reading)) is not None]  # the oldest filing first
         part = [(one, value) for one in parts if (value := _under(one, reading)) is not None]
         if not whole or not part:
+            continue
+        hidden = _left_out_with_a_change(newest_first, (wholes, parts), reading)
+        if hidden:  # fewer names, and both periods share them: the report that shows the change is then read too
+            readings.insert(0, hidden)
             continue
         gave_whole, gave_part = ({value: one for one, value in reversed(given)} for given in (whole, part))  # each amount → the first report that gave it
         first, later = (whole[0][1], part[0][1]), (whole[-1][1], part[-1][1])

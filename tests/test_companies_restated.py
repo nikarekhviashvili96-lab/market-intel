@@ -8,6 +8,7 @@ code of commit cd9b8eb6: never new code against new code."""
 
 from __future__ import annotations
 
+import itertools
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -95,6 +96,40 @@ def test_a_change_under_the_newest_names_is_not_dropped_by_reading_older_names()
     last = document("annual-2027", "2028-02-09")
     again = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, Depreciation=410), given(line, last, WHOLE_YEAR, Depreciation=415))
     assert again.value is None and again.reason.endswith("later reports changed it more than once")
+
+
+def test_a_change_is_not_dropped_where_the_later_report_drops_one_name_and_adds_another() -> None:
+    # as above, but the later report gives the year as Depreciation 410 and a name of its own, 5: no report names Depreciation alone
+    line = "depreciation_amortisation"
+    nine = given(line, NINE, NINE_MONTHS, Depreciation=290, AmortizationOfIntangibleAssets=20)
+    own = (given(line, YEAR, WHOLE_YEAR, Depreciation=400, AmortizationOfIntangibleAssets=25), nine)
+    got = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, Depreciation=410, Other=5))
+    assert got.value is None and "400 million as first reported and 410 million as given later" in got.reason and "110 million or 120 million" in got.reason
+    last = document("annual-2027", "2028-02-09")
+    again = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, Depreciation=410, Other=5), given(line, last, WHOLE_YEAR, Depreciation=415, Other=5))
+    assert again.value is None and again.reason.endswith("later reports changed it more than once")
+    # the change may lie in the nine months, and the year may be repeated as it was
+    other_way = fourth(line, *own, given(line, NINE_LATER, NINE_MONTHS, Depreciation=300, Other=5))
+    assert other_way.value is None and "110 million or 100 million" in other_way.reason
+    # a later report that repeats the shared name unchanged hides nothing: both names stand, 425 - 310 = 115
+    same = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, Depreciation=400, Other=5))
+    assert millions(same.value) == 115 and MARK not in same.note
+
+
+def test_no_mix_of_names_hides_a_change_of_one_of_the_two_periods() -> None:
+    """Every choice of names for one later report of the year: where it gives a name of the first reports with another amount, the place is empty."""
+    line, first = "depreciation_amortisation", {"Depreciation": 400, "AmortizationOfIntangibleAssets": 25}
+    own = (given(line, YEAR, WHOLE_YEAR, **first), given(line, NINE, NINE_MONTHS, Depreciation=290, AmortizationOfIntangibleAssets=20))
+    seen = 0
+    for choice in itertools.product((None, 0, 10), (None, 0, 3), (None, 5)):
+        told = {name: first[name] + by for name, by in zip(first, choice[:2], strict=True) if by is not None} | ({"Other": 5} if choice[2] else {})
+        if not told:
+            continue
+        got = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, **told))
+        changed = any(by for by in choice[:2])
+        assert (got.value is None) == changed, (choice, got.reason or got.note)
+        seen += 1
+    assert seen == 17
 
 
 # ── (b) both amounts changed by later reports ──
