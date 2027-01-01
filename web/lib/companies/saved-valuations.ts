@@ -53,9 +53,8 @@ export type Named = { is: "none" } | { is: "added"; name: string } | { is: "fail
 export type Kept =
   /** The tables are not there: the change of the database has not been made. The lab is then as it was before, and says nothing of keeping. */
   | { is: "off" }
-  /** `again`: the same valuation was kept on this day already, and no second row was made. `otherEngine`: by another version of the
-   *  calculation, so its figures may differ from those on the screen. `on`: the day, as year-month-day. */
-  | { is: "kept"; id: string; on: string; again: boolean; otherEngine: boolean; named: Named }
+  /** `again`: the same valuation was kept on this day already, and no second row was made. `on`: the day, as year-month-day. */
+  | { is: "kept"; id: string; on: string; again: boolean; named: Named }
   | { is: "not kept"; why: string }
   /** No answer came, so the page cannot say which of the two it is. */
   | { is: "unknown" };
@@ -72,7 +71,7 @@ function keptOf(raw: unknown): Kept | null {
   if (raw.is !== "kept" || typeof raw.id !== "string" || typeof raw.on !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw.on) || !isRecord(raw.named)) return null;
   const { is, name, why } = raw.named;
   const named: Named | null = is === "none" ? { is } : is === "added" && typeof name === "string" ? { is, name } : is === "failed" && typeof why === "string" ? { is, why } : null;
-  return named && { is: "kept", id: raw.id, on: raw.on, again: raw.again === true, otherEngine: raw.otherEngine === true, named };
+  return named && { is: "kept", id: raw.id, on: raw.on, again: raw.again === true, named };
 }
 
 /** Asks the server to keep the valuation on the screen: the owner's inputs, the methods and the print of the answer shown; no figure is
@@ -102,11 +101,10 @@ export const KEPT_WORDS = {
   lines(kept: Exclude<Kept, { is: "off" }>): { text: string; bad: boolean }[] {
     if (kept.is === "unknown") return [{ text: "No answer came, so it is not known whether this valuation was kept. \u201cSave my case\u201d asks again; nothing is kept twice.", bad: true }];
     if (kept.is === "not kept") return [{ text: `This valuation could not be kept: ${stop(kept.why)}`, bad: true }];
-    const { on, again, otherEngine, named } = kept;
+    const { on, again, named } = kept;
     const as = named.is === "added" ? ` as \u201c${named.name}\u201d` : "";
     return [
       { text: again && !as ? `Already kept on ${formatDate(on)}; no second one was made.` : `Kept on ${formatDate(on)}${as}.`, bad: false },
-      ...(otherEngine ? [{ text: "It was kept by another version of the calculation, so its figures may differ from those on the screen.", bad: true }] : []),
       ...(named.is === "failed" ? [{ text: `The valuation is kept, but not its name: ${stop(named.why)} \u201cSave my case\u201d tries the name again.`, bad: true }] : []),
     ];
   },

@@ -129,7 +129,7 @@ const counts = () => [rows().length, names().length];
 describe("what one \"Generate\" keeps (REQ-2846)", () => {
   it("one row with the whole result, the request, what stands beside, the versions, and the printed values", async () => {
     const { said } = await keep();
-    expect(said).toEqual({ is: "kept", id: rows()[0].id, on: "2026-03-02", again: false, otherEngine: false, named: { is: "none" } });
+    expect(said).toEqual({ is: "kept", id: rows()[0].id, on: "2026-03-02", again: false, named: { is: "none" } });
     expect(counts()).toEqual([1, 0]);
     const [{ request, result, beside, fingerprint, ...row }] = rows();
     const { cases } = readLabValuation(forPage(LAB.whole));
@@ -176,6 +176,16 @@ describe("what one \"Generate\" keeps (REQ-2846)", () => {
     await keep();
     expect(rows()[0]).toMatchObject({ report_source_id: "0001-26-000012", report_filed: "2026-02-20" });
   });
+  it("a quarterly report that is stored, but whose figures the valuation did not get, is not claimed", async () => {
+    db.tables.documents.push(paper("0001-26-000050", "2026-05-02", { period_end: "2026-03-31" }));
+    await keep();
+    expect(rows()[0]).toMatchObject({ report_source_id: "0001-26-000002" });
+    // once the stored inputs hold the count on its cover, it was read
+    const document = SAMPLE.ZZFORG.request.document as { counts: { day: string; shares: string }[] };
+    db.tables.valuation_inputs_current = [{ company_id: COMPANY, document: { ...document, counts: [...document.counts, { day: "2026-04-24", shares: "100" }] } }];
+    await keep();
+    expect(rows()[1]).toMatchObject({ report_source_id: "0001-26-000050" });
+  });
 });
 
 describe("the same makes no second row (section 4j)", () => {
@@ -208,17 +218,30 @@ describe("the same makes no second row (section 4j)", () => {
     expect([dayOfPress(new Date("2026-03-01T20:00:00Z")), dayOfPress(new Date("2026-03-01T19:59:59Z"))]).toEqual(["2026-03-02", "2026-03-01"]);
   });
   it("the order of the fields and noughts that say nothing make no difference; the company and the rules do", () => {
-    const one = { company: "a", methods: ["dcf", "peers"] as const, day: "2026-03-02", request: { document: { a: 1, b: [1, 2] }, market: { close: "1", today: "x" }, values: { base: { growth: "8.10" }, bull: { growth: "10" } } } };
+    const one = { company: "a", methods: ["dcf", "peers"] as const, day: "2026-03-02", answer: { a: "1", b: "2" }, request: { document: { a: 1, b: [1, 2] }, market: { close: "1", today: "x" }, values: { base: { growth: "8.10" }, bull: { growth: "10" } } } };
     const print = fingerprintOf(one);
     expect(fingerprintOf({ ...one, methods: ["peers", "dcf"], request: { values: { bull: { growth: "10" }, base: { growth: "8.1" } }, market: { today: "y", close: "1" }, document: { b: [1, 2], a: 1 } } })).toBe(print);
-    const others = [{ ...one, company: "b" }, { ...one, rules: 99 }, { ...one, request: { ...one.request, document: { a: 1, b: [2, 1] } } }, { ...one, request: { ...one.request, values: { base: { growth: "8.1" }, bull: { growth: "1" } } } }].map(fingerprintOf);
-    expect(new Set([print, ...others]).size).toBe(5);
+    const others = [{ ...one, company: "b" }, { ...one, answer: { a: "1", b: "3" } }, { ...one, rules: 99 }, { ...one, request: { ...one.request, document: { a: 1, b: [2, 1] } } }, { ...one, request: { ...one.request, values: { base: { growth: "8.1" }, bull: { growth: "1" } } } }].map(fingerprintOf);
+    expect(new Set([print, ...others]).size).toBe(6);
   });
-  it("kept today by another version of the calculation: no second row, and the answer says so", async () => {
+  it("another version of the calculation on the same day: one row while its answer is the same, and a row of its own for another answer", async () => {
     await keep();
     engine = "f".repeat(16);
-    expect((await keep()).said).toMatchObject({ again: true, otherEngine: true });
+    expect((await keep()).said).toMatchObject({ again: true });
     expect(rows()).toHaveLength(1);
+    whole = { ...whole, warnings: "another sentence" };
+    expect((await keep({ name: "My case" })).said).toMatchObject({ is: "kept", again: false, id: rows()[1].id });
+    expect((rows()[1].result as Row).warnings).toBe("another sentence"); // the name stands at what was on the screen
+    expect(names()).toMatchObject([{ valuation_id: rows()[1].id }]);
+  });
+  it("one day of Tbilisi, but the answer counts its days by London's: what was on the screen is what is kept", async () => {
+    vi.setSystemTime(new Date("2026-03-01T21:00:00Z"));
+    whole = { ...whole, warnings: "the price is 1 day old" };
+    await keep();
+    vi.setSystemTime(new Date("2026-03-02T09:00:00Z"));
+    whole = { ...whole, warnings: "the price is 2 days old" };
+    expect((await keep()).said).toMatchObject({ again: false });
+    expect(rows().map((row) => (row.result as Row).warnings)).toEqual(["the price is 1 day old", "the price is 2 days old"]);
   });
 });
 
@@ -274,7 +297,7 @@ describe("nothing is kept", () => {
   it("when what is stored has changed since the screen: the server's figures would be others", async () => {
     const print = await onScreen();
     whole = { ...whole, price_day: "another day" };
-    expect((await keep({ print })).said).toMatchObject({ is: "not kept", why: expect.stringContaining("has changed") });
+    expect((await keep({ print })).said).toMatchObject({ is: "not kept", why: expect.stringContaining("comes out differently now") });
     expect(counts()).toEqual([0, 0]);
   });
   it("when the calculation names no version, or no report is stored", async () => {

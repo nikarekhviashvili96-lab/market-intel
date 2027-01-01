@@ -38,12 +38,12 @@ export async function POST(request: Request) {
     if (!owner) return notFound();
     const inputs = await storedInputs(supabase, company);
     if (!inputs) return no(409, "the inputs of this company are not ready yet");
-    const about = await aboutOf(supabase, company, inputs.document);
+    const about = await aboutOf(supabase, company, inputs);
     if (!about?.report) return notKept("no report of this company is stored that it could name");
     // it is not broken off when the page is left: the press was made
     const done = await calculate({ origin, cookie, inputs, mine, years, lab, stop: new AbortController().signal });
     if (!done.ok) return no(502, done.why);
-    if (printOf(done.raw) !== sent.print) return notKept("what is stored of this company has changed since it was calculated. \u201cGenerate valuation\u201d makes it anew");
+    if (printOf(done.raw) !== sent.print) return notKept("this valuation comes out differently now than when it was calculated: what is stored, the day or the calculation has changed. \u201cGenerate valuation\u201d makes it anew");
     const row = rowOf({ company, methods, day: dayOfPress(), inputs, done, valuation: readLabValuation(done.answer), named: about.named, report: about.report });
     if ("why" in row) return notKept(row.why as string);
     const added = await addRow(supabase, owner, row);
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     if ("why" in added) return notKept(added.why);
     // the result stands from here on: whatever happens to the name, the answer says that it is kept
     const named = name === null ? ({ is: "none" } as const) : await addName(supabase, owner, added.row.id, name).catch(() => ({ is: "failed", why: "the database did not answer" }) as const);
-    return say({ is: "kept", id: added.row.id, on: added.row.kept_on, again: added.again, otherEngine: added.row.engine_version !== row.engine_version, named });
+    return say({ is: "kept", id: added.row.id, on: added.row.kept_on, again: added.again, named });
   } catch {
     return notKept("the database did not answer");
   }

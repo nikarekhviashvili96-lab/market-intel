@@ -10,7 +10,7 @@ import { FAKE_URL } from "./fake-supabase";
 import { logIn } from "./session";
 
 const WHOLE = (JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-sample.json"), "utf8")) as { whole: object }).whole;
-const KEPT = { is: "kept", id: "00000000-0000-4000-8000-000000000001", on: "2026-03-02", again: false, otherEngine: false, named: { is: "none" } };
+const KEPT = { is: "kept", id: "00000000-0000-4000-8000-000000000001", on: "2026-03-02", again: false, named: { is: "none" } };
 type Sent = { mine: object; methods: string[]; print: string; name?: string };
 
 async function generate(page: Page) {
