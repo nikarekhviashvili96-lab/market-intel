@@ -458,6 +458,17 @@ are in `ingest/valuation_inputs/settings.json` (version 3); nothing of this is l
   Margin" 13.14% (`…/datafile/margin.html`; "Total Market" 12.82%); "Unlevered beta corrected for cash" 0.90
   (`…/datafile/Betas.html`; "Total Market" 0.76).
 
+**Two rules that decide when a row of these tables is asked at all** (the owner, 2027-01-01; SPEC-0027 §4b and §4n;
+`ingest/valuation_inputs/rules.py`):
+
+- *The limit of 10.* A company's own sales to capital above 10 takes 10, the limit itself, in all three cases; the
+  industry's row is not asked, so that 10.1 does not fall below 9.9. The row stands in only where the own figures give
+  fewer than three yearly values or a Base not above zero.
+- *Equity-method investments.* Where their amount is not reported for every balance sheet in use (back from year 0 while
+  net operating assets and long-term investments are stored, at most six), it is taken out of invested capital in no
+  year and the whole line of long-term investments is added in the bridge, once. All years are then measured alike, and
+  no year of sales to capital is lost that would have sent the company to the industry's row.
+
 **Not verified:** how the five-year growth of a group is made (of the added-up revenue, or an average of the companies' own
 rates: `variable.htm` defines a historical growth rate for earnings per share only); whether the capital under "Sales/
 Invested Capital" is of one day or an average; that the groups' rows hold the same companies as in §9; the figures were not
