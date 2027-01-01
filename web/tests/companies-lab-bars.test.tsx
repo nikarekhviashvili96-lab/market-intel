@@ -176,6 +176,18 @@ describe("the press from a missing value to its slider (D-783)", () => {
   it("with Base open, the button's own press opens Bear, the first case without the value, before the jump", () => {
     expect(press(["bear", "bull"], "base")).toEqual({ opened: ["bear"], names: "Go to Operating margin reached" });
   });
+  it("Base is called a careful case and why, in one sentence, only where Base has a value (D-789 point 4)", () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    const shown = (without: Name[]) => {
+      render(<WorkingFrame><Summary valuation={lacking(without)} views={views} which="base" bars={[]} implied={false} old={false} /></WorkingFrame>);
+      const text = screen.queryByTestId("lab-careful")?.textContent ?? null;
+      cleanup();
+      return text;
+    };
+    expect(shown([])).toBe("Base, as suggested, is a careful case for a company that earns more than its capital costs: after year 10 its new investments earn only that cost.");
+    expect(shown(["base"])).toBeNull();
+    vi.unstubAllGlobals();
+  });
   it("the second press, when Bear is filled and open: Bull; and a case that lacks the value and is open already stays", () => {
     expect(press(["bull"], "bear").opened).toEqual(["bull"]);
     expect(press(["bear", "bull"], "bull").opened).toEqual([]);

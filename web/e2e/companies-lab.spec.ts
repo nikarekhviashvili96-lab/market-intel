@@ -329,6 +329,12 @@ test("every empty state: a failed request, a value below nought, a case without 
   await tab(page, "Scenarios").click();
   const field = page.getByTestId("lab-field");
   await expect(field.locator("[data-bar=price_range_52_weeks] [data-shape]")).toHaveCount(1);
+  // the two kinds of bars are never one colour, in the light and in the dark view (D-789 point 5)
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    const colour = (id: string) => field.locator(`[data-bar=${id}] [data-shape]`).evaluate((shape) => getComputedStyle(shape).backgroundColor);
+    expect(await colour("price_range_52_weeks"), theme).not.toBe(await colour("dcf_cases"));
+  }
   await expect(field.locator("[data-bar=price_range_52_weeks] [data-middle]")).toHaveCount(0);
   await tab(page, "Multiples").click();
   await expect(page.getByTestId("lab-multiples").locator("[data-bar=peers_ev_to_ebitda] [data-shape]")).toHaveCount(1);
