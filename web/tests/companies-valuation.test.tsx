@@ -166,10 +166,12 @@ describe("the words", () => {
   });
 
   it("a value that is missing says which input and what to do", () => {
-    expect(noValue(read("ZZLOSS"))).toEqual([{ why: "No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.", todo: "Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value." }]);
+    expect(noValue(read("ZZLOSS"))).toEqual([{ why: "No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.", todo: "Set \u201cOperating margin reached\u201d for Bear and Bull below to see a value.", slider: "margin" }]);
     const [none] = noValue(read("NOGROUP"));
     expect(none.why).toContain("No value for Bear, Base and Bull: the beta without debt is missing: no industry group is named");
     expect(none.todo).toBe("Set \u201cCost of capital\u201d below to see a value.");
+    // the slider that gives the value is named, so that the lab can lead to it by one press
+    expect(none.slider).toBe("wacc_direct");
     expect(read("NOGROUP", { shared: { wacc_direct: "9" } }).cases!.base.value).not.toBeNull(); // and that is true
   });
 

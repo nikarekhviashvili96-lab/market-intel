@@ -8,8 +8,7 @@ import { CARD } from "@/app/components/CardBlock";
 import { TickerLogo } from "@/app/components/Logo";
 import { KPI_LABEL, SectionCard } from "@/app/components/SectionCard";
 import { ANGLES, compareAddress, FEWEST, MOST, type AngleId, type Choice, type Column, type Compare, type CompareCell, type CompareRow, type ByQuarter, type PriceLines } from "@/lib/companies/compare";
-import type { CompanySuggestion } from "@/lib/companies/ask";
-import { linkOf } from "@/lib/companies/list";
+import { mineOf } from "@/lib/companies/list";
 import { GROWTH_AGAINST, MOST_APART } from "@/lib/companies/quarters";
 import { formatDate } from "@/lib/format";
 import type { CompanyRow, Waiting } from "@/lib/companies/load";
@@ -242,10 +241,6 @@ function Chosen({ columns, waiting, choice }: { columns: Column[]; waiting: Wait
     </ul>
   );
 }
-
-/** The companies of his list as the search field offers them. */
-const mineOf = (companies: CompanyRow[]): CompanySuggestion[] =>
-  companies.map((company) => ({ source: "list", symbol: company.ticker ?? company.id, name: company.name, legal: company.legal, exchange: null, site: { href: linkOf(company).href, ticker: company.ticker } }));
 
 export default function CompareView({ compare, choice, companies, waiting = [], notes, price }: { compare: Compare; /** Its companies are those that are shown: read, or on their way. */ choice: Choice; /** Those on his list. */ companies: CompanyRow[]; waiting?: Waiting[]; notes: string[]; /** Only on the angle "Price over time"; "unread" when the closes could not be read. */ price?: { lines: PriceLines | null; row: CompareRow } | "unread" }) {
   const { columns } = compare;

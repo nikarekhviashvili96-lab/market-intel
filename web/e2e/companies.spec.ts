@@ -100,7 +100,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(rows.nth(2)).toContainText("The SEC's list has no company with this ticker.");
       await expect(rows.nth(3), "asked for longer ago than 15 minutes").toContainText("No answer came");
       const tab = page.getByRole("navigation", { name: "Companies", exact: true });
-      await expect(tab.getByRole("link")).toHaveText(["Companies", "Compare"]);
+      await expect(tab.getByRole("link")).toHaveText(["Companies", "Compare", "Valuation"]);
       await expect(tab.locator('[aria-current="page"]')).toHaveText(["Companies"]);
       expect(await faults(page, phone)).toBe("");
       await look(page, "list", width, { scan: phone ? BOTH : [] });

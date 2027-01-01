@@ -185,7 +185,7 @@ describe("the shipped list", () => {
       ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/euro-area", "Euro area"], ["/economy/united-kingdom", "United Kingdom"], ["/economy/japan", "Japan"], ["/economy/emerging-markets", "Emerging Markets", ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"]]]],
       ["Regulatory", "/regulatory", [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"], ["/regulatory/research", "Research"]]],
       ["Portfolio", "/portfolio", [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]]],
-      ["Companies", "/companies", [["/companies", "Companies", ["/companies"]], ["/companies/compare", "Compare"]]],
+      ["Companies", "/companies", [["/companies", "Companies", ["/companies"]], ["/companies/compare", "Compare"], ["/companies/valuation", "Valuation", ["/companies/*/valuation"]]]],
     ]);
   });
 
@@ -512,10 +512,12 @@ describe("who sees what of the menu", () => {
     expect(["/company/MSFT", "/portfolio"].map(at)).toEqual(["Portfolio", "Portfolio"]);
     const row = tabRow(owner.at(-1)!);
     expect(["/companies", "/companies/MSFT", "/companies/compare", "/companiesx", "/company/MSFT"].map((a) => currentTab(a, row))).toEqual(["/companies", "/companies", "/companies/compare", null, null]);
-    expect(MENU.at(-1)!.tabs.map((t) => [t.sees, t.why])).toEqual([["owner", "page"], ["owner", "page"]]);
+    // the lab of a company lies under Companies and is named by Valuation more exactly: Valuation is the open tab there, and on its own page
+    expect(["/companies/valuation", "/companies/MSFT/valuation", "/companies/BRK-B/valuation", "/companies/00000000-0000-4000-8000-0000d0000001/valuation", "/companies/MSFT/valuations", "/companies/MSFT/other"].map((a) => currentTab(a, row))).toEqual(["/companies/valuation", "/companies/valuation", "/companies/valuation", "/companies/valuation", "/companies", "/companies"]);
+    expect(MENU.at(-1)!.tabs.map((t) => [t.sees, t.why])).toEqual([["owner", "page"], ["owner", "page"], ["owner", "page"]]);
     // a viewer, an account without a role and the part every page holds before the role is known: no word of it
-    for (const seen of [menuOf("viewer"), menuOf(null), menuOf("someone"), [...SHARED_MENU]]) expect(JSON.stringify(seen)).not.toMatch(/compan|compare/i);
-    for (const href of ["/companies", "/companies/compare"]) expect(["owner", "viewer", null].map((role) => seesTab(href, role)), href).toEqual([true, false, false]);
+    for (const seen of [menuOf("viewer"), menuOf(null), menuOf("someone"), [...SHARED_MENU]]) expect(JSON.stringify(seen)).not.toMatch(/compan|compare|valuation/i);
+    for (const href of ["/companies", "/companies/compare", "/companies/valuation"]) expect(["owner", "viewer", null].map((role) => seesTab(href, role)), href).toEqual([true, false, false]);
   });
 
   it("before the role is known: only what both roles see", () => {

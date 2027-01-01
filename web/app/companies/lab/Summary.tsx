@@ -8,12 +8,13 @@ import type { LabValuation } from "@/lib/companies/lab-ask";
 import { isDrawn } from "@/lib/companies/lab-picture";
 import { LAB } from "@/lib/companies/lab-words";
 import { CASES, type Bar, type Case, type LabViews, type Num } from "@/lib/companies/valuation";
-import { CASE_NAMES, lastYear, noValue, SAY, warningLines, whole } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, lastYear, noValue, SAY, SLIDER_NAMES, warningLines, whole } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import { CasesTable } from "../ValuationValues";
 import { Waterfall, YearLines } from "./Charts";
 import Field from "./Field";
 import { useOnPaper } from "./on-paper";
+import { reach } from "./Rail";
 
 const MOST = 4;
 const BESIDE = 5; // so many bars of the football field are about as high as the chart
@@ -31,9 +32,15 @@ export default function Summary({ valuation, views, which, bars, implied, old }:
           <CasesTable valuation={valuation} old={old} />
           <p className="type-meta text-ink-2">{price ? SAY.close(price, priceDay) : SAY.noClose}</p>
           {CASES.some((name) => cases![name].value?.text.startsWith("\u2212")) ? <p className="type-body">{SAY.belowZero}</p> : null}
-          {reasons.map(({ why, todo }) => (
+          {reasons.map(({ why, todo, slider }) => (
             <p key={why} className="type-body" data-testid="lab-no-case">
-              <span className="font-semibold">{why}</span> {todo.replace(" below ", ` under ${SAY.assumptions} `)}
+              <span className="font-semibold">{why}</span> {todo.replace(" below ", ` under ${SAY.assumptions} `)}{" "}
+              {/* what is missing is one press away: the slider itself, in the rail or in the sheet of a phone */}
+              {slider ? (
+                <button type="button" onClick={() => reach(slider)} className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline underline-offset-2 sm:min-h-6 print:hidden" data-testid="lab-set" data-for={slider}>
+                  Go to {SLIDER_NAMES[slider].name}
+                </button>
+              ) : null}
             </p>
           ))}
           {valuation.order ? <p className="type-meta text-ink-2">{SAY.order}</p> : null}

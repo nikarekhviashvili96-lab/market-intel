@@ -60,7 +60,8 @@
       "owns": ["/companies"],
       "tabs": [
         { "href": "/companies", "name": "Companies", "owns": ["/companies"], "sees": "owner", "why": "page", "sources": [] },
-        { "href": "/companies/compare", "name": "Compare", "sees": "owner", "why": "page", "sources": [] }
+        { "href": "/companies/compare", "name": "Compare", "sees": "owner", "why": "page", "sources": [] },
+        { "href": "/companies/valuation", "name": "Valuation", "owns": ["/companies/*/valuation"], "sees": "owner", "why": "page", "sources": [] }
       ]
     }
   ]

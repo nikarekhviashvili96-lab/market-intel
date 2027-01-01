@@ -21,15 +21,24 @@ export function tabRow(section: SeenSection): SeenSection["tabs"] {
   return section.tabs.length > 1 ? section.tabs : [];
 }
 
+/** Whether a tab's named address holds a page: the address itself and what lies below it; a part written "*" stands for any one part. */
+const covers = (path: string, address: string): boolean => {
+  if (!address.includes("*")) return under(path, address);
+  const named = address.split("/");
+  const parts = path.split("/");
+  return parts.length >= named.length && named.every((part, i) => part === "*" || part === parts[i]);
+};
+
 /** The tab of a row that is open at an address: the tab whose address it is; else — a page below a tab, as one issue is
  *  below Regulatory → Newsletter — the tab with the longest address the page lies under. A tab whose address other tabs
  *  lie under (Markets → Overview is /markets itself) is open at its own address only. A tab that is several pages
- *  names them (`owns`) and is open on each. */
+ *  names them (`owns`) and is open on each; where two tabs name an address, the longer name wins. */
 export function currentTab(path: string | null, tabs: SeenSection["tabs"]): string | null {
   if (path === null) return null;
   if (tabs.some(([href]) => href === path)) return path;
-  const owner = tabs.find(([, , owns]) => owns?.some((address) => under(path, address)));
-  if (owner) return owner[0];
+  // of several tabs that name the address, the one that names it most exactly: the lab of a company lies under Companies and is Valuation's
+  const owners = tabs.flatMap(([href, , owns]) => (owns ?? []).filter((address) => covers(path, address)).map((address) => ({ href, length: address.length })));
+  if (owners.length) return owners.reduce((best, one) => (one.length > best.length ? one : best)).href;
   const below = tabs
     .map(([href]) => href)
     .filter((href) => under(path, href) && !tabs.some(([other]) => other !== href && under(other, href)));

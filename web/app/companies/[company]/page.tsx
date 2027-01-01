@@ -1,7 +1,6 @@
 // One company, /companies/<ticker or id> (SPEC-0026 REQ-2601, REQ-2605, REQ-2622; PLAN-0017 T5). Owner only, decided on the server, as
 // the list is. "?period=" is the switch of the periods (lib/companies/periods.ts). The address is checked before anything of it reaches a query; one that names no company is "not found". Read on
 // every request, never kept: only the database is asked, and nothing is started.
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import BackLink from "@/app/components/BackLink";
@@ -16,12 +15,11 @@ import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
 import { buildShown, parseView, type View } from "@/lib/companies/periods";
 import { hasBlock } from "@/lib/companies/valuation-service";
-import { buttonClass } from "@/app/portfolio/ui";
 import { formatDate } from "@/lib/format";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import AddToList from "../AddToList";
-import CompanyView from "../CompanyView";
+import CompanyView, { ValuationLink } from "../CompanyView";
 import ValuationBlock from "../lazy-valuation";
 
 type Params = Promise<{ company: string }>;
@@ -83,24 +81,25 @@ function Body({ found, view }: { found: Exclude<Found, { is: "nothing" }>; view:
   const none = noFiguresBecause(company);
   const note = readingNote(reading);
   // a company with figures draws its own head: logo, name, industry and the five large figures (CompanyView)
-  const valuation = view === "year" && hasBlock(company.ticker) ? (
-    <div className="flex flex-col items-start gap-2">
-      <div className="w-full min-w-0">
-        <ValuationBlock company={company.id} />
-      </div>
-      <Link href={`/companies/${encodeURIComponent(company.ticker ?? company.id)}/valuation`} prefetch={false} className={buttonClass("outline", "print:hidden")} data-testid="open-valuation">
-        Open valuation
-      </Link>
-    </div>
-  ) : null;
+  // the way to the valuation stands at the top on every view of the page; the block itself is drawn on Annual alone
+  const lab = hasBlock(company.ticker) ? `/companies/${encodeURIComponent(company.ticker ?? company.id)}/valuation` : null;
+  const valuation = view === "year" && lab ? <ValuationBlock company={company.id} /> : null;
   if (!none) {
     const shown = buildShown(found.stored, view);
-    return <CompanyView {...shown} formulas={formulasOf(found.stored, shown)} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} valuation={valuation} />;
+    return <CompanyView {...shown} formulas={formulasOf(found.stored, shown)} note={note} peers={found.peers && view === "year" ? buildPeers(found.stored, shown.page, found.peers) : null} valuation={valuation} lab={lab} />;
   }
   const facts = [company.ticker, ...checkedLines(checkedOf(company))].filter(Boolean);
   return (
     <>
-      <PageTitle title={company.name} right={<span className="type-meta text-ink-2">{facts.join(" · ")}</span>} />
+      <PageTitle
+        title={company.name}
+        right={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="type-meta text-ink-2">{facts.join(" · ")}</span>
+            {lab ? <ValuationLink href={lab} /> : null}
+          </span>
+        }
+      />
       {note ? (
         <p className="type-body px-1 text-ink-2" data-testid="reading-note">
           {note}

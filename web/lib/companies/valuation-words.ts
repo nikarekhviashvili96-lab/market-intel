@@ -132,8 +132,9 @@ export function lastYear({ asIf: { base, growth, margin, both, cut } }: Pick<Val
 const PARTS = ["beta_unlevered", "equity_premium", "debt_spread", "debt_weight", "tax_capital"];
 const sliderFor = (id: string): Slider | null => (id === "growth" || id === "margin" || id === "sales_to_capital" ? id : PARTS.includes(id) ? "wacc_direct" : null);
 
-/** Why there is no value, and what the owner can do, one entry for each reason with the cases it is true of. */
-export function noValue({ cases, refusals, missing, warnings }: Pick<Valuation, "cases" | "refusals" | "missing" | "warnings">): { why: string; todo: string }[] {
+/** Why there is no value, and what the owner can do, one entry for each reason with the cases it is true of. The rules end a reason with
+ *  "set the slider" where one can stand in: `todo` names that slider, so the reason does not say it a second time. */
+export function noValue({ cases, refusals, missing, warnings }: Pick<Valuation, "cases" | "refusals" | "missing" | "warnings">): { why: string; todo: string; /** The slider that gives the value when it is set; null: none does. */ slider: Slider | null }[] {
   if (!cases) return [];
   const found = new Map<string, { id: string; sentence: string; cases: Case[] }>();
   for (const { id, case: of, sentence } of refusals) {
@@ -145,7 +146,7 @@ export function noValue({ cases, refusals, missing, warnings }: Pick<Valuation, 
     const slider = sliderFor(id);
     const todo = slider ? `Set \u201c${SLIDER_NAMES[slider].name}\u201d${slider === "wacc_direct" ? "" : ` for ${names}`} below to see a value.` : Object.hasOwn(FIELD_NAMES, id) ? `Set \u201c${FIELD_NAMES[id as Field].name}\u201d under Assumptions to see a value.` : "Nothing stands in for it.";
     const losses = id === "margin" && !its.includes("base") && warnings.some((one) => one.id === NO_BEAR_BULL);
-    return { why: whole(`no value for ${names}: ${losses ? SAY.losses : missing.find((one) => one.startsWith(sentence)) ?? sentence}`), todo };
+    return { why: whole(`no value for ${names}: ${losses ? SAY.losses : (missing.find((one) => one.startsWith(sentence)) ?? sentence).replace(/: set the slider$/, "")}`), todo, slider };
   });
 }
 
