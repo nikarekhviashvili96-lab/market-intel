@@ -28,6 +28,10 @@ export function match(first: readonly string[], other: readonly string[]): (stri
 }
 
 export const GROWTH_AGAINST = "against the same quarter of the year before";
+/** The mark of a quarter made from two amounts that later reports changed, or that both already show last year's change (SPEC-0027 §4o;
+ *  ingest/companies/quarters.py, ASSUMES): the job writes it into the notes of the figure and of every measure of the quarter made of it.
+ *  The note itself says the two amounts, their names and the reports they are of; it stands in the panel of the figure. */
+export const ASSUMES = "assumes no second change within the year";
 /** What a row's values are over, at its name; nothing where it is simply the quarter. */
 const overOf = ({ basis, item_id }: QuarterRow): string | undefined =>
   basis === "last twelve months" ? "over the last twelve months" : basis === "at the quarter's end" ? "at the quarter’s end" : /_growth$/.test(item_id) ? GROWTH_AGAINST : undefined;
@@ -74,7 +78,7 @@ export function buildQuarters(stored: Stored, last = LAST): Quarters | null {
       const said = whyEmpty(q);
       return { text: SHORT_REASONS[said] ?? said, full: said, value: null, reason: q?.reason ?? NOT_CALCULATED, restated: false, failed: [] };
     }
-    return { text: short(q.value, q.unit), full: long(q.value, q.unit, q.currency), value: q.value, reason: null, restated: q.restated, failed: q.failed_checks, calculated: q.calculated !== null };
+    return { text: short(q.value, q.unit), full: long(q.value, q.unit, q.currency), value: q.value, reason: null, restated: q.restated, failed: q.failed_checks, calculated: q.calculated !== null, assumes: q.notes.some((note) => note.includes(ASSUMES)) };
   };
   const detailOf = (q: QuarterRow | undefined, p: Period): Detail => {
     if (!q || q.value === null) return { period: p.name, text: `${upper(whyEmpty(q))}${q?.detail ? ` — ${plainDays(q.detail)}` : ""}`, empty: true, from: [], reports: [], notes: [] };
