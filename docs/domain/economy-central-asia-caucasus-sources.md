@@ -3,7 +3,7 @@ id: economy-central-asia-caucasus-sources
 type: domain
 title: Economy hub, five countries (Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia, Azerbaijan) — figures, news feeds, terms, runner reachability
 status: living
-updated: 2026-12-26
+updated: 2026-12-27
 related:
   - "[[news-and-radar-sources]]"
   - "[[georgia-sources]]"
@@ -442,6 +442,64 @@ this bank's terms ("terms not found").
   service above, once its answer can be recorded; the IMF's `ER` data set, on the IMF service the job already asks for
   other figures (section 2.2: monthly, Armenia to 2026-M10 as seen on 2026-12-22 — a monthly figure two months late,
   not a daily rate). BIS statistics were not looked at.
+
+## Re-checked for D-712 (2026-12-27, 18:19–18:30 UTC): may a year of past rates be read from each of the five banks?
+
+The owner's question (2026-12-27): does each central bank give its past official rates, and do its terms and its
+`robots.txt` allow reading them? The owner's rule for the answer: a page that refuses, or terms that forbid **or are
+silent**, mean no reading for that bank, and no other address of the same bank is tried to get round it. Asked from
+the build machine with the daily job's HTTP library and its ordinary user agent (`python-httpx/…`), no key, one request
+at a time with a pause, redirects not followed. Every quotation below is from the answer's own bytes as saved in this
+check (none came through the web tool). The stored series are the five of `ingest/economy.py` (`_RATE_OFFSETS`).
+
+| Bank (series) | Past rates at an official address | `robots.txt` today | Terms on reading and reuse | May the year be read? |
+|---|---|---|---|---|
+| National Bank of Kazakhstan (`NBKKZTUSD`) | `https://nationalbank.kz/rss/get_rates.cfm?fdate=DD.MM.YYYY`: 200, XML, 14 kB, all currencies of one day; asked once, for 24.12.2026 | 200; the address is not among the forbidden ones | allow it in words | **yes** |
+| Central Bank of Uzbekistan (`CBUUZSUSD`) | not seen today | **no connection** (two tries) | **not read today**; "terms not found" on 2026-12-22 | **no** |
+| National Bank of the Kyrgyz Republic (`NBKRKGSUSD`) | not looked for: `daily.xml` takes no date | **404: none published** | **none found** on the home page | **no** |
+| Central Bank of Armenia (`CBAAMDUSD`) | the page `https://www.cba.am/en/exchange-rates-archive/` (a form "From"/"To" and a link "Download"); the rates service on `api.cba.am` | `www.cba.am`: **302 to `/`, no rules published**; `api.cba.am`: **no connection** | **silent** on automated reading | **no** |
+| Central Bank of Azerbaijan (`CBARAZNUSD`) | `https://www.cbar.az/currencies/DD.MM.YYYY.xml`: 200, XML, 13 kB; asked once, for 24.12.2026 | **404: none published** (the answer is the site's own "not found" page) | **none found**: a privacy page and "© 2026 All rights reserved" | **no** |
+
+- **Kazakhstan — yes.** `https://nationalbank.kz/robots.txt` (200, 64 lines, one group `User-agent: *`): the only lines
+  under `/rss/` are "Disallow: /rss/gold_rate.xml", "Disallow: /rss/gold_rates.xml" and the three
+  "Disallow: /en/rss/inflation_rates.xml" (also `/kz/`, `/ru/`); `/rss/get_rates.cfm` and `/rss/rates_all.xml` are not
+  named. Terms, `https://nationalbank.kz/en/page/data-usage-terms` (200; the `www.` address answers 301 to it), under
+  the heading "Сonditions for the use of official statistical information.": "Users can use official statistical
+  information (including repeatedly) freely, free of charge, indefinitely and without limitation of the territory of
+  use, including copy, publish, distribute with reference to the source, modify and combine with other information, as
+  well as use for the purpose of creation of program products and applications." The dated answer's form: a root
+  `<rates>` with one `<date>24.12.2026</date>` and an `<item>` per currency (`<title>USD</title>`,
+  `<description>461.66</description>`, `<quant>1</quant>`) — the day stands once at the top, not in each item as in
+  `rates_all.xml` (`pubDate`). A trimmed copy: `tests/fixtures/economy/nbk_dated.xml`. **How far back the address
+  answers was not established**: the dates asked so far are 20, 22 (2026-12-22) and 24 December 2026; a date a year
+  back was never asked. One day needs one request, so a year is 365 requests.
+- **Uzbekistan — no, because nothing could be read today.** `https://cbu.uz/robots.txt` (twice), `https://cbu.uz/en/`
+  and `https://cbu.uz/en/arkhiv-kursov-valyut/json/USD/2026-12-24/` each ended without a connection (25 s). What
+  2026-12-22 and 2026-12-25 recorded stands as it was: the dated address answered then, a `robots.txt` existed, and
+  no terms page was found. Without terms the answer stays no even when the site answers again.
+- **Kyrgyzstan — no.** `https://www.nbkr.kg/robots.txt`: 404. The home page `https://www.nbkr.kg/index.jsp?lang=ENG`
+  (200, 92 kB) was searched for "terms", "copyright", "©", "reference to", "reprint", "when using", "materials of"
+  and "rights": the only finds are a menu entry on securities "on outright terms" and "Consumer rights protection".
+  No terms of use, and the file the daily reader asks for takes no date. An archive of past rates was not looked for.
+- **Armenia — no.** The terms (`https://www.cba.am/en/terms-of-use/`, 200, 43 kB) were searched again for "automat",
+  "robot", "scrap" and "crawl": no match, as on 2026-12-26 — silent. The bank's page
+  `https://www.cba.am/en/exchange-rates-retrieval/` still says "Below mentioned functions give access to receive
+  information about CBA rates and integrate them to your web parts." and names them at
+  `http://api.cba.am/exchangerates.asmx`; `https://api.cba.am/robots.txt` did not connect today either (25 s), so that
+  service's rules and answers remain unread. The archive page (requested once today, the first time) shows a form with
+  the fields `date-from` and `date-to` (filled "27/11/2026" and "27/12/2026"), a link "Download" to
+  `https://www.cba.am/en/exchange-rates-archive/export?` and under its table "Updated at: 25.12.2026"; the export
+  address was **not requested**. Under the owner's rule silent terms mean no; that the bank offers its rates to
+  programs through a service this machine cannot reach, and a download on its archive page, is for the owner to weigh.
+- **Azerbaijan — no.** `https://www.cbar.az/robots.txt`: 404. The home page's footer (`https://www.cbar.az/home?language=en`)
+  holds "Privacy policy", "Site map" and "© 2026 All rights reserved"; no terms of use are linked. The privacy page
+  (`https://www.cbar.az/page-898/privacy-policy`, 200, answered in Azerbaijani) was searched for English words only
+  ("automat", "robot", "reproduc", "copyright", "permission", "terms of use"): no match, and it was **not read in
+  Azerbaijani**. The dated address does hold past days (24.12.2026: a `USD` entry per 1), so the history exists; what
+  is missing is the bank's word on reading and reuse.
+
+What follows: the one-time reading is built for Kazakhstan alone (`ingest/fx_history.py`, started by hand, dry unless
+`--write` is given; never run before the owner's word). The other four cards keep the history the daily job collects.
 
 ## 5. Each feed's terms on AI use (SPEC-0018's named task before step D, read 2026-12-25)
 
