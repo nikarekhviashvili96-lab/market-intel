@@ -38,12 +38,12 @@ import { SAMPLE } from "@/e2e/valuation-sample";
 import { loadSaved, rulesVersion } from "@/lib/companies/saved-load";
 import { amount, changesSince, cleanInputs, cleanName, namesOf, notUsed, openedAddress, SAVED_WORDS, type Basis, type SavedRow } from "@/lib/companies/saved-valuations";
 import { createClient } from "@/lib/supabase/server";
-import { heldOf } from "@/lib/companies/valuation-inputs";
+import { heldOf, printOf } from "@/lib/companies/valuation-inputs";
 
 const COMPANY = "00000000-0000-4000-8000-0000d0000001";
 const ID = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
 const NOW: Basis = { price: "195.20", price_day: "2026-02-27", risk_free: "4.31", risk_free_day: "2026-02-27", report: "10-K filed Feb 10, 2026", report_end: "2025-12-31", figures: { cash: "640", debt: "900" }, equity_premium: "4.62", equity_premium_day: "2026-12-01",
-  beta_unlevered: "0.87", beta_group: "Aerospace/Defense", beta_of: "January 2026", debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026", document_print: "a".repeat(64), rules_version: 2, site_version: "aaaaaaaa" };
+  beta_unlevered: "0.87", beta_group: "Aerospace/Defense", beta_of: "January 2026", debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026", figures_print: "a".repeat(64), rules_version: 2, site_version: "aaaaaaaa" };
 const row = (n: number, more: Partial<SavedRow> = {}): SavedRow => ({ ...NOW, id: ID(n), created_at: `2026-12-31T10:00:${String(n).padStart(2, "0")}+00:00`, name: "Mine", state: "saved", inputs: "growth_base=12", methods: ["dcf"], depth: "calculation", ...more });
 const mark = (n: number, name: string, state: "put away" | "brought back"): SavedRow => ({ ...(Object.fromEntries(Object.keys(row(1)).map((key) => [key, null])) as unknown as SavedRow), id: ID(n), created_at: row(n).created_at, name, state });
 const stored = (...rows: SavedRow[]) => (db.tables.saved_valuations = rows.map((one) => ({ ...one, company_id: COMPANY })));
@@ -54,7 +54,7 @@ beforeEach(() => {
     tables: {
       company_list: [{ id: COMPANY, ticker: "ZZFORG" }],
       saved_valuations: [],
-      valuation_inputs_current: [{ company_id: COMPANY, fingerprint: "a".repeat(64), document: SAMPLE.ZZFORG.request.document }],
+      valuation_inputs_current: [{ company_id: COMPANY, document: SAMPLE.ZZFORG.request.document }],
       measures_current: [{ company_id: COMPANY, close_day: "2026-02-27", close_price: "195.20" }],
     },
   });
@@ -77,7 +77,7 @@ describe("saving", () => {
         price: "195.20", price_day: "2026-02-27", risk_free: "4.31", risk_free_day: "2026-02-27", report: "10-K filed Feb 10, 2026", report_end: "2025-12-31",
         figures: { cash: "640", long_term_investments: "0", equity_method_investments: "0", unlisted_equity_investments: "0", equity_method_income_inside: "0", debt: "900", borrowings_opening: "950", interest_expense: "42", pension_deficit: "60", minority_interests: "0", cover_shares: "100", diluted_average: "102", basic_average: "101" },
         // the held source values, each with its day or its table's (section 4m, c); no group is named for this invented company, so no beta
-        equity_premium: "4.62", equity_premium_day: "2026-12-01", beta_unlevered: null, beta_group: null, beta_of: null, debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026", document_print: "a".repeat(64),
+        equity_premium: "4.62", equity_premium_day: "2026-12-01", beta_unlevered: null, beta_group: null, beta_of: null, debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026", figures_print: expect.stringMatching(/^[0-9a-f]{64}$/),
         rules_version: rulesVersion, site_version: null,
       },
     ]);
@@ -93,7 +93,7 @@ describe("saving", () => {
     const document = new Set(leaves(SAMPLE.ZZFORG.request.document).map(String));
     const [{ inputs, ...saved }] = db.inserts;
     const numbers = leaves(saved).map(String).filter((one) => /^-?\d+(\.\d+)?$/.test(one));
-    expect(saved.document_print).toMatch(/^a{64}$/); // what it says is which document it was, no figure
+    expect(saved.figures_print).toMatch(/^[0-9a-f]{64}$/); // it tells that a figure is another one, and no figure
     expect(numbers.length).toBeGreaterThan(6);
     expect(numbers.filter((one) => !document.has(one) && !["195.20", "4.31", "4.62", "0.40", String(rulesVersion)].includes(one))).toEqual([]);
     expect(inputs).toBe("growth_base=12");
@@ -215,8 +215,8 @@ describe("opening", () => {
       expect(said({ figures: { ...NOW.figures, [id]: "5" } })).toEqual([`${words} not stored \u2192 $5 million`]);
     expect(said({ figures: { ...NOW.figures, diluted_average: "102.5" } })).toEqual(["the year\u2019s average shares with options and awards not stored \u2192 102.5 million"]);
     // every other stored figure: the document of the same report is another one
-    expect(said({ document_print: "b".repeat(64) })).toEqual(["the stored figures of its filings were read anew"]);
-    expect(said({ document_print: "b".repeat(64), report: "10-K filed Feb 9, 2027" })).toEqual(["a newer report: 10-K filed Feb 10, 2026 \u2192 10-K filed Feb 9, 2027"]);
+    expect(said({ figures_print: "b".repeat(64) })).toEqual(["a stored figure of its filings is different"]);
+    expect(said({ figures_print: "b".repeat(64), report: "10-K filed Feb 9, 2027" })).toEqual(["a newer report: 10-K filed Feb 10, 2026 \u2192 10-K filed Feb 9, 2027"]);
     // the same values out of a newer table are no change
     expect(said({ equity_premium_day: "2027-01-01", beta_of: "January 2027", debt_spread_of: "January 2027" })).toEqual([]);
   });
@@ -235,7 +235,7 @@ describe("opening", () => {
     expect(heldOf({ ...(SAMPLE.ZZFORG.request.document as Row), ticker: "BA" }, "4.31")).toMatchObject({ beta_unlevered: "0.87", beta_group: "Aerospace/Defense", beta_of: "January 2026" });
   });
   it("a company without operating income, saved and opened again with nothing changed, says so; its interest expense alone is named", async () => {
-    const put = (more: Row = {}, print = "a") => (db.tables.valuation_inputs_current = [{ company_id: COMPANY, fingerprint: print.repeat(64), document: { ...(SAMPLE.ZZLOSS.request.document as Row), ...more } }]);
+    const put = (more: Row = {}) => (db.tables.valuation_inputs_current = [{ company_id: COMPANY, document: { ...(SAMPLE.ZZLOSS.request.document as Row), ...more } }]);
     put();
     await saveCase(COMPANY, "Mine", "", ["dcf"]);
     expect(db.inserts[0]).toMatchObject({ debt_spread: null, debt_rating: null, debt_spread_of: null, figures: { interest_expense: "170", borrowings_opening: "2900", debt: "3100" } });
@@ -246,8 +246,49 @@ describe("opening", () => {
       return SAVED_WORDS.since("Dec 31, 2026", changesSince(saved.listed[0].newest.basis, saved.now!));
     };
     expect(await opened()).toBe("Nothing has changed since Dec 31, 2026.");
-    put({ interest_expense: "180" }, "b");
-    expect(await opened()).toBe("Since you saved this on Dec 31, 2026: the interest expense $170 million \u2192 $180 million; the stored figures of its filings were read anew.");
+    put({ interest_expense: "180" });
+    expect(await opened()).toBe("Since you saved this on Dec 31, 2026: the interest expense $170 million \u2192 $180 million; a stored figure of its filings is different.");
+  });
+  it("another stored figure is told by its value and its period alone: no note, no check, no playbook, no way of writing it", async () => {
+    const document = SAMPLE.ZZFORG.request.document as Row & { years: Row[]; counts: Row[] };
+    const put = (made: Row) => (db.tables.valuation_inputs_current = [{ company_id: COMPANY, document: made }]);
+    put(document);
+    await saveCase(COMPANY, "Mine", "", ["dcf"]);
+    stored({ ...row(1), ...(db.inserts[0] as Partial<SavedRow>) });
+    const opened = async (made: Row) => {
+      put(made);
+      const saved = await loadSaved(await createClient(), COMPANY);
+      if (saved.is !== "ready") throw new Error(saved.is);
+      return changesSince(saved.listed[0].newest.basis, saved.now!);
+    };
+    const turned = (one: Row): Row => Object.fromEntries(Object.entries(one).reverse());
+    const same: Record<string, Row> = {
+      "the same document": document,
+      "another order of its keys": turned({ ...document, years: document.years.map(turned) }),
+      "640 written as 640.00, and 900 as 9E+2": { ...document, cash_and_investments: "640.00", borrowings: "9E+2", years: document.years.map((year) => ({ ...year, revenue: `${year.revenue}${String(year.revenue).includes(".") ? "" : "."}00` })) },
+      "a new empty field": { ...document, a_later_field: null, another: "", a_list: [], years: document.years.map((year) => ({ ...year, a_later_field: null })) },
+      "another playbook": { ...document, playbooks: ["software", "retail"] },
+      "a failed check and a note": { ...document, failed_checks: [{ check: "the balance sheet balances", end: "2024-12-31" }], pension_deficit_note: "a stand-in", tax_reason: "another reason" },
+    };
+    for (const [what, made] of Object.entries(same)) expect(SAVED_WORDS.since("Dec 31, 2026", await opened(made)), what).toBe("Nothing has changed since Dec 31, 2026.");
+    const different = ["a stored figure of its filings is different"];
+    const year = (at: number, more: Row) => ({ ...document, years: document.years.map((one, i) => (i === at ? { ...one, ...more } : one)) });
+    expect(await opened(year(1, { revenue: "5531" }))).toEqual(different);
+    // the same amounts in another year, a count of another day, a figure that is gone, a new one that is not empty
+    expect(await opened(year(1, { end: "2019-06-30" }))).toEqual(different);
+    expect(await opened({ ...document, counts: [{ ...document.counts[0], day: "2026-02-20" }] })).toEqual(different);
+    expect(await opened(year(0, { tax_rate_used: null }))).toEqual(different);
+    expect(await opened({ ...document, a_later_field: "5" })).toEqual(different);
+  });
+  it("every amount a document can hold is in the print, in each of its years too", () => {
+    const document = SAMPLE.ZZFORG.request.document as Row & { years: Row[] };
+    const amounts = (of: Row) => Object.entries(of).filter(([, value]) => value === null || (typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value))).map(([name]) => name);
+    const print = printOf(document);
+    expect(amounts(document)).toHaveLength(15);
+    for (const name of amounts(document)) expect(printOf({ ...document, [name]: "7.77" }), name).not.toBe(print);
+    for (const at of document.years.keys())
+      for (const name of amounts(document.years[at])) expect(printOf({ ...document, years: document.years.map((one, i) => (i === at ? { ...one, [name]: "7.77" } : one)) }), name).not.toBe(print);
+    expect([printOf({}), printOf({ years: null, filing: "10-K" })]).toEqual([null, null]);
   });
   it("the row of the spread table begins at its bound, exactly; no interest expense takes the floor's; no debt, or none known, takes none", () => {
     const rating = (income: string | null, interest: string | null, more: Row = {}, rate: string | null = "4") => heldOf({ ticker: "X", borrowings: "900", interest_expense: interest, years: [{ operating_income: income }], ...more }, rate).debt_rating;

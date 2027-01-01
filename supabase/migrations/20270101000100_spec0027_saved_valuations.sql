@@ -43,9 +43,10 @@ create table companies.saved_valuations (
   debt_spread numeric constraint saved_valuations_debt_spread_check check (debt_spread >= 0 and debt_spread < 100),
   debt_rating text constraint saved_valuations_debt_rating_check check (btrim(debt_rating) <> '' and length(debt_rating) <= 100),
   debt_spread_of text constraint saved_valuations_debt_spread_of_check check (btrim(debt_spread_of) <> '' and length(debt_spread_of) <= 100),
-  -- which document of the company's stored figures it was: the print companies.valuation_inputs holds of it. It says nothing of a figure; another
-  -- print on another day says that some stored figure, one without a name below too, is no longer the same
-  document_print text constraint saved_valuations_document_print_check check (document_print ~ '^[0-9a-f]{64}$'),
+  -- SHA-256 of every stored amount of the company's filings by its value, with its name and its period; no note, no check, no playbook and no empty
+  -- field is in it, and it is not the fingerprint of companies.valuation_inputs, which is of the whole document. Another print on another day says
+  -- that a stored amount, perhaps one without a name below, is different; it does not say which
+  figures_print text constraint saved_valuations_figures_print_check check (figures_print ~ '^[0-9a-f]{64}$'),
   -- the stored amounts a suggestion is, or is made of by the bridge, the share count and the cost of debt, in millions, each a number written as
   -- text (tests/test_valuation_saved_row.py holds the list to what the rules read). `strict`: a list is refused as a list and not looked into; `true`: what is no object is left to the first line
   figures jsonb constraint saved_valuations_figures_check check (
@@ -61,7 +62,7 @@ create table companies.saved_valuations (
   -- a saved case is whole; a row that puts a name away or brings it back holds the name and nothing else
   constraint saved_valuations_whole_check check (case when state = 'saved' then num_nulls(inputs, methods, depth, rules_version, figures) = 0
     else num_nonnulls(inputs, methods, depth, rules_version, site_version, price, price_day, risk_free, risk_free_day, report, report_end, figures,
-      equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of, document_print) = 0 end)
+      equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of, figures_print) = 0 end)
 );
 create index saved_valuations_newest on companies.saved_valuations (company_id, created_at desc);
 
@@ -121,5 +122,5 @@ revoke all on companies.saved_valuations from public, anon, authenticated, servi
 grant select on companies.saved_valuations to authenticated;  -- the row rule lets only the owner through, to his own rows
 -- none on `id` or `created_at`: the database names and dates a row
 grant insert (company_id, created_by, name, state, inputs, methods, depth, rules_version, site_version, price, price_day, risk_free, risk_free_day,
-              report, report_end, figures, equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of, document_print)
+              report, report_end, figures, equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of, figures_print)
   on companies.saved_valuations to authenticated;

@@ -6,6 +6,7 @@
 // weeks, and the stored quarters of the peers he confirmed. Rows as the database holds them: nothing is calculated, summed or chosen
 // here but which rows to read; the calculation (ingest/valuation_inputs/beside.py) makes every figure and names every missing one.
 // These two reads take nothing from the valuation itself: when one fails, its entries say that they were not handed over.
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import settings from "@/api/_engine/valuation_inputs/settings.json";
 import { cachedMany, ownerOnly } from "@/lib/cached";
@@ -64,10 +65,10 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
   });
 
 /** The stored figures a saved case stands on (REQ-2729; ./saved-valuations): the same rows as above, without the closes and the peers. Only
- *  stored amounts that a suggestion is or is made of, held source values, and which document it was: nothing a rule makes. Asked inside `ownerOnly()` (./saved-load). */
+ *  stored amounts that a suggestion is or is made of, held source values, and a print of all stored amounts: nothing a rule makes. Asked inside `ownerOnly()` (./saved-load). */
 export async function basisOf(supabase: SupabaseClient, company: string): Promise<Omit<Basis, "rules_version" | "site_version">> {
   const [[stored], close] = await Promise.all([
-    every<{ document: unknown; fingerprint: unknown }>(schema(supabase), "valuation_inputs_current", "document, fingerprint", ["company_id"], (query) => query.eq("company_id", company)),
+    every<{ document: unknown }>(schema(supabase), "valuation_inputs_current", "document", ["company_id"], (query) => query.eq("company_id", company)),
     loadClose(supabase, company),
   ]);
   const rate = await rateOf(supabase, close?.day ?? iso(Date.now()));
@@ -85,7 +86,7 @@ export async function basisOf(supabase: SupabaseClient, company: string): Promis
   return {
     price: close?.close ?? null, price_day: close?.day ?? null, risk_free: rate?.value ?? null, risk_free_day: rate?.day ?? null,
     report: text(document.filing), report_end: text(last?.end), figures: Object.fromEntries(Object.entries(from).filter(([, amount]) => text(amount) !== null)),
-    document_print: text(stored?.fingerprint), ...heldOf(document, rate?.value ?? null),
+    figures_print: printOf(document), ...heldOf(document, rate?.value ?? null),
   };
 }
 
@@ -125,8 +126,32 @@ export function heldOf(document: Record<string, unknown>, riskFree: string | nul
 /** A decimal exactly as its text says: n times ten to the power e. Only to compare: a bound of a table must not turn on a rounding. */
 type Exact = { n: bigint; e: number };
 const ZERO = BigInt(0);
+
+/** One print of every stored amount of a document, by its value, its name and its period (the end of a fiscal year, the day of a count): the
+ *  order of the keys, 640 written as 640.00, an empty field, a note, a check and a playbook leave it as it is. null: no amount is stored.
+ *  A change of how it is made would make every saved case say that a figure is different. */
+export function printOf(document: Record<string, unknown>): string | null {
+  const lines: string[] = [];
+  const walk = (raw: unknown, name: string) => {
+    if (Array.isArray(raw)) for (const one of raw) walk(one, `${name} ${one?.end ?? one?.day ?? ""}`);
+    else if (typeof raw === "object" && raw !== null) for (const [field, value] of Object.entries(raw)) walk(value, `${name}.${field}`);
+    else {
+      const found = name === ".ticker" ? null : exact(raw); // a ticker may be a number too
+      if (found) lines.push(`${name}=${plainly(found)}`);
+    }
+  };
+  walk(document, "");
+  return lines.length ? createHash("sha256").update(lines.sort().join("\n")).digest("hex") : null;
+}
+/** One way of writing for one value: no nought at the end. */
+function plainly({ n, e }: Exact): string {
+  if (n === ZERO) return "0";
+  const digits = String(n);
+  const short = digits.replace(/0+$/, "");
+  return `${short}E${e + digits.length - short.length}`;
+}
 function exact(raw: unknown): Exact | null {
-  const [, whole, part = "", power = "0"] = (typeof raw === "string" && /^(-?\d{1,40})(?:\.(\d{1,60}))?(?:E([+-]?\d{1,2}))?$/.exec(raw)) || [];
+  const [, whole, part = "", power = "0"] = (typeof raw === "string" && /^(-?\d{1,80})(?:\.(\d{1,80}))?(?:E([+-]?\d{1,3}))?$/.exec(raw)) || [];
   return whole === undefined ? null : { n: BigInt(whole + part), e: Number(power) - part.length };
 }
 const plus = (a: Exact, b: Exact): Exact => minus(a, { ...b, n: -b.n });

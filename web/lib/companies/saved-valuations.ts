@@ -40,7 +40,7 @@ export type Figures = { [F in Figure]?: string };
 /** The held source values that a suggestion simply is (section 4m, c), as the rules' settings have them, each with its day or its table's date. */
 export type Held = { equity_premium: string | null; equity_premium_day: string | null; beta_unlevered: string | null; beta_group: string | null; beta_of: string | null; debt_spread: string | null; debt_rating: string | null; debt_spread_of: string | null };
 /** What a valuation stands on, on one day: all of it stored, none of it calculated. */
-export type Basis = Held & { price: string | null; price_day: string | null; risk_free: string | null; risk_free_day: string | null; report: string | null; report_end: string | null; figures: Figures; /** Which document of stored figures it was. */ document_print: string | null; rules_version: number; site_version: string | null };
+export type Basis = Held & { price: string | null; price_day: string | null; risk_free: string | null; risk_free_day: string | null; report: string | null; report_end: string | null; figures: Figures; /** The print of every stored amount, by value and period. */ figures_print: string | null; rules_version: number; site_version: string | null };
 export type SavedRow = Omit<Basis, "figures" | "rules_version"> & { id: string; created_at: string; name: string; state: "saved" | "put away" | "brought back"; inputs: string | null; methods: string[] | null; depth: string | null; figures: Figures | null; rules_version: number | null };
 export type SavedCase = { id: string; name: string; /** The day it was saved, in words. */ day: string; inputs: string; methods: Method[]; basis: Basis };
 /** A name of the list with its newest version and the ones before it. */
@@ -140,8 +140,8 @@ export function changesSince(then: Basis, now: Basis): string[] {
   const from = (value: string | null, row: string | null, words: (text: string) => string) => (value === null ? null : `${words(value)} (${row})`);
   const as = (text: string) => text;
   const report = then.report === now.report && then.report_end === now.report_end ? [] : [`a newer report: ${then.report ?? "none"} \u2192 ${now.report ?? "none"}`];
-  // of the same report, but not the same document: some stored figure is another one, perhaps one that has no name here (a year of the history)
-  const anew = !report.length && then.document_print !== now.document_print ? ["the stored figures of its filings were read anew"] : [];
+  // of the same report, but not the same amounts: perhaps one that has no name here, as a year of the history
+  const other = !report.length && then.figures_print !== now.figures_print ? ["a stored figure of its filings is different"] : [];
   return [
     ...moved("the price", then.price, now.price, priceText),
     ...moved("the risk-free rate", then.risk_free, now.risk_free, rate),
@@ -150,7 +150,7 @@ export function changesSince(then: Basis, now: Basis): string[] {
     ...moved("the equity risk premium", then.equity_premium, now.equity_premium, rate),
     ...moved("the industry\u2019s beta without debt", from(then.beta_unlevered, then.beta_group, plain), from(now.beta_unlevered, now.beta_group, plain), as, "none"),
     ...moved("the default spread of its rating", from(then.debt_spread, then.debt_rating, rate), from(now.debt_spread, now.debt_rating, rate), as, "not from its table"),
-    ...anew,
+    ...other,
     ...(then.rules_version === now.rules_version ? [] : [`the rules: version ${then.rules_version} \u2192 ${now.rules_version}`]),
   ];
 }

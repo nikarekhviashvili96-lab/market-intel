@@ -22,7 +22,7 @@ MARK = ("company_id", "created_by", "name", "state")
 FULL = {"site_version": "aaf02695", "price": Decimal("195.20"), "price_day": day("2026-12-31"), "risk_free": Decimal("4.31"), "risk_free_day": day("2026-12-30"),
         "report": "10-K filed Feb 10, 2026", "report_end": day("2025-12-31"), "equity_premium": Decimal("4.62"), "equity_premium_day": day("2026-12-01"),
         "beta_unlevered": Decimal("0.87"), "beta_group": "Aerospace/Defense", "beta_of": "January 2026",
-        "debt_spread": Decimal("0.40"), "debt_rating": "Aaa/AAA", "debt_spread_of": "January 2026", "document_print": "a" * 64}
+        "debt_spread": Decimal("0.40"), "debt_rating": "Aaa/AAA", "debt_spread_of": "January 2026", "figures_print": "a" * 64}
 
 
 def his(s) -> tuple[uuid.UUID, uuid.UUID]:
@@ -72,7 +72,7 @@ def test_the_table_has_no_place_for_a_result(s) -> None:
     columns = {name for (name,) in s.rows("select column_name from information_schema.columns where table_schema = 'companies' and table_name = 'saved_valuations'")}
     assert columns == {"id", "company_id", "created_at", "created_by", "name", "state", "inputs", "methods", "depth", "rules_version", "site_version", "price", "price_day",
                        "risk_free", "risk_free_day", "report", "report_end", "figures", "equity_premium", "equity_premium_day", "beta_unlevered", "beta_group", "beta_of",
-                       "debt_spread", "debt_rating", "debt_spread_of", "document_print"}
+                       "debt_spread", "debt_rating", "debt_spread_of", "figures_print"}
 
 
 @pytest.mark.parametrize("wrong", [
@@ -84,7 +84,7 @@ def test_the_table_has_no_place_for_a_result(s) -> None:
     {"figures": Jsonb([])}, {"figures": Jsonb({"value_per_share": "340.86"})}, {"figures": Jsonb({"cash": 640})}, {"figures": Jsonb({"cash": "much"})}, {"figures": Jsonb({"cash": None})},
     {"figures": Jsonb({"cash": {"exact": "1"}})}, {"figures": Jsonb({"cash": "1" * 2100})},
     {"figures": Jsonb({"cash": []})}, {"figures": Jsonb({"cash": ["1"]})}, {"figures": Jsonb({"cash": "1", "debt": ["1"]})}, {"figures": Jsonb({"cash": [["1"]]})},
-    {"document_print": "a" * 63}, {"document_print": "G" * 64}, {"equity_premium": "4.62"}, {"equity_premium_day": day("2026-12-01")}, {"equity_premium": "NaN", "equity_premium_day": day("2026-12-01")},
+    {"figures_print": "a" * 63}, {"figures_print": "G" * 64}, {"equity_premium": "4.62"}, {"equity_premium_day": day("2026-12-01")}, {"equity_premium": "NaN", "equity_premium_day": day("2026-12-01")},
     {"beta_unlevered": "0.87"}, {"beta_unlevered": "0.87", "beta_group": "Aerospace/Defense"}, {"beta_unlevered": -1, "beta_group": "Aerospace/Defense", "beta_of": "January 2026"},
     {"beta_unlevered": "0.87", "beta_group": " ", "beta_of": "January 2026"}, {"beta_unlevered": "0.87", "beta_group": "x" * 101, "beta_of": "January 2026"},
     {"debt_spread": "0.40"}, {"debt_spread": "0.40", "debt_spread_of": "January 2026"}, {"debt_spread": "NaN", "debt_rating": "Aaa/AAA", "debt_spread_of": "January 2026"},
@@ -108,7 +108,7 @@ def test_a_mark_holds_the_name_alone_and_only_of_a_saved_case(s) -> None:
     put(s, "saved_valuations", saved_row(company, owner))
     s.refused(*insert("saved_valuations", mark(company, owner, "put away", "Another")), error=E.CheckViolation)
     for more in ({"inputs": ""}, {"methods": ["dcf"]}, {"figures": Jsonb({})}, {"report": "10-K"}, {"site_version": "aaf02695"},
-                 {"equity_premium": "4.62", "equity_premium_day": day("2026-12-01")}, {"document_print": "a" * 64}):
+                 {"equity_premium": "4.62", "equity_premium_day": day("2026-12-01")}, {"figures_print": "a" * 64}):
         s.refused(*insert("saved_valuations", mark(company, owner, "put away") | more), error=E.CheckViolation)
 
 
@@ -149,4 +149,4 @@ def test_every_constraint_has_the_name_given_to_it(s) -> None:
     given = {name for (name,) in s.rows("select conname from pg_constraint where conrelid = 'companies.saved_valuations'::regclass and contype in ('c', 'p', 'f', 'u')")}
     assert given == {"saved_valuations_pkey", "saved_valuations_company_id_fkey", *(f"saved_valuations_{part}_check" for part in (
         "name", "state", "inputs", "methods", "depth", "rules_version", "site_version", "price", "risk_free", "report", "figures", "equity_premium", "beta_unlevered", "beta_group", "beta_of", "debt_spread", "debt_rating",
-        "debt_spread_of", "document_print", "price_and_day", "rate_and_day", "premium_and_day", "beta_and_source", "spread_and_source", "whole"))}
+        "debt_spread_of", "figures_print", "price_and_day", "rate_and_day", "premium_and_day", "beta_and_source", "spread_and_source", "whole"))}
