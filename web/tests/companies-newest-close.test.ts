@@ -2,7 +2,7 @@
 // The newest stored close of a ticker (the owner's order of 2027-01-01, D-783): the one function every place of Companies reads the
 // price from. Invented tickers and closes; a made-up database that filters, orders and limits as the real one does, and counts its reads.
 import { beforeEach, describe, expect, it } from "vitest";
-import { newestClose, newestCloses } from "@/lib/companies/newest-close";
+import { canBePriced, newestClose, newestCloses } from "@/lib/companies/newest-close";
 import { db, supabase } from "./fake-closes";
 
 const close = (series_id: string, observation_date: string, raw_close: string, split_ratio = "1") => ({ series_id, observation_date, raw_close, split_ratio });
@@ -83,5 +83,28 @@ describe("the newest stored close", () => {
   it("closes that cannot be read: it throws, so that the caller keeps what is stored", async () => {
     db.tables["markets.price_basis_latest"] = null;
     await expect(newestClose(supabase, "ZZA", null, TODAY)).rejects.toThrow(/could not read/);
+  });
+});
+
+describe("whether the next update can bring a price: only what the registry itself says is a promise", () => {
+  it("a series in US dollars, or one whose currency is not told: yes", async () => {
+    expect(await canBePriced(supabase, "ZZA")).toBe(true);
+    expect(await canBePriced(supabase, "ZZB")).toBe(true);
+  });
+  it("a series in another currency: no", async () => {
+    expect(await canBePriced(supabase, "ZZEUR")).toBe(false);
+  });
+  it("a ticker the registry does not hold: no, nothing fetches its closes", async () => {
+    expect(await canBePriced(supabase, "ZZNONE")).toBe(false);
+  });
+  it("a registry that cannot be read: no", async () => {
+    db.tables["core.series"] = null;
+    expect(await canBePriced(supabase, "ZZA")).toBe(false);
+    const broken = { schema: () => { throw new Error("down"); } } as never;
+    expect(await canBePriced(broken, "ZZA")).toBe(false);
+  });
+  it("no ticker, and one that is no text a filter may hold: no, and nothing is asked", async () => {
+    for (const ticker of [null, "", "ZZ,A"]) expect(await canBePriced(supabase, ticker)).toBe(false);
+    expect(db.reads).toEqual([]);
   });
 });
