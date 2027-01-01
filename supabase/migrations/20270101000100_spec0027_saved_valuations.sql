@@ -2,7 +2,7 @@
 -- case" and "My valuations" — the owner's own inputs of a valuation, under a name of his, with the day, the price and the figures they stood on.
 --
 -- NOT A RESULT: no value per share, no scenario, no suggestion, no weight and no cost of capital has a column here, `figures` takes the
--- eight named amounts of the balance sheet and the cover only, and the premium, the beta and the spread are rows of the held sources as they
+-- fifteen named amounts of the filings only, and the premium, the beta and the spread are rows of the held sources as they
 -- stand there (section 4m, c), never what a rule made of them (REQ-2703, ADR-0120 point 4). Whether the three values of the day may be kept
 -- is a question the owner has not answered; a yes would be a later migration that only adds columns.
 --
@@ -43,11 +43,15 @@ create table companies.saved_valuations (
   debt_spread numeric constraint saved_valuations_debt_spread_check check (debt_spread >= 0 and debt_spread < 100),
   debt_rating text constraint saved_valuations_debt_rating_check check (btrim(debt_rating) <> '' and length(debt_rating) <= 100),
   debt_spread_of text constraint saved_valuations_debt_spread_of_check check (btrim(debt_spread_of) <> '' and length(debt_spread_of) <= 100),
-  -- the stored amounts a suggestion simply is, or is the sum of (the two parts of the pension deficit), in millions, each a number written as
-  -- text. `strict`: a list is refused as a list and not looked into; `true`: what is no object is left to the first line
+  -- which document of the company's stored figures it was: the print companies.valuation_inputs holds of it. It says nothing of a figure; another
+  -- print on another day says that some stored figure, one without a name below too, is no longer the same
+  document_print text constraint saved_valuations_document_print_check check (document_print ~ '^[0-9a-f]{64}$'),
+  -- the stored amounts a suggestion is, or is made of by the bridge, the share count and the cost of debt, in millions, each a number written as
+  -- text (tests/test_valuation_saved_row.py holds the list to what the rules read). `strict`: a list is refused as a list and not looked into; `true`: what is no object is left to the first line
   figures jsonb constraint saved_valuations_figures_check check (
-    jsonb_typeof(figures) = 'object' and length(figures::text) <= 1500
-    and figures - array['cash', 'long_term_investments', 'debt', 'pension_deficit', 'pension_deficit_current', 'preferred_shares', 'minority_interests', 'cover_shares'] = '{}'::jsonb
+    jsonb_typeof(figures) = 'object' and length(figures::text) <= 2000
+    and figures - array['cash', 'long_term_investments', 'equity_method_investments', 'unlisted_equity_investments', 'equity_method_income_inside', 'debt', 'borrowings_opening',
+      'interest_expense', 'pension_deficit', 'pension_deficit_current', 'preferred_shares', 'minority_interests', 'cover_shares', 'diluted_average', 'basic_average'] = '{}'::jsonb
     and not jsonb_path_exists(figures, 'strict $.* ? (@.type() != "string" || !(@ like_regex "^-?[0-9]+([.][0-9]+)?(E[+-]?[0-9]+)?$"))', '{}', true)),
   constraint saved_valuations_price_and_day_check check ((price is null) = (price_day is null)),
   constraint saved_valuations_rate_and_day_check check ((risk_free is null) = (risk_free_day is null)),
@@ -57,7 +61,7 @@ create table companies.saved_valuations (
   -- a saved case is whole; a row that puts a name away or brings it back holds the name and nothing else
   constraint saved_valuations_whole_check check (case when state = 'saved' then num_nulls(inputs, methods, depth, rules_version, figures) = 0
     else num_nonnulls(inputs, methods, depth, rules_version, site_version, price, price_day, risk_free, risk_free_day, report, report_end, figures,
-      equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of) = 0 end)
+      equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of, document_print) = 0 end)
 );
 create index saved_valuations_newest on companies.saved_valuations (company_id, created_at desc);
 
@@ -117,5 +121,5 @@ revoke all on companies.saved_valuations from public, anon, authenticated, servi
 grant select on companies.saved_valuations to authenticated;  -- the row rule lets only the owner through, to his own rows
 -- none on `id` or `created_at`: the database names and dates a row
 grant insert (company_id, created_by, name, state, inputs, methods, depth, rules_version, site_version, price, price_day, risk_free, risk_free_day,
-              report, report_end, figures, equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of)
+              report, report_end, figures, equity_premium, equity_premium_day, beta_unlevered, beta_group, beta_of, debt_spread, debt_rating, debt_spread_of, document_print)
   on companies.saved_valuations to authenticated;

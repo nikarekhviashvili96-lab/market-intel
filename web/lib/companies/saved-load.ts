@@ -13,7 +13,7 @@ export const rulesVersion: number = settings.version;
 export const siteVersion = (): string | null => /^[0-9a-f]{8}/.exec(process.env.VERCEL_GIT_COMMIT_SHA ?? "")?.[0] ?? null;
 
 const COLUMNS = "id, created_at, name, state, inputs, methods, depth, rules_version, site_version, price::text, price_day, risk_free::text, risk_free_day, report, report_end, figures, " +
-  "equity_premium::text, equity_premium_day, beta_unlevered::text, beta_group, beta_of, debt_spread::text, debt_rating, debt_spread_of";
+  "equity_premium::text, equity_premium_day, beta_unlevered::text, beta_group, beta_of, debt_spread::text, debt_rating, debt_spread_of, document_print";
 /** The data API's and the database's own words for a table that is not there. */
 const NO_TABLE = ["PGRST205", "42P01"];
 const PAGE = 1000;

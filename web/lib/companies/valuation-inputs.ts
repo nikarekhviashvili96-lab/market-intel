@@ -64,10 +64,10 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
   });
 
 /** The stored figures a saved case stands on (REQ-2729; ./saved-valuations): the same rows as above, without the closes and the peers. Only
- *  amounts of the stored document whose suggestion is that very amount or the sum of two, and held source values: nothing a rule makes. Asked inside `ownerOnly()` (./saved-load). */
+ *  stored amounts that a suggestion is or is made of, held source values, and which document it was: nothing a rule makes. Asked inside `ownerOnly()` (./saved-load). */
 export async function basisOf(supabase: SupabaseClient, company: string): Promise<Omit<Basis, "rules_version" | "site_version">> {
   const [[stored], close] = await Promise.all([
-    every<{ document: unknown }>(schema(supabase), "valuation_inputs_current", "document", ["company_id"], (query) => query.eq("company_id", company)),
+    every<{ document: unknown; fingerprint: unknown }>(schema(supabase), "valuation_inputs_current", "document, fingerprint", ["company_id"], (query) => query.eq("company_id", company)),
     loadClose(supabase, company),
   ]);
   const rate = await rateOf(supabase, close?.day ?? iso(Date.now()));
@@ -75,32 +75,42 @@ export async function basisOf(supabase: SupabaseClient, company: string): Promis
   const last = (Array.isArray(document.years) ? document.years.at(-1) : null) as Record<string, unknown> | null | undefined;
   const text = (raw: unknown) => (typeof raw === "string" && raw.trim() ? raw : null);
   const from: Record<keyof Figures, unknown> = {
-    cash: document.cash_and_investments, long_term_investments: last?.long_term_investments, debt: document.borrowings, pension_deficit: document.pension_deficit,
-    pension_deficit_current: document.pension_deficit_current,
+    cash: document.cash_and_investments, long_term_investments: last?.long_term_investments, equity_method_investments: last?.equity_method_investments,
+    unlisted_equity_investments: last?.unlisted_equity_investments, equity_method_income_inside: document.equity_method_income_inside,
+    debt: document.borrowings, borrowings_opening: document.borrowings_opening, interest_expense: document.interest_expense,
+    pension_deficit: document.pension_deficit, pension_deficit_current: document.pension_deficit_current,
     preferred_shares: document.preferred_shares, minority_interests: document.minority_interests, cover_shares: document.cover_shares,
+    diluted_average: document.diluted_average, basic_average: document.basic_average,
   };
   return {
     price: close?.close ?? null, price_day: close?.day ?? null, risk_free: rate?.value ?? null, risk_free_day: rate?.day ?? null,
     report: text(document.filing), report_end: text(last?.end), figures: Object.fromEntries(Object.entries(from).filter(([, amount]) => text(amount) !== null)),
-    ...heldOf(document),
+    document_print: text(stored?.fingerprint), ...heldOf(document, rate?.value ?? null),
   };
 }
 
 /** The held source values of the cost of capital this company's suggestions stand on (SPEC-0027 section 4m, c), as the settings beside the
  *  calculation have them: the premium; the beta of its industry group, once the owner has confirmed the group; and the row of the spread table
  *  its interest cover falls into. The row is chosen as the engine chooses it (rules.py, the cost of debt; settings.py, spread_of; a test holds
- *  the two together); no cover is worked out, kept or shown. Without operating income the engine weighs the floor's row against the rate the
- *  company pays: the row is the held value. */
-export function heldOf(document: Record<string, unknown>): Held {
+ *  the two together); no cover is worked out, kept or shown. Without operating income the engine takes the floor's row, or
+ *  the rate the company pays where that is higher: then it makes the spread from stored amounts, which are in `figures`, and no row is held. */
+export function heldOf(document: Record<string, unknown>, riskFree: string | null): Held {
   const { equity_premium: premium, betas, spreads } = settings;
   const group = (settings.groups as Record<string, { group: string; confirmed: boolean } | undefined>)[String(document.ticker)];
   const beta = group?.confirmed ? betas.rows.find((row) => row.group === group.group) : undefined;
   const last = (Array.isArray(document.years) ? document.years.at(-1) : null) as Record<string, unknown> | null | undefined;
-  const [debt, interest, income, gain] = [document.borrowings, document.interest_expense, last?.operating_income, last?.disposal_gains_inside ?? "0"].map(exact);
+  const [debt, opening, interest, income, gain, rate] = [document.borrowings, document.borrowings_opening, document.interest_expense, last?.operating_income, last?.disposal_gains_inside ?? "0", riskFree].map(exact);
   const spread = () => {
     if (!debt || debt.n === ZERO || !income || !gain) return undefined;
     const used = minus(income, gain);
-    if (used.n <= ZERO || !interest || interest.n <= ZERO) return spreads.rows.find((row) => row.rating === spreads.floor_rating);
+    const floor = spreads.rows.find((row) => row.rating === spreads.floor_rating)!;
+    if (!interest || interest.n <= ZERO) return floor;
+    if (used.n <= ZERO) {
+      if (!rate) return undefined;
+      // paid: interest / ((opening + debt) / 2) * 100, above the risk-free rate plus the floor's spread; written without a division
+      const both = opening && plus(opening, debt);
+      return both && both.n > ZERO && minus(times(interest, exact("200")!), times(plus(rate, exact(floor.spread)!), both)).n > ZERO ? undefined : floor;
+    }
     // the cover reaches a bound when the income reaches the bound times the interest
     return spreads.rows.find(({ above }) => above === null || minus(used, times(exact(above)!, interest)).n >= ZERO);
   };
@@ -119,6 +129,7 @@ function exact(raw: unknown): Exact | null {
   const [, whole, part = "", power = "0"] = (typeof raw === "string" && /^(-?\d{1,40})(?:\.(\d{1,60}))?(?:E([+-]?\d{1,2}))?$/.exec(raw)) || [];
   return whole === undefined ? null : { n: BigInt(whole + part), e: Number(power) - part.length };
 }
+const plus = (a: Exact, b: Exact): Exact => minus(a, { ...b, n: -b.n });
 const times = (a: Exact, b: Exact): Exact => ({ n: a.n * b.n, e: a.e + b.e });
 function minus(a: Exact, b: Exact): Exact {
   const e = Math.min(a.e, b.e);

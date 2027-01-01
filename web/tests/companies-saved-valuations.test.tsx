@@ -43,7 +43,7 @@ import { heldOf } from "@/lib/companies/valuation-inputs";
 const COMPANY = "00000000-0000-4000-8000-0000d0000001";
 const ID = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
 const NOW: Basis = { price: "195.20", price_day: "2026-02-27", risk_free: "4.31", risk_free_day: "2026-02-27", report: "10-K filed Feb 10, 2026", report_end: "2025-12-31", figures: { cash: "640", debt: "900" }, equity_premium: "4.62", equity_premium_day: "2026-12-01",
-  beta_unlevered: "0.87", beta_group: "Aerospace/Defense", beta_of: "January 2026", debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026", rules_version: 2, site_version: "aaaaaaaa" };
+  beta_unlevered: "0.87", beta_group: "Aerospace/Defense", beta_of: "January 2026", debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026", document_print: "a".repeat(64), rules_version: 2, site_version: "aaaaaaaa" };
 const row = (n: number, more: Partial<SavedRow> = {}): SavedRow => ({ ...NOW, id: ID(n), created_at: `2026-12-31T10:00:${String(n).padStart(2, "0")}+00:00`, name: "Mine", state: "saved", inputs: "growth_base=12", methods: ["dcf"], depth: "calculation", ...more });
 const mark = (n: number, name: string, state: "put away" | "brought back"): SavedRow => ({ ...(Object.fromEntries(Object.keys(row(1)).map((key) => [key, null])) as unknown as SavedRow), id: ID(n), created_at: row(n).created_at, name, state });
 const stored = (...rows: SavedRow[]) => (db.tables.saved_valuations = rows.map((one) => ({ ...one, company_id: COMPANY })));
@@ -54,7 +54,7 @@ beforeEach(() => {
     tables: {
       company_list: [{ id: COMPANY, ticker: "ZZFORG" }],
       saved_valuations: [],
-      valuation_inputs_current: [{ company_id: COMPANY, document: SAMPLE.ZZFORG.request.document }],
+      valuation_inputs_current: [{ company_id: COMPANY, fingerprint: "a".repeat(64), document: SAMPLE.ZZFORG.request.document }],
       measures_current: [{ company_id: COMPANY, close_day: "2026-02-27", close_price: "195.20" }],
     },
   });
@@ -75,9 +75,9 @@ describe("saving", () => {
       {
         company_id: COMPANY, created_by: "owner-id", name: "My case", state: "saved", inputs: "case=bull&wacc_direct=8.5&growth_base=12", methods: ["dcf", "implied"], depth: "calculation",
         price: "195.20", price_day: "2026-02-27", risk_free: "4.31", risk_free_day: "2026-02-27", report: "10-K filed Feb 10, 2026", report_end: "2025-12-31",
-        figures: { cash: "640", long_term_investments: "0", debt: "900", pension_deficit: "60", minority_interests: "0", cover_shares: expect.stringMatching(/^\d+$/) },
+        figures: { cash: "640", long_term_investments: "0", equity_method_investments: "0", unlisted_equity_investments: "0", equity_method_income_inside: "0", debt: "900", borrowings_opening: "950", interest_expense: "42", pension_deficit: "60", minority_interests: "0", cover_shares: "100", diluted_average: "102", basic_average: "101" },
         // the held source values, each with its day or its table's (section 4m, c); no group is named for this invented company, so no beta
-        equity_premium: "4.62", equity_premium_day: "2026-12-01", beta_unlevered: null, beta_group: null, beta_of: null, debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026",
+        equity_premium: "4.62", equity_premium_day: "2026-12-01", beta_unlevered: null, beta_group: null, beta_of: null, debt_spread: "0.40", debt_rating: "Aaa/AAA", debt_spread_of: "January 2026", document_print: "a".repeat(64),
         rules_version: rulesVersion, site_version: null,
       },
     ]);
@@ -93,6 +93,7 @@ describe("saving", () => {
     const document = new Set(leaves(SAMPLE.ZZFORG.request.document).map(String));
     const [{ inputs, ...saved }] = db.inserts;
     const numbers = leaves(saved).map(String).filter((one) => /^-?\d+(\.\d+)?$/.test(one));
+    expect(saved.document_print).toMatch(/^a{64}$/); // what it says is which document it was, no figure
     expect(numbers.length).toBeGreaterThan(6);
     expect(numbers.filter((one) => !document.has(one) && !["195.20", "4.31", "4.62", "0.40", String(rulesVersion)].includes(one))).toEqual([]);
     expect(inputs).toBe("growth_base=12");
@@ -208,6 +209,14 @@ describe("opening", () => {
     expect(said({ beta_unlevered: null, beta_group: null, beta_of: null })).toEqual(["the industry\u2019s beta without debt 0.87 (Aerospace/Defense) \u2192 none"]);
     expect(said({ debt_spread: "0.55", debt_rating: "Aa2/AA" })).toEqual(["the default spread of its rating 0.40% (Aaa/AAA) \u2192 0.55% (Aa2/AA)"]);
     expect(said({ figures: { ...NOW.figures, pension_deficit_current: "5" } })).toEqual(["pension and other retirement deficits due within a year not stored \u2192 $5 million"]);
+    expect(said({ debt_spread: null, debt_rating: null, debt_spread_of: null })).toEqual(["the default spread of its rating 0.40% (Aaa/AAA) \u2192 not from its table"]);
+    for (const [id, words] of [["equity_method_investments", "equity-method investments"], ["unlisted_equity_investments", "shares without a market price"], ["equity_method_income_inside", "equity-method income inside operating income"],
+      ["borrowings_opening", "borrowings a year before"], ["interest_expense", "the interest expense"]])
+      expect(said({ figures: { ...NOW.figures, [id]: "5" } })).toEqual([`${words} not stored \u2192 $5 million`]);
+    expect(said({ figures: { ...NOW.figures, diluted_average: "102.5" } })).toEqual(["the year\u2019s average shares with options and awards not stored \u2192 102.5 million"]);
+    // every other stored figure: the document of the same report is another one
+    expect(said({ document_print: "b".repeat(64) })).toEqual(["the stored figures of its filings were read anew"]);
+    expect(said({ document_print: "b".repeat(64), report: "10-K filed Feb 9, 2027" })).toEqual(["a newer report: 10-K filed Feb 10, 2026 \u2192 10-K filed Feb 9, 2027"]);
     // the same values out of a newer table are no change
     expect(said({ equity_premium_day: "2027-01-01", beta_of: "January 2027", debt_spread_of: "January 2027" })).toEqual([]);
   });
@@ -216,21 +225,39 @@ describe("opening", () => {
     for (const [name, { request, suggestions }] of Object.entries(SAMPLE)) {
       const suggested = (id: string) => (suggestions as { id: string; value: string }[]).find((one) => one.id === id)?.value ?? null;
       if (!suggested("equity_premium")) continue; // no method, so no cost of capital
-      const held = heldOf(request.document as Row);
+      const held = heldOf(request.document as Row, (request as { market: { risk_free: string | null } }).market.risk_free);
       expect(held.equity_premium, name).toBe(suggested("equity_premium"));
-      // without operating income the engine takes the effective rate or the held row of the floor, the higher one: only the row is held
-      expect(held.debt_spread, name).toBe(name === "ZZLOSS" ? "1.11" : suggested("debt_spread"));
+      // ZZLOSS has no operating income and pays more than the floor's rate: the engine made the spread from stored amounts, so no row is held
+      expect(held.debt_spread, name).toBe(name === "ZZLOSS" ? null : suggested("debt_spread"));
       seen.add(String(held.debt_rating));
     }
-    expect([...seen].sort()).toEqual(["A1/A+", "Aa2/AA", "Aaa/AAA", "Baa2/BBB", "Caa/CCC", "null"]);
-    expect(heldOf({ ...(SAMPLE.ZZFORG.request.document as Row), ticker: "BA" })).toMatchObject({ beta_unlevered: "0.87", beta_group: "Aerospace/Defense", beta_of: "January 2026" });
+    expect([...seen].sort()).toEqual(["A1/A+", "Aa2/AA", "Aaa/AAA", "Caa/CCC", "null"]);
+    expect(heldOf({ ...(SAMPLE.ZZFORG.request.document as Row), ticker: "BA" }, "4.31")).toMatchObject({ beta_unlevered: "0.87", beta_group: "Aerospace/Defense", beta_of: "January 2026" });
+  });
+  it("a company without operating income, saved and opened again with nothing changed, says so; its interest expense alone is named", async () => {
+    const put = (more: Row = {}, print = "a") => (db.tables.valuation_inputs_current = [{ company_id: COMPANY, fingerprint: print.repeat(64), document: { ...(SAMPLE.ZZLOSS.request.document as Row), ...more } }]);
+    put();
+    await saveCase(COMPANY, "Mine", "", ["dcf"]);
+    expect(db.inserts[0]).toMatchObject({ debt_spread: null, debt_rating: null, debt_spread_of: null, figures: { interest_expense: "170", borrowings_opening: "2900", debt: "3100" } });
+    stored({ ...row(1), ...(db.inserts[0] as Partial<SavedRow>) });
+    const opened = async () => {
+      const saved = await loadSaved(await createClient(), COMPANY);
+      if (saved.is !== "ready") throw new Error(saved.is);
+      return SAVED_WORDS.since("Dec 31, 2026", changesSince(saved.listed[0].newest.basis, saved.now!));
+    };
+    expect(await opened()).toBe("Nothing has changed since Dec 31, 2026.");
+    put({ interest_expense: "180" }, "b");
+    expect(await opened()).toBe("Since you saved this on Dec 31, 2026: the interest expense $170 million \u2192 $180 million; the stored figures of its filings were read anew.");
   });
   it("the row of the spread table begins at its bound, exactly; no interest expense takes the floor's; no debt, or none known, takes none", () => {
-    const rating = (income: string | null, interest: string | null, more: Row = {}) => heldOf({ ticker: "X", borrowings: "900", interest_expense: interest, years: [{ operating_income: income }], ...more }).debt_rating;
+    const rating = (income: string | null, interest: string | null, more: Row = {}, rate: string | null = "4") => heldOf({ ticker: "X", borrowings: "900", interest_expense: interest, years: [{ operating_income: income }], ...more }, rate).debt_rating;
     for (const { above, rating: its } of settings.spreads.rows) if (above) expect(rating(above, "1"), above).toBe(its);
     expect([rating("2.7499999999999999999999", "0.5"), rating("2.75", "0.5"), rating("1E+3", "1E+2"), rating("0.1", "1")]).toEqual(["A2/A", "A1/A+", "Aaa/AAA", "D2/D"]);
-    expect([rating("100", null), rating("100", "-3"), rating("-5", "3"), rating("0", "3")]).toEqual(Array(4).fill("Baa2/BBB"));
+    expect([rating("100", null), rating("100", "-3"), rating("-5", null)]).toEqual(Array(3).fill("Baa2/BBB"));
     expect([rating("100", "10", { borrowings: "0" }), rating("100", "10", { borrowings: null }), rating(null, "10")]).toEqual([null, null, null]);
+    // no operating income: the floor's row, 4% + 1.11%, unless the rate the company pays is above it: 51.1 on an average of 1,000 is not, a cent more is
+    const loss = (interest: string, more: Row = {}, rate: string | null = "4") => rating("-5", interest, { borrowings_opening: "1100", ...more }, rate);
+    expect([loss("51.1"), loss("51.11"), loss("51.11", { borrowings_opening: null }), loss("51.1", {}, null)]).toEqual(["Baa2/BBB", null, "Baa2/BBB", null]);
     // a gain on disposals inside operating income is taken out first, as the engine does
     expect(rating("100", "10", { years: [{ operating_income: "100", disposal_gains_inside: "40" }] })).toBe("A1/A+");
   });
