@@ -33,11 +33,16 @@ function yearOf(line: Discounting["years"][number], from: ForecastYear | undefin
 function terminalOf({ terminal: t, years }: Discounting): Row[] {
   const last = years.length;
   const row = (name: string, one: Num, words: string, figures: string, more: Partial<Row> = {}): Row => ({ name, made: { name, value: millions(one), words, figures, notes: [ROUNDED] }, shown: one.text, ...more });
+  // §4d, rule A: the return on new capital only starts at this figure, so the years after the forecast are summed one by one
+  const fall = t.fall ?? null;
+  const value = fall
+    ? row(`Value at the end of year ${last}`, t.value, `The free cash flows of the ${fall.years_summed} years after the forecast, each counted back to the end of year ${last} at the cost of capital, and what is left after them: all years after the forecast, as one amount. Profit grows at ${percent(t.growth_forever)} for ever; the return on new capital starts at ${percent(fall.start)} and the part above the cost of capital halves every 5 years (${percent(fall.after_5_years)} five years later, ${percent(fall.after_10_years)} ten years later), so each year puts back a little more of its profit than the year before.`, `A sum of ${fall.years_summed} years, no single division: ${t.value.text}`)
+    : row(`Value at the end of year ${last}`, t.value, "Free cash flow \u00f7 (cost of capital \u2212 growth for ever): all years after the forecast, as one amount.", `${t.free_cash_flow.text} \u00f7 (${percent(t.cost_of_capital)} \u2212 ${percent(t.growth_forever)}) = ${t.value.text}`);
   return [
     row(`Operating profit after tax, year ${last + 1}`, t.nopat, `Operating profit of year ${last}, grown once more, less tax.`, `${t.operating_profit_last_year.text} \u00d7 (1 + ${percent(t.growth_forever)}) \u00d7 (100% \u2212 ${percent(t.tax_rate)}) = ${t.nopat.text}`),
-    row("Reinvestment for growth for ever", t.reinvestment, "Growth for ever \u00f7 return on new capital gives the part of the profit that has to be put back.", `${percent(t.growth_forever)} \u00f7 ${percent(t.return_new_capital)}${t.reinvestment_rate ? ` = ${percent(t.reinvestment_rate)}` : ""}; of ${t.nopat.text} that is ${t.reinvestment.text}`),
+    row(fall ? `Reinvestment for growth, year ${last + 1}` : "Reinvestment for growth for ever", t.reinvestment, fall ? `Growth for ever \u00f7 the return on new capital of year ${last + 1} gives the part of that year's profit that has to be put back.` : "Growth for ever \u00f7 return on new capital gives the part of the profit that has to be put back.", `${percent(t.growth_forever)} \u00f7 ${percent(t.return_new_capital)}${t.reinvestment_rate ? ` = ${percent(t.reinvestment_rate)}` : ""}; of ${t.nopat.text} that is ${t.reinvestment.text}`),
     row(`Free cash flow, year ${last + 1}`, t.free_cash_flow, "Operating profit after tax, less that reinvestment.", `${t.nopat.text} \u2212 ${t.reinvestment.text} = ${t.free_cash_flow.text}`),
-    row(`Value at the end of year ${last}`, t.value, "Free cash flow \u00f7 (cost of capital \u2212 growth for ever): all years after the forecast, as one amount.", `${t.free_cash_flow.text} \u00f7 (${percent(t.cost_of_capital)} \u2212 ${percent(t.growth_forever)}) = ${t.value.text}`),
+    value,
     row("Terminal value today", t.present_value, `That amount \u00d7 the discount factor of year ${last}.`, `${t.value.text} \u00d7 ${t.factor.text} = ${t.present_value.text}`, { strong: true, about: `${percent(t.share)} of the value of the business` }),
   ];
 }

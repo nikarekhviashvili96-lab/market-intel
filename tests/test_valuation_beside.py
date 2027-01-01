@@ -544,9 +544,12 @@ def test_two_hundred_days_are_kept_and_one_more_is_too_old() -> None:
 AVERAGES = {2021: 25, 2022: 25, 2023: 100, 2024: 100, 2025: 100}  # the diluted average of each year, in millions; 2022's is of before the split
 
 
-def with_averages(rows: list[dict[str, Any]] | None = None, **other: int) -> list[dict[str, Any]]:
+def with_averages(rows: list[dict[str, Any]] | None = None, filed: dict[int, str | None] | None = None, **other: int) -> list[dict[str, Any]]:
+    """Each year's average with the filing day of the report it was read from: Jan 5 of the next year (2022's: five days before the
+    split of Jan 10, 2023, so it is of before the split), or the day `filed` names."""
     return [*(own_years() if rows is None else rows), *({"measure": "weighted_shares_diluted", "fiscal_year": year, "period_end": f"{year}-12-31",
-                                                           "value": str(count * M)} for year, count in {**AVERAGES, **{int(year): count for year, count in other.items()}}.items())]
+                                                           "value": str(count * M), "filed": (filed or {}).get(year, f"{year + 1}-01-05")}
+                                                          for year, count in {**AVERAGES, **{int(year): count for year, count in other.items()}}.items())]
 
 
 def test_without_a_stored_count_the_diluted_average_of_the_same_year_stands_in_and_each_year_says_so() -> None:
@@ -587,6 +590,95 @@ def test_the_average_is_put_across_a_split_between_the_close_and_the_years_end_l
     assert (year["close_day"], D(year["count"]["exact"]), D(year["multiple"]["exact"])) == ("2022-12-30", 25, 8)
 
 
+# A report gives its average in the shares of its FILING day, and stage 1 keeps the newest filing's word (the review of 7bc5cb50, C1).
+# Fiscal 2022 by hand: the close of Dec 30, 2022 is 480 a share, of before the four-for-one split of Jan 10, 2023; 25 million shares then.
+@pytest.mark.parametrize(("average", "filed", "splits"), [
+    (100, "2024-02-01", None),  # restated: a later report gives 2022's average in shares of after the split, 100; 100 / 4 = 25
+    (100, "2023-02-01", None),  # the first report itself is filed after the split, so its average is 100 already; 100 / 4 = 25
+    (25, "2023-02-01", []),  # no split at all: the average as filed
+    (25, "2023-01-09", None),  # filed the day before the split: of before it, as filed
+    (100, "2023-01-10", None),  # filed on the day of the split: of after it
+])
+def test_the_average_is_in_the_shares_of_the_day_its_report_was_filed(average: int, filed: str, splits: Any) -> None:
+    own = own_handed(with_averages(filed={2022: filed}, **{"2022": average}), splits=splits)
+    year = next(one for one in field(asked(own=own, counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]["years"] if one["fiscal_year"] == 2022)
+    # 480 times 25 is 12,000; plus the year's 400 is 12,400; over an EBITDA of 1,550 is 8. On 100 it would be 48,400 / 1,550 = 31.2
+    assert (year["close_day"], D(year["count"]["exact"]), D(year["market_value"]["exact"]), D(year["multiple"]["exact"])) == ("2022-12-30", 25, 12000, 8)
+    assert year["count_day"] == "2022-12-31" and "diluted average of that year" in year["count_note"]  # it is of the year; only its shares are of the filing day
+    assert (D(480) * 25 + 400) / 1550 == 8
+
+
+def test_a_filing_years_after_the_year_end_still_dates_its_average_and_every_split_up_to_it_counts() -> None:
+    # 2021's average, restated twice: four for one on Jan 10, 2023 and two for one on Jun 3, 2024; the report of Feb 2025 says 200
+    own = own_handed(with_averages(filed={2021: "2025-02-03"}, **{"2021": 200}), splits=[["2023-01-10", "4"], ["2024-06-03", "2"], ["2025-06-02", "5"]])
+    years = {one["fiscal_year"]: one for one in field(asked(own=own, counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]["years"]}
+    assert D(years[2021]["count"]["exact"]) == 25 and D(years[2021]["multiple"]["exact"]) == 10  # 200 / 4 / 2; the split after the filing is not in it
+
+
+def test_an_average_without_the_day_of_its_filing_is_no_count() -> None:
+    ebitda = field(asked(own=own_handed(with_averages(filed={2023: None})), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert {one["fiscal_year"]: one["reason"] for one in ebitda["left_out"]} == {2023: "Missing: a stored share count within 120 days of Dec 29, 2023 (fiscal year 2023)."}
+    assert [one["fiscal_year"] for one in ebitda["years"]] == [2025, 2024, 2022, 2021]
+
+
+@pytest.mark.parametrize("change", [{"filed": "2023-12-30"}, {"filed": "soon"}, "no filed", "filed on a measure"])
+def test_an_average_filed_before_its_year_ended_or_with_no_place_for_the_day_is_not_read(change: Any) -> None:
+    rows = with_averages()
+    at = next(at for at, row in enumerate(rows) if (row["measure"], row["fiscal_year"]) == ("weighted_shares_diluted", 2023))
+    if change == "no filed":
+        rows[at] = {key: value for key, value in rows[at].items() if key != "filed"}
+    elif change == "filed on a measure":
+        rows[0] = {**rows[0], "filed": "2022-01-05"}
+    else:
+        rows[at] = {**rows[at], **change}
+    bar = stands(asked({"closes": closes()}, handed(), own=own_handed(rows)))["own_multiples"]
+    assert bar["low"] is None and bar["reason"].startswith("The company's yearly figures and year-end closes handed to the calculation could not be read: The company's own years")
+
+
+# No count, so stage 1 stores no market value and no enterprise value of the year either (its `market_value` wants a count): the year's
+# bridge is then stage 1's own expression, net debt plus the three lines where a report gives them (D-791, the review of 7bc5cb50).
+def by_lines(year: int, net_debt: int | None = None, **lines: int) -> list[dict[str, Any]]:
+    """The rows of `with_averages`, the year without stage 1's two values; its net debt and lines of the reports in their place."""
+    rows = [row for row in with_averages() if (row["measure"], row["fiscal_year"]) not in (("enterprise_value", year), ("market_value", year))]
+    more = {**({} if net_debt is None else {"net_debt": net_debt}), **lines}
+    return [*rows, *({"measure": name, "fiscal_year": year, "period_end": f"{year}-12-31", "value": str(worth * M)} for name, worth in more.items())]
+
+
+def test_a_year_without_stage_1s_market_value_takes_net_debt_and_the_lines_a_report_gives() -> None:
+    # 2023 by hand: net debt 250, non-controlling interests 30, preferred shares 20, no redeemable interests filed: 300, the bridge of the table
+    # above. 150 a share times 100 million is 15,000; plus 300 is 15,300; over an EBITDA of 1,275 is 12
+    bar = field(asked(own=own_handed(by_lines(2023, 250, non_controlling_interests=30, preferred_shares=20)), counts=[]))["own_multiples"]
+    years = {one["fiscal_year"]: one for one in bar["figures"]["multiples"]["ev_to_ebitda"]["years"]}
+    assert (D(years[2023]["market_value"]["exact"]), D(years[2023]["bridge"]["exact"]), D(years[2023]["multiple"]["exact"])) == (15000, 300, 12)
+    assert (D(150) * 100 + 250 + 30 + 20) / 1275 == 12 and set(years) == {2021, 2022, 2023, 2024, 2025} and bar["reason"] is None
+    # more cash than debt, and no other line filed: the bridge is the net debt alone, below zero
+    cash = field(asked(own=own_handed(by_lines(2023, -480)), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]["years"][2]
+    assert (cash["fiscal_year"], D(cash["bridge"]["exact"]), D(cash["multiple"]["exact"])) == (2023, -480, (D(15000) - 480) / 1275)
+
+
+def test_without_net_debt_such_a_year_is_left_out_and_names_it() -> None:
+    ebitda = field(asked(own=own_handed(by_lines(2023, non_controlling_interests=30)), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert ebitda["left_out"] == [{"fiscal_year": 2023, "reason": "Missing: net debt of fiscal year 2023."}] and len(ebitda["years"]) == 4
+    empty = [{**row, "value": None} if row["measure"] == "net_debt" else row for row in by_lines(2023, 250)]  # stored, and without a value
+    assert field(asked(own=own_handed(empty), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]["left_out"] == ebitda["left_out"]
+
+
+def test_net_debt_makes_no_bridge_where_a_count_is_stored_or_stage_1_has_one_of_its_two_values() -> None:
+    # a stored count, and still no enterprise value: stage 1 left it out for a reason of its own (preferred shares without their amount)
+    counted = field(asked(own=own_handed(by_lines(2023, 250)), counts=COUNTS))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert counted["left_out"] == [{"fiscal_year": 2023, "reason": "Missing: enterprise value of fiscal year 2023; market value of fiscal year 2023."}]
+    rows = [row for row in with_averages() if (row["measure"], row["fiscal_year"]) != ("enterprise_value", 2023)]
+    rows.append({"measure": "net_debt", "fiscal_year": 2023, "period_end": "2023-12-31", "value": str(250 * M)})
+    one = field(asked(own=own_handed(rows), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert one["left_out"] == [{"fiscal_year": 2023, "reason": "Missing: enterprise value of fiscal year 2023."}]
+
+
+def test_where_stage_1_has_its_two_values_they_are_the_bridge_whatever_net_debt_says() -> None:
+    rows = [*with_averages(), *({"measure": name, "fiscal_year": 2023, "period_end": "2023-12-31", "value": str(999 * M)} for name in ("net_debt", "preferred_shares"))]
+    before, after = (field(asked(own=own_handed(given), counts=[]))["own_multiples"] for given in (with_averages(), rows))
+    assert after == before
+
+
 def test_without_a_count_and_without_the_average_the_year_stays_empty_and_says_what_is_missing() -> None:
     rows = [row for row in with_averages(**{"2024": 0}) if (row["measure"], row["fiscal_year"]) != ("weighted_shares_diluted", 2023)]
     rows = [{**row, "value": None} if (row["measure"], row["fiscal_year"]) == ("weighted_shares_diluted", 2022) else row for row in rows]
@@ -614,3 +706,98 @@ def test_a_company_with_two_complete_fiscal_years_is_told_that_two_are_stored_no
     one = field(asked(own=own_handed([row for row in two if row["fiscal_year"] == 2025 and row["measure"] != "ebitda"]), counts=COUNTS))["own_multiples"]
     assert one["figures"]["multiples"]["ev_to_ebitda"]["reason"] == (
         "EV/EBITDA: fewer than three fiscal years have it. ZZFORG: only 1 fiscal year is stored, and the rule needs three. Missing: EBITDA of fiscal year 2025.")
+
+
+# ------------------------------------------------- what the entry says of its own years (the review of cd9b8eb6, C1, C2 and C4)
+def weakness_of(own: Any, counts: Any) -> str:
+    """Without the sentence on what Base's bridge counts beyond stage 1's (the tests of the basis above hold that one)."""
+    return field(asked(own=own, counts=counts))["own_multiples"]["figures"]["weakness"].split(" Base also ")[0]
+
+
+def test_the_weakness_names_the_stored_count_and_the_stored_enterprise_value_only_where_every_year_has_them() -> None:
+    assert weakness_of(own_handed(), COUNTS) == beside.OWN_WEAKNESS  # the sentence as it was, where it is true of every year
+
+
+def test_years_on_the_average_are_not_said_to_have_a_count_from_the_cover() -> None:
+    # no count at all: the share count of every year is the year's average, and the bridge is stage 1's stored one
+    said = weakness_of(own_handed(with_averages()), [])
+    assert said == (
+        "Known weakness: for fiscal year 2021, 2022, 2023, 2024 and 2025 the share count is the diluted average of that whole year, not a "
+        "count of a day, so it is not the number of shares on the day of the close it is multiplied with. The debt and cash of fiscal year "
+        "2021, 2022, 2023, 2024 and 2025 are those the site counts in its stored enterprise value of that fiscal year.")
+    assert "cover" not in said and "nearest" not in said and "net debt" not in said
+
+
+def test_a_year_whose_bridge_is_net_debt_and_the_reports_lines_says_so_and_the_other_years_keep_their_own_sentences() -> None:
+    # counts of Jan 2022 and Jan 2026 only: 2021 and 2025 have a stored count, 2022 to 2024 the average; 2023 has no enterprise value of
+    # stage 1's, so its bridge is net debt 250 plus non-controlling interests 30 and preferred shares 20
+    own = own_handed(by_lines(2023, 250, non_controlling_interests=30, preferred_shares=20))
+    assert weakness_of(own, [COUNTS[0], COUNTS[-1]]) == (
+        "Known weakness: for fiscal year 2021 and 2025 the share count of the year end is the stored count nearest to it, from the cover or "
+        "the balance sheet of a report, a few days or weeks away from the close it is multiplied with; both days are given for each year. "
+        "For fiscal year 2022, 2023 and 2024 the share count is the diluted average of that whole year, not a count of a day, so it is "
+        "not the number of shares on the day of the close it is multiplied with. "
+        "The debt and cash of fiscal year 2021, 2022, 2024 and 2025 are those the site counts in its stored enterprise value of that fiscal year. "
+        "The debt and cash of fiscal year 2023 are the stored net debt of that year plus the non-controlling interests, redeemable interests "
+        "and preferred shares that a report gives at the year's end: the site stores no enterprise value of a year without a share count.")
+
+
+def test_a_year_made_of_net_debt_without_a_stored_amount_of_preferred_shares_says_that_none_could_be_checked() -> None:
+    # 2023 from net debt alone: no row of preferred shares. Nothing stored tells "shown without an amount" from "none filed" for a past
+    # year, so the year is used and the entry says so; with the amount stored (the test above) the sentence is not there
+    said = weakness_of(own_handed(by_lines(2023, 250)), [])
+    assert said.endswith("For fiscal year 2023 no amount of preferred shares is stored and none is counted: what is stored does not tell a "
+                         "report that shows preferred shares without their amount from a report that has none.")
+    assert "no amount of preferred shares" not in weakness_of(own_handed(by_lines(2023, 250, preferred_shares=20)), [])
+
+
+def test_preferred_shares_shown_without_their_amount_leave_the_year_out_and_name_it_never_a_silent_nought() -> None:
+    # the stored document says it of the newest fiscal year. 2025 from net debt 260: without the mark 190 x 100 + 260 over 1,605 is 12
+    own = beside.read_own(own_handed(by_lines(2025, 260)))
+    assert own is not None
+    with exact():
+        plain = beside.own_multiple(own, (), "ev_to_ebitda", None, D(0), D(1), "ZZFORG")
+        marked = beside.own_multiple(own, (), "ev_to_ebitda", None, D(0), D(1), "ZZFORG", dt.date(2025, 12, 31))
+        other = beside.own_multiple(own, (), "ev_to_ebitda", None, D(0), D(1), "ZZFORG", dt.date(2024, 12, 31))  # 2024 has stage 1's own bridge
+        stored = beside.read_own(own_handed(by_lines(2025, 240, preferred_shares=20)))
+        assert stored is not None
+        with_amount = beside.own_multiple(stored, (), "ev_to_ebitda", None, D(0), D(1), "ZZFORG", dt.date(2025, 12, 31))
+    assert plain["years"][0]["fiscal_year"] == 2025 and plain["years"][0]["multiple"] == 12 and plain["left_out"] == []
+    assert [one["fiscal_year"] for one in marked["years"]] == [2024, 2023, 2022, 2021]
+    assert marked["left_out"] == [{"fiscal_year": 2025, "reason": "Missing: the amount of the preferred shares of fiscal year 2025: the report shows "
+                                                                   "preferred shares and not their amount."}]
+    assert other["years"] == plain["years"] and with_amount["years"][0]["multiple"] == 12 and with_amount["left_out"] == []
+
+
+def test_the_document_hands_its_mark_of_missing_preferred_shares_to_the_entries() -> None:
+    # the stored document says that the newest report shows preferred shares without their amount. With nothing more there is no value of
+    # Base and so no entry; with the owner's own amount Base has a value, and the year's own bridge still has no amount to count
+    document = {**SAMPLE["ZZFORG"]["request"]["document"], "counts": [], "preferred_missing": True, "preferred_shares": None}
+    plain = {**SAMPLE["ZZFORG"]["request"], "settings": {"searches": False, "lab": ["views"]}, "document": document, "own": own_handed(by_lines(2025, 260))}
+    assert field(service_answer(plain, KNOWN))["own_multiples"]["reason"] == "Base has no value of one share, so there is no bridge and no share count to go by."
+    ebitda = field(service_answer({**plain, "values": {"shared": {"preferred_shares": "5"}}}, KNOWN))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert [one["fiscal_year"] for one in ebitda["years"]] == [2024, 2023, 2022, 2021]
+    assert ebitda["left_out"] == [{"fiscal_year": 2025, "reason": "Missing: the amount of the preferred shares of fiscal year 2025: the report shows "
+                                                                   "preferred shares and not their amount."}]
+    filed = {**document, "preferred_missing": False}  # a report without the line: the year is made, and the entry says what could not be checked
+    made = field(service_answer({**plain, "document": filed}, KNOWN))["own_multiples"]["figures"]
+    assert [one["fiscal_year"] for one in made["multiples"]["ev_to_ebitda"]["years"]][0] == 2025 and "For fiscal year 2025 no amount of preferred shares is stored" in made["weakness"]
+
+
+@pytest.mark.parametrize(("close_day", "count"), [("2022-12-30", 25), ("2022-12-31", 100)])
+def test_a_close_on_the_day_of_the_split_is_of_shares_after_it(close_day: str, count: int) -> None:
+    # four for one on Dec 31, 2022; 2022's average is 100, filed after the split. A close of the day before is of shares before it:
+    # 100 / 4 = 25. A close ON the day of the split is quoted in the new shares already: the 100 stand as filed
+    closes = [row for row in YEAR_CLOSES if not row[0].startswith("2022")] + [[close_day, "480.00", "1" if close_day != "2022-12-31" else "4"]]
+    own = own_handed(with_averages(**{"2022": 100}), closes=sorted(closes), splits=[["2022-12-31", "4"]])
+    year = next(one for one in field(asked(own=own, counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]["years"] if one["fiscal_year"] == 2022)
+    assert (year["close_day"], D(year["count"]["exact"])) == (close_day, count)
+    assert D(year["market_value"]["exact"]) == 480 * count
+
+
+def test_a_stored_count_of_before_a_split_meets_a_close_on_the_day_of_the_split_in_the_new_shares() -> None:
+    day = dt.date(2022, 12, 31)
+    counts, splits = ((dt.date(2022, 12, 20), D(25)),), ((day, D(4)),)
+    assert beside.count_near(counts, splits, day) == (dt.date(2022, 12, 20), 100)  # on the day of the split: times four
+    assert beside.count_near(counts, splits, dt.date(2022, 12, 30)) == (dt.date(2022, 12, 20), 25)  # the day before: as counted
+    assert beside.count_near(((dt.date(2023, 1, 27), D(100)),), splits, day) == (dt.date(2023, 1, 27), 100)  # a later count, a close on the day: both after it

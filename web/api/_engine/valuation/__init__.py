@@ -5,7 +5,7 @@ decimals. `value(Request(...))` is the one way in; `model.py` says what goes in 
 """
 from __future__ import annotations
 
-from . import core, numbers
+from . import core, numbers, sentences
 from .engine import request_from_document, value, value_of_document, values_from_document
 from .model import (
     Answer,
@@ -26,6 +26,6 @@ from .model import (
 
 __all__ = [
     "Answer", "CaseAnswer", "Figures", "History", "InputValue", "Note", "Peer", "PeerFigures", "Refusal", "Request", "Settings", "Shares",
-    "Warning", "core", "numbers", "request_from_document", "to_plain", "value", "value_of_document",
+    "Warning", "core", "numbers", "request_from_document", "sentences", "to_plain", "value", "value_of_document",
     "values_from_document",
 ]

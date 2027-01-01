@@ -1,0 +1,520 @@
+{
+ "about": "Recorded once from the code of commit f5c3e0a5 (before the diluted average stood in for a missing share count and before a year's bridge was made of net debt): for each of the eight companies with stored counts and each of the three multiples, every fiscal year that code made from the cuts in tests/fixtures, with the invented close of tests/test_valuation_counts_real.py. Decimals and days as text. Never made again from newer code: it is what the newer code is held against.",
+ "years": {
+  "MSFT ev_to_ebitda": [
+   {
+    "fiscal_year": 2024,
+    "year_end": "2024-06-30",
+    "close_day": "2024-06-30",
+    "close": "100",
+    "count_day": "2024-07-25",
+    "count": "7433.038381",
+    "count_note": null,
+    "market_value": "743303.838100",
+    "bridge": "3232",
+    "figure": "129433",
+    "multiple": "5.7677395880494155277247687993015691516073953319478"
+   },
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-06-30",
+    "close_day": "2025-06-30",
+    "close": "100",
+    "count_day": "2025-07-24",
+    "count": "7433.166379",
+    "count_note": null,
+    "market_value": "743316.637900",
+    "bridge": "-5242",
+    "figure": "156528",
+    "multiple": "4.7152882417203311867525298988040478380864765409384"
+   },
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-06-30",
+    "close_day": "2026-06-30",
+    "close": "100",
+    "count_day": "2026-07-23",
+    "count": "7425.545491",
+    "count_note": null,
+    "market_value": "742554.549100",
+    "bridge": "30045",
+    "figure": "194237",
+    "multiple": "3.9776126541287190391120126443468546157529204013653"
+   }
+  ],
+  "MSFT ev_to_ebit": [
+   {
+    "fiscal_year": 2024,
+    "year_end": "2024-06-30",
+    "close_day": "2024-06-30",
+    "close": "100",
+    "count_day": "2024-07-25",
+    "count": "7433.038381",
+    "count_note": null,
+    "market_value": "743303.838100",
+    "bridge": "3232",
+    "figure": "109433",
+    "multiple": "6.8218529885866237789332285508027743002567781199455"
+   },
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-06-30",
+    "close_day": "2025-06-30",
+    "close": "100",
+    "count_day": "2025-07-24",
+    "count": "7433.166379",
+    "count_note": null,
+    "market_value": "743316.637900",
+    "bridge": "-5242",
+    "figure": "128528",
+    "multiple": "5.7425202127162952819619071330760612473546620191709"
+   },
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-06-30",
+    "close_day": "2026-06-30",
+    "close": "100",
+    "count_day": "2026-07-23",
+    "count": "7425.545491",
+    "count_note": null,
+    "market_value": "742554.549100",
+    "bridge": "30045",
+    "figure": "155237",
+    "multiple": "4.9769033741955848154756920064159961864761622551325"
+   }
+  ],
+  "MSFT ev_to_revenue": [
+   {
+    "fiscal_year": 2024,
+    "year_end": "2024-06-30",
+    "close_day": "2024-06-30",
+    "close": "100",
+    "count_day": "2024-07-25",
+    "count": "7433.038381",
+    "count_note": null,
+    "market_value": "743303.838100",
+    "bridge": "3232",
+    "figure": "245122",
+    "multiple": "3.0455684846729383735446022796811383719127618084056"
+   },
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-06-30",
+    "close_day": "2025-06-30",
+    "close": "100",
+    "count_day": "2025-07-24",
+    "count": "7433.166379",
+    "count_note": null,
+    "market_value": "743316.637900",
+    "bridge": "-5242",
+    "figure": "281724",
+    "multiple": "2.6198500585679601311922306938705967542701367295651"
+   },
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-06-30",
+    "close_day": "2026-06-30",
+    "close": "100",
+    "count_day": "2026-07-23",
+    "count": "7425.545491",
+    "count_note": null,
+    "market_value": "742554.549100",
+    "bridge": "30045",
+    "figure": "331839",
+    "multiple": "2.3282361298702081431055421454379985474883904544071"
+   }
+  ],
+  "AMZN ev_to_ebitda": [
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-12-31",
+    "close_day": "2025-12-31",
+    "close": "100",
+    "count_day": "2026-01-28",
+    "count": "10734.92087",
+    "count_note": null,
+    "market_value": "1073492.08700",
+    "bridge": "-41892",
+    "figure": "145731",
+    "multiple": "7.0787964606020681941385154840082069017573474415190"
+   }
+  ],
+  "AMZN ev_to_ebit": [
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-12-31",
+    "close_day": "2025-12-31",
+    "close": "100",
+    "count_day": "2026-01-28",
+    "count": "10734.92087",
+    "count_note": null,
+    "market_value": "1073492.08700",
+    "bridge": "-41892",
+    "figure": "79975",
+    "multiple": "12.899032035010940919037199124726477024070021881838"
+   }
+  ],
+  "AMZN ev_to_revenue": [
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-12-31",
+    "close_day": "2025-12-31",
+    "close": "100",
+    "count_day": "2026-01-28",
+    "count": "10734.92087",
+    "count_note": null,
+    "market_value": "1073492.08700",
+    "bridge": "-41892",
+    "figure": "716924",
+    "multiple": "1.4389253072850120793835887764951375599087211475693"
+   }
+  ],
+  "AAPL ev_to_ebitda": [
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-09-26",
+    "close_day": "2026-09-26",
+    "close": "100",
+    "count_day": "2026-10-23",
+    "count": "14532.182",
+    "count_note": null,
+    "market_value": "1453218.200",
+    "bridge": "24845",
+    "figure": "171486",
+    "multiple": "8.6191479187805418518129759863778967379261280804264"
+   }
+  ],
+  "AAPL ev_to_ebit": [
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-09-26",
+    "close_day": "2026-09-26",
+    "close": "100",
+    "count_day": "2026-10-23",
+    "count": "14532.182",
+    "count_note": null,
+    "market_value": "1453218.200",
+    "bridge": "24845",
+    "figure": "158063",
+    "multiple": "9.3511017758741767523076241751706598002062468762455"
+   }
+  ],
+  "AAPL ev_to_revenue": [
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-09-26",
+    "close_day": "2026-09-26",
+    "close": "100",
+    "count_day": "2026-10-23",
+    "count": "14532.182",
+    "count_note": null,
+    "market_value": "1453218.200",
+    "bridge": "24845",
+    "figure": "478834",
+    "multiple": "3.0867966769277035465317834573150611694240592773278"
+   }
+  ],
+  "NVDA ev_to_ebitda": [
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-01-25",
+    "close_day": "2026-01-25",
+    "close": "100",
+    "count_day": "2026-02-20",
+    "count": "24300",
+    "count_note": null,
+    "market_value": "2430000",
+    "bridge": "-54088",
+    "figure": "133230",
+    "multiple": "17.833160699542145162500938227126022667567364707648"
+   }
+  ],
+  "NVDA ev_to_ebit": [
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-01-25",
+    "close_day": "2026-01-25",
+    "close": "100",
+    "count_day": "2026-02-20",
+    "count": "24300",
+    "count_note": null,
+    "market_value": "2430000",
+    "bridge": "-54088",
+    "figure": "130387",
+    "multiple": "18.222000659574957626143710645999984661047497066425"
+   }
+  ],
+  "NVDA ev_to_revenue": [
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-01-25",
+    "close_day": "2026-01-25",
+    "close": "100",
+    "count_day": "2026-02-20",
+    "count": "24300",
+    "count_note": null,
+    "market_value": "2430000",
+    "bridge": "-54088",
+    "figure": "215938",
+    "multiple": "11.002750789578490122164695421834044957348868656744"
+   }
+  ],
+  "TSLA ev_to_ebitda": [
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-12-31",
+    "close_day": "2025-12-31",
+    "close": "100",
+    "count_day": "2026-01-23",
+    "count": "3752.431984",
+    "count_note": null,
+    "market_value": "375243.198400",
+    "bridge": "-34955",
+    "figure": "9385",
+    "multiple": "36.258731848694725625998934469898774640383590836441"
+   }
+  ],
+  "TSLA ev_to_ebit": [
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-12-31",
+    "close_day": "2025-12-31",
+    "close": "100",
+    "count_day": "2026-01-23",
+    "count": "3752.431984",
+    "count_note": null,
+    "market_value": "375243.198400",
+    "bridge": "-34955",
+    "figure": "4355",
+    "multiple": "78.137358989667049368541905855338691159586681974742"
+   }
+  ],
+  "TSLA ev_to_revenue": [
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-12-31",
+    "close_day": "2025-12-31",
+    "close": "100",
+    "count_day": "2026-01-23",
+    "count": "3752.431984",
+    "count_note": null,
+    "market_value": "375243.198400",
+    "bridge": "-34955",
+    "figure": "94827",
+    "multiple": "3.5885159121347295601463718139348497790713615320531"
+   }
+  ],
+  "WMT ev_to_ebitda": [
+   {
+    "fiscal_year": 2024,
+    "year_end": "2024-01-31",
+    "close_day": "2024-01-31",
+    "close": "100",
+    "count_day": "2024-03-13",
+    "count": "8058.048674",
+    "count_note": null,
+    "market_value": "805804.867400",
+    "bridge": "43734",
+    "figure": "38865",
+    "multiple": "21.858712656631931043355203910973883957288048372572"
+   },
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-01-31",
+    "close_day": "2025-01-31",
+    "close": "100",
+    "count_day": "2025-03-12",
+    "count": "8016.849444",
+    "count_note": null,
+    "market_value": "801684.944400",
+    "bridge": "43432",
+    "figure": "42321",
+    "multiple": "19.969210188795160794877247702086434630561659696132"
+   },
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-01-31",
+    "close_day": "2026-01-31",
+    "close": "100",
+    "count_day": "2026-03-11",
+    "count": "7972.402501",
+    "count_note": null,
+    "market_value": "797240.250100",
+    "bridge": "47359",
+    "figure": "44028",
+    "multiple": "19.183229992277641500863087126374125556464068320160"
+   }
+  ],
+  "WMT ev_to_ebit": [
+   {
+    "fiscal_year": 2024,
+    "year_end": "2024-01-31",
+    "close_day": "2024-01-31",
+    "close": "100",
+    "count_day": "2024-03-13",
+    "count": "8058.048674",
+    "count_note": null,
+    "market_value": "805804.867400",
+    "bridge": "43734",
+    "figure": "27012",
+    "multiple": "31.450424529838590256182437435213978972308603583592"
+   },
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-01-31",
+    "close_day": "2025-01-31",
+    "close": "100",
+    "count_day": "2025-03-12",
+    "count": "8016.849444",
+    "count_note": null,
+    "market_value": "801684.944400",
+    "bridge": "43432",
+    "figure": "29348",
+    "multiple": "28.796406719367588932806324110671936758893280632411"
+   },
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-01-31",
+    "close_day": "2026-01-31",
+    "close": "100",
+    "count_day": "2026-03-11",
+    "count": "7972.402501",
+    "count_note": null,
+    "market_value": "797240.250100",
+    "bridge": "47359",
+    "figure": "29825",
+    "multiple": "28.318499584241408214585079631181894383906119027661"
+   }
+  ],
+  "WMT ev_to_revenue": [
+   {
+    "fiscal_year": 2024,
+    "year_end": "2024-01-31",
+    "close_day": "2024-01-31",
+    "close": "100",
+    "count_day": "2024-03-13",
+    "count": "8058.048674",
+    "count_note": null,
+    "market_value": "805804.867400",
+    "bridge": "43734",
+    "figure": "648125",
+    "multiple": "1.3107639227000964320154291224686595949855351976856"
+   },
+   {
+    "fiscal_year": 2025,
+    "year_end": "2025-01-31",
+    "close_day": "2025-01-31",
+    "close": "100",
+    "count_day": "2025-03-12",
+    "count": "8016.849444",
+    "count_note": null,
+    "market_value": "801684.944400",
+    "bridge": "43432",
+    "figure": "680985",
+    "multiple": "1.2410213799129202552185437271011843138982503285682"
+   },
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-01-31",
+    "close_day": "2026-01-31",
+    "close": "100",
+    "count_day": "2026-03-11",
+    "count": "7972.402501",
+    "count_note": null,
+    "market_value": "797240.250100",
+    "bridge": "47359",
+    "figure": "713163",
+    "multiple": "1.1843004335614719215663179385357905555952846684419"
+   }
+  ],
+  "PG ev_to_ebitda": [
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-06-30",
+    "close_day": "2026-06-30",
+    "close": "100",
+    "count_day": "2026-07-31",
+    "count": "2324.43306",
+    "count_note": null,
+    "market_value": "232443.30600",
+    "bridge": "25182",
+    "figure": "22908",
+    "multiple": "11.246084599266631744368779465688842325825039287585"
+   }
+  ],
+  "PG ev_to_ebit": [
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-06-30",
+    "close_day": "2026-06-30",
+    "close": "100",
+    "count_day": "2026-07-31",
+    "count": "2324.43306",
+    "count_note": null,
+    "market_value": "232443.30600",
+    "bridge": "25182",
+    "figure": "19748",
+    "multiple": "13.045640368644926068462629127000202552157180473972"
+   }
+  ],
+  "PG ev_to_revenue": [
+   {
+    "fiscal_year": 2026,
+    "year_end": "2026-06-30",
+    "close_day": "2026-06-30",
+    "close": "100",
+    "count_day": "2026-07-31",
+    "count": "2324.43306",
+    "count_note": null,
+    "market_value": "232443.30600",
+    "bridge": "25182",
+    "figure": "87032",
+    "multiple": "2.9601216334221895394797315929772957073260409964151"
+   }
+  ],
+  "BA ev_to_ebitda": [
+   {
+    "fiscal_year": 2023,
+    "year_end": "2023-12-31",
+    "close_day": "2023-12-31",
+    "close": "100",
+    "count_day": "2024-01-24",
+    "count": "610.135205",
+    "count_note": null,
+    "market_value": "61013.520500",
+    "bridge": "36347",
+    "figure": "1088",
+    "multiple": "89.485772518382352941176470588235294117647058823529"
+   }
+  ],
+  "BA ev_to_ebit": [],
+  "BA ev_to_revenue": [
+   {
+    "fiscal_year": 2022,
+    "year_end": "2022-12-31",
+    "close_day": "2022-12-31",
+    "close": "100",
+    "count_day": "2023-01-20",
+    "count": "598.239585",
+    "count_note": null,
+    "market_value": "59823.958500",
+    "bridge": "39816",
+    "figure": "66608",
+    "multiple": "1.4959157833893826567379293778525102089839058371367"
+   },
+   {
+    "fiscal_year": 2023,
+    "year_end": "2023-12-31",
+    "close_day": "2023-12-31",
+    "close": "100",
+    "count_day": "2024-01-24",
+    "count": "610.135205",
+    "count_note": null,
+    "market_value": "61013.520500",
+    "bridge": "36347",
+    "figure": "77794",
+    "multiple": "1.2515170900069414093631899632362392986605650821400"
+   }
+  ]
+ }
+}

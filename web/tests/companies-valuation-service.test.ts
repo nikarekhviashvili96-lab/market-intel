@@ -158,7 +158,7 @@ describe("the request and its answer", () => {
     expect(sent).toHaveLength(2);
     expect(db.kept).toBe(0);
     expect(new Set(db.asked)).toEqual(new Set(["companies.valuation_inputs_current: document", "companies.measures_current: close_day, close_price::text", "series: DGS10", "core.series: id, currency",
-      "markets.price_basis_latest: series_id, observation_date, raw_close::text, split_ratio::text", "companies.company_list: id, cik, name, ticker, kind, accounting_rules", "companies.measures_current: measure_id, fiscal_year, period_end, value::text, segment",
+      "markets.price_basis_latest: series_id, observation_date, raw_close::text, split_ratio::text", "companies.company_list: id, cik, name, ticker, kind, accounting_rules", "companies.measures_current: measure_id, fiscal_year, period_start, period_end, value::text, segment",
       "companies.quarters_current: company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text"]));
   });
   describe("what is stored already goes to the football field (the owner, 2026-12-31)", () => {
@@ -247,6 +247,47 @@ describe("the request and its answer", () => {
       expect(lastCount({ ...document, cover_day: null, counts: [] })).toBe("2025-12-31");
       expect(await market()).toEqual(["195.2000", "2026-02-27"]);
     });
+    describe("the average of a year is in the shares of the day its report was filed (the review of cd9b8eb6, C3)", () => {
+      // no count of a day in the document; the newest fiscal year ends on 31 December 2025; four shares for one on 20 January 2026
+      const { document } = SAMPLE.ZZFORG.request as { document: Record<string, unknown> };
+      const average = (document_id: string, period_start: string | null, more: object = {}) => ({ id: `${document_id}-${period_start}`, company_id: COMPANY, document_id, line_id: "weighted_shares_diluted", segment: null, period_start, period_end: "2025-12-31", value: "100000000", confirmed: null, ...more });
+      const split = [basis("2026-01-16", "780.8000"), basis("2026-01-20", "195.0000", "4"), basis("2026-02-27", "195.2000")];
+      beforeEach(() => {
+        db.tables.valuation_inputs_current = [{ company_id: COMPANY, document: { ...document, cover_shares: null, cover_day: null, counts: [] } }];
+        db.tables.price_basis_latest = split;
+        db.tables.documents = [{ id: "annual", filed: "2026-02-05", is_amendment: false }, { id: "early", filed: "2026-01-15", is_amendment: false }, { id: "late", filed: "2026-03-10", is_amendment: false }];
+        db.tables.figures_current = [average("annual", "2025-01-01")];
+      });
+      it("a split between the year's end and the filing: the average is of after it, so the newest close meets it, not the last close before the split", async () => {
+        expect(await market()).toEqual(["195.2000", "2026-02-27"]); // dated at the year's end it was 780.80 of 16 January: four times the market value
+      });
+      it("a split after the filing: the last close before it, as for any count", async () => {
+        db.tables.price_basis_latest = [...split, basis("2026-03-02", "97.6000", "2"), basis("2026-03-03", "98.0000")];
+        expect(await market()).toEqual(["195.2000", "2026-02-27"]);
+      });
+      it("the report was filed before the split: its average is of before it, and so is the close", async () => {
+        db.tables.figures_current = [average("early", "2025-01-01")];
+        expect(await market()).toEqual(["780.8000", "2026-01-16"]);
+      });
+      it("the newest filing's word counts, as stage 1 chooses it: a later report that repeats the year dates the average", async () => {
+        db.tables.price_basis_latest = [...split, basis("2026-03-02", "97.6000", "2"), basis("2026-03-12", "98.0000")];
+        db.tables.figures_current = [average("annual", "2025-01-01"), average("late", "2025-01-01")];
+        expect(await market()).toEqual(["98.0000", "2026-03-12"]); // filed on 10 March, after both splits
+      });
+      it("only the year's own average dates it: not a quarter's, a segment's, another company's, an unconfirmed upload or a row whose report is not found", async () => {
+        db.tables.figures_current = [average("late", "2025-10-01"), average("late", "2025-01-01", { segment: "Cloud" }), average("late", "2025-01-01", { company_id: "another" }),
+          average("late", "2025-01-01", { confirmed: false }), average("gone", "2025-01-01"), average("late", null)];
+        expect(await market()).toEqual(["780.8000", "2026-01-16"]); // nothing dates it: the year's end stands, as before
+        db.tables.figures_current = null; // the figures cannot be read: the year's end stands too
+        expect(await market()).toEqual(["780.8000", "2026-01-16"]);
+      });
+      it("a document with a count of a day is dated by that count, whatever the average's report says", async () => {
+        db.tables.valuation_inputs_current = [{ company_id: COMPANY, document }];
+        db.tables.price_basis_latest = [basis("2026-02-27", "195.2000"), basis("2026-03-02", "100.0000", "2"), basis("2026-03-03", "101.0000")];
+        db.tables.figures_current = [average("late", "2025-01-01")];
+        expect(await market()).toEqual(["195.2000", "2026-02-27"]); // the count of 30 January 2026: the split of 2 March lies after it
+      });
+    });
     it("a document with no count and no year names no day", () => {
       for (const none of [null, {}, { years: [] }, { years: [{ end: 5 }], counts: [{ day: "soon" }] }]) expect(lastCount(none)).toBeNull();
     });
@@ -264,12 +305,48 @@ describe("the request and its answer", () => {
       (db.tables.price_basis_latest as object[]).push(basis("2021-12-23", "1.0000"), basis("2021-12-24", "2.0000"), basis("2021-12-31", "3.0000"), basis("2022-01-03", "4.0000"), basis("2023-01-10", "5.0000", "4"),
         basis("2021-01-05", "6.0000", "2"), basis("2024-12-31", "7.0000"));
       const { own } = await handedBody();
-      expect(own?.years).toHaveLength(7); // five years of EBITDA, the enterprise value and the empty revenue; not 2020, no segment, no other basis, measure or company
+      expect(own?.years).toHaveLength(8); // five years of EBITDA, the enterprise value, net debt and the empty revenue; not 2020, no segment, no other basis or company
+      expect(own?.years).toContainEqual({ measure: "net_debt", fiscal_year: 2025, period_end: "2025-12-31", value: "5000000" }); // the year's bridge where stage 1 has no count (D-791)
       expect(own?.years).toContainEqual({ measure: "revenue_shown", fiscal_year: 2024, period_end: "2024-12-31", value: null });
       expect(own?.years).not.toContainEqual(expect.objectContaining({ fiscal_year: 2020 }));
       expect(own?.closes).toEqual([["2021-12-24", "2.0000", "1"], ["2021-12-31", "3.0000", "1"], ["2024-12-31", "7.0000", "1"]]); // the week up to each year end, and no other day
       expect(own?.splits).toEqual([["2023-01-10", "4"]]); // not the one long before the oldest year
       expect(own?.quarters.map(({ item }) => item)).toEqual(["revenue"]);
+    });
+    it("the diluted average of each year with the filing day of the newest report that gives it, and the lines stage 1 adds to net debt (D-791)", async () => {
+      const year = (measure_id: string, fiscal_year: number) => ({ company_id: COMPANY, basis: "fiscal year", measure_id, fiscal_year, period_start: `${fiscal_year}-01-01`, period_end: `${fiscal_year}-12-31`, value: "5000000", segment: null, close_day: null, close_price: null });
+      db.tables.measures_current = [...db.tables.measures_current!, year("ebitda", 2024), year("ebitda", 2025), year("net_debt", 2025)];
+      const figure = (line_id: string, document_id: string, period_start: string | null, period_end: string, value: string, more: object = {}) => ({ company_id: COMPANY, line_id, document_id, period_start, period_end, value, segment: null, confirmed: null, ...more });
+      const AVERAGE = "weighted_shares_diluted";
+      Object.assign(db.tables, {
+        documents: [{ id: "first", filed: "2025-02-01", is_amendment: false }, { id: "newest", filed: "2026-02-03", is_amendment: false }, { id: "amended", filed: "2026-02-03", is_amendment: true },
+          { id: "quarter", filed: "2025-10-30", is_amendment: false }, { id: "upload", filed: "2026-06-01", is_amendment: false }],
+        figures_current: [
+          figure(AVERAGE, "first", "2024-01-01", "2024-12-31", "100000000"), figure(AVERAGE, "newest", "2024-01-01", "2024-12-31", "400000000"), // restated after a split: the newest filing's word
+          figure(AVERAGE, "newest", "2024-10-01", "2024-12-31", "402000000"), // of the last quarter, not of the year
+          figure(AVERAGE, "newest", "2025-01-01", "2025-12-31", "410000000"), figure(AVERAGE, "amended", "2025-01-01", "2025-12-31", "411000000"), // of one day, the amendment is the newer word
+          figure(AVERAGE, "upload", "2025-01-01", "2025-12-31", "999", { confirmed: false }), // an uploaded file he has not confirmed
+          figure(AVERAGE, "newest", "2025-01-01", "2025-12-31", "5", { segment: "Cloud" }), figure(AVERAGE, "newest", "2025-01-01", "2025-12-31", "6", { company_id: "another" }),
+          figure(AVERAGE, "gone", "2025-01-01", "2025-12-31", "7"), // its report is not among the documents: no filing day, so not taken
+          figure("preferred_shares", "quarter", null, "2025-12-31", "8000000"), figure("preferred_shares", "newest", null, "2025-12-31", "7000000"),
+          figure("non_controlling_interests", "first", null, "2024-12-31", "3000000"), figure("redeemable_interests", "newest", "2025-01-01", "2025-12-31", "9"), // a balance is of a day
+          figure("non_controlling_interests", "first", null, "2023-12-31", "2000000"), figure("goodwill", "newest", null, "2025-12-31", "1"), // not a year in use; not a line asked for
+        ],
+      });
+      const { own } = await handedBody();
+      const lines = (own?.years as { measure: string }[]).filter(({ measure }) => !["ebitda", "net_debt"].includes(measure));
+      expect(lines).toEqual([
+        { measure: AVERAGE, fiscal_year: 2024, period_end: "2024-12-31", value: "400000000", filed: "2026-02-03" },
+        { measure: "non_controlling_interests", fiscal_year: 2024, period_end: "2024-12-31", value: "3000000" },
+        { measure: AVERAGE, fiscal_year: 2025, period_end: "2025-12-31", value: "411000000", filed: "2026-02-03" },
+        { measure: "preferred_shares", fiscal_year: 2025, period_end: "2025-12-31", value: "7000000" },
+      ]);
+      expect(db.asked).toContain("companies.documents: id, filed, is_amendment");
+    });
+    it("when the reports' own lines cannot be read, the yearly measures go all the same, without an average", async () => {
+      db.tables.measures_current = [...db.tables.measures_current!, { company_id: COMPANY, basis: "fiscal year", measure_id: "ebitda", fiscal_year: 2025, period_start: "2025-01-01", period_end: "2025-12-31", value: "5000000", segment: null, close_day: null, close_price: null }];
+      Object.assign(db.tables, { figures_current: null, documents: [] });
+      expect((await handedBody()).own?.years).toEqual([{ measure: "ebitda", fiscal_year: 2025, period_end: "2025-12-31", value: "5000000" }]);
     });
     it("only the peers he confirmed or added, never a proposed one; a bank is not of the set; one that is not on the site is named without figures", async () => {
       const { peers } = await handedBody();

@@ -299,6 +299,8 @@ class Inputs:
                            for s in self.suggestions],
                 # for §4j's warning of a return in year 10 above twice this median: the engine's side makes the sentence
                 "history": {"return_on_capital_median": self.year0.get("return_on_capital_median"), "return_on_capital_years": years, "return_on_capital_note": note,
+                            # §4d, rule A: the newest unbroken run of yearly returns on capital, at most five, oldest first
+                            "return_on_capital_values": self.year0.get("return_on_capital_values"),
                             # the yearly values behind the rule's sales to capital, for §4l's sentence on a last year far from their median
                             "sales_to_capital_values": self.year0.get("sales_to_capital_values"),
                             # the drivers whose suggestions stand in for the company's own years: no last year is "far from its own history" there
@@ -1008,6 +1010,8 @@ def inputs(stored: Stored, settings: Settings, use_proposed_groups: bool = False
         ordered = sorted(returns)
         median = None if not ordered else ordered[len(ordered) // 2] if len(ordered) % 2 else (ordered[len(ordered) // 2 - 1] + ordered[len(ordered) // 2]) / 2
         year0["return_on_capital_median"], year0["return_on_capital_years"] = median, len(ordered)
+        # §4d, rule A, point 1: the series is the newest unbroken run of such values, at most five
+        year0["return_on_capital_values"] = list(_newest_run(stored.years, lambda at: return_on_capital_of(stored, at))[1])
         # only where the rule itself takes its value from these years: with no suggestion there is no median "the rule takes"
         year0["last_sales_to_capital"] = sales_to_capital_of(stored, len(stored.years) - 1)
         year0["sales_to_capital_values"] = list(sales.values) if sales.used["base"] is not None and not sales.stand_in and not sales.limited else None

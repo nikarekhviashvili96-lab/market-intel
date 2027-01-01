@@ -341,7 +341,7 @@ describe("the block", () => {
   const gapRows = () => [...screen.getByTestId("valuation-gap").querySelectorAll("[data-gap]")].map((el) => [...el.querySelectorAll("[data-part]")].map((part) => part.textContent));
   it("one line under the three values: Base if new capital kept earning what it earns in year 10", async () => {
     await open("ZZFORG");
-    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% that year 10 earns on the capital at its start instead of its cost of 8.27%, Base would be $236.83 (+$46.48).");
+    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% that year 10 earns on the capital at its start instead of starting at 28.41% and falling to its cost, Base would be $236.83 (+$26.81).");
     expect(screen.queryByTestId("valuation-gap")).toBeNull();
   });
   it("the line says whose the return is; without a figure its reason stands there, and without a Base nothing", async () => {
@@ -360,22 +360,23 @@ describe("the block", () => {
   it("Base far below the price: up to three assumptions, all of them together, and what alone would give the price, all from one request", async () => {
     await open("FARBELOW");
     const gap = screen.getByTestId("valuation-gap");
-    expect(within(gap).getByRole("heading").textContent).toBe("Why Base stands 53.8% below the price");
+    expect(within(gap).getByRole("heading").textContent).toBe("Why Base stands 49.1% below the price");
     expect(gapRows()).toEqual([
-      ["The return on new capital after year 10what capital earns in year 10 of Base", "Base uses 8.30%", "changed to 29.4%", "Value of a share $235.25+$45.81"],
-      ["The cost of capitalone point lower, set directly", "Base uses 8.30%", "changed to 7.30%", "Value of a share $220.51+$31.07"],
-      ["The operating margin reachedthe last fiscal year's own margin, in every year from now on", "Base uses 16.9%", "changed to 17.8%", "Value of a share $199.72+$10.28"],
+      // since rule A of SPEC-0027 §4d Base's return on new capital is only a start, and its row says so
+      ["The cost of capitalone point lower, set directly", "Base uses 8.30%", "changed to 7.30%", "Value of a share $248.81+$39.92"],
+      ["The return on new capital after year 10what capital earns in year 10 of Base, held for ever; Base's 28.41% is only where its return starts, before it falls to its cost", "Base uses 28.41%", "changed to 29.4%", "Value of a share $235.25+$26.36"],
+      ["The operating margin reachedthe last fiscal year's own margin, in every year from now on", "Base uses 16.9%", "changed to 17.8%", "Value of a share $220.19+$11.30"],
     ]);
     expect(within(gap).getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Assumption", "Base uses", "Changed to", "Value of a share"]);
     expect(gap.textContent).toContain("All of these together: $309.77 a share.");
     expect(gap.textContent).toContain("they do not add up.");
-    expect(screen.getByTestId("valuation-reach").textContent).toBe("An operating margin reached of about 36.2% alone would give the price of $410.00; Base uses 16.9%.");
+    expect(screen.getByTestId("valuation-reach").textContent).toBe("An operating margin reached of about 32.9% alone would give the price of $410.00; Base uses 16.9%.");
     expect(asked).toEqual([{}]);
   });
   it("Base far above the price: one assumption is one row, without a line of all together", async () => {
     await open("FARABOVE");
-    expect(screen.getByTestId("valuation-gap").textContent).toContain("Why Base stands 99.2% above the price");
-    expect(gapRows()).toEqual([["The cost of capitalone point higher, set directly", "Base uses 8.21%", "changed to 9.21%", "Value of a share $167.28\u2212$24.75"]]);
+    expect(screen.getByTestId("valuation-gap").textContent).toContain("Why Base stands 120.1% above the price");
+    expect(gapRows()).toEqual([["The cost of capitalone point higher, set directly", "Base uses 8.21%", "changed to 9.21%", "Value of a share $181.38\u2212$30.76"]]);
     expect(screen.getByTestId("valuation-gap").textContent).not.toMatch(/together|overlap/);
   });
   it("a change that passes the price says so at its row, and years he typed are named in one line", async () => {
@@ -384,7 +385,7 @@ describe("the block", () => {
     all.answer.gap.typed = "Years you typed are left as they are.";
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(all)));
     await open("FARBELOW");
-    expect(gapRows().map((parts) => parts[3])).toEqual(["Value of a share $235.25+$45.81", "Value of a share $220.51+$31.07, past the price", "Value of a share $199.72+$10.28"]);
+    expect(gapRows().map((parts) => parts[3])).toEqual(["Value of a share $248.81+$39.92", "Value of a share $235.25+$26.36, past the price", "Value of a share $220.19+$11.30"]);
     expect(screen.getByTestId("valuation-gap").textContent).toContain("Years you typed are left as they are.");
   });
   it("no assumption brings Base nearer: the engine's words, and no table", async () => {
@@ -425,7 +426,7 @@ describe("the block", () => {
   const give = (all: object) => vi.stubGlobal("fetch", vi.fn(async () => Response.json(all)));
   it("the sentence on what the price implies stands under the three values, in the engine's words (AC-2711)", async () => {
     await open("ZZFORG");
-    expect(screen.getByTestId("valuation-implied").textContent).toBe("What the price implies: At 195.20 dollars the price equals our value if revenue grows 8.8% a year for five years, the other assumptions unchanged; the Base assumption is 8.2%.");
+    expect(screen.getByTestId("valuation-implied").textContent).toBe("What the price implies: At 195.20 dollars the price equals our value if revenue grows 6.7% a year for five years, the other assumptions unchanged; the Base assumption is 8.2%.");
     cleanup();
     const all = answerOf("ZZFORG");
     const none = "No growth rate between \u221220% and +60% gives today's price with the other assumptions at Base";
@@ -478,7 +479,7 @@ describe("the block", () => {
     }
   });
   it("a last year's sales to capital far from the median stands in the box of the last year, alone or after the other sentence", async () => {
-    const said = "Last year's sales to capital of 1.44 is the lowest of this company's five years, 34.0% below their median of 2.18, which the rule takes; if 1.44 stood in every forecast year, Base would be $178.95 instead of $190.33 \u2014 an \u201cas if\u201d figure, not a forecast.";
+    const said = "Last year's sales to capital of 1.44 is the lowest of this company's five years, 34.0% below their median of 2.18, which the rule takes; if 1.44 stood in every forecast year, Base would be $190.64 instead of $204.15 \u2014 an \u201cas if\u201d figure, not a forecast.";
     await open("SLOWER");
     expect(screen.getAllByTestId("valuation-last-year").map((el) => el.textContent)).toEqual([said]);
     cleanup();
@@ -827,7 +828,7 @@ describe("the block", () => {
       await settle();
     };
   };
-  const DIRECT = "171.95"; // Base with a cost set directly at 9: the value of the stand-in, never Base's own 190.35
+  const DIRECT = "187.10"; // Base with a cost set directly at 9: the value of the stand-in, never Base's own 210.02
 
   it("a link that holds the parts' own cost as shown is Base: the value set directly is never shown, one more question, the address cleaned", async () => {
     standIn();
