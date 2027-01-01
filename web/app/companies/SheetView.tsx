@@ -57,7 +57,7 @@ export function FailedChecks({ failed, reports }: { failed: Page["checks"]["fail
   ));
 }
 
-export default function SheetView({ sheet, reports, annual }: { sheet: Sheet; reports: Report[]; /** The address of the same page in Annual. */ annual: string }) {
+export default function SheetView({ sheet, reports, annual, valuation = null }: { /** The small card "Valuation", with its place in the line of sections. */ valuation?: React.ReactNode; sheet: Sheet; reports: Report[]; /** The address of the same page in Annual. */ annual: string }) {
   const quarterly = sheet.view === "quarter";
   return (
     <>
@@ -80,6 +80,7 @@ export default function SheetView({ sheet, reports, annual }: { sheet: Sheet; re
           </SectionCard>
         </div>
       ) : null}
+      {valuation}
       <CardBlock label="Only in Annual" data-testid="annual-only">
         <p className="type-body max-w-3xl text-ink-2">
           The segments, Peers, the summary, the restated figures and the audit checks stand on fiscal years: {quarterly ? "no quarter is stored for them" : "they are not stored for the last twelve months"}. They are in{" "}

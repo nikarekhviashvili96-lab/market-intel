@@ -8,6 +8,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { formatDate } from "../lib/format";
 import { forPage } from "../lib/companies/valuation-service";
 import { FAKE_URL } from "./fake-supabase";
 import { logIn } from "./session";
@@ -49,11 +50,30 @@ async function look(page: Page, name: string, phone: boolean) {
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
 }
 
+/** The raw daily closes of the invented companies and their rows in the registry, in place of those before. */
+const priced = (basis: [string, string, number][]) => fetch(`${FAKE_URL}/__fake/companies`, { method: "POST", body: JSON.stringify({ basis }) });
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+/** The small card in both looks: nothing leaves it, the accessibility scan, and on the builder's machine a picture. */
+async function cardLook(page: Page, phone: boolean) {
+  const card = page.locator("#valuation");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((one) => one.finished)));
+    expect(await card.evaluate((el) => [...el.querySelectorAll("*")].filter((one) => one.getBoundingClientRect().right > el.getBoundingClientRect().right + 0.5).map((one) => one.textContent)), theme).toEqual([]);
+    const axe = await new AxeBuilder({ page }).include("#valuation").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), theme).toEqual([]);
+    if (!process.env.CI) await card.screenshot({ path: `test-results/screens/valuation-card-${phone ? "phone" : "computer"}${theme === "dark" ? "-dark" : ""}.png`, style: 'nav[aria-label="On this page"], body header.sticky { visibility: hidden !important; }', animations: "disabled" });
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+}
+
 const openTab = (page: Page) => page.getByRole("navigation", { name: "Companies", exact: true }).locator('[aria-current="page"]');
 
 test.beforeEach(async ({ page }) => {
   await fetch(`${FAKE_URL}/__fake/today?role=owner&quiet=1`, { method: "POST" });
   await fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" });
+  await priced([]);
   await page.route("**/_next/image?*", (route) => route.abort()); // an invented ticker has no logo: nothing is asked outside
   await logIn(page);
 });
@@ -125,9 +145,12 @@ for (const width of [375, 1440]) {
       expect(asked.length, "the change of company calculates nothing").toBe(before);
     });
 
-    test("a company's page has the button Valuation at the top in Annual, Quarterly and the last twelve months", async ({ page }) => {
+    test("a company's page has the button Valuation at the top and the small card with the newest close in Annual, Quarterly and the last twelve months, and calculates nothing", async ({ page }) => {
       test.setTimeout(90_000);
-      await service(page);
+      const asked = await service(page);
+      const calls: string[] = [];
+      page.on("request", (r) => void (/valuation(_service)?$/.test(new URL(r.url()).pathname) && r.method() !== "GET" && calls.push(r.url())));
+      await priced([["ZZFORG", daysAgo(2), 180], ["ZZFORG", daysAgo(1), 1204.5]]);
       for (const view of ["", "?period=quarter", "?period=twelve"]) {
         await page.goto(`/companies/ZZFORG${view}`);
         const button = page.getByTestId("open-valuation");
@@ -139,15 +162,42 @@ for (const width of [375, 1440]) {
         const box = await button.boundingBox();
         expect(box!.height, `${view}: a 44 px target on a phone`).toBeGreaterThanOrEqual(phone ? 44 : 30);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${view}: sideways`).toBeLessThanOrEqual(0);
+        // the small card: the newest stored close with its currency and day, one button, and nothing of the old block
+        const card = page.getByTestId("price-card");
+        await expect(card, view).toHaveCount(1);
+        await expect(card.locator("[data-price]"), view).toHaveText("$1,204.50");
+        await expect(card, view).toContainText(`Stored close of ${formatDate(daysAgo(1))}, in US dollars`);
+        const generate = card.getByRole("link", { name: "Generate valuation" });
+        await expect(generate, view).toHaveAttribute("href", "/companies/ZZFORG/valuation");
+        expect((await generate.boundingBox())!.height, `${view}: the card's button`).toBeGreaterThanOrEqual(phone ? 44 : 30);
+        await expect(page.getByTestId("valuation"), view).toHaveCount(0);
+        await expect(page.locator("main input[type=range]"), view).toHaveCount(0);
+        // the line of sections leads to it, where the view has one
+        const line = page.getByTestId("section-line");
+        if (view === "" || (await line.count())) {
+          await line.getByRole("link", { name: "Valuation" }).click();
+          await expect(card, view).toBeInViewport();
+        }
       }
+      await page.goto("/companies/ZZFORG");
+      await cardLook(page, phone);
+      expect([asked, calls], "opening the page in any view asks for no calculation").toEqual([[], []]);
       if (!process.env.CI) await page.screenshot({ path: `test-results/screens/valuation-tab-company-${phone ? "phone" : "computer"}.png`, animations: "disabled" });
-      await page.getByTestId("open-valuation").click();
+      await page.getByTestId("generate-valuation").click();
       await expect(page).toHaveURL(/\/companies\/ZZFORG\/valuation$/);
       await expect(page.getByTestId("lab-generate")).toBeVisible();
       // a company the valuation is not switched on for has no button
       await page.goto("/companies/ZZTOOL?period=quarter");
       await expect(page.getByTestId("company-head")).toBeVisible();
       await expect(page.getByTestId("open-valuation")).toHaveCount(0);
+      await expect(page.getByTestId("price-card")).toHaveCount(0);
+      // no stored close: the sentence, and the button stays
+      await priced([["ZZLOSS", daysAgo(1), 60]]);
+      await page.goto("/companies/ZZFORG?period=twelve");
+      await expect(page.getByTestId("price-card")).toContainText("No stored price.");
+      await expect(page.getByTestId("price-card").locator("[data-price]")).toHaveCount(0);
+      await expect(page.getByTestId("generate-valuation")).toBeVisible();
+      expect([asked, calls]).toEqual([[], []]);
     });
 
     test("where there is no valuation the page says why in one sentence and offers another company: never empty, never “not found”", async ({ page }) => {
@@ -211,13 +261,14 @@ for (const width of [375, 1440]) {
 
 test("a viewer: no tab, and “not found” at the tab's address and at a lab, with no word of the valuation", async ({ page }) => {
   await fetch(`${FAKE_URL}/__fake/today?role=viewer&quiet=1`, { method: "POST" });
-  for (const address of ["/companies/valuation", "/companies/ZZFORG/valuation", "/companies/ZZNONE/valuation"]) {
+  for (const address of ["/companies/valuation", "/companies/ZZFORG", "/companies/ZZFORG/valuation", "/companies/ZZNONE/valuation"]) {
     await page.goto(address);
     await expect(page.getByText("could not be found"), address).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Companies", exact: true }), address).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Valuation" }), address).toHaveCount(0);
     await expect(page.getByTestId("lab-none"), address).toHaveCount(0);
     await expect(page.getByTestId("valuation-choose"), address).toHaveCount(0);
+    await expect(page.getByTestId("price-card"), address).toHaveCount(0);
     await expect(page.locator("main"), address).not.toContainText(/valuation/i);
   }
 });
