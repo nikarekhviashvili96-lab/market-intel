@@ -1475,7 +1475,7 @@ is made by subtraction: the larger period less the earlier part of the year. **L
    source, its twelve months are the sum of its four newest quarters, each made by this rule.** If one of the four is
    empty or not stored, the twelve months of that line stay empty with the reason, and are never counted as nothing. Where
    the names are the same, nothing changes. The rule holds for every amount of money over a period, one-off items and
-   lines that are a total of others included; where a one-off item is not named at all for one of the three periods, the
+   lines that are a total of others included; where a one-off item or such a total is not named at all for one of the three periods, the
    older rule stays (it is counted without that period, and the figure says so). Shares are an average and are never added
    up. *In the valuation* the multiples take the plain sum of the four stored quarters for every line, as before; that too
    holds like against like. So a multiple's twelve months can differ a little from the company's page where a later
