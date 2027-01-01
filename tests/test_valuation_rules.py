@@ -733,6 +733,32 @@ def test_an_equity_method_amount_reported_in_every_year_in_use_is_left_in_capita
     assert step3(made(years=older, equity_method_income_inside=None)) == D(24348)
 
 
+def test_only_the_balance_sheets_the_run_uses_are_counted_not_an_older_stored_year_without_its_capital() -> None:
+    # the oldest of six stored years has revenue alone: no net operating assets, no long-term investments, no equity-method amount. The
+    # series of sales to capital never reaches it, so it is no balance sheet in use and cannot turn the rule (the review of 2027-01-01)
+    held = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=D(12000)) if year.fiscal_year > 2020
+                 else dataclasses.replace(year, net_operating_assets=None) for year in years(STEADY))
+    found = made(years=held, equity_method_income_inside=None)
+    assert rules.years_without_equity_method(company(years=held, equity_method_income_inside=None)) == () and [year.fiscal_year for year in rules.sheets_in_use(company(years=held))] == [2021, 2022, 2023, 2024, 2025]
+    assert step3(found) == D(24348) and found.warned("equity_method_not_every_year") == [] and len(found.warned("equity_method_left_out")) == 1
+    # the same with the amount missing in 2021, a sheet in use: the warning counts five sheets and names that year only
+    gap = tuple(dataclasses.replace(year, equity_method_investments=None) if year.fiscal_year == 2021 else year for year in held)
+    said = made(years=gap, equity_method_income_inside=None).warned("equity_method_not_every_year")
+    assert len(said) == 1 and "for every one of the 5 balance sheets in use (none for fiscal 2021)" in said[0]
+    # a year in the middle without its capital ends the run there: the older years behind it are not in use either
+    broken = tuple(dataclasses.replace(year, net_operating_assets=None, equity_method_investments=None) if year.fiscal_year == 2022
+                   else dataclasses.replace(year, equity_method_investments=None) if year.fiscal_year < 2022 else year for year in held)
+    assert [year.fiscal_year for year in rules.sheets_in_use(company(years=broken))] == [2023, 2024, 2025] and step3(made(years=broken)) == D(24348)
+
+
+def test_an_amount_reported_as_zero_in_an_older_year_is_reported() -> None:
+    held = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=D(0) if year.fiscal_year < 2023 else D(12000))
+                 for year in years(STEADY))
+    found = made(years=held, equity_method_income_inside=None)
+    assert rules.years_without_equity_method(company(years=held, equity_method_income_inside=None)) == () and step3(found) == D(24348) and found.warned("equity_method_not_every_year") == []
+    assert found.drivers["sales_to_capital"].n == 5  # the older years take nothing out: zero is what they reported
+
+
 def test_the_newest_year_alone_without_the_amount_is_the_whole_line_as_before_and_says_nothing_new() -> None:
     held = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=None if year.fiscal_year == 2025 else D(12000))
                  for year in years(STEADY))
@@ -781,7 +807,7 @@ def test_an_input_without_a_suggestion_says_the_rules_own_reason() -> None:
     losses = made(years=years(STEADY, ["1", "-9", "-2", "-4", "-1", "-14"]))
     assert [one for one in losses.reasons if one.id == "margin"] == [] and losses.of("margin", "bear").weak == rules.WEAK_INDUSTRY
     turned = made(years=years(STEADY, capital=["50", "50", "50", "50", "50", "50"]))
-    assert turned.of("sales_to_capital", "base").why.startswith("Limited: the company's own figure is above 10, so the limit of 10 is used.")
+    assert turned.of("sales_to_capital", "base").why.startswith("This company's own sales to capital is 26.62, above the rule's limit of 10; 10 is used.")
     free = made(borrowings=D(0), interest_expense=None)
     assert free.of("debt_weight").value == 0
     assert reason(free, "debt_spread") == "No borrowings stand in the balance sheet, so no cost of debt is needed unless you set a weight of debt."

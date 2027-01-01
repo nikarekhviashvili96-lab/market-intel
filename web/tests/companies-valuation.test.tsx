@@ -1234,7 +1234,7 @@ describe("the block", () => {
     expect(reasonOf("cost_of_debt", "base", read("NODEBT", { shared: { debt_spread: "2" } })).why).toBe("The risk-free rate plus the spread.");
     expect(why("NORATE", "cost_of_debt")).toBe("The risk-free rate is not stored.");
     expect(why("NORATE", "debt_spread")).toMatch(/^Interest cover of /);
-    expect(why("TURNS", "sales_to_capital")).toMatch(/^Limited: the company's own figure is above 10, so the limit of 10 is used\. Its own is the middle of 5 years of revenue for each dollar of capital in the business \(/);
+    expect(why("TURNS", "sales_to_capital")).toMatch(/^This company's own sales to capital is [\d.]+, above the rule's limit of 10; 10 is used\. It is the middle of 5 years of revenue for each dollar of capital in the business \(/);
     expect(why("NOGROUP", "beta_unlevered")).toMatch(/^Weak: no industry is confirmed for this company, so this is the average of the market\. No industry group is named for NOGROUP/);
     expect(why("ZZMILL", "pension_deficit")).toBe("Not counted: the line could not be read.");
     expect(reasonOf("beta_unlevered", "base", { ...read("ZZFORG"), reasons: [] })).toEqual({ why: "The rules give no suggestion here.", source: "" });

@@ -65,11 +65,24 @@ describe("at the result", () => {
     expect(render(<CasesTable valuation={read("ZZFORG")} old={false} />).container.querySelector('[data-testid="valuation-weak"]')).toBeNull();
   });
   it("the strip says it in short for the case shown, and not for a case that uses none", () => {
-    expect(weakShort(marked, "bear")).toBe("Weak: Operating margin reached is an average, not this company's own figure.");
+    expect(weakShort(marked, "bear")).toBe("Weak: Operating margin reached is a stand-in, not this company's own figure.");
     const shown = (which: "bear" | "base") => render(<Strip valuation={{ ...marked }} which={which} implied={false} old={false} />).container.querySelector('[data-testid="lab-strip-weak"]');
-    expect(shown("bear")!.textContent).toBe("Weak: Operating margin reached is an average, not this company's own figure.");
+    expect(shown("bear")!.textContent).toBe("Weak: Operating margin reached is a stand-in, not this company's own figure.");
     cleanup();
     expect(shown("base")).toBeNull();
+  });
+  it("a missing tax rate takes the US statutory rate, which is no average: the strip and Scenarios call it a stand-in", () => {
+    const STATUTORY = "Weak: the company's own figures give no usable value, so this is the US statutory rate.";
+    const taxed = { ...lab, weak: { bear: [{ id: "tax_start", sentence: STATUTORY }], base: [{ id: "tax_start", sentence: STATUTORY }, { id: "margin", sentence: INDUSTRY }], bull: [] } };
+    expect(weakShort(taxed, "bear")).toBe("Weak: Tax rate on profit, year 1 is a stand-in, not this company's own figure.");
+    expect(weakShort(taxed, "base")).toBe("Weak: Tax rate on profit, year 1 and Operating margin reached are stand-ins, not this company's own figures.");
+    const strip = render(<Strip valuation={taxed} which="bear" implied={false} old={false} />).container.querySelector('[data-testid="lab-strip-weak"]')!;
+    expect(strip.textContent).not.toMatch(/average/);
+    cleanup();
+    const { container } = render(<Scenarios valuation={taxed} views={taxed.lab!.views!} bars={[]} old={false} />);
+    const marks = [...container.querySelectorAll('[data-assumption="tax_start"] [data-weak]')].map((one) => one.textContent);
+    expect(marks).toEqual(["Weak: a stand-in", "Weak: a stand-in"]);
+    expect(container.querySelector('[data-assumption="margin"] [data-weak]')!.textContent).toBe("Weak: a stand-in");
   });
   it("Scenarios marks the figure in the cases that use it and says the sentence under the table", () => {
     const { container } = render(<Scenarios valuation={marked} views={marked.lab!.views!} bars={[]} old={false} />);

@@ -219,18 +219,38 @@ def test_own_sales_to_capital_above_ten_takes_the_limit_itself_and_says_so_in_on
     assert driver.stand_in == "" and driver.limited is limited  # never a stand-in: the industry's 2.74 is not asked
     assert {one.weak for one in found.suggestions if one.id == "sales_to_capital"} == {""}
     why = found.of("sales_to_capital", "base").why
-    assert why.startswith(rules.LIMITED) is limited and ("Weak" not in why)
-    assert found.warned("sales_to_capital_limited") == ([f"{rules.LIMITED} Its own is {D(revenue) / 100:.2f}, the middle of 5 years."] if limited else [])
+    said = rules.LIMITED.format(x=f"{D(revenue) / 100:.2f}")
+    assert why.startswith(said) is limited and ("Weak" not in why) and "Limited" not in why
+    assert found.warned("sales_to_capital_limited") == ([f"{said} It is the middle of 5 years."] if limited else [])
     assert found.missing == () and found.warned("no_sales_to_capital") == []
     # the engine's sentence on a last year far from the median of its own years is for a value the rule takes from them
     assert (found.year0["sales_to_capital_values"] is None) is limited
 
 
-def test_the_sentence_of_the_limit_is_the_owner_s() -> None:
-    assert rules.LIMITED == "Limited: the company's own figure is above 10, so the limit of 10 is used."
-    why = turning("3900").of("sales_to_capital", "bull").why
-    assert why == ("Limited: the company's own figure is above 10, so the limit of 10 is used. Its own is the middle of 5 years of revenue for each dollar of "
-                   "capital in the business (2021 39.00, 2022 39.00, 2023 39.00, 2024 39.00, 2025 39.00).")
+def test_the_sentence_of_the_limit_is_that_of_the_specification_word_for_word() -> None:
+    # the draft of SPEC-0027, §4b and the table of §4m
+    assert rules.LIMITED == "This company's own sales to capital is {x}, above the rule's limit of 10; 10 is used."
+    why = turning("3913").of("sales_to_capital", "bull").why
+    assert why == ("This company's own sales to capital is 39.13, above the rule's limit of 10; 10 is used. It is the middle of 5 years of revenue for each dollar of "
+                   "capital in the business (2021 39.13, 2022 39.13, 2023 39.13, 2024 39.13, 2025 39.13).")
+
+
+def test_three_or_four_own_values_whose_base_is_not_used_say_what_stands_in_the_field() -> None:
+    # four yearly values (five years stored): the rule's row is "four values: the lowest, the mean of the two middle values, the highest"
+    high = invented.made(years=invented.years(["3900"] * 5, capital=["100"] * 5))
+    assert high.drivers["sales_to_capital"].limited and high.warned("few_values")[-1] == (
+        "Sales to capital: this company's own 4 yearly values (2022 39.00, 2023 39.00, 2024 39.00, 2025 39.00) give 39.00, above the rule's limit of 10, so 10 stands in "
+        "the field; no balance sheet is stored before fiscal 2021.")
+    losses = invented.made(years=invented.years(invented.STEADY[-4:], ["-2", "-4", "-1", "-14"]))
+    assert losses.of("margin", "base").weak == rules.WEAK_INDUSTRY
+    said = next(line for line in losses.warned("few_values") if line.startswith("The operating margin"))
+    assert said == ("The operating margin: this company's own 4 yearly values (2022 −2.0%, 2023 −4.0%, 2024 −1.0%, 2025 −14.0%) give no usable value, so the figure of "
+                    "its industry stands in.") and "rests on" not in said
+    below = invented.made(years=invented.years(["1000"] * 5, capital=["-100"] * 5))
+    assert below.drivers["sales_to_capital"].stand_in == "industry"
+    assert below.warned("few_values")[-1].startswith("Sales to capital: this company's own 4 yearly values (") and "give no usable value, so the figure of its industry stands in" in below.warned("few_values")[-1]
+    # with a usable Base of its own the sentence is the old one
+    assert invented.made(years=invented.years(invented.STEADY[-5:])).warned("few_values")[0].startswith("Revenue growth rests on four values")
 
 
 def test_own_sales_to_capital_not_above_zero_still_takes_the_industry_s() -> None:

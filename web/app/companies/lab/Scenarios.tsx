@@ -104,7 +104,7 @@ export default function Scenarios({ valuation, views, bars, old }: { valuation: 
                             {one ? words(id, one.used) : "\u2013"}
                             {one && one.origin !== "mine" && valuation.weak[name].some((mark) => mark.id === id) ? (
                               <span className="type-meta block font-normal whitespace-normal text-ink-2 normal-nums" data-weak>
-                                Weak: an average
+                                Weak: a stand-in
                               </span>
                             ) : null}
                             {one?.origin === "mine" ? (

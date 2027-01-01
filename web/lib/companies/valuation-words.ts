@@ -170,11 +170,12 @@ export function weakLines({ weak }: Pick<Valuation, "weak">, only?: Case): strin
   });
 }
 
-/** The same mark in the strip, where one case stands and there is room for one short line: which inputs are an average. */
+/** The same mark in the strip, where one case stands and there is room for one short line: which inputs are a stand-in. Not "an average": a missing tax rate takes
+ *  the US statutory rate, which is none (the review of 2027-01-01). */
 export function weakShort({ weak }: Pick<Valuation, "weak">, which: Case): string | null {
   const names = [...new Set(weak[which].map(({ id }) => inputName(id)))];
   if (!names.length) return null;
-  return names.length > 1 ? `Weak: ${list(names)} are averages, not this company's own figures.` : `Weak: ${names[0]} is an average, not this company's own figure.`;
+  return names.length > 1 ? `Weak: ${list(names)} are stand-ins, not this company's own figures.` : `Weak: ${names[0]} is a stand-in, not this company's own figure.`;
 }
 
 /** What the calculation makes with the price: without one these are what it names as missing. */

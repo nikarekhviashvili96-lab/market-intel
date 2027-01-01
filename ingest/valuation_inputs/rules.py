@@ -53,7 +53,8 @@ WEAK_NO_INDUSTRY = "Weak: no industry is confirmed for this company, so this is 
 WEAK_STATUTORY = "Weak: the company's own figures give no usable value, so this is the US statutory rate."
 INDUSTRY, MARKET = "industry", "market"
 # The company's own sales to capital above the rule's limit takes the limit itself (the owner, 2027-01-01): not a stand-in, and not "Weak"
-LIMITED = "Limited: the company's own figure is above 10, so the limit of 10 is used."
+# (the sentence of SPEC-0027 §4b and §4m, word for word)
+LIMITED = "This company's own sales to capital is {x}, above the rule's limit of 10; 10 is used."
 # Bear and Bull around a stand-in lie as far from it as the company's own yearly values lie from their own middle; around a margin
 # never further than this share of the stand-in: a spread measured in loss years can be wider than the level it is put around.
 MOST_SPREAD = Decimal("0.5")
@@ -362,8 +363,19 @@ def investments_rule(stored: Stored) -> str:
 
 def years_without_equity_method(stored: Stored) -> tuple[int, ...]:
     """The owner, 2027-01-01: where the equity-method amount is not reported in every year, it is taken out in no year, so that all
-    years are measured alike. Every year: the balance sheets in use, six behind five yearly values."""
-    return tuple(year.fiscal_year for year in stored.years[-SHEETS_IN_USE:] if year.equity_method_investments is None)
+    years are measured alike. Every year: the balance sheets in use."""
+    return tuple(year.fiscal_year for year in sheets_in_use(stored) if year.equity_method_investments is None)
+
+
+def sheets_in_use(stored: Stored) -> tuple[Year, ...]:
+    """The balance sheets the series of sales to capital can rest on: back from year 0 while net operating assets and long-term
+    investments are stored, at most six (five yearly values). An older stored year behind a gap is never used, so it is not counted."""
+    used: list[Year] = []
+    for year in reversed(stored.years[-SHEETS_IN_USE:]):
+        if year.net_operating_assets is None or year.long_term_investments is None:
+            break
+        used.append(year)
+    return tuple(reversed(used))
 
 
 def investments_added(stored: Stored, year: Year) -> Decimal | None:
@@ -573,10 +585,22 @@ class _Work:
         return ", ".join(f"{year} {percent(value) if as_percent else shown(value, 2)}" for year, value in zip(driver.years, driver.values, strict=True))
 
     def few(self, driver: Driver, name: str, because: str = "", group: str | None = None) -> None:
+        """The warning of fewer than five yearly values. It says what stands in the field: the rule's row of the own values, or, where
+        their Base is not used, the stand-in or the limit (the review of 2027-01-01)."""
         if driver.n >= 5:
             return
-        listed = self.listed(driver, driver.id != "sales_to_capital")
-        found = self.row_standing_in(driver.id, group) if driver.n < 3 else None
+        as_percent = driver.id != "sales_to_capital"
+        listed, base = self.listed(driver, as_percent), driver.used["base"]
+        if driver.n >= 3 and base is not None and driver.id == "sales_to_capital" and base > MOST_SALES_TO_CAPITAL:
+            self.warn("few_values", f"{name}: this company's own {driver.n} yearly values ({listed}) give {shown(base, 2)}, above the rule's limit of "
+                                    f"{shown(MOST_SALES_TO_CAPITAL, 0)}, so {shown(MOST_SALES_TO_CAPITAL, 0)} stands in the field{because}.")
+            return
+        unusable = driver.n >= 3 and base is not None and driver.id in ("margin", "sales_to_capital") and base <= 0
+        found = self.row_standing_in(driver.id, group) if driver.n < 3 or unusable else None
+        if found is not None and unusable:
+            self.warn("few_values", f"{name}: this company's own {driver.n} yearly values ({listed}) give no usable value, so the figure of "
+                                    f"{'its industry' if found[2] == INDUSTRY else 'the market'} stands in{because}.")
+            return
         if found is None:  # three or four values, or truly nothing to stand in
             self.warn("few_values", f"{name} rests on {driver.row} ({listed or 'no value stored'}){because}.")
             return
@@ -657,9 +681,10 @@ class _Work:
                 self.reason("sales_to_capital", why)
             return stood or driver
         if base > MOST_SALES_TO_CAPITAL:  # the limit itself, in all three (§4e: Bear and Bull as Base), so 10.1 does not fall below 9.9
-            self.warn("sales_to_capital_limited", f"{LIMITED} Its own is {shown(base, 2)}, the {driver.names['base']} of {driver.n} years.")
+            limited = LIMITED.format(x=shown(base, 2))
+            self.warn("sales_to_capital_limited", f"{limited} It is the {driver.names['base']} of {driver.n} years.")
             for case in CASES:
-                self.suggest("sales_to_capital", MOST_SALES_TO_CAPITAL, f"{LIMITED} Its own is the {driver.names['base']} of {driver.n} years of revenue for each dollar of "
+                self.suggest("sales_to_capital", MOST_SALES_TO_CAPITAL, f"{limited} It is the {driver.names['base']} of {driver.n} years of revenue for each dollar of "
                                                                         f"capital in the business ({self.listed(driver, False)}).", case=case)
             return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES, MOST_SALES_TO_CAPITAL), driver.names, limited=True)
         if base <= 0:
@@ -866,7 +891,7 @@ class _Work:
             line(3, "long_term_investments", "+", added, f"Shares without a market price, from the notes of the report of {self.on} ({self.filing}); the balance sheet names no line of long-term investments.")
         without = years_without_equity_method(stored)
         if rule == WHOLE and added is not None and equity_method and stored.equity_method_income_inside != 0 and without:
-            sheets = len(stored.years[-SHEETS_IN_USE:])
+            sheets = len(sheets_in_use(stored))
             twice = "Its income stands inside operating income, so it is counted a second time" if stored.equity_method_income_inside else \
                 "Whether its income stands inside operating income cannot be told from the filing's sum; if it does, it is counted a second time"
             self.warn("equity_method_not_every_year", f"Long-term investments of {dollars(whole)} are added whole, with the equity-method investments of {dollars(equity_method)} inside them: "
