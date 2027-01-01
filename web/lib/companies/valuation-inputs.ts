@@ -49,7 +49,7 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
     const ticker = (stored.document as { ticker?: unknown } | null)?.ticker;
     // the newest stored close of the ticker (./newest-close), not the close of the day the company was last read (D-783). When the daily
     // closes cannot be read, the close its stored measures were made with stands, as before
-    const close = await newestClose(supabase, typeof ticker === "string" ? ticker : null, lastCount(stored.document), today).catch(() => loadClose(supabase, company));
+    const close = await newestClose(supabase, typeof ticker === "string" ? ticker : null, await sharesAsOf(schema(supabase), company, stored.document), today).catch(() => loadClose(supabase, company));
     const [rate, prices, peers, own] = await Promise.all([
       rateOf(supabase, close?.day ?? today),
       close && typeof ticker === "string" ? ownCloses(supabase, ticker, close.day).catch(() => null) : null,
@@ -68,13 +68,47 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** The day of the newest count of shares the stored document holds (the cover's and the dated counts): a close after a split never meets a
  *  count from before it. A document that names no such day has its market value made with the diluted average count of its newest fiscal
- *  year (ingest/valuation_inputs/rules.py, "average_count"): that count is of shares as they were up to that year's end, so the year's end
- *  is its day. null: the document names neither a count nor a year. */
+ *  year (ingest/valuation_inputs/rules.py, "average_count"): the end of that year is named here, and `sharesAsOf` below dates the average
+ *  at the filing day of its report where that is stored. null: the document names neither a count nor a year. */
 export function lastCount(document: unknown): string | null {
   const { cover_day: cover, counts, years } = (document ?? {}) as { cover_day?: unknown; counts?: unknown; years?: unknown };
   const days = (from: unknown[]) => from.filter((day): day is string => typeof day === "string" && DAY.test(day)).sort();
   const counted = days([cover, ...(Array.isArray(counts) ? counts.map((one: { day?: unknown } | null) => one?.day) : [])]);
   return counted.at(-1) ?? days(Array.isArray(years) ? years.map((one: { end?: unknown } | null) => one?.end) : []).at(-1) ?? null;
+}
+
+/** The day whose shares the document's count is in, for the close that meets it (./newest-close). A count of a day: that day. A document
+ *  without one has its market value made with the diluted average of its newest fiscal year, and a report gives its average in the shares
+ *  of the day it was FILED (beside.py, "A share count that is not stored"): a report filed after a split says every year in shares of
+ *  after it. So the average is dated at the filing day of the report the newest filing's word comes from, not at the year's end; a split
+ *  between the year's end and that filing then takes no close of before it. Where that report cannot be found, the year's end stands. */
+async function sharesAsOf(db: Db, company: string, document: unknown): Promise<string | null> {
+  const end = lastCount(document);
+  if (end === null || hasCount(document)) return end; // a count of a day, or nothing at all
+  const filed = await averageFiled(db, company, end).catch(() => null);
+  return filed !== null && filed > end ? filed : end;
+}
+
+/** Whether the document names a day of a count of shares at all (the cover's, or a dated one). */
+function hasCount(document: unknown): boolean {
+  const { cover_day: cover, counts } = (document ?? {}) as { cover_day?: unknown; counts?: unknown };
+  return [cover, ...(Array.isArray(counts) ? counts.map((one: { day?: unknown } | null) => one?.day) : [])].some((day) => typeof day === "string" && DAY.test(day));
+}
+
+/** A fiscal year has 52 or 53 weeks, or twelve months (ingest/companies/figures.py, `_YEAR_DAYS`). */
+const YEAR_DAYS = [350, 380];
+/** The filing day of the report that the diluted average of the fiscal year ending on `end` is read from: the newest filing that gives
+ *  it for a period of a year (stage 1's own choice, as `reportedLines` below). null: no such row, or its report is not found. */
+async function averageFiled(db: Db, company: string, end: string): Promise<string | null> {
+  const rows = (await every<LineRow>(db, "figures_current", "document_id, line_id, segment, period_start, period_end, value::text, confirmed", ["id"],
+    (query) => query.eq("company_id", company).in("line_id", [AVERAGE]).in("period_end", [end]))).filter((row) => {
+    const days = row.period_start === null ? NaN : (Date.parse(row.period_end) - Date.parse(row.period_start)) / DAY_MS + 1;
+    return row.line_id === AVERAGE && row.period_end === end && row.segment === null && row.confirmed !== false && days >= YEAR_DAYS[0] && days <= YEAR_DAYS[1];
+  });
+  if (!rows.length) return null;
+  const filed = new Map((await every<Filed>(db, "documents", "id, filed, is_amendment", ["filed", "id"], (query) => query.in("id", [...new Set(rows.map((row) => row.document_id))]))).map((one) => [one.id, one]));
+  const newest = rows.filter((row) => filed.has(row.document_id)).sort(newerBy(filed)).at(-1);
+  return newest ? filed.get(newest.document_id)!.filed : null;
 }
 
 /** The stored yield of a day, the latest on or before it (SPEC-0027 §4c), in percent: the calculation takes any number for a percent, so a series whose registry row names another unit
@@ -113,6 +147,11 @@ type YearRow = { measure_id: string; fiscal_year: number | null; period_start: s
 type LineRow = { document_id: string; line_id: string; segment: string | null; period_start: string | null; period_end: string; value: string | number | null; confirmed: boolean | null };
 type Filed = { id: string; filed: string; is_amendment: boolean };
 type HandedYear = HandedOwn["years"][number];
+/** The order of two rows by their reports: the later filing, of two of one day the amendment, then the report's id (figures.py, `_newest`). */
+const newerBy = (filed: Map<string, Filed>) => (a: LineRow, b: LineRow) => {
+  const [x, y] = [filed.get(a.document_id)!, filed.get(b.document_id)!];
+  return x.filed !== y.filed ? (x.filed < y.filed ? -1 : 1) : x.is_amendment !== y.is_amendment ? (x.is_amendment ? 1 : -1) : x.id < y.id ? -1 : x.id > y.id ? 1 : 0;
+};
 
 /** The reports' own lines of some fiscal years, each as the newest filing gives it (stage 1's own choice: ingest/companies/figures.py,
  *  `_newest`), the average with that filing's day: a report gives its average in the shares of the day it was filed. Rows as stored:
@@ -123,10 +162,7 @@ async function reportedLines(db: Db, company: string, years: { fiscal_year: numb
   const ids = [...new Set(rows.map((row) => row.document_id))];
   const chunks = Array.from({ length: Math.ceil(ids.length / 150) }, (_, at) => ids.slice(at * 150, at * 150 + 150));
   const filed = new Map((await Promise.all(chunks.map((some) => every<Filed>(db, "documents", "id, filed, is_amendment", ["filed", "id"], (query) => query.in("id", some))))).flat().map((one) => [one.id, one]));
-  const newer = (a: LineRow, b: LineRow) => {
-    const [x, y] = [filed.get(a.document_id)!, filed.get(b.document_id)!];
-    return x.filed !== y.filed ? (x.filed < y.filed ? -1 : 1) : x.is_amendment !== y.is_amendment ? (x.is_amendment ? 1 : -1) : x.id < y.id ? -1 : x.id > y.id ? 1 : 0;
-  };
+  const newer = newerBy(filed);
   const newest = (line: string, start: string | null, end: string) =>
     rows.filter((row) => row.line_id === line && row.period_start === start && row.period_end === end && filed.has(row.document_id)).sort(newer).at(-1);
   return years.flatMap(({ fiscal_year, start, end }) => {

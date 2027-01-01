@@ -403,7 +403,8 @@ def answer(plain: Any, held: settings.Settings | None = None) -> dict[str, Any]:
         lab["views"]["history"] = history(stored, engine)
         try:  # the entries made from what the site has stored, each in the place of the engine's entry without figures
             beside.entries(lab["views"]["football_field"], result, prices, peers, market["close"], market["close_day"],
-                           stored.years[-1].end if stored.years else None, stored.ticker, engine, own, stored.counts, faults)
+                           stored.years[-1].end if stored.years else None, stored.ticker, engine, own, stored.counts, faults,
+                           stored.preferred_missing and stored.preferred_shares is None)
         except ArithmeticError:
             pass  # the engine's own entries stay, each with its reason
     growth = next((far for far in found.far_outside if far.driver == "growth"), None)

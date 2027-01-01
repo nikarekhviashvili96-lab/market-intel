@@ -247,6 +247,47 @@ describe("the request and its answer", () => {
       expect(lastCount({ ...document, cover_day: null, counts: [] })).toBe("2025-12-31");
       expect(await market()).toEqual(["195.2000", "2026-02-27"]);
     });
+    describe("the average of a year is in the shares of the day its report was filed (the review of cd9b8eb6, C3)", () => {
+      // no count of a day in the document; the newest fiscal year ends on 31 December 2025; four shares for one on 20 January 2026
+      const { document } = SAMPLE.ZZFORG.request as { document: Record<string, unknown> };
+      const average = (document_id: string, period_start: string | null, more: object = {}) => ({ id: `${document_id}-${period_start}`, company_id: COMPANY, document_id, line_id: "weighted_shares_diluted", segment: null, period_start, period_end: "2025-12-31", value: "100000000", confirmed: null, ...more });
+      const split = [basis("2026-01-16", "780.8000"), basis("2026-01-20", "195.0000", "4"), basis("2026-02-27", "195.2000")];
+      beforeEach(() => {
+        db.tables.valuation_inputs_current = [{ company_id: COMPANY, document: { ...document, cover_shares: null, cover_day: null, counts: [] } }];
+        db.tables.price_basis_latest = split;
+        db.tables.documents = [{ id: "annual", filed: "2026-02-05", is_amendment: false }, { id: "early", filed: "2026-01-15", is_amendment: false }, { id: "late", filed: "2026-03-10", is_amendment: false }];
+        db.tables.figures_current = [average("annual", "2025-01-01")];
+      });
+      it("a split between the year's end and the filing: the average is of after it, so the newest close meets it, not the last close before the split", async () => {
+        expect(await market()).toEqual(["195.2000", "2026-02-27"]); // dated at the year's end it was 780.80 of 16 January: four times the market value
+      });
+      it("a split after the filing: the last close before it, as for any count", async () => {
+        db.tables.price_basis_latest = [...split, basis("2026-03-02", "97.6000", "2"), basis("2026-03-03", "98.0000")];
+        expect(await market()).toEqual(["195.2000", "2026-02-27"]);
+      });
+      it("the report was filed before the split: its average is of before it, and so is the close", async () => {
+        db.tables.figures_current = [average("early", "2025-01-01")];
+        expect(await market()).toEqual(["780.8000", "2026-01-16"]);
+      });
+      it("the newest filing's word counts, as stage 1 chooses it: a later report that repeats the year dates the average", async () => {
+        db.tables.price_basis_latest = [...split, basis("2026-03-02", "97.6000", "2"), basis("2026-03-12", "98.0000")];
+        db.tables.figures_current = [average("annual", "2025-01-01"), average("late", "2025-01-01")];
+        expect(await market()).toEqual(["98.0000", "2026-03-12"]); // filed on 10 March, after both splits
+      });
+      it("only the year's own average dates it: not a quarter's, a segment's, another company's, an unconfirmed upload or a row whose report is not found", async () => {
+        db.tables.figures_current = [average("late", "2025-10-01"), average("late", "2025-01-01", { segment: "Cloud" }), average("late", "2025-01-01", { company_id: "another" }),
+          average("late", "2025-01-01", { confirmed: false }), average("gone", "2025-01-01"), average("late", null)];
+        expect(await market()).toEqual(["780.8000", "2026-01-16"]); // nothing dates it: the year's end stands, as before
+        db.tables.figures_current = null; // the figures cannot be read: the year's end stands too
+        expect(await market()).toEqual(["780.8000", "2026-01-16"]);
+      });
+      it("a document with a count of a day is dated by that count, whatever the average's report says", async () => {
+        db.tables.valuation_inputs_current = [{ company_id: COMPANY, document }];
+        db.tables.price_basis_latest = [basis("2026-02-27", "195.2000"), basis("2026-03-02", "100.0000", "2"), basis("2026-03-03", "101.0000")];
+        db.tables.figures_current = [average("late", "2025-01-01")];
+        expect(await market()).toEqual(["195.2000", "2026-02-27"]); // the count of 30 January 2026: the split of 2 March lies after it
+      });
+    });
     it("a document with no count and no year names no day", () => {
       for (const none of [null, {}, { years: [] }, { years: [{ end: 5 }], counts: [{ day: "soon" }] }]) expect(lastCount(none)).toBeNull();
     });

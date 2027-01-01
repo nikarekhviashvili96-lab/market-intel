@@ -15,7 +15,9 @@ no range. The cuts hold no borrowings of the older years; reading them is a read
 from __future__ import annotations
 
 import datetime as dt
+import json
 from decimal import Decimal as D
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -135,15 +137,31 @@ def test_without_the_average_the_two_have_no_year_at_all_and_the_reason_is_the_c
     assert counts == () and got["years"] == [] and all("a stored share count within 120 days" in one["reason"] for one in got["left_out"] if one["fiscal_year"] == 2025)
 
 
+RECORDED = json.loads((Path(__file__).parent / "fixtures" / "valuation_counts_f5c3e0a5.json").read_text(encoding="utf-8"))["years"]
+
+
+def as_recorded(value: Any) -> Any:
+    return str(value) if isinstance(value, D) else value.isoformat() if isinstance(value, dt.date) else value
+
+
 @pytest.mark.parametrize("ticker", WITH_COUNTS)
 def test_a_year_of_the_other_eight_that_has_a_stored_count_does_not_change_by_one_digit(ticker: str) -> None:
-    assert years_of(ticker, "ev_to_revenue", averages=False), ticker  # every one of the eight has a year with a stored count
+    # held against what the code of commit f5c3e0a5 made, recorded in the fixture (the review of cd9b8eb6: new code against new code
+    # proves nothing). 36 years in all; every one of the eight has a year with a stored count
+    assert RECORDED[f"{ticker} ev_to_revenue"], ticker
     for multiple in beside.OWN:
-        before, after = years_of(ticker, multiple, averages=False), years_of(ticker, multiple)
-        for year, one in before.items():
-            assert after[year] == one and one["count_note"] is None, (ticker, multiple, year)
-        for year in set(after) - set(before):  # a year whose count the cut does not hold: the average, and it says so
-            assert after[year]["count_note"] is not None and after[year]["count_day"] == after[year]["year_end"], (ticker, multiple, year)
+        recorded = {one["fiscal_year"]: one for one in RECORDED[f"{ticker} {multiple}"]}
+        for averages in (False, True):
+            after = years_of(ticker, multiple, averages)
+            for year, one in recorded.items():
+                assert {key: as_recorded(after[year][key]) for key in one} == one and one["count_note"] is None, (ticker, multiple, year, averages)
+            for year in set(after) - set(recorded):  # a year whose count the cut does not hold: the average, and it says so
+                assert averages and after[year]["count_note"] is not None and after[year]["count_day"] == after[year]["year_end"], (ticker, multiple, year)
+
+
+def test_the_recorded_years_are_those_of_the_eight_and_each_has_one() -> None:
+    assert set(RECORDED) == {f"{ticker} {multiple}" for ticker in WITH_COUNTS for multiple in beside.OWN}
+    assert sum(len(years) for years in RECORDED.values()) == 36 and all(RECORDED[f"{ticker} ev_to_revenue"] for ticker in WITH_COUNTS)
 
 
 def test_walmarts_average_of_fiscal_2024_is_in_shares_of_after_its_split_and_is_put_back_before_it() -> None:
