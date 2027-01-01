@@ -3,12 +3,13 @@
 // The first view of the lab (D-772 view a, D-774 point 1): what it is worth, against which price, and why. The three cases, where the value
 // comes from, the return on capital against its cost, every method that has figures beside the price, and what to know before reading.
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { SectionCard } from "@/app/components/SectionCard";
 import type { LabValuation } from "@/lib/companies/lab-ask";
 import { isDrawn } from "@/lib/companies/lab-picture";
 import { LAB } from "@/lib/companies/lab-words";
 import { CASES, type Bar, type Case, type LabViews, type Num } from "@/lib/companies/valuation";
-import { CASE_NAMES, lastYear, noValue, SAY, SLIDER_NAMES, warningLines, whole } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, caseToOpen, lastYear, noValue, SAY, SLIDER_NAMES, warningLines, whole } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import { CasesTable } from "../ValuationValues";
 import { Waterfall, YearLines } from "./Charts";
@@ -20,7 +21,7 @@ const MOST = 4;
 const BESIDE = 5; // so many bars of the football field are about as high as the chart
 const isNum = (raw: unknown): raw is Num => typeof raw === "object" && raw !== null && "text" in raw;
 
-export default function Summary({ valuation, views, which, bars, implied, old }: { valuation: LabValuation; views: LabViews; which: Case; bars: Bar[]; implied: boolean; old: boolean }) {
+export default function Summary({ valuation, views, which, onCase, bars, implied, old }: { valuation: LabValuation; views: LabViews; which: Case; /** Opens another case in the rail; none on paper, where nothing is pressed. */ onCase?: (of: Case) => void; bars: Bar[]; implied: boolean; old: boolean }) {
   const { cases, price, priceDay } = valuation;
   const its = views.cases[which];
   const reasons = noValue(valuation);
@@ -32,12 +33,17 @@ export default function Summary({ valuation, views, which, bars, implied, old }:
           <CasesTable valuation={valuation} old={old} />
           <p className="type-meta text-ink-2">{price ? SAY.close(price, priceDay) : SAY.noClose}</p>
           {CASES.some((name) => cases![name].value?.text.startsWith("\u2212")) ? <p className="type-body">{SAY.belowZero}</p> : null}
-          {reasons.map(({ why, todo, slider }) => (
+          {reasons.map(({ why, todo, slider, cases: without }) => (
             <p key={why} className="type-body" data-testid="lab-no-case">
               <span className="font-semibold">{why}</span> {todo.replace(" below ", ` under ${SAY.assumptions} `)}{" "}
               {/* what is missing is one press away: the slider itself, in the rail or in the sheet of a phone */}
               {slider ? (
-                <button type="button" onClick={() => reach(slider)} className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline underline-offset-2 sm:min-h-6 print:hidden" data-testid="lab-set" data-for={slider}>
+                <button type="button" onClick={() => {
+                    // the slider of a case that lacks the value, never the open case's when that one has its value: the rail is drawn again before the jump
+                    const to = caseToOpen(slider, without, which);
+                    if (to !== which) flushSync(() => onCase?.(to));
+                    reach(slider);
+                  }} className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline underline-offset-2 sm:min-h-6 print:hidden" data-testid="lab-set" data-for={slider} data-case={caseToOpen(slider, without, which)}>
                   Go to {SLIDER_NAMES[slider].name}
                 </button>
               ) : null}
