@@ -331,8 +331,18 @@ def test_a_quarter_that_names_no_such_line_empties_the_twelve_months_and_is_neve
         raise AssertionError("the twelve months were made with a quarter missing")
     except M._Empty as empty:
         assert empty.part_missing and "Dividends" in empty.detail
-    rest = M.calculate(REGISTRY, M.Company("ordinary", found), "cash_everything_else", found.last_twelve_months())
-    assert rest.value is None or not any("dividends" in note.lower() and "no line" in note for note in rest.notes)
+    cash = [one for one in found.all if one.line == "operating_cash_flow"]  # the other lines of the measure, so that it gets as far as dividends
+    more = [Figure(line, one.value, one.end, one.document, line, one.start, named=((1, line, one.value),)) for one in cash for line in ("change_in_cash", "investing_cash_flow")]
+    whole = Figures([*found.all, *more])
+    rest = M.calculate(REGISTRY, M.Company("ordinary", whole), "cash_everything_else", whole.last_twelve_months())
+    assert rest.value is None and "Dividends" in rest.detail
+
+
+def test_a_one_off_item_that_cannot_be_made_is_named_beside_the_tax_rate() -> None:
+    other = mixed_line("disposal_gain", {"GainLossOnDispositionOfAssets": 100}, {"GainLossOnSaleOfPropertyPlantEquipment": 30}, {"GainLossOnSaleOfPropertyPlantEquipment": 20})
+    working = M._Working(REGISTRY, M.Company("ordinary", other), None)
+    assert not working.moves_the_rate(LINES["disposal_gain"], other.last_twelve_months(), Decimal(100) * MILLION, Decimal(1000) * MILLION)
+    assert any("could not be weighed in the tax rate" in note for note in working.notes)
 
 
 def test_a_one_off_line_read_under_different_names_follows_the_same_rule() -> None:

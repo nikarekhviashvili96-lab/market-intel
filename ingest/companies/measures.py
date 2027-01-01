@@ -374,6 +374,8 @@ class _Working:
             total = self.registry.lines[line.total] if line.total else None
             try:
                 if total is None:
+                    if empty.part_missing:  # it is there, but not as one amount: the rate stands, and says what it does not know
+                        self.notes.append(f"{line.name.lower()} could not be weighed in the tax rate: {empty.detail}")
                     return False
                 parts = self.parts(total, column)  # where the item stands only inside its total, all of that is a one-off
             except _Empty:
