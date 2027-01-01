@@ -5,12 +5,12 @@
 -- name shown. One function deletes one kept valuation of the caller's own, with its names; a plain delete is refused, for the owner of
 -- the table too (who could still switch the trigger off). Nothing is ever deleted by itself, and no number of kept valuations is a limit.
 --
--- Only adds: two tables, their indexes and triggers, two views and two functions, in the schema `companies`. No existing table, role, right,
+-- Only adds: two tables, their indexes and triggers, three views and two functions, in the schema `companies`. No existing table, role, right,
 -- policy or function is touched. The owner alone reads and adds, and only rows of his own account; a viewer and an account without a role read 0
 -- rows; `anon`, `ai_reader`, `ingest_writer` (the job) and `service_role` have no right at all.
 --
--- Undo: a later migration that drops the function companies.delete_kept_valuation, the views companies.kept_valuations_space and
--- companies.kept_valuations_list, the tables companies.kept_valuation_names and companies.kept_valuations, and then the function
+-- Undo: a later migration that drops the function companies.delete_kept_valuation, the views companies.kept_valuations_by_company,
+-- companies.kept_valuations_space and companies.kept_valuations_list, the tables companies.kept_valuation_names and companies.kept_valuations, and then the function
 -- companies.refuse_other_delete. Nothing else refers to them. The kept valuations would be lost.
 
 create table companies.kept_valuations (
@@ -25,6 +25,10 @@ create table companies.kept_valuations (
   currency text not null constraint kept_valuations_currency_check check (currency ~ '^[A-Z]{3}$'),  -- of the price and of the three values
   price numeric constraint kept_valuations_price_check check (price > 0 and price < 'infinity'),  -- empty: no close was stored
   price_day date,
+  -- the newest report the valuation read: the source's own number for it and the day it was filed, as companies.documents holds them. Fields of
+  -- their own, so that "a new report has come since" is answered without opening the long values (the owner's order D-798)
+  report_source_id text not null constraint kept_valuations_report_source_id_check check (btrim(report_source_id) <> '' and length(report_source_id) <= 200),
+  report_filed date not null,
   -- the DCF's three values a share and Base's difference from the price in percent, each rounded as the engine printed it; the exact ones stand in
   -- `result`. They may be below zero. Bear or Bull is empty when that case had no value; without a Base there is no valuation to keep
   bear numeric constraint kept_valuations_bear_check check (bear > '-infinity' and bear < 'infinity'),
@@ -122,13 +126,20 @@ create trigger no_truncate before truncate on companies.kept_valuation_names for
 
 -- One line for each kept valuation: its newest name, and the bytes the database needs for the row, its long values as they are stored (compressed).
 create view companies.kept_valuations_list with (security_invoker = true) as
-select k.id, k.company_id, k.created_at, k.kept_on, k.currency, k.price, k.price_day, k.bear, k.base, k.bull, k.difference, k.methods, k.depth,
-  k.form_version, k.renewed_from, n.name,
-  pg_column_size(row(k.id, k.company_id, k.created_by, k.created_at, k.kept_on, k.fingerprint, k.currency, k.price, k.price_day, k.bear, k.base, k.bull,
-    k.difference, k.methods, k.depth, k.form_version, k.engine_version, k.rules_version, k.site_version, k.renewed_from))
+select k.id, k.company_id, k.created_at, k.kept_on, k.currency, k.price, k.price_day, k.report_source_id, k.report_filed, k.bear, k.base, k.bull,
+  k.difference, k.methods, k.depth, k.form_version, k.renewed_from, n.name,
+  pg_column_size(row(k.id, k.company_id, k.created_by, k.created_at, k.kept_on, k.fingerprint, k.currency, k.price, k.price_day, k.report_source_id,
+    k.report_filed, k.bear, k.base, k.bull, k.difference, k.methods, k.depth, k.form_version, k.engine_version, k.rules_version, k.site_version, k.renewed_from))
   + pg_column_size(k.request) + pg_column_size(k.result) + pg_column_size(k.beside) + coalesce(pg_column_size(k.comparison), 0) as bytes
 from companies.kept_valuations k
 left join lateral (select x.name from companies.kept_valuation_names x where x.valuation_id = k.id order by x.id desc limit 1) n on true;
+
+-- One line for each company that has any: its newest kept valuation, the one kept last. For the door, the card and the mark in the list (D-798).
+create view companies.kept_valuations_by_company with (security_invoker = true) as
+select distinct on (k.company_id) k.company_id, k.id, k.created_at, k.kept_on, k.currency, k.price, k.price_day, k.report_source_id, k.report_filed,
+  k.bear, k.base, k.bull, k.difference
+from companies.kept_valuations k
+order by k.company_id, k.created_at desc, k.id desc;
 
 -- One line for the owner, none for anybody else: how many are kept, their bytes together, and the bytes of the whole database.
 create view companies.kept_valuations_space with (security_invoker = true) as
@@ -154,17 +165,19 @@ create policy insert_owner on companies.kept_valuation_names for insert to authe
 
 -- ---------------------------------------------------------------- rights: first everything off, then the named ones only
 
-revoke all on companies.kept_valuations, companies.kept_valuation_names, companies.kept_valuations_list, companies.kept_valuations_space
+revoke all on companies.kept_valuations, companies.kept_valuation_names, companies.kept_valuations_list, companies.kept_valuations_space,
+  companies.kept_valuations_by_company
   from public, anon, authenticated, service_role, ai_reader, ingest_writer;
 revoke all on sequence companies.kept_valuation_names_id_seq from public, anon, authenticated, service_role, ai_reader, ingest_writer;
 revoke all on function companies.refuse_other_delete() from public, anon, authenticated, service_role, ai_reader, ingest_writer;
 revoke all on function companies.delete_kept_valuation(uuid) from public, anon, authenticated, service_role, ai_reader, ingest_writer;
 
 -- the row rules let only the owner through, to his own rows
-grant select on companies.kept_valuations, companies.kept_valuation_names, companies.kept_valuations_list, companies.kept_valuations_space to authenticated;
+grant select on companies.kept_valuations, companies.kept_valuation_names, companies.kept_valuations_list, companies.kept_valuations_space,
+  companies.kept_valuations_by_company to authenticated;
 -- none on `id`, `created_at` or `kept_on`: the database names and dates a row
-grant insert (company_id, created_by, fingerprint, currency, price, price_day, bear, base, bull, difference, methods, depth, form_version, engine_version,
-              rules_version, site_version, request, result, beside, renewed_from, comparison)
+grant insert (company_id, created_by, fingerprint, currency, price, price_day, report_source_id, report_filed, bear, base, bull, difference, methods, depth,
+              form_version, engine_version, rules_version, site_version, request, result, beside, renewed_from, comparison)
   on companies.kept_valuations to authenticated;
 grant insert (valuation_id, created_by, name) on companies.kept_valuation_names to authenticated;
 grant execute on function companies.delete_kept_valuation(uuid) to authenticated;

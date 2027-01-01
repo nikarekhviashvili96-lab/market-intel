@@ -35,13 +35,14 @@ TABLES = {
     "measure_names": "short", "kept_valuations": "base", "kept_valuation_names": "name",
 }
 VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures",
-         "quarters_current", "peer_proposals_current", "peer_choices_current", "measure_names_current", "kept_valuations_list", "kept_valuations_space")
+         "quarters_current", "peer_proposals_current", "peer_choices_current", "measure_names_current", "kept_valuations_list", "kept_valuations_space",
+         "kept_valuations_by_company")
 JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks", "peer_choices", "kept_valuations", "kept_valuation_names"}
 CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"},
            "peer_choices": {"company_id", "created_by", "peer_cik", "choice"},
            "kept_valuations": {"company_id", "created_by", "fingerprint", "currency", "price", "price_day", "bear", "base", "bull", "difference", "methods", "depth",
-                               "form_version", "engine_version", "rules_version", "site_version", "request", "result", "beside", "renewed_from", "comparison"},
+                               "report_source_id", "report_filed", "form_version", "engine_version", "rules_version", "site_version", "request", "result", "beside", "renewed_from", "comparison"},
            "kept_valuation_names": {"valuation_id", "created_by", "name"}}
 # what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
@@ -240,7 +241,8 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
 def kept_row(company: uuid.UUID, owner: uuid.UUID | None, print_: str = "first") -> dict[str, Any]:
     """A kept valuation of the owner's (SPEC-0028 section 4j), as the site writes it."""
     return {"company_id": company, "created_by": owner, "fingerprint": sha(print_), "currency": "USD", "base": 1, "methods": ["dcf"], "depth": "calculation",
-            "form_version": 1, "engine_version": "1", "rules_version": 2, "request": "{}", "result": "{}", "beside": "{}"}
+            "form_version": 1, "engine_version": "1", "rules_version": 2, "request": "{}", "result": "{}", "beside": "{}",
+            "report_source_id": "INV-10K", "report_filed": dt.date(2026, 7, 30)}
 
 
 def inputs_row(company: uuid.UUID, **changed: Any) -> dict[str, Any]:
