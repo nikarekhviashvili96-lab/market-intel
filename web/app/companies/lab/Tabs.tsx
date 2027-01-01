@@ -10,7 +10,7 @@ import { SEGMENT, SEGMENT_TRACK } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 /** The site's segment, for a tab: the open one filled as the open section is, the others with an edge, and a ground under the mouse. */
-const OPEN = "aria-selected:bg-[var(--seg-on)] aria-selected:font-semibold aria-selected:text-foreground aria-selected:shadow-[var(--seg-shadow)]";
+const OPEN = "aria-selected:bg-[var(--seg-on)] aria-selected:font-semibold aria-selected:text-foreground";
 const EDGE = "border border-ctl-border hover:border-ctl-border-hover hover:bg-[var(--seg-on)] aria-selected:border-primary";
 
 const TO: Record<string, (now: number) => number> = { ArrowRight: (now) => (now + 1) % TABS.length, ArrowLeft: (now) => (now + TABS.length - 1) % TABS.length, Home: () => 0, End: () => TABS.length - 1 };
