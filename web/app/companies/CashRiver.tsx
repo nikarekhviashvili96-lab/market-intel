@@ -2,17 +2,20 @@
 
 // The cash river (SPEC-0028 REQ-2849, REQ-2850; D-774 point 3): one drawing for the reported years of a company and for the forecast
 // years of the lab. It draws what lib/companies/cash-river.ts laid out and adds, subtracts or rounds nothing: every width, place and
-// text arrives finished. Wide: the flow picture. Narrow (a phone, or a narrow card): the upright form, the same points as bars. "Play"
-// runs once through the years and lets the streaks drift; "Pause" stops both. Nothing moves before "Play" is pressed, and nothing at
-// all for whoever asked the device for less motion (app/globals.css, "river"). The table behind "Table" holds the picture's figures.
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
-import type { RiverYear, Tone } from "@/lib/companies/cash-river";
+// text arrives finished. Wide: the flow picture. Narrow (a phone, or a narrow card): the upright form, the same points as bars. The picture
+// builds itself once when it comes into view, then a slow current runs along it for as long as it is in view; "Play" runs once through
+// the years, and another year changes the widths smoothly. "Pause" stops all of it. Nothing moves out of view, on paper, or for whoever
+// asked the device for less motion: the finished picture stands there, as the server drew it. lib/companies/river-motion.ts moves the
+// picture, app/globals.css ("The cash river") the current. The table behind "Table" holds the picture's figures.
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { labelAt, type RiverYear, type Tone } from "@/lib/companies/cash-river";
+import { beforePaper, hasBuilt, markBuilt, riverMotion, roomFor, WAIT_MS, watchView, type Motion } from "@/lib/companies/river-motion";
 import { cn } from "@/lib/utils";
 
 const FILL: Record<Tone, string> = { ink: "fill-[var(--ink)]", a: "fill-[var(--line-a)]", b: "fill-[var(--line-b)]", c: "fill-[var(--line-c)]" };
 const STROKE: Record<Tone, string> = { ink: "stroke-[var(--ink)]", a: "stroke-[var(--line-a)]", b: "stroke-[var(--line-b)]", c: "stroke-[var(--line-c)]" };
 const BACK: Record<Tone, string> = { ink: "bg-[var(--ink)]", a: "bg-[var(--line-a)]", b: "bg-[var(--line-b)]", c: "bg-[var(--line-c)]" };
-const BUTTON = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-ctl-border px-3 text-[14px] font-semibold hover:bg-hover disabled:text-ink-3 disabled:hover:bg-transparent";
+const BUTTON = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-ctl-border px-3 text-[14px] font-semibold hover:bg-hover disabled:text-ink-3 disabled:hover:bg-transparent aria-disabled:text-ink-3 aria-disabled:hover:bg-transparent";
 const STEP_MS = 2600;
 const LESS = "(prefers-reduced-motion: reduce)";
 // a browser without the question (an old one, or a test's) has not asked for less motion
@@ -22,15 +25,57 @@ const watch = (changed: () => void) => {
   asked?.addEventListener("change", changed);
   return () => asked?.removeEventListener("change", changed);
 };
+const watchTab = (changed: () => void) => {
+  document.addEventListener("visibilitychange", changed);
+  return () => document.removeEventListener("visibilitychange", changed);
+};
 
-export default function CashRiver({ years, what, unit, testid = "cash-river", first = false }: { years: RiverYear[]; /** What the years are: "Year" or "Forecast year". */ what: string; /** Said once under the picture, e.g. the unit of the amounts. */ unit: string; testid?: string; /** Begin at the first year (a forecast), not at the last (the reported years). */ first?: boolean }) {
+export default function CashRiver({ years, what, unit, testid = "cash-river", first = false, paper = false }: { years: RiverYear[]; /** What the years are: "Year" or "Forecast year". */ what: string; /** Said once under the picture, e.g. the unit of the amounts. */ unit: string; testid?: string; /** Begin at the first year (a forecast), not at the last (the reported years). */ first?: boolean; /** Drawn for paper alone: it never moves. */ paper?: boolean }) {
   const id = useId();
   const drawn = years.flatMap((year, i) => (year.picture ? [i] : []));
   const [at, setAt] = useState((first ? drawn[0] : drawn.at(-1)) ?? years.length - 1);
   const [playing, setPlaying] = useState(false);
   const [table, setTable] = useState(false);
   const still = useSyncExternalStore(watch, () => media()?.matches ?? false, () => false);
-  const run = playing && !still;
+  const open = useSyncExternalStore(watchTab, () => document.visibilityState !== "hidden", () => false);
+  const [paused, setPaused] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const [enough, setEnough] = useState(false);
+  const figure = useRef<HTMLElement>(null);
+  const motion = useRef<Motion>(null);
+  const picture = years[Math.min(at, years.length - 1)]?.picture ?? null;
+  const may = seen && open && !still && !paused && !paper;
+  const run = playing && may;
+  // something moves now, or is about to
+  const live = may && picture !== null;
+  useEffect(() => {
+    const box = figure.current;
+    if (!box || paper) return;
+    return watchView(box, (is, much) => {
+      setSeen(is);
+      if (much) setEnough(true);
+    });
+  }, [paper]);
+  useLayoutEffect(() => {
+    const box = figure.current;
+    if (!box) return;
+    motion.current ??= riverMotion(box);
+    // whatever stops the movement leaves the finished picture, never a width or an amount from the middle of the way
+    if (!picture || !live) return motion.current.rest(picture);
+    if (hasBuilt(box)) return motion.current.show(picture);
+    if (enough) {
+      markBuilt(box);
+      return motion.current.build(picture);
+    }
+    motion.current.hold(picture);
+    const wait = window.setTimeout(() => setEnough(true), WAIT_MS);
+    return () => window.clearTimeout(wait);
+  }, [picture, live, enough]);
+  useEffect(() => beforePaper(() => {
+    if (figure.current) markBuilt(figure.current);
+    motion.current?.rest(picture);
+  }), [picture]);
+  useEffect(() => () => motion.current?.rest(null), []);
   useEffect(() => {
     if (!run) return;
     const timer = window.setInterval(() => setAt((now) => {
@@ -43,14 +88,19 @@ export default function CashRiver({ years, what, unit, testid = "cash-river", fi
   }, [run]);
   if (!years.length) return null;
   const year = years[Math.min(at, years.length - 1)];
-  const picture = year.picture;
   const play = () => {
-    if (run) return setPlaying(false);
+    if (run) return;
+    setPaused(false);
     if (at === drawn.at(-1)) setAt(drawn[0]);
     setPlaying(true);
   };
+  const pause = () => {
+    if (!live && !run) return;
+    setPlaying(false);
+    setPaused(true);
+  };
   return (
-    <figure className={cn("@container flex min-w-0 flex-col gap-3 max-sm:px-3", run && "river-run")} data-testid={testid} data-year={year.key} data-playing={run ? "yes" : "no"}>
+    <figure ref={figure} className={cn("@container flex min-w-0 flex-col gap-3 max-sm:px-3", (live || paused) && "river-on", live && "river-run")} data-testid={testid} data-year={year.key} data-playing={run ? "yes" : "no"}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <figcaption className="type-meta text-ink-2" data-testid="river-caption">
           {year.name}. {unit} The widths are the amounts.
@@ -64,8 +114,14 @@ export default function CashRiver({ years, what, unit, testid = "cash-river", fi
             ))}
           </div>
           {drawn.length > 1 ? (
-            <button type="button" className={BUTTON} onClick={play} disabled={still} aria-describedby={still ? `${id}still` : undefined} data-testid="river-play">
-              {run ? "Pause" : "Play"}
+            <button type="button" className={BUTTON} onClick={play} disabled={still} aria-disabled={run || undefined} aria-describedby={still ? `${id}still` : undefined} data-testid="river-play">
+              Play
+            </button>
+          ) : null}
+          {drawn.length ? (
+            // never taken away while it holds the keyboard's place: when nothing moves it only says that it has nothing to stop
+            <button type="button" className={BUTTON} onClick={pause} disabled={still} aria-disabled={live || run ? undefined : true} data-testid="river-pause">
+              Pause
             </button>
           ) : null}
           <button type="button" className={BUTTON} onClick={() => setTable(!table)} aria-expanded={table} aria-controls={`${id}table`} data-testid="river-table-button">
@@ -83,32 +139,39 @@ export default function CashRiver({ years, what, unit, testid = "cash-river", fi
           <p className="sr-only">
             A flow picture. The table behind the button &ldquo;Table&rdquo; holds the same figures. {picture.behind.join(" ")}
           </p>
-          <svg viewBox={`0 0 960 ${picture.height}`} role="img" aria-label={`${year.name}: flow picture`} className="hidden w-full @[900px]:block" data-testid="river-wide" data-per-unit={picture.perUnit}>
+          <svg viewBox={`0 0 960 ${roomFor(years)}`} role="img" aria-label={`${year.name}: flow picture`} className="hidden w-full @[900px]:block" data-testid="river-wide" data-per-unit={picture.perUnit}>
             {picture.links.map((link) => (
               <g key={link.id} data-link={link.id} data-width={link.width}>
-                <path d={link.d} fill="none" strokeWidth={link.width} strokeOpacity={0.28} className={STROKE[link.tone]} />
+                <path d={link.d} pathLength={1} fill="none" strokeWidth={link.width} strokeOpacity={0.28} className={STROKE[link.tone]} />
                 {link.width >= 8 && !link.named ? <path d={link.d} fill="none" strokeWidth={1.5} strokeLinecap="round" strokeDasharray="26 170" strokeOpacity={0.9} className="river-streak stroke-[var(--panel)]" /> : null}
               </g>
             ))}
             {picture.nodes.map((node) => {
-              const [x, y, anchor] = node.side === "above" ? [node.x, node.y - 26, "start" as const] : node.side === "left" || node.side === "inside" ? [node.x - 10, node.y + node.h / 2 - 4, "end" as const] : [node.x + 20, node.y + node.h / 2 - 4, "start" as const];
+              const [x, y, anchor] = labelAt(node);
               return (
                 <g key={node.id} data-node={node.id} data-height={node.h}>
                   <rect x={node.x} y={node.y} width={12} height={node.h} rx={node.h > 4 ? 2 : 0} className={FILL[node.tone]} />
                   <text x={x} y={y} textAnchor={anchor} className="fill-[var(--ink)] text-[14px] font-semibold">{node.label}</text>
-                  <text x={x} y={y + 18} textAnchor={anchor} className="fill-[var(--ink-2)] text-[14px] tabular-nums">{node.text}</text>
+                  <text x={x} y={y + 18} textAnchor={anchor} className="fill-[var(--ink-2)] text-[14px] tabular-nums" data-amount="">{node.text}</text>
                 </g>
               );
             })}
+            {/* the amounts while they count, over their exact texts: for the eye alone, so they stand apart from the points */}
+            <g aria-hidden="true">
+              {picture.nodes.map((node) => {
+                const [x, y, anchor] = labelAt(node);
+                return <text key={node.id} x={x} y={y + 18} textAnchor={anchor} className="fill-[var(--ink-2)] text-[14px] tabular-nums empty:hidden" data-count={node.id} />;
+              })}
+            </g>
           </svg>
           <ol className="flex flex-col gap-2.5 @[900px]:hidden" data-testid="river-upright">
             {picture.upright.map((row) => (
               <li key={row.id} className={cn("flex flex-col gap-1", row.inner && "pl-5")} data-row={row.id}>
                 <span className="flex items-baseline justify-between gap-3 text-[14px]">
                   <span>{row.label}</span>
-                  <span className="font-semibold tabular-nums">{row.text}</span>
+                  <span className="relative font-semibold tabular-nums" data-amount="">{row.text}<span aria-hidden="true" className="absolute top-0 right-0 whitespace-nowrap" data-count="" /></span>
                 </span>
-                <span aria-hidden="true" className={cn("block h-3 min-w-[2px] rounded-[3px]", BACK[row.tone])} style={{ width: `${row.share * 100}%` }} data-bar={row.share} />
+                <span aria-hidden="true" className={cn("river-bar relative block h-3 min-w-[2px] origin-left overflow-hidden rounded-[3px]", BACK[row.tone])} style={{ width: `${row.share * 100}%` }} data-bar={row.share} />
               </li>
             ))}
           </ol>
