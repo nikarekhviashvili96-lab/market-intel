@@ -200,3 +200,40 @@ def test_a_last_year_is_never_called_far_from_the_company_s_own_years_where_the_
     assert found.year0["margin"] < found.of("margin", "bear").value - 5
     assert rules.inputs(cut("BA"), HELD).request()["history"]["stand_ins"] == ["margin"]
     assert rules.inputs(cut("MSFT"), HELD).request()["history"]["stand_ins"] == []
+
+
+# ══ the limit of sales to capital (the owner, 2027-01-01) ════════════════════════════════════════════════════════════
+# "Where the company's own sales to capital is above 10, take 10, the limit itself, not the industry's average; otherwise 9.9 keeps 9.9 and
+# 10.1 falls to 3.62. Mark it in one sentence."
+def turning(revenue: str) -> rules.Inputs:
+    """Six flat years on a capital of 100: sales to capital is the revenue divided by 100 in every year."""
+    return invented.made(years=invented.years([revenue] * 6, capital=["100"] * 6))
+
+
+@pytest.mark.parametrize(("revenue", "base", "limited"), [("990", "9.9", False), ("1000", "10", False), ("1010", "10", True), ("3900", "10", True)])
+def test_own_sales_to_capital_above_ten_takes_the_limit_itself_and_says_so_in_one_sentence(revenue: str, base: str, limited: bool) -> None:
+    found = turning(revenue)
+    driver = found.drivers["sales_to_capital"]
+    # Bear and Bull as Base, as §4e has it for every company: the order holds and none is above 10
+    assert [found.of("sales_to_capital", case).value for case in CASES] == [D(base)] * 3 and driver.used == dict.fromkeys(CASES, D(base))
+    assert driver.stand_in == "" and driver.limited is limited  # never a stand-in: the industry's 2.74 is not asked
+    assert {one.weak for one in found.suggestions if one.id == "sales_to_capital"} == {""}
+    why = found.of("sales_to_capital", "base").why
+    assert why.startswith(rules.LIMITED) is limited and ("Weak" not in why)
+    assert found.warned("sales_to_capital_limited") == ([f"{rules.LIMITED} Its own is {D(revenue) / 100:.2f}, the middle of 5 years."] if limited else [])
+    assert found.missing == () and found.warned("no_sales_to_capital") == []
+    # the engine's sentence on a last year far from the median of its own years is for a value the rule takes from them
+    assert (found.year0["sales_to_capital_values"] is None) is limited
+
+
+def test_the_sentence_of_the_limit_is_the_owner_s() -> None:
+    assert rules.LIMITED == "Limited: the company's own figure is above 10, so the limit of 10 is used."
+    why = turning("3900").of("sales_to_capital", "bull").why
+    assert why == ("Limited: the company's own figure is above 10, so the limit of 10 is used. Its own is the middle of 5 years of revenue for each dollar of "
+                   "capital in the business (2021 39.00, 2022 39.00, 2023 39.00, 2024 39.00, 2025 39.00).")
+
+
+def test_own_sales_to_capital_not_above_zero_still_takes_the_industry_s() -> None:
+    found = invented.made(years=invented.years(["1000"] * 6, capital=["-100"] * 6))
+    assert found.of("sales_to_capital", "base").value == D("2.74") and found.drivers["sales_to_capital"].stand_in == "industry"
+    assert not found.drivers["sales_to_capital"].limited

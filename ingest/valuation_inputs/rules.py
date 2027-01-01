@@ -51,6 +51,8 @@ WEAK_MARKET = "Weak: the company's own figures give no usable value and its indu
 WEAK_NO_INDUSTRY = "Weak: no industry is confirmed for this company, so this is the average of the market."
 WEAK_STATUTORY = "Weak: the company's own figures give no usable value, so this is the US statutory rate."
 INDUSTRY, MARKET = "industry", "market"
+# The company's own sales to capital above the rule's limit takes the limit itself (the owner, 2027-01-01): not a stand-in, and not "Weak"
+LIMITED = "Limited: the company's own figure is above 10, so the limit of 10 is used."
 # Bear and Bull around a stand-in lie as far from it as the company's own yearly values lie from their own middle; around a margin
 # never further than this share of the stand-in: a spread measured in loss years can be wider than the level it is put around.
 MOST_SPREAD = Decimal("0.5")
@@ -217,6 +219,7 @@ class Driver:
     used: dict[str, Decimal | None]
     names: dict[str, str]
     stand_in: str = ""  # "industry" or "market" where `used` is a stand-in and not the company's own history
+    limited: bool = False  # the company's own value lies above the rule's limit, and `used` is the limit itself
 
 
 @dataclass(frozen=True)
@@ -644,7 +647,13 @@ class _Work:
                 self.lack("sales to capital", f"{why}: set the slider")
                 self.reason("sales_to_capital", why)
             return stood or driver
-        if base <= 0 or base > MOST_SALES_TO_CAPITAL:
+        if base > MOST_SALES_TO_CAPITAL:  # the limit itself, in all three (§4e: Bear and Bull as Base), so 10.1 does not fall below 9.9
+            self.warn("sales_to_capital_limited", f"{LIMITED} Its own is {shown(base, 2)}, the {driver.names['base']} of {driver.n} years.")
+            for case in CASES:
+                self.suggest("sales_to_capital", MOST_SALES_TO_CAPITAL, f"{LIMITED} Its own is the {driver.names['base']} of {driver.n} years of revenue for each dollar of "
+                                                                        f"capital in the business ({self.listed(driver, False)}).", case=case)
+            return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES, MOST_SALES_TO_CAPITAL), driver.names, limited=True)
+        if base <= 0:
             why = NO_SALES_TO_CAPITAL.format(n=shown(base, 2))
             stood = self.stand_in(driver, group, why, spread=False)
             if stood is None:
@@ -959,7 +968,7 @@ def inputs(stored: Stored, settings: Settings, use_proposed_groups: bool = False
         year0["return_on_capital_median"], year0["return_on_capital_years"] = median, len(ordered)
         # only where the rule itself takes its value from these years: with no suggestion there is no median "the rule takes"
         year0["last_sales_to_capital"] = sales_to_capital_of(stored, len(stored.years) - 1)
-        year0["sales_to_capital_values"] = list(sales.values) if sales.used["base"] is not None and not sales.stand_in else None
+        year0["sales_to_capital_values"] = list(sales.values) if sales.used["base"] is not None and not sales.stand_in and not sales.limited else None
         figures = {"revenue": year0["revenue"], "operating_margin": year0["margin"], "invested_capital": year0["invested_capital"],
                    "balance_day": stored.years[-1].end.isoformat(), "price": stored.price, "price_day": stored.price_day and stored.price_day.isoformat(),
                    "shares": shares, "operating_lease_liabilities": stored.operating_lease_liabilities, "last_growth": year0["last_growth"],

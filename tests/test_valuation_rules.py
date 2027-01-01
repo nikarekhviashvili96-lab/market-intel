@@ -253,8 +253,8 @@ def test_sales_to_capital_is_revenue_on_the_average_capital_the_same_in_all_thre
     assert found.of("sales_to_capital", "base").why.startswith("The middle of 5 years of revenue for each dollar of capital in the business (2021 2.20")
 
 
-def test_sales_to_capital_above_ten_or_below_zero_takes_the_industry_s_the_same_in_all_three() -> None:
-    for capital in (["50"] * 6, ["-500"] * 6):
+def test_sales_to_capital_not_above_zero_takes_the_industry_s_the_same_in_all_three() -> None:
+    for capital in (["-500"] * 6,):
         found = made(years=years(STEADY, capital=capital))
         assert [value(found, "sales_to_capital", case) for case in ("bear", "base", "bull")] == [D("2.74")] * 3
         assert found.warned("no_sales_to_capital")[0].startswith("Sales to capital cannot be read from this company's history (")
@@ -744,7 +744,7 @@ def test_an_input_without_a_suggestion_says_the_rules_own_reason() -> None:
     losses = made(years=years(STEADY, ["1", "-9", "-2", "-4", "-1", "-14"]))
     assert [one for one in losses.reasons if one.id == "margin"] == [] and losses.of("margin", "bear").weak == rules.WEAK_INDUSTRY
     turned = made(years=years(STEADY, capital=["50", "50", "50", "50", "50", "50"]))
-    assert turned.of("sales_to_capital", "base").why.startswith("Sales to capital cannot be read from this company's history (")
+    assert turned.of("sales_to_capital", "base").why.startswith("Limited: the company's own figure is above 10, so the limit of 10 is used.")
     free = made(borrowings=D(0), interest_expense=None)
     assert free.of("debt_weight").value == 0
     assert reason(free, "debt_spread") == "No borrowings stand in the balance sheet, so no cost of debt is needed unless you set a weight of debt."
