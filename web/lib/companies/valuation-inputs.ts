@@ -62,11 +62,14 @@ export const storedInputs = (supabase: SupabaseClient, company: string): Promise
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** The day of the newest count of shares the stored document holds (the cover's and the dated counts): a close after a split never meets a
- *  count from before it. null: the document names no day of a count. */
+ *  count from before it. A document that names no such day has its market value made with the diluted average count of its newest fiscal
+ *  year (ingest/valuation_inputs/rules.py, "average_count"): that count is of shares as they were up to that year's end, so the year's end
+ *  is its day. null: the document names neither a count nor a year. */
 export function lastCount(document: unknown): string | null {
-  const { cover_day: cover, counts } = (document ?? {}) as { cover_day?: unknown; counts?: unknown };
-  const days = [cover, ...(Array.isArray(counts) ? counts.map((one: { day?: unknown } | null) => one?.day) : [])].filter((day): day is string => typeof day === "string" && DAY.test(day));
-  return days.sort().at(-1) ?? null;
+  const { cover_day: cover, counts, years } = (document ?? {}) as { cover_day?: unknown; counts?: unknown; years?: unknown };
+  const days = (from: unknown[]) => from.filter((day): day is string => typeof day === "string" && DAY.test(day)).sort();
+  const counted = days([cover, ...(Array.isArray(counts) ? counts.map((one: { day?: unknown } | null) => one?.day) : [])]);
+  return counted.at(-1) ?? days(Array.isArray(years) ? years.map((one: { end?: unknown } | null) => one?.end) : []).at(-1) ?? null;
 }
 
 /** The stored yield of a day, the latest on or before it (SPEC-0027 §4c), in percent: the calculation takes any number for a percent, so a series whose registry row names another unit

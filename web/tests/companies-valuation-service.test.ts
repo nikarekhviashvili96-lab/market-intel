@@ -48,7 +48,7 @@ import * as route from "@/app/api/companies/valuation/route";
 import { SAMPLE, sampleAnswer, wholeAnswer as whole } from "@/e2e/valuation-sample";
 import { readValuation } from "@/lib/companies/valuation";
 import { hasBlock, isCalculation, LONGEST_BODY, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
-import { storedInputs, toldApart } from "@/lib/companies/valuation-inputs";
+import { lastCount, storedInputs, toldApart } from "@/lib/companies/valuation-inputs";
 
 const VECTOR = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-signature.json"), "utf8")) as { letter: string; times: number; time: string; body: string; signature: string };
 const BASE = VECTOR.letter.repeat(VECTOR.times);
@@ -218,10 +218,32 @@ describe("the request and its answer", () => {
       db.tables.price_basis_latest = (db.tables.price_basis_latest as { series_id: string }[]).filter((row) => row.series_id !== "ZZFORG");
       expect(await market()).toEqual([null, null]);
     });
+    it("the answer says that a price comes only where none is there and the daily update can bring one", async () => {
+      const comes = async () => ((await (await press()).json()) as { price_comes?: boolean }).price_comes;
+      expect(await comes()).toBeUndefined(); // there is a price
+      db.tables.price_basis_latest = [];
+      expect(await comes()).toBe(true); // a ticker whose dollar closes can be stored
+      db.tables.series = [{ id: "ZZFORG", currency: "EUR" }];
+      expect(await comes()).toBeUndefined(); // closes in another currency are never taken
+      db.tables.series = [];
+      db.tables.valuation_inputs_current = [{ company_id: COMPANY, document: { ...(SAMPLE.ZZFORG.request.document as object), ticker: null } }];
+      expect(await comes()).toBeUndefined(); // no ticker: no series of closes
+    });
     it("a split after the document's last count of shares: the last close before it, with its own day", async () => {
       // the document's newest count is of 30 January 2026; two shares for one on 2 March
       db.tables.price_basis_latest = [basis("2026-02-27", "195.2000"), basis("2026-03-02", "100.0000", "2"), basis("2026-03-03", "101.0000")];
       expect(await market()).toEqual(["195.2000", "2026-02-27"]);
+    });
+    it("a document that names no day of a count (its market value is then made with the fiscal year's average count): a split after the year's end still gives the close before it", async () => {
+      // the state of a company read before a close was stored: no cover count, no dated counts; the newest fiscal year ends on 31 December 2025
+      const { document } = SAMPLE.ZZFORG.request as { document: Record<string, unknown> };
+      db.tables.valuation_inputs_current = [{ company_id: COMPANY, document: { ...document, cover_shares: null, cover_day: null, counts: [] } }];
+      db.tables.price_basis_latest = [basis("2026-02-27", "195.2000"), basis("2026-03-02", "100.0000", "2"), basis("2026-03-03", "101.0000")];
+      expect(lastCount({ ...document, cover_day: null, counts: [] })).toBe("2025-12-31");
+      expect(await market()).toEqual(["195.2000", "2026-02-27"]);
+    });
+    it("a document with no count and no year names no day", () => {
+      for (const none of [null, {}, { years: [] }, { years: [{ end: 5 }], counts: [{ day: "soon" }] }]) expect(lastCount(none)).toBeNull();
     });
     it("the daily closes cannot be read: the close the stored measures were made with stands", async () => {
       db.tables.price_basis_latest = null;

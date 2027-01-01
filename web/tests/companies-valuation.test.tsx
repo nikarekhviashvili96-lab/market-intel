@@ -187,17 +187,21 @@ describe("the words", () => {
   });
 
   it("no price yet: one plain sentence with the time of the next update, not the part of the calculation that lacks it (D-783)", () => {
-    const said = noValue(read("UNPRICED"));
+    const comes = (mine: Mine = {}) => readValuation({ ...sampleAnswer("UNPRICED", mine), price_comes: true }); // as the route says it for a ticker with dollar closes
+    const said = noValue(comes());
+    // a company without a ticker, or with closes in another currency: no update brings a price, so the old reason stands
+    expect(read("UNPRICED").priceComes).toBe(false);
+    expect(noValue(read("UNPRICED"))[0].why).toBe("No value for Bear, Base and Bull: the weight of debt is missing.");
     expect(said).toHaveLength(1); // once, for all three cases
     expect(said[0].why).toBe("The price is not here yet; it comes with the next update, at 02:30 Tbilisi time after a US trading day. Until then there is no value for Bear, Base and Bull.");
     expect(said[0].why).not.toMatch(/weight of debt|No value for/);
     // what gives a value without a price is still offered, and still gives one
     expect([said[0].slider, said[0].todo]).toEqual(["wacc_direct", "Set \u201cCost of capital\u201d below to see a value."]);
     expect(read("UNPRICED", { shared: { wacc_direct: "9" } }).cases!.base.value).not.toBeNull();
-    expect(noValue(read("UNPRICED", { shared: { wacc_direct: "9" } }))).toEqual([]);
+    expect(noValue(comes({ shared: { wacc_direct: "9" } }))).toEqual([]);
     // another cause is still said as it is, with or without a price
     expect(noValue(read("NOGROUP"))[0].why).toContain("the beta without debt is missing");
-    expect(noValue({ ...read("NOGROUP"), price: null })[0].why).toContain("the beta without debt is missing");
+    expect(noValue({ ...read("NOGROUP"), price: null, priceComes: true })[0].why).toContain("the beta without debt is missing");
     expect(noValue(read("ZZLOSS"))[0].why).toContain("No value for Bear and Bull");
   });
 
@@ -517,13 +521,20 @@ describe("the block", () => {
     expect(block().querySelectorAll("input, button")).toHaveLength(0);
   });
 
+  it("without a price that the next update can bring: one plain sentence with its time, not the weight of debt it leaves missing (the owner, 2027-01-01, D-783)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...sampleAnswer("UNPRICED"), price_comes: true })));
+    await open("UNPRICED");
+    const said = screen.getByTestId("valuation-no-value").textContent;
+    expect(said).toContain("The price is not here yet; it comes with the next update, at 02:30 Tbilisi time after a US trading day.");
+    expect(said).not.toContain("weight of debt");
+    expect(said).toContain("Set \u201cCost of capital\u201d below to see a value.");
+  });
+
   it("without a price: no weight of debt, so no value until the cost of capital is set; then those of the balance-sheet day, no difference", async () => {
     await open("UNPRICED");
     expect(shownValues()).toEqual([]);
     expect(screen.queryByTestId("valuation-close")).toBeNull();
-    // the owner, 2027-01-01 (D-783): the missing price is said in one plain sentence, not as the weight of debt it leaves missing
-    expect(screen.getByTestId("valuation-no-value").textContent).toContain("The price is not here yet; it comes with the next update, at 02:30 Tbilisi time after a US trading day.");
-    expect(screen.getByTestId("valuation-no-value").textContent).not.toContain("weight of debt");
+    expect(screen.getByTestId("valuation-no-value").textContent).toContain("the weight of debt is missing"); // no update can bring this one a price: the answer does not say that one comes
     expect(screen.getByTestId("valuation-no-value").textContent).toContain("Set \u201cCost of capital\u201d below to see a value.");
     await type("wacc_direct", "9");
     expect(shownValues()).toHaveLength(3);

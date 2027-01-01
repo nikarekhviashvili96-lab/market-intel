@@ -134,7 +134,7 @@ const sliderFor = (id: string): Slider | null => (id === "growth" || id === "mar
 
 /** Why there is no value, and what the owner can do, one entry for each reason with the cases it is true of. The rules end a reason with
  *  "set the slider" where one can stand in: `todo` names that slider, so the reason does not say it a second time. */
-export function noValue({ cases, refusals, missing, warnings, price }: Pick<Valuation, "cases" | "refusals" | "missing" | "warnings"> & Partial<Pick<Valuation, "price">>): { why: string; todo: string; /** The slider that gives the value when it is set; null: none does. */ slider: Slider | null; /** The cases this reason leaves without a value, in the order of the page. */ cases: Case[] }[] {
+export function noValue({ cases, refusals, missing, warnings, price, priceComes }: Pick<Valuation, "cases" | "refusals" | "missing" | "warnings"> & Partial<Pick<Valuation, "price" | "priceComes">>): { why: string; todo: string; /** The slider that gives the value when it is set; null: none does. */ slider: Slider | null; /** The cases this reason leaves without a value, in the order of the page. */ cases: Case[] }[] {
   if (!cases) return [];
   const found = new Map<string, { id: string; sentence: string; cases: Case[] }>();
   for (const { id, case: of, sentence } of refusals) {
@@ -145,8 +145,9 @@ export function noValue({ cases, refusals, missing, warnings, price }: Pick<Valu
     const names = list(its.map((one) => CASE_NAMES[one]));
     const slider = sliderFor(id);
     const todo = slider ? `Set \u201c${SLIDER_NAMES[slider].name}\u201d${slider === "wacc_direct" ? "" : ` for ${names}`} below to see a value.` : Object.hasOwn(FIELD_NAMES, id) ? `Set \u201c${FIELD_NAMES[id as Field].name}\u201d under Assumptions to see a value.` : "Nothing stands in for it.";
-    // the missing price is the cause (D-783): one plain sentence with the time of the next update, in place of the part that lacks it
-    if (price === null && PRICED.includes(id) && missing.some((one) => one.startsWith(NO_MARKET_VALUE))) return { why: `${SAY.noPriceYet} Until then there is no value for ${names}.`, todo, slider, cases: its };
+    // the missing price is the cause, and the daily update can bring one (D-783): one plain sentence with the time of the next update, in place of
+    // the part that lacks it. A company without a ticker, or with closes in another currency, keeps the reason below: no update brings its price
+    if (price === null && priceComes === true && PRICED.includes(id) && missing.some((one) => one.startsWith(NO_MARKET_VALUE))) return { why: `${SAY.noPriceYet} Until then there is no value for ${names}.`, todo, slider, cases: its };
     const losses = id === "margin" && !its.includes("base") && warnings.some((one) => one.id === NO_BEAR_BULL);
     return { why: whole(`no value for ${names}: ${losses ? SAY.losses : (missing.find((one) => one.startsWith(sentence)) ?? sentence).replace(/: set the slider$/, "")}`), todo, slider, cases: its };
   });

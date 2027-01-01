@@ -82,3 +82,8 @@ export async function newestCloses(supabase: SupabaseClient, wanted: readonly Pr
 /** The newest stored close of one ticker: see `newestCloses`. */
 export const newestClose = async (supabase: SupabaseClient, ticker: string | null, counted: string | null, today?: string): Promise<NewestClose | null> =>
   (await newestCloses(supabase, [{ ticker, counted }], today)).get(ticker ?? "") ?? null;
+
+/** Whether the daily update can bring this ticker a price at all: a text a filter may hold, and not a series that is certainly in another
+ *  currency than US dollars. Only then is "the price comes with the next update" true. */
+export const canBePriced = async (supabase: SupabaseClient, ticker: string | null): Promise<boolean> =>
+  ticker !== null && TICKER.test(ticker) && !(await notDollars(supabase, [ticker])).has(ticker);
