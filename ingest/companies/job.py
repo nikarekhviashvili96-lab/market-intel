@@ -539,9 +539,12 @@ class Job:
         series = {(number, SEGMENT_LINES[part.line], part.name, part.start, part.end) for number, part in parts or ()}
 
         numbers, kept = {}, {}
+        named = {(figure.document.id, figure.line, figure.segment, figure.start, figure.end, figure.value, figure.place): figure.named for figure in found.all}
         for number, source, kind, filed, link, amends, form, line, value, start, end, segment, place, note in self.store.figures(company):
             document = Document(source, kind, filed, link, amends, form=form)
-            figure = Figure(line, value, end, document, place, start, segment, note or "", is_stand_in(place, note or "", self.names), is_weak(note or "", self.names))
+            figure = Figure(line, value, end, document, place, start, segment, note or "", is_stand_in(place, note or "", self.names), is_weak(note or "", self.names),
+                            # the amounts under each name are not stored: they are those of the answer just read, where it gives this very figure (§4o)
+                            named=named.get((source, line, segment, start, end, value, place), ()))
             if segment is not None and (source, line, segment, start, end) not in series:
                 continue  # of an older cut, or nothing was read anew
             numbers[figure] = number
@@ -669,7 +672,8 @@ class Job:
                    "reason": result.reason or None, "detail": result.detail or None, "notes": [*result.notes, *absent.get(quarter.end, ())],
                    "restated": result.restated,
                    "failed_checks": list(dict.fromkeys(check.name for check in result.failed_checks)),
-                   "figure_ids": sorted({numbers[reported.last] for reported in result.figures}) if result.value is not None else [],
+                   # an amount read again under fewer names (quarters.py, §4o) is of the stored figure it is read from
+                   "figure_ids": sorted({numbers[reported.last.read_from or reported.last] for reported in result.figures}) if result.value is not None else [],
                    "close_day": close.day if close else None, "close_price": close.value if close else None}
             chain = before.get((kind, result.measure, quarter.end), [])
             if chain and chain[-1] == fingerprint(row, chain[-2:-1]):

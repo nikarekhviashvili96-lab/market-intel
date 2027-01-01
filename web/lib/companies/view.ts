@@ -40,7 +40,7 @@ export type Period = { key: string; year: number | null; head: string; name: str
 /** What stands behind one value: the figures it rests on, their reports, and all that must be said beside it. A row's details
  *  begin with the newest period. */
 export type Detail = { period: string; text: string; empty: boolean; from: [line: string, value: string][]; reports: number[]; notes: string[] };
-export type Cell = { text: string; full: string; value: number | null; reason: string | null; restated: boolean; failed: string[]; /** A quarter no report gives: made from year-to-date figures. */ calculated?: boolean };
+export type Cell = { text: string; full: string; value: number | null; reason: string | null; restated: boolean; failed: string[]; /** A quarter no report gives: made from year-to-date figures. */ calculated?: boolean; /** It rests on a figure made on the assumption that nothing was changed twice within a year (SPEC-0027 §4o). */ assumes?: boolean };
 export type Row = { id: string; label: string; /** The everyday name, where the definition has one. */ short?: string; /** The row is a measure of the whole company, and `id` its name in the registry. */ measure?: boolean; words: string; cells: Cell[]; details: Detail[]; /** In the quarterly view: what the row's values are over, where it is not simply the quarter. */ over?: string };
 export type Report = { text: string; filed: string; amended: boolean; href: string | null };
 export type FailedCheck = { name: string; day: string; difference: string; reports: number[]; /** The fiscal years whose shown figures rest on it. */ touches: string[] };

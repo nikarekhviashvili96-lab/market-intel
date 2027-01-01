@@ -65,6 +65,17 @@ describe("a bar opened", () => {
     expect(within(block).getByRole("row", { name: new RegExp(`^${second.fiscal_year} `) }).lastElementChild!.textContent).toMatch(/^[A-Z][a-z]{2} \d/);
     expect(within(its).getAllByText("The sentence of the entry.")).toHaveLength(1);
   });
+  it("twelve months that hold a quarter resting on an assumption say so under the bar, once, for the company's own multiples and for a peers' multiple (SPEC-0027 §4o)", () => {
+    const said = "ZZFORG: the last twelve months hold a figure that assumes no second change within the year: depreciation and amortisation of the quarter ended Jun 30, 2025. The company's quarters table says from which amounts it is made.";
+    for (const id of ["own_multiples", "peers_ev_to_ebitda"]) {
+      const one = structuredClone(bar(id));
+      expect(opened(one).textContent, id).not.toContain("assumes no second change");
+      cleanup();
+      one.figures.assumes = said;
+      expect(within(opened(one)).getAllByText(said), id).toHaveLength(1);
+      cleanup();
+    }
+  });
   it("own multiples: another multiple without enough years says why, and shows no marks", () => {
     const own = structuredClone(bar("own_multiples"));
     const { multiples } = own.figures as { multiples: Record<string, Partial<Multiple>> };
