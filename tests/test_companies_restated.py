@@ -313,6 +313,42 @@ def test_the_same_names_change_nothing_and_an_empty_quarter_empties_the_twelve_m
     assert isinstance(said, str) and "2024-10-01 to 2024-12-31: not calculated" in said
 
 
+def mixed_line(line: str, year: dict[str, int], now: dict[str, int], before: dict[str, int], quarters_named: tuple[int, ...] = (1, 2, 3)) -> Figures:
+    """As `mixed`, for any line; the quarters of 2025 whose own report gives the line are those in `quarters_named`, 30 each."""
+    kept = [one for one in reports(upto=(2025, 2)) if one.line != line]
+    of = {one.document.id: one.document for one in kept}
+    name = next(iter(now))
+    three = [given(line, of[f"quarter-2025-{n}"], (str(starts(2025)[n - 1]), str(ends(2025)[n - 1])), **{name: 30}) for n in quarters_named]
+    return Figures([*kept, *three, given(line, of["annual-2024"], ("2024-01-01", "2024-12-31"), **year),
+                    given(line, of["quarter-2025-3"], NINE_MONTHS, **now), given(line, of["quarter-2024-3"], ("2024-01-01", "2024-09-30"), **before)])
+
+
+def test_a_quarter_that_names_no_such_line_empties_the_twelve_months_and_is_never_counted_as_nothing() -> None:
+    found = mixed_line("dividends", {"PaymentsOfDividends": 100}, {"PaymentsOfDividendsCommonStock": 90}, {"PaymentsOfDividends": 70}, ())
+    working = M._Working(REGISTRY, M.Company("ordinary", found), None)
+    try:
+        working.line(LINES["dividends"], found.last_twelve_months())
+        raise AssertionError("the twelve months were made with a quarter missing")
+    except M._Empty as empty:
+        assert empty.part_missing and "Dividends" in empty.detail
+    rest = M.calculate(REGISTRY, M.Company("ordinary", found), "cash_everything_else", found.last_twelve_months())
+    assert rest.value is None or not any("dividends" in note.lower() and "no line" in note for note in rest.notes)
+
+
+def test_a_one_off_line_read_under_different_names_follows_the_same_rule() -> None:
+    other = mixed_line("disposal_gain", {"GainLossOnDispositionOfAssets": 100}, {"GainLossOnSaleOfPropertyPlantEquipment": 30}, {"GainLossOnSaleOfPropertyPlantEquipment": 20})
+    assert isinstance(twelve(other, "disposal_gain")[0], str)  # the fourth quarter of 2024 shares no name: not 100 + 30 - 20
+    same = mixed_line("disposal_gain", {"GainLossOnDispositionOfAssets": 100}, {"GainLossOnDispositionOfAssets": 30}, {"GainLossOnDispositionOfAssets": 20})
+    assert twelve(same, "disposal_gain")[0] == 110
+
+
+def test_twelve_months_of_mixed_names_without_four_stored_quarters_are_empty() -> None:
+    found = mixed(year={"Depreciation": 100}, now={"Depreciation": 90}, before={"Depreciation": 70, "AmortizationOfIntangibleAssets": 5})
+    halves = Figures([one for one in found.all if (one.start, one.end) != (starts(2025)[1], ends(2025)[1]) and one.end != ends(2025)[1]])
+    said = twelve(halves, "depreciation_amortisation")[0]
+    assert isinstance(said, str) and "are not all stored" in said
+
+
 def test_teslas_net_income_of_the_fourth_quarter_of_2024_stays_empty_and_names_both_answers() -> None:
     found = real("companies_sec_tsla_quarters.json")
     got = at(found, "net_income", "2024-12-31")

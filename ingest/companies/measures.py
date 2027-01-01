@@ -270,11 +270,14 @@ class _Working:
             return [(1, self.stored(line, column.start, column.end))]
         periods = [(1, column.start, column.end), (1, column.end + _DAY, column.to_date), (-1, column.start, column.before)]
         if line.one_off or line.id in {other.total for other in self.registry.lines.values()}:
-            return self.where_named(line, periods)
+            found = self.where_named(line, periods)
+            return found if len(found) < len(periods) or self.same_names(found) else self.by_quarter(line, column)
         three = [(sign, self.stored(line, start, end)) for sign, start, end in periods]
-        if line.unit != "money" or len({(reported.last.place, reported.last.stand_in) for _, reported in three}) == 1:
-            return three
-        return self.by_quarter(line, column)
+        return three if line.unit != "money" or self.same_names(three) else self.by_quarter(line, column)
+
+    @staticmethod
+    def same_names(parts: list[tuple[int, Reported]]) -> bool:
+        return len({(reported.last.place, reported.last.stand_in) for _, reported in parts}) == 1
 
     def by_quarter(self, line: Line, column: Column) -> list[tuple[int, Reported]]:
         """The last twelve months of a line whose three amounts are read under different names of the source: one may hold what another
@@ -282,7 +285,10 @@ class _Working:
         four = quarters.four_of(self.figures, column)
         if four is None:
             raise _Empty(NOT_PUBLISHED, f"{line.name}: {MIXED_NAMES}, and the four quarters to {column.at:%Y-%m-%d} are not all stored", part_missing=True)
-        made = [part for quarter in four for part in self.of_quarter(line, quarter, False)]
+        try:
+            made = [part for quarter in four for part in self.of_quarter(line, quarter, False)]
+        except _Empty as empty:  # a part of the twelve months is missing: never "the filing has no line", which would count as nothing
+            raise _Empty(empty.reason, empty.detail, part_missing=True) from empty
         self.notes.append(f"{line.name.lower()}: {MIXED_NAMES}, so the last twelve months are the sum of its four newest quarters")
         return made
 
