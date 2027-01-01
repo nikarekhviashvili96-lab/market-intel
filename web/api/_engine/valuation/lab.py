@@ -154,7 +154,8 @@ def forecast(case: CaseAnswer, opening: Decimal) -> dict[str, Any] | None:
     earned = returns(case, opening)
     return {"years": [{
         "year": line.year, "revenue": line.revenue, "growth": line.growth, "growth_origin": line.growth_origin,
-        "margin": line.margin, "margin_origin": line.margin_origin, "operating_profit": line.ebit, "tax_rate": line.tax_rate,
+        "margin": line.margin, "margin_origin": line.margin_origin, "operating_profit": line.ebit, "operating_costs": line.operating_costs,
+        "tax_rate": line.tax_rate,
         "tax": line.tax, "nopat": line.nopat, "sales_to_capital": line.sales_to_capital,
         "sales_to_capital_origin": line.sales_to_capital_origin, "reinvestment": line.reinvestment, "free_cash_flow": line.fcff,
         "invested_capital": line.invested_capital, "return_on_capital": one["value"], "return_on_capital_reason": one["reason"],
