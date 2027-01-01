@@ -27,6 +27,7 @@ GROWTH_LIMITS = (Decimal(-5), Decimal(25))
 FAR = Decimal(5)
 AS_IF = {"growth": (Decimal(-50), Decimal(150)), "margin": (Decimal(-50), Decimal(90))}
 MOST_SALES_TO_CAPITAL = Decimal(10)
+SHEETS_IN_USE = 6  # five yearly values of sales to capital rest on six balance sheets
 PREFERRED_SHARE = Decimal(5)  # percent of the capital
 REPORT_MONTHS = 14
 PRICE_BUSINESS_DAYS = 5
@@ -44,7 +45,21 @@ KIND_SENTENCES = {
 # The specification's words
 GAIN_INSIDE = "Operating income of {year} holds a {what} of {amount} on disposals; the valuation uses {x} without it."
 MARGIN_NOT_OWN = "The margin target is not from this company's own history"
-MARGIN_NO_BEAR_BULL = "This company's own margins are from loss years and give no Bear or Bull; set the margin to see them."
+# What stands in where the company's own figures give nothing usable (the owner's order of 2027-01-01): the owner's own words beside
+# the field and at the result. The order is fixed: the company's own figures, its industry's row of the table, the market's row.
+WEAK_INDUSTRY = "Weak: the company's own figures give no usable value, so this is the average of its industry."
+WEAK_MARKET = "Weak: the company's own figures give no usable value and its industry gives none either, so this is the average of the market."
+WEAK_NO_INDUSTRY = "Weak: no industry is confirmed for this company, so this is the average of the market."
+WEAK_STATUTORY = "Weak: the company's own figures give no usable value, so this is the US statutory rate."
+INDUSTRY, MARKET = "industry", "market"
+# The company's own sales to capital above the rule's limit takes the limit itself (the owner, 2027-01-01): not a stand-in, and not "Weak"
+# (the sentence of SPEC-0027 §4b and §4m, word for word)
+LIMITED = "This company's own sales to capital is {x}, above the rule's limit of 10; 10 is used."
+# Bear and Bull around a stand-in lie as far from it as the company's own yearly values lie from their own middle; around a margin
+# never further than this share of the stand-in: a spread measured in loss years can be wider than the level it is put around.
+MOST_SPREAD = Decimal("0.5")
+WHAT_STANDS_IN = {"growth": "the yearly growth of revenue over five years", "margin": "the operating margin",
+                  "sales_to_capital": "the revenue for each dollar of invested capital"}
 NO_SALES_TO_CAPITAL = "Sales to capital cannot be read from this company's history ({n})"
 INVESTMENTS_NOT_COUNTED = "long-term investments are not counted"
 AVERAGE_COUNT = "the share count is an average of the period, not the count of a day"
@@ -164,6 +179,7 @@ class Suggestion:
     source: str
     date: str
     case: str = ALL
+    weak: str = ""  # the one sentence where the value is a stand-in for the company's own figures; "" where it is the rule's own
 
 
 @dataclass(frozen=True)
@@ -204,6 +220,8 @@ class Driver:
     history: dict[str, Decimal | None]
     used: dict[str, Decimal | None]
     names: dict[str, str]
+    stand_in: str = ""  # "industry" or "market" where `used` is a stand-in and not the company's own history
+    limited: bool = False  # the company's own value lies above the rule's limit, and `used` is the limit itself
 
 
 @dataclass(frozen=True)
@@ -282,7 +300,9 @@ class Inputs:
                 # for §4j's warning of a return in year 10 above twice this median: the engine's side makes the sentence
                 "history": {"return_on_capital_median": self.year0.get("return_on_capital_median"), "return_on_capital_years": years, "return_on_capital_note": note,
                             # the yearly values behind the rule's sales to capital, for §4l's sentence on a last year far from their median
-                            "sales_to_capital_values": self.year0.get("sales_to_capital_values")}}
+                            "sales_to_capital_values": self.year0.get("sales_to_capital_values"),
+                            # the drivers whose suggestions stand in for the company's own years: no last year is "far from its own history" there
+                            "stand_ins": [id_ for id_ in ("growth", "margin") if id_ in self.drivers and self.drivers[id_].stand_in]}}
 
 
 # ------------------------------------------------------------------------------------------- the rules
@@ -336,7 +356,26 @@ def investments_rule(stored: Stored) -> str:
     outside = stored.equity_method_income_inside == 0
     if year.long_term_investments is None:
         return PARTS if year.unlisted_equity_investments is not None or (outside and year.equity_method_investments is not None) else NOTHING
-    return WHOLE if not year.equity_method_investments or outside else LESS_EQUITY_METHOD
+    if not year.equity_method_investments or outside:
+        return WHOLE
+    return WHOLE if years_without_equity_method(stored) else LESS_EQUITY_METHOD
+
+
+def years_without_equity_method(stored: Stored) -> tuple[int, ...]:
+    """The owner, 2027-01-01: where the equity-method amount is not reported in every year, it is taken out in no year, so that all
+    years are measured alike. Every year: the balance sheets in use."""
+    return tuple(year.fiscal_year for year in sheets_in_use(stored) if year.equity_method_investments is None)
+
+
+def sheets_in_use(stored: Stored) -> tuple[Year, ...]:
+    """The balance sheets the series of sales to capital can rest on: back from year 0 while net operating assets and long-term
+    investments are stored, at most six (five yearly values). An older stored year behind a gap is never used, so it is not counted."""
+    used: list[Year] = []
+    for year in reversed(stored.years[-SHEETS_IN_USE:]):
+        if year.net_operating_assets is None or year.long_term_investments is None:
+            break
+        used.append(year)
+    return tuple(reversed(used))
 
 
 def investments_added(stored: Stored, year: Year) -> Decimal | None:
@@ -432,8 +471,62 @@ class _Work:
         """`source`: "" for a reason no filing gives."""
         self.reasons.append(Reason(id_, why, self.filing if source is None else source, case))
 
-    def suggest(self, id_: str, value: Decimal, why: str, source: str = "", date: str = "", case: str = ALL) -> None:
-        self.suggestions.append(Suggestion(id_, value, why, source or self.filing, date or self.day, case))
+    def suggest(self, id_: str, value: Decimal, why: str, source: str = "", date: str = "", case: str = ALL, weak: str = "") -> None:
+        self.suggestions.append(Suggestion(id_, value, why, source or self.filing, date or self.day, case, weak))
+
+    # ---- what stands in for the company's own figures: its industry's row, else the market's (the owner's order of 2027-01-01)
+    def row_standing_in(self, id_: str, group: str | None) -> tuple[Any, Any, str] | None:
+        """The row, its source and whose it is. A row of a margin or of sales to capital that is not above zero is no usable value."""
+        settings = self.settings
+        table, source = {"growth": (settings.growth, settings.growth_source), "margin": (settings.margins, settings.margins_source),
+                         "sales_to_capital": (settings.sales_to_capital, settings.sales_to_capital_source)}[id_]
+        for whose, row in ((INDUSTRY, table.get(group) if group else None), (MARKET, settings.market.get(id_))):
+            if row is not None and (id_ == "growth" or row.value > 0):
+                return row, source, whose
+        return None
+
+    def spread(self, driver: Driver) -> tuple[Decimal, Decimal, str]:
+        """How far Bear lies below and Bull above a stand-in: as far as the company's own yearly values lie from their own middle,
+        measured by the same table of §4b; with two values half their distance; with fewer none can be measured."""
+        if driver.n >= 3:
+            down, up = driver.history["base"] - driver.history["bear"], driver.history["bull"] - driver.history["base"]
+            return down, up, f"as far from it as the {driver.names['bear']} and the {driver.names['bull']} of this company's own {driver.n} yearly values lie from their {driver.names['base']}"
+        if driver.n == 2:
+            half = abs(driver.values[1] - driver.values[0]) / 2
+            return half, half, "half the distance between this company's own two yearly values away from it"
+        return Decimal(0), Decimal(0), ""
+
+    def stand_in(self, driver: Driver, group: str | None, cause: str, limits: tuple[Decimal, Decimal] | None = None, spread: bool = True) -> Driver | None:
+        """Suggests the stand-in for all three cases, marked weak, and gives the driver with it; None where no table gives a usable row."""
+        found = self.row_standing_in(driver.id, group)
+        if found is None:
+            return None
+        row, source, whose = found
+        weak = WEAK_INDUSTRY if whose == INDUSTRY else WEAK_MARKET
+        digits, unit = (2, "") if driver.id == "sales_to_capital" else (1, " points")
+        base_why = f"{cause}; this is {WHAT_STANDS_IN[driver.id]} of {row.group}, {row.firms} companies, {source.data_as_of}."
+        down, up, how = self.spread(driver) if spread else (Decimal(0), Decimal(0), "")
+        most = row.value * MOST_SPREAD if driver.id == "margin" else None  # a growth is held by the rule's own limits instead
+        used: dict[str, Decimal | None] = {}
+        for case in CASES:
+            if case == "base" or not spread:
+                value, why = row.value, base_why if case == "base" or not spread else ""
+            else:
+                wide = down if case == "bear" else up
+                far = max(wide, Decimal(0)) if most is None else min(max(wide, Decimal(0)), most)
+                value = row.value - far if case == "bear" else row.value + far
+                side, name = ("below", "Bear") if case == "bear" else ("above", "Bull")
+                if not how:
+                    why = f"{base_why} {name} is the same value: this company has no two yearly values of its own to measure a spread with."
+                else:
+                    held = f", held at half of the stand-in (its own spread is {shown(wide, digits)}{unit})" if far != wide else ""
+                    why = f"{base_why} {name} lies {shown(far, digits)}{unit} {side} it: {how}{held}."
+            if limits and not limits[0] <= value <= limits[1]:
+                value = min(max(value, limits[0]), limits[1])
+                why += f" Held at the rule's limit of {percent(value)}."
+            used[case] = value
+            self.suggest(driver.id, value, why, source.words, source.data_as_of, case=case, weak=weak)
+        return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, used, driver.names, whose)
 
     # ---- the group
     def group(self) -> tuple[str | None, bool]:
@@ -491,9 +584,29 @@ class _Work:
     def listed(self, driver: Driver, as_percent: bool = True) -> str:
         return ", ".join(f"{year} {percent(value) if as_percent else shown(value, 2)}" for year, value in zip(driver.years, driver.values, strict=True))
 
-    def few(self, driver: Driver, name: str, because: str = "") -> None:
-        if driver.n < 5:
-            self.warn("few_values", f"{name} rests on {driver.row} ({self.listed(driver, driver.id != 'sales_to_capital') or 'no value stored'}){because}.")
+    def few(self, driver: Driver, name: str, because: str = "", group: str | None = None) -> None:
+        """The warning of fewer than five yearly values. It says what stands in the field: the rule's row of the own values, or, where
+        their Base is not used, the stand-in or the limit (the review of 2027-01-01)."""
+        if driver.n >= 5:
+            return
+        as_percent = driver.id != "sales_to_capital"
+        listed, base = self.listed(driver, as_percent), driver.used["base"]
+        if driver.n >= 3 and base is not None and driver.id == "sales_to_capital" and base > MOST_SALES_TO_CAPITAL:
+            self.warn("few_values", f"{name}: this company's own {driver.n} yearly values ({listed}) give {shown(base, 2)}, above the rule's limit of "
+                                    f"{shown(MOST_SALES_TO_CAPITAL, 0)}, so {shown(MOST_SALES_TO_CAPITAL, 0)} stands in the field{because}.")
+            return
+        unusable = driver.n >= 3 and base is not None and driver.id in ("margin", "sales_to_capital") and base <= 0
+        found = self.row_standing_in(driver.id, group) if driver.n < 3 or unusable else None
+        if found is not None and unusable:
+            self.warn("few_values", f"{name}: this company's own {driver.n} yearly values ({listed}) give no usable value, so the figure of "
+                                    f"{'its industry' if found[2] == INDUSTRY else 'the market'} stands in{because}.")
+            return
+        if found is None:  # three or four values, or truly nothing to stand in
+            self.warn("few_values", f"{name} rests on {driver.row} ({listed or 'no value stored'}){because}.")
+            return
+        own = (f"this company's own {driver.n} yearly value{'' if driver.n == 1 else 's'} ({listed}) give{'s' if driver.n == 1 else ''} no rule value, which needs three"
+               if driver.n else "this company has no yearly value of its own")
+        self.warn("few_values", f"{name}: {own}, so the figure of {'its industry' if found[2] == INDUSTRY else 'the market'} stands in{because}.")
 
     def capital_stops(self, driver: Driver) -> str:
         """Why the series of sales to capital is no longer: which stored year lacks what."""
@@ -508,14 +621,16 @@ class _Work:
                 return f"; the investments that the bridge adds are not stored for the end of fiscal {years[index].fiscal_year}, so its invested capital cannot be made the same way"
         return ""
 
-    def growth(self) -> Driver:
+    def growth(self, group: str | None = None) -> Driver:
         driver = self.driver("growth", lambda at: growth_of(self.stored.years, at), GROWTH_LIMITS)
-        self.few(driver, "Revenue growth")
+        self.few(driver, "Revenue growth", group=group)
         if driver.n < 3:
             why = f"the history gives {driver.n} yearly growth rate{'' if driver.n == 1 else 's'}, and the rule needs three"
-            self.lack("revenue growth", f"{why}: set the slider")
-            self.reason("growth", why)
-            return driver
+            stood = self.stand_in(driver, group, why[0].upper() + why[1:], GROWTH_LIMITS)
+            if stood is None:
+                self.lack("revenue growth", f"{why}: set the slider")
+                self.reason("growth", why)
+            return stood or driver
         for case in CASES:
             history, used = driver.history[case], driver.used[case]
             held = f", held at the rule's limit of {percent(used)}" if used != history else ""
@@ -528,49 +643,60 @@ class _Work:
 
     def margin(self, group: str | None) -> Driver:
         driver = self.driver("margin", lambda at: margin_of(self.stored.years, at), None)
-        self.few(driver, "The operating margin")
+        self.few(driver, "The operating margin", group=group)
         if driver.n < 3:
             why = f"the history gives {driver.n} yearly margin{'' if driver.n == 1 else 's'}, and the rule needs three"
-            self.lack("the operating margin reached", f"{why}: set the slider")
-            self.reason("margin", why)
-            return driver
+            stood = self.stand_in(driver, group, why[0].upper() + why[1:])
+            if stood is None:
+                self.lack("the operating margin reached", f"{why}: set the slider")
+                self.reason("margin", why)
+            return stood or driver
         base = driver.used["base"]
         if base > 0:
             for case in CASES:
                 self.suggest("margin", driver.used[case], f"The {driver.names[case]} of this company's own {driver.n} yearly operating margins ({self.listed(driver)}).", case=case)
             return driver
-        # Its own margins give no usable target, and that holds for all three (decided for the owner, 2026-12-30): a Bear and a Bull from
-        # loss years beside a Base from the industry would put the Bull below the Base. They get no suggestion until the owner sets one.
-        self.warn("margin_no_bear_bull", MARGIN_NO_BEAR_BULL)
-        for case in ("bear", "bull"):
-            self.reason("margin", MARGIN_NO_BEAR_BULL, case)
-        row = self.settings.margins.get(group) if group else None
-        if row is None:
-            why = f"this company's own margins give no target ({percent(base)}), and " + (getattr(self, "group_refused", "") or f"the margin table held has no row for {group}")
-            self.lack("the operating margin reached (Base)", f"{why}: set the slider")
-            self.reason("margin", why, "base")
+        # Its own margins give no usable target, and that holds for all three: a Bear and a Bull from loss years beside a Base from the
+        # industry would put the Bull below the Base. So all three stand around the stand-in (the owner's order of 2027-01-01).
+        found = self.row_standing_in("margin", group)
+        if found is None:
+            why = f"this company's own margins give no target ({percent(base)}), and no table held gives a margin above zero"
+            self.lack("the operating margin reached", f"{why}: set the slider")
+            self.reason("margin", why)
             return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES), driver.names)
-        source = self.settings.margins_source
+        row, source, _ = found
         self.warn("margin_not_own", f"{MARGIN_NOT_OWN}: its own Base would be {percent(base)}; the operating margin before tax of {row.group}, "
                                     f"{row.firms} companies, {source.data_as_of}, {percent(row.value, 2)}, stands in. It is the whole group added up: a reference, not a level.")
-        self.suggest("margin", row.value, f"This company's own margins give no target; this is the operating margin of {row.group}, {row.firms} companies, {source.data_as_of}.",
-                     source.words, source.data_as_of, case="base")
-        return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, {**dict.fromkeys(CASES), "base": row.value}, driver.names)
+        return self.stand_in(driver, group, "This company's own margins give no target")
 
-    def sales_to_capital(self) -> Driver:
+    def sales_to_capital(self, group: str | None = None) -> Driver:
         driver = self.driver("sales_to_capital", lambda at: sales_to_capital_of(self.stored, at), None)
-        self.few(driver, "Sales to capital", self.capital_stops(driver))
+        self.few(driver, "Sales to capital", self.capital_stops(driver), group)
         base = driver.used["base"]
         if base is None:
             why = f"the history gives {driver.n} yearly value{'' if driver.n == 1 else 's'}, and the rule needs three"
-            self.lack("sales to capital", f"{why}: set the slider")
-            self.reason("sales_to_capital", why)
-            return driver
-        if base <= 0 or base > MOST_SALES_TO_CAPITAL:
-            self.warn("no_sales_to_capital", NO_SALES_TO_CAPITAL.format(n=shown(base, 2)) + ": the owner sets the slider; no industry table stands in.")
-            self.lack("sales to capital", NO_SALES_TO_CAPITAL.format(n=shown(base, 2)))
-            self.reason("sales_to_capital", NO_SALES_TO_CAPITAL.format(n=shown(base, 2)))
-            return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES), driver.names)
+            stood = self.stand_in(driver, group, why[0].upper() + why[1:], spread=False)  # Bear and Bull as Base (§4e)
+            if stood is None:
+                self.lack("sales to capital", f"{why}: set the slider")
+                self.reason("sales_to_capital", why)
+            return stood or driver
+        if base > MOST_SALES_TO_CAPITAL:  # the limit itself, in all three (§4e: Bear and Bull as Base), so 10.1 does not fall below 9.9
+            limited = LIMITED.format(x=shown(base, 2))
+            self.warn("sales_to_capital_limited", f"{limited} It is the {driver.names['base']} of {driver.n} years.")
+            for case in CASES:
+                self.suggest("sales_to_capital", MOST_SALES_TO_CAPITAL, f"{limited} It is the {driver.names['base']} of {driver.n} years of revenue for each dollar of "
+                                                                        f"capital in the business ({self.listed(driver, False)}).", case=case)
+            return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES, MOST_SALES_TO_CAPITAL), driver.names, limited=True)
+        if base <= 0:
+            why = NO_SALES_TO_CAPITAL.format(n=shown(base, 2))
+            stood = self.stand_in(driver, group, why, spread=False)
+            if stood is None:
+                self.warn("no_sales_to_capital", why + ": the owner sets the slider; no table held stands in.")
+                self.lack("sales to capital", why)
+                self.reason("sales_to_capital", why)
+                return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES), driver.names)
+            self.warn("no_sales_to_capital", f"{why}: the figure of {stood.stand_in == INDUSTRY and 'its industry' or 'the market'} stands in.")
+            return stood
         for case in CASES:  # Bear and Bull as Base (§4e)
             self.suggest("sales_to_capital", base, f"The {driver.names['base']} of {driver.n} years of revenue for each dollar of capital in the business ({self.listed(driver, False)}).", case=case)
         return Driver(driver.id, driver.years, driver.values, driver.n, driver.row, driver.history, dict.fromkeys(CASES, base), driver.names)
@@ -580,7 +706,7 @@ class _Work:
         found = []  # a driver without its own Bear and Bull (a margin whose Base is a stand-in) has no history to be far from
         for driver, last in ((growth, year0["last_growth"]), (margin, year0["margin"])):
             bear, bull = driver.used["bear"], driver.used["bull"]
-            if last is None or bear is None or bull is None:
+            if last is None or bear is None or bull is None or driver.stand_in:
                 continue
             direction = "above" if last > bull + FAR else "below" if last < bear - FAR else None
             if direction:
@@ -596,8 +722,8 @@ class _Work:
         statutory = self.settings.statutory_tax
         rate = self.year.tax_rate_used
         if rate is None:
-            self.lack("the tax rate on operating profit of year 1", "the stored figures give no tax rate for year 0")
-            self.reason("tax_start", "the stored figures give no tax rate for year 0")
+            self.suggest("tax_start", statutory, "The stored figures give no tax rate for year 0; this is the US statutory rate.", source.words, source.data_as_of,
+                         weak=WEAK_STATUTORY)
         else:
             why = self.stored.tax_reason or "the year's own rate: income tax divided by income before tax"
             _, _, because = self.stored.tax_reason.partition(", because ")
@@ -627,9 +753,11 @@ class _Work:
             self.warn("old_premium", f"The equity risk premium is of {in_words(premium.day)}, {(today - premium.day).days} days old: older than {premium.oldest_days} days.")
         beta_unlevered = None
         if group is None:
-            why = getattr(self, "group_refused", "") + ": no Base beta until the owner confirms a group or sets a beta"
-            self.lack("the beta without debt", why)
-            self.reason("beta_unlevered", why, source="")
+            row, source = settings.market["beta"], settings.betas_source
+            beta_unlevered = row.value
+            refused = getattr(self, "group_refused", "")
+            self.suggest("beta_unlevered", row.value, f"{refused[:1].upper() + refused[1:]}; this is the average of {row.firms} companies, {row.group}, their debt taken out, {source.data_as_of}.",
+                         f"{source.words}; column “{settings.betas_column}”", source.data_as_of, weak=WEAK_NO_INDUSTRY)
         else:
             row, source = settings.betas[group], settings.betas_source
             beta_unlevered = row.value
@@ -761,6 +889,14 @@ class _Work:
                                                 f"(shares without a market price{', and equity-method investments' if stored.equity_method_income_inside == 0 and equity_method else ''}). "
                                                 f"Investments of another kind are not in it.{left}")
             line(3, "long_term_investments", "+", added, f"Shares without a market price, from the notes of the report of {self.on} ({self.filing}); the balance sheet names no line of long-term investments.")
+        without = years_without_equity_method(stored)
+        if rule == WHOLE and added is not None and equity_method and stored.equity_method_income_inside != 0 and without:
+            sheets = len(sheets_in_use(stored))
+            twice = "Its income stands inside operating income, so it is counted a second time" if stored.equity_method_income_inside else \
+                "Whether its income stands inside operating income cannot be told from the filing's sum; if it does, it is counted a second time"
+            self.warn("equity_method_not_every_year", f"Long-term investments of {dollars(whole)} are added whole, with the equity-method investments of {dollars(equity_method)} inside them: "
+                                                      f"that amount is not reported for every one of the {sheets} balance sheets in use (none for fiscal {', '.join(map(str, without))}), so it is "
+                                                      f"taken out of the capital of the operations in no year and all years are measured alike. {twice}.")
         if equity_method and added is not None and rule in (WHOLE, PARTS) and stored.equity_method_income_inside == 0:
             self.warn("equity_method_outside", f"Equity-method investments of {dollars(equity_method)} are added with the long-term investments: their income is no line of "
                                                f"operating income in the filing's own sum; an amount netted inside one of those costs would not be seen.")
@@ -861,7 +997,7 @@ def inputs(stored: Stored, settings: Settings, use_proposed_groups: bool = False
         year0 = work.year0()
         if kind.name == SHORT:
             work.warn("short_history", kind.sentence)
-        growth, margin, sales = work.growth(), work.margin(group), work.sales_to_capital()
+        growth, margin, sales = work.growth(group), work.margin(group), work.sales_to_capital(group)
         far = work.far_outside(growth, margin, year0)
         work.tax()
         capital = work.cost_of_capital(group)
@@ -874,7 +1010,7 @@ def inputs(stored: Stored, settings: Settings, use_proposed_groups: bool = False
         year0["return_on_capital_median"], year0["return_on_capital_years"] = median, len(ordered)
         # only where the rule itself takes its value from these years: with no suggestion there is no median "the rule takes"
         year0["last_sales_to_capital"] = sales_to_capital_of(stored, len(stored.years) - 1)
-        year0["sales_to_capital_values"] = list(sales.values) if sales.used["base"] is not None else None
+        year0["sales_to_capital_values"] = list(sales.values) if sales.used["base"] is not None and not sales.stand_in and not sales.limited else None
         figures = {"revenue": year0["revenue"], "operating_margin": year0["margin"], "invested_capital": year0["invested_capital"],
                    "balance_day": stored.years[-1].end.isoformat(), "price": stored.price, "price_day": stored.price_day and stored.price_day.isoformat(),
                    "shares": shares, "operating_lease_liabilities": stored.operating_lease_liabilities, "last_growth": year0["last_growth"],

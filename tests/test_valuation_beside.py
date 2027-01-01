@@ -538,3 +538,79 @@ def test_two_hundred_days_are_kept_and_one_more_is_too_old() -> None:
     assert not beside.too_old(day - dt.timedelta(days=beside.MOST_DAYS_OLD), day)
     assert beside.too_old(day - dt.timedelta(days=beside.MOST_DAYS_OLD + 1), day)
     assert not beside.too_old(None, day)  # no quarter at all has a reason of its own
+
+
+# ------------------------------------------------------------ a share count that is not stored (SPEC-0027 §4f; the owner, 2027-01-01)
+AVERAGES = {2021: 25, 2022: 25, 2023: 100, 2024: 100, 2025: 100}  # the diluted average of each year, in millions; 2022's is of before the split
+
+
+def with_averages(rows: list[dict[str, Any]] | None = None, **other: int) -> list[dict[str, Any]]:
+    return [*(own_years() if rows is None else rows), *({"measure": "weighted_shares_diluted", "fiscal_year": year, "period_end": f"{year}-12-31",
+                                                           "value": str(count * M)} for year, count in {**AVERAGES, **{int(year): count for year, count in other.items()}}.items())]
+
+
+def test_without_a_stored_count_the_diluted_average_of_the_same_year_stands_in_and_each_year_says_so() -> None:
+    bar = field(asked(own=own_handed(with_averages()), counts=[]))["own_multiples"]
+    ebitda = bar["figures"]["multiples"]["ev_to_ebitda"]
+    # the same counts as the covers' of the table above, so the same multiples: 12, 11, 12, 8, 10
+    assert [(one["fiscal_year"], D(one["multiple"]["exact"])) for one in ebitda["years"]] == [(2025, 12), (2024, 11), (2023, 12), (2022, 8), (2021, 10)]
+    for one in ebitda["years"]:
+        assert one["count_day"] == one["year_end"] and D(one["count"]["exact"]) == AVERAGES[one["fiscal_year"]]
+        assert one["count_note"] == f"No share count is stored for fiscal year {one['fiscal_year']}; this is the diluted average of that year, the company's own figure."
+    assert bar["reason"] is None and bar["figures"]["average_counts"] == (
+        "No share count is stored for fiscal year 2021, 2022, 2023, 2024 and 2025; there the diluted average number of shares of that same "
+        "year is used, the company's own figure.")
+    # by hand, 2024: 160 a share times 100 million is 16,000; plus the year's 280 is 16,280; over an EBITDA of 1,480 is 11
+    by_hand = ebitda["years"][1]
+    assert (D(by_hand["close"]["exact"]), D(by_hand["market_value"]["exact"]), D(by_hand["bridge"]["exact"]), D(by_hand["figure"]["exact"])) == (160, 16000, 280, 1480)
+    assert (D(160) * 100 + 280) / 1480 == 11
+
+
+def test_a_stored_count_always_wins_and_only_the_years_without_one_are_marked() -> None:
+    # every average is far from the cover's count: were one taken for a year that has a count, its multiple would change
+    handed = own_handed(with_averages(**{"2021": 50, "2022": 50, "2023": 200, "2025": 200}))
+    before, after = (field(asked(own=own, counts=COUNTS))["own_multiples"] for own in (own_handed(), handed))
+    assert "average_counts" not in after["figures"] and all(one["count_note"] is None for one in after["figures"]["multiples"]["ev_to_ebitda"]["years"])
+    assert {key: after[key] for key in ("low", "middle", "high")} == {key: before[key] for key in ("low", "middle", "high")}
+    mixed = field(asked(own=handed, counts=[COUNTS[0], COUNTS[-1]]))["own_multiples"]  # counts of Jan 2022 and Jan 2026 only, as in the test above
+    years = {one["fiscal_year"]: one for one in mixed["figures"]["multiples"]["ev_to_ebitda"]["years"]}
+    assert {year: one["count_note"] is not None for year, one in years.items()} == {2025: False, 2024: True, 2023: True, 2022: True, 2021: False}
+    assert (years[2025]["count_day"], years[2024]["count_day"], D(years[2024]["count"]["exact"])) == ("2026-01-30", "2024-12-31", 100)
+    assert D(years[2023]["multiple"]["exact"]) == (D(150) * 200 + 300) / 1275  # the average of 200, not a count: said, never mixed silently
+    assert mixed["figures"]["average_counts"].startswith("No share count is stored for fiscal year 2022, 2023 and 2024; there the diluted average")
+
+
+def test_the_average_is_put_across_a_split_between_the_close_and_the_years_end_like_any_count() -> None:
+    # the four-for-one split on the last day of 2022, a day after the year's last close: the average of the year is counted after it
+    bar = field(asked(own=own_handed(with_averages(**{"2022": 100}), splits=[["2022-12-31", "4"]]), counts=[]))["own_multiples"]
+    year = next(one for one in bar["figures"]["multiples"]["ev_to_ebitda"]["years"] if one["fiscal_year"] == 2022)
+    assert (year["close_day"], D(year["count"]["exact"]), D(year["multiple"]["exact"])) == ("2022-12-30", 25, 8)
+
+
+def test_without_a_count_and_without_the_average_the_year_stays_empty_and_says_what_is_missing() -> None:
+    rows = [row for row in with_averages(**{"2024": 0}) if (row["measure"], row["fiscal_year"]) != ("weighted_shares_diluted", 2023)]
+    rows = [{**row, "value": None} if (row["measure"], row["fiscal_year"]) == ("weighted_shares_diluted", 2022) else row for row in rows]
+    ebitda = field(asked(own=own_handed(rows), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert {one["fiscal_year"]: one["reason"] for one in ebitda["left_out"]} == {
+        2024: "Missing: a stored share count within 120 days of Dec 31, 2024 (fiscal year 2024).",  # an average of zero is no count
+        2023: "Missing: a stored share count within 120 days of Dec 29, 2023 (fiscal year 2023).",
+        2022: "Missing: a stored share count within 120 days of Dec 30, 2022 (fiscal year 2022)."}
+    assert [one["fiscal_year"] for one in ebitda["years"]] == [2025, 2021]
+
+
+def test_an_average_alone_makes_no_fiscal_year() -> None:
+    bar = field(asked(own=own_handed(with_averages([])), counts=[]))["own_multiples"]
+    assert bar["low"] is None and "ZZFORG: no fiscal year is stored." in bar["reason"] and "average_counts" not in bar["figures"]
+
+
+# -------------------------------------------------------------------------- a young company (the review of 2027-01-01)
+def test_a_company_with_two_complete_fiscal_years_is_told_that_two_are_stored_not_that_none_is() -> None:
+    two = [row for row in own_years() if row["fiscal_year"] >= 2024]
+    bar = field(asked(own=own_handed(two), counts=COUNTS))["own_multiples"]
+    ebitda = bar["figures"]["multiples"]["ev_to_ebitda"]
+    assert len(ebitda["years"]) == 2 and ebitda["left_out"] == [] and bar["low"] is None
+    assert ebitda["reason"] == "EV/EBITDA: fewer than three fiscal years have it. ZZFORG: only 2 fiscal years are stored, and the rule needs three."
+    assert "no fiscal year is stored" not in bar["reason"]
+    one = field(asked(own=own_handed([row for row in two if row["fiscal_year"] == 2025 and row["measure"] != "ebitda"]), counts=COUNTS))["own_multiples"]
+    assert one["figures"]["multiples"]["ev_to_ebitda"]["reason"] == (
+        "EV/EBITDA: fewer than three fiscal years have it. ZZFORG: only 1 fiscal year is stored, and the rule needs three. Missing: EBITDA of fiscal year 2025.")

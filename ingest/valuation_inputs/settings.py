@@ -1,7 +1,8 @@
 """The one versioned file of the held sources (SPEC-0027 REQ-2703, §4c), read and checked.
 
 `settings.json` beside this module holds the equity risk premium with its day, the rate it was solved against and
-its basis, the rows of the beta table, of the margin table and of the spread table, each with its address, the date
+its basis, the rows of the beta table, of the margin table, of the tables of sales to capital and of growth, the market's row of
+each, and the spread table, each with its address, the date
 of its data and the day read. Nothing here asks the network for anything.
 """
 from __future__ import annotations
@@ -14,9 +15,10 @@ from pathlib import Path
 from typing import Any
 
 FILE = Path(__file__).resolve().parent / "settings.json"
-SOURCES = ("equity_premium", "betas", "margins", "spreads", "statutory_tax")  # each has an address and a day read
+SOURCES = ("equity_premium", "betas", "margins", "spreads", "statutory_tax", "sales_to_capital", "growth")  # each has an address and a day read
 PROPOSED = "the industry group {group} is proposed for {ticker} and not confirmed by the owner"
 NO_GROUP = "no industry group is named for {ticker}"
+MARKET_ROWS = ("beta", "margin", "sales_to_capital", "growth")  # the market's row of each table that can stand in
 
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -106,6 +108,13 @@ class Settings:
     risk_free_oldest_days: int
     groups: dict[str, Group]
     typed_from_print: tuple[dict[str, Any], ...]
+    # What stands in where a company's own figures give nothing usable: the industry's row of each table, and the market's row of the
+    # same table where the industry gives none (`market`, by the input's name: beta, margin, sales_to_capital, growth).
+    sales_to_capital: dict[str, GroupRow]
+    sales_to_capital_source: Source
+    growth: dict[str, GroupRow]
+    growth_source: Source
+    market: dict[str, GroupRow]
 
     def group_of(self, ticker: str, use_proposed: bool = False) -> Group | Refused:
         """The company's one industry group. A group the owner has not confirmed is refused (the plan's rule: no
@@ -165,7 +174,7 @@ def _groups(rows: Any, key: str, where: str) -> dict[str, GroupRow]:
 def load(path: Path = FILE) -> Settings:
     raw = json.loads(path.read_text(encoding="utf-8"))
     try:
-        premium, spreads = raw["equity_premium"], raw["spreads"]
+        premium, spreads, market = raw["equity_premium"], raw["spreads"], raw["market"]
         day = _day(premium["day"], "equity_premium.day")
         rows = tuple(SpreadRow(None if row["above"] is None else _number(row["above"], "spreads"), row["rating"], _number(row["spread"], "spreads"))
                      for row in spreads["rows"])
@@ -193,6 +202,9 @@ def load(path: Path = FILE) -> Settings:
             rows, _source(spreads, "spreads"), spreads["part"], spreads["floor_rating"],
             _number(raw["statutory_tax"]["value"], "statutory_tax"), _source(raw["statutory_tax"], "statutory_tax"),
             raw["risk_free"]["credit"], int(raw["risk_free"]["oldest_days"]), groups, tuple(raw.get("typed_from_print", ())),
+            _groups(raw["sales_to_capital"]["rows"], "sales_to_capital", "sales_to_capital"), _source(raw["sales_to_capital"], "sales_to_capital"),
+            _groups(raw["growth"]["rows"], "growth", "growth"), _source(raw["growth"], "growth"),
+            {name: GroupRow(market["group"], int(market["firms"]), _number(market[name], f"market, {name}")) for name in MARKET_ROWS},
         )
     except KeyError as error:
         raise SettingsError(f"the settings file has no {error}") from error
