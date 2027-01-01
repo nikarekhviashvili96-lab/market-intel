@@ -18,10 +18,10 @@ related:
 
 Goal: Companies with the ten companies before the freeze of 1 January 2027, 12:00 UTC; the automatic newsletter of 3 January protected; stage 3 after it.
 
-- [ ] Companies, stage 1 (PLAN-0017): the better choice of peers (branch `peers-better-0101`)
-- [ ] Companies, stage 2, valuation (PLAN-0018): live for three companies (#409); now the lab, a page of its own (D-772 to D-774), then every non-financial company
+- [ ] Companies, stage 1 (PLAN-0017): the better choice of peers is live (#416, #419), 9 of 10 companies have new lists; open: the newest stored close on the page, and a price at once when a company is added (D-783 B)
+- [ ] Companies, stage 2, valuation (PLAN-0018): the lab is live (#415 to #427), switched on for every company; the Valuation page waits in #432; then the small card in place of the old block, the fresh look at ten companies, typed single years on a branch
 - [ ] Companies, stage 3 (PLAN-0019): documents wait for the owner, 2 January in the evening; the team of "Deep analysis" (D-775) still to be written in
-- [ ] The cash river on the company's page (D-774), after the first views of the lab
+- [ ] The cash river: on the company's page (#421) and in the lab as Money flow (#424, #427); it does not move by itself yet (D-783 C)
 - [ ] Older open items of the batch of 25 to 27 December: the list below this block
 <!-- auto: current-phase:end -->
 

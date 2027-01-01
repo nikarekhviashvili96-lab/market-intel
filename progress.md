@@ -16,15 +16,21 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — Companies: the valuation lab (a page of its own) before the freeze of 1 January 2027, 12:00 UTC, only if finished and reviewed, else after 3 January; stage 3 as documents for 2 January.
-- **Last done** ([[EP-2026-12-31-9901c8b7]]): live on 31 December — the valuation for Microsoft, Walmart and Boeing (#409), the company's page B (#407), "Save as PDF" (#406, #410), the repaired Research tables (#411), the daily check (#405) and daily prices (#408).
-- **Next step:** `tasks/todo.md`, "Batch resume": the figures of the lab (branch `valuation-lab`), then its page after the owner's choice.
-- **Waiting for the owner:** the choice from the pictures of the lab; "run Georgia again"; the approval of SPEC-0028, ADR-0121 and PLAN-0019 by 2 January, evening; the lists of peers; `/approve live 0002`, `/approve live 0004`.
+- **Phase and goal:** F4 — Companies: the valuation as a main page, a price for every company, the moving cash river. The freeze is 1 January 2027, 12:00 UTC (16:00 Tbilisi) until the owner has seen the issue of 3 January: after it nothing is merged.
+- **Last done** ([[EP-2027-01-01-7a795391]]): the valuation lab is live (#415, #417, #420, #424, #426, #427), the cash river (#421), the better choice of peers (#416, #419); new lists of peers for 9 of 10 companies. Open: #430, #431, #432.
+- **Next step:** `tasks/todo.md`, "Batch resume": the three open pull requests, then D-783 B (the newest stored close).
+- **Waiting for the owner:** the issue of 3 January; the 16 questions of stage 3 and the approval of SPEC-0028, ADR-0121 and PLAN-0019 (2 January, evening); the lists of peers; `/approve live 0002`, `/approve live 0004`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2027-01-01 · [[EP-2027-01-01-7a795391]] · The lab live, the Valuation page built
+- Merged on green and live since the evening of 31 December: #415 to #421 and #424 to #429 — the valuation lab with its PDF and Money flow, one rule for the cost of capital, the cash river, the better choice of peers.
+- On 1 January the owner came back (D-781 to D-783): three reading runs gave 9 of 10 companies new lists of peers; the Valuation page (#432), the approved SPEC-0027 with its tests (#431) and two clear colours in Risk (#430) are open pull requests.
+- "No stored price" in the lab is a fault of the site's reading, not of the source: all ten closes are stored, the page takes the price of the day a company was last read. Not repaired yet.
+- Not verified: any signed-in page on live.
+
 ### 2026-12-31 · [[EP-2026-12-31-9901c8b7]] · The valuation live, the lab drawn
 - Merged on green and live: #398, #399, #402, #403, #405 to #411. The Research probe after #411 passed every proof; one run filled the daily prices.
 - The valuation lab is ordered (D-772 to D-774) and drawn with Microsoft's real figures; its figures are being built on `valuation-lab`.
