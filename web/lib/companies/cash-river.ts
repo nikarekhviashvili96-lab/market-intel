@@ -149,7 +149,9 @@ export const LAB = {
   /** A line of the engine that is below nought flows the other way: its own name with this, and its amount without the sign. */
   below: ", below nought",
 };
-export function forecastRiver(lines: Forecast): Made {
+/** `costs`: the engine's own operating costs, where its answer holds them; the year is drawn only if they are its revenue less its
+ *  operating profit within the same `ENGINE_DIGITS`, because the point's width is that difference and its text is the engine's. */
+export function forecastRiver(lines: Forecast, costs?: string | null): Made {
   const ids = ["revenue", "profit", "tax", "reinvestment", "free"] as const;
   const missing = ids.filter((id) => lines[id].value == null);
   if (missing.length) return { is: "none", reason: `No picture for this year: the engine gave no ${missing.map((id) => lines[id].label.toLowerCase()).join(", ")}.` };
@@ -160,6 +162,13 @@ export function forecastRiver(lines: Forecast): Made {
   const profit = tax + reinvestment + free;
   const apart = profit > said ? profit - said : said - profit;
   if (apart * BigInt(10) ** BigInt(ENGINE_DIGITS) > revenue) return { is: "none", reason: `No picture for this year: operating profit less tax less reinvestment is not the engine's free cash flow (they differ by ${decimal(apart, made.places)}).` };
+  if (costs != null) {
+    const three = toUnits([lines.revenue.value!, lines.profit.value!, costs]);
+    if (!three) return { is: "none", reason: "No picture for this year: an amount of the engine is not a plain number." };
+    const left = three.units[0] - three.units[1];
+    const off = left > three.units[2] ? left - three.units[2] : three.units[2] - left;
+    if (off * BigInt(10) ** BigInt(ENGINE_DIGITS) > three.units[0]) return { is: "none", reason: `No picture for this year: revenue less operating profit is not the engine's operating costs (they differ by ${decimal(off, three.places)}).` };
+  }
   const nodes: RiverNode[] = [{ id: "revenue", label: lines.revenue.label, amount: revenue, column: 0, side: "above", tone: "ink" }];
   const links: RiverLink[] = [];
   const add = (node: RiverNode, ...some: RiverLink[]) => { nodes.push(node); links.push(...some); };
@@ -333,7 +342,7 @@ const bare = (text: string) => text.replace(/^[\u2212-]/, "");
 export function forecastYears(years: readonly EngineYear[], names: Record<keyof Forecast, string>): RiverYear[] {
   return years.map((year) => {
     const [key, head, name] = [`y${year.year}`, String(year.year), `Forecast year ${year.year}`];
-    const made = forecastRiver({ revenue: { label: names.revenue, value: year.revenue.exact }, profit: { label: names.profit, value: year.operating_profit.exact }, tax: { label: names.tax, value: year.tax.exact }, reinvestment: { label: names.reinvestment, value: year.reinvestment.exact }, free: { label: names.free, value: year.free_cash_flow.exact } });
+    const made = forecastRiver({ revenue: { label: names.revenue, value: year.revenue.exact }, profit: { label: names.profit, value: year.operating_profit.exact }, tax: { label: names.tax, value: year.tax.exact }, reinvestment: { label: names.reinvestment, value: year.reinvestment.exact }, free: { label: names.free, value: year.free_cash_flow.exact } }, year.operating_costs?.exact);
     if (made.is === "none") return { key, head, name, picture: null, reason: made.reason };
     const said: Record<string, string> = { revenue: year.revenue.text, profit: year.operating_profit.text, loss: bare(year.operating_profit.text), lossPaid: bare(year.operating_profit.text), tax: bare(year.tax.text), reinvestment: bare(year.reinvestment.text), free: bare(year.free_cash_flow.text), owners: year.free_cash_flow.text };
     if (year.operating_costs) said.costs = year.operating_costs.text;
