@@ -125,6 +125,9 @@ for (const width of [375, 1440]) {
       await expect(before(page)).toContainText("the price equals our value if revenue grows 6.7% a year");
       // REQ-2735, AC-2737: what the range is worth, once beside the three cases
       await expect(page.getByTestId("lab-cases").getByTestId("valuation-range")).toHaveText("The range from Bear to Bull comes from the company's own past, and in most cases it has been too narrow.");
+      // REQ-2736, AC-2738: the line "two in three" below it, on the phone as on the computer
+      await expect(page.getByTestId("lab-cases").getByTestId("valuation-two-in-three")).toBeVisible();
+      await expect(page.getByTestId("lab-cases").getByTestId("valuation-two-in-three")).toHaveText("Of US companies of all sizes whose margins were about as steady and as high as ZZFORG's, two in three had a margin between 8% and 21% five years later. Of those whose revenue had grown about as fast and as steadily, two in three grew between 0% and 11% a year over the next five years. Each holds alone, not for both together: both at once held for about one in two.");
       // each mark stands where its value does: since rule A of SPEC-0027 §4d all three lie right of the close (201.69, 210.02, 223.65 against 195.20)
       const at = await lab(page).getByTestId("valuation-track").evaluateAll((all) => all.map((one) => Number((one as SVGElement).dataset.at) - Number((one as SVGElement).dataset.close)));
       expect(at.map(Math.sign)).toEqual([1, 1, 1]);
@@ -202,6 +205,9 @@ for (const width of [375, 1440]) {
       await assumptions(page);
       await expect(slider(page, "wacc_direct")).toContainText("Suggested 8.10%, changed by me");
       await expect(rail(page).getByTestId("valuation-cost-line")).toContainText("The parts below do not make it; they would give 8.10%.");
+      // REQ-2737, AC-2739: Bear's own growth lies below the range, and the sentence stands under that slider and no other
+      await expect(slider(page, "growth").getByTestId("valuation-outside")).toHaveText("Over the first five years this is \u22125.0% a year on average. Below this range: at most about one in six such companies of all sizes did worse.");
+      await expect(rail(page).getByTestId("valuation-outside")).toHaveCount(1);
       await look(page, "cost-set-directly", width);
     });
   });

@@ -63,6 +63,8 @@ export type Implied = { sentence: string; ends: { low: Num; high: Num; atLow: Nu
 /** §4g, Base's value for five costs of capital (rows) and five rates of growth for ever (columns). A cell without a value says why. */
 export type Cell = { value: Num | null; reason: string | null; nearest: boolean };
 export type Table = { costs: Num[]; growths: Num[]; rows: Cell[][] };
+/** The sentence beside a number of a case that lies outside what two in three similar companies did; nothing where it lies inside. */
+export type Outside = Partial<Record<"growth" | "margin", string>>;
 export type Valuation = {
   kind: { name: string; recommended: string | null; sentence: string };
   /** What is missing, with the reason the rules give. */
@@ -82,6 +84,9 @@ export type Valuation = {
   reasons: Reason[];
   /** For each case, the inputs whose value in use is a stand-in for the company's own figures: the mark at the result. A figure he set is not in it. */
   weak: Record<Case, Weak[]>;
+  /** SPEC-0027 §4e, REQ-2736, REQ-2737: what two in three similar companies did, and the sentence beside a growth or a margin of a case that
+   *  lies outside it. null: a company without a valuation, or an answer made before the line existed. */
+  alike: { line: string; outside: Record<Case, Outside> } | null;
   refusals: Line[];
   warnings: Line[];
   order: string | null;
@@ -266,6 +271,16 @@ function tableOf(raw: unknown): Table | null {
 }
 
 /** The marks at the result, by case; an answer made before they existed has none. */
+function alikeOf(raw: unknown): Valuation["alike"] {
+  if (raw === undefined || raw === null) return null;
+  const { line, outside } = rec(raw, "two_in_three");
+  const all = rec(outside, "two_in_three.outside");
+  const of = (name: Case): Outside => {
+    const one = rec(all[name], "two_in_three.outside");
+    return Object.fromEntries((["growth", "margin"] as const).flatMap((id) => (one[id] === undefined ? [] : [[id, str(one[id], "two_in_three.outside")]])));
+  };
+  return { line: str(line, "two_in_three"), outside: { bear: of("bear"), base: of("base"), bull: of("bull") } };
+}
 function weakOf(raw: unknown): Record<Case, Weak[]> {
   const all = raw === undefined || raw === null ? {} : rec(raw, "weak");
   const of = (name: Case): Weak[] => (all[name] === undefined ? [] : arr(all[name], "weak").map((raw) => { const one = rec(raw, "weak"); return { id: str(one.id, "weak"), sentence: str(one.sentence, "weak") }; }));
@@ -304,6 +319,7 @@ export function readValuation(raw: unknown): Valuation {
       return { id: str(one.id, "suggestions"), case: str(one.case, "suggestions"), why: str(one.why, "suggestions"), source: maybe(one.source, "suggestions", str), date: maybe(one.date, "suggestions", str), weak: one.weak === undefined ? null : str(one.weak, "suggestions") };
     }),
     weak: weakOf(all.weak),
+    alike: alikeOf(all.two_in_three),
     refusals,
     warnings: [...notes, ...arr(answer.warnings, "warnings").map((one) => line(one, "warnings"))],
     order: order && str(order.line, "order"),

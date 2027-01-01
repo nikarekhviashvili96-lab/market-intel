@@ -105,6 +105,9 @@ test("a computer and a phone give the same document: the strip, every view with 
     await expect(its.getByRole("heading", { name: "Return on capital against WACC" })).toHaveCount(1);
     // REQ-2735, AC-2737: the PDF says once what the range from Bear to Bull is worth
     await expect(its.getByTestId("valuation-range")).toHaveText(/in most cases/);
+    // REQ-2736, AC-2738: the line "two in three" under the three cases; REQ-2737: the sentence under the growth of 12% of this case
+    await expect(its.getByTestId("valuation-two-in-three")).toHaveText(/two in three had a margin between 8% and 21% five years later\. .*Each holds alone, not for both together/);
+    await expect(its.getByTestId("valuation-outside")).toHaveText("Over the first five years this is 12.0% a year on average. Above this range: at most about one in six such companies of all sizes did better.");
     // the views in the order of the tabs; no multiple has figures here, and Monte Carlo was not run
     expect(await its.locator("[data-paper-title]").allInnerTexts()).toEqual(["Summary", "Forecast", "WACC", "DCF", "Scenarios", "Sensitivity", "Money flow", "Assumptions of Base, with their sources", "About this document"]);
     await expect(its.getByTestId("lab-left-out").getByRole("listitem")).toHaveText([/^Multiples: /, /^Monte Carlo: /]);

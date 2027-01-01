@@ -9,13 +9,14 @@ import type { Num } from "@/lib/companies/valuation";
 import { RANGE, typed, type Slider } from "@/lib/companies/valuation-address";
 import { onSlider } from "@/lib/companies/valuation-picture";
 import { FIELD_NAMES, SAY, SLIDER_NAMES } from "@/lib/companies/valuation-words";
+import { cn } from "@/lib/utils";
 import { Back, NumberField, useDraft } from "./ValuationField";
 
 const PAUSE_MS = 250;
 
-type Props = { slider: Slider | "growth_forever"; /** Between the slider and the line on the suggestion: the lab shows the three cases there. */ children?: React.ReactNode; own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void; cleared: number; stands: () => boolean };
+type Props = { slider: Slider | "growth_forever"; /** Between the slider and the line on the suggestion: the lab shows the three cases there. */ children?: React.ReactNode; own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void; cleared: number; stands: () => boolean; /** The engine's sentence where the number lies outside what two in three similar companies did (REQ-2737). */ outside?: string | null; /** A calculation runs: that sentence is from before it. */ old?: boolean };
 
-export default function ValuationSlider({ slider, own, suggestion, refused, onSet, cleared, stands, children }: Props) {
+export default function ValuationSlider({ slider, own, suggestion, refused, onSet, cleared, stands, children, outside = null, old = false }: Props) {
   const { name, about, unit, said } = slider === "growth_forever" ? { ...FIELD_NAMES[slider], ...FOREVER.names } : SLIDER_NAMES[slider];
   const range = slider === "growth_forever" ? FOREVER.range : RANGE[slider];
   const id = useId();
@@ -79,6 +80,11 @@ export default function ValuationSlider({ slider, own, suggestion, refused, onSe
         </span>
         {own === null ? null : <Back name={name} onBack={draft.toSuggestion} />}
       </div>
+      {outside ? (
+        <p className={cn("type-body", old && "text-ink-3")} data-testid="valuation-outside">
+          {outside}
+        </p>
+      ) : null}
       {told ? (
         <p id={`${id}told`} role="alert" className="type-body text-down-text" data-testid="valuation-refused">
           {told}

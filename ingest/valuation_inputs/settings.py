@@ -73,6 +73,23 @@ class SpreadRow:
 
 
 @dataclass(frozen=True)
+class AlikeRow:
+    """One row of the two tables behind the line "two in three" (SPEC-0027 §4e; docs/domain/companies-sources.md, section 13)."""
+
+    span_over: Decimal | None  # how steady: the span of the own yearly values is over this and up to the next; None: no such end
+    span_to: Decimal | None
+    middle_from: Decimal | None  # how high or how fast: the own middle is at or above this and under the next; None: no such end
+    middle_under: Decimal | None
+    lower: Decimal | None  # the points added to the own middle; None: too few companies, and no line
+    upper: Decimal | None
+    companies: int
+
+    def holds(self, span: Decimal, middle: Decimal) -> bool:
+        return ((self.span_over is None or span > self.span_over) and (self.span_to is None or span <= self.span_to)
+                and (self.middle_from is None or middle >= self.middle_from) and (self.middle_under is None or middle < self.middle_under))
+
+
+@dataclass(frozen=True)
 class Group:
     group: str
     confirmed: bool
@@ -115,6 +132,8 @@ class Settings:
     growth: dict[str, GroupRow]
     growth_source: Source
     market: dict[str, GroupRow]
+    alike_margin: tuple[AlikeRow, ...]
+    alike_growth: tuple[AlikeRow, ...]
 
     def group_of(self, ticker: str, use_proposed: bool = False) -> Group | Refused:
         """The company's one industry group. A group the owner has not confirmed is refused (the plan's rule: no
@@ -171,6 +190,30 @@ def _groups(rows: Any, key: str, where: str) -> dict[str, GroupRow]:
     return found
 
 
+def _alike(raw: dict[str, Any], key: str) -> tuple[AlikeRow, ...]:
+    where = f"two_in_three, {key}"
+    for name in ("source", "read", "domain", "section"):
+        if not raw.get(name):
+            raise SettingsError(f"{where}: no {name}")
+    _day(raw["read"], where)
+
+    def maybe(text: Any) -> Decimal | None:
+        return None if text is None else _number(text, where)
+
+    rows = tuple(AlikeRow(maybe(row["span_over"]), maybe(row["span_to"]), maybe(row["middle_from"]), maybe(row["middle_under"]), maybe(row["lower"]),
+                          maybe(row["upper"]), int(row["companies"])) for row in raw[key])
+    if any((row.lower is None) != (row.upper is None) for row in rows):
+        raise SettingsError(f"{where}: a row has one point of two")
+    # at each end of a row and just beyond it exactly one row holds: no gap, and no company in two rows
+    spans = sorted({end for row in rows for end in (row.span_over, row.span_to) if end is not None})
+    middles = sorted({end for row in rows for end in (row.middle_from, row.middle_under) if end is not None})
+    for span in (each + by for each in spans for by in (0, 1)):
+        for middle in (each - by for each in middles for by in (0, 1)):
+            if sum(row.holds(span, middle) for row in rows) != 1:
+                raise SettingsError(f"{where}: not exactly one row for a span of {span} and a middle of {middle}")
+    return rows
+
+
 def load(path: Path = FILE) -> Settings:
     raw = json.loads(path.read_text(encoding="utf-8"))
     try:
@@ -205,6 +248,7 @@ def load(path: Path = FILE) -> Settings:
             _groups(raw["sales_to_capital"]["rows"], "sales_to_capital", "sales_to_capital"), _source(raw["sales_to_capital"], "sales_to_capital"),
             _groups(raw["growth"]["rows"], "growth", "growth"), _source(raw["growth"], "growth"),
             {name: GroupRow(market["group"], int(market["firms"]), _number(market[name], f"market, {name}")) for name in MARKET_ROWS},
+            _alike(raw["two_in_three"], "margin"), _alike(raw["two_in_three"], "growth"),
         )
     except KeyError as error:
         raise SettingsError(f"the settings file has no {error}") from error
