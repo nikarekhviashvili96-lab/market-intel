@@ -5,9 +5,11 @@ INVENTED companies."""
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Callable
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -244,6 +246,20 @@ def test_the_result_comes_back_as_it_was_sent_and_the_database_names_and_dates_i
     s.admin()  # half past midnight in Tbilisi is still the day before in UTC
     put(s, KEPT, row(kept.company, kept.owner, "night", created_at="2026-12-31 20:30:00+00"))
     assert s.rows(f"select kept_on from companies.{KEPT} where fingerprint = %s", (sha("night"),)) == [(day("2027-01-01"),)]
+
+
+def test_the_row_the_site_writes_is_taken_as_it_is(s, kept) -> None:
+    """The kept sample of the form (written by web/tests/companies-kept-valuations.test.ts from the site's own code) goes into the real table: the
+    site and the table agree on every column."""
+    sample = Path(__file__).resolve().parents[2] / "web/tests/fixtures/kept-valuation-form-1.json"
+    sent = json.loads(sample.read_text(encoding="utf-8"))["row"]
+    given_by_the_database = {"id", "kept_on"}
+    site = {key: json.dumps(value) if key in ("request", "result", "beside") else value for key, value in sent.items() if key not in given_by_the_database}
+    assert set(site) == COLUMNS[KEPT] - {"renewed_from", "comparison"}  # these two are for "Renew" alone
+    added = put(s, KEPT, site | {"company_id": kept.company, "created_by": kept.owner, "price": Decimal(sent["price"]), "price_day": day(sent["price_day"]),
+                                 "report_filed": day(sent["report_filed"]), **{key: Decimal(sent[key]) for key in ("bear", "base", "bull", "difference")}})
+    assert s.rows(f"select result ->> 'price_day' from companies.{KEPT} where id = %s", (added["id"],)) == [(sent["result"]["price_day"],)]
+    assert s.rows(f"select bytes > 0 from companies.{LIST} where id = %s", (added["id"],)) == [(True,)]
 
 
 def test_the_same_adds_no_second_row_and_anything_else_does(s, kept) -> None:
