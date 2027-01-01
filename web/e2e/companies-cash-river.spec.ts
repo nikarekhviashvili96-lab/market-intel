@@ -248,6 +248,31 @@ for (const width of [1440, 375]) {
   });
 }
 
+test("left by a link in the middle of the building, and back: the finished picture, not the half-built one", async ({ page }) => {
+  await logIn(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/companies/ZZTOOL");
+  const river = card(page);
+  const figure = river.getByTestId("cash-river");
+  await expect(river.getByTestId("river-pause")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const exact = await drawing(river);
+  // the same page comes back, not a new one: a mark on it tells
+  await figure.evaluate((el) => { el.dataset.mark = "kept"; });
+  await back(river);
+  await expect(river.locator("[data-counting]").first()).toBeAttached();
+  await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href="/companies"]')!.click());
+  await expect(page).toHaveURL(/\/companies$/);
+  await expect(river.filter({ visible: true })).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/companies\/ZZTOOL$/);
+  await expect(figure).toBeVisible();
+  await expect(figure).toHaveAttribute("data-mark", "kept");
+  await expect(figure).not.toHaveAttribute("data-motion", /./);
+  await expect(river.locator("[data-counting]")).toHaveCount(0);
+  expect(await drawing(river)).toBe(exact);
+});
+
 // ---- "Money flow" in the lab (REQ-2850): the same picture for the ten forecast years, on what the real engine said (tests/fixtures/valuation-lab-sample.json)
 
 type Figure = { exact: string; text: string };
@@ -304,6 +329,22 @@ test("Money flow in the lab: the forecast years of the case on the screen, every
     await page.locator('input[type="radio"][value="bear"]').click();
     await expect(figure).toHaveAttribute("data-year", "y1");
     expect(await shown(wide)).toEqual(texts(cases.bear.forecast.years[0]));
+    // "Pause" holds over another case and over a tab that was left
+    await back(card);
+    await expect.poll(() => moving(card)).toBeGreaterThan(0);
+    await card.getByTestId("river-pause").click();
+    await page.locator('input[type="radio"][value="bull"]').click();
+    await expect(card).toContainText("in Bull");
+    await back(card);
+    await page.waitForTimeout(500);
+    expect(await moving(card), "another case").toBe(0);
+    await page.getByRole("tab", { name: "Forecast" }).click();
+    await page.getByRole("tab", { name: "Money flow" }).click();
+    await back(card);
+    await page.waitForTimeout(500);
+    expect(await moving(card), "the tab again").toBe(0);
+    await card.getByTestId("river-play").click();
+    await expect.poll(() => moving(card)).toBeGreaterThan(0);
   }
 });
 
