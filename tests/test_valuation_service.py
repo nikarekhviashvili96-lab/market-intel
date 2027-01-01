@@ -136,6 +136,37 @@ def test_an_engine_that_is_not_there_gives_no_number(ask: Ask, monkeypatch: pyte
         service.calculation()
 
 
+def test_a_signed_answer_names_the_version_of_the_engines_code_and_a_refusal_does_not(ask: Ask) -> None:
+    def version(headers: dict[str, str]) -> str | None:
+        connection = http.client.HTTPConnection(*ask.address, timeout=10)  # type: ignore[attr-defined]
+        connection.request("POST", "/api/valuation_service", BODY, headers)
+        answer = connection.getresponse()
+        answer.read()
+        connection.close()
+        return answer.getheader("X-Valuation-Engine")
+
+    assert version(signed()) == service.code_print(service.engine_folder())
+    assert version({}) is None
+
+
+def test_the_engines_version_changes_with_its_code_and_with_nothing_else(tmp_path: Path) -> None:
+    def made(name: str, **other: bytes) -> str:
+        files = {"valuation/engine.py": b"A = 1\n", "valuation_inputs/document.py": b"B = 2\n", "valuation_inputs/settings.json": b"{}", **other}
+        for path, text in files.items():
+            (tmp_path / name / path).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name / path).write_bytes(text)
+        return service.code_print(tmp_path / name)
+
+    first = made("first")
+    assert re.fullmatch(r"[0-9a-f]{16}", first)
+    assert made("the_same") == first
+    assert made("other_line_ends", **{"valuation/engine.py": b"A = 1\r\n"}) == first
+    assert made("other_tables", **{"valuation_inputs/settings.json": b'{"version": 9}'}) == first  # the tables have a version of their own
+    changed = {made("a_digit", **{"valuation/engine.py": b"A = 2\n"}), made("a_rule", **{"valuation_inputs/document.py": b"B = 3\n"}),
+               made("one_more_file", **{"valuation/more.py": b""}), made("moved", **{"valuation/engine.py": b"", "valuation/enginf.py": b"A = 1\n"})}
+    assert len(changed) == 4 and first not in changed
+
+
 # ------------------------------------------------------------------------------------------------ with the real rules and engine
 COMPANIES = json.loads(sample.OUT.read_text(encoding="utf-8"))["companies"]
 
