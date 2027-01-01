@@ -12,6 +12,8 @@ import pathlib
 import sys
 from typing import Any
 
+from .writer import INPUT_COLUMN, NEWEST_TOP, TOP_ROW
+
 MARKET_DAY, TODAY, RISK_FREE = "2026-12-30", "2026-12-31", "5.06"
 LABELS = {
     "today": ("Valuation as of", "date"), "price": ("Share price (close)", "$"), "price_day": ("Day of the price", "date"),
@@ -31,6 +33,15 @@ PER_CASE = ("growth", "margin", "sales_to_capital")
 ROW = {"growth": 5, "margin": 7, "sales_to_capital": 14}  # the lines of the sheet Restated the rules read
 FIRST_LIVE = True  # table 1 of Sensitivity by formulas; False puts the engine's typed figures there
 STATEMENTS: dict[str, Any] = {}  # the statements of the company read last, as `engine_answer` laid them out
+FACTS: dict[str, Any] = {}  # of the same company: what the weight of debt, the spread and the capital are made from
+NEWEST = ("Interest expense", "Borrowings with finance leases", "Cash and short-term investments", "Net income", "Operating lease liabilities (shown, never taken off)",
+          "Shares on the cover of the annual report", "Diluted average shares of the year", "Basic average shares of the year", "Borrowings at the start of the year",
+          "Newest count of shares filed up to the day of the price")
+AT = {label: f"Reported!$C${NEWEST_TOP + n}" for n, label in enumerate(NEWEST)}
+INPUT_ROW = {rid: 7 + n for n, rid in enumerate(LABELS)}
+INVESTMENTS = (("", "nothing: the rule adds no investments for this company"), ("{lti}", "the long-term investments"), ("{lti}-{equity}", "long-term investments less the equity-method investments"),
+               ("N({unlisted})+N({equity})", "the unlisted and the equity-method investments"), ("{unlisted}", "the unlisted equity investments"),
+               ("{equity}", "the equity-method investments"))
 
 
 def engine_answer(folder: pathlib.Path, ticker: str, close: str, values: Any = None) -> tuple[dict[str, Any], dict[str, Any], str, list[float]]:
@@ -49,7 +60,8 @@ def engine_answer(folder: pathlib.Path, ticker: str, close: str, values: Any = N
     plain = {"document": document, "market": market, "settings": {"searches": False, "lab": ["growth_by_margin"]}}
     if values is not None:
         plain["values"] = values
-    found = rules.inputs(with_market(from_document(document), **_market(market)), _held())
+    held, settings = with_market(from_document(document), **_market(market)), _held()
+    found = rules.inputs(held, settings)
     history = found.request().get("history") or {}
     returns = [float(one) for one in (history.get("return_on_capital_values") or [])]
     columns = list(figures.years)
@@ -61,10 +73,26 @@ def engine_answer(folder: pathlib.Path, ticker: str, close: str, values: Any = N
         if any(one is not None for one in row):
             lines[line.id] = [None if one is None else float(one.last.value) / 1e6 for one in row]
     filed = [figures.get("revenue", column.start, column.end) or figures.get("operating_income", column.start, column.end) for column in columns]
+    heads = [{"fiscal_year": column.fiscal_year, "end": str(column.end), "filed": "" if one is None else str(one.last.document.filed)} for column, one in zip(columns, filed)]
+    again: dict[str, list[str | None]] = {}  # the day a later report gave a figure again with another amount (restated); None where it stands as first filed
+    for key in lines:
+        line = REGISTRY.lines[key]
+        row = [figures.get(key, None if line.period == "date" else column.start, column.end) for column in columns]
+        again[key] = [None if one is None or one.first.value == one.last.value else str(one.last.document.filed) for one in row]
+    for at in range(len(heads) - 1, 0, -1):  # a fiscal year the reading gives no column for still gets its column, with a clear word
+        for missing in range(heads[at]["fiscal_year"] - 1, heads[at - 1]["fiscal_year"], -1):
+            heads.insert(at, {"fiscal_year": missing, "end": "", "filed": "year not read"})
+            for row in (*lines.values(), *again.values()):
+                row.insert(at, None)
     STATEMENTS.clear()
-    STATEMENTS.update(columns=[{"fiscal_year": column.fiscal_year, "end": str(column.end), "filed": "" if one is None else str(one.last.document.filed)}
-                               for column, one in zip(columns, filed)], lines=lines)
-    return answer(plain), document, str(raw.get("entityName") or ticker).title(), returns
+    STATEMENTS.update(columns=heads, lines=lines, filed=again)
+    got = answer(plain)
+    added = [rules.investments_added(held, year) for year in held.years]
+    FACTS.clear()
+    FACTS.update(count=None if held.newest_cover is None else float(held.newest_cover), count_day=held.newest_cover_day, market=held.market_value is not None,
+                 added=[None if one is None else float(one) for one in added], floor=settings.floor.rating, table=str(settings.spreads_source.data_as_of),
+                 spreads=[(None if row.above is None else float(row.above), row.rating, float(row.spread)) for row in settings.spreads])
+    return got, document, str(raw.get("entityName") or ticker).title(), returns
 
 
 def three(got: dict[str, Any]) -> dict[str, float | None]:
@@ -75,11 +103,29 @@ def three(got: dict[str, Any]) -> dict[str, float | None]:
     return out
 
 
+class NoValue(ValueError):
+    """The engine gives this company no value, so no model is written."""
+
+
+def no_value(got: dict[str, Any]) -> str | None:
+    """Why the engine gives a case no value; None where all three have one. An amount that the filing has and the reading has not is
+    never replaced by nought here: the model would show a value the site refuses."""
+    if all(value is not None for value in three(got).values()):
+        return None
+    return " ".join(str(one) for one in got.get("missing") or []) or "The engine gives no value and no reason."
+
+
 def data_of(got: dict[str, Any], document: dict[str, Any], company: str, returns: list[float], close: str) -> dict[str, Any]:
+    if reason := no_value(got):
+        raise NoValue(f"No model for {company}: {reason}")
     cases = got["answer"]["cases"]
     why = {(one["id"], one["case"]): one for one in got["suggestions"]}
     years = [{**{key: (None if year[key] is None else float(year[key])) for key in ("revenue", "operating_income", "net_operating_assets", "long_term_investments", "tax_rate_used")},
-              "fiscal_year": int(year["fiscal_year"]), "end": year["end"]} for year in document["years"]]
+              "equity_method_investments": number_of(year, "equity_method_investments"), "unlisted_equity_investments": number_of(year, "unlisted_equity_investments"),
+              "gain_inside": number_of(year, "disposal_gains_inside") or 0.0, "fiscal_year": int(year["fiscal_year"]), "end": year["end"]} for year in document["years"]]
+    for year, added in zip(years, FACTS.get("added") or [year["long_term_investments"] for year in years]):
+        year["investments_added"] = added
+        year["income_used"] = None if year["operating_income"] is None else year["operating_income"] - year["gain_inside"]  # without a gain on disposals inside it (method, 4b)
     for year, worth in zip(years[len(years) - len(returns):], returns[-len(years):]):
         year["return_on_capital"] = worth
     newest, balance = years[-1], dt.date.fromisoformat(years[-1]["end"])
@@ -87,7 +133,24 @@ def data_of(got: dict[str, Any], document: dict[str, Any], company: str, returns
 
     def capital(at: int) -> float | None:
         one = years[at]
-        return None if one["net_operating_assets"] is None else one["net_operating_assets"] - (one["long_term_investments"] or 0.0)
+        return None if one["net_operating_assets"] is None or one["investments_added"] is None else one["net_operating_assets"] - one["investments_added"]
+
+    def near(mine: float | None, theirs: float | None) -> bool:
+        return mine is not None and theirs is not None and abs(mine - theirs) <= 1e-9 * max(1.0, abs(theirs))
+
+    def fits(template: str) -> bool:
+        """Does this plain formula give what the rule adds, in every year the rule gives an amount for?"""
+        for year in years:
+            lti, equity, unlisted, added = year["long_term_investments"], year["equity_method_investments"], year["unlisted_equity_investments"], year["investments_added"]
+            if added is None:
+                continue
+            mine = {"{lti}": lti, "{lti}-{equity}": None if None in (lti, equity) else lti - equity, "N({unlisted})+N({equity})": (unlisted or 0.0) + (equity or 0.0),
+                    "{unlisted}": unlisted, "{equity}": equity, "": 0.0}[template]
+            if not near(mine, added):
+                return False
+        return True
+
+    investments = next(((template, words) for template, words in INVESTMENTS if fits(template)), None)
 
     def used(rid: str, case: str) -> float | None:
         worth = cases[case]["inputs"][rid]["used"]
@@ -97,7 +160,6 @@ def data_of(got: dict[str, Any], document: dict[str, Any], company: str, returns
     fixed: dict[str, Any] = {"today": dt.date.fromisoformat(TODAY), "price": float(close), "price_day": dt.date.fromisoformat(MARKET_DAY), "balance_day": balance,
                              "days": float(base["days_carried"]), "revenue_0": newest["revenue"], "margin_0": float(base["years"][0]["margin"]["exact"]) if False else None,
                              "return_limit": 30.0}
-    margin_0 = newest["operating_income"] / newest["revenue"] * 100
     capital_0 = float(base["economic_profit"]["capital_invested"]["exact"])
     inputs = []
     for rid, (label, unit) in LABELS.items():
@@ -111,8 +173,8 @@ def data_of(got: dict[str, Any], document: dict[str, Any], company: str, returns
         elif rid == "margin_0":
             one.update(link=f"Restated!{last}7", why="Operating income for each dollar of revenue in the newest annual report.")
         elif rid == "capital_0":
-            if newest["net_operating_assets"] is not None and abs(newest["net_operating_assets"] - (newest["long_term_investments"] or 0) - capital_0) < 1e-6:
-                one.update(link=f"Restated!{last}10", why="Net operating assets less long-term investments, which the bridge adds apart.")
+            if capital(-1) is not None and abs(capital(-1) - capital_0) < 1e-6:
+                one.update(link=f"Restated!{last}10", why="Net operating assets less the investments the bridge adds apart.")
             else:
                 one.update(value=capital_0, why="Typed: the engine's invested capital of year 0; the stored lines do not give it by one subtraction.")
         elif rid in fixed and rid != "margin_0":
@@ -126,10 +188,10 @@ def data_of(got: dict[str, Any], document: dict[str, Any], company: str, returns
         elif rid in PER_CASE:
             one["cases"] = {case: used(rid, case) for case in ("bear", "base", "bull")}
             first = chr(ord("C") + len(years) - 5)
-            if len(years) >= 6 and all(capital(at) is not None and years[at]["revenue"] and years[at]["operating_income"] is not None for at in range(len(years) - 6, len(years))):
+            if len(years) >= 6 and all(capital(at) is not None and years[at]["revenue"] and years[at]["income_used"] is not None for at in range(len(years) - 6, len(years))):
                 five = range(len(years) - 5, len(years))
                 own_years = {"growth": [(years[at]["revenue"] / years[at - 1]["revenue"] - 1) * 100 for at in five],
-                             "margin": [years[at]["operating_income"] / years[at]["revenue"] * 100 for at in five],
+                             "margin": [years[at]["income_used"] / years[at]["revenue"] * 100 for at in five],
                              "sales_to_capital": [years[at]["revenue"] / ((capital(at) + capital(at - 1)) / 2) for at in five]}[rid]
                 ordered, over = sorted(own_years), f"Restated!${first}${ROW[rid]}:${last}${ROW[rid]}"
                 by_rule = {"bear": (ordered[1], f"SMALL({over},2)"), "base": (ordered[2], f"MEDIAN({over})"), "bull": (ordered[3], f"LARGE({over},2)")}
@@ -139,38 +201,62 @@ def data_of(got: dict[str, Any], document: dict[str, Any], company: str, returns
                     one["rules"] = {case: by_rule[case][1] for case in by_rule}
         else:
             each = [used(rid, case) for case in ("bear", "base", "bull")]
-            if rid == "pension_deficit" and each[1] is None:
+            line = next((step for step in base.get("bridge") or [] if step["id"] == rid), None)
+            if each[1] is None and line is not None and line["origin"] == "not counted":  # a line the company does not report: the bridge counts nought
                 each, one["why"] = [0.0, 0.0, 0.0], "Not counted: the filing names no such line."
+            if each[1] is None and rid in ("debt_spread", "cost_of_debt") and used("debt_weight", "base") == 0:
+                each, one["why"] = [0.0, 0.0, 0.0], "No borrowings stand in the balance sheet, so no cost of debt is needed unless you set a weight of debt."
             if each[0] == each[1] == each[2]:
                 one["value"] = each[1]
-                same = {"tax_start": (newest["tax_rate_used"], f"Reported!{last}8"), "long_term_investments": (newest["long_term_investments"], f"Reported!{last}7"),
-                        "cash": (number_of(document, "cash_and_investments"), "Reported!C13"), "debt": (number_of(document, "borrowings"), "Reported!C12")}.get(rid)
-                if same and same[0] is not None and each[1] is not None and abs(same[0] - each[1]) < 1e-9:
-                    one["link"] = same[1]
+                debt, price, count = number_of(document, "borrowings"), float(close), FACTS.get("count") if FACTS.get("market") else None
+                cover, diluted, basic = (number_of(document, key) for key in ("cover_shares", "diluted_average", "basic_average"))
+                to_price, borrowed = f"{{use}}{INPUT_ROW['price']}", AT["Borrowings with finance leases"]
+                ways: dict[str, tuple[tuple[float | None, str], ...]] = {
+                    "tax_start": ((newest["tax_rate_used"], f"Reported!{last}{TOP_ROW['tax_rate_used']}"),),
+                    "long_term_investments": ((newest["investments_added"], f"Reported!{last}{TOP_ROW['investments_added']}"),),
+                    "cash": ((number_of(document, "cash_and_investments"), AT["Cash and short-term investments"]),), "debt": ((debt, borrowed),),
+                    # the weight of debt as the method makes it: borrowings at book value beside the shares at the price, so a changed price moves it
+                    "debt_weight": ((None if None in (debt, count) or debt + count * price <= 0 else debt / (debt + count * price) * 100,
+                                     f"IF({borrowed}=0,0,{borrowed}/({borrowed}+{to_price}*{AT[NEWEST[9]]})*100)"),
+                                    # without a count of the whole company's shares the method takes the year's diluted average
+                                    (None if FACTS.get("market") or None in (debt, diluted) or debt + diluted * price <= 0 else debt / (debt + diluted * price) * 100,
+                                     f"IF({borrowed}=0,0,{borrowed}/({borrowed}+{to_price}*{AT[NEWEST[6]]})*100)")),
+                    "share_count": ((None if None in (cover, diluted, basic) or not basic else cover * diluted / basic, f"{AT[NEWEST[5]]}*{AT[NEWEST[6]]}/{AT[NEWEST[7]]}"),
+                                    (cover, AT[NEWEST[5]]), (diluted, AT[NEWEST[6]])),
+                    "debt_spread": ((spread_by_rule(newest["income_used"], number_of(document, "interest_expense"), debt, number_of(document, "borrowings_opening"),
+                                                    used("risk_free", "base")), "WACC!{at}28"),)}
+                for mine, formula in ways.get(rid, ()):
+                    if near(mine, each[1]):
+                        one["link"] = formula
+                        break
+                if one.get("link") and rid in ("debt_weight", "share_count", "debt_spread"):
+                    one["why"] = " ".join(filter(None, (one.get("why"), "By formula from the reported figures.")))
+                elif rid in ("debt_weight", "debt_spread"):
+                    one["why"] = " ".join(filter(None, (one.get("why"), "Typed: the plain formula from the reported figures does not give the rules' figure here.")))
             else:
                 one["cases"] = dict(zip(("bear", "base", "bull"), each))
             rf, spread, weight = used("risk_free", "base") or 0.0, used("debt_spread", "base") or 0.0, used("debt_weight", "base")
             follows = {"relever_debt_weight": weight, "cost_of_debt": rf + spread, "growth_forever": min(rf, 3.0)}
             if rid in follows:
                 one["typed"] = each[1] is None or follows[rid] is None or abs(follows[rid] - each[1]) > 1e-9
-            if rid == "share_count" and not one.get("why"):
-                one["why"] = "Typed: the engine's count for the balance-sheet day, made from the cover count and the year's average counts (method, step 10)."
+            if rid == "share_count" and not one.get("link"):
+                one["why"] = " ".join(filter(None, (one.get("why"), "Typed: the cover's count and the year's average counts do not give the rules' count by the plain formula (method, step 10).")))
         inputs.append(one)
-    own = [None if at == 0 or None in (years[at]["operating_income"], years[at]["tax_rate_used"], capital(at), capital(at - 1)) else
-           years[at]["operating_income"] * (1 - years[at]["tax_rate_used"] / 100) / ((capital(at) + capital(at - 1)) / 2) * 100 for at in range(len(years))]
+    own = [None if at == 0 or None in (years[at]["income_used"], years[at]["tax_rate_used"], capital(at), capital(at - 1)) else
+           years[at]["income_used"] * (1 - years[at]["tax_rate_used"] / 100) / ((capital(at) + capital(at - 1)) / 2) * 100 for at in range(len(years))]
     by_formula = len(returns) >= 5 and len(years) >= 5 and all(mine is not None and abs(mine - theirs) < 1e-9 for mine, theirs in zip(own[-5:], returns[-5:]))
     sens = got["answer"]["sensitivity"] or {}
     number = lambda node: None if not node else float(node["exact"])  # noqa: E731
     return {
-        "company": company, "ticker": document["ticker"], "inputs": inputs, "years": years,
-        "newest": [("Interest expense", "$m", number_of(document, "interest_expense")), ("Borrowings with finance leases", "$m", number_of(document, "borrowings")),
-                   ("Cash and short-term investments", "$m", number_of(document, "cash_and_investments")), ("Net income", "$m", number_of(document, "net_income")),
-                   ("Operating lease liabilities (shown, never taken off)", "$m", number_of(document, "operating_lease_liabilities")),
-                   ("Shares on the cover of the annual report", "m shares", number_of(document, "cover_shares")),
-                   ("Diluted average shares of the year", "m shares", number_of(document, "diluted_average")),
-                   ("Basic average shares of the year", "m shares", number_of(document, "basic_average"))],
+        "company": company, "ticker": document["ticker"], "inputs": inputs, "years": years, "investments": investments,
+        "spreads": {"rows": FACTS.get("spreads") or [], "floor": FACTS.get("floor"), "table": FACTS.get("table")},
+        "newest": [(label, "m shares" if "hares" in label else "$m", amount) for label, amount in zip(NEWEST, (
+            number_of(document, "interest_expense"), number_of(document, "borrowings"), number_of(document, "cash_and_investments"), number_of(document, "net_income"),
+            number_of(document, "operating_lease_liabilities"), number_of(document, "cover_shares"), number_of(document, "diluted_average"),
+            number_of(document, "basic_average"), number_of(document, "borrowings_opening"), FACTS.get("count")))],
         "reported_note": "Below: the three statements as the company's annual reports give them to the SEC, every year the recorded answer holds, with the lines the site "
-                         "reads. A line the site does not read apart stands in \"not named apart\", which is a formula. Each column shows the day its figures were last filed.",
+                         "reads. A line the site does not read apart stands in \"not named apart\", which is a formula. Each column shows the day its figures were last filed. "
+                         "\"not read\" means only that this reading gives no figure under the names it knows: the company may well report the line.",
         "returns_by_formula": by_formula, "first_live": FIRST_LIVE, "statements": dict(STATEMENTS) if STATEMENTS else None,
         "restated_note": ["The middle of the newest five yearly returns on capital feeds the DCF (rule A of the method).",
                           "It is taken from the formula line above, which equals the site's rules here; the last line repeats the rules' own figures, typed, for comparison."
@@ -195,6 +281,19 @@ def number_of(document: dict[str, Any], key: str) -> float | None:
     return None if worth in (None, "None", "") else float(worth)
 
 
+def spread_by_rule(income: float | None, interest: float | None, debt: float | None, opening: float | None, risk_free: float | None) -> float | None:
+    """The spread of the debt as the method's steps make it from the reported figures, which the sheet WACC repeats by formula."""
+    rows = FACTS.get("spreads") or []
+    floor = next((spread for _above, rating, spread in rows if rating == FACTS.get("floor")), None)
+    if not debt or income is None or risk_free is None or floor is None:
+        return None
+    if income > 0 and interest is not None and interest > 0:
+        return next(spread for above, _rating, spread in rows if above is None or income / interest >= above)
+    if interest is None or interest <= 0 or opening is None or opening + debt <= 0:
+        return floor
+    return max(interest / ((opening + debt) / 2) * 100 - risk_free, floor)
+
+
 def notes_of(got: dict[str, Any], document: dict[str, Any]) -> list[str]:
     lines = ["How the file works:",
              "Bear, Base and Bull are calculated side by side at all times, each in its own block on Forecast, WACC, DCF and Economic profit. "
@@ -216,8 +315,9 @@ def notes_of(got: dict[str, Any], document: dict[str, Any]) -> list[str]:
               "units and periods in headers; checks on a sheet of their own. Applied as generally known; its text was not read again while this file was made.",
               "Anthropic's published financial skills, the skill \"xlsx-author\" of the plugin financial-analysis 0.1.2 (read on 1 January 2027): typed blue, formulas black, "
               "links to other sheets green; no typed figure in a calculation cell; every input on the Inputs sheet; a sheet of checks. Its other skills were not read.",
-              "What is typed for lack of something better: the share count of the balance-sheet day (the engine's own result), net operating assets as the site's rules "
-              "restate the balance sheet, the weight of debt and the spread of the debt (the rules' results; their reasons stand on Inputs), and the engine's three values on Checks."]
+              "By formula from the reported figures wherever the plain formula gives the rules' figure: the weight of debt (borrowings beside the shares at the price), the "
+              "spread of the debt (interest cover looked up in the rating table on WACC), the share count of the balance-sheet day and net operating assets. Where it does not, "
+              "the figure is typed and its line says so. Typed besides: the inputs, the reported facts and the engine's three values on Checks."]
     return lines
 
 
