@@ -93,7 +93,10 @@ const COUNTED: [words: RegExp, short: string][] = [
   [/are too old/g, "The last twelve months are too old."],
   [/cannot be built from stored quarters/g, "The stored quarters are older than the balance sheet."],
   [/a share split on/g, "A share split lies after the last stored price."],
-  [/no (quarter|fiscal year) is stored|no figures are stored/g, "No figures are stored."],
+  // the calculation says "no fiscal year" also of a young company with one or two
+  [/no fiscal year is stored/g, "Fewer than three fiscal years are stored."],
+  [/no quarter is stored/g, "No quarter is stored."],
+  [/no figures are stored/g, "No figures are stored."],
   [/the stored daily closes begin on/g, "Not all closing prices of the 52 weeks are stored."],
   [/is not among the stored daily closes/g, "The closing price of that day is not stored."],
   [/Base has no value/g, "Base has no value to compare with."],

@@ -179,8 +179,8 @@ describe("the short reason beside a grey bar (D-791)", () => {
     ["NOT_READ", "Some of the figures could not be read this time."],
     ["PEER_NOT_READ", "Some of the figures could not be read this time."],
     ["NOT_ON_SITE", "No figures are stored."],
-    ["NO_QUARTERS", "No figures are stored."],
-    ["NO_YEARS", "No figures are stored."],
+    ["NO_QUARTERS", "No quarter is stored."],
+    ["NO_YEARS", "Fewer than three fiscal years are stored."],
   ])("%s, as the calculation words it, gets its own true sentence", (name, short) => {
     expect(shortReason(`${said(name)} And a second sentence, so that it is long.`).short).toBe(short);
   });
