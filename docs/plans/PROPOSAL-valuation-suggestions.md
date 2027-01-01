@@ -34,6 +34,13 @@ market." A figure the owner sets himself takes the sentence away, for the case h
 | Tax rate of year 1 | the stored figures give no tax rate for year 0 | the US statutory rate, 21%. Sentence: "Weak: the company's own figures give no usable value, so this is the US statutory rate." No industry's rate is read: the rate ends at the statutory one anyway | the same in all three | A company that pays little tax is valued as if it paid the full rate from year 1. |
 | Spread of the cost of debt | no interest expense, or no operating profit | approved already: the spread of the floor rating, or the effective rate | the same in all three | unchanged |
 
+**Equity-method investments not reported in every year (the owner, 2027-01-01):** "where the equity-method amount is not
+reported in every year, it is taken out in no year, so that all years are measured alike. The value of these investments
+is still added in the bridge, once." Every year means the six balance sheets in use. The whole line of long-term
+investments then leaves invested capital in every year and is added whole in the bridge, and a note says so and says
+that the income of these investments is counted a second time if it stands inside operating income. Where the amount is
+reported in all six, nothing changes.
+
 **Not inputs that an average can stand in for** (they are amounts of the company itself; the proposal leaves them as faults
 that are named, and does not build a stand-in): the amount of borrowings, cash, the number of shares, revenue and operating
 income of year 0, the amount of preferred shares where the filing shows them without an amount, the risk-free rate, the price.

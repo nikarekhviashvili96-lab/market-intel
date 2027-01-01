@@ -27,6 +27,7 @@ GROWTH_LIMITS = (Decimal(-5), Decimal(25))
 FAR = Decimal(5)
 AS_IF = {"growth": (Decimal(-50), Decimal(150)), "margin": (Decimal(-50), Decimal(90))}
 MOST_SALES_TO_CAPITAL = Decimal(10)
+SHEETS_IN_USE = 6  # five yearly values of sales to capital rest on six balance sheets
 PREFERRED_SHARE = Decimal(5)  # percent of the capital
 REPORT_MONTHS = 14
 PRICE_BUSINESS_DAYS = 5
@@ -354,7 +355,15 @@ def investments_rule(stored: Stored) -> str:
     outside = stored.equity_method_income_inside == 0
     if year.long_term_investments is None:
         return PARTS if year.unlisted_equity_investments is not None or (outside and year.equity_method_investments is not None) else NOTHING
-    return WHOLE if not year.equity_method_investments or outside else LESS_EQUITY_METHOD
+    if not year.equity_method_investments or outside:
+        return WHOLE
+    return WHOLE if years_without_equity_method(stored) else LESS_EQUITY_METHOD
+
+
+def years_without_equity_method(stored: Stored) -> tuple[int, ...]:
+    """The owner, 2027-01-01: where the equity-method amount is not reported in every year, it is taken out in no year, so that all
+    years are measured alike. Every year: the balance sheets in use, six behind five yearly values."""
+    return tuple(year.fiscal_year for year in stored.years[-SHEETS_IN_USE:] if year.equity_method_investments is None)
 
 
 def investments_added(stored: Stored, year: Year) -> Decimal | None:
@@ -855,6 +864,14 @@ class _Work:
                                                 f"(shares without a market price{', and equity-method investments' if stored.equity_method_income_inside == 0 and equity_method else ''}). "
                                                 f"Investments of another kind are not in it.{left}")
             line(3, "long_term_investments", "+", added, f"Shares without a market price, from the notes of the report of {self.on} ({self.filing}); the balance sheet names no line of long-term investments.")
+        without = years_without_equity_method(stored)
+        if rule == WHOLE and added is not None and equity_method and stored.equity_method_income_inside != 0 and without:
+            sheets = len(stored.years[-SHEETS_IN_USE:])
+            twice = "Its income stands inside operating income, so it is counted a second time" if stored.equity_method_income_inside else \
+                "Whether its income stands inside operating income cannot be told from the filing's sum; if it does, it is counted a second time"
+            self.warn("equity_method_not_every_year", f"Long-term investments of {dollars(whole)} are added whole, with the equity-method investments of {dollars(equity_method)} inside them: "
+                                                      f"that amount is not reported for every one of the {sheets} balance sheets in use (none for fiscal {', '.join(map(str, without))}), so it is "
+                                                      f"taken out of the capital of the operations in no year and all years are measured alike. {twice}.")
         if equity_method and added is not None and rule in (WHOLE, PARTS) and stored.equity_method_income_inside == 0:
             self.warn("equity_method_outside", f"Equity-method investments of {dollars(equity_method)} are added with the long-term investments: their income is no line of "
                                                f"operating income in the filing's own sum; an amount netted inside one of those costs would not be seen.")

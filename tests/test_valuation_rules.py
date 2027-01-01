@@ -702,9 +702,46 @@ def test_a_short_series_of_sales_to_capital_says_which_year_lacks_what() -> None
     assert found.drivers["sales_to_capital"].years == (2024, 2025) and found.drivers["sales_to_capital"].stand_in == "industry"
     assert found.warned("few_values")[-1].endswith("net operating assets at the end of fiscal 2022 are not stored.")
     partly = tuple(dataclasses.replace(year, long_term_investments=D(100), equity_method_investments=D(30) if year.fiscal_year >= 2024 else None) for year in years(STEADY))
-    stops = made(years=partly)  # the line less the equity-method amount: a year without that amount cannot be made the same way
-    assert stops.drivers["sales_to_capital"].years == (2025,)
-    assert "the investments that the bridge adds are not stored for the end of fiscal 2023" in stops.warned("few_values")[-1]
+    alike = made(years=partly)  # the equity-method amount is not reported in every year: it is taken out in no year, and no year is lost
+    assert alike.drivers["sales_to_capital"].years == (2021, 2022, 2023, 2024, 2025) and alike.drivers["sales_to_capital"].stand_in == ""
+
+
+# The owner, 2027-01-01: "where the equity-method amount is not reported in every year, it is taken out in no year, so that all years are
+# measured alike. The value of these investments is still added in the bridge, once." Every year: the six balance sheets in use.
+def reported_from(first: int, income_inside: D | None = None, **more: object) -> rules.Inputs:
+    held = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=D(12000) if year.fiscal_year >= first else None)
+                 for year in years(STEADY))
+    return made(years=held, equity_method_income_inside=income_inside, **more)
+
+
+def test_an_equity_method_amount_not_reported_in_every_year_is_taken_out_in_no_year() -> None:
+    found = reported_from(2023)
+    assert step3(found) == D(36348) and found.figures["invested_capital"] == D(90000 - 36348) and one_asset_in_one_place(found, "90000")  # added once, whole
+    assert found.drivers["sales_to_capital"].n == 5 and found.drivers["sales_to_capital"].stand_in == ""
+    assert found.warned("equity_method_left_out") == []
+    assert found.warned("equity_method_not_every_year") == [
+        "Long-term investments of 36,348 million dollars are added whole, with the equity-method investments of 12,000 million dollars inside them: that amount is not reported "
+        "for every one of the 6 balance sheets in use (none for fiscal 2020, 2021, 2022), so it is taken out of the capital of the operations in no year and all years are measured "
+        "alike. Whether its income stands inside operating income cannot be told from the filing's sum; if it does, it is counted a second time."]
+
+
+def test_an_equity_method_amount_reported_in_every_year_in_use_is_left_in_capital_as_before() -> None:
+    found = reported_from(2020)
+    assert step3(found) == D(24348) and found.warned("equity_method_not_every_year") == [] and len(found.warned("equity_method_left_out")) == 1
+    older = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=D(12000) if year.fiscal_year >= 2020 else None)
+                  for year in years(["900", *STEADY]))  # seven years stored: the oldest is not one of the six in use
+    assert step3(made(years=older, equity_method_income_inside=None)) == D(24348)
+
+
+def test_the_newest_year_alone_without_the_amount_is_the_whole_line_as_before_and_says_nothing_new() -> None:
+    held = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=None if year.fiscal_year == 2025 else D(12000))
+                 for year in years(STEADY))
+    found = made(years=held, equity_method_income_inside=None)
+    assert step3(found) == D(36348) and found.warned("equity_method_not_every_year") == []
+
+
+def test_income_known_to_stand_inside_says_so_in_the_sentence() -> None:
+    assert reported_from(2023, D(33)).warned("equity_method_not_every_year")[0].endswith("alike. Its income stands inside operating income, so it is counted a second time.")
 
 
 def test_the_table_holds_the_inputs_and_no_value_per_share() -> None:
