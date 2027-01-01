@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { UUID } from "@/lib/companies/load";
 import { readLabParts } from "@/lib/companies/valuation";
 import { readMine, readYears } from "@/lib/companies/valuation-address";
+import { canBePriced } from "@/lib/companies/newest-close";
 import { storedInputs } from "@/lib/companies/valuation-inputs";
 import { calculate, isSetUp, otherCookies, ownOrigin } from "@/lib/companies/valuation-service";
 import { isRecord } from "@/lib/issues";
@@ -46,5 +47,9 @@ export async function POST(request: Request) {
   }
   if (!inputs) return no(409, "the inputs of this company are not ready yet");
   const done = await calculate({ origin, cookie: otherCookies(request.headers.get("cookie") ?? ""), inputs, mine, years, lab, stop: request.signal });
-  return done.ok ? NextResponse.json(done.answer, { headers: HEADERS }) : no(502, done.why);
+  if (!done.ok) return no(502, done.why);
+  // without a price the page says that it comes with the next update (D-783) only where that is true: a ticker whose dollar closes can be stored
+  const ticker = (inputs.document as { ticker?: unknown } | null)?.ticker;
+  const comes = inputs.market.close === null && (await canBePriced(supabase, typeof ticker === "string" ? ticker : null).catch(() => false));
+  return NextResponse.json(comes ? { ...done.answer, price_comes: true } : done.answer, { headers: HEADERS });
 }

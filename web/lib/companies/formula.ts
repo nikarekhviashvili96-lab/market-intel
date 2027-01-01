@@ -135,8 +135,12 @@ function flow(used: readonly FigureRow[], end: string, start: string | null, len
   return null;
 }
 
-/** The formula of every calculated measure of the page over these periods. */
-export function buildFormulas(stored: Stored, periods: readonly Period[], view: "year" | "quarter" | "twelve"): Record<string, Formula> {
+type View = "year" | "quarter" | "twelve";
+/** Whether a formula worked out again gives the stored value: the one tolerance of this file. */
+const gives = (again: number, value: number): boolean => Math.abs(again - value) <= 1e-6 * Math.max(Math.abs(value), Math.abs(again), 1e-3);
+
+/** What reads a stored expression and fills it with a company's stored rows: shared by the drawing and by `reckoner`. */
+function machinery(stored: Stored, view: View) {
   const placeOf = new Map(reportOrder(stored).map((d, i) => [d.id, i]));
   const figures = new Map(stored.figures.map((f) => [f.id, f]));
   const lines = new Map([...stored.lines].sort((a, b) => a.version - b.version).map((l) => [l.id, l]));
@@ -279,6 +283,34 @@ export function buildFormulas(stored: Stored, periods: readonly Period[], view: 
     if (leaf.perhaps && !stand.figures.some((f) => f.line_id === leaf.name)) return { value: 0, text: "none", period: formatDate(stand.end!), place: null, made: "The report has no line for it, so it counts as none.", documents: [] };
     throw missing(leaf);
   }
+  return { placeOf, newest, everyday, standing, nameOf, draw, leafValue };
+}
+
+/** A measure's stored expression worked out from the stored figures of one period: with the close its row was made with, or with another
+ *  close in its place (the owner's order of 2027-01-01, D-783: the newest stored close, ./reprice). No formula is written here: it is the
+ *  definition's own. null: no row with a value, a definition other than the one the row was made with, a part that is missing, or no
+ *  number. `own`: whether the row's own close gives its stored value, the proof that the figures here are those the job calculated with. */
+export function reckoner(stored: Stored, view: View): (id: string, period: Period, close?: { day: string; price: number }) => { value: number; own: boolean } | null {
+  const { newest, standing, draw, leafValue } = machinery(stored, view);
+  return (id, period, close) => {
+    const stand = standing(id, period);
+    const expression = newest.get(id)?.expression;
+    if (!stand || stand.value === null || !expression || stored.definitions.find((d) => d.id === id && d.version === stand.version)?.expression !== expression) return null;
+    try {
+      const { tree, leaves } = draw(expression);
+      const worked = (its: Standing): number => evaluate(tree, leaves.map((leaf) => leafValue(leaf, its, leaf.when, period).value));
+      const value = worked(close ? { ...stand, close } : stand);
+      return Number.isFinite(value) ? { value, own: gives(worked(stand), stand.value) } : null;
+    } catch (error) {
+      if (error instanceof Why) return null;
+      throw error;
+    }
+  };
+}
+
+/** The formula of every calculated measure of the page over these periods. */
+export function buildFormulas(stored: Stored, periods: readonly Period[], view: View): Record<string, Formula> {
+  const { placeOf, newest, everyday, standing, nameOf, draw, leafValue } = machinery(stored, view);
 
   // ── every calculated measure ──
   const found: Record<string, Formula> = {};
@@ -302,7 +334,7 @@ export function buildFormulas(stored: Stored, periods: readonly Period[], view: 
       try {
         const values = drawing.leaves.map((leaf) => leafValue(leaf, stand, leaf.when, period));
         const again = evaluate(drawing.tree, values.map((v) => v.value));
-        if (!(Math.abs(again - value) <= 1e-6 * Math.max(Math.abs(value), Math.abs(again), 1e-3))) return { why: "Our figures do not add up to exactly this result, so no formula is shown." };
+        if (!gives(again, value)) return { why: "Our figures do not add up to exactly this result, so no formula is shown." };
         const said = below(value, period);
         return { result: write(value, stand.unit, stand.currency), ...(said ? { said: upper(said) } : {}), parts: values.map(({ text, period, place, made, documents }) => ({ text, period, place, made, reports: documents.flatMap((d) => placeOf.get(d) ?? []).sort((a, b) => a - b) })) };
       } catch (error) {

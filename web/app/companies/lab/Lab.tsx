@@ -178,7 +178,7 @@ function Generated({ company, methods, sheet, onStands }: { company: string; met
             <Rail v={v} valuation={shown} old={old} />
             <div className="flex min-w-0 flex-col gap-[var(--card-gap)]">
               <Tabs tab={tab} onTab={setTab} multiples={multiples.some(isDrawn)}>
-                {tab === "summary" ? <Summary valuation={shown} views={views} which={which} bars={bars} implied={implied} old={old} /> : null}
+                {tab === "summary" ? <Summary valuation={shown} views={views} which={which} onCase={v.choose} bars={bars} implied={implied} old={old} /> : null}
                 {tab === "forecast" ? <Forecast valuation={shown} views={views} which={which} old={old} /> : null}
                 {tab === "wacc" ? <Wacc valuation={shown} views={views} which={which} old={old} /> : null}
                 {tab === "dcf" ? <Dcf valuation={shown} views={views} which={which} old={old} /> : null}

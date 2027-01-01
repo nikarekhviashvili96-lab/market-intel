@@ -25,6 +25,7 @@ vi.mock("@/lib/supabase/server", () => ({
           in: (column: string, values: unknown[]) => (wanted.push((row) => values.includes(row[column])), query),
           gte: (column: string, value: string) => (wanted.push((row) => String(row[column]) >= value), query),
           lte: (column: string, value: string) => (wanted.push((row) => String(row[column]) <= value), query),
+          lt: (column: string, value: string) => (wanted.push((row) => String(row[column]) < value), query),
           order: () => query,
           limit: () => query,
           range: async () => found(),
@@ -47,7 +48,7 @@ import * as route from "@/app/api/companies/valuation/route";
 import { SAMPLE, sampleAnswer, wholeAnswer as whole } from "@/e2e/valuation-sample";
 import { readValuation } from "@/lib/companies/valuation";
 import { hasBlock, isCalculation, LONGEST_BODY, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
-import { storedInputs, toldApart } from "@/lib/companies/valuation-inputs";
+import { lastCount, storedInputs, toldApart } from "@/lib/companies/valuation-inputs";
 
 const VECTOR = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-signature.json"), "utf8")) as { letter: string; times: number; time: string; body: string; signature: string };
 const BASE = VECTOR.letter.repeat(VECTOR.times);
@@ -156,7 +157,7 @@ describe("the request and its answer", () => {
     await press();
     expect(sent).toHaveLength(2);
     expect(db.kept).toBe(0);
-    expect(new Set(db.asked)).toEqual(new Set(["companies.valuation_inputs_current: document", "companies.measures_current: close_day, close_price::text", "series: DGS10",
+    expect(new Set(db.asked)).toEqual(new Set(["companies.valuation_inputs_current: document", "companies.measures_current: close_day, close_price::text", "series: DGS10", "core.series: id, currency",
       "markets.price_basis_latest: series_id, observation_date, raw_close::text, split_ratio::text", "companies.company_list: id, cik, name, ticker, kind, accounting_rules", "companies.measures_current: measure_id, fiscal_year, period_end, value::text, segment",
       "companies.quarters_current: company_id, kind, item_id, basis, quarter_start, quarter_end, value::text, close_day, close_price::text"]));
   });
@@ -173,7 +174,7 @@ describe("the request and its answer", () => {
         price_basis_latest: [
           { series_id: "ZZFORG", observation_date: "2025-02-10", raw_close: "90.0000", split_ratio: "1" }, // before the 53 weeks: not read
           { series_id: "ZZFORG", observation_date: "2025-03-03", raw_close: "150.0000", split_ratio: "1" }, { series_id: "ZZFORG", observation_date: "2026-02-27", raw_close: "195.2000", split_ratio: "1" },
-          { series_id: "ZZFORG", observation_date: "2026-03-02", raw_close: "200.0000", split_ratio: "1" }, // after the day of the price: not read
+          { series_id: "ZZFORG", observation_date: "2026-03-02", raw_close: "200.0000", split_ratio: "1" }, // newer than the close the measures were made with: the price
           { series_id: "PONE", observation_date: "2026-02-20", raw_close: "50.0000", split_ratio: "1" }, { series_id: "PONE", observation_date: "2026-02-27", raw_close: "55.0000", split_ratio: "1" },
           { series_id: "OTHER", observation_date: "2026-02-27", raw_close: "1.0000", split_ratio: "1" },
         ],
@@ -201,7 +202,52 @@ describe("the request and its answer", () => {
       });
     });
     it("the company's own closes of 52 weeks, as quoted, and no other day", async () => {
-      expect((await handedBody()).prices).toEqual({ closes: [["2025-03-03", "150.0000", "1"], ["2026-02-27", "195.2000", "1"]] });
+      expect((await handedBody()).prices).toEqual({ closes: [["2025-03-03", "150.0000", "1"], ["2026-02-27", "195.2000", "1"], ["2026-03-02", "200.0000", "1"]] });
+    });
+    const market = async () => {
+      expect((await press()).status).toBe(200);
+      const { close, close_day } = (JSON.parse(sent[sent.length - 1].body) as { market: Record<string, string | null> }).market;
+      return [close, close_day];
+    };
+    const basis = (observation_date: string, raw_close: string, split_ratio = "1") => ({ series_id: "ZZFORG", observation_date, raw_close, split_ratio });
+    it("the price is the newest stored close of the ticker with its day, not the close the measures were made with (D-783)", async () => {
+      // the measures were last made with 195.20 of 27 February; a close of 2 March is stored since
+      expect(await market()).toEqual(["200.0000", "2026-03-02"]);
+    });
+    it("no stored close of the ticker: no price, whatever an old measure carries", async () => {
+      db.tables.price_basis_latest = (db.tables.price_basis_latest as { series_id: string }[]).filter((row) => row.series_id !== "ZZFORG");
+      expect(await market()).toEqual([null, null]);
+    });
+    it("the answer says that a price comes only where none is there and the daily update can bring one", async () => {
+      const comes = async () => ((await (await press()).json()) as { price_comes?: boolean }).price_comes;
+      expect(await comes()).toBeUndefined(); // there is a price
+      db.tables.price_basis_latest = [];
+      expect(await comes()).toBe(true); // a ticker whose dollar closes can be stored
+      db.tables.series = [{ id: "ZZFORG", currency: "EUR" }];
+      expect(await comes()).toBeUndefined(); // closes in another currency are never taken
+      db.tables.series = [];
+      db.tables.valuation_inputs_current = [{ company_id: COMPANY, document: { ...(SAMPLE.ZZFORG.request.document as object), ticker: null } }];
+      expect(await comes()).toBeUndefined(); // no ticker: no series of closes
+    });
+    it("a split after the document's last count of shares: the last close before it, with its own day", async () => {
+      // the document's newest count is of 30 January 2026; two shares for one on 2 March
+      db.tables.price_basis_latest = [basis("2026-02-27", "195.2000"), basis("2026-03-02", "100.0000", "2"), basis("2026-03-03", "101.0000")];
+      expect(await market()).toEqual(["195.2000", "2026-02-27"]);
+    });
+    it("a document that names no day of a count (its market value is then made with the fiscal year's average count): a split after the year's end still gives the close before it", async () => {
+      // the state of a company read before a close was stored: no cover count, no dated counts; the newest fiscal year ends on 31 December 2025
+      const { document } = SAMPLE.ZZFORG.request as { document: Record<string, unknown> };
+      db.tables.valuation_inputs_current = [{ company_id: COMPANY, document: { ...document, cover_shares: null, cover_day: null, counts: [] } }];
+      db.tables.price_basis_latest = [basis("2026-02-27", "195.2000"), basis("2026-03-02", "100.0000", "2"), basis("2026-03-03", "101.0000")];
+      expect(lastCount({ ...document, cover_day: null, counts: [] })).toBe("2025-12-31");
+      expect(await market()).toEqual(["195.2000", "2026-02-27"]);
+    });
+    it("a document with no count and no year names no day", () => {
+      for (const none of [null, {}, { years: [] }, { years: [{ end: 5 }], counts: [{ day: "soon" }] }]) expect(lastCount(none)).toBeNull();
+    });
+    it("the daily closes cannot be read: the close the stored measures were made with stands", async () => {
+      db.tables.price_basis_latest = null;
+      expect(await market()).toEqual(["195.20", "2026-02-27"]);
     });
     it("the company's own five fiscal years: the yearly measures, the closes of the week up to each year end, the splits, the quarters", async () => {
       const year = (measure_id: string, fiscal_year: number, more: object = {}) => ({ company_id: COMPANY, basis: "fiscal year", measure_id, fiscal_year, period_end: `${fiscal_year}-12-31`, value: "5000000", segment: null, close_day: null, close_price: null, ...more });
