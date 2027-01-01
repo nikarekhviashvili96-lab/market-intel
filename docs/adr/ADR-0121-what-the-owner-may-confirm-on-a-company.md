@@ -38,7 +38,8 @@ one question before deleting."
 
 ## Decision
 
-1. The site may also write, for the owner alone: a company's kind; its registered and its main country; that one line of one
+1. The site may also write, for the owner alone: a company's kind; its registered and its main country (the main country is
+   never set without his confirmation; until then the program's proposal is shown and used, marked "not confirmed yet"); that one line of one
    company, under the company's own name, is one of our lines; for a figure taken from a PDF, his confirmation or his correction.
 2. **Each is a new row of its own, with the time and what the program had found.** Nothing the program read is changed or deleted.
    The newest choice wins, and a later run of the program never overwrites it.
@@ -68,9 +69,16 @@ one question before deleting."
     - **Its name is kept apart,** in rows of their own that are only added; the newest is the name shown. A rename so changes nothing
       of the valuation.
     - **The owner alone may delete a kept valuation of his own,** by his press and after one question, as he deletes a report of
-      Research: the row and its names are then gone. No job, rule, renewal or limit deletes one. This is the one place in this record
-      where a row of the owner's choice can go; it is his own act on his own record, and nothing the program read is touched by it
-      (point 2 stands).
+      Research: the row and its names are then gone. No job, rule or renewal deletes one, and **no limit stops the keeping or
+      makes room by deleting**: every "Generate" that succeeds is kept; the library says how much space the kept valuations take
+      and warns from a stated level of the database's limit; a result the database refuses is shown as a fault, never dropped in
+      silence.
+      **What this deletion replaces, for kept valuations alone** (the owner's order D-788, point 5, of 1 January 2027, which is
+      later than both): the intent's "Never, in any stage of Companies … any deletion of data other than the automatic deletion
+      of uploaded PDFs" (owner, 28 December 2026), and approved SPEC-0027 §4m, "A row is never changed and never deleted by the
+      site", of which "never changed" stays whole. Everywhere else both stand: nothing the program read and no other choice of
+      the owner is deleted (point 2). The intent's line is corrected when the intent is next reopened; accepting this record is
+      the owner's word that his later order holds until then.
     - The card on the company's page and the library show a row's values with its date and calculate nothing. An opened kept
       valuation shows its kept result and is not calculated again. Today's valuation in the lab reads no kept row. Only "Renew"
       reads one: of it the values the owner typed, to make a new row with today's price, report, rates and rules; the old row stays.
@@ -118,6 +126,8 @@ anything is built (PLAN-0019, T8a).
 - An accepted rule changes in one point (point 14). A stored value can grow old: so each one is shown only with its date and its price, and
   never where today's valuation stands.
 - A wrong confirmation is the owner's own and can be taken back with a new one.
+- One more deletion exists in Companies beside the uploaded PDFs': a kept valuation, by the owner's own press (point 11). A deleted
+  one cannot be brought back.
 - A company deleted from the list keeps its choices, as it keeps its figures.
 
 ## Verification

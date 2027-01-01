@@ -23,6 +23,13 @@ prepare so that the branches do not collide." So, from the hour of his three app
 own, also during the freeze; nothing of this plan is merged, and no migration of it is applied anywhere, before he has seen the
 newsletter of 3 January 2027; after that the branches are merged one by one in the order of §1, "One order".
 
+**No branch of any kind is merged after 16:00 Tbilisi time on 1 January 2027 before he has seen the issue of 3 January:** not of
+this plan, and not of the work that stands before it.
+
+**The order of building** (his order of 1 January, 14:00, with D-785, D-786 and D-788): the fallbacks; the kept valuations; the
+moving river; the fresh look at the ten companies with the eight other companies; then stage 3 from the top of "One order". A
+step that waits for him does not hold up the next one.
+
 **His approval of this plan starts neither "Deep analysis", nor the investment memo, nor Monte Carlo** (his answer 8: "I decide
 later, separately. My approval of SPEC-0028 is NOT a yes to start them."). Their tasks stand in §2b, marked "not approved,
 decided separately"; no task of the order waits for one of them.
@@ -33,7 +40,7 @@ Kept valuations come first, by the owner's order of 1 January 2027 (D-788): "ORD
 river." Then two proofs, because two things are not known: which figures of US banks the SEC's data holds, and whether the
 source for "Other" can be read every night without breaking off. Then what every part rests on: the kind and the countries of
 a company. Then the sources in his order (answer 1): "the foreign companies that report to the SEC first, then Europe and the UK
-with Lion Finance, then the rest. Korea: yes, later." The banks' page is built beside them, for they meet in Lion Finance. The
+with Lion Finance, then the rest. Korea: yes, later." The banks' page comes after Lion's figures are read, for it is proved on Lion. The
 banks' valuation is built like stage 2's: the engine alone first, proved by the equality of dividends and residual income, the
 page after it. "The PDF upload comes last" (answer 6).
 
@@ -49,8 +56,15 @@ The model session that reads a PDF gets its own record before T7, as ADR-0119, p
   bank, "whose method comes later". Stage 3 is that method: T4 gives each input of a bank its suggestion, and closes the gaps
   that the specification's §4c names, in D-785's fixed order and with its sentence beside the field. D-785's branch touches
   the rules of the suggestions and their settings; T4 and T9b are merged after it, or after the owner has said no to it.
-- **The branch `saved-valuations` exists** (commit 4e803957): "Save my case" with inputs only, a migration that is applied
-  nowhere, and beside it the river's and the print's commits that wait to be merged. T9 goes on from it.
+- **The branch `saved-valuations` exists** (commit 4e803957), ten commits ahead of main. Checked with git on 1 January 2027: its
+  first five (the cash river on the company's page, "Money flow", "Save as PDF" and their repairs: 4cbb5c8b, d7423930, 475361f7,
+  1cd59215, aaf02695) are **on main already by content**, through #424, #426 and #427; of their files only
+  `web/lib/companies/cash-river.ts` and `web/e2e/companies-lab-print.spec.ts` still differ from main, by a few lines that main
+  has changed since. Its last five (fad470f3, d8724c2e, c51a012d, 354a55f0, 4e803957) are "Save my case" with inputs only and
+  a migration that is applied nowhere; none of that is on main. **So the kept valuations are carried alone onto a fresh branch
+  from main:** the files of those five commits, nothing of the river or the print, and the old branch is left as it is. The
+  owner named the branch `saved-valuations`; the fresh one takes that name only if he says the old one may go, else a name
+  beside it, and he is told which.
 
 ### What fits, said honestly
 
@@ -75,27 +89,33 @@ US, and any company that no source covers.
 
 ### One order
 
-This is the only order in this plan. **Built from the top; merged in this order, one by one; cut from the bottom:** when time is
-short, the lowest place that is not yet built falls first, whole. A place may be *built* before the place above it is merged,
-on a branch of its own, unless the last column says that it must wait.
+This is the only order in this plan. **Built from the top; merged in this order, one by one,** and none before the owner has
+seen the issue of 3 January. A place may be *built* before the place above it is merged, on a branch of its own, unless the
+last column says that it must wait. **Nothing the owner ordered is cut without his word** ("If time is short", below).
+
+The list begins with the work that stands before this plan. The rows A, C and D are not this plan's tasks; they are here
+because their branches touch the same files and are merged in the same row of merges.
 
 | Place | Task | What | Files it touches | Stands on | Must wait for a merge? |
 |---|---|---|---|---|---|
-| 1 | T9a | Kept valuations: the tables, the access, the deletion | `supabase/migrations/…_saved_valuations.sql` (rewritten on the branch, applied nowhere), `tests/db/test_companies_kept_valuations.py` | main | no. Branch `saved-valuations` |
-| 2 | T9b | Keeping the whole result at "Generate" and "Save my case"; "the same"; the form's version | `web/lib/companies/saved-valuations.ts`, `saved-load.ts`, `web/app/companies/saved-actions.ts`, `web/app/api/companies/valuation/route.ts`, `ingest/valuation/lab.py` | T9a | same branch; **merged after D-785's branch,** which changes what a request holds |
+| A | D-785 | The fallbacks: a suggestion for every input of the valuation. **Waits for the owner's yes to its rules** | `ingest/valuation_inputs/rules.py`, `settings.json`, the request's fields, `web/lib/companies/valuation-inputs.ts` | main | no; it is the first merge, or none if he says no |
+| 1 | T9a | Kept valuations (D-788): the tables, the access, the deletion | `supabase/migrations/…_saved_valuations.sql` (carried onto the fresh branch and rewritten there, applied nowhere), `tests/db/test_companies_kept_valuations.py` | main | no. A fresh branch from main |
+| 2 | T9b | Keeping the whole result at "Generate" and "Save my case"; "the same"; the form's version | `web/lib/companies/saved-valuations.ts`, `saved-load.ts`, `web/app/companies/saved-actions.ts`, `web/app/api/companies/valuation/route.ts`, `ingest/valuation/lab.py` | T9a | same branch; **merged after row A,** which changes what a request holds |
 | 3 | T9c | The library, the opened kept valuation, the card, the print of a kept one, rename and delete | the Valuation tab's page and `web/app/companies/lab/`, `CompanyView.tsx`, `web/lib/companies/lab-paper.ts`, `list.ts` | T9b | same branch |
 | 4 | T9d | "Renew" and the comparison | `ingest/valuation/lab.py`, `ingest/valuation/engine.py`, `web/app/companies/lab/`, `tests/test_valuation_renew.py` | T9b, T9c | same branch |
+| C | D-783 C | The moving river | `web/lib/companies/cash-river.ts`, `web/app/companies/CashRiver.tsx`, `web/app/globals.css` | main | no |
+| D | D-784, D-786 | The fresh look at the ten companies, with the eight other companies by the proof way that stores nothing: a table of faults by cause. Repairs that follow from it are branches of their own | none by itself; its repairs are named when the table is there | rows A and C | **yes, row A** (it tests the fallbacks) |
 | 5 | T0 | The two proofs | one new workflow file, `docs/domain/` | main | no; part (c) waits for the secret |
 | 6 | T1 | What a company is | a migration, `ingest/companies/industries.py`, `registry.py`, `listings.py`, `web/lib/companies/search.ts`, `list.ts`, `CompanyList.tsx`, `AddCompany.tsx` | main | `list.ts`: **after place 3** |
 | 7 | T2a | The door and foreign companies at the SEC | `ingest/companies/sec.py`, `figures.py`, `store.py`, a new folder for the sources, a new IFRS mapping file beside `us_gaap.json`, `web/lib/companies/load.ts` | T1 | **yes, T1** (the kind and the countries are columns it writes) |
-| 8 | T4 | The banks' engine, alone | a new module in `ingest/valuation/`, the bank's rules in `ingest/valuation_inputs/` (`rules.py`, `settings.json`), `tests/test_valuation_banks.py` | main | **after D-785's branch** (`rules.py`, `settings.json`); built at once |
-| 9 | T3 | The banks' measures and page | `ingest/companies/measures.py`, `measures.json`, `playbooks/`, `web/lib/companies/playbooks`, `CompanyView.tsx` | T1 | **yes, T1;** `CompanyView.tsx`: after place 3 |
-| 10 | T2 | filings.xbrl.org, with Lion Finance | a new module behind the door, the IFRS mapping file, `.github/workflows/companies.yml`, a migration for the confirmed own-name lines | T2a | **yes, T2a** (the door and the mapping file) |
-| 11 | T5 | The banks' valuation on the page | `web/app/companies/lab/`, `web/lib/companies/valuation.ts`, `valuation-inputs.ts`, `valuation-service.ts`, the valuation's route | T3, T4, T9 | **yes: places 4, 8 and 9** |
-| 12 | T6 | Compare and peers for unlike companies | `web/lib/companies/compare.ts`, `peers.ts`, `web/app/companies/compare/`, the rates (`ingest/ecb.py`; a migration only if T0 (b) finds no stored rates) | T3 | yes, place 9 |
+| 8 | T4 | The banks' engine, alone | a new module in `ingest/valuation/`, the bank's rules in `ingest/valuation_inputs/` (`rules.py`, `settings.json`), `tests/test_valuation_banks.py` | main | **after row A** (`rules.py`, `settings.json`), and after the owner's yes to the rules for a bank's return and growth of loans when its own years give nothing (the table below); built meanwhile |
+| 9 | T2 | filings.xbrl.org, with Lion Finance | a new module behind the door, the IFRS mapping file, `.github/workflows/companies.yml`, a migration for the confirmed own-name lines | T2a | **yes, place 7** (the door and the mapping file) |
+| 10 | T3 | The banks' measures and page, proved on one US bank and on Lion | `ingest/companies/measures.py`, `measures.json`, `playbooks/`, `web/lib/companies/playbooks`, `CompanyView.tsx` | T1, T2 | **yes, places 6 and 9** (Lion's figures come with T2); `CompanyView.tsx`: after place 3 |
+| 11 | T5 | The banks' valuation on the page | `web/app/companies/lab/`, `web/lib/companies/valuation.ts`, `valuation-inputs.ts`, `valuation-service.ts`, the valuation's route | T2, T3, T4, T9 | **yes: places 4, 8, 9 and 10** |
+| 12 | T6 | Compare and peers for unlike companies | `web/lib/companies/compare.ts`, `peers.ts`, `web/app/companies/compare/`, the rates (`ingest/ecb.py`; a migration only if T0 (b) finds no stored rates) | T3 | yes, place 10 |
 | 13 | T6a | Peers from the whole world | `web/lib/companies/peers.ts`, `peer-set.ts`, `ingest/companies/peer_score.py`, `tests/db/test_companies_peers.py` | T2a, T6 | **yes, place 12** (`peers.ts`) |
 | 14 | T13 | "How it works", for "Calculation" | a new module beside `ingest/valuation/`, one kept file in `web/lib/`, `web/app/companies/lab/` | main | after place 11 (the lab's files) |
-| 15 | T10 | The cash river on the company's page: what today's "moving river" leaves to do | `web/lib/companies/cash-river.ts`, `web/app/companies/CashRiver.tsx` | the river's branch of today | after that branch |
+| 15 | T10 | The cash river on the company's page: only what the river on main (#424 to #427) and row C leave of REQ-2849; if they leave nothing, this place is ticked with that finding and no branch | `web/lib/companies/cash-river.ts`, `web/app/companies/CashRiver.tsx` | row C | **yes, row C** (the same two files) |
 | 16 | T11 | "Multiples", "Money flow", the methods' own workings | `ingest/valuation_inputs/beside.py`, `web/app/companies/lab/` | T10 | yes, places 14 and 15 |
 | 17 | T12 | The whole valuation as PDF | `web/lib/companies/lab-paper.ts`, `web/app/companies/lab/on-paper.ts` | T11, T9c | yes, place 16 |
 | 18 | T2b | Korea's database | one new module behind the door | T2a | no; waits for the owner's key |
@@ -105,19 +125,31 @@ on a branch of its own, unless the last column says that it must wait.
 The files are named from what lies in the repository on 1 January 2027; a builder's first act in each task is to list the
 files it will change, and a task that finds a file of an unmerged earlier place among them stops and says so.
 
-**What can be built at once, side by side, without touching the same files:** T9 (one branch), T0, T1 and T4. T2a and T3 are
-built on branches that start from T1's branch and are merged after it.
+**The order of building** is the table's, from the top: row A, places 1 to 4, row C, row D, then place 5 and on. Two builders
+work at one time at most. Beside the place whose turn it is, a second builder may take the next place that touches none of its
+files and waits for no merge: T0, T1 and T4 are such places. T2a, T2 and T3 are built on branches that start from the branch of
+the place they stand on, and are merged after it.
 
-**Inside a place that stays, these parts go before the place itself does,** in this order: the river's movement and "Play" (the
-still picture and the table stay); in T11, "Money flow"; in T5, what the price implies for banks, then the slider for a lasting
-advantage; in T2, the companies beyond Lion and four large ones. **Never of T9:** the owner's order names each of its six points.
+**If time is short: the one list of what could be left out.** This is the only such list; the specification points here.
+**Nothing the owner ordered is cut without his word.** When a place cannot be finished, it is not dropped: he is told what is
+missing and what it costs, and asked. The order in which he would be asked, first to last:
 
-**Never cut:** the comparison with printed figures; the audit checks; the equality tests of the engines; both reviews; the test
-of the deletion; the check of every number and quote; the test that the river adds up at every point; the test that keeps "How
-it works" true; the tests that a kept valuation cannot be changed and that the parts of a comparison add up exactly.
+1. the PDF upload (place 20), whole: "The PDF upload comes last";
+2. the round for looks (place 19);
+3. Korea's database (place 18): "Korea: yes, later";
+4. inside T11, "Money flow" in the lab;
+5. inside T5, what the price implies for banks, then the slider for a lasting advantage;
+6. inside T2, the companies beyond Lion Finance and four large ones;
+7. inside T10, the river's movement and "Play" (the still picture and the table stay).
+
+Never asked for, because never left out: anything of T9 (his order names each of its six points); the comparison with printed
+figures; the audit checks; the equality tests of the engines; both reviews; the test of the deletion of an uploaded PDF; the
+check of every number and quote; the test that the river adds up at every point; the test that keeps "How it works" true; the
+tests that a kept valuation cannot be changed and that the parts of a comparison add up exactly; a suggestion for every input
+of a bank.
 
 **Moving is not cutting.** A place that is not ready when its turn to merge comes is merged later, in its rank among what is
-ready; only what the list above names is cut, and only from the bottom.
+ready.
 
 ### The migrations, in their order
 
@@ -126,7 +158,7 @@ migrations from main, as today; a branch proves its migration on the test databa
 
 | Order | Task | What it adds | Note |
 |---|---|---|---|
-| 1 | T9a | the kept valuations, their names, the function that deletes one | the branch's file `20270101000100_spec0027_saved_valuations.sql` was applied nowhere and is rewritten there. The new table asks for the owner's yes after the security review (SPEC-0027 REQ-2729) |
+| 1 | T9a | the kept valuations, their names, the function that deletes one | the old branch's file `20270101000100_spec0027_saved_valuations.sql` was applied nowhere; it is carried onto the fresh branch and rewritten there. The new table asks for the owner's yes after the security review (SPEC-0027 REQ-2729) |
 | 2 | T1 | kind, registered and main country, with the owner's confirmations | before every other of stage 3 |
 | 3 | T2 | the owner's confirmation of a company's own-name lines | after 2 |
 | 4 | T6 | stored exchange rates, **only if** the proof T0 (b) finds none | after 2 |
@@ -140,16 +172,18 @@ merging; if two were named out of that order, the later one is renamed before it
 | What he does | The exact moment | What goes on meanwhile |
 |---|---|---|
 | `/approve spec 0028`, `/approve adr 0121`, `/approve plan 0019` | now; nothing is built before | the fallbacks and the moving river of today's orders, which are not this plan's |
-| He looks at the issue of 3 January | before the first merge of this plan | every place is built and reviewed on its branch |
+| He looks at the issue of 3 January | before the first merge of any branch after 16:00 of 1 January | every row and place is built and reviewed on its branch |
+| His yes to the rules of the fallbacks (D-785), with the table of the ten companies | before row A is merged | places 1 to 4 are built from main; T9b and T4 are merged after row A |
+| **His yes to two rules that D-785 must give for a bank:** what stands in for the return on tangible equity, and what for the growth of loans, when the bank's own years give nothing usable (the industry's average, then the market's, each marked "Weak"), and whether Bear and Bull are then made around the stand-in | before T4 is merged (place 8). The rules are proposed to him in one table with D-785's, or in one of their own when T4's engine stands | T4 is built and reviewed meanwhile with the gaps named on the page; T0, T1, T2a, T2 and T3 go on |
 | The contact address for filings.xbrl.org as a secret (answer 2), **if** the SEC's job does not hold it in a form the new job can use; set by him on GitHub, never in the chat | before T0 (c), the first request of a job to that source | T0 (a) and (b), T1, T2a, T4, T9 |
 | His yes to the new table of kept valuations, after its security review | before T9's branch is merged | T0, T1, T4 |
-| His confirmation of a company's main country (answer 3: "confirmed by me once"), on the company's page | in T1, when the table of AC-2806 is shown to him; for each company once, when it is added | T2a, T3 and T4 are built on made-up and US companies; an unconfirmed company shows "main country to be confirmed" and is not held up |
-| His confirmation of Lion's own-name lines (customer loans, cost of risk) | in T2, when Lion's figures stand beside the printed ones | T3 for US banks, T4, T6 |
+| His confirmation of a company's main country (answer 3: "confirmed by me once"), on the company's page | in T1, when the table of AC-2806 is shown to him; for each company once, when it is added. Lion Finance alone is confirmed by his approval of the specification (REQ-2807) | nothing is held up: until his press the proposed country is shown and used, marked "not confirmed yet" at the field and at a bank's value (AC-2859) |
+| His confirmation of Lion's own-name lines (customer loans, cost of risk) | in T2, when Lion's figures stand beside the printed ones | T4; T3 is built on one US bank and made-up figures, and is merged after T2 |
 | **His choice at Lion** (answer 4: "I choose when I see Lion"): 0.76 or 1.0 as the Base of a bank outside the US; the country weights seen | in T5, when Lion's valuation is on the page with both values | T6, T6a, T13; T5 is merged with 0.76 as Base and 1.0 beside it, and his choice is one setting changed afterwards |
 | The key of Korea's OpenDART, registered by him and set as a secret | before T2b | every place above and below it |
 | The round for looks | in T16 | T7's decision record |
 | A decision record on the session that reads PDFs; a private storage place; the first automatic deletion; his word whether that session waits for his reading of the first Research report | before T7 | nothing: it is the last place |
-| The intent, when it is next reopened (the SARAS way in; for §2b, the committee and a view on the price) | not urgent | everything |
+| The intent, when it is next reopened: its line "any deletion of data other than the automatic deletion of uploaded PDFs" gets the owner's own deletion of a kept valuation beside it (D-788 point 5; the specification's §3 and ADR-0121 point 11 carry the difference until then); the SARAS way in; for §2b, the committee and a view on the price | not urgent; he knows of the deletion before he approves (the head of the specification) | everything |
 
 ## 2. Tasks
 
@@ -157,17 +191,22 @@ Each task writes its failing test first, is one pull request, is merged on green
 order. No task installs a package. Everything that calculates or maps is built and reviewed by the strongest model, the rest by
 the second.
 
-- [ ] T9 — **Kept valuations: a dated library** (the owner's order D-788 and his answer 7). One branch, `saved-valuations`, as
-  he ordered; four steps, each reviewed before the next, merged after he has seen the issue of 3 January and has said yes to
-  the table. (REQ-2846, REQ-2847, REQ-2856 to REQ-2862; AC-2843, AC-2852 to AC-2858)
+- [ ] T9 — **Kept valuations: a dated library** (the owner's order D-788 and his answer 7). One branch, fresh from main, onto
+  which the "Save my case" files of the old branch `saved-valuations` are carried alone (§1); four steps, each reviewed before
+  the next, merged after he has seen the issue of 3 January and has said yes to the table. (REQ-2846, REQ-2847, REQ-2856 to
+  REQ-2862; AC-2843, AC-2852 to AC-2858)
   - T9a — the tables by a migration that only adds: the result's row that nobody can change; the names apart; the one
-    function by which the owner deletes his own; the fingerprint that refuses "the same" twice; the limits. Security review.
+    function by which the owner deletes his own; the fingerprint that refuses "the same" twice. No limit on how many are kept.
+    Security review.
   - T9b — a row at "Generate" and at "Save my case" with a name; nothing at a slider's move; nothing when "Generate" fails;
     the whole result with the request and the version of its form; a kept sample of the form with the test that guards it.
     The size of the first real rows is measured in the database and written into the specification's §4j.
-  - T9c — the library on the Valuation tab and the same list in a company's lab; the opened kept valuation with its line of
-    two dates, which calls no service; the card; rename; delete with one question; "Save as PDF" of a kept one.
-  - T9d — "Renew" and the comparison: the engine's path of five steps and its exact sum, by the strongest model, with a
+  - T9c — the library on the Valuation tab and the same list in a company's lab, with the space the kept valuations take and
+    the warning from the stated level of the database's limit; the opened kept valuation with its line of two dates, which
+    calls no service; the card; rename; delete with one question; "Save as PDF" of a kept one; the shown fault when a
+    valuation could not be kept.
+  - T9d — "Renew" and the comparison: the engine's path of five steps (rules; price; report; rates and market tables; his
+    inputs), the list that gives every field of the request one step, the peers beside the sum, and the exact sum, by the strongest model, with a
     correctness review by a session that did not write it; a typed value that no longer fits.
 
   — verify: `tests/db/test_companies_kept_valuations.py`, `tests/test_valuation_renew.py`,
@@ -197,7 +236,7 @@ the second.
   REQ-2816; AC-2802 to AC-2805, AC-2814) — verify: `tests/test_companies_other.py`; the comparison with five printed reports
 - [ ] T2b — **A country's official database**: Korea first ("Korea: yes, later"), when the owner has the key. One module, no change elsewhere. (REQ-2831, REQ-2832) — verify:
   `tests/test_companies_korea.py`; Samsung against print
-- [ ] T3 — **The banks' measures and page**, US and Other. (REQ-2808; AC-2808) — verify: `tests/test_companies_banks.py`; hand-worked cases;
+- [ ] T3 — **The banks' measures and page**, US and Other. After T1 and T2: it is proved on Lion's figures, which T2 reads. (REQ-2808; AC-2808) — verify: `tests/test_companies_banks.py`; hand-worked cases;
   one US bank and Lion against print
 - [ ] T4 — **The banks' engine, alone.** Residual income in the currency of the bank's accounts, dividends beside it, the
   return falling to the cost of equity by year ten; the cost of equity with beta 0.76 as Base and as a driver, the second value
@@ -206,7 +245,7 @@ the second.
   for each gap named there before the task is called finished. Its formulas are worked a second time by somebody who has not
   seen the code. (REQ-2809, REQ-2810; AC-2809, AC-2810) — verify: `tests/test_valuation_banks.py`
 - [ ] T5 — **The banks' valuation on the page**, with the working and the sliders, beta among them, and for a bank outside the
-  US the value at 1.0 beside Base with what it does to the value. Waits for T3, T4 and T9. (REQ-2809, REQ-2810, REQ-2853; AC-2809, AC-2848) — verify:
+  US the value at 1.0 beside Base with what it does to the value; an unconfirmed main country marked at the field and at the value. Waits for T2, T3, T4 and T9. (REQ-2806, REQ-2809, REQ-2810, REQ-2853; AC-2809, AC-2848, AC-2859) — verify:
   `web/e2e/companies-banks.spec.ts`; the owner reads Lion and one US bank before it is called finished, and chooses at Lion
 - [ ] T6 — **Compare and peers.** Banks with banks; the line for unlike rules, currencies and kinds; money amounts in US
   dollars; the group filter. (REQ-2811; AC-2811) — verify: `web/tests/companies-compare-kinds.test.tsx`
@@ -310,15 +349,15 @@ the strongest model; the security review of T8b, T8c and T15c always.
 | A wrong mapping gives a right-looking figure | printed figures typed in by another; checks; own names confirmed by the owner | the line's mapping gets a new version; old rows stay |
 | The rule calls a company a bank that is none | code and accounts must agree; otherwise the owner confirms | he corrects it on the page |
 | Two branches change one file | the one order names the files and the merges to wait for; a builder lists its files first | the later branch is brought up to main before its merge, by its own builder, and reviewed again |
-| Kept valuations fill the free database | the measured size, the limit, the space shown in the library | the owner deletes; nothing is deleted for him |
+| Kept valuations fill the free database | the measured size; the space shown in the library; the warning from the stated level; no limit that stops the keeping | the owner deletes; nothing is deleted for him; a valuation that could not be kept is shown as a fault |
 | An old kept valuation no longer opens after a change of the page | the version of the form, a kept sample of each, the test that guards them | the change of the page is taken back; no kept row is touched |
 | A bank's input has no suggestion | the table of the specification's §4c; the test that three made-up banks get their three values untouched | the page names the input; no value is shown |
-| Time | the one order | scope falls in that order; no check falls |
+| Time | the one order | the owner is asked, in the order of "If time is short"; nothing he ordered falls without his word, and no check falls |
 | The river draws a sum that is not the report's | the test of every point, for every stored year | "Where the cash went" stays in its place |
 
 ## 6. Done when
 
-Every task of §2 that did not fall is ticked and the fallen ones are named below with the date; every gate is green; the owner has
+Every task of §2 is ticked, but for what the owner himself took out, which is named below with the date and his words; every gate is green; the owner has
 opened Lion Finance and one US bank on the site and found no unexplained difference from the printed reports, and has opened a
 kept valuation after a change of the price and found it as it was on its day. §2b is no part of "done".
 
@@ -328,6 +367,7 @@ kept valuation after a change of the price and found it as it was on its day. §
 
 ## Change history
 
+- 0.8 — 2027-01-01 — after the spec reviewer's one look (not looked at again): T2 (Lion) before T3, T5 waits for both; the list of merges begins with the work before this plan (the fallbacks, the moving river, the fresh look) and no branch merges after 16:00 of 1 January before the issue of 3 January is seen; the order of building; the kept valuations carried alone onto a fresh branch, the river's and the print's commits being on main already; one list of what could be left out, and nothing cut without the owner's word; no limit on kept valuations; the owner's table names the fallbacks for a bank's return and growth of loans, the intent's line on deletion, and the mark "not confirmed yet".
 - 0.7 — 2027-01-01 — the owner's answers of that day: stage 3 starts with his approval, built on branches during the freeze, nothing merged before the issue of 3 January; the one order with the files of each place, what it stands on and the merges it waits for; the migrations' order; what waits for the owner, when, and what goes on meanwhile; the sources in his order; beta as a driver with 1.0 beside it; a suggestion for every input of a bank; the PDF upload last; T8, T15, T14 and T6b moved to §2b, "not approved, decided separately"; T9 rewritten as the dated library of kept valuations in four steps (D-788), first in the order; the draft's dated table is gone. Not reviewed yet.
 - 0.6 — 2026-12-31 — after the second review: T6a has one rank (place 3; it moves behind 12 January first and is not cut); T2b and T6b stand after the memo in the dated table; no memo before the passed exam.
 - 0.5 — 2026-12-31 — after the review of 0.4: one order only, the dated table follows it; T11 with the methods' own workings and the own multiples; Monte Carlo's one number and one fallback; the exam in the small form first.
