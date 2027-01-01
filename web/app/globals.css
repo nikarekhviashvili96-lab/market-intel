@@ -1204,6 +1204,10 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
 .river-on.river-run .river-bar::after {
   animation-play-state: running;
 }
+/* without this a light that is just fading in would go on for its 600 ms after "Pause": the default, `all`, keeps a running fade */
+.river-streak {
+  transition: none;
+}
 .river-run .river-streak {
   transition: opacity 600ms;
 }

@@ -176,6 +176,33 @@ test("Play runs through the years with smooth widths and Pause stops everything;
   await expect(figure).not.toHaveAttribute("data-motion", /./);
 });
 
+test("Pause also stops a light that is just fading in with a new year", async ({ page }) => {
+  await logIn(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/companies/ZZTOOL");
+  const river = card(page);
+  await expect(river.getByTestId("river-pause")).toBeVisible();
+  await page.waitForLoadState("networkidle"); // the page has its full height and the river's own code
+  await back(river);
+  await expect.poll(() => moving(river), { timeout: 12_000 }).toBeGreaterThan(0); // it has been seen, and something moves
+  await settled(river); // it is built, and the current runs
+  await expect(river.locator("figure").first()).toHaveClass(/river-run/);
+  const fading = () => river.evaluate((root) => root.getAnimations({ subtree: true }).filter((a) => a instanceof CSSTransition && a.playState === "running").length);
+  // the fade and the press in one go, so that a slow machine and a fast one see the same moment
+  const before = await river.evaluate((root) => {
+    const light = root.querySelector<SVGElement>(".river-streak")!;
+    void getComputedStyle(light).opacity; // the browser knows where the fade begins
+    light.style.opacity = "0";
+    const begun = light.getAnimations().filter((a) => a instanceof CSSTransition).length;
+    root.querySelector<HTMLElement>('[data-testid="river-pause"]')!.click();
+    return begun;
+  });
+  expect(before).toBe(1); // it does fade while the river runs
+  await expect(river.getByTestId("river-pause")).toHaveAttribute("aria-disabled", "true");
+  expect(await fading()).toBe(0);
+  expect(await moving(river)).toBe(0);
+});
+
 for (const width of [1440, 375]) {
   test(`the river builds itself once when it comes into view, to the exact figures and without moving the page; ${width} px`, async ({ page }) => {
     await logIn(page);
