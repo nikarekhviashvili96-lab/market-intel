@@ -556,6 +556,26 @@ the first's.
 - The samples' margins are as filed, and the site's leave out gains on disposals.
 - The groups do not ask for size or industry. In the study of the range industry added nothing and size little.
 
+## 14. Analysts' forecasts: what may be stored, and how often they came true (read 2027-01-01)
+
+**No free source was found that gives both revenue and operating income and clearly allows storing them.** So the owner types the
+figures, and the page marks them "my source" ([[SPEC-0029-companies-page-of-the-views]]).
+
+- Alpha Vantage, terms (https://www.alphavantage.co/terms_of_service/): "for personal, non-commercial use"; nothing on
+  storing. Revenue with low, high and number of analysts; no operating income.
+- StockAnalysis, terms of 27 December 2026 (https://stockanalysis.com/terms-of-use/): "for personal, manual use via the web browser or
+  mobile app"; "you can use snippets of the content as long as you do not modify the content and clearly state where you got it from."
+  Which forecasts it shows was not read.
+- Twelve Data, terms of 28 November 2026 (https://twelvedata.com/terms): "All Data must be deleted within 30 days" after
+  the end of a plan; 329 US dollars a month for the plan that has estimates (https://twelvedata.com/pricing).
+
+**How often sales forecasts were reached.** One year ahead, 25,230 company-years of US companies, 2002 to 2016, from the
+smallest to the largest fifth: 29.1, 37.1, 43.3, 50.0 and 53.3% did better than the forecast (Cheng, Chu and Ohlson, accepted version, Table 2A,
+https://ira.lib.polyu.edu.hk/bitstream/10397/94394/1/Cheng_Analyst_Forecasts.pdf). Three years ahead only middles: 7.1% a year
+forecast against 5.7% that came for sales, 13.5 against 5.4% for operating profit, 1997 to 2022 (a fund manager's slides, **not
+reviewed**, page 6, https://www.ivey.uwo.ca/media/rtdj1eoj/persistence-and-predictability-of-growth.pdf). That few analysts
+forecast beyond three years is the owner's statement; it was **not verified**.
+
 ## What this file does not hold
 
 The definitions of our measures (intent §7; the specification), the decision where figures are stored
