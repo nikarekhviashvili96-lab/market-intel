@@ -120,13 +120,20 @@ export function watchView(box: Element, say: (seen: boolean, enough: boolean) =>
   return () => eye.disconnect();
 }
 
-// once for each visit of the page: the page's own <main> is made anew with every visit, and outlives a tab of the lab that was left
-const begun = new WeakMap<Element, Set<string>>();
-const visit = (root: HTMLElement) => root.closest("main") ?? root;
-const named = (root: HTMLElement) => root.dataset.testid ?? "";
-export const hasBuilt = (root: HTMLElement): boolean => begun.get(visit(root))?.has(named(root)) ?? false;
-export const markBuilt = (root: HTMLElement): void => {
-  begun.set(visit(root), (begun.get(visit(root)) ?? new Set<string>()).add(named(root)));
+// What holds for one visit of the page: that the river was built, and that it is paused. A visit is the life of the page's own <main>: it
+// outlives another case and a tab of the lab that was left, and Next may keep it, hidden, for the way back, which is then the same visit.
+type Visit = { built: boolean; paused: boolean };
+const visits = new WeakMap<Element, Record<string, Visit>>();
+function visitOf(root: HTMLElement): Visit {
+  const page = root.closest("main") ?? root;
+  const rivers = visits.get(page) ?? {};
+  visits.set(page, rivers);
+  return (rivers[root.dataset.testid ?? ""] ??= { built: false, paused: false });
+}
+export const hasBuilt = (root: HTMLElement): boolean => visitOf(root).built;
+export const isPaused = (root: HTMLElement): boolean => visitOf(root).paused;
+export const keepPaused = (root: HTMLElement, paused: boolean): void => {
+  visitOf(root).paused = paused;
 };
 
 const all = (root: Element, what: string) => [...root.querySelectorAll<HTMLElement | SVGElement>(what)];
@@ -234,7 +241,10 @@ export type Motion = {
   show: (picture: Picture) => void;
   /** Closed, until enough of it is in view. */
   hold: (picture: Picture) => void;
+  /** The building, which a visit has once. */
   build: (picture: Picture) => void;
+  /** The component goes away or is hidden, its picture perhaps kept for the way back: finished, whatever it was doing. */
+  leave: () => void;
   /** Nothing moves any more: the finished picture, at once. */
   rest: (picture: Picture | null) => void;
 };
@@ -242,11 +252,13 @@ export type Motion = {
 export function riverMotion(root: HTMLElement): Motion {
   let now: Frame | null = null;
   let said = "";
+  let last: Picture | null = null;
   let frame = 0;
   const rest = (picture: Picture | null) => {
     window.cancelAnimationFrame(frame);
     if (picture && root.dataset.motion) settle(root, picture);
     delete root.dataset.motion;
+    last = picture;
     now = picture && finished(picture);
     said = JSON.stringify(picture);
   };
@@ -258,6 +270,7 @@ export function riverMotion(root: HTMLElement): Motion {
       paint(root, picture, now);
     };
     said = JSON.stringify(picture);
+    last = picture;
     root.dataset.motion = kind;
     // the first moment is written before the browser paints, so that the finished picture never flashes
     write(0);
@@ -275,6 +288,7 @@ export function riverMotion(root: HTMLElement): Motion {
   const unlessPaper = (move: (picture: Picture) => void) => (picture: Picture) => (printing()?.matches ? rest(picture) : move(picture));
   return {
     rest,
+    leave: () => rest(last),
     show: unlessPaper((picture) => {
       if (said === JSON.stringify(picture)) return;
       // from a year without a picture there is no width to come from
@@ -282,6 +296,9 @@ export function riverMotion(root: HTMLElement): Motion {
       go("change", now, picture, CHANGE_MS, (_, t) => changing(t));
     }),
     hold: unlessPaper((picture) => go("wait", closed(finished(picture)), picture, Infinity, () => () => 0)),
-    build: unlessPaper((picture) => go("build", closed(finished(picture)), picture, BUILD_MS, building)),
+    build: unlessPaper((picture) => {
+      visitOf(root).built = true;
+      go("build", closed(finished(picture)), picture, BUILD_MS, building);
+    }),
   };
 }

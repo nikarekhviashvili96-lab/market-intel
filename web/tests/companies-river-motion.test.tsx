@@ -3,6 +3,7 @@
 // of it, and whatever ends a movement leaves the picture exactly as the server drew it. The eye's half is e2e/companies-cash-river.spec.ts.
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { Activity } from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -90,6 +91,7 @@ describe("a change of the year", () => {
 
 describe("the river on the page", () => {
   let see: (ratio: number) => void;
+  let [watched, left] = [0, 0];
   let asks: Record<string, { matches: boolean; calls: Set<() => void> }>;
   const query = (what: string) => (asks[what] ??= { matches: false, calls: new Set() });
   const turn = (what: string, on: boolean) => act(() => { query(what).matches = on; query(what).calls.forEach((call) => call()); });
@@ -121,13 +123,14 @@ describe("the river on the page", () => {
 
   beforeEach(() => {
     asks = {};
+    [watched, left] = [0, 0];
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "performance"] });
     vi.stubGlobal("IntersectionObserver", class {
       constructor(call: (entries: object[]) => void) {
         see = (ratio) => act(() => call([{ isIntersecting: ratio > 0, intersectionRatio: ratio, intersectionRect: { height: 0 }, rootBounds: { height: 800 } }]));
       }
-      observe() {}
-      disconnect() {}
+      observe() { watched += 1; }
+      disconnect() { left += 1; }
     });
     vi.stubGlobal("matchMedia", (what: string) => ({
       get matches() { return query(what).matches; },
@@ -252,10 +255,103 @@ describe("the river on the page", () => {
       turn(LESS, false);
       turn("print", false);
     }
-    // the river the lab draws for its document
-    const sheet = render(<CashRiver years={YEARS} what="Year" unit="" paper />);
-    expect(figure(sheet.container).classList.contains("river-run")).toBe(false);
-    expect(button(sheet.container, "pause").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("the river the lab draws for its document never moves in view, where the same river without `paper` does, and takes no building away from it", () => {
+    const main = document.body.appendChild(document.createElement("main"));
+    see = () => undefined;
+    const sheet = render(<CashRiver years={YEARS} what="Year" unit="" paper />, { container: main });
+    see(1);
+    expect([watched, motion(main), figure(main).classList.contains("river-run")]).toEqual([0, undefined, false]);
+    expect(button(main, "pause").getAttribute("aria-disabled")).toBe("true");
+    act(() => { window.dispatchEvent(new Event("beforeprint")); });
+    sheet.rerender(<CashRiver key="screen" years={YEARS} what="Year" unit="" />);
+    see(1);
+    expect([watched, motion(main), figure(main).classList.contains("river-run")]).toEqual([1, "build", true]);
+  });
+
+  it("printing before it came into view, or while it waits, leaves the building for later", () => {
+    for (const before of [0, 0.1]) {
+      const { container, unmount } = mount();
+      see(before);
+      turn("print", true);
+      act(() => { window.dispatchEvent(new Event("beforeprint")); });
+      pass(WAIT_MS + 50);
+      expect(motion(container)).toBeUndefined();
+      expect(drawing(container)).toBe(served(LAST));
+      turn("print", false);
+      see(0);
+      see(1);
+      expect(motion(container), String(before)).toBe("build");
+      unmount();
+    }
+  });
+
+  it("nothing moves and no year passes while the tab is hidden", () => {
+    const tab = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const hide = (hidden: boolean) => act(() => { tab.mockReturnValue(hidden ? "hidden" : "visible"); document.dispatchEvent(new Event("visibilitychange")); });
+    const { container } = mount();
+    see(1);
+    pass(BUILD_MS / 2);
+    hide(true);
+    expect([motion(container), figure(container).classList.contains("river-run")]).toEqual([undefined, false]);
+    expect(drawing(container)).toBe(served(LAST));
+    hide(false);
+    expect(figure(container).classList.contains("river-run")).toBe(true);
+    fireEvent.click(button(container, "play"));
+    hide(true);
+    pass(10_000);
+    expect(figure(container).dataset.year).toBe("y1");
+  });
+
+  it("stops watching the view when it goes away", () => {
+    const { unmount } = mount();
+    expect([watched, left]).toEqual([1, 0]);
+    unmount();
+    expect([watched, left]).toEqual([1, 1]);
+  });
+
+  it("a page that is left in the middle of a movement and comes back stands on the finished picture (Next keeps it hidden)", () => {
+    const main = document.body.appendChild(document.createElement("main"));
+    const page = (mode: "visible" | "hidden") => <Activity mode={mode}><CashRiver years={YEARS} what="Year" unit="" /></Activity>;
+    const { rerender } = render(page("visible"), { container: main });
+    see(1);
+    pass(BUILD_MS / 2);
+    expect(motion(main)).toBe("build");
+    rerender(page("hidden"));
+    expect(motion(main)).toBeUndefined();
+    rerender(page("visible"));
+    see(1);
+    pass(50);
+    expect(motion(main)).toBeUndefined();
+    expect(drawing(main)).toBe(served(LAST));
+    expect(main.querySelectorAll("[data-counting]")).toHaveLength(0);
+    // and in the middle of a change of the year
+    fireEvent.click(main.querySelectorAll("[data-river-year]")[2]);
+    pass(CHANGE_MS / 2);
+    rerender(page("hidden"));
+    rerender(page("visible"));
+    see(1);
+    expect(drawing(main)).toBe(served(2));
+  });
+
+  it("Pause holds for the visit, over another case and a tab that was left, until Play is pressed", () => {
+    const { container, rerender } = mount();
+    see(1);
+    fireEvent.click(button(container, "pause"));
+    for (const next of ["bear", "bull"]) {
+      if (next === "bull") rerender(<div />);
+      rerender(<CashRiver key={next} years={YEARS} what="Year" unit="" />);
+      see(1);
+      pass(BUILD_MS);
+      expect([motion(container), figure(container).classList.contains("river-run")], next).toEqual([undefined, false]);
+      expect(drawing(container)).toBe(served(LAST));
+    }
+    fireEvent.click(button(container, "play"));
+    expect(figure(container).classList.contains("river-run")).toBe(true);
+    rerender(<CashRiver key="base" years={YEARS} what="Year" unit="" />);
+    see(1);
+    expect(figure(container).classList.contains("river-run")).toBe(true);
   });
 
   it("another answer with the same figures changes nothing; a tab that comes back does not build again", () => {

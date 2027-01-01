@@ -9,7 +9,7 @@
 // picture, app/globals.css ("The cash river") the current. The table behind "Table" holds the picture's figures.
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { labelAt, type RiverYear, type Tone } from "@/lib/companies/cash-river";
-import { beforePaper, hasBuilt, markBuilt, riverMotion, roomFor, WAIT_MS, watchView, type Motion } from "@/lib/companies/river-motion";
+import { beforePaper, hasBuilt, isPaused, keepPaused, riverMotion, roomFor, WAIT_MS, watchView, type Motion } from "@/lib/companies/river-motion";
 import { cn } from "@/lib/utils";
 
 const FILL: Record<Tone, string> = { ink: "fill-[var(--ink)]", a: "fill-[var(--line-a)]", b: "fill-[var(--line-b)]", c: "fill-[var(--line-c)]" };
@@ -44,14 +44,17 @@ export default function CashRiver({ years, what, unit, testid = "cash-river", fi
   const figure = useRef<HTMLElement>(null);
   const motion = useRef<Motion>(null);
   const picture = years[Math.min(at, years.length - 1)]?.picture ?? null;
-  const may = seen && open && !still && !paused && !paper;
+  const may = seen && open && !still && !paused;
   const run = playing && may;
   // something moves now, or is about to
   const live = may && picture !== null;
   useEffect(() => {
     const box = figure.current;
+    // on paper it is never told that it is in view, and so never moves
     if (!box || paper) return;
     return watchView(box, (is, much) => {
+      // nothing moves before this first word, so a pause from before another case or tab is known in time
+      setPaused(isPaused(box));
       setSeen(is);
       if (much) setEnough(true);
     });
@@ -63,19 +66,13 @@ export default function CashRiver({ years, what, unit, testid = "cash-river", fi
     // whatever stops the movement leaves the finished picture, never a width or an amount from the middle of the way
     if (!picture || !live) return motion.current.rest(picture);
     if (hasBuilt(box)) return motion.current.show(picture);
-    if (enough) {
-      markBuilt(box);
-      return motion.current.build(picture);
-    }
+    if (enough) return motion.current.build(picture);
     motion.current.hold(picture);
     const wait = window.setTimeout(() => setEnough(true), WAIT_MS);
     return () => window.clearTimeout(wait);
   }, [picture, live, enough]);
-  useEffect(() => beforePaper(() => {
-    if (figure.current) markBuilt(figure.current);
-    motion.current?.rest(picture);
-  }), [picture]);
-  useEffect(() => () => motion.current?.rest(null), []);
+  useEffect(() => beforePaper(() => motion.current?.rest(picture)), [picture]);
+  useLayoutEffect(() => () => motion.current?.leave(), []);
   useEffect(() => {
     if (!run) return;
     const timer = window.setInterval(() => setAt((now) => {
@@ -90,6 +87,7 @@ export default function CashRiver({ years, what, unit, testid = "cash-river", fi
   const year = years[Math.min(at, years.length - 1)];
   const play = () => {
     if (run) return;
+    if (figure.current) keepPaused(figure.current, false);
     setPaused(false);
     if (at === drawn.at(-1)) setAt(drawn[0]);
     setPlaying(true);
@@ -97,6 +95,7 @@ export default function CashRiver({ years, what, unit, testid = "cash-river", fi
   const pause = () => {
     if (!live && !run) return;
     setPlaying(false);
+    if (figure.current) keepPaused(figure.current, true);
     setPaused(true);
   };
   return (
