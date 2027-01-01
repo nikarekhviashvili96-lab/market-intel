@@ -26,6 +26,14 @@ const watch = (done: () => void) => {
   return () => query.removeEventListener("change", done);
 };
 
+/** Brings one slider of the rail into reach from another place of the page, by one press: below a computer's width the sheet is opened first. */
+export function reach(slider: string): void {
+  document.querySelector<HTMLButtonElement>("[data-testid=lab-assumptions]")?.click();
+  const bar = document.querySelector<HTMLInputElement>(`:is([data-testid=lab-rail], [data-testid=lab-sheet]) [data-slider=${slider}] input[type=range]`);
+  bar?.scrollIntoView({ block: "center" });
+  bar?.focus({ preventScroll: true });
+}
+
 export default function Rail(its: Its) {
   const wide = useSyncExternalStore(watch, () => window.matchMedia(WIDE).matches, () => true);
   return wide ? (

@@ -1,6 +1,6 @@
 // What the list of companies says of each (SPEC-0026 REQ-2602, REQ-2622, REQ-2625), from the stored rows.
 import { formatDate } from "@/lib/format";
-import { DAY_FULL, OPEN_MINUTES, OPEN_MS, type CompanyLink, type Said } from "./ask";
+import { DAY_FULL, OPEN_MINUTES, OPEN_MS, type CompanyLink, type CompanySuggestion, type Said } from "./ask";
 import { noIndustry, playbookOf } from "./playbooks";
 import { ALREADY, sameTicker, type CompanyRow, type Listed, type Reading } from "./load";
 
@@ -36,6 +36,10 @@ export const wishState = (reading: Reading | null): { state: string; note: strin
   reading ? { state: STATES[reading.outcome] ?? "Asked for", note: reading.detail } : { state: "Waiting to be read", note: null };
 
 export const linkOf = (company: Pick<CompanyRow, "id" | "name" | "ticker">): CompanyLink => ({ href: `/companies/${encodeURIComponent(company.ticker ?? company.id)}`, name: company.name });
+
+/** The companies of his list as the search field offers them (Compare, and the choice of a company to value). */
+export const mineOf = (companies: CompanyRow[]): CompanySuggestion[] =>
+  companies.map((company) => ({ source: "list", symbol: company.ticker ?? company.id, name: company.name, legal: company.legal, exchange: null, site: { href: linkOf(company).href, ticker: company.ticker } }));
 
 /** The milliseconds a wish without an answer still counts as on its way; 0 when it has taken too long. */
 const leftOf = (asked: string, now: Date): number => Math.max(0, Date.parse(asked) + OPEN_MS - now.getTime());

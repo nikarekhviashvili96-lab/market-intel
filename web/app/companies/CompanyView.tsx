@@ -4,7 +4,9 @@
 // everything else whole behind "More detail": the industry, all years, the statements, the sources, what was restated or not
 // reported, and every check. This is Annual, and the other two periods are ./SheetView. The page shows stored rows and calculates nothing
 // (lib/companies/view.ts) but the shares and one sum of the table of segments (lib/companies/segments.ts); every stored string is a text node, every address passed safeLink.
+import Link from "next/link";
 import { CARD, CARD_GRID, CardBlock } from "@/app/components/CardBlock";
+import { buttonClass } from "@/app/portfolio/ui";
 import { TickerLogo } from "@/app/components/Logo";
 import { KPI_LABEL, KPI_VALUE, SectionCard } from "@/app/components/SectionCard";
 import { checkedLines } from "@/lib/companies/checked";
@@ -37,8 +39,17 @@ function Change({ page: { company, industry } }: { page: Page }) {
   return <IndustryChoice company={company} playbook={industry.playbook} second={industry.second} options={PLAYBOOKS.map((book) => ({ name: book.playbook, title: book.title, about: book.companies }))} none={NONE} />;
 }
 
+/** The way to the company's valuation, at the top of its page beside the name, whatever periods the page stands on (the owner's order of 2027-01-01). */
+export function ValuationLink({ href }: { href: string }) {
+  return (
+    <Link href={href} prefetch={false} className={buttonClass("primary", "shrink-0 print:hidden")} data-testid="open-valuation">
+      Valuation
+    </Link>
+  );
+}
+
 /** What the company is: its logo (the site's own tile, as on every page), name, ticker, industry, its newest report and the day of the last check for a new one. */
-function Head({ page }: { page: Page }) {
+function Head({ page, lab }: { page: Page; /** The address of its valuation; null where it is switched off. */ lab: string | null }) {
   const { industry } = page;
   return (
     <header className="flex items-center gap-3" data-testid="company-head">
@@ -68,6 +79,7 @@ function Head({ page }: { page: Page }) {
           ))}
         </div>
       </div>
+      {lab ? <ValuationLink href={lab} /> : null}
       {page.years.length ? null : <Change page={page} />}
     </header>
   );
@@ -105,13 +117,13 @@ const SECTIONS = { summary: "Summary", business: "Business", quality: "Quality a
 const sectionsOf = (there: Partial<Record<keyof typeof SECTIONS, boolean>>): SectionName[] => (Object.keys(SECTIONS) as (keyof typeof SECTIONS)[]).flatMap((id) => (there[id] ? [{ id, title: SECTIONS[id] }] : []));
 
 /** `view`, `said`, `sheet`: the periods the screen stands on (lib/companies/periods.ts); without them the page is Annual. */
-export default function CompanyView({ page, note, peers = null, valuation = null, view = "year", said = "", sheet = null, formulas }: Partial<Omit<Shown, "page">> & { /** The formulas of its calculated measures (lib/companies/formula.ts). */ formulas?: Record<string, Formula>; page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null; /** The block "Valuation"; null while it is switched off (lib/companies/valuation-service.ts). */ valuation?: React.ReactNode }) {
+export default function CompanyView({ page, note, peers = null, valuation = null, lab = null, view = "year", said = "", sheet = null, formulas }: Partial<Omit<Shown, "page">> & { /** The address of its valuation, for the button at the top; null while it is switched off for the company. */ lab?: string | null; /** The formulas of its calculated measures (lib/companies/formula.ts). */ formulas?: Record<string, Formula>; page: Page; note?: string | null; /** null: they could not be read. */ peers?: Peers | null; /** The block "Valuation"; null while it is switched off (lib/companies/valuation-service.ts). */ valuation?: React.ReactNode }) {
   const { years, reports, charts } = page;
   const near = years.slice(-2).reverse();
   const last = near[0];
   const head = (
     <>
-      <Head page={page} />
+      <Head page={page} lab={lab} />
       {note ? (
         <p className="type-body px-1 text-ink-2" data-testid="reading-note">
           {note}

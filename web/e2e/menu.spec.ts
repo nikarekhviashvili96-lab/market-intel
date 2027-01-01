@@ -185,7 +185,7 @@ const TABS: Record<string, [string, string][]> = {
   News: [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
   Regulatory: [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"], ["/regulatory/research", "Research"]], // Research: the owner's order of 2026-12-28
   Portfolio: [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]],
-  Companies: [["/companies", "Companies"], ["/companies/compare", "Compare"]],
+  Companies: [["/companies", "Companies"], ["/companies/compare", "Compare"], ["/companies/valuation", "Valuation"]],
 };
 /** A section's tab row is a navigation landmark with the section's name. */
 const tabRow = (page: Page, section: string) => page.getByRole("navigation", { name: section, exact: true });
@@ -282,12 +282,12 @@ test.describe("the menu at 1440 px", () => {
       await expect(tabRow(page, section), `a viewer on ${address}`).toHaveCount(0);
     }
     // Companies answers a viewer "not found", on each of its addresses and with no word of the section around it
-    for (const address of ["/companies", "/companies/ZZTOOL", "/companies/compare"]) {
+    for (const address of ["/companies", "/companies/ZZTOOL", "/companies/compare", "/companies/valuation", "/companies/ZZFORG/valuation"]) {
       await settled(page, address);
       await expect(page.getByText("could not be found"), `a viewer on ${address}`).toBeVisible();
       expect(await sectionNames(page), `a viewer on ${address}`).toEqual(["Markets", "Economy"]);
       await expect(tabRow(page, "Companies"), `a viewer on ${address}: no row`).toHaveCount(0);
-      expect((await (await api.get(address)).text()).match(/[">](?:Companies|Compare)(?=[\\"<])/g) ?? [], `${address}: the raw answer`).toEqual([]);
+      expect((await (await api.get(address)).text()).match(/[">](?:Companies|Compare|Valuation)(?=[\\"<])/g) ?? [], `${address}: the raw answer`).toEqual([]);
     }
     // the answer as it left the server, the parts before and after the role arrived alike
     for (const address of ["/account/password", "/markets", "/series/DGS10", "/"]) {
@@ -456,7 +456,7 @@ test.describe("the menu at 375 px", () => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 320, height: 640 });
     await logIn(page);
-    for (const [address, tab] of [["/companies", "Companies"], ["/companies/ZZTOOL", "Companies"], ["/companies/compare", "Compare"]] as const) {
+    for (const [address, tab] of [["/companies", "Companies"], ["/companies/ZZTOOL", "Companies"], ["/companies/compare", "Compare"], ["/companies/valuation", "Valuation"], ["/companies/ZZFORG/valuation", "Valuation"]] as const) {
       for (const width of [320, 360, 375]) {
         await page.setViewportSize({ width, height: 640 });
         await settled(page, address);
@@ -465,7 +465,7 @@ test.describe("the menu at 375 px", () => {
         const size = await sections(page).getByRole("link").first().evaluate((a) => parseFloat(getComputedStyle(a).fontSize));
         expect(size, `${width} px: the names' size`).toBeGreaterThanOrEqual(width < 375 ? 11 : 12);
         const row = tabRow(page, "Companies");
-        expect(await row.getByRole("link").allInnerTexts(), address).toEqual(["Companies", "Compare"]);
+        expect(await row.getByRole("link").allInnerTexts(), address).toEqual(["Companies", "Compare", "Valuation"]);
         expect(await row.locator('[aria-current="page"]').allInnerTexts(), address).toEqual([tab]);
         for (const box of await row.getByRole("link").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(box, `${address}: a tab is a 44 px target`).toBeGreaterThanOrEqual(44);
         for (const scheme of ["light", "dark"] as const) {
