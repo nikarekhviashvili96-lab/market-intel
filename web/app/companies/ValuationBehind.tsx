@@ -23,7 +23,7 @@ export function InputRows({ fields, which, valuation, mine, refusedAt, onSet, cl
   if (!cases) return null;
   const { inputs } = cases[which];
   const notesOf = (id: Field) => warningLines({ warnings: warnings.filter((one) => one.id === id && (one.case === which || one.case === "all three")) });
-  const besideOf = (id: Field) => [outsideOf(valuation, which, id)].flatMap((one) => (one ? [one] : []));
+  const besideOf = (id: Field) => [id === "growth" ? cases[which].growthLine : null, outsideOf(valuation, which, id)].flatMap((one) => (one ? [one] : []));
   const his = (field?: Field) => field !== undefined && mineOf(mine, field, which) !== undefined;
   // with a weight of his own the filing's debt sets no weight
   const filed = inputs.debt_weight.origin !== "mine" && inputs.equity_weight.origin !== "mine" && inputs.debt.origin === "mine" && inputs.debt.suggestion !== null && typeof inputs.debt.suggestion !== "string" ? inputs.debt.suggestion : null;

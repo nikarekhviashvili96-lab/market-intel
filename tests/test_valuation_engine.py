@@ -39,7 +39,7 @@ E2_SHARED = {
 }
 E2_DRIVERS = {"growth": "10", "margin": "20", "sales_to_capital": "2.0"}
 # the example holds the return on new capital at 12% whatever the cost of capital is: a setting of the examples
-E2_SETTINGS = Settings(years=3, growth_years=3, money_digits=3, return_new_capital="12")
+E2_SETTINGS = Settings(years=3, growth_years=3, growth_held=3, money_digits=3, return_new_capital="12")
 
 
 def e2_figures(**over):
@@ -382,7 +382,10 @@ def test_three_cases_under_their_own_names_never_sorted():
 
 
 def test_no_probability_and_no_blend_in_the_answer():
-    text = repr(to_plain(e2())).lower()
+    plain = to_plain(e2())
+    for case in plain["cases"].values():  # the average of a path of growth is no blend of values (SPEC-0027 §4b)
+        del case["growth_average"], case["growth_line"]
+    text = repr(plain).lower()
     for word in ("probab", "expected", "weighted", "average"):
         assert word not in text
 
@@ -540,17 +543,21 @@ def test_rule_7_a_typed_year_beats_its_slider_and_the_path_does_not_bend():
 def test_the_slider_paths_of_ten_years():
     c = base(e2(settings=Settings(years=10, growth_years=5, money_digits=3),
                 figures=e2_figures(operating_margin="10"), shared={"tax_start": "16", "tax_end": "25"}))
-    assert [y.growth.exact for y in c.years] == [D(10)] * 5 + [D("8.6"), D("7.2"), D("5.8"), D("4.4"), D("3")]
+    # 3 + 7 x 0.7^t, each year worked by hand (tests/valuation_control/by_hand.py, growth_of_year)
+    assert [numbers.text(y.growth.exact, 4) for y in c.years] == ["7.9000", "6.4300", "5.4010", "4.6807", "4.1765", "3.8235", "3.5765", "3.4035",
+                                                                  "3.2825", "3.1977"]
+    assert c.growth_average.text == "5.7" and c.growth_line == "Year 1: 7.9% \u00b7 year 5: 4.2% \u00b7 year 10: 3.2% \u00b7 years 1 to 5 on average: 5.7%"
+    assert c.growth_why == "Each year growth keeps seven tenths of its distance to the growth for ever (3.00%)."
     assert [y.margin.exact for y in c.years] == [D(12), D(14), D(16), D(18)] + [D(20)] * 6
     assert [y.tax_rate.exact for y in c.years] == [D(16) + t for t in range(10)]
     assert c.inputs["growth_forever"].used.exact == D("3")  # the lower of the risk-free rate (4%) and 3%
     low = base(e2(("risk_free", "2.4"), settings=Settings(years=10, growth_years=5, money_digits=3)))
-    assert low.inputs["growth_forever"].used.exact == D("2.4") and low.years[-1].growth.exact == D("2.4")
+    assert low.inputs["growth_forever"].used.exact == D("2.4") and numbers.text(low.years[-1].growth.exact, 4) == "2.6147"  # 2.4 + 7.6 x 0.7^10
     assert low.inputs["return_new_capital"].suggestion.exact == low.cost_of_capital.wacc.exact
 
 
 def test_return_on_new_capital_follows_the_cost_of_capital_in_use_when_no_suggestion_is_given():
-    rule = Settings(years=3, growth_years=3, money_digits=3)
+    rule = Settings(years=3, growth_years=3, growth_held=3, money_digits=3)
     c = base(e2(settings=rule))
     assert c.inputs["return_new_capital"].used.exact == c.cost_of_capital.wacc.exact == D("9")
     c = base(e2(("wacc_direct", "8"), settings=rule))

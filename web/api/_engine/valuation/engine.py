@@ -57,6 +57,8 @@ from .sentences import (
     KEEPS_FINANCIAL,
     FINANCIAL,
     GROWTH_FOREVER,
+    GROWTH_LINE,
+    GROWTH_WHY,
     LINE_BELOW_ZERO,
     LOSSES_LEFT,
     MARGIN_BELOW_ZERO,
@@ -167,6 +169,8 @@ class _Book:
     typed: dict[tuple[str, str], dict[int, Decimal]] = field(default_factory=dict)
     meta: dict[str, InputValue] = field(default_factory=dict)
     refusals: list[Refusal] = field(default_factory=list)
+    growth_held: int = 0  # so many first years stand at the start of the path itself (core.growth_path)
+    growth_keeps: Decimal = core.SEVEN_TENTHS
 
 
 @dataclass
@@ -186,6 +190,7 @@ class _Facts:
     roic_median_years: int | None = None
     roic_note: str = ""
     returns: tuple[Decimal, ...] = ()  # §4d, rule A: the newest yearly returns on capital, at most five, oldest first
+    growth_history: tuple[Decimal, ...] = ()  # REQ-2758: the company's own yearly growth rates behind the start, oldest first
     noted: tuple[str, ...] = ()  # the ids the caller's own notes speak of
     cover: Decimal | None = None
     averages: bool = False  # both the diluted and the basic number of the report are there
@@ -244,6 +249,7 @@ def value(request: Request) -> Answer:
 # What a request that arrives as a document may say. `return_new_capital`, `years` and `growth_years` are not among
 # the settings: they are the hand examples' own, and only code that builds a `Settings` itself can set them
 # (reviews of 2026-12-30). A valuation asked for by a document has ten years, five of them of growth.
+# `growth_held` is the same: no document can hold growth level.
 SETTINGS_OF_A_DOCUMENT = ("money_digits", "implied_driver", "searches", "lab")
 
 
@@ -486,8 +492,9 @@ def _value(request: Request, made: list[Any]) -> Answer:
     else:
         years = _whole(settings.years, 1, MOST_YEARS)
         growth_years = _whole(settings.growth_years, 1, years or 0)
+        growth_held = _whole(settings.growth_held, 0, years or 0)
         money = _whole(settings.money_digits, 0, MOST_DIGITS)
-        for name, read in (("years", years), ("growth_years", growth_years), ("money_digits", money)):
+        for name, read in (("years", years), ("growth_years", growth_years), ("growth_held", growth_held), ("money_digits", money)):
             if read is None:
                 refuse(name, NOT_AN_INPUT.format(id=name))
         fixed_return = to_decimal(settings.return_new_capital)
@@ -513,6 +520,7 @@ def _value(request: Request, made: list[Any]) -> Answer:
     note = ""
     sales_history: tuple[Decimal, ...] = ()
     returns: tuple[Decimal, ...] = ()
+    growth_history: tuple[Decimal, ...] = ()
     if not isinstance(history, History):
         refuse("history", NOT_AN_INPUT.format(id="history"))
     else:
@@ -539,6 +547,13 @@ def _value(request: Request, made: list[Any]) -> Answer:
                 refuse("return_on_capital_values", NOT_AN_INPUT.format(id="return_on_capital_values"))
             else:
                 returns = tuple(read[-RETURNS_ASKED:])
+        yearly = history.growth_values
+        if yearly is not None:
+            read = [to_decimal(one) for one in yearly] if isinstance(yearly, (list, tuple)) else [None]
+            if None in read:
+                refuse("growth_values", NOT_AN_INPUT.format(id="growth_values"))
+            else:
+                growth_history = tuple(read)
     notes = request.notes if isinstance(request.notes, (list, tuple)) else None
     if notes is None or not all(isinstance(n, Note) and isinstance(n.id, str) and isinstance(n.text, str)
                                 for n in notes):
@@ -549,12 +564,14 @@ def _value(request: Request, made: list[Any]) -> Answer:
     facts.roic_median, facts.roic_median_years, facts.roic_note = median, median_years, note
     facts.sales_history = sales_history
     facts.returns = returns
+    facts.growth_history = growth_history
     if isinstance(history, History) and history.stand_ins is not None:
         if isinstance(history.stand_ins, (list, tuple)) and all(one in ("growth", "margin") for one in history.stand_ins):
             facts.stand_ins = tuple(history.stand_ins)  # anything else names no driver, and the sentence is said as before
     facts.noted = tuple(n.id for n in notes if n.text.strip())  # a note that says nothing stands for nothing
     mine, refused = ((), ()) if request.document is None else values_from_document(request.document)
     book = _book([*values, *mine], years)
+    book.growth_held = growth_held
     book.refusals.extend(refused)  # the refusals of the document's own shape arrive with the answer
     cases: dict[str, CaseAnswer] = {}
     for name in CASES:
@@ -591,7 +608,7 @@ def _value(request: Request, made: list[Any]) -> Answer:
                   effects=around.effects(), as_if=around.as_if(), implied=around.implied(),
                   sensitivity=around.sensitivity(), order=around.order(), keeps_return=keeps,
                   gap=around.gap(keeps), range_line=_range_line(cases, book, facts),
-                  margin_line=around.margin_half_way())
+                  margin_line=around.margin_half_way(), steady_line=around.steady())
 
 
 def _range_line(cases: dict[str, CaseAnswer], book: _Book, facts: _Facts) -> str | None:
@@ -797,7 +814,7 @@ class _Case:
                 elif slider is None or (driver == "growth" and forever is None):
                     worth = None
                 elif driver == "growth":
-                    worth = core.growth_path(slider, forever, year, self.growth_years, self.years)
+                    worth = core.growth_path(slider, forever, year, self.book.growth_held, self.book.growth_keeps)
                 elif driver == "margin":
                     worth = core.margin_path(slider, f.margin, year, self.growth_years)
                 else:
@@ -988,6 +1005,7 @@ class _Case:
                 at_price = core.carried(each, carry_rate / HUNDRED, days)
                 if f.price is not None:
                     difference = num((at_price / f.price - 1) * HUNDRED, 1, signed=True)
+        average = num(core.average_growth([row.growth for row in rows[:self.growth_years]]) * HUNDRED, 1)
         self.state.each, self.state.priced, self.state.days = each is not None, at_price is not None, days
         return CaseAnswer(
             name=name, refusals=tuple(self.refusals), warnings=tuple(self.warnings), inputs=self.rows,
@@ -998,6 +1016,11 @@ class _Case:
             return_on_capital_last_year=return_last, return_rule=rule, bridge=tuple(bridge), equity=num(equity, money),
             shares=None if count is None else num(count, DIGITS["shares"]),
             per_share_balance_day=None if each is None else num(each, PER_SHARE_DIGITS), days_carried=days,
+            growth_average=average, growth_line=GROWTH_LINE.format(
+                years=" \u00b7 ".join(f"{'Year' if at == 0 else 'year'} {year}: {lines[year - 1].growth.text}%"
+                                      for at, year in enumerate(dict.fromkeys((1, self.growth_years, self.years)))),
+                m=self.growth_years, d=average.text),
+            growth_why=GROWTH_WHY.format(g=text(forever, 2)),
             per_share_price_day=None if at_price is None else num(at_price, PER_SHARE_DIGITS),
             difference=difference)
 

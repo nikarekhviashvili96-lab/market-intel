@@ -205,5 +205,5 @@ def invented() -> Request:
                Peer("Peer D", "14", "3.4", None)),
         ebitda="240", revenue="1000", net_income="140", net_debt="300", non_controlling_interests="50",
         redeemable_interests="0", preferred_shares="0", share_count="100")
-    return Request(figures, tuple(values), Settings(years=3, growth_years=3, money_digits=3, return_new_capital="12"),
+    return Request(figures, tuple(values), Settings(years=3, growth_years=3, money_digits=3, return_new_capital="12", growth_held=3),
                    None, peers)

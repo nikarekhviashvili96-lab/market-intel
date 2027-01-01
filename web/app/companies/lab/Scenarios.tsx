@@ -124,7 +124,7 @@ export default function Scenarios({ valuation, views, bars, old }: { valuation: 
             ))}
           </table>
         </ScrollHint>
-        {/* on paper the same two sentences stand under the three cases of Summary, so the printed document holds them once */}
+        {/* on paper the same sentences stand under the three cases of Summary, so the printed document holds them once */}
         {valuation.range && !paper ? (
           <p className={cn("type-body mt-3 max-w-3xl max-sm:px-3", old && "text-ink-3")} data-testid="valuation-range">
             {valuation.range}
@@ -133,6 +133,11 @@ export default function Scenarios({ valuation, views, bars, old }: { valuation: 
         {valuation.alike && !paper ? (
           <p className={cn("type-body mt-3 max-w-3xl max-sm:px-3", old && "text-ink-3")} data-testid="valuation-two-in-three">
             {valuation.alike.line}
+          </p>
+        ) : null}
+        {valuation.steady && !paper ? (
+          <p className={cn("type-body mt-3 max-w-3xl max-sm:px-3", old && "text-ink-3")} data-testid="valuation-steady">
+            {valuation.steady}
           </p>
         ) : null}
         {weakLines(valuation).map((line) => (

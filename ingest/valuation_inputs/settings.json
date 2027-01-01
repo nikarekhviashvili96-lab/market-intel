@@ -1,5 +1,5 @@
 {
- "version": 4,
+ "version": 5,
  "about": "The held sources of the valuation that are not ours (SPEC-0027 REQ-2703, §4c): the equity risk premium with its day, the rate it was solved against and its basis; the rows of the beta table and of the margin table for the industry groups in use; the table of default spreads by interest cover; the statutory tax rate. Every source has its address, the date of its data and the day we read it, and is named in docs/domain/ (a test holds that). Percentages are in percent. `groups`: the one industry group of each company; a group with \"confirmed\": false is a PROPOSAL and gives no Base beta and no margin stand-in until the owner has confirmed it. A confirmed group carries the day and \"by\": \"owner\". `beside`: a second group named for comparison only, with one sentence that the page shows beside the beta; it never enters a calculation. Changed by a pull request, with a new version.",
  "equity_premium": {
   "value": "4.62",

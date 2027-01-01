@@ -8,7 +8,7 @@ from ingest.valuation import History, Request, Settings, sentences, value
 from ingest.valuation.around import Around
 from tests.test_valuation_engine import E2_DRIVERS, E2_SHARED, base, e2_figures, mine, suggestions
 
-OWN = Settings(years=3, growth_years=3, money_digits=3)
+OWN = Settings(years=3, growth_years=3, growth_held=3, money_digits=3)
 START = "With a margin half way to the newest year: "
 # margins of 5, 2, 6, 11 and 11%, oldest first: the middle is 6, the newest 11, half way 8.5
 PER_CASE = {"bear": {"margin": "5"}, "base": {"margin": "6"}, "bull": {"margin": "11"}}

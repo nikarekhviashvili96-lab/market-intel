@@ -1,9 +1,9 @@
 ---
 id: companies-valuation-control
 type: domain
-title: Companies — the control calculations of the valuation for Microsoft, Walmart and Boeing, worked by hand on 2026-12-30
+title: Companies — the control calculations of the valuation for Microsoft, Walmart and Boeing, worked by hand on 2026-12-30, with the rules of 2027-01-01
 status: living
-updated: 2026-12-31
+updated: 2027-01-02
 related:
   - "[[SPEC-0027-companies-stage-2-valuation]]"
   - "[[PLAN-0018-companies-stage-2-valuation]]"
@@ -20,6 +20,12 @@ arithmetic of §4b to §4f, so that each line can be followed with a calculator.
 the engine that the site will use, from the specification alone. A test (`tests/test_valuation_control.py`) puts the inputs of this document into the
 engine: on 30 December both gave the same value per share in all seven cases, far beyond the cent. If they ever differ,
 one of the two is wrong and has to be found.
+
+**Recalculated on 2 January 2027** for two rules of the owner of 2027-01-01: growth fades from its start each year
+(§4b, "The path of growth"), and a proven return on new capital falls slowly to its cost (§4d, rule A). The calculation
+by hand got its own code for both, written from the specification and checked on the specification's own examples; whoever
+wrote it had seen the engine, so for these two rules it is no longer blind. Both again give the same value in all seven
+cases. Base before and after: Microsoft 340.76 and 249.28, Walmart 40.18 and 40.39, Boeing 57.03 and 44.33.
 
 **These are values under the stated assumptions, on one day, by one fixed rule. They are not advice and not a forecast
 of a price.** Every assumption below is an assumption; the rule that made it is named beside it.
@@ -48,7 +54,7 @@ of a price.** Every assumption below is an assumption; the rule that made it is 
 | Equity risk premium (`equity_premium`) | 4.62% | Damodaran, implied premium of 1 December 2026, solved against a Treasury rate of 4.96% ([[companies-sources]] §9). Today's rate differs from 4.96% by 0.11 point: below the 0.50 point of the warning |
 | Tax rate in the cost of capital (`tax_capital`) and tax rate of year 10 and after (`tax_end`) | 21% | the US federal rate ([[companies-sources]] §7) |
 | Growth for ever (`growth_forever`) | 3.00% | the lower of the risk-free rate (5.07%) and 3% (§4d) |
-| Return on new capital after year 10 (`return_new_capital`) | the cost of capital | §4d |
+| Return on new capital after year 10 (`return_new_capital`) | with five own returns whose middle is above the cost of capital: it starts at the lowest of that middle, the return of year 10 and 30%, and the part above the cost halves every five years; otherwise the cost of capital | §4d, rule A |
 | Timing (`timing`) | middle of the year | §4e |
 | Spread of the cost of debt (`debt_spread`) | 0.40% for interest cover above 8.5 (Aaa/AAA); 1.11% for Baa2/BBB | Damodaran's table for large non-financial firms, January 2026 ([[companies-sources]] §9) |
 | Beta without debt (`beta_unlevered`) | Software (System & Application) 1.25 (309 firms); Retail (General) 0.78 (23 firms); Aerospace/Defense 0.87 (79 firms) | "Betas by Sector (US)", column "Unlevered beta corrected for cash", data as of January 2026, `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/Betas.html`, read again 2026-12-30. The groups are the owner's choice of 2026-12-30 |
@@ -62,8 +68,8 @@ recalculated. The same holds for the risk-free rate: the specification takes the
 For each company the history of five years gives five values of each driver. Sorted, the second lowest is Bear, the
 third (the median) is Base, the second highest is Bull (§4b, the row for five values).
 
-- **Revenue** grows at the rule's rate in years 1 to 5; in years 6 to 10 the rate moves in five equal steps to the
-  growth for ever, which it reaches in year 10.
+- **Revenue**: the rule's rate is the start of a path and no year's growth itself. Each year keeps seven tenths of the
+  distance to the growth for ever: growth of year t = 3% + (start − 3%) × 0.7^t. Year 11 grows at 3% exactly.
 - **Operating margin** moves in five equal steps from the margin of year 0 to the rule's margin in year 5, and stays.
 - **Tax on operating income**: the rate of year 1 is stage 1's "tax rate used" of year 0; it moves in nine equal steps
   to 21% in year 10. A forecast loss pays no tax and is carried against later operating income.
@@ -132,36 +138,37 @@ shares. Older years come from the annual reports filed 2025-07-30 (0000950170-25
 | Cost of debt before tax | risk-free rate + spread | 5.4700% |
 | Cost of capital (WACC) | weight of equity × cost of equity + weight of debt × cost of debt × 0.79 | 10.7857% |
 
-**Base, the ten years** (millions of dollars; growth 15.67% in years 1 to 5, margin from 46.78% to 44.64% in year 5, sales to capital 1.2060, tax from 19.40% to 21.00%, cost of capital 10.7857%).
+**Base, the ten years** (millions of dollars; growth 15.67% at the start, which keeps seven tenths of its distance to 3.00% each year, margin from 46.78% to 44.64% in year 5, sales to capital 1.2060, tax from 19.40% to 21.00%, cost of capital 10.7857%).
 
 | Year | Growth | Revenue | Margin | Operating income | Losses used | Tax rate | Tax | Reinvestment | Free cash flow | Discount factor | Present value |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 15.67% | 383,838 | 46.35% | 177,922 | 0 | 19.40% | 34,510 | 43,116 | 100,296 | 0.950075 | 95,289 |
-| 2 | 15.67% | 443,985 | 45.93% | 203,906 | 0 | 19.57% | 39,913 | 49,872 | 114,120 | 0.857579 | 97,867 |
-| 3 | 15.67% | 513,558 | 45.50% | 233,663 | 0 | 19.75% | 46,155 | 57,687 | 129,821 | 0.774088 | 100,493 |
-| 4 | 15.67% | 594,032 | 45.07% | 267,740 | 0 | 19.93% | 53,363 | 66,727 | 147,650 | 0.698726 | 103,167 |
-| 5 | 15.67% | 687,117 | 44.64% | 306,758 | 0 | 20.11% | 61,686 | 77,183 | 167,889 | 0.630700 | 105,888 |
-| 6 | 13.14% | 777,376 | 44.64% | 347,054 | 0 | 20.29% | 70,408 | 74,840 | 201,806 | 0.569297 | 114,888 |
-| 7 | 10.60% | 859,793 | 44.64% | 383,849 | 0 | 20.47% | 78,556 | 68,338 | 236,955 | 0.513873 | 121,764 |
-| 8 | 8.07% | 929,161 | 44.64% | 414,817 | 0 | 20.64% | 85,633 | 57,518 | 271,666 | 0.463844 | 126,011 |
-| 9 | 5.53% | 980,581 | 44.64% | 437,773 | 0 | 20.82% | 91,152 | 42,636 | 303,985 | 0.418685 | 127,274 |
-| 10 | 3.00% | 1,009,998 | 44.64% | 450,907 | 0 | 21.00% | 94,690 | 24,392 | 331,824 | 0.377924 | 125,404 |
+| 1 | 11.87% | 371,225 | 46.35% | 172,076 | 0 | 19.40% | 33,376 | 32,658 | 106,042 | 0.950075 | 100,748 |
+| 2 | 9.21% | 405,408 | 45.93% | 186,189 | 0 | 19.57% | 36,445 | 28,344 | 121,399 | 0.857579 | 104,110 |
+| 3 | 7.35% | 435,189 | 45.50% | 198,006 | 0 | 19.75% | 39,111 | 24,693 | 134,202 | 0.774088 | 103,884 |
+| 4 | 6.04% | 461,483 | 45.07% | 207,998 | 0 | 19.93% | 41,456 | 21,802 | 144,740 | 0.698726 | 101,133 |
+| 5 | 5.13% | 485,155 | 44.64% | 216,594 | 0 | 20.11% | 43,555 | 19,628 | 153,411 | 0.630700 | 96,757 |
+| 6 | 4.49% | 506,941 | 44.64% | 226,320 | 0 | 20.29% | 45,914 | 18,065 | 162,342 | 0.569297 | 92,421 |
+| 7 | 4.04% | 527,439 | 44.64% | 235,471 | 0 | 20.47% | 48,190 | 16,996 | 170,285 | 0.513873 | 87,505 |
+| 8 | 3.73% | 547,114 | 44.64% | 244,255 | 0 | 20.64% | 50,423 | 16,314 | 177,518 | 0.463844 | 82,341 |
+| 9 | 3.51% | 566,325 | 44.64% | 252,832 | 0 | 20.82% | 52,644 | 15,929 | 184,259 | 0.418685 | 77,146 |
+| 10 | 3.36% | 585,342 | 44.64% | 261,322 | 0 | 21.00% | 54,878 | 15,768 | 190,676 | 0.377924 | 72,061 |
 
-Sum of the ten present values: **1,118,045.284**. Invested capital at the end of year 9: 974,000; return on it in year 10, after tax: 36.57%. Losses still carried after year 10: 0.
+Sum of the ten present values: **918,104.826**. Invested capital at the end of year 9: 630,513; return on it in year 10, after tax: 32.74%. Losses still carried after year 10: 0.
 
 **The terminal value.**
 
-- Profit after tax of year 11: 450,906.654 × 1.03 × (1 − 0.21) = 366,902.744
-- Free cash flow of year 11: 366,902.744 × (1 − 3.00% ÷ 10.7857%) = 264,850.364
-- Terminal value at the end of year 10: 264,850.364 ÷ (10.7857% − 3.00%) = 3,401,746.007
-- Its present value: × 0.377924 (9.5 years) = **1,285,600.376**
-- Value of the operating assets: 1,118,045.284 + 1,285,600.376 = **2,403,645.661**; the terminal value is **53.5%** of it.
+- Profit after tax of year 11: 261,321.707 × 1.03 × (1 − 0.21) = 212,637.473
+- Return on new capital (§4d, rule A): five own returns, their middle 44.03% is above the cost of capital of 10.7857%; the start is the lowest of 44.03%, the 32.74% of year 10 and 30%: 30.0000% in year 11, 20.3929% in year 16, and so on
+- Free cash flow of year 11: 212,637.473 × (1 − 3.00% ÷ 30.0000%) = 191,373.725
+- Terminal value at the end of year 10: 200 years one by one, each with its own return, and the rest at the cost of capital = 2,218,763.733
+- Its present value: × 0.377924 (9.5 years) = **838,523.359**
+- Value of the operating assets: 918,104.826 + 838,523.359 = **1,756,628.186**; the terminal value is **47.7%** of it.
 
 **The bridge to one share** (millions of dollars, at the balance-sheet day 2026-06-30).
 
 | Step | Line | Sign | Amount |
 |---|---:|---:|---:|
-| 1 | Value of the operating assets | + | 2,403,645.661 |
+| 1 | Value of the operating assets | + | 1,756,628.186 |
 | 2 | Cash and short-term investments | + | 76,843.000 |
 | 3 | Long-term investments outside the operations | + | 36,348.000 |
 | 4 | Borrowings with finance leases | − | 106,888.000 |
@@ -169,33 +176,33 @@ Sum of the ten present values: **1,118,045.284**. Invested capital at the end of
 | 6 | Pension and other retirement deficits | − | 0.000 |
 | 7 | Preferred shares | − | 0.000 |
 | 8 | Non-controlling interests, redeemable ones too | − | 0.000 |
-| 9 | Value of the equity of the common shareholders | = | 2,409,948.661 |
+| 9 | Value of the equity of the common shareholders | = | 1,762,931.186 |
 | 10 | Diluted shares: 7,425.545491 × 7453 ÷ 7429 | ÷ | 7,449.534331 |
-| 11 | Value per share at the balance-sheet day | = | **323.50** (323.503263) |
-| 12 | Value per share on 2026-12-29: × (1 + 10.9872%)^(182 ÷ 365) | = | **340.76** (340.763494) |
+| 11 | Value per share at the balance-sheet day | = | **236.65** (236.649851) |
+| 12 | Value per share on 2026-12-29: × (1 + 10.9872%)^(182 ÷ 365) | = | **249.28** (249.276095) |
 
-Close of 2026-12-29: 461.84 dollars. Difference from the price: (340.763494 ÷ 461.84 − 1) × 100 = **−26.2%**.
+Close of 2026-12-29: 461.84 dollars. Difference from the price: (249.276095 ÷ 461.84 − 1) × 100 = **−46.0%**.
 
-**Checked a second and a third way.** By economic profit (capital already invested 436,084 plus the present value of every year's profit after tax less the charge for capital, year-end timing, then × (1 + WACC)^0.5): value of the operating assets 2,403,645.660536 against 2,403,645.660536 above, a difference of 2.0E-43. Recalculated in floating point as a spreadsheet does, in a function of its own: 340.763494 dollars a share against 340.763494.
+**Checked a second and a third way.** By economic profit (capital already invested 436,084 plus the present value of every year's profit after tax less the charge for capital, year-end timing, then × (1 + WACC)^0.5): value of the operating assets 1,756,628.185713 against 1,756,628.185713 above, a difference of 1.0E-43. Recalculated in floating point as a spreadsheet does, in a function of its own: 249.276095 dollars a share against 249.276095.
 
 **Bear, Base and Bull.** Only growth and the margin differ; everything else is as in Base.
 
-| Scenario | Growth, years 1 to 5 | Margin in year 5 | Operating assets | Terminal share | Equity | Per share, balance-sheet day | Per share, 2026-12-29 | Difference from the price |
+| Scenario | Growth at the start | Margin in year 5 | Operating assets | Terminal share | Equity | Per share, balance-sheet day | Per share, 2026-12-29 | Difference from the price |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Bear | 14.93% | 42.06% | 2,186,720 | 52.9% | 2,193,023 | 294.38 (294.383851) | 310.09 (310.090442) | −32.9% |
-| Base | 15.67% | 44.64% | 2,403,646 | 53.5% | 2,409,949 | 323.50 (323.503263) | 340.76 (340.763494) | −26.2% |
-| Bull | 17.79% | 45.62% | 2,708,408 | 55.2% | 2,714,711 | 364.41 (364.413533) | 383.86 (383.856496) | −16.9% |
+| Bear | 14.93% | 42.06% | 1,643,093 | 47.3% | 1,649,396 | 221.41 (221.409279) | 233.22 (233.222376) | −49.5% |
+| Base | 15.67% | 44.64% | 1,756,628 | 47.7% | 1,762,931 | 236.65 (236.649851) | 249.28 (249.276095) | −46.0% |
+| Bull | 17.79% | 45.62% | 1,852,326 | 48.3% | 1,858,629 | 249.50 (249.495939) | 262.81 (262.807575) | −43.1% |
 
 **What moves it** (Base; one assumption changed, the others unchanged; dollars a share on 2026-12-29).
 
 | Assumption | Lower | Effect | Higher | Effect |
 |---|---:|---:|---:|---:|
-| cost of capital, one point (set directly) | 384.99 | 44.23 | 304.28 | -36.48 |
-| revenue growth of years 1 to 5, one point | 325.67 | -15.10 | 356.61 | 15.85 |
-| operating margin reached in year 5, one point | 332.93 | -7.83 | 348.59 | 7.83 |
-| growth for ever, one point lower (2%); the return on new capital stays the cost of capital | 334.09 | -6.67 | 340.76 | 0.00 |
-| sales to capital, a tenth of its value | 335.18 | -5.58 | 345.33 | 4.57 |
-| tax rate of year 10 and after, one point | 344.38 | 3.62 | 337.14 | -3.62 |
+| cost of capital, one point (set directly) | 281.02 | 31.74 | 223.54 | -25.73 |
+| growth for ever, one point lower (2%) | 233.46 | -15.82 | 249.28 | 0.00 |
+| operating margin reached in year 5, one point | 244.09 | -5.19 | 254.46 | 5.19 |
+| revenue growth at the start, one point | 245.47 | -3.80 | 253.14 | 3.86 |
+| tax rate of year 10 and after, one point | 251.62 | 2.34 | 246.94 | -2.34 |
+| sales to capital, a tenth of its value | 247.06 | -2.22 | 251.09 | 1.82 |
 
 ## Walmart: the inputs
 
@@ -255,36 +262,37 @@ the following year.
 | Cost of debt before tax | risk-free rate + spread | 5.4700% |
 | Cost of capital (WACC) | weight of equity × cost of equity + weight of debt × cost of debt × 0.79 | 8.5989% |
 
-**Base, the ten years** (millions of dollars; growth 5.07% in years 1 to 5, margin from 4.18% to 4.18% in year 5, sales to capital 5.0951, tax from 24.43% to 21.00%, cost of capital 8.5989%).
+**Base, the ten years** (millions of dollars; growth 5.07% at the start, which keeps seven tenths of its distance to 3.00% each year, margin from 4.18% to 4.18% in year 5, sales to capital 5.0951, tax from 24.43% to 21.00%, cost of capital 8.5989%).
 
 | Year | Growth | Revenue | Margin | Operating income | Losses used | Tax rate | Tax | Reinvestment | Free cash flow | Discount factor | Present value |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 5.07% | 749,320 | 4.18% | 31,337 | 0 | 24.43% | 7,655 | 7,096 | 16,585 | 0.959594 | 15,915 |
-| 2 | 5.07% | 787,311 | 4.18% | 32,926 | 0 | 24.05% | 7,918 | 7,456 | 17,552 | 0.883613 | 15,509 |
-| 3 | 5.07% | 827,228 | 4.18% | 34,595 | 0 | 23.67% | 8,188 | 7,834 | 18,573 | 0.813648 | 15,112 |
-| 4 | 5.07% | 869,168 | 4.18% | 36,349 | 0 | 23.29% | 8,464 | 8,231 | 19,653 | 0.749223 | 14,725 |
-| 5 | 5.07% | 913,235 | 4.18% | 38,192 | 0 | 22.91% | 8,748 | 8,649 | 20,795 | 0.689899 | 14,347 |
-| 6 | 4.66% | 955,756 | 4.18% | 39,970 | 0 | 22.52% | 9,003 | 8,345 | 22,622 | 0.635273 | 14,371 |
-| 7 | 4.24% | 996,299 | 4.18% | 41,666 | 0 | 22.14% | 9,226 | 7,957 | 24,483 | 0.584972 | 14,322 |
-| 8 | 3.83% | 1,034,437 | 4.18% | 43,261 | 0 | 21.76% | 9,414 | 7,485 | 26,361 | 0.538654 | 14,200 |
-| 9 | 3.41% | 1,069,753 | 4.18% | 44,738 | 0 | 21.38% | 9,565 | 6,931 | 28,241 | 0.496003 | 14,008 |
-| 10 | 3.00% | 1,101,845 | 4.18% | 46,080 | 0 | 21.00% | 9,677 | 6,299 | 30,105 | 0.456729 | 13,750 |
+| 1 | 4.45% | 744,892 | 4.18% | 31,152 | 0 | 24.43% | 7,610 | 6,227 | 17,315 | 0.959594 | 16,615 |
+| 2 | 4.01% | 774,794 | 4.18% | 32,402 | 0 | 24.05% | 7,792 | 5,869 | 18,742 | 0.883613 | 16,560 |
+| 3 | 3.71% | 803,539 | 4.18% | 33,605 | 0 | 23.67% | 7,953 | 5,642 | 20,010 | 0.813648 | 16,281 |
+| 4 | 3.50% | 831,639 | 4.18% | 34,780 | 0 | 23.29% | 8,099 | 5,515 | 21,166 | 0.749223 | 15,858 |
+| 5 | 3.35% | 859,481 | 4.18% | 35,944 | 0 | 22.91% | 8,233 | 5,465 | 22,247 | 0.689899 | 15,348 |
+| 6 | 3.24% | 887,359 | 4.18% | 37,110 | 0 | 22.52% | 8,359 | 5,471 | 23,280 | 0.635273 | 14,789 |
+| 7 | 3.17% | 915,492 | 4.18% | 38,287 | 0 | 22.14% | 8,478 | 5,522 | 24,287 | 0.584972 | 14,207 |
+| 8 | 3.12% | 944,049 | 4.18% | 39,481 | 0 | 21.76% | 8,592 | 5,605 | 25,284 | 0.538654 | 13,619 |
+| 9 | 3.08% | 973,160 | 4.18% | 40,698 | 0 | 21.38% | 8,702 | 5,713 | 26,283 | 0.496003 | 13,037 |
+| 10 | 3.06% | 1,002,923 | 4.18% | 41,943 | 0 | 21.00% | 8,808 | 5,842 | 27,293 | 0.456729 | 12,466 |
 
-Sum of the ten present values: **146,257.492**. Invested capital at the end of year 9: 216,962; return on it in year 10, after tax: 16.78%. Losses still carried after year 10: 0.
+Sum of the ten present values: **148,779.969**. Invested capital at the end of year 9: 198,004; return on it in year 10, after tax: 16.73%. Losses still carried after year 10: 0.
 
 **The terminal value.**
 
-- Profit after tax of year 11: 46,079.983 × 1.03 × (1 − 0.21) = 37,495.282
-- Free cash flow of year 11: 37,495.282 × (1 − 3.00% ÷ 8.5989%) = 24,413.846
-- Terminal value at the end of year 10: 24,413.846 ÷ (8.5989% − 3.00%) = 436,047.857
-- Its present value: × 0.456729 (9.5 years) = **199,155.787**
-- Value of the operating assets: 146,257.492 + 199,155.787 = **345,413.279**; the terminal value is **57.7%** of it.
+- Profit after tax of year 11: 41,942.990 × 1.03 × (1 − 0.21) = 34,129.011
+- Return on new capital (§4d, rule A): five own returns, their middle 16.21% is above the cost of capital of 8.5989%; the start is the lowest of 16.21%, the 16.73% of year 10 and 30%: 16.2119% in year 11, 12.4054% in year 16, and so on
+- Free cash flow of year 11: 34,129.011 × (1 − 3.00% ÷ 16.2119%) = 27,813.482
+- Terminal value at the end of year 10: 200 years one by one, each with its own return, and the rest at the cost of capital = 433,914.801
+- Its present value: × 0.456729 (9.5 years) = **198,181.558**
+- Value of the operating assets: 148,779.969 + 198,181.558 = **346,961.527**; the terminal value is **57.1%** of it.
 
 **The bridge to one share** (millions of dollars, at the balance-sheet day 2026-01-31).
 
 | Step | Line | Sign | Amount |
 |---|---:|---:|---:|
-| 1 | Value of the operating assets | + | 345,413.279 |
+| 1 | Value of the operating assets | + | 346,961.527 |
 | 2 | Cash and short-term investments | + | 10,727.000 |
 | 3 | Long-term investments outside the operations | + | 0.000 |
 | 4 | Borrowings with finance leases | − | 51,523.000 |
@@ -292,33 +300,33 @@ Sum of the ten present values: **146,257.492**. Invested capital at the end of y
 | 6 | Pension and other retirement deficits | − | 0.000 |
 | 7 | Preferred shares | − | 0.000 |
 | 8 | Non-controlling interests, redeemable ones too | − | 6,563.000 |
-| 9 | Value of the equity of the common shareholders | = | 298,054.279 |
+| 9 | Value of the equity of the common shareholders | = | 299,602.527 |
 | 10 | Diluted shares: 7,972.402501 × 8022 ÷ 7983 | ÷ | 8,011.350728 |
-| 11 | Value per share at the balance-sheet day | = | **37.20** (37.203998) |
-| 12 | Value per share on 2026-12-29: × (1 + 8.8223%)^(332 ÷ 365) | = | **40.18** (40.177938) |
+| 11 | Value per share at the balance-sheet day | = | **37.40** (37.397255) |
+| 12 | Value per share on 2026-12-29: × (1 + 8.8223%)^(332 ÷ 365) | = | **40.39** (40.386643) |
 
-Close of 2026-12-29: 124.61 dollars. Difference from the price: (40.177938 ÷ 124.61 − 1) × 100 = **−67.8%**.
+Close of 2026-12-29: 124.61 dollars. Difference from the price: (40.386643 ÷ 124.61 − 1) × 100 = **−67.6%**.
 
-**Checked a second and a third way.** By economic profit (capital already invested 146,976 plus the present value of every year's profit after tax less the charge for capital, year-end timing, then × (1 + WACC)^0.5): value of the operating assets 345,413.278950 against 345,413.278950 above, a difference of 3.0E-44. Recalculated in floating point as a spreadsheet does, in a function of its own: 40.177938 dollars a share against 40.177938.
+**Checked a second and a third way.** By economic profit (capital already invested 146,976 plus the present value of every year's profit after tax less the charge for capital, year-end timing, then × (1 + WACC)^0.5): value of the operating assets 346,961.526565 against 346,961.526565 above, a difference of 4.0E-44. Recalculated in floating point as a spreadsheet does, in a function of its own: 40.386643 dollars a share against 40.386643.
 
 **Bear, Base and Bull.** Only growth and the margin differ; everything else is as in Base.
 
-| Scenario | Growth, years 1 to 5 | Margin in year 5 | Operating assets | Terminal share | Equity | Per share, balance-sheet day | Per share, 2026-12-29 | Difference from the price |
+| Scenario | Growth at the start | Margin in year 5 | Operating assets | Terminal share | Equity | Per share, balance-sheet day | Per share, 2026-12-29 | Difference from the price |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Bear | 4.73% | 4.17% | 340,204 | 57.0% | 292,845 | 36.55 (36.553709) | 39.48 (39.475667) | −68.3% |
-| Base | 5.07% | 4.18% | 345,413 | 57.7% | 298,054 | 37.20 (37.203998) | 40.18 (40.177938) | −67.8% |
-| Bull | 6.03% | 4.31% | 368,367 | 59.4% | 321,008 | 40.07 (40.069140) | 43.27 (43.272108) | −65.3% |
+| Bear | 4.73% | 4.17% | 344,365 | 56.9% | 297,006 | 37.07 (37.073139) | 40.04 (40.036618) | −67.9% |
+| Base | 5.07% | 4.18% | 346,962 | 57.1% | 299,603 | 37.40 (37.397255) | 40.39 (40.386643) | −67.6% |
+| Bull | 6.03% | 4.31% | 361,616 | 57.7% | 314,257 | 39.23 (39.226463) | 42.36 (42.362071) | −66.0% |
 
 **What moves it** (Base; one assumption changed, the others unchanged; dollars a share on 2026-12-29).
 
 | Assumption | Lower | Effect | Higher | Effect |
 |---|---:|---:|---:|---:|
-| operating margin reached in year 5, one point | 28.79 | -11.39 | 51.57 | 11.39 |
-| cost of capital, one point (set directly) | 47.41 | 7.23 | 34.51 | -5.66 |
-| revenue growth of years 1 to 5, one point | 38.63 | -1.55 | 41.81 | 1.63 |
-| sales to capital, a tenth of its value | 39.40 | -0.78 | 40.82 | 0.64 |
-| growth for ever, one point lower (2%); the return on new capital stays the cost of capital | 39.42 | -0.75 | 40.18 | 0.00 |
-| tax rate of year 10 and after, one point | 40.68 | 0.50 | 39.68 | -0.50 |
+| operating margin reached in year 5, one point | 28.72 | -11.67 | 51.42 | 11.04 |
+| cost of capital, one point (set directly) | 48.30 | 7.91 | 34.36 | -6.02 |
+| growth for ever, one point lower (2%) | 37.83 | -2.56 | 40.39 | 0.00 |
+| sales to capital, a tenth of its value | 39.80 | -0.58 | 40.86 | 0.48 |
+| revenue growth at the start, one point | 39.83 | -0.56 | 40.95 | 0.56 |
+| tax rate of year 10 and after, one point | 40.87 | 0.49 | 39.90 | -0.49 |
 
 ## Boeing: the inputs
 
@@ -388,36 +396,36 @@ figure is 4,281. The same is done in every year of the history (gains of 277, 6,
 | Cost of debt before tax | risk-free rate + spread | 6.1800% |
 | Cost of capital (WACC) | weight of equity × cost of equity + weight of debt × cost of debt × 0.79 | 8.7820% |
 
-**Base, the ten years** (millions of dollars; growth 7.10% in years 1 to 5, margin from -6.03% to 8.65% in year 5, sales to capital 3.1183, tax from 21.00% to 21.00%, cost of capital 8.7820%).
+**Base, the ten years** (millions of dollars; growth 7.10% at the start, which keeps seven tenths of its distance to 3.00% each year, margin from -6.03% to 8.65% in year 5, sales to capital 3.1183, tax from 21.00% to 21.00%, cost of capital 8.7820%).
 
 | Year | Growth | Revenue | Margin | Operating income | Losses used | Tax rate | Tax | Reinvestment | Free cash flow | Discount factor | Present value |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 7.10% | 95,813 | -3.09% | -2,961 | 0 | 21.00% | 0 | 2,036 | -4,998 | 0.958786 | -4,792 |
-| 2 | 7.10% | 102,614 | -0.16% | -160 | 0 | 21.00% | 0 | 2,181 | -2,341 | 0.881383 | -2,063 |
-| 3 | 7.10% | 109,897 | 2.78% | 3,055 | 3,055 | 21.00% | 0 | 2,336 | 719 | 0.810229 | 583 |
-| 4 | 7.10% | 117,698 | 5.71% | 6,726 | 66 | 21.00% | 1,399 | 2,501 | 2,826 | 0.744819 | 2,105 |
-| 5 | 7.10% | 126,052 | 8.65% | 10,903 | 0 | 21.00% | 2,290 | 2,679 | 5,935 | 0.684690 | 4,063 |
-| 6 | 6.28% | 133,966 | 8.65% | 11,588 | 0 | 21.00% | 2,433 | 2,538 | 6,617 | 0.629415 | 4,165 |
-| 7 | 5.46% | 141,278 | 8.65% | 12,221 | 0 | 21.00% | 2,566 | 2,345 | 7,309 | 0.578602 | 4,229 |
-| 8 | 4.64% | 147,832 | 8.65% | 12,788 | 0 | 21.00% | 2,685 | 2,102 | 8,000 | 0.531891 | 4,255 |
-| 9 | 3.82% | 153,479 | 8.65% | 13,276 | 0 | 21.00% | 2,788 | 1,811 | 8,677 | 0.488952 | 4,243 |
-| 10 | 3.00% | 158,083 | 8.65% | 13,674 | 0 | 21.00% | 2,872 | 1,477 | 9,326 | 0.449479 | 4,192 |
+| 1 | 5.87% | 94,713 | -3.09% | -2,927 | 0 | 21.00% | 0 | 1,684 | -4,611 | 0.958786 | -4,421 |
+| 2 | 5.01% | 99,456 | -0.16% | -155 | 0 | 21.00% | 0 | 1,521 | -1,676 | 0.881383 | -1,477 |
+| 3 | 4.41% | 103,838 | 2.78% | 2,886 | 2,886 | 21.00% | 0 | 1,405 | 1,481 | 0.810229 | 1,200 |
+| 4 | 3.98% | 107,975 | 5.71% | 6,171 | 196 | 21.00% | 1,255 | 1,327 | 3,589 | 0.744819 | 2,673 |
+| 5 | 3.69% | 111,958 | 8.65% | 9,684 | 0 | 21.00% | 2,034 | 1,277 | 6,373 | 0.684690 | 4,364 |
+| 6 | 3.48% | 115,856 | 8.65% | 10,022 | 0 | 21.00% | 2,105 | 1,250 | 6,667 | 0.629415 | 4,196 |
+| 7 | 3.34% | 119,723 | 8.65% | 10,356 | 0 | 21.00% | 2,175 | 1,240 | 6,941 | 0.578602 | 4,016 |
+| 8 | 3.24% | 123,597 | 8.65% | 10,691 | 0 | 21.00% | 2,245 | 1,242 | 7,204 | 0.531891 | 3,831 |
+| 9 | 3.17% | 127,510 | 8.65% | 11,030 | 0 | 21.00% | 2,316 | 1,255 | 7,459 | 0.488952 | 3,647 |
+| 10 | 3.12% | 131,483 | 8.65% | 11,373 | 0 | 21.00% | 2,388 | 1,274 | 7,711 | 0.449479 | 3,466 |
 
-Sum of the ten present values: **20,979.980**. Invested capital at the end of year 9: 50,633; return on it in year 10, after tax: 21.34%. Losses still carried after year 10: 0.
+Sum of the ten present values: **21,495.982**. Invested capital at the end of year 9: 42,305; return on it in year 10, after tax: 21.24%. Losses still carried after year 10: 0.
 
 **The terminal value.**
 
-- Profit after tax of year 11: 13,674.218 × 1.03 × (1 − 0.21) = 11,126.711
-- Free cash flow of year 11: 11,126.711 × (1 − 3.00% ÷ 8.7820%) = 7,325.728
-- Terminal value at the end of year 10: 7,325.728 ÷ (8.7820% − 3.00%) = 126,699.439
-- Its present value: × 0.449479 (9.5 years) = **56,948.701**
-- Value of the operating assets: 20,979.980 + 56,948.701 = **77,928.681**; the terminal value is **73.1%** of it.
+- Profit after tax of year 11: 11,373.246 × 1.03 × (1 − 0.21) = 9,254.410
+- Free cash flow of year 11: 9,254.410 × (1 − 3.00% ÷ 8.7820%) = 6,093.022
+- Terminal value at the end of year 10: 6,093.022 ÷ (8.7820% − 3.00%) = 105,379.621
+- Its present value: × 0.449479 (9.5 years) = **47,365.897**
+- Value of the operating assets: 21,495.982 + 47,365.897 = **68,861.879**; the terminal value is **68.8%** of it.
 
 **The bridge to one share** (millions of dollars, at the balance-sheet day 2025-12-31).
 
 | Step | Line | Sign | Amount |
 |---|---:|---:|---:|
-| 1 | Value of the operating assets | + | 77,928.681 |
+| 1 | Value of the operating assets | + | 68,861.879 |
 | 2 | Cash and short-term investments | + | 29,400.000 |
 | 3 | Long-term investments outside the operations | + | 51.000 |
 | 4 | Borrowings with finance leases | − | 54,098.000 |
@@ -425,84 +433,89 @@ Sum of the ten present values: **20,979.980**. Invested capital at the end of ye
 | 6 | Pension and other retirement deficits | − | 6,820.000 |
 | 7 | Preferred shares | − | 5,750.000 |
 | 8 | Non-controlling interests, redeemable ones too | − | 3.000 |
-| 9 | Value of the equity of the common shareholders | = | 40,708.681 |
+| 9 | Value of the equity of the common shareholders | = | 31,641.879 |
 | 10 | Diluted shares: 785.347096 × 762.3 ÷ 759.8 | ÷ | 787.931155 |
-| 11 | Value per share at the balance-sheet day | = | **51.67** (51.665276) |
-| 12 | Value per share on 2026-12-29: × (1 + 10.4369%)^(363 ÷ 365) | = | **57.03** (57.026491) |
+| 11 | Value per share at the balance-sheet day | = | **40.16** (40.158177) |
+| 12 | Value per share on 2026-12-29: × (1 + 10.4369%)^(363 ÷ 365) | = | **44.33** (44.325320) |
 
-Close of 2026-12-29: 160.87 dollars. Difference from the price: (57.026491 ÷ 160.87 − 1) × 100 = **−64.6%**.
+Close of 2026-12-29: 160.87 dollars. Difference from the price: (44.325320 ÷ 160.87 − 1) × 100 = **−72.4%**.
 
-**Checked a second and a third way.** By economic profit (capital already invested 30,104 plus the present value of every year's profit after tax less the charge for capital, year-end timing, then × (1 + WACC)^0.5): value of the operating assets 77,928.680769 against 77,928.680769 above, a difference of 5.0E-45. Recalculated in floating point as a spreadsheet does, in a function of its own: 57.026491 dollars a share against 57.026491.
+**Checked a second and a third way.** By economic profit (capital already invested 30,104 plus the present value of every year's profit after tax less the charge for capital, year-end timing, then × (1 + WACC)^0.5): value of the operating assets 68,861.878839 against 68,861.878839 above, a difference of 2.0E-45. Recalculated in floating point as a spreadsheet does, in a function of its own: 44.325320 dollars a share against 44.325320.
 
 **What moves it** (Base; one assumption changed, the others unchanged; dollars a share on 2026-12-29).
 
 | Assumption | Lower | Effect | Higher | Effect |
 |---|---:|---:|---:|---:|
-| cost of capital, one point (set directly) | 77.99 | 20.96 | 40.71 | -16.32 |
-| operating margin reached in year 5, one point | 40.51 | -16.51 | 73.52 | 16.49 |
-| revenue growth of years 1 to 5, one point | 52.23 | -4.80 | 62.10 | 5.07 |
-| growth for ever, one point lower (2%); the return on new capital stays the cost of capital | 54.54 | -2.49 | 57.03 | 0.00 |
-| sales to capital, a tenth of its value | 54.68 | -2.35 | 58.95 | 1.92 |
-| tax rate of year 10 and after, one point | 58.47 | 1.44 | 55.58 | -1.44 |
+| cost of capital, one point (set directly) | 62.02 | 17.70 | 30.50 | -13.82 |
+| operating margin reached in year 5, one point | 30.26 | -14.06 | 58.37 | 14.04 |
+| growth for ever, one point lower (2%) | 39.52 | -4.80 | 44.33 | 0.00 |
+| sales to capital, a tenth of its value | 42.88 | -1.45 | 45.51 | 1.19 |
+| revenue growth at the start, one point | 42.99 | -1.34 | 45.69 | 1.36 |
+| tax rate of year 10 and after, one point | 45.53 | 1.21 | 43.12 | -1.21 |
 
 ## What to notice
 
-**Microsoft.** Base 340.76 dollars a share on 29 December 2026 against a close of 461.84 (−26.2%); Bear 310.09, Bull
-383.86.
+**Microsoft.** Base 249.28 dollars a share on 29 December 2026 against a close of 461.84 (−46.0%); Bear 233.22, Bull
+262.81.
 
-1. The cost of capital moves it most: one point lower adds 42.35 dollars, one point higher takes 35.25 off. It stands
+1. The cost of capital moves it most: one point lower adds 31.74 dollars, one point higher takes 25.73 off. It stands
    at 10.79%, almost all of it cost of equity (beta 1.28 on a premium of 4.62% over 5.07%).
-2. Revenue growth of years 1 to 5: one point is about 15 to 16 dollars.
-3. The margin reached in year 5: one point is 7.83 dollars. Base takes the margin **down** from 46.78% in year 0 to
+2. Growth for ever, one point lower, takes 15.82 dollars off: every year of the path moves toward it, and new capital
+   earns more than its cost for many years after year 10.
+3. The margin reached in year 5: one point is 5.19 dollars. Base takes the margin **down** from 46.78% in year 0 to
    44.64%, the median of five years in which the margin rose every year but one.
-- The terminal value is 53.5% of the value of the operating assets: no warning (the limit is 75%).
+4. Revenue growth at the start: one point is about 3.8 dollars, a quarter of what it was while a point lasted five
+   years. A start of 15.67% gives 5.84% a year on average over the ten years.
+- The terminal value is 47.7% of the value of the operating assets: no warning (the limit is 75%).
+- The return on new capital starts at the limit of 30%: the middle of the five own returns is 44.03%, and year 10 earns
+  32.74%.
 - Sales to capital of 1.206 is the median of a series that falls every year, from 2.02 to 0.87, as capital spending
-  rose. If the last year's 0.87 went on, each dollar of new revenue would need more capital than Base assumes; a tenth
-  less sales to capital takes 5.58 dollars off.
+  rose. If the last year's 0.87 stood in every year, Base would be 241.45.
 - The long-term investments of 36,348 are added at their balance-sheet amount (a stated limit: no market value).
 - Warnings of §4j that apply: none of the numeric ones. Two notes of stage 1 travel with the figures: the filing names
   no short-term debt and is counted as none; finance leases were added to the debt lines.
 
-**Walmart.** Base 40.18 dollars a share against a close of 124.61 (−67.8%); Bear 39.48, Bull 43.27.
+**Walmart.** Base 40.39 dollars a share against a close of 124.61 (−67.6%); Bear 40.04, Bull 42.36.
 
-1. The margin reached in year 5 moves it most: one point (4.18% to 5.18% or 3.18%) is 11.39 dollars, more than a
-   quarter of the value. The margin of year 0 happens to be the median, so Base keeps it flat for ten years.
-2. The cost of capital: one point lower adds 6.76 dollars, one point higher takes 5.43 off.
-3. Revenue growth of years 1 to 5: one point is about 1.6 dollars. Growth adds something because each new dollar of
-   capital earns about 16% against a cost of 8.6%; it adds little because one point lasts five years only, the margin is
-   thin, and new capital after year 10 earns no more than its cost.
-- The terminal value is 57.7% of the value of the operating assets: no warning.
-- The three scenarios lie within four dollars of each other, because five years of margins between 3.3% and 4.5% leave
+1. The margin reached in year 5 moves it most: one point (4.18% to 5.18% or 3.18%) is about 11 to 12 dollars, more than
+   a quarter of the value. The margin of year 0 happens to be the median, so Base keeps it flat for ten years.
+2. The cost of capital: one point lower adds 7.91 dollars, one point higher takes 6.02 off.
+3. Revenue growth at the start: one point is about 0.6 dollars.
+- The terminal value is 57.1% of the value of the operating assets: no warning.
+- The return on new capital starts at 16.21%, the middle of its five own returns. The path of growth took about as much
+  off as this rule put on, so the value is nearly the one of 30 December.
+- **Walmart is a steady company (REQ-2758)**: its five yearly rates, 2.43% to 6.73%, lie within ten points and its start
+  is above 3%. With growth that keeps nine tenths of its distance each year Base would be 42.02. The line changes no value.
+- The three scenarios lie within three dollars of each other, because five years of margins between 3.3% and 4.5% leave
   the rule little room. The distance to the price is far larger than the distance between the scenarios: under this
   rule no scenario comes near the price, and the price implies assumptions outside the company's own five years.
 - Warning that applies: "long-term investments are not counted" (the filing names no such line; print shows 5,675
   inside other long-term assets, about 0.71 dollar a share).
 
-**Boeing.** Base alone: 57.03 dollars a share against a close of 160.87 (−64.6%).
+**Boeing.** Base alone: 44.33 dollars a share against a close of 160.87 (−72.4%).
 
-1. The cost of capital: one point lower adds 19.05 dollars, one point higher takes 16.59 off.
-2. The margin reached in year 5: one point is about 16.5 dollars, more than a quarter of the value. That margin, 8.65%,
+1. The cost of capital: one point lower adds 17.70 dollars, one point higher takes 13.82 off.
+2. The margin reached in year 5: one point is about 14 dollars, almost a third of the value. That margin, 8.65%,
    is not Boeing's own: all five of its yearly margins are negative, so the margin of its industry group stands in.
-3. Revenue growth of years 1 to 5: one point is about 5 dollars.
-- The terminal value is 73.1% of the value of the operating assets, just under the 75% of the warning. The first two
-  forecast years cost cash (−4,998 and −2,341).
+3. Revenue growth at the start: one point is about 1.3 dollars.
+- The terminal value is 68.8% of the value of the operating assets. The first two forecast years cost cash (−4,611 and
+  −1,676).
+- Its five own returns are all negative, so rule A is not used: new capital earns its cost.
 - Warnings of §4j that apply: operating margin of year 0 below zero (−6.03% without the gain); the margin reached in year 5 is
   not from this company's own history (Aerospace/Defense, 79 firms, January 2026); the cost of debt is set by a
   stand-in (the risk-free rate plus the Baa2/BBB spread, 6.18%, the higher of the two); the gain of 9,672 inside the
   operating income of 2025 is taken out; a pension surplus of 221 is shown and not added; the return on invested
-  capital of year 10, 21.34%, against a five-year median that is negative (−10.95%), see "Unclear" 6.
+  capital of year 10, 21.24%, against a five-year median that is negative (−10.95%), see "Unclear" 6.
 - **A last year far outside the history (§4l).** Revenue grew 34.50% in 2025; the rule takes 7.10% and its Bull would
-  be 16.79%, so the last year is more than 5 points above. If 34.50% went on for five more years, every other
-  assumption unchanged, the value would be 355.62 dollars a share (355.623723) instead of 57.03: an "as if" figure,
+  be 16.79%, so the last year is more than 5 points above. If 34.50% held for five more years and then faded, every other
+  assumption unchanged, the value would be 349.14 dollars a share (349.135621) instead of 44.33: an "as if" figure,
   not a forecast.
 - Bear and Bull are not made: with no margin of its own there is no Bear or Bull margin, and the industry page gives
   one figure. The growth rates alone would give 6.94% and 16.79%.
 
-**For all three.** The free cash flow of year 11 is lower than that of year 10 (Microsoft 264,850 after 331,824;
-Walmart 24,414 after 30,105; Boeing 7,326 after 9,326). The rule of §4d makes the terminal year reinvest
-growth ÷ return = 3% ÷ cost of capital of its profit (28% to 35%), while year 10 reinvests by sales to capital (7% to
-17% of its profit after tax). The step is what the specification says; a reader should know it is there, because it
-lowers all three values.
+**The step at year 11.** For Boeing the free cash flow of year 11 is lower than that of year 10 (6,093 after 7,711): the
+terminal year reinvests growth ÷ return = 3% ÷ 8.78%, 34% of its profit, while year 10 reinvests by sales to capital, 14%.
+Where new capital starts above its cost the step is gone (Microsoft 191,374 after 190,676; Walmart 27,813 after 27,293).
 
 ## Why all three values stand far below the close
 
@@ -513,16 +526,16 @@ changes only what it names (dollars a share on 29 December 2026).
 | | Microsoft | Walmart | Boeing |
 |---|---:|---:|---:|
 | Close | 461.84 | 124.61 | 160.87 |
-| Base | 340.76 | 40.18 | 57.03 |
-| New capital after year 10 keeps earning what it earns in year 10 (36.6%, 16.8%, 21.3%), not only its cost | 390.15 | 47.19 | 81.38 |
-| Cost of capital one point lower | 384.99 | 47.41 | 77.99 |
-| Both together | 455.59 | 59.24 | 117.20 |
-| One assumption that alone would give the close | cost of capital 8.5% | margin 11.6% (4.2% today) | margin 14.95% (8.65% used) |
+| Base | 249.28 | 40.39 | 44.33 |
+| New capital after year 10 keeps earning what it earns in year 10 for ever (32.7%, 16.7%, 21.2%) | 263.28 | 44.47 | 64.52 |
+| Cost of capital one point lower | 281.02 | 48.30 | 62.02 |
+| Both together | 301.98 | 55.50 | 94.55 |
+| One assumption that alone would give the close | growth of 14.6% a year on average over ten years (5.8% in Base) | margin 11.8% (4.2% today) | margin 17.0% (8.65% used) |
 
-- **The first rule to question** is the return on new capital after year 10: the specification sets it equal to the cost
-  of capital for every company. That is the cautious choice, and it is worth 49, 7 and 24 dollars a share here.
+- **The first rule to question** is the path of growth: growth loses three tenths of its distance to 3% each year (§4b,
+  since 2027-01-01). It is what took Microsoft and Boeing down.
 - **Then the beta**: 1.25 without debt for all software companies makes Microsoft's cost of capital 10.8%.
-- **Then the margin**: a median of five years takes Microsoft's margin below today's (about 17 dollars a share), and an
+- **Then the margin**: a median of five years takes Microsoft's margin below today's (about 11 dollars a share), and an
   industry total stands in for Boeing.
 - **Walmart is different**: its price is about 46 times its yearly profit. No ordinary change of these assumptions
   comes near the close.
@@ -534,7 +547,8 @@ Each of these is a value the owner can change on the page; none of them is a mis
 
 1. **The tax rate's path.** "Moves in equal steps to 21% in year 10": read as nine equal steps from year 1 to year 10
    (the third example of §4k does the same over five years).
-2. **Growth in years 6 to 10**: five equal steps, year 10 grows at the growth for ever (§4m, rule 7's formula).
+2. **Growth**: until 1 January 2027 level for five years and then five equal steps. Since then the path of §4b, whose
+   formula leaves nothing to read; year 10 is still a little above the growth for ever.
 3. **Which share count for the market value of the shares** in the weights: the newest cover count on or before the day
    of the price (stage 1's rule), while step 10 of the bridge uses the cover count of the annual report. Both as §4c and
    §4f say; the two counts differ by less than 1% at all three.
@@ -557,7 +571,8 @@ Each of these is a value the owner can change on the page; none of them is a mis
    is rounded to the two digits shown and calculated at exactly that (Microsoft 9.79%, not 9.7857…%); the figures of this line, of "both
    together" and of the cost of capital that alone would give the close were calculated anew that day (before:
    Microsoft 383.12 and 305.52, Walmart 46.93 and 34.74, Boeing 76.08 and 40.44). The calculation by hand was changed
-   by someone who had seen the engine, so in these lines it is no longer blind; a second session checks them.
+   by someone who had seen the engine, so in these lines it is no longer blind; a second session checks them. All
+   figures of this point are those of the rules before 2027-01-01.
 10. **The pension line.** The specification takes off "pension and other retirement deficits … at the amount on the
     balance sheet"; the stored line is the part due later than a year (6,378). The part due within a year (442) is on
     the balance sheet as well and is taken off too: the builder's reading, about 0.62 dollar a share. A surplus (221)
@@ -565,7 +580,7 @@ Each of these is a value the owner can change on the page; none of them is a mis
 11. **Results a professional may not accept as they stand**, calculated as the specification says: losses carried at
     the start are nought, although Boeing has years of losses behind it; Boeing's margin comes from an industry total
     in which a few large companies weigh most; Microsoft's sales to capital is a median of a falling series; the step
-    down in free cash flow at year 11 described above; borrowings at book value.
+    down in Boeing's free cash flow at year 11 described above; borrowings at book value.
 
 ## What is not verified
 
@@ -587,6 +602,6 @@ Each of these is a value the owner can change on the page; none of them is a mis
   weighted shares gives about 3.56 dollars for Microsoft (26,445 ÷ 7,429) and 0.94 for Walmart (7,507 ÷ 7,983); Boeing
   paid none on its common shares. The value of step 12 is too high by about the dividends paid since the balance-sheet
   day.
-- The table "Why all three values stand far below the close" is the reviewer's calculation, not the script's.
+- The table "Why all three values stand far below the close" is printed by the script since 2 January 2027.
 - The second and third way of checking use the same inputs and the same reading of the specification: they prove the
   arithmetic, not the reading. Only the comparison with the engine tests the reading.

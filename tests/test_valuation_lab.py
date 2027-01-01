@@ -104,8 +104,8 @@ def test_the_return_on_capital_is_on_average_capital_for_every_year_and_the_engi
     views, base = got.lab["views"], got.cases["base"]
     assert views["return_on_capital_basis"]["name"] == "average capital"
     years = views["cases"]["base"]["forecast"]["years"]
-    assert len(years) == 10 and years[-1]["return_on_capital"].text == "36.1"  # the control document: 36.6% on opening capital, 36.1% on average
-    assert base.return_on_capital_last_year.text == "36.6"
+    assert len(years) == 10 and years[-1]["return_on_capital"].text == "32.3"  # the control document: 32.7% on opening capital, 32.3% on average
+    assert base.return_on_capital_last_year.text == "32.7"
     last, before = base.years[-1], base.years[-2]
     by_hand = last.ebit.exact * (1 - last.tax_rate.exact / 100) / ((before.invested_capital.exact + last.invested_capital.exact) / 2) * 100
     assert abs(years[-1]["return_on_capital"].exact - by_hand) < APART
@@ -219,11 +219,13 @@ def test_one_rule_for_the_cost_of_capital_the_table_the_bar_and_one_at_a_time_ar
     # and the return on new capital of a moved cell: the owner's own stays, the rule's follows the cost
     low = bar["figures"]["cells"][0]
     mine = own.get("base", own.get("shared", {})).get("return_new_capital")
-    assert D(low["return_new_capital"]["exact"]) == (D(mine) if mine else D(low["cost_of_capital"]["exact"]))
+    assert D(low["return_new_capital"]["exact"]) == (
+        D(mine) if mine else D(30) if ticker == "MSFT" else sorted(D(one) * 100 for one in COMPANIES["WMT"]["history"]["after_tax_return"])[2] if ticker == "WMT"
+        else D(low["cost_of_capital"]["exact"]))  # §4d, rule A: Microsoft starts at the limit of 30%, Walmart at the middle of its five returns
 
 
 def test_the_control_values_stay_and_the_moved_costs_are_the_sliders() -> None:
-    for ticker, three in (("MSFT", ["310.09", "340.76", "383.86"]), ("WMT", ["39.48", "40.18", "43.27"])):
+    for ticker, three in (("MSFT", ["233.22", "249.28", "262.81"]), ("WMT", ["40.04", "40.39", "42.36"])):
         got = lab_of(ticker, ("views", "one_at_a_time"))
         assert [got.cases[name].per_share_price_day.text for name in ("bear", "base", "bull")] == three
         assert bars(got)["dcf_cost_and_growth"]["middle"].text == three[1] and got.sensitivity.rows[2][0].value.text == three[1]
@@ -290,7 +292,11 @@ def test_the_discounting_can_be_followed_figure_by_figure(timing: str) -> None:
     assert abs(end["nopat"].exact - end["operating_profit_last_year"].exact * (1 + g) * (1 - tax)) < APART
     assert abs(end["reinvestment"].exact - end["nopat"].exact * g / r) < APART and abs(end["reinvestment_rate"].exact - g / r * 100) < APART
     assert abs(end["free_cash_flow"].exact - (end["nopat"].exact - end["reinvestment"].exact)) < APART
-    assert abs(end["value"].exact - end["free_cash_flow"].exact / (w - g)) < APART
+    flow, above, by_hand = end["nopat"].exact, r - w, D(0)  # §4d, rule A, one year after the other: the part above the cost halves in five years
+    for k in range(1, 201):
+        by_hand += flow * (1 - g / (w + above * D("0.5") ** (D(k - 1) / 5))) / (1 + w) ** k
+        flow *= 1 + g
+    assert abs(end["value"].exact - by_hand - flow / w / (1 + w) ** 200) < D("1e-25")
     assert abs(end["present_value"].exact - end["value"].exact * end["factor"].exact) < APART
     assert abs(work["operating_assets"].exact - (work["years_sum"].exact + end["present_value"].exact)) < APART
     taken = {"+": 1, "-": -1}
@@ -310,7 +316,7 @@ def test_the_scenarios_hold_each_cases_assumptions_and_outcomes_and_what_is_mine
     assert list(scenes["cases"]) == ["bear", "base", "bull"]
     base = scenes["cases"]["base"]
     assert base["value"].exact == shown(got.cases["base"]) and base["assumptions"]["growth"]["origin"] == "mine"
-    assert base["at_suggestions"].text == "340.76" and base["value"].text != "340.76"
+    assert base["at_suggestions"].text == "249.28" and base["value"].text == "235.60"  # both by hand
     assert [change.id for change in scenes["mine"]["changes"]] == ["growth"]
 
 
@@ -413,14 +419,14 @@ def test_one_input_at_a_time_is_sorted_by_its_effect_and_each_end_is_a_whole_val
     def size(line: Any) -> Decimal:
         return max((abs(end["value"].exact - base) for end in (line["low"], line["high"]) if end["value"] is not None), default=D(-1))
 
-    assert [size(line) for line in lines] == sorted((size(line) for line in lines), reverse=True) and lines[0]["id"] == "growth"
+    assert [size(line) for line in lines] == sorted((size(line) for line in lines), reverse=True) and lines[0]["id"] == "wacc"
     by_id = {line["id"]: line for line in lines}
     for driver in ("growth", "margin"):
         for end, case in (("low", "bear"), ("high", "bull")):
             one = by_id[driver][end]
             assert one["to"].exact == got.cases[case].inputs[driver].used.exact
             again = with_mine("MSFT", {"base": {driver: str(one["to"].exact)}}).cases["base"]
-            assert abs(one["value"].exact - shown(again)) < APART and as_number(one["dollars"].text) == as_number(one["value"].text) - as_number("340.76")
+            assert abs(one["value"].exact - shown(again)) < APART and as_number(one["dollars"].text) == as_number(one["value"].text) - as_number("249.28")
     # the cost of capital and growth for ever by half a point, as the table of §4g moves them
     table = got.sensitivity
     assert [by_id["wacc"][end]["value"].text for end in ("low", "high")] == [table.rows[1][0].value.text, table.rows[3][0].value.text]

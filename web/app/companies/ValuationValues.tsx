@@ -37,7 +37,7 @@ export function Values({ valuation, old }: { valuation: Valuation; old: boolean 
 }
 
 /** The three values alone, each with its mark beside the close: the block and the lab show the same. */
-export function CasesTable({ valuation: { cases, price, weak, range, alike }, old }: { valuation: Valuation; old: boolean }) {
+export function CasesTable({ valuation: { cases, price, weak, range, alike, steady }, old }: { valuation: Valuation; old: boolean }) {
   if (!cases) return null;
   const marks = weakLines({ weak });
   const at = places(CASES.map((name) => cases[name].value), price);
@@ -86,6 +86,11 @@ export function CasesTable({ valuation: { cases, price, weak, range, alike }, ol
     {alike ? (
       <p className={cn("type-body max-w-3xl", old ? "text-ink-3" : "text-ink-2")} data-testid="valuation-two-in-three">
         {alike.line}
+      </p>
+    ) : null}
+    {steady ? (
+      <p className={cn("type-body max-w-3xl", old ? "text-ink-3" : "text-ink-2")} data-testid="valuation-steady">
+        {steady}
       </p>
     ) : null}
     {marks.map((line) => (

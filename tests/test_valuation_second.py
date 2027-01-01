@@ -304,13 +304,13 @@ def test_review_1_growth_for_ever_at_or_below_minus_100_is_refused():
 def test_review_2_no_suggestion_from_outside_replaces_the_rule_of_the_terminal_value():
     for rid in ("return_new_capital", "growth_forever"):
         values = suggestions(E2_SHARED, E2_DRIVERS) + [InputValue(rid, "8")]
-        a = value(Request(figures=e2_figures(), values=tuple(values), settings=Settings(years=3, growth_years=3)))
+        a = value(Request(figures=e2_figures(), values=tuple(values), settings=Settings(years=3, growth_years=3, growth_held=3)))
         assert [(r.id, r.sentence) for r in a.cases["base"].refusals] == [(rid, f"{rid} is not an input.")]
-    rule = Settings(years=3, growth_years=3, money_digits=3)
+    rule = Settings(years=3, growth_years=3, growth_held=3, money_digits=3)
     c = base(e2(("wacc_direct", "12"), settings=rule))
     assert c.inputs["return_new_capital"].suggestion.exact == D("12")  # the cost of capital in use
     assert c.inputs["growth_forever"].suggestion.exact == D("3")
-    assert e2(settings=Settings(years=3, growth_years=3, return_new_capital="x")).refusals != ()
+    assert e2(settings=Settings(years=3, growth_years=3, growth_held=3, return_new_capital="x")).refusals != ()
 
 
 def test_review_3_a_price_without_its_day_or_with_a_day_before_the_balance_sheet_is_said_not_carried():
@@ -366,7 +366,8 @@ def test_review_5_the_share_count_without_its_averages_and_a_negative_revenue():
 
 def test_ten_years_against_the_reviewers_own_calculation():
     """The healthy company of the independent review (2026-12-30): its own code, written from the specification
-    alone, gave 124.3820920704 a share at the balance-sheet day and 129.8676006308 at the day of the price."""
+    alone, gave 124.3820920704 a share at the balance-sheet day and 129.8676006308 at the day of the price. Since the path of growth
+    of 2027-01-01 the two come from the control calculation by hand (tests/valuation_control/by_hand.py) on the same inputs."""
     shared = {"risk_free": "4.2", "equity_premium": "4.6", "beta_unlevered": "0.95", "debt_weight": "12",
               "debt_spread": "0.6", "tax_capital": "21", "tax_start": "17.5", "tax_end": "21", "cash": "8000",
               "long_term_investments": "3000", "debt": "9000", "pension_deficit": "250", "preferred_shares": "0",
@@ -380,8 +381,8 @@ def test_ten_years_against_the_reviewers_own_calculation():
                       shares=Shares(cover="1500", cover_day="2026-07-20", diluted_average="1530",
                                     basic_average="1510"))
     c = base(value(Request(figures=figures, values=tuple(values))))
-    assert numbers.text(c.per_share_balance_day.exact, 10) == "124.3820920704"
-    assert numbers.text(c.per_share_price_day.exact, 10) == "129.8676006308"
+    assert numbers.text(c.per_share_balance_day.exact, 10) == "106.5693030477"
+    assert numbers.text(c.per_share_price_day.exact, 10) == "111.2692306210"
     assert c.operating.used.exact == c.operating.mid_year.exact and len(c.years) == 10
 
 
@@ -402,24 +403,24 @@ def test_identity_7_the_implied_driver_put_back_gives_the_price(driver, price, s
 
 def test_the_implied_growth_in_its_three_fixed_forms(monkeypatch):
     one = priced().implied
-    assert one.sentence == ("At 25.00 dollars the price equals our value if revenue grows 17.0% a year for three "
-                            "years, the other assumptions unchanged; the Base assumption is 10.0%.")
-    assert (one.low.text, one.high.text, one.base.text, one.between) == (M + "20.0", "60.0", "10.0", None)
+    assert one.sentence == ("At 25.00 dollars the price needs revenue to grow 17.0% a year for three years, to 1.6 times today's, the "
+                            "other assumptions unchanged; Base gives 10.0% a year, 1.3 times.")
+    assert (one.low.text, one.high.text, one.base.text, one.between) == (M + "20.0", "25.0", "10.0", None)
     none = priced(price="1000").implied
     assert (none.outcome, none.solutions) == ("none", ())
-    assert none.sentence == "No growth rate between \u221220% and +60% gives today's price with the other assumptions at Base"
-    assert (none.value_at_low.text, none.value_at_high.text) == ("9.56", "59.45")  # the values at both ends
+    assert none.sentence == "No growth within the limits explains this price."
+    assert (none.value_at_low.text, none.value_at_high.text) == ("9.56", "29.90")  # both ends: 28.98 at a growth of 25% (§4m, d), 120 days at 10%
     from ingest.valuation import around
 
     def two_roots(self, growth=None, margin=None, cost=None, forever=None):
-        return None if growth is None else 25 + (growth - D("3.14")) * (growth - 41) / 100
+        return None if growth is None else 25 + (growth - D("3.14")) * (growth - 21) / 100
 
     monkeypatch.setattr(around.Around, "again", two_roots)
     several = priced().implied
     assert (several.outcome, [x.text for x in several.solutions], several.between) == (
-        "several", ["3.1", "41.0"], "below")
-    assert several.sentence == ("Two growth rates give today's price with the other assumptions at Base: 3.1% and "
-                                "41.0%. Between them our value is below the price")
+        "several", ["3.1", "21.0"], "below")
+    assert several.sentence == ("Two paths of growth give today's price with the other assumptions at Base: 3.1% and "
+                                "21.0% a year over three years. Between them our value is below the price")
 
 
 def test_the_implied_driver_is_bases_as_used_and_says_when_there_is_no_price():
@@ -492,7 +493,7 @@ def test_sensitivity_five_costs_of_capital_against_five_growth_rates_none_above_
 
 
 def test_sensitivity_cells_are_whole_runs_with_the_cost_of_capital_set_directly():
-    rule = Settings(years=3, growth_years=3, money_digits=3)  # the suggested return is the Base cost of capital, 9%
+    rule = Settings(years=3, growth_years=3, growth_held=3, money_digits=3)  # the suggested return is the Base cost of capital, 9%
     table = e2(("wacc_direct", "9"), figures=e2_figures(price="25"), settings=rule).sensitivity
     for r, c, cost, forever in ((4, 0, "10", "3"), (0, 2, "8", "2"), (3, 4, "9.5", "1")):
         whole = base(e2(("wacc_direct", cost), ("growth_forever", forever), figures=e2_figures(price="25"), settings=rule))

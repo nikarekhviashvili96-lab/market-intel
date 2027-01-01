@@ -4,7 +4,7 @@
 // after each change, what is accepted, what is refused with its reason, and the address. It stores nothing and makes no figure.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Case, Field, Line, Mine, Valuation } from "@/lib/companies/valuation";
-import { asShown, causeOf, changesOf, inAddress, nothingMine, readAddress, sameField, sameMine, withAll, withoutDirect, writeAddress, type Change } from "@/lib/companies/valuation-address";
+import { asShown, causeOf, changesOf, inAddress, nothingMine, readAddress, sameField, sameMine, stillOlder, withAll, withoutDirect, writeAddress, type Change, type OlderGrowth } from "@/lib/companies/valuation-address";
 import { FIELD_NAMES, SAY } from "@/lib/companies/valuation-words";
 
 /** Asks for one calculation: the block's own question, or the lab's with its views. It never throws. */
@@ -23,23 +23,25 @@ type State<V> = {
   /** The last accepted answer; the first state of a page has none. */
   shown: V | null;
   refused: Refused[];
+  /** His growth from an address made before the path of growth, as long as it stands; the page says so once (§4m). */
+  older: OlderGrowth;
 };
 
-function write(mine: Mine, which: Case) {
+function write(mine: Mine, which: Case, older: OlderGrowth) {
   const { pathname, search, hash } = window.location;
-  const next = writeAddress(search, mine, which);
+  const next = writeAddress(search, mine, which, older);
   if (next !== search) window.history.replaceState(null, "", pathname + next + hash);
 }
 
 /** `askFor` stays the same function for as long as the page stands. */
 export function useValuation<V extends Valuation>(company: string, askFor: Ask<V>) {
-  const [state, setState] = useState<State<V>>({ phase: "asking", why: "", mine: {}, shown: null, refused: [] });
+  const [state, setState] = useState<State<V>>({ phase: "asking", why: "", mine: {}, shown: null, refused: [], older: {} });
   const [which, setWhich] = useState<Case>("base");
   const [wrong, setWrong] = useState<string[]>([]);
   const [cleared, setCleared] = useState(0);
   /** `accepted`: the values the address holds and the last shown answer is of. `pending`: what was changed since and is not judged yet; a
    *  failure keeps both, so that "Try again" asks for the same. */
-  const last = useRef<{ stop: AbortController | null; here: boolean; accepted: Mine; pending: Pending[]; shown: V | null; which: Case }>({ stop: null, here: true, accepted: {}, pending: [], shown: null, which: "base" });
+  const last = useRef<{ stop: AbortController | null; here: boolean; accepted: Mine; pending: Pending[]; shown: V | null; which: Case; older: OlderGrowth }>({ stop: null, here: true, accepted: {}, pending: [], shown: null, which: "base", older: {} });
 
   const ask = useCallback(async () => {
     const now = last.current;
@@ -48,9 +50,10 @@ export function useValuation<V extends Valuation>(company: string, askFor: Ask<V
     const stop = (now.stop = new AbortController());
     const { accepted } = now;
     const settle = (mine: Mine, shown: V, refused: Refused[] = []) => {
-      Object.assign(now, { accepted: mine, pending: [], shown });
-      write(mine, now.which);
-      setState({ phase: "ready", why: "", mine, shown, refused });
+      const older = stillOlder(now.older, mine);
+      Object.assign(now, { accepted: mine, pending: [], shown, older });
+      write(mine, now.which, older);
+      setState({ phase: "ready", why: "", mine, shown, refused, older });
     };
     const real = (all: Pending[]) => all.filter((one) => !sameMine(withAll(accepted, [one]), accepted)); // the mark of the cost in use is a difference too
     let changes = real(now.pending);
@@ -133,7 +136,7 @@ export function useValuation<V extends Valuation>(company: string, askFor: Ask<V
   useEffect(() => {
     const now = last.current;
     const from = readAddress(window.location.search);
-    Object.assign(now, { here: true, which: from.which, accepted: {}, pending: changesOf(from.mine).map((one) => ({ ...one, address: true })) });
+    Object.assign(now, { here: true, which: from.which, older: from.older, accepted: {}, pending: changesOf(from.mine).map((one) => ({ ...one, address: true })) });
     // the address is the browser's own: it is known only once the page stands there
     setWhich(from.which); // eslint-disable-line react-hooks/set-state-in-effect
     setWrong(from.wrong);
@@ -158,7 +161,7 @@ export function useValuation<V extends Valuation>(company: string, askFor: Ask<V
     choose: (of: Case) => {
       last.current.which = of;
       setWhich(of);
-      write(last.current.accepted, of);
+      write(last.current.accepted, of, last.current.older);
     },
     change,
     returnAll: () => {

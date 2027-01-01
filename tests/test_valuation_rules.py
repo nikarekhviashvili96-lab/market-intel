@@ -587,6 +587,7 @@ def test_the_request_carries_only_what_the_engine_takes() -> None:
     assert request["history"] == {"return_on_capital_median": made().year0["return_on_capital_median"], "return_on_capital_years": 5, "return_on_capital_note": "",
                                   "sales_to_capital_values": yearly,  # the five yearly values behind the rule, the last year's last
                                   "return_on_capital_values": made().year0["return_on_capital_values"],  # §4d, rule A: the newest five
+                                  "growth_values": list(made().drivers["growth"].values),  # REQ-2758: the yearly rates behind the start
                                   "stand_ins": []}  # no driver of this company is a stand-in for its own years
     assert request["figures"]["last_sales_to_capital"] == yearly[-1] and None not in yearly
     returns = request["history"]["return_on_capital_values"]

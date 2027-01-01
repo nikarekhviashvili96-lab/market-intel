@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Any
 
 from .model import ALL_THREE, MULTIPLES, Peer, PeerFigures, PeerLine, PeerMultiples, Refusal
-from .numbers import num, text, to_decimal
+from .numbers import num, to_decimal
 from .sentences import (
     MISSING,
     NOT_AN_INPUT,
@@ -31,7 +31,6 @@ from .sentences import (
 
 FEWEST_PEERS = 3
 NOT_ASKED = "not asked"  # around.py's word for searches the caller left out
-LOW, HIGH = Decimal(-20), Decimal(60)  # the range of growth around.py searches (§4g)
 NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 MULTIPLE_DIGITS = 2
 PER_SHARE_DIGITS = 2
@@ -132,7 +131,7 @@ def check(given: Any, growth_at: Any = None) -> PeerMultiples:
         elif rates == NOT_ASKED:
             why_not = PEERS_WHY_NOT_ASKED
         elif not rates:
-            why_not = PEERS_WHY_NONE.format(low=text(LOW, 0), high=text(HIGH, 0, signed=True))
+            why_not = PEERS_WHY_NONE.format(n=NUMBER_WORDS[years - 1] if years <= len(NUMBER_WORDS) else years)
         elif len(rates) > 1:
             why_not = PEERS_WHY_SEVERAL
         else:

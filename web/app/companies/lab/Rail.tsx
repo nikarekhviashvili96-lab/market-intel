@@ -139,7 +139,7 @@ function Inputs({ v, valuation, old }: Its) {
             const of = FIELD_NAMES[slider].unit;
             return (
               <div key={`${slider} ${slider === "wacc_direct" || slider === "growth_forever" ? "" : which}`} className="flex flex-col">
-                <ValuationSlider slider={slider} own={mineOf(mine, slider, which) ?? null} suggestion={typeof suggestion === "string" ? null : suggestion} refused={refused(slider)} onSet={set(slider)} cleared={v.cleared} stands={v.stands} outside={outsideOf(valuation, which, slider)} old={old}>
+                <ValuationSlider slider={slider} own={mineOf(mine, slider, which) ?? null} suggestion={typeof suggestion === "string" ? null : suggestion} refused={refused(slider)} onSet={set(slider)} cleared={v.cleared} stands={v.stands} outside={outsideOf(valuation, which, slider)} path={slider === "growth" ? cases[which].growthLine : null} old={old}>
                   <dl className={cn("type-meta mb-1 grid grid-cols-3 rounded-ctl bg-[var(--seg-track)] p-0.5 text-center", old && "text-ink-3")}>
                     {CASES.map((name) => (
                       <div key={name} className={cn("flex justify-center gap-1 rounded-[7px] px-1 py-1", name === which ? "bg-[var(--seg-on)]" : !old && "text-ink-2")}>
