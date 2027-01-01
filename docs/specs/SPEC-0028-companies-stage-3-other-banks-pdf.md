@@ -20,37 +20,58 @@ related:
 
 # SPEC-0028: Companies, stage 3 — Other, banks, PDF
 
-**The short way in, for 2 January 2027:** [the open questions on one page](evidence/stage-3-questions/2027-01-02-questions.md), each
-with its recommendation and its cost in time and usage, and with what the night of 1 January changed.
+**The owner answered on 1 January 2027, about 14:00:** his nine answers stand word for word in the next section, and each is carried
+into the place it decides. The questions he answered are on [one page](evidence/stage-3-questions/2027-01-02-questions.md). His order
+of the same day on kept valuations as a dated library (D-788) is REQ-2846, REQ-2847 and REQ-2856 to REQ-2862, with §4j.
+
+**Your approval of this specification starts neither "Deep analysis", nor the investment memo, nor Monte Carlo** (answer 8). Their
+parts stay in this document so that no text is lost, each marked "not approved, decided separately"; §3a lists them to the last
+requirement.
 
 **A draft for the owner, documents only.** His orders of 30 December 2026: "the documents of stage 3 of Companies, short,
 all in one spec and one plan … Ask me at most eight questions, each with your recommendation. Build nothing of stage 3
 before my approval", and of the same evening: "The documents of stage 3 have three parts, in this order: a. OTHER … b. BANKS,
 right beside it. c. PDF upload". Nothing is built before `/approve spec 0028`, `/approve adr 0121` and `/approve plan 0019`.
 
-How to read it: §4 is what is built, §4a to §4c say how the finance works, §9 holds the eight questions. What was read for it,
+How to read it: §4 is what is built, §4a to §4c say how the finance works, §4j how a kept valuation works, §9 and §9a hold what
+the owner decided and what is still open. What was read for it,
 with its addresses, stands in [[companies-stage-3-sources]]; what could not be verified in §10.
 
 **New on the evening of 31 December 2026** (the owner's orders D-772, D-774 and D-775): the later views of the valuation lab (§4h) and
 the team of "Deep analysis" with its method files, its exam and "How it works" (§4i). To read only what is new: the box below, then
 REQ-2839 to REQ-2855, §4h, §4i, §9a.
 
-## What you decide on 2 January
+## What the owner decided on 1 January 2027
 
-Nothing here is built before your three approvals. Every dollar figure is an estimate of usage, not a bill.
+His words, complete: "STAGE 3 STARTS TODAY, not on 4 January. My answers to your questions:" and then the nine below. After them:
+"After my approval build on branches at once, also during the freeze. Nothing is merged before I have seen the issue of 3 January;
+then one by one, in an order you prepare so that the branches do not collide." That order is PLAN-0019 §1, "One order".
+
+| # | His answer, word for word | Where it stands | What it changed in this document |
+|---|---|---|---|
+| 1 | "Sources: the foreign companies that report to the SEC first, then Europe and the UK with Lion Finance, then the rest. Korea: yes, later." | REQ-2832, REQ-2833, §4f, §9 (e) and (f) | the order of §4f was a recommendation and is now his. Korea's database is wanted; it waits only for his registration (§4f) |
+| 2 | "filings.xbrl.org: the same contact address as for the SEC, kept as a secret." | REQ-2802, §9 point 1 | the contact is no longer a question. The secret is set by him, never through the chat |
+| 3 | "Main country by the largest share of assets, confirmed by me once. Country risk weighed by assets, "other" at its main country's premium." | §4a, REQ-2806, REQ-2810, §4c, §9 points 2 and 3 | both were recommendations and are now his |
+| 4 | "Beta of banks: 0.76 as Base with a slider. For a bank outside the US show 1.0 beside it and what it does to the value; I choose when I see Lion." | §4c, REQ-2809, AC-2809, AC-2810, §9 point 4 | **differs from the draft.** The draft showed 0.40 beside 0.76 and had no slider for beta. Now beta is a driver he can move, and a bank outside the US shows a second value at a beta of 1.0. Which of the two is such a bank's Base is open until he has seen Lion |
+| 5 | "A bank is valued in the currency of its accounts. Its return falls to the cost of equity by year ten." | §4c, §9 points 5 and 6 | both were recommendations and are now his |
+| 6 | "US dollars in Compare. The PDF upload comes last; a model may read a PDF only in a closed session, with code checking every number." | REQ-2811, REQ-2812, §9 points 7 and 8 and (g), PLAN-0019 "One order" | the PDF upload is the last place of the order. "Only in a closed session" is now part of REQ-2812 |
+| 7 | "A kept valuation may hold Bear, Base and Bull of its day." | REQ-2846, REQ-2847, §9a question A, ADR-0121 point 11 | question A is answered; the "if you say no" form is gone. His order D-788 of the same day goes further: the whole result is kept (§4j) |
+| 8 | ""Deep analysis", the memo and Monte Carlo: I decide later, separately. My approval of SPEC-0028 is NOT a yes to start them." | §3a, and the mark at §4d, §4e, §4g, §4i and at Monte Carlo in §4h | their requirements stay, marked "not approved, decided separately". Nothing that is approved waits for them |
+| 9 | "Costs and timing, the river's label: agreed. "Where the cash went" stays for now." | REQ-2849 | the label of the river's costs is "Costs and timing"; "Where the cash went" stays beside the river |
+
+**Still open, and not for this approval** (answer 8). The table below is the draft's, kept for the day he decides; every dollar figure
+in it is an estimate of usage, not a bill. Rows 1, 2 and 7 of the first draft of this table are answered above and are left out.
 
 | # | The decision | My recommendation | What it costs or changes |
 |---|---|---|---|
-| 1 | The eight questions of the first draft (§9): the contact for the European source, the main country, country risk, beta, currency, the end value, a model reading PDFs, what is cut first | as written beside each | they shape "Other" and the banks; the PDF upload is cut first |
-| 2 | May a kept valuation store Bear, Base and Bull of its day? (question A) | yes | the card on a company's page shows your last valuation without calculating. It replaces one point of an accepted decision ("nothing of a result is stored"). With "no" the card shows only the date and the price |
 | 3 | The team of "Deep analysis" | four sessions: Business analyst, Forecast analyst, Valuation analyst with the peers, Senior reviewer; for a memo then Bull, Bear and Chair (small form), or with Risk and the two answers (whole form) | about $3 for an analysis alone in the small form, about $5 whole. A memo was drafted in the morning at $3 small and $5 whole; with the team your order of the evening put before it, an analysis with its memo is now $5 small and $7.50 whole. No memo can be pressed before the exam is passed |
 | 4 | The exam's bar (question B) | strict: each of the six points 8 or more, from the session and from you, for each of three companies | one exam is about $13 in the small form, $21 in the whole. It runs again after every change of a method file, a model or the form. An average of 8 would be looser |
 | 5 | The exam's three companies (question B) | Microsoft, Walmart, Boeing | you give 18 points yourself each time, against your own valuation, which stays with you |
-| 6 | Monte Carlo | build it only if the hosting answers 10,000 draws within 5 seconds; else not at all | it is the second thing cut, after the PDF upload |
-| 7 | The order of the work (PLAN-0019 §1, "One order") | "Other" and the banks keep their dates to 10 January; the lab's later parts and "Deep analysis" come after 12 January | nothing of the evening's orders is promised before 12 January. If you want the lab first, the banks move. **The PDF upload will not be ready by 12 January:** until it is, the two capital figures of a bank outside the US (its CET1 ratio and its bad loans) stay empty, for Lion Finance too, and a company that no source covers cannot be added. **The peers from the whole world may slip** to the first days after 12 January: until then a peer from outside the US shows "figures come later" |
+| 6 | Monte Carlo | build it only if the hosting answers 10,000 draws within 5 seconds; else not at all | nothing rests on it |
 | 8 | The margin of safety of the memo, 25% (§4d) | 25% | it sets where "Buy" starts |
 
-What you do not have to decide, because your orders already say it, is listed in §9a under "Six choices".
+**What the PDF upload's last place costs** (answer 6): until it is built, the two capital figures of a bank outside the US (its CET1
+ratio and its bad loans) stay empty, for Lion Finance too, and a company that no source covers cannot be added.
 
 ## 1. Problem and goal
 
@@ -83,10 +104,11 @@ One user: the owner, signed in, laptop or phone.
 ## 3. Scope
 
 **In:** the three parts above; **the ways in for "Other" as modules behind one door, peers from the whole world and the peer analyst** (§4f, the owner's order of 31 December 2026, D-769); the group filter ("US companies", "Other"); the kind of every company; the banks' page,
-measures, valuation, peers and Compare; **the investment memo** (§4d), which goes before the PDF upload: "if time is short, the PDF
-upload is cut, not this" — **owner**, 2026-12-31. **The later parts of the valuation lab** (§4h: saved valuations and the card, Multiples,
-Money flow and the cash river, Monte Carlo, the whole valuation as PDF) **and "Deep analysis"** (§4i), by the owner's orders of the evening of
-31 December 2026 (D-772, D-774, D-775). The lab's first views (Summary, Forecast, WACC, DCF, Scenarios, Sensitivity, the football field) are
+measures, valuation, peers and Compare; the PDF upload, last (**owner**, 2027-01-01, answer 6). **The later parts of the valuation
+lab** (§4h and §4j: kept valuations as a dated library and the card, Multiples, Money flow and the cash river, the whole valuation as
+PDF), by the owner's orders of the evening of 31 December 2026 (D-772, D-774) and of 1 January 2027 (D-788). **Written here, and
+not approved with this document** (§3a): the investment memo (§4d), "Deep analysis" (§4i) and Monte Carlo (in §4h), by the owner's
+orders D-765, D-766 and D-775 and his answer 8. The lab's first views (Summary, Forecast, WACC, DCF, Scenarios, Sensitivity, the football field) are
 built by those orders on the branch `valuation-lab` and are not specified again here.
 
 **Not in it:** Georgian companies that are listed nowhere, Reportal and SARAS ("not now, perhaps never"; the way stays open:
@@ -113,71 +135,116 @@ value comes from an AI model" (REQ-2706): the analyst may propose an assumption,
 ever written to the database" (REQ-2703, ADR-0120 point 4): a memo keeps the values it was written on, as the record of that day. The
 valuation on the page never reads them. On the valuation page itself all four stay as they are.
 
-**The lab narrows two more, by the owner's orders of 31 December 2026 (evening).** (1) "Only inputs are stored, never a result" (SPEC-0027
-REQ-2703, REQ-2729; ADR-0120 point 4): a kept valuation also holds the price and the three values of its day, because the card on the company's
-page must show them and "nothing is calculated by itself when I open a company" (question A of §9a; ADR-0121 points 11 and 14, which replace that point of ADR-0120 formally once accepted). (2) SPEC-0027 §4i, which takes
+**The lab narrows two more, by the owner's orders of 31 December 2026 (evening) and of 1 January 2027.** (1) "Only inputs are stored, never a result" (SPEC-0027
+REQ-2703, REQ-2729; ADR-0120 point 4): a kept valuation holds the whole result of its day, because the card on the company's
+page must show its values, "nothing is calculated by itself when I open a company", and, opened, "a kept valuation shows exactly what it showed on its day … It is
+not calculated again. So the whole result is kept, not only the three values" (**owner**, 2027-01-01, answer 7 and D-788; ADR-0121 points 11 and 14, which replace that point of ADR-0120 formally once accepted). SPEC-0027 REQ-2729's
+"opened again, everything is calculated anew" gives way to this too: what calculates anew is "Renew" (REQ-2859), by a press. (2) SPEC-0027 §4i, which takes
 a peer multiple back to one share by stage 1's lines and "not by the bridge of §4f": the owner's word is now "the same share count, bridge and date for all"
 (D-774 point 2, D-777 repair 4). And SPEC-0027 §10, "they … choose no assumption in their first form", gives way to REQ-2821 for "Deep analysis".
 
+The sentences above that narrow an approved document **for the memo or for "Deep analysis"** take effect only when the owner has
+decided those parts (§3a); until then the approved sentences stand whole.
+
+### 3a. What the approval of this specification covers, and what it does not
+
+**The owner, 1 January 2027:** ""Deep analysis", the memo and Monte Carlo: I decide later, separately. My approval of SPEC-0028 is NOT a
+yes to start them."
+
+**Not approved, decided separately.** `/approve spec 0028` approves none of these, and nothing of them is built, started or run
+on its strength:
+
+| Part | Requirements | Sections | Acceptance criteria |
+|---|---|---|---|
+| The investment memo | REQ-2817 to REQ-2830 (REQ-2828 among them) | §4d, §4e | AC-2816 to AC-2829 |
+| "Deep analysis" | REQ-2839 to REQ-2843 | §4i, but for its last two paragraphs ("How it works", the first screen) | AC-2837 to AC-2840, AC-2851 |
+| Monte Carlo | REQ-2851 | the part "Monte Carlo" of §4h | AC-2846 |
+| The peer analyst, by the press "Suggest better peers" | REQ-2836 | §4g | AC-2834 |
+
+The peer analyst is in this list for one reason: it is a closed session of a model with a method file, and the decision record on
+such sessions belongs to the memo's part (PLAN-0019, T8a). The owner's answer names "Deep analysis", the memo and Monte Carlo; it
+does not name the peer analyst. **Whether the peer analyst is his to decide with them or approved now is a question to him;** until
+he says, it waits with them.
+
+**What is approved stands without them.** Where an approved requirement mentions one of them, it means only this:
+
+- REQ-2844, "How it works": it describes "Calculation" alone, and says that "Deep analysis" comes later.
+- REQ-2846, the depth of a kept valuation: the one value is "Calculation".
+- REQ-2852, the valuation as PDF: it prints the views that exist; none of Monte Carlo.
+- REQ-2853, a bank in the lab: its sentence on "Deep analysis" of a bank waits with §4i.
+- REQ-2854, "Generate": "Deep analysis" stays "comes later" and cannot be chosen, as it is built today.
+- REQ-2812, the PDF upload: the session that reads a PDF is **not** one of the three. The owner allowed it in answer 6. It still
+  needs its own decision record before it is built (ADR-0119, point 5).
+- No task of the plan's order waits for a task of these parts (PLAN-0019 §1).
+
 ## 4. Requirements
+
+Rows marked **[separately]** belong to the parts of §3a that this approval does not cover.
 
 | ID | Requirement | Goal | Priority |
 |---|---|---|---|
 | REQ-2801 | **Owner alone.** Every page, address and stored row of stage 3 follows SPEC-0026 REQ-2601: a viewer and a request that is not signed in get "not found" and no figure. | G9 | must |
-| REQ-2802 | **The second source, structured annual reports** (§4f, b). A job on GitHub reads filings.xbrl.org, stores the figures with the report's address, the source's own name for each line, the period, the currency and "IFRS", and never a page's visitor. It keeps the site's rules: two seconds between requests, the yearly index file instead of page after page, conditional requests, the contact the owner chooses (question 1). When it is refused it stops and tries the next day. | G16 | must |
+| REQ-2802 | **The second source, structured annual reports** (§4f, b). A job on GitHub reads filings.xbrl.org, stores the figures with the report's address, the source's own name for each line, the period, the currency and "IFRS", and never a page's visitor. It keeps the site's rules: two seconds between requests, the yearly index file instead of page after page, conditional requests, and "the same contact address as for the SEC, kept as a secret" (**owner**, 2027-01-01, answer 2): the job reads it from a secret on GitHub and it stands in no file, log or page. If the SEC's job holds the address in a secret of a form this job can send as it is, that secret is used and the owner does nothing; if not, he sets a second one himself, never through the chat (which of the two: T0 of the plan finds out). When it is refused it stops and tries the next day. | G16 | must |
 | REQ-2803 | **The year comes from the facts, not from the source's label.** The label of a report's period was wrong in real examples (Unilever). Of several reports for one year (two countries, two languages, an amended one) one is used by a fixed order, and which one is said. Two that disagree in a figure: the figure is marked, not chosen in silence. | G16 | must |
 | REQ-2804 | **Lines by a versioned mapping file for IFRS**, as for the SEC's names (ADR-0119, point 1). A line under a company's own name (Lion: customer loans, cost of risk) is proposed by the name it is anchored to or its label, and used only after the owner confirmed it once for this company (ADR-0121). Until then the place says "waits for your confirmation". A line that is given only in parts (Santander's customer deposits) is the sum of named parts, and the sum says so. | G15, G16 | must |
 | REQ-2805 | **The same audit checks** run on every report of "Other": the balance sheet balances, the cash flow ties, subtotals add up; for a bank the checks that fit it (§4b). | G16 | must |
 | REQ-2806 | **What a company is, found by rule** (§4a): group, registered country, main country, sector, currency, accounting rules, kind (ordinary, payment network, bank, insurer, other financial). Each value says where it comes from. Clear: it is set. Not clear: proposed, and the owner confirms. He can correct it at any time; a later run never overwrites his choice. No AI model takes part. | G16 | must |
 | REQ-2807 | **Suggestions while typing** show name, exchange, country and kind for companies outside the SEC too, and say whether structured figures exist. The list they come from knows only where a company is registered, so before the first confirmation that country stands there, marked "main country to be confirmed". Lion Finance is confirmed beforehand, on this specification's approval: "Georgia". | G17 | must |
 | REQ-2808 | **The banks' page**: net interest margin, cost to income, return on tangible equity, cost of risk, CET1, non-performing loans, loans to deposits, growth of loans and deposits, tangible book value per share, each with one definition (§4b). No EBITDA, no free cash flow, no debt ratio of ordinary companies. A figure the report does not give as a number is empty with its reason. | G15, G17 | must |
-| REQ-2809 | **The banks' valuation**: residual income on tangible book value (§4c), in the same engine, behind the same signed request as stage 2 (ADR-0120), with Bear, Base and Bull (§4c), the full working, the price beside it, what the price implies, and the warnings. A bank can never get a DCF with WACC, by any address. | G20 | must |
-| REQ-2810 | **The country's risk is in the cost of equity**, by where the bank's business is and not by where it is registered (question 3). | G20 | must |
-| REQ-2811 | **Compare and Peers**: a bank's peers are banks. Beside an ordinary company only the measures that fit both are shown, and a line says so. Different accounting rules and year ends are said. **Money amounts are shown in one currency, US dollars** (intent §1, §7 question 16): a balance at the rate of its day, a year's amount at the average of its year, each rate named and dated. The rate is the European Central Bank's where it publishes the currency, else the National Bank of Georgia's; without either the place is empty with its reason. Ratios are never converted. | G17 | must |
-| REQ-2812 | **Way in (c), a PDF.** The owner uploads a public annual report, for a listed company the other ways do not cover **or for a figure or a year they do not give** (a bank's CET1, a missing year), up to 50 MB and 600 pages. It lies in private storage. Each figure taken out has its page number and its quote; **code** finds the quote on that page and the number in the quote, runs the audit checks, and only then shows it. A figure that fails is shown as failed and cannot be confirmed without a correction by hand. Nothing counts before the owner confirms. | G15, G16, G19 | must |
+| REQ-2809 | **The banks' valuation**: residual income on tangible book value (§4c), in the same engine, behind the same signed request as stage 2 (ADR-0120), with Bear, Base and Bull (§4c), the full working, the price beside it, what the price implies, and the warnings. **Every input has a suggestion by itself** (§4c, "Where each suggestion comes from"), so that a bank gets its three values without a number typed. **Beta is 0.76 in Base, with a slider; for a bank outside the US the value at a beta of 1.0 stands beside it, with the difference** (**owner**, 2027-01-01, answer 4). A bank can never get a DCF with WACC, by any address. | G20 | must |
+| REQ-2810 | **The country's risk is in the cost of equity**, by where the bank's business is and not by where it is registered: "Country risk weighed by assets, "other" at its main country's premium" (**owner**, 2027-01-01, answer 3). | G20 | must |
+| REQ-2811 | **Compare and Peers**: a bank's peers are banks. Beside an ordinary company only the measures that fit both are shown, and a line says so. Different accounting rules and year ends are said. **Money amounts are shown in one currency, US dollars** (intent §1, §7 question 16; **owner**, 2027-01-01, answer 6: "US dollars in Compare"): a balance at the rate of its day, a year's amount at the average of its year, each rate named and dated. The rate is the European Central Bank's where it publishes the currency, else the National Bank of Georgia's; without either the place is empty with its reason. Ratios are never converted. | G17 | must |
+| REQ-2812 | **Way in (c), a PDF.** The owner uploads a public annual report, for a listed company the other ways do not cover **or for a figure or a year they do not give** (a bank's CET1, a missing year), up to 50 MB and 600 pages. It lies in private storage. "A model may read a PDF only in a closed session, with code checking every number" (**owner**, 2027-01-01, answer 6): the session has no web access, no database and no way to start anything, and no figure of its reading is shown or stored before code has checked it. Each figure taken out has its page number and its quote; **code** finds the quote on that page and the number in the quote, runs the audit checks, and only then shows it. A figure that fails is shown as failed and cannot be confirmed without a correction by hand. Nothing counts before the owner confirms. | G15, G16, G19 | must |
 | REQ-2813 | **The deletion.** After the confirmation the file is deleted; without one, 30 days after the upload. The figures, pages, short quotes, the file's fingerprint and the address the owner named stay. The deletion job can reach nothing but this one storage place, and is proved to leave every other row and file. | G19 | must |
 | REQ-2814 | **The text of a report is data.** Text from a PDF or a structured report is never an instruction, never markup, never a link that was not checked; a hostile PDF costs a failed reading and nothing else. What the public log says of an upload are counts: no company's name, no figure. | G16 | must |
 | REQ-2815 | **One list.** Banks and "Other" companies stand in the list of SPEC-0026 with the group filter; a filter with one choice is not shown. | G17 | must |
 | REQ-2816 | **Say what is missing.** For every "Other" company the page says once: annual figures only, no last twelve months, and the date of the newest report and of the last reading. | G16 | must |
-| REQ-2817 | **The memo starts by one press**, "Prepare investment memo", on a company's page, and never by itself. Before the press the page says which case it will use, the suggested one or a saved case of the owner's, and about what it costs. **Before the exam of "Deep analysis" is passed (REQ-2842) the memo cannot be pressed:** the button is grey with the reason, because the memo is written from the team's analysis and the order puts the exam "before Deep analysis is switched on". The memo's form (small or whole) needs the passed exam of the same form. No agent of Companies runs on a schedule, on a new report or on opening a page. | G20 | must |
-| REQ-2818 | **For any company.** No rule, number or sentence is written for one company; the ten are only tests. A company without a valuation gets no memo, and the page says what is missing. A bank gets the banks' measures and method (§4b, §4c) in the same memo. | G20 | must |
-| REQ-2819 | **The committee** (§4d) sits in separate closed sessions, each with its written method. It comes after the team of §4i, whose texts it reads; the one list of roles is §4i's. **Whole form:** Bull, Bear, Risk, Chair; Bull and Bear do not see each other's text before both have written, then each answers the other once. **Small form:** Bull, Bear, Chair; no answers, and the Chair's method holds Risk's list. The memo says which form it is. (The order of the morning named an "Analyst" and a "Skeptic"; the order of the evening, D-775, puts the four analysts in the Analyst's place and the Senior reviewer, who "looks for the weakest assumption", in the Skeptic's, and lists "then Bull, Bear, Risk and Chair of the memo".) A session has the facts file code made, the parts of the reports it needs, and its method; it has no web access, no database and no way to start anything. | G20 | must |
-| REQ-2820 | **Code calculates every number.** An analyst proposes assumptions, never results. Every number in the memo is found by code in the stored figures, in the valuation or, for a fact only the report tells (a customer's share, a plan), in a quote; a sentence with any other number is refused, sent back once, and then left out with a line that says so. A news item stands only with its source and date. **A quote is checked against the report's text,** which a job reads from the report's stored address and keeps with a fingerprint: in a PDF on the page named; in a report of the SEC, which is a web page without pages, in the section named ("Item 1A, Risk Factors"), and the memo then names the section. Of an uploaded PDF that was deleted only the figures and quotes kept at its confirmation can be used, and the memo says so. | G15, G16 | must |
-| REQ-2821 | **The analysts' own case.** Beside the rule's suggestion the Forecast analyst may propose others for growth, margin and reinvestment, and the Valuation analyst for risk and the terminal value, each with its reason, the quote and the page or section. The rule's, the analysts' and the owner's stand side by side, and code calculates all three. The analysts' case is marked as such wherever it appears and never replaces the rule's: the memo's Bear, Base and Bull are those of the case the owner chose. | G20 | must |
-| REQ-2822 | **The recommendation** is "Buy", "Watch" or "Do not buy", with its confidence. The written rule of §4d gives the starting point. The Chair may differ only with a stated reason, and then both stand on the memo. It never rests on the gap between price and value alone, in neither direction. | G20 | must |
-| REQ-2823 | **What the memo holds**, on two to three printed pages, in the newsletter's look with "Save as PDF": the parts of §4d in that order, one chart of the three values against the price, and the sentence that this is a model's opinion and the decision is the owner's. | G20 | must |
-| REQ-2824 | **A stored memo is never rewritten.** Each is kept with its date, price, case, inputs, method versions and the version of the engine, so that the owner sees later how it turned out: the list of a company's memos shows for each the price then and now. | G16, G20 | must |
-| REQ-2825 | **Always live.** The valuation on the page is calculated anew whenever the price, the risk-free rate or a report changes. The newest memo is compared with it by code each time the company's page or the memo is opened: when a newer report is stored, or the price has moved more than 10% from the memo's, the page and the memo say "Out of date, because …" with the report or the two prices, and offer "Update memo". | G20 | must |
-| REQ-2826 | **"Update memo"** makes a new memo and leaves the old. The Forecast analyst gets the last memo and its projection; code sets the new figures beside them; the memo opens with what changed against that analyst's own projection, which points of the thesis became stronger or weaker, and whether the opinion holds. | G20 | must |
-| REQ-2827 | **The methods are versioned files** in the repository, written from Anthropic's published financial skills (the table of §4e), put into a session by code. A file gives no tool and no access. It names the skill it comes from and what we changed; the licence lies beside it. Nothing of theirs is installed and no script of theirs is run. | G16 | must |
-| REQ-2829 | **The analysts' work together** is that of an equity research analyst who covers the company, and each part has one writer (§4i): the business first (Business analyst); then the figures and projections **with a reason for every assumption, kept or changed** (Forecast analyst); a comparison with the peers (Peer analyst); the value, a clear opinion on it against the price, and a thesis of three to five points, each with what would prove it wrong (Valuation analyst, who writes last and sees the others' texts). Code refuses a text in which its writer's part is missing. | G20 | must |
-| REQ-2830 | **The memo's word beside the valuation.** The valuation block shows the newest memo's word with its date, its form and the link, or nothing. The check in code against words of opinion stays in force for every other sentence of Companies. | G20 | must |
+| REQ-2817 | **[separately]** **The memo starts by one press**, "Prepare investment memo", on a company's page, and never by itself. Before the press the page says which case it will use, the suggested one or a saved case of the owner's, and about what it costs. **Before the exam of "Deep analysis" is passed (REQ-2842) the memo cannot be pressed:** the button is grey with the reason, because the memo is written from the team's analysis and the order puts the exam "before Deep analysis is switched on". The memo's form (small or whole) needs the passed exam of the same form. No agent of Companies runs on a schedule, on a new report or on opening a page. | G20 | must |
+| REQ-2818 | **[separately]** **For any company.** No rule, number or sentence is written for one company; the ten are only tests. A company without a valuation gets no memo, and the page says what is missing. A bank gets the banks' measures and method (§4b, §4c) in the same memo. | G20 | must |
+| REQ-2819 | **[separately]** **The committee** (§4d) sits in separate closed sessions, each with its written method. It comes after the team of §4i, whose texts it reads; the one list of roles is §4i's. **Whole form:** Bull, Bear, Risk, Chair; Bull and Bear do not see each other's text before both have written, then each answers the other once. **Small form:** Bull, Bear, Chair; no answers, and the Chair's method holds Risk's list. The memo says which form it is. (The order of the morning named an "Analyst" and a "Skeptic"; the order of the evening, D-775, puts the four analysts in the Analyst's place and the Senior reviewer, who "looks for the weakest assumption", in the Skeptic's, and lists "then Bull, Bear, Risk and Chair of the memo".) A session has the facts file code made, the parts of the reports it needs, and its method; it has no web access, no database and no way to start anything. | G20 | must |
+| REQ-2820 | **[separately]** **Code calculates every number.** An analyst proposes assumptions, never results. Every number in the memo is found by code in the stored figures, in the valuation or, for a fact only the report tells (a customer's share, a plan), in a quote; a sentence with any other number is refused, sent back once, and then left out with a line that says so. A news item stands only with its source and date. **A quote is checked against the report's text,** which a job reads from the report's stored address and keeps with a fingerprint: in a PDF on the page named; in a report of the SEC, which is a web page without pages, in the section named ("Item 1A, Risk Factors"), and the memo then names the section. Of an uploaded PDF that was deleted only the figures and quotes kept at its confirmation can be used, and the memo says so. | G15, G16 | must |
+| REQ-2821 | **[separately]** **The analysts' own case.** Beside the rule's suggestion the Forecast analyst may propose others for growth, margin and reinvestment, and the Valuation analyst for risk and the terminal value, each with its reason, the quote and the page or section. The rule's, the analysts' and the owner's stand side by side, and code calculates all three. The analysts' case is marked as such wherever it appears and never replaces the rule's: the memo's Bear, Base and Bull are those of the case the owner chose. | G20 | must |
+| REQ-2822 | **[separately]** **The recommendation** is "Buy", "Watch" or "Do not buy", with its confidence. The written rule of §4d gives the starting point. The Chair may differ only with a stated reason, and then both stand on the memo. It never rests on the gap between price and value alone, in neither direction. | G20 | must |
+| REQ-2823 | **[separately]** **What the memo holds**, on two to three printed pages, in the newsletter's look with "Save as PDF": the parts of §4d in that order, one chart of the three values against the price, and the sentence that this is a model's opinion and the decision is the owner's. | G20 | must |
+| REQ-2824 | **[separately]** **A stored memo is never rewritten.** Each is kept with its date, price, case, inputs, method versions and the version of the engine, so that the owner sees later how it turned out: the list of a company's memos shows for each the price then and now. | G16, G20 | must |
+| REQ-2825 | **[separately]** **Always live.** The valuation on the page is calculated anew whenever the price, the risk-free rate or a report changes. The newest memo is compared with it by code each time the company's page or the memo is opened: when a newer report is stored, or the price has moved more than 10% from the memo's, the page and the memo say "Out of date, because …" with the report or the two prices, and offer "Update memo". | G20 | must |
+| REQ-2826 | **[separately]** **"Update memo"** makes a new memo and leaves the old. The Forecast analyst gets the last memo and its projection; code sets the new figures beside them; the memo opens with what changed against that analyst's own projection, which points of the thesis became stronger or weaker, and whether the opinion holds. | G20 | must |
+| REQ-2827 | **[separately]** **The methods are versioned files** in the repository, written from Anthropic's published financial skills (the table of §4e), put into a session by code. A file gives no tool and no access. It names the skill it comes from and what we changed; the licence lies beside it. Nothing of theirs is installed and no script of theirs is run. | G16 | must |
+| REQ-2829 | **[separately]** **The analysts' work together** is that of an equity research analyst who covers the company, and each part has one writer (§4i): the business first (Business analyst); then the figures and projections **with a reason for every assumption, kept or changed** (Forecast analyst); a comparison with the peers (Peer analyst); the value, a clear opinion on it against the price, and a thesis of three to five points, each with what would prove it wrong (Valuation analyst, who writes last and sees the others' texts). Code refuses a text in which its writer's part is missing. | G20 | must |
+| REQ-2830 | **[separately]** **The memo's word beside the valuation.** The valuation block shows the newest memo's word with its date, its form and the link, or nothing. The check in code against words of opinion stays in force for every other sentence of Companies. | G20 | must |
 | REQ-2831 | **One door for every source.** Each source is a module of its own that answers the same four questions: does it know this company, which years has it, the figures of a year with their origin, and when it was last read. The list, the search, the company's page, Peers and Compare ask the door and never a source, so a new source changes none of them. | G16, G17 | must |
-| REQ-2832 | **The system chooses the source by itself and names it on the page.** The order is that of §4f: SEC, filings.xbrl.org, a country's official database, PDF. A company's annual figures come from one source. Another source fills a missing year **only under the same accounting rules and in the same currency**, and that year is marked with its source; otherwise the year stays empty and the page says where it could be read. Two sources that disagree are said, not mixed. | G16 | must |
+| REQ-2832 | **The system chooses the source by itself and names it on the page.** The order is that of §4f: SEC, filings.xbrl.org, a country's official database, PDF ("the foreign companies that report to the SEC first, then Europe and the UK with Lion Finance, then the rest" — **owner**, 2027-01-01, answer 1). A company's annual figures come from one source. Another source fills a missing year **only under the same accounting rules and in the same currency**, and that year is marked with its source; otherwise the year stays empty and the page says where it could be read. Two sources that disagree are said, not mixed. | G16 | must |
 | REQ-2833 | **Foreign companies that report to the SEC** (forms 20-F and 40-F) come first of all sources of "Other", under US GAAP or IFRS, in the currency of their report. What they do not give there (quarters, a figure) is said. | G16 | must |
 | REQ-2834 | **Any company of the world can be a peer**, in the list and in Compare. One list, one search field, one page. Each company shows country, exchange, currency and accounting rules; the filters separate US companies from the rest. | G17 | must |
 | REQ-2835 | **A peer that cannot be read yet stays** in the proposal, with its logo or initials, its country and "figures come later". It is never dropped or replaced in silence; when its source is ready its figures appear without a press. | G17 | must |
-| REQ-2836 | **The peer analyst** (§4g) starts by one press, "Suggest better peers", and never by itself. It gives four to six names from any country, each with one sentence of reason and one quote, in two groups: "Same business" and "Similar size and profile". Code checks that each company exists and that each quote stands in the report it names: a company that is not found is dropped, a quote that is not found is dropped and its name goes under "without a quote". The owner confirms; nothing is confirmed on the owner's behalf. | G17 | must |
+| REQ-2836 | **[separately]** **The peer analyst** (§4g) starts by one press, "Suggest better peers", and never by itself. It gives four to six names from any country, each with one sentence of reason and one quote, in two groups: "Same business" and "Similar size and profile". Code checks that each company exists and that each quote stands in the report it names: a company that is not found is dropped, a quote that is not found is dropped and its name goes under "without a quote". The owner confirms; nothing is confirmed on the owner's behalf. | G17 | must |
 | REQ-2838 | **The proposal of peers by rule** weighs together: who names whom as a competitor, the likeness of what they sell, the industry code, size, margin and growth. No list is kept by hand. A proposal that rests on code or size alone says "Weak proposal, please check". It is built before this specification, on its own branch (D-769 point 4), and moves here if it misses the freeze. | G17 | must |
 | REQ-2837 | **Confirmed peers are never changed** by a job, by a new rule or by the analyst. The valuation's multiples use only confirmed peers that have figures; until there are any the page says "unconfirmed peers". | G17, G20 | must |
-| REQ-2828 | **Owner alone, and nothing outside.** The memo follows REQ-2801. The public log holds counts and fixed words: no company, no figure, no recommendation. | G9 | must |
-| REQ-2839 | **The standard of "Deep analysis"** is the work of a senior equity research analyst of a leading investment bank, checked by a vice president before it goes out. A title in a prompt does not make it: the quality comes from a written method (REQ-2841), examples and an exam (REQ-2842). No session's instructions rest on a title alone: each holds its whole method file. | G20 | must |
-| REQ-2840 | **The team** (§4i). Each role is a closed session of its own with its own method file, started by the owner's press alone: Business analyst, Forecast analyst, Valuation analyst, Peer analyst, Senior reviewer; then Bull, Bear, Risk and Chair when a memo is asked for. Roles are joined only as §4i says, and the result names the form it was made in. The Senior reviewer wrote none of it and sends it back **once**; what is still open after that stands on the result as an open point. | G20 | must |
-| REQ-2841 | **Each method file has seven parts,** under fixed headings: the task; the steps; the questions a senior would ask; typical mistakes; what it must never do; one good example with the reason; one weak example with the reason. It follows REQ-2827 (versioned, from the published skills, with the licence note). Examples use an invented company. | G16 | must |
-| REQ-2842 | **The exam before "Deep analysis" is switched on** (§4i). Three companies of different kinds. A fixed list of six points. A second session that wrote none of it gives its points; the owner gives his. **Each of the six points must be 8 or more of 10, from each judge, for each company, without averaging or rounding;** otherwise "Deep analysis" stays "comes later". The switch is not set by a person: code sets it, for one form, only from a stored exam result that matches that form, the model of each session and the present version of every method file. When any of these changes, that form is off until the same exam has passed again. | G20 | must |
-| REQ-2843 | **"Deep analysis" in "Generate".** The owner chooses it as the depth; before the press the page says the form and about what it costs. The analysts propose and explain every assumption from the reports, with quotes, beside the rule's and the owner's (REQ-2821); code calculates (REQ-2820). The result is kept with its date, price, inputs and method versions and is never rewritten (REQ-2824); "Out of date, because …" as REQ-2825. A memo asked for afterwards uses it and does not pay the analysts twice. **Refused:** when the facts file cannot be made (no valuation, fewer than three years, a failed check of weight), with the reason and no session started. **Partial:** when one role's text is refused twice by code, that part is left out with a line, and the result is marked "partial". | G20 | must |
+| REQ-2828 | **[separately]** **Owner alone, and nothing outside.** The memo follows REQ-2801. The public log holds counts and fixed words: no company, no figure, no recommendation. | G9 | must |
+| REQ-2839 | **[separately]** **The standard of "Deep analysis"** is the work of a senior equity research analyst of a leading investment bank, checked by a vice president before it goes out. A title in a prompt does not make it: the quality comes from a written method (REQ-2841), examples and an exam (REQ-2842). No session's instructions rest on a title alone: each holds its whole method file. | G20 | must |
+| REQ-2840 | **[separately]** **The team** (§4i). Each role is a closed session of its own with its own method file, started by the owner's press alone: Business analyst, Forecast analyst, Valuation analyst, Peer analyst, Senior reviewer; then Bull, Bear, Risk and Chair when a memo is asked for. Roles are joined only as §4i says, and the result names the form it was made in. The Senior reviewer wrote none of it and sends it back **once**; what is still open after that stands on the result as an open point. | G20 | must |
+| REQ-2841 | **[separately]** **Each method file has seven parts,** under fixed headings: the task; the steps; the questions a senior would ask; typical mistakes; what it must never do; one good example with the reason; one weak example with the reason. It follows REQ-2827 (versioned, from the published skills, with the licence note). Examples use an invented company. | G16 | must |
+| REQ-2842 | **[separately]** **The exam before "Deep analysis" is switched on** (§4i). Three companies of different kinds. A fixed list of six points. A second session that wrote none of it gives its points; the owner gives his. **Each of the six points must be 8 or more of 10, from each judge, for each company, without averaging or rounding;** otherwise "Deep analysis" stays "comes later". The switch is not set by a person: code sets it, for one form, only from a stored exam result that matches that form, the model of each session and the present version of every method file. When any of these changes, that form is off until the same exam has passed again. | G20 | must |
+| REQ-2843 | **[separately]** **"Deep analysis" in "Generate".** The owner chooses it as the depth; before the press the page says the form and about what it costs. The analysts propose and explain every assumption from the reports, with quotes, beside the rule's and the owner's (REQ-2821); code calculates (REQ-2820). The result is kept with its date, price, inputs and method versions and is never rewritten (REQ-2824); "Out of date, because …" as REQ-2825. A memo asked for afterwards uses it and does not pay the analysts twice. **Refused:** when the facts file cannot be made (no valuation, fewer than three years, a failed check of weight), with the reason and no session started. **Partial:** when one role's text is refused twice by code, that part is left out with a line, and the result is marked "partial". | G20 | must |
 | REQ-2844 | **"How it works", behind an "i" button in the lab,** in the form of Research's: the way from the reports to the valuation; who does what; what code calculates and what an agent only proposes; what is checked and by whom; when an analysis is refused or partial; how long it takes; what the opinion is worth. Every name and number in it is read from the program's own settings into one kept file, and a test keeps the two equal. Until "Deep analysis" is switched on it describes "Calculation" alone and says that "Deep analysis" comes later. | G16 | must |
 | REQ-2845 | **Easy to use comes before showing everything.** The first screen of the lab answers three questions without a scroll and without a press, on a phone and on a computer: what is it worth, against which price, and why. Everything else is one press deeper. After the lab works there is **one** round for looks and ease, with the owner. | G20 | must |
-| REQ-2846 | **A kept valuation** ("Save my case", "My valuations"). Each press on "Generate" and each "Save my case" keeps one row: date, price with its date, the inputs, the methods chosen, the depth, the versions of the engine and the rules, and the three values of that day, which are the DCF's whatever methods were chosen (REQ-2854). Rows are only added. Opened again, everything is calculated anew and the page says what has changed since (SPEC-0027 REQ-2729). A table of its own, by a migration that only adds, read through the owner's door alone. | G20, G9 | must |
-| REQ-2847 | **The card on the company's page.** Price beside Bear, Base and Bull of the owner's last kept valuation, with its date and the price of that day, and "Open valuation"; before the first one only "Generate valuation". Opening a company calculates nothing and calls no service. | G20 | must |
+| REQ-2846 | **A kept valuation is a dated record, as an issue of the Newsletter or a report of Research is** (**owner**, 2027-01-01, answer 7 and D-788). "Each "Generate" is kept by itself, with its date. Moving a slider keeps nothing until I press "Save my case" and give it a name. The same inputs with the same price on the same day make no second row." One kept valuation holds: its date, the price with its day, everything the valuation stood on, the methods chosen, the depth, the versions, Bear, Base and Bull (the DCF's, whatever methods were chosen, REQ-2854), and **the whole result** (§4j). What "the same" means is fixed in §4j. **A "Generate" that fails keeps nothing:** no row, no part of one, and the page says why there is no valuation. A kept result is never changed by anybody. Tables of their own, by a migration that only adds, read and written through the owner's door alone (REQ-2801). | G20, G9 | must |
+| REQ-2847 | **The card on the company's page.** Price beside Bear, Base and Bull of the owner's newest kept valuation of that company, with its date and the price of that day, and "Open valuation", which opens that kept valuation (REQ-2858); before the first one only "Generate valuation". Opening a company calculates nothing and calls no service. | G20 | must |
 | REQ-2848 | **View "Multiples".** The confirmed peers with their figures: for each peer and each of EV/EBITDA, EV/EBIT, P/E and EV/Sales the multiple, the period and the date of the price; the range and its middle (four peers or more: lower quartile, median, upper quartile; fewer than four: lowest, median, highest, and the view says so); and the full working from the multiple to the company's value per share, **by the DCF's share count, bridge and day** (§4h). Multiples of the last twelve months stand on figures of the last twelve months, never on a forecast. Unconfirmed peers are never used (REQ-2837). A missing figure is named exactly: whose, which figure, which period. | G17, G20 | must |
-| REQ-2849 | **The cash river on the company's page,** in "Cash", for reported years: revenue → costs, operating cash flow → investment, acquisitions, debt, dividends, buybacks, change in cash. The widths are the amounts. The owner chooses the year; "Play" runs through the years. The amounts add up at every point; non-cash costs and the change in working capital are flows with their own names (§4h). Negative flows, new debt and a loss are drawn as what they are, never hidden. A plain table with the same figures stands behind one press. The movement is gentle, can be paused, and stands still for whoever asked the device for less motion. On a phone a simpler upright form where the wide one cannot be read. DESIGN.md's colours, no new one. Today's "Where the cash went" stays until the owner says the river is better. | G15, G16 | must |
+| REQ-2849 | **The cash river on the company's page,** in "Cash", for reported years: revenue → costs, operating cash flow → investment, acquisitions, debt, dividends, buybacks, change in cash. The widths are the amounts. The owner chooses the year; "Play" runs through the years. The amounts add up at every point; non-cash costs and the change in working capital are flows with their own names (§4h). Negative flows, new debt and a loss are drawn as what they are, never hidden. A plain table with the same figures stands behind one press. The movement is gentle, can be paused, and stands still for whoever asked the device for less motion. On a phone a simpler upright form where the wide one cannot be read. DESIGN.md's colours, no new one. The label of the river's costs is "Costs and timing", and today's "Where the cash went" stays beside the river: "Costs and timing, the river's label: agreed. "Where the cash went" stays for now" (**owner**, 2027-01-01, answer 9). | G15, G16 | must |
 | REQ-2850 | **View "Money flow" in the lab** is the same river for a chosen forecast year: revenue → operating costs, tax, reinvestment → free cash flow → lenders and shareholders. Every amount is the engine's for the case on the screen; the page calculates and rounds nothing. | G15, G20 | must |
-| REQ-2851 | **View "Monte Carlo"** (§4h). Built only if the hosting answers 10,000 draws within 5 seconds; if not, it is not built and the plan says what it would need. On a press, the engine draws the inputs 10,000 times and returns the distribution of the value per share, the chance that the value is above the price, and the draws it had to refuse. The correlation between growth and margin is a control the owner moves. The same inputs give the same picture. The view carries the fixed sentence that it pictures the assumptions and is no evidence. Its result never becomes the headline and is averaged into nothing. | G20 | should |
+| REQ-2851 | **[separately]** **View "Monte Carlo"** (§4h). Built only if the hosting answers 10,000 draws within 5 seconds; if not, it is not built and the plan says what it would need. On a press, the engine draws the inputs 10,000 times and returns the distribution of the value per share, the chance that the value is above the price, and the draws it had to refuse. The correlation between growth and margin is a control the owner moves. The same inputs give the same picture. The view carries the fixed sentence that it pictures the assumptions and is no evidence. Its result never becomes the headline and is averaged into nothing. | G20 | should |
 | REQ-2852 | **"Save as PDF" for the whole valuation.** One document in the newsletter's look: the strip, then every view that has figures, in the order of the tabs, with all assumptions, their sources, the date, the price and the versions. Charts stand still; no control is printed; a view that does not fit says so in one line. | G20 | must |
 | REQ-2853 | **For a bank** the lab opens with the banks' method (§4c) and the views that fit it; a view that does not fit is grey with its reason. "Deep analysis" of a bank uses the banks' measures (REQ-2818). | G20 | should |
 | REQ-2854 | **Choosing the methods.** In "Generate" the owner chooses one, several or "All" of: DCF on free cash flow to the firm (marked "recommended"), peer multiples, economic profit, what the price implies. One that does not fit is grey with the reason and cannot be chosen (D-772 point 2). **The choice decides what is shown, not what is calculated:** the DCF is always calculated and kept, also when it is not chosen, because Bear, Base and Bull of every kept row and of the card are its values (REQ-2846, REQ-2847) and the other methods take its share count and bridge. **Every chosen method is a full valuation with a working of its own,** like the DCF's (D-774 point 2), by the same share count, bridge and day. **Economic profit:** a view year by year with the capital invested at the start, the profit after tax, the charge for the capital, the economic profit, its present value, the sum, and the line that it equals the DCF's value. **What the price implies:** which assumption was searched, the range tried, the value found, and the proof that the engine at that value gives the price. **Peer multiples:** REQ-2848. A method that was not chosen is not shown; one without figures is grey with the reason. What of this the lab holds already is in §4h's table; this requirement is for what is missing there. | G20 | must |
 | REQ-2855 | **The company's own multiples of the last five years,** as a bar of the football field and a table (D-774 point 1), by the rule the lab's engine has (`ingest/valuation_inputs/beside.py` on `lab-joined`). **Which multiple:** the first of EV/EBITDA, EV/EBIT and EV/Sales that has three fiscal year ends or more; P/E is not among them, because a year's net income is not stored as a yearly measure. **Each year's multiple:** the enterprise value at the fiscal year's end (the last stored close on or before it times the share count nearest to it, plus what stage 1 adds for that year: net debt and the other claims) over that fiscal year's own figure. **The way to one share:** the lowest, the median and the highest of those multiples, each times the company's figure of the last twelve months, then by Base's bridge and share count, the same as the DCF's. A year with a figure missing or not above zero is left out and named; with fewer than three years the bar is grey with the reason. The known weakness, that a year end's share count is a few days or weeks away from its close, is said in the working. | G20 | should |
+| REQ-2856 | **"Save my case" asks for a name** and keeps what is on the screen, with the moved sliders, as a kept valuation under that name. Without the press nothing of a moved slider is kept. If what is on the screen is already kept (the same, §4j), the press adds the name to that one and no second result. A name is 1 to 60 characters, without control characters; two kept valuations may carry the same name, their dates tell them apart. | G20 | must |
+| REQ-2857 | **One library for all companies, on the Valuation tab under the search.** Each kept valuation is one line: the company's logo and name, the valuation's name if it has one, its date, "the price of that day, Base with Bear and Bull, the difference, and today's price beside it". Newest first, "with a search and a filter by company". The search looks in the company's name, its ticker and the valuation's name. "The same list, for one company, stands inside its lab." Every figure of a line is read: the values and the difference from the kept row, today's price from the newest stored close (`web/lib/companies/newest-close.ts`) with its day. Opening the library calculates nothing and calls no service. | G17, G20 | must |
+| REQ-2858 | **Opened, a kept valuation "shows exactly what it showed on its day: all views, all figures, the peers and the assumptions, with a clear line "Valuation of 1 January 2027, price of 30 December 2026". It is not calculated again."** Every figure, sentence and peer on the page comes from the kept result; the page calls no service and reads no figure of the company from today's tables. The line with the two dates stands at the top of every view. No slider moves a kept valuation: the controls are "Renew", "Rename", "Delete" and "Save as PDF". **It still opens after the page or the engine has changed** (§4j, the form's version). **The space one takes is shown in the library** (§4j). | G16, G20 | must |
+| REQ-2859 | **"Renew"** makes "a new valuation with today's price, newest report and newest rates", by today's rules. "What I had changed myself stays mine, and I can drop it with one press": the values he typed are sent again as his, every other input is suggested anew, and "Use the suggestions" drops all of his with one press, before or after. **A typed value that no longer fits the rules is never changed, cut or dropped in silence** (§4j). "It makes a new dated row; the old one never changes." A "Renew" that fails keeps nothing and leaves the old one as it was. | G20 | must |
+| REQ-2860 | **The comparison at the end of "Renew":** "what changed since (price, report, rates, rules, my inputs) and how much each moved Base". For each of the five: what it was and what it is, with the dates, and its part of the move of Base in the price's currency. **The five parts add up exactly to the new Base less the old,** by a fixed order of changes that the page names (§4j). The engine calculates every part; the page subtracts nothing. The comparison is kept with the new row. | G15, G20 | must |
+| REQ-2861 | **Rename and delete, "as in Research, with one question before deleting".** A name is kept apart from the result, so a new name changes nothing of the valuation. "Delete" asks once, naming the company, the date and the name; after the yes the kept valuation is gone, with its names, as a deleted report of Research is (SPEC-0025 REQ-2509). Only the owner's own press deletes: no job, no rule, no renewal and no limit ever deletes or replaces one. A valuation renewed from a deleted one stays, and says that the earlier one was deleted. | G9, G20 | must |
+| REQ-2862 | **"Save as PDF from a kept one gives the page of its day":** the views, figures, peers and assumptions of the kept result, with the line of the two dates on every page and no control. Nothing is calculated for it. | G20 | must |
 
 ### 4a. What a company is, by rule
 
@@ -185,7 +252,7 @@ a peer multiple back to one share by stage 1's lines and "not by the bridge of �
 |---|---|---|
 | Group | "US companies": reports to the SEC under US rules. "Other": all else | never unclear |
 | Registered country | the LEI register (GLEIF, free licence CC0), or the SEC's state of incorporation | the owner sets it |
-| Main country | the largest share of assets in the report's note on segments, with the note's name and quote (a page only for a PDF) | where code cannot read the note, or the segments are products, the owner sets it; otherwise proposed; confirmed once by the owner. A sign that it must be looked at: the report's currency is not the registered country's. For Lion the register says London twice; only the lari and the segment note (69 % of assets in Georgia) say Georgia |
+| Main country | the largest share of assets in the report's note on segments, with the note's name and quote (a page only for a PDF): "Main country by the largest share of assets, confirmed by me once" (**owner**, 2027-01-01, answer 3) | where code cannot read the note, or the segments are products, the owner sets it; otherwise proposed; confirmed once by the owner. A sign that it must be looked at: the report's currency is not the registered country's. For Lion the register says London twice; only the lari and the segment note (69 % of assets in Georgia) say Georgia |
 | Kind | the industry code and the accounts must agree. The code is the SEC's official one for US companies; outside the SEC none is published, and Damodaran's yearly list of the world's listed companies stands in, named as such. Bank: net interest income stands as a line and there are no "current assets". Insurer: an insurer's code (its accounts were not tested yet) | proposed; the owner confirms |
 | Payment network | a short named list (Visa, Mastercard), each checked: no customer deposits, no net interest income as main income | every other company of these codes stays ordinary |
 
@@ -216,16 +283,60 @@ parts named apart); profit before tax ties to operating income, costs and credit
   intangibles. When that is below zero, new shares are needed, and the page says so. Other changes of equity are forecast as zero.
 - **The proof of the formula:** the value by what is paid out and the value by residual income must be equal to the last digit, in
   every test case.
-- **Drivers the owner can move:** return on tangible equity, growth of loans, cost of equity, and a lasting advantage after year
-  ten (zero in every suggestion; growth for ever acts only when it is set). What is paid out follows and is shown. Where CET1 is
+- **Drivers the owner can move:** return on tangible equity, growth of loans, beta, the cost of equity typed directly, and a lasting
+  advantage after year ten (zero in every suggestion; growth for ever acts only when it is set). What is paid out follows and is shown.
+  Moving beta moves the cost of equity by the formula below; a cost of equity typed directly wins over it, and the page says so. Where CET1 is
   known, a value below the bank's own target is a warning; where it is not, the page says that this could not be checked.
 - **Bear, Base and Bull** move the return and the growth of loans by the bank's own last years, with the table and the limits of
   SPEC-0027 §4b and §4e; growth moves to the growth for ever by year ten as there.
-- **Cost of equity** = risk-free rate + beta × premium of a mature market + country premium (questions 3 to 5). The mature premium
+- **Cost of equity** = risk-free rate + beta × premium of a mature market + country premium. The mature premium
   is the one the site already uses (4.62 %, 1 December 2026); the country premiums are of 5 January 2026, from a table whose own
   mature premium was 4.23 %: both dates stand on the page. No country premium for the United States, which would count its
   risk twice.
-- **End value:** the return fades to the cost of equity by the last year (question 6).
+- **Beta** (**owner**, 2027-01-01, answer 4: "Beta of banks: 0.76 as Base with a slider. For a bank outside the US show 1.0 beside it
+  and what it does to the value; I choose when I see Lion."). The suggestion is 0.76 for every bank, in Bear, Base and Bull alike; it is
+  the source's average for large US banks of January 2026 ([[companies-stage-3-sources]]). A slider moves it. **For a bank outside the US**
+  (its main country is not the United States) the engine calculates a second time with a beta of 1.0 and everything else equal, and the
+  page shows beside the Base value: the beta of 1.0, the cost of equity it gives, the value per share it gives, and the difference to
+  Base in the currency and in percent. The page subtracts nothing; the engine gives all four. **Which of the two is such a bank's Base
+  is not decided:** until the owner has seen Lion Finance and chosen, Base stands at 0.76 and the second value is marked "for
+  comparison". His choice is then one setting for all banks outside the US, never a number for one company. *What this replaces:* the
+  draft showed 0.40 (the source's figure for regional US banks) beside 0.76; his answer does not name it, so it is no longer shown as a
+  second value, and the slider's range holds it. *The draft's rule that the country premium is added in full and not multiplied by
+  beta stays as recommended;* his answer does not speak of it.
+- **The country premium** is weighed by assets: "Country risk weighed by assets, "other" at its main country's premium" (**owner**,
+  2027-01-01, answer 3). For Lion by the assets of 2025: Georgia 69 %, Armenia 27 %, other 4 %, and "other" at Georgia's premium.
+  The weights and each premium stand on the page with source and date; he can move them.
+- **The currency** (**owner**, 2027-01-01, answer 5: "A bank is valued in the currency of its accounts."). The forecast, the cost of
+  equity and the growth for ever are in that one currency. The risk-free rate is the US ten-year yield moved by the difference of the
+  two central banks' inflation targets, each with its source; this was the draft's recommendation beside the question, his answer
+  does not name it, and it stays as recommended. A dollar rate on lari profits would be wrong.
+- **End value** (**owner**, 2027-01-01, answer 5: "Its return falls to the cost of equity by year ten."): the return fades to the
+  cost of equity by year ten, so nothing is added for ever after. A lasting advantage is a slider, set to zero.
+
+**Where each suggestion comes from.** The owner's rule of 1 January 2027 for the whole valuation (D-785, on a branch, waits for his
+yes): every input has a suggestion by itself, and an empty field is a fault; "the one exception is a bank, whose method comes later".
+This is that method, so a bank's inputs each need one too:
+
+| Input | The suggestion | When the bank's own figures give nothing usable |
+|---|---|---|
+| Tangible book value today | the newest stored report: owners' equity less other equity instruments, goodwill and other intangibles | **gap:** no valuation without it; the page names the missing line |
+| Return on tangible equity, Base | the median of the bank's own last five years (§4b's definition) | **gap: no rule yet.** A bank with fewer than three years, or with losses in most of them, gets no suggestion by §4c as drafted. The fixed order of D-785 would give it the industry's average and then the market's; the source holds a return on equity of US banks for January 2026 (12.86 % large, 9.75 % regional), on book and not on tangible book. Which figure stands in, and marked how, is written when the owner has said yes to D-785's rules |
+| Return on tangible equity, Bear and Bull | the bank's own years by the table and limits of SPEC-0027 §4b and §4e | **gap,** as the line above; and where Base is a stand-in, whether Bear and Bull are made around it follows D-785's answer for Boeing |
+| Growth of loans, the three cases | the bank's own last years, by the same table and limits | **gap,** as above |
+| Beta | 0.76, and 1.0 beside it for a bank outside the US | never empty |
+| Risk-free rate | the stored US ten-year yield, moved by the difference of the inflation targets into the accounts' currency | **gap:** a central bank without a published target, or a target we have not read. Only the lari is needed first; its target and its source are **not verified** and are read in T0 |
+| Premium of a mature market | the one the site uses | never empty |
+| Country weights | the shares of assets in the segment note | where code cannot read the note: the main country at 100 %, marked as such, until the owner sets the weights |
+| Country premiums | the source's table of 5 January 2026 | a country that is not in the table: **gap**, the page names the country |
+| Lasting advantage after year ten | zero | never empty |
+| Number of shares, price and rate of the day | the stored report, the newest stored close, the stored rate | without a close or a rate: a value in the accounts' currency and no comparison with the price |
+
+Each **gap** is closed by a written rule before T4 is called finished, in the same fixed order and with the same plain sentence
+beside the field as D-785 gives ordinary companies; none is closed by a number fitted to the price.
+
+The rest of the method:
+
 - **Warnings** as in SPEC-0027 §4j, and: more than half of the value lies above tangible book; the report is older than 12
   months; the country premium of any part is above 10 %.
 - Carried to the day of the price as in SPEC-0027 §4f, then per share, then into the price's currency at one dated rate. For Lion:
@@ -233,6 +344,8 @@ parts named apart); profit before tax ties to operating income, costs and credit
   (that they hold Lion's share and the lari is checked in T0; without one of them there is a value in lari and no comparison).
 
 ### 4d. The investment memo
+
+**Not approved, decided separately** (the owner, 1 January 2027, answer 8; §3a). The text is kept as drafted.
 
 The chain is: reported figures → projections made from them → valuation → investment committee → memo. The form, with an invented
 company and invented figures: [the made-up memo](evidence/investment-memo/made-up-memo.html), also as
@@ -298,6 +411,8 @@ The order says "then each answers the other once" and "separate sessions". The w
 
 ### 4e. The published skills: what is taken, for whom, and what not
 
+**Not approved, decided separately** (§3a): it serves the memo and "Deep analysis" alone.
+
 Read whole on 31 December 2026, 27 files, at `github.com/anthropics/financial-services`, commit `18162e3`. Licence Apache 2.0
 ([[companies-sources]], section 6).
 
@@ -357,6 +472,8 @@ stay empty with that reason and its ratios are shown.
 
 ### 4g. The peer analyst
 
+**Waits with the parts decided separately** (§3a says why, and that it is a question to the owner).
+
 One closed session, started by the press alone, with no web access and no database. It gets from code: what the company says of its business and of its
 competitors, its segments, its size and margins, and the proposal of the rule with what spoke for each. Its method is a versioned file, written
 from Anthropic's published skills comps-analysis and competitive-analysis (§4e). It answers with four to six names in the two groups.
@@ -370,10 +487,9 @@ not measured; one session like the reviewer's of Research was $0.31 to $0.34 at 
 The lab itself, its strip, its rail of inputs and its first views are the owner's orders D-772 to D-774 and D-777, built on `valuation-lab`. This
 section holds what those orders sent to stage 3.
 
-**A kept valuation and the card** (REQ-2846, REQ-2847). What one row holds is in REQ-2846. Moving a slider keeps nothing; the address of the page
-carries the inputs as today. "My valuations" lists a company's rows, newest first, each with its date, its price then and the price now. A row can
-be put away, never changed. The three values on the card are those of the row's day and say so: "valued on 31 December at a price of …". They
-are the record of a day, as a memo's are; the lab never reads a value out of a row, only the inputs.
+**A kept valuation and the card** (REQ-2846, REQ-2847, REQ-2856 to REQ-2862) are §4j. Moving a slider keeps nothing; the address of the page
+carries the inputs as today. The three values on the card are those of the kept valuation's day and say so: "valued on 31 December at a price of …".
+Today's valuation in the lab never reads a value out of a kept one; only "Renew" reads one, and of it only what the owner typed.
 
 **What the lab already builds, and what is still missing** (REQ-2854, REQ-2855). Read on the branch `lab-joined` (commit d884806d) on
 31 December 2026; where each is proved is named, the tests themselves were not run for this document.
@@ -410,7 +526,7 @@ amortisation, pay in shares and the other non-cash items the report lists) and *
 suppliers' unpaid bills), each drawn in or out as its sign says. Only what is left after every named line of the report is drawn as "not explained
 by the report", and a test fails when that flow is larger than a set small share of operating cash flow in any stored year of the ten companies.
 
-**Monte Carlo** (REQ-2851).
+**Monte Carlo** (REQ-2851). **Not approved, decided separately** (the owner, 1 January 2027, answer 8; §3a).
 
 - **It is possible on the laptop.** Measured on the owner's laptop on 31 December 2026, by the session that gave this order: about **1.7 seconds**
   for 10,000 draws by the engine's short path, about **27 seconds** by 10,000 whole recalculations. The script of that measurement is not in the
@@ -435,6 +551,9 @@ by the report", and a test fails when that flow is larger than a set small share
 page and Compare do already. The river stands still on its chosen year. Monte Carlo is printed only when it was run.
 
 ### 4i. "Deep analysis": the team, the method files, the exam
+
+**Not approved, decided separately** (the owner, 1 January 2027, answer 8; §3a), but for the last two paragraphs of this section,
+on "How it works" and the first screen, which are approved with REQ-2844 and REQ-2845.
 
 **What it is.** The second depth of "Generate". "Calculation" is code alone, in seconds. "Deep analysis" adds a team that reads the reports and
 proposes every assumption with its reason; code still makes every number (REQ-2820). Its result is a third column, "Analysts", beside the rule's
@@ -537,6 +656,114 @@ the code does not do. Research's are `ingest/research/how.py`, `web/lib/research
 "Why": one sentence the engine writes, on where the value comes from and what the price implies. The round for looks comes after the lab works and
 changes no figure.
 
+### 4j. Kept valuations: a dated library
+
+The owner's order of 1 January 2027 (D-788): "SAVED VALUATIONS work like the Newsletter and Research: a dated library." His six
+points are quoted in REQ-2846 and REQ-2856 to REQ-2862. This section settles what they leave to us. A branch `saved-valuations`
+exists (commit 4e803957, read on 1 January 2027, not run): its table holds inputs only, a kept case is calculated anew when opened,
+and "put away" is a row of its own. Its migration is applied nowhere; on that branch it is rewritten to what follows, not added to.
+
+**What "the same inputs with the same price on the same day" means.** Two valuations are the same when all of these are equal:
+the company; everything the engine was given (the values he typed, the methods and the depth, the report's figures, the rates and the
+peers it read, the version of the rules); the price and the price's day; and the calendar day of the press. Code makes one
+fingerprint of these, in a fixed order of the fields, and the database refuses a second row with an equal one for the same
+owner. So a "Generate" pressed twice makes one row, and the page opens the one that exists. A new report, a new rate or a new
+rule on the same day makes the inputs different, and so a new row: the valuation is another one. *The day* is the date of the
+press in the one time zone in which the site prints its dates; which zone that is today was **not looked up**, and it is named
+in the build.
+
+**"The old one never changes", beside rename and delete.** Three things are kept apart:
+
+| What | Where | Who may do what |
+|---|---|---|
+| The result: everything of REQ-2846 | one row of the table of kept valuations | added by the owner's press; **changed by nobody**, the owner and the database's own owner included (the database refuses every change) |
+| The name | rows of their own beside it: the valuation, the name, the time. The newest is the name shown | only added, by the owner; a rename is a new row, so the earlier names stay known |
+| Deletion | one function of the database | the owner alone, for a kept valuation of his own, after the page's one question. It removes the result's row and its name rows and nothing else. No job, role or page's code has another way to delete |
+
+Research deletes in the same way: "the rows are gone" after his confirmation, and "nothing is deleted by itself" (SPEC-0025
+REQ-2509, AC-2513). **Research has no rename** in its specification: "as in Research" is read here as "with the same question and
+the same finality", and rename is new with this order. A deletion is not a change of the old one: what is kept is never
+different from what it was; it is either there, whole, or gone by his own press. A row that was renewed from a deleted one
+keeps the date and the values of the one it came from in its own comparison, and says "the earlier valuation was deleted".
+
+**What the whole kept result holds,** so that every view, the peers and the PDF open without a calculation:
+
+1. *The request:* everything the engine was given, as it was sent. "Renew" and the comparison need it.
+2. *The engine's whole answer:* every number and sentence of every view the lab shows (Summary, Forecast, WACC, DCF, Scenarios,
+   Sensitivity, the football field, Multiples, Money flow, the workings), the three cases, the warnings, and each number in the
+   form in which it is printed. The page formats and rounds nothing of a kept result.
+3. *What the page adds today from the database and not from the engine:* the company's name and ticker, each peer with its
+   name, its figures, their periods and the day of its price, the report's name and date, and the sources and dates of the rates.
+4. *The versions:* of the engine, of the rules, of the site's code, and **the version of the result's form**, a whole number that
+   rises whenever a field of 1 to 3 is added, renamed or given another meaning.
+
+Not kept: the logo (today's is shown) and the site's own words around the figures (headings, labels, the "i" texts), which are
+today's.
+
+**After the page or the engine has changed.** The site keeps a reader for every version of the form that was ever stored, and a
+test holds one kept sample of each version and fails when today's page does not show every figure of it. So:
+
+- a kept valuation of an older form opens with all its figures, in today's look;
+- a view that existed on its day and is no longer on the site is shown as a plain table of its kept figures, under its old name;
+- a view that is new since then says "not part of this valuation of <its date>" and shows nothing;
+- no figure of an old result is ever filled in, recalculated or converted by a newer rule. Where today's page would need a figure
+  the old form does not hold, the place says "not kept on that day".
+
+"The page of its day" is read here as **the figures, views, peers and assumptions of its day in today's look**. A picture of the
+page exactly as it was drawn then (the old layout and words too) would need the drawn page kept as well; that is not specified,
+and it is a question to the owner if he means it.
+
+**How much space one takes.** Measured on 1 January 2027 on the four sample answers of the lab that lie in the repository
+(`web/tests/fixtures/valuation-lab-sample.json`, `…-bars-sample.json`, `…-negative-sample.json`, `…-missing-sample.json`), each
+read and written again as text without spaces: **171 to 227 KB** a valuation (170,749 to 227,164 bytes); compressed with gzip
+**27 to 44 KB**. These are samples of one company's answer, with the request in three of the four; the peers' own rows of
+point 3 are not in them. **Not measured:** what the database itself needs for one row (it compresses long values by its own
+method), and a real company with six confirmed peers. The build measures the first real rows in the database and writes the
+figure here and into "How it works".
+
+The free database holds 500 MB for the whole project ([[supabase-free-plan]], read 20 December 2026); how much of it is used
+today was not looked up. At the measured 227 KB, uncompressed, 300 kept valuations are about 68 MB. So:
+
+- the library shows the space each kept valuation takes and the sum;
+- **a limit of 300 kept valuations in all** (our number, a **hypothesis**; the owner may set another). At the limit a new
+  "Generate" still shows its valuation, keeps nothing, and says so with the reason and the way out: delete one. Nothing is
+  deleted to make room;
+- a single result above 1 MB is not kept, with the same sentence (our number, a **hypothesis**).
+
+**"Renew".**
+
+- *What is new:* the newest stored close, the newest stored report, the newest stored rates, today's rules and engine.
+- *What stays his:* exactly the values he typed for that valuation, which the kept request marks as his. An input that was a
+  suggestion on that day is suggested anew. Peers he confirmed are his choice already (REQ-2837) and are read as they stand today.
+- *One press drops them:* "Use the suggestions" takes every typed value out; the page lists what it dropped.
+- *A typed value that no longer fits today's rules* (outside a limit that is new, for an input that no longer exists, or one that
+  makes growth for ever reach the cost of capital): "Renew" stops before it calculates, names the input, his value and the rule
+  it breaks, and offers two presses for that one input: "take the suggestion" or "type another". Nothing is cut to a limit,
+  nothing is dropped and no row is kept until a valuation has come out. What he did there is the fifth line of the comparison.
+- *The result* is a new kept valuation with today's date, which names the one it was renewed from. If everything is the same as
+  a valuation kept today already, the rule of "the same" holds and that one opens.
+
+**The comparison, and why its parts add up exactly.** The engine calculates Base along one fixed path, changing one thing at a
+step, and gives each Base of the path rounded as it is printed:
+
+| Step | What changes | What is calculated |
+|---|---|---|
+| 0 | nothing | the kept Base, read, not calculated |
+| 1 | the rules | today's engine and rules on the kept request, unchanged |
+| 2 | the price | step 1 with the newest stored close and its day |
+| 3 | the report | step 2 with the figures of the newest stored report |
+| 4 | the rates | step 3 with the newest stored rates |
+| 5 | his inputs | step 4 with what he dropped or typed anew in "Renew": the new Base |
+
+The part of each is its step's Base less the step's before; the five parts are differences of neighbours in one row of numbers,
+so their sum is the new Base less the old, to the last printed digit, whatever the values are. The page shows the five in the
+owner's order (price, report, rates, rules, my inputs) and says in one line: "Measured in a fixed order: rules, price, report,
+rates, your inputs. In another order the parts would differ; their sum would not." **Why the rules come first:** only today's
+engine can calculate, so the one step that can separate the rules from the rest is the kept Base against today's engine on
+unchanged inputs. A part that is zero is shown as zero with "unchanged". If today's engine cannot calculate the kept request at
+all (a field it no longer reads, or a typed value that today's rules refuse), steps 1 to 4 cannot be told apart: the comparison then shows their sum as one line, "price,
+report, rates and rules together", with that reason, and his inputs apart.
+
 ## 5. Acceptance criteria
 
 - **AC-2801** (REQ-2801): a viewer and a request that is not signed in get "not found" at every new address, tested by address.
@@ -547,8 +774,8 @@ changes no figure.
 - **AC-2806** (REQ-2806): the ten companies, three US banks, Lion Finance, HSBC, Santander, ASML, Visa and one insurer get the kind and countries named in a table the owner has seen; a corrected value survives the next run.
 - **AC-2807** (REQ-2807): "Lion" suggests "Lion Finance Group, London, Georgia, Bank"; a company not confirmed yet shows its registered country and "main country to be confirmed".
 - **AC-2808** (REQ-2808): a bank's page holds no EBITDA, free cash flow or WACC in any state; each empty measure has its reason.
-- **AC-2809** (REQ-2809): what is paid out and residual income give the same value in at least twenty cases, worked by hand in five, among them rising intangibles, new shares and preferred dividends; more return or a lower cost of equity gives more value; the page prints the engine's text with its warnings, the working and the implied return; no address gives a bank a DCF.
-- **AC-2810** (REQ-2810): Lion's cost of equity holds the premiums of its countries, each with weight, source and date.
+- **AC-2809** (REQ-2809): what is paid out and residual income give the same value in at least twenty cases, worked by hand in five, among them rising intangibles, new shares and preferred dividends; more return or a lower cost of equity gives more value; the page prints the engine's text with its warnings, the working and the implied return; no address gives a bank a DCF. **Beta:** with nothing typed the beta of every case is 0.76; the slider moves the cost of equity by the formula and the value in the direction worked by hand; for a made-up bank outside the US the answer holds a second value at a beta of 1.0 with its cost of equity and the difference to Base, equal to a run with 1.0 typed, and the page prints them without arithmetic of its own; for a US bank there is no second value. **Suggestions:** three made-up banks, one of them outside the US, get Bear, Base and Bull with nothing typed; a bank with two years of figures gets no value and a sentence that names the input without a suggestion, until the gaps of §4c are closed.
+- **AC-2810** (REQ-2810): Lion's cost of equity holds the premiums of its countries, each with weight, source and date; the weights are the shares of assets, and "other" carries the premium of the main country (a made-up bank with 69 %, 27 % and 4 % gives the figure worked by hand).
 - **AC-2811** (REQ-2811): bank beside ordinary company and IFRS beside US rules have their line; amounts in lari, euro and dollars stand in dollars, a balance at the day's rate and a year's revenue at the year's average, each with rate and date, or are empty; the ratios are the same before and after; the peers proposed for a bank are banks.
 - **AC-2812** (REQ-2812): a quote that is not on its page, a number that is not in its quote, a table read one column off: each is refused by code, on made-up reports.
 - **AC-2813** (REQ-2813): after the confirmation, and on day 31 without one, the file is gone; the figures, the other rows and other files are all there (counted before and after).
@@ -584,7 +811,14 @@ changes no figure.
 - **AC-2840** (REQ-2843) — *You will see:* before the press, the form and about what it costs; after it, the column "Analysts" beside the rule's and yours, or "refused" or "partial" with the reason. *Test:* `tests/test_companies_deep_analysis.py`, `web/e2e/companies-deep-analysis.spec.ts`: no session starts without the press; without a valuation, with two years of figures and with a failed check of weight the result is "refused" and no session is started; a role's text refused twice gives "partial" with the line; Base of the rule and of the owner are unchanged to the last digit; a memo made after it starts no analyst's session; a stored result cannot be changed (in the database); a newer report makes it "Out of date, because …".
 - **AC-2841** (REQ-2844) — *You will do:* tap the "i" in the lab. *You will see:* who does what, what code calculates, what is checked, how long it may take. *Test:* `tests/test_valuation_how.py`, `web/tests/valuation-how.test.tsx`: the kept file equals what code makes from the settings today; the roles are the sessions the workflow starts, in its order; the longest time is the job's own limit; each sentence on what is refused has a case that is refused; with the switch off no role of "Deep analysis" is described as working; the button opens with a tap at 375 pixels.
 - **AC-2842** (REQ-2845) — *You will see:* on opening a valuation, without scrolling: the three values, the price with its date, the difference, and one sentence why. *Test:* `web/e2e/companies-lab-first-screen.spec.ts`, at 375 and 1440 pixels, light and dark: these stand inside the first screen. You look at both pictures.
-- **AC-2843** (REQ-2846, REQ-2847) — *You will see:* on a company's page a card with your last valuation's three values, its date and its price, and "Open valuation"; under "My valuations" every one you made. *Test:* `tests/db/test_companies_kept_valuations.py`, `web/tests/companies-valuation-card.test.tsx`: "Generate" and "Save my case" each add one row and a slider's move adds none; the site and the jobs can neither change nor delete a row, and a viewer reads none; a row opened again is calculated anew and names a changed price and a changed input; opening the company's page makes no call to the valuation service (the calls are counted); without a row the card holds only "Generate valuation".
+- **AC-2843** (REQ-2846, REQ-2847, REQ-2856) — *You will see:* on a company's page a card with your newest valuation's three values, its date and its price, and "Open valuation"; after each "Generate" one more line in the library. *Test:* `tests/db/test_companies_kept_valuations.py`, `web/tests/companies-valuation-card.test.tsx`: "Generate" adds one row and a slider's move adds none; "Save my case" without a name is refused, with a name keeps what is on the screen, and on a screen that is already kept adds a name and no result; a second "Generate" with the same inputs, price and day adds no row and opens the first (tried at the same moment twice, too); one typed value different, another price, another day, or another report's figures each add a row; a "Generate" that the engine refuses, that breaks off, or whose answer does not fit the form adds no row and no name (the rows are counted before and after); nobody can change a kept row, the owner included (tried in the database as every role); a viewer, a request that is not signed in and the job read and write none; opening the company's page makes no call to the valuation service (the calls are counted); without a row the card holds only "Generate valuation".
+- **AC-2852** (REQ-2857) — *You will see:* on the Valuation tab, under the search, every kept valuation of every company, newest first, each with logo, company, date, price of that day, Base with Bear and Bull, the difference and today's price; a search field and a filter by company; and the same list for one company inside its lab. *Test:* `web/tests/companies-valuation-library.test.tsx`, `web/e2e/companies-valuation-library.spec.ts`: with kept valuations of three companies the order is by date, newest first; the search finds by company, ticker and valuation's name; the filter leaves one company; the lab's list equals the library filtered to that company; each figure of a line equals the kept row's, and today's price is the newest stored close with its day; opening the library makes no call to the valuation service; no arithmetic on an amount in the page's code; an empty library says so and offers "Generate valuation"; 375 and 1440 pixels, light and dark.
+- **AC-2853** (REQ-2858) — *You will do:* open a kept valuation. *You will see:* every view with the figures of its day under the line "Valuation of <date>, price of <date>". *Test:* `web/e2e/companies-valuation-kept.spec.ts`, `web/tests/companies-valuation-kept.test.tsx`: a valuation is kept; then the stored close, a report's figure, a rate, a peer's figure and the rules are changed in the test's database; opened, every figure of every view, every peer and every assumption equals the kept one, and the line names both dates in every view; no call to the valuation service and no read of the company's figures or prices (counted); no slider is active. **The form:** a kept sample of every version of the form ever stored opens with all its figures; a view that no longer exists shows its kept figures as a table; a view that is new says "not part of this valuation"; a test fails when the form changes without a new version and a sample.
+- **AC-2854** (REQ-2859) — *You will do:* press "Renew". *You will see:* a new valuation of today, your typed values still yours, and the old one where it was. *Test:* `tests/test_valuation_renew.py`, `web/e2e/companies-valuation-renew.spec.ts`: the new row carries today's price, the newest report and rates, and the values typed in the old one as his; an input that was a suggestion is suggested anew; "Use the suggestions" leaves no typed value and lists what it dropped; the old row is equal byte for byte before and after; a typed value outside a new limit, and one for an input that no longer exists, each stop "Renew" with the input, the value and the rule named, keep no row, and go on only after "take the suggestion" or a new value; no value is cut to a limit; a "Renew" that fails keeps nothing.
+- **AC-2855** (REQ-2860) — *You will see:* five lines, price, report, rates, rules, your inputs, each with what it was, what it is and how much it moved Base, and their sum. *Test:* `tests/test_valuation_renew.py`: on made-up cases in which one, two and all five things changed, each part equals the engine's Base of its step less the step's before, worked by hand in two cases; **the five printed parts add up to the printed new Base less the printed old Base exactly, in every case of a table of at least twenty, among them parts of opposite sign and a Base below zero**; a thing that did not change shows zero and "unchanged"; the line that names the order is on the page; a kept request that today's engine refuses gives the one joined line with its reason, and the two lines still add up exactly; the comparison is part of the new kept row and opens with it without a calculation.
+- **AC-2856** (REQ-2861) — *You will do:* rename a kept valuation; delete one and answer the question. *Test:* `tests/db/test_companies_kept_valuations.py`, `web/e2e/companies-valuation-library.spec.ts`: after a rename the result's row is equal byte for byte and the library shows the new name; a name of 61 characters or with a control character is refused; "Delete" shows one question with company, date and name, "no" leaves everything, "yes" removes the result's row and its name rows and nothing else (every other table counted before and after); a viewer, the job and every other role can delete none, and the owner none but his own; no job, limit or renewal deletes one; a valuation renewed from a deleted one opens and says "the earlier valuation was deleted".
+- **AC-2857** (REQ-2862) — *You will do:* press "Save as PDF" on a kept valuation. *You will see:* the document of its day. *Test:* `web/e2e/companies-lab-print.spec.ts`: after the stored close and the rules were changed, the print of a kept valuation holds the kept figures of every view, the line of the two dates on every page, and no control; no call to the valuation service.
+- **AC-2858** (REQ-2858, §4j) — *You will see:* in the library, the space each kept valuation takes and the sum. *Test:* `tests/db/test_companies_kept_valuations.py`: the size shown is the database's own measure of the row; at the limit of kept valuations a "Generate" shows its valuation, keeps nothing and says why; a result above the largest size is not kept, with the same sentence; nothing is deleted to make room. The measured size of the first real rows is written into §4j.
 - **AC-2844** (REQ-2848) — *You will see:* each peer with its four multiples, their period and day, the range, and the working down to a value per share; and for a missing figure whose it is. *Test:* `tests/test_valuation_multiples_view.py`, with `tests/test_valuation_beside.py` that exists on `valuation-lab`: on a made-up set worked by hand, the value per share is (multiple × the company's own last twelve months + Base's bridge) ÷ Base's share count for the three enterprise multiples, and multiple × net income ÷ Base's share count for price to earnings, to the cent; the share count and the bridge are read from the same result as the DCF's and are equal to it; four peers give quartiles, three give lowest, median and highest and the sentence that says so; a multiple on a forecast year is refused; an unconfirmed peer and a peer without figures count in nothing; with one figure missing the view names whose, which and of which period.
 - **AC-2845** (REQ-2849, REQ-2850) — *You will see:* the river for a year you choose, "Play", "Pause", and the same figures as a table behind one press. *Test:* `tests/test_companies_cash_river.py`, `web/e2e/companies-cash-river.spec.ts`: for every stored year of the ten companies and every forecast year of three cases, what flows into each point equals what flows out; "costs without a payment" and "change in working capital" are flows of their own, and "not explained by the report" stays under the set share in every stored year; made-up years with a loss, new debt, negative free cash flow and a report that does not add up are each drawn with their own named flow; the table holds the picture's figures; with "less motion" nothing moves; at 375 pixels the upright form; no colour outside DESIGN.md; no arithmetic on an amount in the page's code.
 - **AC-2846** (REQ-2851) — *You will do:* press "Run" and move the correlation. *You will see:* the picture of the values, the chance above the price, the draws used and refused, and the fixed sentence. *Test:* `tests/test_valuation_monte_carlo.py`: first, 10,000 draws on the hosting, the slowest of twenty calls at most 5 seconds, written into the plan; slower, and the view is not built. Then: the same inputs and starting number give the same result twice; for 200 draws the short path equals the whole recalculation to the last digit; with all ranges at zero width every draw equals Base; the chance is 1 for a price below the lowest draw and 0 above the highest; a higher correlation changes the spread in the direction worked by hand on a small case; refused draws are counted; the result is in no other view and not in the strip.
@@ -622,36 +856,44 @@ control 44 pixels high.
   that a company said something, not that it is true.
 - **A PDF is hostile input.** It is opened in a process of its own with limits on time and memory, as Research does it already.
 
-## 9. The eight questions
+## 9. Decisions: the eight questions of the first draft, answered by the owner on 1 January 2027
+
+Each point keeps its question, then his words, then what follows from them. Nothing here is open any more, but for the three
+things each point names as such.
 
 1. **Which contact do we send to filings.xbrl.org?** They ask regular readers for an e-mail address or a link.
-   *Recommendation:* the same address you gave for the SEC, kept as a secret in the same way; it never stands in a file.
+   **Decided:** "filings.xbrl.org: the same contact address as for the SEC, kept as a secret." It never stands in a file (REQ-2802).
 2. **Does the segment note's largest share of assets decide the main country, with your confirmation once per company?**
-   *Recommendation:* yes. Assets change less from year to year than profit.
+   **Decided:** "Main country by the largest share of assets, confirmed by me once." (§4a)
 3. **How is the country risk of a bank in several countries weighed?** For Lion by assets: Georgia 69 %, Armenia 27 %, other
-   4 % (mainly Belarus). *Recommendation:* by assets, and "other" at its main country's premium. That gives 4.9 percentage
-   points for Lion with the source's figures of January 2026 (4.1 if "other" counted as Georgia). You can move it on the page.
-4. **Which beta for banks?** The source gives 0.76 for large US banks and 0.40 for regional ones. 0.40 would give a regional
-   bank a cost of equity near 7 %, 0.76 one near 8.5 %. *Recommendation:* 0.76 for every bank as the Base case, with the 0.40 shown beside it, and
-   the country premium added in full, not multiplied by beta.
-5. **In which currency is a bank outside the US valued?** *Recommendation:* in the currency of its accounts. The risk-free
-   rate is the US ten-year yield moved by the difference of the two central banks' inflation targets, each with its source.
-   A dollar rate on lari profits would be wrong.
-6. **What happens after the forecast?** *Recommendation:* the return falls to the cost of equity by year ten, so nothing is
-   added for ever after. This is the careful choice; a lasting advantage is a slider, set to zero.
-7. **May an AI model read the figures out of a PDF?** Tables in annual reports are too different for code alone.
-   *Recommendation:* yes, in a closed session on GitHub as in Research, on your subscription, with no web access; code then
-   checks every number against its page, and you confirm. It costs usage for each upload (not measured yet).
-8. **What do we leave out first when time runs out?** *Recommendation,* in this order: the PDF way (all of it moves behind
-   12 January before it goes live half-tested; you decided on 31 December that it is cut before the memo); of the memo, the full
-   form before the small one; what the price implies for banks; the slider for a lasting advantage; peers of
-   "Other" companies. **What it costs you:** without the PDF way CET1 and non-performing loans stay empty for Lion and the other
-   banks outside the US on 12 January. Never: the comparison with printed figures, the checks, the deletion test.
-   **With the lab's later parts and "Deep analysis" the one order is the plan's** (PLAN-0019 §1, "One order"): it is built from the top and cut
-   from the bottom, and the PDF upload stays the first to go.
+   4 % (mainly Belarus). **Decided:** "Country risk weighed by assets, "other" at its main country's premium." **What the
+   source's figures give for Lion by this rule: 4.1 percentage points** ("other" at Georgia's premium; January 2026,
+   [[companies-stage-3-sources]]). An earlier draft of this point named 4.9 for the same rule; 4.9 is what the source's figures
+   give if "other" were all Belarus, which is the rule he did not choose. He can move it on the page.
+4. **Which beta for banks?** The source gives 0.76 for large US banks and 0.40 for regional ones. **Decided:** "Beta of banks:
+   0.76 as Base with a slider. For a bank outside the US show 1.0 beside it and what it does to the value; I choose when I see
+   Lion." (§4c) **Still his to choose, when Lion is on the page:** which of 0.76 and 1.0 is the Base of a bank outside the US.
+   **The 1.0 is his number;** the source file holds no beta of 1.0 for banks of any country, and none is claimed: it is the
+   beta of the market as a whole by definition. **Not named in his answer, and kept as the draft recommended:** the country
+   premium is added in full, not multiplied by beta. The draft's "0.40 shown beside it" is gone (§4c).
+5. **In which currency is a bank outside the US valued?** **Decided:** "A bank is valued in the currency of its accounts."
+   The draft's way to the risk-free rate in that currency (the US ten-year yield moved by the difference of the two central
+   banks' inflation targets) is not named in his answer and is kept as recommended (§4c).
+6. **What happens after the forecast?** **Decided:** "Its return falls to the cost of equity by year ten." Nothing is added for
+   ever after; a lasting advantage is a slider, set to zero.
+7. **May an AI model read the figures out of a PDF?** **Decided:** "a model may read a PDF only in a closed session, with code
+   checking every number." (REQ-2812) The session is on GitHub as in Research, on his subscription, with no web access; he
+   confirms each figure. Its usage for an upload is not measured. **Two things stand before it is built:** its own decision
+   record (ADR-0119, point 5), and the intent's condition of 28 December 2026 that no agent of Companies runs before he has read
+   the first Research report; whether a session that only reads a PDF is "an agent of Companies" in that sense is his to say.
+8. **What do we leave out first when time runs out?** **Decided:** "The PDF upload comes last." It is the last place of the
+   plan's one order (PLAN-0019 §1) and the first to fall; before it fall, inside their places: what the price implies for banks;
+   the slider for a lasting advantage; peers of "Other" companies. **What it costs:** without the PDF way CET1 and
+   non-performing loans stay empty for Lion and the other banks outside the US. Never cut: the comparison with printed figures,
+   the checks, the deletion test. (The draft's words on the memo's forms in this point belong to §3a now.)
 
-**The memo asks no ninth question.** Four things are set in §4d as a recommendation, and your approval of this specification accepts them unless you
-say otherwise: (a) the margin of safety of 25% and the questions beside it; (b) **the small form first, although it leaves out two things you
+**The memo's four points are not accepted by this approval** (answer 8; §3a). They were set in §4d as a recommendation, and stay
+for the day he decides: (a) the margin of safety of 25% and the questions beside it; (b) **the small form first, although it leaves out two things you
 ordered** (Bull and Bear do not answer each other; Risk sits in the Chair's session), about $5 for the analysis with its memo against $7.50
 (§4i, estimates): say "whole form" if you want your order whole from the first memo, after that form's own exam; (c) a number that only the report tells may come from a checked quote, where your order
 says stored figures or the valuation; (d) the memo's word stands beside the valuation.
@@ -659,42 +901,65 @@ says stored figures or the valuation; (d) the memo's word stands beside the valu
 **One condition of yours is still open:** no agent of Companies runs before you have read the first Research report (intent, 28 December 2026). So
 the first press waits for your word that you have.
 
-**The sources and the peers ask no further question either.** Set as a recommendation, accepted by your approval unless you say otherwise: (e) the order
-of the sources in §4f, by which about 1,200 foreign companies come before Lion Finance: it costs Lion about a day; say "Lion first" and the two change places; (f) Korea before Japan; (g) US dollars as the one currency in Compare.
+**The sources and the peers: decided** (answers 1 and 6). (e) The order of the sources in §4f: "the foreign companies that report to the SEC
+first, then Europe and the UK with Lion Finance, then the rest." About 1,200 foreign companies come before Lion Finance; it costs Lion about a day.
+(f) "Korea: yes, later": Korea's database before Japan's, after the sources above, when he has registered and set the key as a secret.
+(g) "US dollars in Compare."
 
 ## 9a. Questions and choices from the orders of the evening of 31 December
 
-**Two questions the orders leave open**
+**Question A is answered; question B is not for this approval**
 
-**A. May a kept valuation hold the three values of its day?** Your order wants the card to show Bear, Base and Bull of your last valuation and
-wants nothing calculated when you open a company. Both together need the values stored; the accepted rule of stage 2 says "Nothing of a result is
-stored" (ADR-0120 point 4). *Recommendation:* yes, as the record of that day, shown with its date and its price; the lab itself always calculates
-anew and never reads them. **If you say no:** a row holds the inputs, the date and the price alone; the card shows the date, the price of that
-day and "Open valuation", and no values; ADR-0120 point 4 stays whole for the valuation.
+**A. May a kept valuation hold the three values of its day?** The accepted rule of stage 2 says "Nothing of a result is stored"
+(ADR-0120 point 4). **Decided by the owner, 1 January 2027:** "A kept valuation may hold Bear, Base and Bull of its day." And in his order
+of the same day (D-788): "It is not calculated again. So the whole result is kept, not only the three values." So a kept valuation is the
+record of its day, whole (§4j), shown with its date and its price; today's valuation in the lab never reads one. The point of ADR-0120
+gives way formally when ADR-0121 is accepted (its points 11 and 14).
 
-**B. The exam: which three companies, and how strict is the bar?** *Recommendation:* Microsoft, Walmart and Boeing, the three you chose for the
+**B. The exam: which three companies, and how strict is the bar?** **Not approved, decided separately** (answer 8; §3a). *Recommendation:* Microsoft, Walmart and Boeing, the three you chose for the
 first look at the valuation; a bank joins when the banks' valuation is on the site. The bar as §4i reads it: each of the six points at 8 or more,
 from each judge, for each company. **The looser choice,** if you want it: the average of the six points at 8 or more for each judge and company.
 It is looser because a strong point can then hide a failed one.
 
-**Six choices that hide in the documents.** Each is decided here from your orders where they speak, else recommended; your approval accepts them
-unless you say otherwise.
+**Six choices that hide in the documents,** and where each stands after 1 January 2027.
 
-| Choice | Set to | From |
-|---|---|---|
-| Who picks the whole or the small form | you, at each press; the small form is chosen at the start | your order D-765: "a form that fits the small plan" |
-| Which form takes the exam | the small form first ($13, estimate); the whole form only when you want to use it ($21) | recommendation: an exam passes one form only (§4i) |
-| The memo's analyst | the team of "Deep analysis"; a memo with it is about $5 small and $7.50 whole, not $3 and $5 | your order D-775: "then Bull, Bear, Risk and Chair of the memo" |
-| The Saturday letter or the PDF upload first | the letter | recommendation of PLAN-0019 §1; your order D-765 cuts the PDF upload first |
-| The memo or the other agents of Companies first | the memo, in their place | recommendation of PLAN-0019 §1: one team that reads the reports serves both |
-| The lab's later parts or the banks first | the banks and "Other" keep their dates; the lab's later parts come after 12 January | your dates of 30 December are older and are promises; the evening's orders give the later parts no date |
+| Choice | Set to | From | State |
+|---|---|---|---|
+| Who picks the whole or the small form | you, at each press; the small form is chosen at the start | your order D-765: "a form that fits the small plan" | not approved, decided separately |
+| Which form takes the exam | the small form first ($13, estimate); the whole form only when you want to use it ($21) | recommendation: an exam passes one form only (§4i) | not approved, decided separately |
+| The memo's analyst | the team of "Deep analysis"; a memo with it is about $5 small and $7.50 whole, not $3 and $5 | your order D-775: "then Bull, Bear, Risk and Chair of the memo" | not approved, decided separately |
+| The Saturday letter or the PDF upload first | the letter | "The PDF upload comes last" | decided, answer 6 |
+| The memo or the other agents of Companies first | the memo, in their place | recommendation of PLAN-0019 §1: one team that reads the reports serves both | not approved, decided separately |
+| The lab's later parts or the banks first | the kept valuations first (D-788: "right after the fallbacks, before the moving river"); then the order of PLAN-0019 §1 | "STAGE 3 STARTS TODAY, not on 4 January", and D-788 | decided; the dates of the draft (7, 10 and 12 January) are no longer the plan's frame, see PLAN-0019 §1 |
 
-**Also set as a recommendation:** (h) every press on "Generate" keeps a row, a slider's move keeps none; (i) Monte Carlo draws each input between
-Bear and Bull, most often near Base, the correlation control is the one between growth and margin, and "fast enough" is 5 seconds for 10,000
-draws on the hosting; (j) the Peer analyst sits in the Valuation analyst's session; (k) "How it works" speaks of "Calculation" alone until the
-exam is passed.
+**Also set:** (h) every press on "Generate" keeps a valuation, a slider's move keeps none: **decided** (D-788 point 1). (i) Monte Carlo draws each
+input between Bear and Bull, most often near Base, the correlation control is the one between growth and margin, and "fast enough" is 5 seconds
+for 10,000 draws on the hosting: **not approved, decided separately.** (j) The Peer analyst sits in the Valuation analyst's session: **not
+approved, decided separately.** (k) "How it works" speaks of "Calculation" alone: accepted with this approval (REQ-2844).
+
+**New questions that the answers and the order D-788 leave, each with what the text does until he speaks:**
+
+| Question | Until he says |
+|---|---|
+| Is the peer analyst ("Suggest better peers") decided with "Deep analysis", or approved now? | it waits with them (§3a) |
+| Does the 0.40 of regional US banks still stand beside 0.76? | no; the slider's range holds it (§4c) |
+| Is the country premium added in full, or multiplied by beta? Is the risk-free rate moved by the difference of the inflation targets? | as the draft recommended (§4c) |
+| Is Lion's main country confirmed by the approval of this document (REQ-2807), or by his press on the page? | REQ-2807 stands as drafted: by the approval |
+| Is a session that only reads a PDF "an agent of Companies" that waits for his reading of the first Research report? | it waits |
+| "The page of its day": the figures of its day in today's look, or the page as it was drawn then? | the figures of its day in today's look (§4j) |
+| "The same day": by which clock? | the site's one time zone for dates (§4j) |
+| "As in Research" for rename: Research has a delete and no rename | rename is built new; delete as Research's (§4j) |
+| The limit of 300 kept valuations and of 1 MB for one | our numbers (§4j) |
 
 ## 10. What was not verified
+
+**Of the answers of 1 January 2027 and of §4j:** a source for a beta of 1.0 (it is the owner's number; none is claimed); the ends
+of the beta slider (set in T4); the inflation target of the National Bank of Georgia and its source (read in T0); a rule for a
+bank whose own years give no usable return or growth (§4c, the gaps); whether the SEC's job holds the contact address in a
+secret the second job can use; the size of a kept valuation in the database itself and with a real company's peers (§4j: the
+text form of four samples was measured); how much of the free database is used today; the time zone in which the site prints
+its dates; whether today's engine can be given an older request unchanged (the first step of the comparison rests on it, and
+the joined line is what stands if it cannot).
 
 **Of §4h and §4i:** every usage figure of "Deep analysis" and of the exam (estimates; only the Research run they start from is measured, and its
 split by session stands in this specification alone, not in a file of the run); the time a "Deep analysis" takes; the Monte Carlo times (given by
@@ -706,7 +971,7 @@ explained by the report" is in the stored years (the share that the river's test
 
 The cost and the length of a real memo, and how cleanly the sections of the SEC's reports can be told apart by code.
 
-The SEC's facts of any bank; a risk-free rate in lari (question 5 goes round it); an insurer's structured names; the group's CET1 and non-performing loans of Lion; reports of Lion
+The SEC's facts of any bank; a risk-free rate in lari (the rule of §4c goes round it); an insurer's structured names; the group's CET1 and non-performing loans of Lion; reports of Lion
 before 2025 (found, not opened); the terms of ESMA's, OpenFIGI's and Companies House's data (none is used); Visa's official
 code; the tangible-book form of the method in a primary source: the source read uses book value, the tangible form is our
 derivation and is proved by the test of AC-2809. The main source of the method: A. Damodaran, "Valuing Financial Service
@@ -728,6 +993,7 @@ What filings.xbrl.org covers, asked on 30 December 2026:
 
 ## Change history
 
+- 0.8 — 2027-01-01 — the owner's nine answers of that day, word for word, each carried into its place (the box at the head, REQ-2802, REQ-2809 to REQ-2812, REQ-2832, REQ-2849, §4a, §4c, §9, §9a); beta as a slider with 1.0 beside it for a bank outside the US, in place of the 0.40; Lion's country premium by his rule is 4.1 points, not 4.9; §3a: the memo, "Deep analysis", Monte Carlo and the peer analyst are not approved with this document, their rows marked; where each suggestion of a bank's valuation comes from, with its gaps; kept valuations as a dated library (D-788): REQ-2846 and REQ-2847 rewritten, REQ-2856 to REQ-2862, §4j, AC-2843 rewritten, AC-2852 to AC-2858. Not reviewed yet.
 - 0.7 — 2027-01-01 — a link at the head to the page of open questions for 2 January; nothing else is changed.
 - 0.6 — 2026-12-31 — after the second review: the DCF is always calculated and kept, the choice of methods decides what is shown, and the choosing stands in REQ-2854; no memo before the passed exam (REQ-2817, AC-2816); the own multiples by the engine's rule (REQ-2855, AC-2850); code calculates again between the Valuation analyst's choices and its opinion; the box says what 12 January leaves empty.
 - 0.5 — 2026-12-31 — after the review of 0.4: the exam's bar read strictly and tied to form, models and versions; one list of nine roles, the "Analyst" and the "Skeptic" gone; Multiples by the DCF's bridge as the lab builds it; REQ-2854, REQ-2855, AC-2849 to AC-2851; Monte Carlo's one number; the exam's cost with judges who read; "What you decide on 2 January".
