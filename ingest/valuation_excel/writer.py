@@ -33,6 +33,19 @@ def column_name(at: int) -> str:
     return chr(ord("A") + at) if at < 26 else "A" + chr(ord("A") + at - 26)
 
 
+def as_made(cell: str, value: Any) -> str:
+    """A formula part that is 1 once a typed cell no longer holds what the file was made with, else 0."""
+    if value is None:
+        worth = f'"{NOT_READ}"'
+    elif hasattr(value, "year"):
+        worth = f"DATE({value.year},{value.month},{value.day})"
+    elif isinstance(value, str):
+        worth = '"' + value.replace('"', '""') + '"'
+    else:
+        worth = repr(float(value))
+    return f"({cell}<>{worth})"
+
+
 def q(sheet: str) -> str:
     return f"'{sheet}'" if " " in sheet else sheet
 
@@ -129,7 +142,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     for column, at in zip("BCD", "DEF"):
         b.f(ws, f"{column}11", f"=DCF!{at}56", RATE)
     b.text(ws, "A12", "Case in use now (the switch on Inputs)"), b.f(ws, "B12", "=Inputs!C4", None, align="right"), b.f(ws, "C12", "=DCF!C54", SHARE, bold=True)
-    b.text(ws, "A13", "All checks"), b.f(ws, "B13", "=Checks!C4", None, align="right")
+    b.text(ws, "A13", "All checks"), b.f(ws, "B13", "=Checks!C4", None, align="left")  # from the left: the sentence runs on over the empty cells
     b.text(ws, "A14", "The three cases are calculated side by side at all times; the switch only chooses which one the blocks \"In use\" show.", italic=True, colour="#595959")
     chart = b.wb.add_chart({"type": "column"})
     chart.add_series({"name": "Value of one share, $", "categories": "=Cover!$B$9:$E$9", "values": "=Cover!$B$10:$E$10", "fill": {"color": "#4472C4"},
@@ -155,6 +168,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
         b.text(ws, f"{column}5", words, bold=True)
     b.head(ws, 6, {"A": "Input", "B": "Unit", "C": "Bear", "D": "Base", "E": "Bull", "F": "Bear", "G": "Base", "H": "Bull", "I": "Bear", "J": "Base", "K": "Bull",
                    "L": "In use", "M": "Weak", "N": "Reason", "O": "Source", "P": "Date"})
+    kept: list[str] = []  # one part for each typed suggestion: is it still what the file was made with
     for one in data["inputs"]:
         r, number = rows[one["id"]], one.get("format", RATE)
         b.text(ws, f"A{r}", one["label"]), b.text(ws, f"B{r}", one["unit"])
@@ -169,8 +183,10 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
                 b.f(ws, f"{column}{r}", "=" + one["link"].replace("{use}", use).replace("{at}", f"${WACC_COLUMN[case]}$"), number)
             elif "cases" in one:
                 b.typed(ws, f"{column}{r}", one["cases"][case], number)
+                kept.append(as_made(f"Inputs!{column}{r}", one["cases"][case]))
             elif case == "bear":
                 b.typed(ws, f"{column}{r}", one["value"], number)
+                kept.append(as_made(f"Inputs!{column}{r}", one["value"]))
             else:
                 shared = True
                 b.f(ws, f"{column}{r}", f"=C{r}", number)
@@ -665,9 +681,16 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
             b.typed(ws, f"D{r}", engine, SHARE)
     over = f"C6:C{5 + len(checks)}"
     ok, unchecked, every = f'COUNTIF({over},"OK")', f'COUNTIF({over},"Not checked")', f"ROWS({over})"  # a check that was not made is never counted as passed
+    # A figure of the owner's own is no fault: the line then says so, and points below only where another check differs too.
+    bear = 6 + next(n for n, one in enumerate(checks) if one[0].startswith("The file = the engine"))
+    own = f"COUNTA(Inputs!F7:H{6 + len(data['inputs'])})" + "".join(f"+{part}" for part in kept)
+    apart = f'(3-COUNTIF(C{bear}:C{bear + 2},"OK"))'
+    others = f"({every}-{ok}-{unchecked}-{apart})"
+    named = f'IF(C{bear + 1}<>"OK","Base",IF(C{bear}="OK","Bull",IF(C{bear + 2}="OK","Bear","Bear and Bull")))'
+    b.text(ws, "A3", "Figures on Inputs changed by you"), b.f(ws, "C3", f"={own}", WHOLE)
     b.text(ws, "A4", "All checks")
-    b.f(ws, "C4", f'=IF({ok}+{unchecked}<{every},"Look below: "&({every}-{ok}-{unchecked})&" of "&{every}&" differ",IF({unchecked}=0,"OK: all "&{every},{ok}&" of "&{every}&" OK, "&{unchecked}&" not checked"))',
-        None, align="right", bold=True)
+    b.f(ws, "C4", f'=IF(AND(C3>0,{apart}>0),"Changed by you; the file no longer equals the site\'s "&{named}&"."&IF({others}>0," Look below: "&{others}&" of "&{every}&" differ",""),IF({ok}+{unchecked}<{every},"Look below: "&({every}-{ok}-{unchecked})&" of "&{every}&" differ",IF({unchecked}=0,"OK: all "&{every},{ok}&" of "&{every}&" OK, "&{unchecked}&" not checked")))',
+        None, align="left", bold=True)
     # ------------------------------------------------------------------------------------------------ Sources
     ws = b.sheet("Sources and notes", "Sources and notes", "", (150,), freeze=(2, 0), landscape=False)
     for n, line in enumerate(data["notes"]):
