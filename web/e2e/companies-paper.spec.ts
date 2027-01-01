@@ -1,9 +1,8 @@
 // The company's page and Compare as PDF (the owner's order of 2026-12-31, D-768): one clear button, a file with its own name, and a sheet on
-// which nothing is cut: the valuation's values stand as plain numbers, without what moves them. INVENTED companies, no outside address.
+// which nothing is cut. The valuation as PDF: e2e/companies-lab-print.spec.ts. INVENTED companies, no outside address.
 import { expect, test, type Page } from "@playwright/test";
 import { FAKE_URL } from "./fake-supabase";
 import { logIn } from "./session";
-import { sampleAnswer } from "./valuation-sample";
 
 /** The width of an A4 sheet between the margins of globals.css, in CSS pixels. */
 const SHEET = 718;
@@ -12,7 +11,6 @@ test.beforeEach(async ({ page }) => {
   await fetch(`${FAKE_URL}/__fake/today?role=owner&quiet=1`, { method: "POST" });
   await fetch(`${FAKE_URL}/__fake/compare`, { method: "POST" });
   await page.route("**/_next/image?*", (route) => route.abort());
-  await page.route("**/api/companies/valuation", (route) => route.fulfill({ json: sampleAnswer(new URL(page.url()).pathname.split("/").pop()!, {}) }));
   await logIn(page);
 });
 test.afterAll(async () => {
@@ -49,7 +47,7 @@ async function cut(page: Page): Promise<string[]> {
 /** Every value and every name of a measure that stands on the page, as it is read; a typed number too. */
 const values = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("main :is([data-tile], [data-figure], [data-explain], [data-value], [data-difference], td, th, [data-testid=valuation-warning], [data-testid=peers-list] li p, input[type=text])")]
+    [...document.querySelectorAll<HTMLElement>("main :is([data-tile], [data-figure], [data-explain], [data-value], [data-difference], td, th, [data-testid=peers-list] li p, input[type=text])")]
       .filter((el) => el.checkVisibility() && !el.closest("form:not([data-typed]), dialog, [role=search]"))
       .map((el) => (el instanceof HTMLInputElement ? el.value : (el.textContent ?? "").trim()))
       .filter(Boolean));
@@ -76,17 +74,13 @@ async function whole(page: Page) {
 test("the company's page: the button, the file's name, and a sheet with every value and nothing to press", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/companies/ZZFORG");
-  const valuation = page.getByTestId("valuation");
-  await expect(valuation).toHaveAttribute("data-phase", "ready");
+  const card = page.getByTestId("price-card");
+  await expect(card).toBeVisible();
   expect(await nameOfFile(page)).toBe((await page.locator("main h1").innerText()).trim());
-  await valuation.getByTestId("valuation-assumptions").click();
   await whole(page);
   await expect(page.locator("main")).toContainText("Source: the reports the company files with the SEC");
-  for (const gone of [page.getByRole("button", { name: "Save as PDF" }), valuation.getByRole("slider").first(), valuation.getByRole("button").first(), page.getByRole("navigation").first()]) await expect(gone).toBeHidden();
-  const growth = valuation.locator("[data-slider=growth]").getByRole("textbox");
-  await expect(growth, "the number a value rests on stays").toBeVisible();
-  await expect(valuation.locator("[data-case=base] [data-value]")).toBeVisible();
-  await expect(valuation.getByTestId("valuation-sensitivity")).toBeVisible();
+  for (const gone of [page.getByRole("button", { name: "Save as PDF" }), card.getByRole("link"), page.getByRole("navigation").first()]) await expect(gone).toBeHidden();
+  await expect(card, "the price, or why there is none, stays").toBeVisible();
   if (!process.env.CI) await page.pdf({ path: "test-results/paper-company.pdf", preferCSSPageSize: true });
 });
 
@@ -105,16 +99,6 @@ test("Compare with two companies: the field to choose a third and its hint stay 
   await expect(hint).toBeVisible();
   await whole(page);
   await expect(hint).toBeHidden();
-});
-
-test("a valuation with many warnings prints every one, also when \"more\" was not pressed", async ({ page }) => {
-  await page.goto("/companies/ZZMILL");
-  await expect(page.getByTestId("valuation")).toHaveAttribute("data-phase", "ready");
-  const behind = page.getByTestId("valuation-warning-behind");
-  expect(await behind.count()).toBeGreaterThan(2);
-  await expect(behind.first()).toBeHidden();
-  await whole(page);
-  for (const line of await behind.all()) await expect(line).toBeVisible();
 });
 
 test("peers as a list, one of them not confirmed: the names and reasons stay, \"Remove\" and \"Confirm all\" do not", async ({ page }) => {

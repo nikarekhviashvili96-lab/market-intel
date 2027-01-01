@@ -1419,6 +1419,7 @@ function resetTables() {
   TABLES["portfolio.weekly_returns"] = [];
   putCompanies(companiesTables());
   TABLES["markets.observations_latest"] = TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ"));
+  TABLES["markets.price_basis_latest"] = TABLES["markets.price_basis_latest"].filter((row) => !String(row.series_id).startsWith("ZZ"));
   for (const table of ["issues", "issue_requests", "issue_sources", "research_requests", "research_reports"]) TABLES[`markets.${table}`] = [];
   for (const [table, rows] of Object.entries(companiesTables())) TABLES[`companies.${table}`] = rows;
   issueSeq = 0;
@@ -1760,7 +1761,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // wish ({wish: ticker, minutes: how long ago}), the job's answer to the newest wish ({reading}), a company ({company}). The site's
   // own insert is answered below. /__fake/reset puts the sample back.
   if (req.method === "POST" && url.pathname === "/__fake/companies") {
-    const { wish, minutes = 0, reading, company, listings, closes, hide, revealed, comparison = false } = (await readBody(req)) as { comparison?: boolean; hide?: string; revealed?: boolean; closes?: [string, string, number][]; listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
+    const { wish, minutes = 0, reading, company, listings, closes, basis, hide, revealed, comparison = false } = (await readBody(req)) as { /** The raw daily closes of the invented companies, each with its row in the registry: [ticker, day, close]; the word replaces the one before. */ basis?: [string, string, number][]; comparison?: boolean; hide?: string; revealed?: boolean; closes?: [string, string, number][]; listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
     const [additions, readings] = [TABLES["companies.additions"], TABLES["companies.readings"]];
     if (wish) additions.unshift({ ...companyWish(wish, new Date(Date.now() - minutes * 60_000).toISOString())!, for_comparison: comparison });
     if (company) TABLES["companies.company_list"].push(company);
@@ -1774,6 +1775,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     if (revealed && companyHidden) TABLES["companies.company_list"] = [...TABLES["companies.company_list"], { ...companyHidden, for_comparison: true }];
     if (closes) TABLES["markets.observations_latest"] = [...TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ")), ...closes.map(([series_id, observation_date, value]) => ({ series_id, observation_date, value, as_of: observation_date + "T23:00:00Z" }))];
+    if (basis) {
+      const others = (key: string, id: string) => TABLES[key].filter((row) => !String(row[id]).startsWith("ZZ"));
+      TABLES["markets.price_basis_latest"] = [...others("markets.price_basis_latest", "series_id"), ...basis.map((row) => basisRow(...row))];
+      TABLES["core.series"] = [...others("core.series", "id"), ...[...new Set(basis.map(([ticker]) => ticker))].map((id) => ({ id, source_id: "yahoo", title: id, currency: "USD", instrument_type: "EQUITY" }))];
+    }
     const at = new Date().toISOString();
     if (reading) readings.unshift({ id: 9_000 + readings.length, addition_id: additions[0].id, company_id: revealed ? companyHidden!.id : null, started_at: at, ended_at: at, detail: null, ...reading });
     return send(req, res, 200, { additions: additions.map((r) => r.ticker), tool: TABLES["companies.company_list"][0].cik });

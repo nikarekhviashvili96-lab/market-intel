@@ -72,6 +72,20 @@ describe("the switch", () => {
     expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["year", "quarter", "twelve"].map((id) => `/companies/ZZGRID?period=${id}`));
     expect(nav.querySelector('[aria-current="page"]')!.textContent).toBe(VIEWS.find((v) => v.id === view)!.title);
   });
+  it.each(["year", "quarter", "twelve"] as const)("the small card \"Valuation\" stands once, after the cash and with its entry in the line of sections: %s", async (view) => {
+    const doc = parsed(<CompanyView {...buildShown(await stored("ZZGRID"), view)} valuation={<p>the card</p>} />);
+    expect(doc.querySelectorAll("#valuation")).toHaveLength(1);
+    expect(doc.querySelector("#valuation")!.textContent).toBe("the card");
+    const line = [...doc.querySelectorAll("[data-testid=section-line] a")].map((a) => a.getAttribute("href"));
+    expect(line.slice(line.indexOf("#cash"), line.indexOf("#cash") + 2)).toEqual(["#cash", "#valuation"]);
+    expect(doc.querySelector("#cash")!.compareDocumentPosition(doc.querySelector("#valuation")!) & 4, "after the cash").toBeTruthy();
+    expect(draw(await stored("ZZGRID"), view).querySelector("#valuation, a[href='#valuation']"), "none where it is switched off").toBeNull();
+  });
+  it("a company without stored quarters has the card in Quarterly too", async () => {
+    const doc = parsed(<CompanyView {...buildShown(await stored("ZZTOOL"), "quarter")} valuation={<p>the card</p>} />);
+    expect(doc.querySelector("[data-testid=no-quarters]")).not.toBeNull();
+    expect(doc.querySelectorAll("#valuation")).toHaveLength(1);
+  });
   it("the quarters are read only when they are asked for", async () => {
     asked.length = 0;
     expect((await stored("ZZGRID", false)).quarters).toBeUndefined();

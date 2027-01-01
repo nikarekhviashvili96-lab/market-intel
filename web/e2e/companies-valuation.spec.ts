@@ -1,13 +1,25 @@
-// PLAN-0018 T4, T5 — the valuation block in the browser (SPEC-0027 REQ-2703, REQ-2712, REQ-2714, REQ-2716; AC-2703, AC-2712, AC-2716), on
-// the INVENTED companies ZZFORG (healthy), ZZLOSS (like Boeing: Bear and Bull have no margin) and ZZMILL (many warnings). The block is
-// switched on for these three alone (playwright.config.ts); the calculation is answered here with what the real engine said
-// (e2e/valuation-sample.ts). No real database, no outside address. What needs no browser is in tests/companies-valuation*.test.ts(x).
+// How the valuation answers a hand, in the browser (SPEC-0027 REQ-2703, REQ-2712, REQ-2714, REQ-2716; AC-2703, AC-2712, AC-2716): the sliders, the
+// typed numbers, the address, what is refused and what fails. Until 2027-01-01 these tests drove the block on the company's page; the small
+// card took its place (D-782 point 3), and they drive the lab, which has the same sliders and the same questions. INVENTED companies:
+// ZZFORG (healthy), ZZLOSS (like Boeing: Bear and Bull have no margin) and ZZMILL (many warnings). The calculation is answered here with what
+// the real engine said (e2e/valuation-sample.ts); the lab's views beside it are those of tests/fixtures/valuation-lab-sample.json, whatever was
+// asked, so no test here reads a view's own figures. No real database, no outside address. Needs no browser: tests/companies-valuation*.test.ts(x).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { forPage } from "../lib/companies/valuation-service";
 import { FAKE_URL } from "./fake-supabase";
 import { logIn } from "./session";
 import { DRIVERS, SHARED } from "../lib/companies/valuation";
 import { sampleAnswer } from "./valuation-sample";
+
+const VIEWS = (forPage(JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/valuation-lab-sample.json"), "utf8")).whole) as { lab: object }).lab;
+/** The engine's answer of the sample with the lab's views beside it; one without values has none. */
+const answerOf = (ticker: string, mine = {}) => {
+  const one = sampleAnswer(ticker, mine) as { answer: { cases: object } };
+  return ticker === "NOCAPITAL" ? one : { ...one, lab: VIEWS };
+};
 
 const IDS: Record<string, string> = { "00000000-0000-4000-8000-0000d0000001": "ZZFORG", "00000000-0000-4000-8000-0000d0000008": "ZZMILL", "00000000-0000-4000-8000-0000d000000e": "ZZLOSS" };
 type Service = { asked: object[]; wait: number; down: boolean; /** Another company of the sample answers in this page's place. */ as: string | null };
@@ -22,49 +34,55 @@ async function service(page: Page): Promise<Service> {
     it.asked.push(mine);
     if (it.wait) await new Promise((done) => setTimeout(done, it.wait));
     if (it.down) return route.fulfill({ status: 502, json: { error: "the calculation did not answer" } }).catch(() => {});
-    return route.fulfill({ json: sampleAnswer(it.as ?? IDS[company], mine) }).catch(() => {}); // a newer change may have stopped this one
+    return route.fulfill({ json: answerOf(it.as ?? IDS[company], mine) }).catch(() => {}); // a newer change may have stopped this one
   });
   return it;
 }
-const block = (page: Page) => page.getByTestId("valuation");
-const shown = (page: Page, name: string) => block(page).locator(`[data-case=${name}] [data-value]`);
-const slider = (page: Page, id: string) => block(page).locator(`[data-slider=${id}]`);
-const ready = (page: Page) => expect(block(page)).toHaveAttribute("data-phase", "ready");
+const lab = (page: Page) => page.getByTestId("lab");
+const shown = (page: Page, name: string) => page.getByTestId("lab-cases").locator(`[data-case=${name}] [data-value]`);
+/** The rail: open on a computer; on a phone a sheet that one press opens. */
+const rail = (page: Page) => page.locator(":is([data-testid=lab-rail], [data-testid=lab-sheet])");
+const slider = (page: Page, id: string) => rail(page).locator(`[data-slider=${id}]`);
+const ready = (page: Page) => expect(lab(page)).toHaveAttribute("data-phase", "ready");
 const open = async (page: Page, ticker: string, search = "") => {
-  await page.goto(`/companies/${ticker}${search}`);
+  await page.goto(`/companies/${ticker}/valuation${search}`);
+  await page.getByTestId("lab-start").click();
   await ready(page);
 };
 
-/** Both looks: no sideways scroll, nothing cut or too small to touch, the accessibility scan, and on the builder's machine a picture. */
+/** Both looks: no sideways scroll, no number broken over two lines, nothing too small to touch on a phone, and the accessibility scan. */
 async function look(page: Page, name: string, width: number) {
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((one) => one.finished)));
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${name}, ${theme}: sideways`).toBeLessThanOrEqual(0);
     expect(await faults(page, width < 640), `${name}, ${theme}`).toBe("");
-    const axe = await new AxeBuilder({ page }).include("[data-testid=valuation]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    const axe = await new AxeBuilder({ page }).include("[data-testid=lab]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), `${name}, ${theme}`).toEqual([]);
-    if (process.env.CI) continue;
-    await page.locator('section[aria-label="Valuation"]').screenshot({ path: `test-results/screens/valuation-${name}-${theme}-${width}.png`, style: 'nav[aria-label="Sections"], body header.sticky { visibility: hidden !important; }', animations: "disabled" });
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
 }
 const faults = (page: Page, phone: boolean) =>
   page.evaluate((phone) => {
     const found: string[] = [];
-    const block = document.querySelector("[data-testid=valuation]")!;
-    const room = block.closest("section")!.getBoundingClientRect();
-    for (const el of block.querySelectorAll("*")) {
-      if (!el.checkVisibility() || el.closest(".sr-only")) continue;
-      const box = el.getBoundingClientRect();
-      if (box.left < room.left || box.right > room.right + 0.5) found.push(`outside the card: ${el.tagName} ${el.textContent?.slice(0, 30)}`);
+    for (const card of document.querySelectorAll(":is([data-testid=lab-cases], [data-testid=lab-before], [data-testid=lab-no-value], [data-testid=lab-failed])")) {
+      const room = (card.closest("section") ?? card).getBoundingClientRect();
+      for (const el of card.querySelectorAll("*")) {
+        if (!el.checkVisibility() || el.closest(".sr-only, caption")) continue;
+        const box = el.getBoundingClientRect();
+        if (box.left < room.left || box.right > room.right + 0.5) found.push(`outside the card: ${el.tagName} ${el.textContent?.slice(0, 30)}`);
+      }
     }
-    for (const number of block.querySelectorAll("[data-value], [data-difference]")) if (new Set([...number.getClientRects()].map((box) => Math.round(box.top))).size > 1) found.push(`wrapped: ${number.textContent}`);
-    for (const el of block.querySelectorAll("button, input:not([type=radio]), label:has(input)")) {
+    for (const number of document.querySelectorAll("[data-testid=lab-cases] :is([data-value], [data-difference])")) if (new Set([...number.getClientRects()].map((box) => Math.round(box.top))).size > 1) found.push(`wrapped: ${number.textContent}`);
+    for (const el of document.querySelectorAll("[data-testid=lab] :is(button, input:not([type=radio], [type=checkbox]), label:has(input))")) {
       const box = el.getBoundingClientRect();
       if (el.checkVisibility() && phone && (box.height < 43.5 || box.width < 43.5)) found.push(`small: ${el.tagName} ${el.textContent}`);
     }
     return [...new Set(found)].join(" | ");
   }, phone);
+
+// what a hand does is the same on every width; the rail as a phone's sheet: the states below and e2e/companies-lab.spec.ts
+test.use({ viewport: { width: 1440, height: 900 } });
 
 test.beforeEach(async ({ page }) => {
   await fetch(`${FAKE_URL}/__fake/today?role=owner&quiet=1`, { method: "POST" });
@@ -83,97 +101,101 @@ test("with wider letters at 375 px the sensitivity scrolls, and the keyboard rea
   await page.setViewportSize({ width: 375, height: 812 });
   await service(page);
   await open(page, "ZZFORG");
-  await page.getByTestId("valuation-assumptions").click();
+  await page.getByRole("tab", { name: "Sensitivity" }).click();
   await page.addStyleTag({ content: "[data-testid=valuation-sensitivity] * { letter-spacing: .4px !important; }" });
   const box = page.getByTestId("valuation-sensitivity").locator(".overflow-x-auto");
   expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(5);
   await expect(box).toHaveAttribute("tabindex", "0");
-  const axe = await new AxeBuilder({ page }).include("[data-testid=valuation]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const axe = await new AxeBuilder({ page }).include("[data-testid=valuation-sensitivity]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
 });
 
+const before = (page: Page) => page.getByTestId("lab-before");
 for (const width of [375, 1440]) {
+  const phone = width === 375;
   test.describe(`${width} px`, () => {
-    test.use({ viewport: { width, height: width === 375 ? 812 : 900 } });
+    test.use({ viewport: { width, height: phone ? 812 : 900 } });
+    const assumptions = async (page: Page) => { if (phone) await page.getByTestId("lab-assumptions").click(); };
 
-    test(`the block on three companies at ${width} px: what stands first, and what one press opens`, async ({ page }) => {
+    test(`three companies at ${width} px: the three values beside the price, every input of the table, a case without a value, and many warnings`, async ({ page }) => {
       test.setTimeout(90_000);
       await service(page);
       await open(page, "ZZFORG");
       for (const name of ["bear", "base", "bull"]) await expect(shown(page, name)).toHaveText(value("ZZFORG", {}, name));
-      await expect(block(page).locator("input[type=range]")).toHaveCount(4);
-      await expect(page.getByTestId("valuation-behind")).toHaveCount(0);
-      await expect(page.getByTestId("valuation-implied")).toContainText("the price equals our value if revenue grows 8.8% a year");
-      await expect(page.getByTestId("stage-two")).toHaveText("The conclusion comes in stage 2.");
+      await expect(before(page)).toContainText("the price equals our value if revenue grows 8.8% a year");
       // each mark stands where its value does: Bear and Base left of the close, Bull right of it
-      const at = await block(page).getByTestId("valuation-track").evaluateAll((all) => all.map((one) => Number((one as SVGElement).dataset.at) - Number((one as SVGElement).dataset.close)));
+      const at = await lab(page).getByTestId("valuation-track").evaluateAll((all) => all.map((one) => Number((one as SVGElement).dataset.at) - Number((one as SVGElement).dataset.close)));
       expect(at.map(Math.sign)).toEqual([-1, -1, 1]);
-      await look(page, "healthy", width);
-      // AC-2716, AC-2725: before the press the switch and the four sliders with their fields; after it every input of the table
-      await expect(block(page).locator("input")).toHaveCount(11);
-      await page.getByTestId("valuation-assumptions").click();
-      await expect(page.getByTestId("valuation-methods").locator("li")).toHaveCount(5);
-      await expect(page.getByTestId("valuation-sensitivity").locator("[data-cell]")).toHaveCount(25);
-      for (const field of [...DRIVERS, ...SHARED]) await expect(page.getByTestId("valuation-behind").locator(`[data-input=${field}]`), field).toBeVisible();
-      await look(page, "healthy-assumptions", width);
+      // AC-2725: every input of the table stands in the rail, the amounts of "to one share" behind one press
+      await assumptions(page);
+      await rail(page).locator("details > summary").first().click();
+      for (const field of [...DRIVERS, ...SHARED]) await expect(rail(page).locator(`:is([data-slider=${field}], [data-input=${field}])`), field).toBeVisible();
 
       await open(page, "ZZLOSS");
-      await expect(block(page).locator("[data-value]")).toHaveCount(1);
-      await expect(page.getByTestId("valuation-no-value")).toContainText("No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.");
-      await expect(page.getByTestId("valuation-reach")).toContainText("alone would give the price of $61.80");
+      await expect(page.getByTestId("lab-cases").locator("[data-value]")).toHaveCount(1);
+      await expect(page.getByTestId("lab-no-case")).toContainText("No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.");
       await look(page, "boeing-like", width);
 
       await open(page, "ZZMILL");
-      await expect(page.getByTestId("valuation-warning")).toHaveCount(3);
-      await look(page, "warnings", width);
-      await page.getByTestId("valuation-more").click();
-      expect(await page.getByTestId("valuation-warning").count()).toBeGreaterThan(5);
+      const lines = before(page).getByRole("listitem");
+      await expect(lines).toHaveCount(4);
+      await before(page).getByRole("button", { name: /^\d+ more$/ }).click();
+      const all = await lines.allInnerTexts();
+      expect(all.length).toBeGreaterThan(5);
       await look(page, "warnings-all", width);
+      // on paper every one stands, also when "more" was not pressed
+      await before(page).getByRole("button", { name: "Fewer" }).click();
+      await expect(lines).toHaveCount(4);
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+      expect(await page.locator("[data-lab-paper] [data-testid=lab-before] li").evaluateAll((items) => items.map((one) => one.textContent!.trim()))).toEqual(all.map((one) => one.trim()));
     });
 
-    test(`beside the three values at ${width} px: the line under them, the distance from the price, and a last year's sales to capital`, async ({ page }) => {
+    test(`beside the three values at ${width} px: new capital's return, what alone would give the price, and a last year's sales to capital`, async ({ page }) => {
       test.setTimeout(90_000);
       const its = await service(page);
+      const more = async () => { const button = before(page).getByRole("button", { name: /^\d+ more$/ }); if (await button.count()) await button.click(); };
       its.as = "FARBELOW";
       await open(page, "ZZFORG");
-      await expect(page.getByTestId("valuation-keeps")).toContainText("Base would be $235.25 (+$45.81).");
-      await expect(page.getByTestId("valuation-gap").getByRole("heading")).toHaveText("Why Base stands 53.8% below the price");
-      await expect(page.getByTestId("valuation-gap").locator("[data-gap]")).toHaveCount(3);
-      await expect(page.getByTestId("valuation-reach")).toHaveText("An operating margin reached of about 36.2% alone would give the price of $410.00; Base uses 16.9%.");
+      await more();
+      await expect(before(page)).toContainText("Base would be $235.25 (+$45.81).");
+      await expect(before(page)).toContainText("An operating margin reached of about 36.2% alone would give the price of $410.00; Base uses 16.9%.");
       expect(its.asked).toHaveLength(1);
       await look(page, "far-below", width);
       its.as = "FARABOVE";
       await open(page, "ZZFORG");
-      await expect(page.getByTestId("valuation-gap").locator("[data-gap]")).toHaveCount(1);
-      await expect(page.getByTestId("valuation-reach")).toContainText("alone would give the price of $96.40");
-      await look(page, "far-above", width);
+      await more();
+      await expect(before(page)).toContainText("alone would give the price of $96.40");
       its.as = "SLOWER";
       await open(page, "ZZFORG");
-      await expect(page.getByTestId("valuation-last-year")).toContainText("Last year's sales to capital of 1.44 is the lowest");
-      await expect(page.getByTestId("valuation-gap")).toHaveCount(0);
-      await look(page, "slower", width);
+      await more();
+      await expect(before(page)).toContainText("Last year's sales to capital of 1.44 is the lowest");
+      await expect(before(page)).not.toContainText("alone would give the price");
+      its.as = "ZZLOSS";
+      await open(page, "ZZLOSS");
+      await more();
+      await expect(before(page)).toContainText("alone would give the price of $61.80");
     });
 
-    test(`what the review changed at ${width} px: nothing to start from, a part of an address refused, the cost of capital set directly`, async ({ page }) => {
+    test(`nothing to start from, a part of an address refused, and the cost of capital set directly, at ${width} px`, async ({ page }) => {
       test.setTimeout(90_000);
       const its = await service(page);
       its.as = "NOCAPITAL";
       await open(page, "ZZFORG");
-      await expect(page.getByTestId("valuation-missing").locator("li").first()).toContainText("Invested capital of year 0 is missing");
-      await expect(block(page).locator("input, button")).toHaveCount(0);
+      await expect(page.getByTestId("lab-no-value").locator("li").first()).toContainText("Invested capital of year 0 is missing");
+      await expect(lab(page).locator("input, button")).toHaveCount(0);
       await look(page, "missing-figure", width);
       its.as = null;
 
       await open(page, "ZZFORG", "?growth_base=12&wacc_direct=2");
-      await expect(page.getByTestId("valuation-address")).toContainText("Not used from the address: wacc_direct=2: Growth for ever of 3.00%");
+      await expect(page.getByTestId("lab-address")).toContainText("Not used from the address: wacc_direct=2: Growth for ever of 3.00%");
       await expect(shown(page, "base")).toHaveText(value("ZZFORG", { base: { growth: "12" } }));
       expect(new URL(page.url()).search).toBe("?growth_base=12");
       await look(page, "address-part-refused", width);
 
       await open(page, "ZZLOSS", "?case=bear&wacc_direct=9");
+      await assumptions(page);
       await expect(slider(page, "wacc_direct")).toContainText("Suggested 8.10%, changed by me");
-      await page.getByTestId("valuation-assumptions").click();
-      await expect(page.getByTestId("valuation-cost-line")).toContainText("The parts below do not make it; they would give 8.10%.");
+      await expect(rail(page).getByTestId("valuation-cost-line")).toContainText("The parts below do not make it; they would give 8.10%.");
       await look(page, "cost-set-directly", width);
     });
   });
@@ -190,9 +212,9 @@ test("a slider: one calculation when it is let go, the old values marked while i
   await bar.focus();
   its.wait = 700;
   await page.keyboard.press("ArrowRight");
-  await expect(block(page)).toHaveAttribute("data-phase", "asking");
-  await expect(page.getByTestId("valuation-values")).toHaveAttribute("data-old", "true");
-  await expect(page.getByTestId("valuation-status")).toHaveText("Calculating… The values shown are from before this change.");
+  await expect(lab(page)).toHaveAttribute("data-phase", "asking");
+  await expect(page.getByTestId("lab-cases")).toHaveAttribute("data-old", "true");
+  await expect(page.getByTestId("lab-status")).toHaveText("Calculating… The values shown are from before this change.");
   await expect(shown(page, "base")).toHaveText(value("ZZFORG"));
   await ready(page);
   its.wait = 0;
@@ -209,7 +231,7 @@ test("a slider: one calculation when it is let go, the old values marked while i
   its.down = true; // where exactly it ends is the screen's; the answer to it is not what this part checks
   await page.mouse.up();
   await expect.poll(() => its.asked.length).toBe(3);
-  await expect(page.getByTestId("valuation-failed")).toBeVisible();
+  await expect(page.getByTestId("lab-failed")).toBeVisible();
   await page.waitForTimeout(1_000);
   expect(its.asked, "one drag, one request (the owner, 2026-12-31)").toHaveLength(3);
   its.down = false;
@@ -218,11 +240,12 @@ test("a slider: one calculation when it is let go, the old values marked while i
   const both = { base: { growth: "12" }, shared: { wacc_direct: "9" } };
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", both));
   await page.reload();
+  await page.getByTestId("lab-start").click(); // nothing is calculated by itself, and the address keeps his numbers
   await ready(page);
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", both));
   expect([...new URL(page.url()).searchParams].sort()).toEqual([["growth_base", "12"], ["wacc_direct", "9"]]);
-  await look(page, "changed", 375);
-  await page.getByTestId("valuation-return-all").click();
+  await look(page, "changed", 1440);
+  await page.getByTestId("lab-return-all").click();
   await expect(shown(page, "base")).toHaveText(value("ZZFORG"));
   expect(new URL(page.url()).search).toBe("");
   expect(writes, "nothing is written by opening or moving").toEqual([]);
@@ -277,19 +300,19 @@ test("a bar taken up again at once asks for its last place alone; a typed number
 test("a calculation that fails, a value that is refused, a wrong address: words, and never a wrong number (AC-2712)", async ({ page }) => {
   const its = await service(page);
   await open(page, "ZZFORG", "?margin_bull=lots");
-  await expect(page.getByTestId("valuation-address")).toHaveText("Not used from the address: margin_bull=lots is not a number.");
+  await expect(page.getByTestId("lab-address")).toHaveText("Not used from the address: margin_bull=lots is not a number.");
   const cost = slider(page, "wacc_direct").getByRole("textbox");
   await cost.fill("2");
   await cost.press("Enter");
   await expect(slider(page, "wacc_direct").getByTestId("valuation-refused")).toContainText("Growth for ever of 3.00% is at or above the cost of capital of 2.00%");
   await expect(shown(page, "base")).toHaveText(value("ZZFORG"));
-  await look(page, "refused", 375);
+  await look(page, "refused", 1440);
   its.down = true;
   await cost.fill("9");
   await cost.press("Enter");
-  await expect(page.getByTestId("valuation-failed")).toContainText("Could not calculate: the calculation did not answer. No value is shown.");
-  await expect(block(page).locator("[data-value]")).toHaveCount(0);
-  await look(page, "failed", 375);
+  await expect(page.getByTestId("lab-failed")).toContainText("Could not calculate: the calculation did not answer. No value is shown.");
+  await expect(lab(page).locator("[data-value], [data-strip]")).toHaveCount(0);
+  await look(page, "failed", 1440);
   its.down = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { wacc_direct: "9" } }));
@@ -304,13 +327,13 @@ test("a link that holds the parts' own cost of capital as shown is Base: no othe
     const { mine } = route.request().postDataJSON() as { mine: Record<string, Record<string, string>> };
     if (mine.shared?.wacc_direct !== "8.27") return route.fallback();
     direct.push(mine);
-    return route.fulfill({ json: sampleAnswer("ZZFORG", { shared: { wacc_direct: "9" } }) });
+    return route.fulfill({ json: answerOf("ZZFORG", { shared: { wacc_direct: "9" } }) });
   });
   // every value of Base that stands on the page at any moment
   await page.addInitScript(() => {
     const seen = ((window as unknown as { seenBase: string[] }).seenBase = [] as string[]);
     new MutationObserver(() => {
-      const now = document.querySelector("[data-testid=valuation] [data-case=base] [data-value]")?.textContent;
+      const now = document.querySelector("[data-testid=lab-cases] [data-case=base] [data-value]")?.textContent;
       if (now && seen.at(-1) !== now) seen.push(now);
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
@@ -320,7 +343,7 @@ test("a link that holds the parts' own cost of capital as shown is Base: no othe
   expect(value("ZZFORG", { shared: { wacc_direct: "9" } })).not.toBe(value("ZZFORG"));
   expect(new URL(page.url()).search).toBe("");
   await expect(slider(page, "wacc_direct")).not.toContainText("changed by me");
-  await expect(page.getByTestId("valuation-address")).toHaveCount(0);
+  await expect(page.getByTestId("lab-address")).toHaveCount(0);
   await page.waitForTimeout(1_000);
   expect([direct, its.asked], "one question more, and no loop").toEqual([[{ shared: { wacc_direct: "8.27" } }], [{}]]);
   // with a part in the same link the cost of the company's own parts is a value of the owner's, and stays
@@ -344,20 +367,20 @@ test("two sliders set quickly, one of them refused: the other is used, and the r
   expect(new URL(page.url()).search).toBe("?growth_base=12");
   // a number typed and the switch pressed at once: the change goes to its own case
   await growth.fill("8.3");
-  await block(page).getByRole("radio", { name: "Bull" }).click();
+  await rail(page).getByRole("radio", { name: "Bull" }).click();
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", { base: { growth: "8.3" } }));
   expect(new URL(page.url()).searchParams.get("growth_base")).toBe("8.3");
 });
 
 for (const width of [375, 1440]) {
-  test.describe(`the list at ${width} px`, () => {
+  test.describe(`the parts of the cost of capital at ${width} px`, () => {
     test.use({ viewport: { width, height: width === 375 ? 812 : 900 } });
     test("a part of the cost of capital, the growth for ever refused, and back again (AC-2721, AC-2723)", async ({ page }) => {
       test.setTimeout(60_000);
       const its = await service(page);
       await open(page, "ZZFORG");
-      await page.getByTestId("valuation-assumptions").click();
-      const row = (id: string) => page.getByTestId("valuation-behind").locator(`[data-input=${id}]`);
+      if (width === 375) await page.getByTestId("lab-assumptions").click();
+      const row = (id: string) => rail(page).locator(`:is([data-input=${id}], [data-slider=${id}])`);
       const put = async (id: string, text: string) => { await row(id).getByRole("textbox").fill(text); await row(id).getByRole("textbox").press("Enter"); };
       await put("beta_unlevered", "1.1");
       await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { beta_unlevered: "1.1" } }));
@@ -367,7 +390,7 @@ for (const width of [375, 1440]) {
       await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { beta_unlevered: "1.1" } }));
       expect(new URL(page.url()).search).toBe("?beta_unlevered=1.1");
       await look(page, "assumptions-changed-refused", width);
-      const follows = page.getByTestId("valuation-follows");
+      const follows = rail(page).getByTestId("valuation-follows");
       await expect(follows).toHaveAttribute("data-old", "false");
       its.wait = 900;
       await row("beta_unlevered").getByRole("button").click();
@@ -389,11 +412,13 @@ for (const width of [375, 1440]) {
 test("switched on for no other company, and nothing for a viewer (AC-2701)", async ({ page }) => {
   await page.goto("/companies/ZZTOOL");
   await expect(page.getByTestId("stage-two")).toHaveText("Conclusion and valuation come in stage 2.");
-  await expect(block(page)).toHaveCount(0);
+  await expect(page.getByTestId("price-card")).toHaveCount(0);
+  await page.goto("/companies/ZZFORG");
+  await expect(page.getByTestId("stage-two")).toHaveText("The conclusion comes in stage 2.");
   const ask = () => page.request.post("/api/companies/valuation", { data: { company: Object.keys(IDS)[0], mine: {} } });
   await fetch(`${FAKE_URL}/__fake/today?role=viewer&quiet=1`, { method: "POST" });
   await page.goto("/companies/ZZFORG");
-  await expect(block(page)).toHaveCount(0);
+  await expect(page.getByTestId("price-card")).toHaveCount(0);
   const refused = await ask();
   expect([refused.status(), await refused.json()]).toEqual([404, { error: "Not found." }]);
 });
