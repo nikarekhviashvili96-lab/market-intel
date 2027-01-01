@@ -117,7 +117,7 @@ def test_a_change_is_not_dropped_where_the_later_report_drops_one_name_and_adds_
 
 
 def test_no_mix_of_names_hides_a_change_of_one_of_the_two_periods() -> None:
-    """Every choice of names for one later report of the year: where it gives a name of the first reports with another amount, the place is empty."""
+    """Every choice of names for one later report of the year: where it gives a name of the first reports with another amount, or only a new name with another total, the place is empty."""
     line, first = "depreciation_amortisation", {"Depreciation": 400, "AmortizationOfIntangibleAssets": 25}
     own = (given(line, YEAR, WHOLE_YEAR, **first), given(line, NINE, NINE_MONTHS, Depreciation=290, AmortizationOfIntangibleAssets=20))
     seen = 0
@@ -126,10 +126,34 @@ def test_no_mix_of_names_hides_a_change_of_one_of_the_two_periods() -> None:
         if not told:
             continue
         got = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, **told))
-        changed = any(by for by in choice[:2])
+        changed = any(by for by in choice[:2]) or set(told) == {"Other"}  # 5 under a wholly new name, where the total was 425
         assert (got.value is None) == changed, (choice, got.reason or got.note)
         seen += 1
     assert seen == 17
+
+
+def test_a_later_total_under_a_wholly_new_name_is_not_passed_over() -> None:
+    # the year first as 400 + 25, then as 430 under one other name: no name can be held against another, and the total is not what it was
+    line = "depreciation_amortisation"
+    own = (given(line, YEAR, WHOLE_YEAR, Depreciation=400, AmortizationOfIntangibleAssets=25),
+           given(line, NINE, NINE_MONTHS, Depreciation=290, AmortizationOfIntangibleAssets=20))
+    got = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, Together=430))
+    assert got.value is None and got.reason
+    same = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, Together=425))  # another name, the same total: nothing was changed
+    assert millions(same.value) == 115
+
+
+def test_a_quarter_is_not_made_of_fewer_names_than_the_first_reports_of_both_periods_give() -> None:
+    # later reports give both periods as amortisation 27 and 22 and another name: 27 - 22 = 5 would be a quarter without its depreciation
+    line = "depreciation_amortisation"
+    own = (given(line, YEAR, WHOLE_YEAR, Depreciation=400, AmortizationOfIntangibleAssets=25),
+           given(line, NINE, NINE_MONTHS, Depreciation=290, AmortizationOfIntangibleAssets=20))
+    got = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, AmortizationOfIntangibleAssets=27, Other=5),
+                 given(line, NINE_LATER, NINE_MONTHS, AmortizationOfIntangibleAssets=22, Other=5))
+    assert got.value is None and got.reason
+    # later reports that name depreciation alone, unchanged: the first reports' names stand, 425 - 310 = 115 and not 110
+    alone = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, Depreciation=400), given(line, NINE_LATER, NINE_MONTHS, Depreciation=290))
+    assert millions(alone.value) == 115 and MARK not in alone.note
 
 
 # ── (b) both amounts changed by later reports ──

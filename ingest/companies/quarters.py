@@ -278,7 +278,7 @@ def _left_out_with_a_change(newest_first: list[Figure], periods: tuple[Any, Any]
     period, with an amount no report inside the reading gives, it shows a change that must not fall away: the names it shares. None:
     no report left out shows one."""
     for one in newest_first:
-        shared = names & one.amounts.keys()
+        shared = frozenset(names & one.amounts.keys())
         if not shared or shared == names:
             continue
         inside = {_under(other, shared) for other in next(given for given in periods if one in given) if names <= other.amounts.keys()}
@@ -299,6 +299,8 @@ def _like_against_like(figures: Figures, line: Line, start: dt.date, end: dt.dat
         return None  # a report's amounts under each name are not known: it could hide a change, and nothing is judged name by name
     newest_first = sorted([*wholes, *parts], key=lambda one: (one.document.filed, one.document.amends, one.document.id), reverse=True)
     readings = list(dict.fromkeys(frozenset(one.amounts) for one in newest_first if one.amounts))
+    fewest = frozenset(wholes[0].amounts.keys() & parts[0].amounts.keys()) if wholes and parts else frozenset()  # what the first report of each period names
+    short: set[frozenset[tuple[int, str]]] = set()  # readings that would leave one of those names out of the quarter
     while readings:
         reading = readings.pop(0)
         whole = [(one, value) for one in wholes if (value := _under(one, reading)) is not None]  # the oldest filing first
@@ -306,6 +308,8 @@ def _like_against_like(figures: Figures, line: Line, start: dt.date, end: dt.dat
         if not whole or not part:
             continue
         hidden = _left_out_with_a_change(newest_first, (wholes, parts), reading)
+        if hidden in short:  # the change is there, and under the names it shares the quarter would lack one
+            return old
         if hidden:  # fewer names, and both periods share them: the report that shows the change is then read too
             readings.insert(0, hidden)
             continue
@@ -334,6 +338,12 @@ def _like_against_like(figures: Figures, line: Line, start: dt.date, end: dt.dat
                     for given, a, b in ((whole, first[0], later[0]), (part, first[1], later[1]))]
             changed = RESTATED.format(which=names[0] if first[0] != later[0] else names[1])
             return ONE_CHANGED.format(old=changed, whole_name=names[0], whole=told[0], part_name=names[1], part=told[1], first=said(first[0] - first[1]), later=said(later[0] - later[1]))
+        if not fewest <= reading:
+            short.add(reading)
+            continue
+        if any(not reading & one.amounts.keys() and one.value not in {other.value for other, _ in given}
+               for of_period, given in ((wholes, whole), (parts, part)) for one in of_period):
+            return old  # a report under wholly other names gives another total: no name tells what it changed
         used = [Reported(_taken(given[-1][0], reading, given[-1][1]), _taken(given[0][0], reading, given[0][1]),
                          tuple(one.document for one, value in given if value == given[-1][1])) for given in (whole, part)]
         return Amount(((1, used[0]), (-1, used[1])), how, note=note)
