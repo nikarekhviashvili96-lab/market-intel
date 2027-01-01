@@ -256,7 +256,7 @@ def test_a_year_from_a_report_that_recasts_the_year_before_is_not_set_against_th
     # the annual report of 2025 gives 2024 again as 760, not 800: an operation was set aside, so its 1000 for 2025 may be without it too,
     # and the nine months of 690 still hold it. 1000 - 690 = 310 would be of two versions
     got = amount("revenue", 2025, 4, [in_report(K2025, "revenue", 760, "2024-01-01", "2024-12-31")])
-    assert got.value is None and got.reason == Q.RECAST
+    assert got.value is None and got.reason == f"{Q.RECAST}: the fiscal year is 1,000 million; the earlier part of the year is 690 million; the quarter would be 310 million"
     same = amount("revenue", 2025, 4, [in_report(K2025, "revenue", 800, "2024-01-01", "2024-12-31")])  # the year before as it was: one version
     assert millions(same.value) == 310 and Q.VERSION_UNKNOWN not in same.note
 
@@ -270,7 +270,7 @@ def test_where_the_report_gives_no_year_before_the_figure_says_that_the_version_
 def test_a_cash_flow_to_date_from_a_report_that_recasts_the_year_before_is_not_subtracted() -> None:
     # the second quarterly report of 2025 gives the six months of 2024 again as 50, not 25 + 40 = 65: its own 80 may be recast too
     got = amount("operating_cash_flow", 2025, 2, again={((2024, 0, 1), "operating_cash_flow"): 50})
-    assert got.value is None and got.reason == Q.RECAST
+    assert got.value is None and got.reason == f"{Q.RECAST}: the year to date is 80 million; the earlier part of the year is 30 million; the quarter would be 50 million"
     assert millions(amount("operating_cash_flow", 2025, 2).value) == 50  # 80 - 30, the comparative unchanged
 
 

@@ -378,8 +378,8 @@ def test_the_basis_says_in_dollars_a_share_what_bases_bridge_counts_beyond_stage
     by_hand = (D(lines["long_term_investments"]["amount"]["exact"]) - D(lines["pension_deficit"]["amount"]["exact"])) / D(base["shares"]["exact"])
     does, side = ("adds", "to") if by_hand > 0 else ("takes", "off")
     assert D(lines["long_term_investments"]["amount"]["exact"]) == 0  # a line of nought is not named
-    said = (f"Base also takes off the pension deficit, which the site's stored enterprise values behind these multiples "
-            f"do not count: that {does} {abs(by_hand):,.2f} dollars a share {side} each value here.")
+    said = (f"Base also takes off the pension deficit, which the enterprise values behind these multiples "
+            f"do not count, neither the site's stored ones nor any made here from stored net debt and the lines of the reports: that {does} {abs(by_hand):,.2f} dollars a share {side} each value here.")
     assert by_hand != 0 and bars["peers_ev_to_ebitda"]["figures"]["basis"] == beside.BASIS_ENTERPRISE + " " + said
     assert bars["peers_ev_to_revenue"]["figures"]["basis"].endswith(said) and bars["own_multiples"]["figures"]["weakness"] == beside.OWN_WEAKNESS + " " + said
     assert bars["peers_price_to_earnings"]["figures"]["basis"] == beside.BASIS_EQUITY  # a multiple of the market value has no bridge
@@ -391,8 +391,8 @@ def test_the_basis_names_only_the_line_base_counts_and_says_nothing_where_the_tw
     got = service_answer(both, KNOWN)
     by_hand = (500 - 60) / D(got["answer"]["cases"]["base"]["shares"]["exact"])  # 500 added, the deficit of 60 taken off
     assert field(got)["peers_ev_to_ebit"]["figures"]["basis"] == beside.BASIS_ENTERPRISE + (
-        " Base also adds long-term investments and takes off the pension deficit, which the site's stored enterprise values behind these multiples "
-        f"do not count: that adds {by_hand:,.2f} dollars a share to each value here.")
+        " Base also adds long-term investments and takes off the pension deficit, which the enterprise values behind these multiples "
+        f"do not count, neither the site's stored ones nor any made here from stored net debt and the lines of the reports: that adds {by_hand:,.2f} dollars a share to each value here.")
     values = {"shared": {"long_term_investments": "0", "pension_deficit": "0"}}
     without_deficit = {**plain, "values": values, "settings": {"searches": False, "lab": ["views"]},
                        "peers": handed(), "own": own_handed()}
@@ -836,6 +836,34 @@ def test_a_quarter_older_than_the_four_of_the_twelve_months_marks_nothing() -> N
     assert beside.assumed(rows, ("revenue",), "ZZFORG") is not None and beside.assumed(rows, ("net_income",), "ZZFORG") is None
     older = beside.Row("revenue", "quarter", rows[0].start - dt.timedelta(days=92), rows[0].start - dt.timedelta(days=1), D(1), None, None, True)
     assert beside.assumed((*[row for row in rows if not row.assumes], *beside.read_quarters(OWN, "rows")[:0], older), ("revenue",), "ZZFORG") is None
+
+
+def narrow(rows: list[dict[str, Any]], end: str) -> list[dict[str, Any]]:
+    """The same quarters, one depreciation as stage 1 gives it where the report does not name the amortisation."""
+    return [{**row, "narrow": True} if (row["item"], row["quarter_end"]) == ("depreciation_amortisation", end) else row for row in rows]
+
+
+def test_an_ebitda_that_lacks_an_unnamed_amortisation_says_so_in_each_multiple_built_on_it() -> None:
+    """AC-2734: "its twelve-month EBITDA 185,891, marked as lacking the unnamed amortisation". The value stays as it is."""
+    plain = field(asked(peers=handed(), own=own_handed(), counts=COUNTS))
+    own = narrow(OWN, QUARTERS[1][1])
+    got = field(asked(peers=handed(own=own), own=own_handed(quarters=own), counts=COUNTS))
+    said = (f"ZZFORG: the last twelve months hold depreciation alone where the report does not name the amortisation of intangible assets (the quarter ended "
+            f"{beside.in_words(dt.date.fromisoformat(QUARTERS[1][1]))}). The twelve months lack that amortisation.")
+    for rid in ("peers_ev_to_ebitda", "own_multiples"):
+        assert got[rid]["figures"]["assumes"] == said, rid
+        assert {key: got[rid][key] for key in ("low", "middle", "high")} == {key: plain[rid][key] for key in ("low", "middle", "high")}
+    assert "assumes" not in got["peers_ev_to_revenue"]["figures"] and "assumes" not in got["peers_price_to_earnings"]["figures"]
+    both = marked(own, "depreciation_amortisation", QUARTERS[1][1])
+    told = field(asked(peers=handed(own=both), own=own_handed(quarters=both), counts=COUNTS))["peers_ev_to_ebitda"]["figures"]["assumes"]
+    assert told.endswith(said) and "assumes no second change within the year" in told  # one does not hide the other
+
+
+@pytest.mark.parametrize("item,mark", [("depreciation_amortisation", False), ("depreciation_amortisation", "yes"), ("revenue", True)])
+def test_only_a_depreciation_can_lack_the_amortisation(item: str, mark: Any) -> None:
+    rows = [{**row, "narrow": mark} if row["item"] == item else row for row in OWN]
+    with pytest.raises(beside.NotADocument, match="only depreciation can stand without the amortisation"):
+        beside.read_quarters(rows, "rows")
 
 
 @pytest.mark.parametrize("mark", [False, "yes", 1, None])

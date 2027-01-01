@@ -82,6 +82,21 @@ def test_a_the_same_name_given_with_another_amount_is_a_change() -> None:
     assert got.value is None and "400 million as first reported and 410 million as given later" in got.reason and "110 million or 120 million" in got.reason
 
 
+def test_a_change_under_the_newest_names_is_not_dropped_by_reading_older_names() -> None:
+    # the year first as Depreciation 400 and amortisation 25, nine months as 290 and 20; the report of the year after gives the year as
+    # Depreciation 410 alone. Under "Depreciation" only one of the two was changed: 110 or 120, so the place is empty. Read under both old
+    # names the later report would fall away, and 425 - 310 = 115 would stand with "no later report changed either amount"
+    line = "depreciation_amortisation"
+    own = (given(line, YEAR, WHOLE_YEAR, Depreciation=400, AmortizationOfIntangibleAssets=25),
+           given(line, NINE, NINE_MONTHS, Depreciation=290, AmortizationOfIntangibleAssets=20))
+    got = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, Depreciation=410))
+    assert got.value is None and "400 million as first reported and 410 million as given later" in got.reason and "110 million or 120 million" in got.reason
+    # a second change under the newest names is no reason to go back to the older ones either
+    last = document("annual-2027", "2028-02-09")
+    again = fourth(line, *own, given(line, YEAR_LATER, WHOLE_YEAR, Depreciation=410), given(line, last, WHOLE_YEAR, Depreciation=415))
+    assert again.value is None and again.reason.endswith("later reports changed it more than once")
+
+
 # ── (b) both amounts changed by later reports ──
 def test_b_both_changed_the_two_later_amounts_with_the_mark_and_what_the_first_pair_gives() -> None:
     # capital expenditure of the year first 1,000 and of nine months 700; next year's reports give 1,040 and 730: 1,040 - 730 = 310
@@ -139,7 +154,8 @@ def test_both_reports_already_show_last_years_change_subtract_and_say_so_with_th
 def test_the_change_lies_between_the_two_reports_the_place_stays_empty() -> None:
     line = "capital_expenditure"
     got = fourth(line, given(line, YEAR, WHOLE_YEAR, Capex=1000), given(line, NINE, NINE_MONTHS, Capex=700), also=(last_year(YEAR, WHOLE_YEAR, 63),))
-    assert got.value is None and got.reason == Q.RECAST
+    # §4o point 3: the reason names both amounts and what they would give
+    assert got.value is None and got.reason == f"{Q.RECAST}: the fiscal year is 1,000 million; the earlier part of the year is 700 million; the quarter would be 300 million"
 
 
 # ── without the amounts under each name: whole against whole, as before ──

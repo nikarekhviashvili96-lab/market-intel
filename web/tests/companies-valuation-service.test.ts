@@ -375,6 +375,15 @@ describe("the request and its answer", () => {
       expect(marks(peers!.own)).toEqual(marks(own!.quarters));
       expect(marks(peers!.peers.find(({ name }) => name === "PONE")!.quarters!)).toEqual({ net_income: true });
     });
+    it("a depreciation whose report names no amortisation is handed over with that, and no other row says it (SPEC-0027 AC-2734)", async () => {
+      const note = "Depreciation and amortisation: only depreciation is named in this filing; amortisation is not in it";
+      db.tables.quarters_current = [
+        quarter(COMPANY, "line", "depreciation_amortisation", "2025-12-31", { notes: [note] }), quarter(COMPANY, "line", "depreciation_amortisation", "2025-09-30"),
+        quarter(COMPANY, "line", "operating_income", "2025-12-31", { notes: [note] }),
+      ];
+      const { peers } = await handedBody();
+      expect((peers!.own as { item: string; quarter_end: string; narrow?: true }[]).filter((row) => "narrow" in row).map((row) => [row.item, row.quarter_end, row.narrow])).toEqual([["depreciation_amortisation", "2025-12-31", true]]);
+    });
     it("a set that he has not confirmed hands over no peer, proposals or not", async () => {
       Object.assign(db.tables, { peer_choices_current: [], peer_choices: [] });
       expect((await handedBody()).peers).toEqual({ confirmed: false, own: [], peers: [] });

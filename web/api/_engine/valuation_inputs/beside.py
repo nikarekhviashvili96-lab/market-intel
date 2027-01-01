@@ -169,7 +169,8 @@ PEER_NOT_READ = "{who}: what was handed over could not be read: {why}"
 # of others. Base's bridge, which the owner ordered for the way to one share, also adds long-term investments and takes off a pension
 # deficit. Where Base counts either, every value here carries that amount, and the entry says it in dollars a share.
 BEYOND_STAGE_1 = {"long_term_investments": "long-term investments", "pension_deficit": "the pension deficit"}
-BRIDGE_APART = ("Base also {lines}, which the site's stored enterprise values behind these multiples do not count: that {does} "
+BRIDGE_APART = ("Base also {lines}, which the enterprise values behind these multiples do not count, neither the site's stored ones nor any made here "
+                "from stored net debt and the lines of the reports: that {does} "
                 "{amount} dollars a share {side} each value here.")
 BRIDGE_DOES = {"+": "adds {name}", "-": "takes off {name}"}
 OWN_FIGURE = "{label}: {what}"
@@ -177,6 +178,10 @@ OWN_FIGURE = "{label}: {what}"
 # quarters.py, ASSUMES), and what an entry says where its twelve months hold such a quarter
 ASSUMES = "assumes no second change within the year"
 ASSUMED = ("{who}: the last twelve months hold a figure that {mark}: {what}. The company's quarters table says from which amounts it is made.")
+# The same section, AC-2734: a quarter whose report names depreciation alone lacks the amortisation of intangible assets, and every
+# twelve months and every multiple built on it says so
+NARROW = ("{who}: the last twelve months hold depreciation alone where the report does not name the amortisation of intangible assets ({what}). "
+          "The twelve months lack that amortisation.")
 
 
 # ---------------------------------------------------------------------------------------------- what is handed over
@@ -199,6 +204,7 @@ class Row:
     close_day: dt.date | None
     close: Decimal | None
     assumes: bool = False  # stage 1 made it on the assumption that nothing was changed twice within a year (SPEC-0027 §4o)
+    narrow: bool = False  # depreciation alone: its report does not name the amortisation of intangible assets (AC-2734)
 
 
 @dataclass(frozen=True)
@@ -261,10 +267,13 @@ def read_quarters(raw: Any, where: str) -> tuple[Row, ...]:
     out = []
     for at, one in enumerate(_listed(raw, MOST_QUARTER_ROWS, where), 1):
         here = f"{where}, row {at}"
-        marked = isinstance(one, dict) and "assumes" in one  # only a row that carries the mark names it
-        _keys(one, ("item", "basis", "quarter_start", "quarter_end", "value", "close_day", "close", *(("assumes",) if marked else ())), here)
+        marked, narrow = (isinstance(one, dict) and mark in one for mark in ("assumes", "narrow"))  # only a row that carries a mark names it
+        _keys(one, ("item", "basis", "quarter_start", "quarter_end", "value", "close_day", "close", *(("assumes",) if marked else ()),
+                    *(("narrow",) if narrow else ())), here)
         if marked and one["assumes"] is not True:
             raise NotADocument(f"{here}: the mark of an assumption is there or it is not.")
+        if narrow and (one["narrow"] is not True or one["item"] != "depreciation_amortisation"):
+            raise NotADocument(f"{here}: only depreciation can stand without the amortisation, and then it says so.")
         if one["item"] not in LINES and one["item"] not in AT_CLOSE:
             raise NotADocument(f"{here} is of {one['item']!r}, which is not asked for.")
         if (one["close_day"] is None) != (one["close"] is None):
@@ -272,7 +281,7 @@ def read_quarters(raw: Any, where: str) -> tuple[Row, ...]:
         row = Row(one["item"], _text(one["basis"], here), _day_in(one["quarter_start"], here), _day_in(one["quarter_end"], here),
                   None if one["value"] is None else _number_in(one["value"], here),
                   None if one["close_day"] is None else _day_in(one["close_day"], here),
-                  None if one["close"] is None else _above_zero(one["close"], here), marked)
+                  None if one["close"] is None else _above_zero(one["close"], here), marked, narrow)
         if row.start > row.end:
             raise NotADocument(f"{here} ends before it starts.")
         out.append(row)
@@ -413,19 +422,23 @@ def twelve_months(rows: tuple[Row, ...], lines: tuple[str, ...], who: str) -> tu
 
 def assumed(rows: tuple[Row, ...], lines: tuple[str, ...], who: str) -> str | None:
     """The sentence for twelve months that hold a quarter stage 1 made on the assumption that nothing was changed twice within a year
-    (SPEC-0027 §4o): a sum built on a marked figure carries the mark, and so does a multiple of it. The same four quarters as
-    `twelve_months`. None: none of them is marked."""
+    (SPEC-0027 §4o): a sum built on a marked figure carries the mark, and so does a multiple of it. Also the sentence for a quarter of
+    depreciation alone (AC-2734). The same four quarters as `twelve_months`. None: none of them is marked."""
     of_quarter = [row for row in rows if row.item in LINES and row.basis == QUARTER]
     starts = {row.end: row.start for row in of_quarter}
-    end, marked = max(starts, default=None), []
+    end, marked, narrow = max(starts, default=None), [], []
     for _ in range(4):
         if end is None or end not in starts:
             break
         marked += [(end, LINES[row.item]) for row in of_quarter if row.end == end and row.item in lines and row.assumes]
+        narrow += [end for row in of_quarter if row.end == end and row.item in lines and row.narrow]
         end = starts[end] - A_DAY
-    if not marked:
-        return None
-    return ASSUMED.format(who=who, mark=ASSUMES, what="; ".join(f"{name} of the quarter ended {in_words(day)}" for day, name in sorted(marked)))
+    told = []
+    if marked:
+        told.append(ASSUMED.format(who=who, mark=ASSUMES, what="; ".join(f"{name} of the quarter ended {in_words(day)}" for day, name in sorted(marked))))
+    if narrow:
+        told.append(NARROW.format(who=who, what="; ".join(f"the quarter ended {in_words(day)}" for day in sorted(narrow))))
+    return " ".join(told) or None
 
 
 def too_old(end: dt.date | None, price_day: dt.date) -> bool:

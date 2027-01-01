@@ -32,6 +32,8 @@ export const GROWTH_AGAINST = "against the same quarter of the year before";
  *  ingest/companies/quarters.py, ASSUMES): the job writes it into the notes of the figure and of every measure of the quarter made of it.
  *  The note itself says the two amounts, their names and the reports they are of; it stands in the panel of the figure. */
 export const ASSUMES = "assumes no second change within the year";
+/** As the registry's note says it of a depreciation whose report names no amortisation of intangible assets (ingest/companies/us_gaap.json). */
+export const NARROW = "only depreciation is named in this filing";
 /** What a row's values are over, at its name; nothing where it is simply the quarter. */
 const overOf = ({ basis, item_id }: QuarterRow): string | undefined =>
   basis === "last twelve months" ? "over the last twelve months" : basis === "at the quarter's end" ? "at the quarter’s end" : /_growth$/.test(item_id) ? GROWTH_AGAINST : undefined;

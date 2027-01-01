@@ -59,6 +59,7 @@ BOTH_SHOW = ("{mark}: {said}; the report of the larger period (filed {whole_file
              "both already show last year's change")
 ONE_CHANGED = "{old}: {whole_name} is {whole}; {part_name} is {part}; the quarter would be {first} or {later}"
 AS_FIRST = "{amount} as first reported{again}"
+BETWEEN = "{old}: {whole_name} is {whole}; {part_name} is {part}; the quarter would be {made}"
 FIRST_AND_LATER = "{first} as first reported and {later} as given later"
 MORE_THAN_ONCE = "{old}: later reports changed it more than once"
 NOT_ADDING_UP = "not calculated: the reported quarters do not add up to the year to date"
@@ -277,12 +278,12 @@ def _like_against_like(figures: Figures, line: Line, start: dt.date, end: dt.dat
     """The larger period (`start` to `end`) less the earlier part (`start` to `upto`), both read under the same names of the source
     and of one generation of reports: the figure, or the reason why the place stays empty, or None where no names are given for both
     periods, or the amounts under each name are not known for every report (then the reason from before the rule stands, `old`). The
-    readings are tried from the newest report's back."""
+    readings are tried from the newest report's back, and the first one that both periods share decides: where it shows a change that
+    leaves the place empty, no reading under older names may fill it, since it would drop the very report that shows the change."""
     wholes, parts = figures.all_of(line.id, start, end, segment), figures.all_of(line.id, start, upto, segment)
     if not all(one.amounts for one in (*wholes, *parts)):
         return None  # a report's amounts under each name are not known: it could hide a change, and nothing is judged name by name
     newest_first = sorted([*wholes, *parts], key=lambda one: (one.document.filed, one.document.amends, one.document.id), reverse=True)
-    why: str | None = None
     for reading in dict.fromkeys(frozenset(one.amounts) for one in newest_first if one.amounts):
         whole = [(one, value) for one in wholes if (value := _under(one, reading)) is not None]  # the oldest filing first
         part = [(one, value) for one in parts if (value := _under(one, reading)) is not None]
@@ -291,18 +292,15 @@ def _like_against_like(figures: Figures, line: Line, start: dt.date, end: dt.dat
         gave_whole, gave_part = ({value: one for one, value in reversed(given)} for given in (whole, part))  # each amount → the first report that gave it
         first, later = (whole[0][1], part[0][1]), (whole[-1][1], part[-1][1])
         if len(gave_whole) > 2 or len(gave_part) > 2:
-            why = MORE_THAN_ONCE.format(old=old)  # a second change: the assumption of the mark does not hold
-            continue
+            return MORE_THAN_ONCE.format(old=old)  # a second change: the assumption of the mark does not hold
         as_names = place_of(sorted(reading, key=lambda one: (-one[0], one[1])))
         them = "that name" if len(reading) == 1 else "those names"
         if len(gave_whole) == 1 and len(gave_part) == 1:  # nothing changed under the same names
             if earlier_restated:  # the two would stand beside a quarter of another version
-                why = RESTATED.format(which="an earlier quarter of the year")
-                continue
+                return RESTATED.format(which="an earlier quarter of the year")
             shows = [_changes_the_year_before(figures, given[0][0], segment) for given in (whole, part)]
             if shows[0] and not shows[1]:
-                why = RECAST  # the change lies between the two reports
-                continue
+                return BETWEEN.format(old=RECAST, whole_name=names[0], whole=said(first[0]), part_name=names[1], part=said(first[1]), made=said(first[0] - first[1]))  # the change lies between the two reports
             read = READ_AS.format(whole=said(first[0]), part=said(first[1]), names=as_names)
             if shows[0]:
                 note = BOTH_SHOW.format(mark=ASSUMES, said=read, whole_filed=whole[0][0].document.filed, part_filed=part[0][0].document.filed)
@@ -315,12 +313,11 @@ def _like_against_like(figures: Figures, line: Line, start: dt.date, end: dt.dat
             told = [FIRST_AND_LATER.format(first=said(a), later=said(b)) if a != b else AS_FIRST.format(amount=said(a), again=" and repeated unchanged" if len(given) > 1 else "")
                     for given, a, b in ((whole, first[0], later[0]), (part, first[1], later[1]))]
             changed = RESTATED.format(which=names[0] if first[0] != later[0] else names[1])
-            why = ONE_CHANGED.format(old=changed, whole_name=names[0], whole=told[0], part_name=names[1], part=told[1], first=said(first[0] - first[1]), later=said(later[0] - later[1]))
-            continue
+            return ONE_CHANGED.format(old=changed, whole_name=names[0], whole=told[0], part_name=names[1], part=told[1], first=said(first[0] - first[1]), later=said(later[0] - later[1]))
         used = [Reported(_taken(given[-1][0], reading, given[-1][1]), _taken(given[0][0], reading, given[0][1]),
                          tuple(one.document for one, value in given if value == given[-1][1])) for given in (whole, part)]
         return Amount(((1, used[0]), (-1, used[1])), how, note=note)
-    return why
+    return None
 
 
 def _as_reported(figures: Figures, line: Line, quarter: Quarter, reported: Reported, segment: str | None) -> Amount:

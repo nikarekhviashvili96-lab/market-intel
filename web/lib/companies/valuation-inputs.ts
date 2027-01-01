@@ -11,7 +11,7 @@ import { cachedMany, ownerOnly } from "@/lib/cached";
 import { readAllRows } from "@/lib/paged";
 import { DGS10 } from "@/lib/registry";
 import { every, fits, loadClose, loadPeerSet, schema, type CompanyRow, type Db } from "./load";
-import { ASSUMES } from "./quarters";
+import { ASSUMES, NARROW } from "./quarters";
 import { newestClose, TICKER } from "./newest-close";
 import type { HandedClose, HandedOwn, HandedPeers, HandedPrices, HandedQuarter, StoredInputs } from "./valuation-service";
 
@@ -256,6 +256,7 @@ const handed = (row: QuarterRow): HandedQuarter => ({
   // the mark of a quarter made on the assumption that nothing was changed twice within a year (SPEC-0027 §4o): the job writes it into the
   // row's notes, and the twelve months and the multiples built on the row carry it (beside.py, `assumed`). Only a marked row names it
   ...(Array.isArray(row.notes) && row.notes.some((note) => typeof note === "string" && note.includes(ASSUMES)) ? { assumes: true as const } : {}),
+  ...(row.item_id === "depreciation_amortisation" && Array.isArray(row.notes) && row.notes.some((note) => typeof note === "string" && note.includes(NARROW)) ? { narrow: true as const } : {}),
 });
 
 /** His confirmed peers with their stored quarters, and the company's own. `day`: the day of the company's price, or null without one. */
