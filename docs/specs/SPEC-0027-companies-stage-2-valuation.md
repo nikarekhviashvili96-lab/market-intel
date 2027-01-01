@@ -1025,7 +1025,7 @@ the fold or "Back to Base", it means these.
   premium 8.763%, debt weight 8.307%. With the weight for beta set apart at 20% and the weights at 30%: β stays
   1.0778 and WACC is 7.898%, with the line of rule 4.
 - **(b) The cost of capital set directly at 8.00%**, the parts left as suggested: the present values of the three
-  years are 106.482, 108.453 and 110.462, the terminal value 3,084.593 and its present value 2,448.649; the value of
+  years are 106.481, 108.453 and 110.462, the terminal value 3,084.593 and its present value 2,448.649; the value of
   the operating assets 2,774.046 at year end and 2,882.873 mid-year; **25.33** a share at the balance-sheet day.
   The line of rule 2 names 8.00%, and 8.42% for the parts. Carried 120 days to the day of the price at
   the parts' cost of equity, 9.458%: 25.3287 × 1.09458^(120 ÷ 365) = **26.09**. With the second example's own parts (cost
