@@ -111,7 +111,8 @@ describe("the address", () => {
   it("knows a growth from before the path by the version of the rules, and only until he changes a growth (SPEC-0027 §4m)", () => {
     expect(readAddress("?growth_base=12&margin_bull=20").older).toEqual({ base: "12" });
     expect(readAddress("?growth_base=12&growth_bull=20&rules=4").older).toEqual({ base: "12", bull: "20" });
-    for (const fresh of ["?growth_base=12&rules=5", "?growth_base=12&rules=17", "?margin_bull=20", "?wacc_direct=9&rules=3", ""]) expect(readAddress(fresh).older).toEqual({});
+    for (const old of ["04", "0"]) expect(readAddress(`?growth_base=12&rules=${old}`).older).toEqual({ base: "12" });
+    for (const fresh of ["?growth_base=12&rules=5", "?growth_base=12&rules=17", "?growth_base=12&rules=05", "?margin_bull=20", "?wacc_direct=9&rules=3", ""]) expect(readAddress(fresh).older).toEqual({});
     expect(readAddress("?growth_base=12&rules=new")).toMatchObject({ older: { base: "12" }, wrong: ["rules=new is not a number"] });
     const older = { base: "12" };
     expect(writeAddress("", { base: { growth: "12" }, shared: { debt: "4" } }, "base", older)).toBe("?debt=4&growth_base=12"); // still the older growth

@@ -108,7 +108,7 @@ const CASE = "case";
 const RULES_NAME = "rules";
 export const RULES = "5";
 /** Under these versions a `growth` was a level of five years; since then it is the start of a path (SPEC-0027 §4b, §4m). */
-const BEFORE_THE_PATH = ["1", "2", "3", "4"];
+const BEFORE_THE_PATH = ["0", "1", "2", "3", "4"];
 /** His growth, case by case, from an address made before the path. */
 export type OlderGrowth = { [C in Case]?: string };
 /** The same as long as no growth of his changed. Once he has set or taken away one, he has read the sentence, and the address is a new one. */
@@ -146,7 +146,7 @@ export function readAddress(search: string): { mine: Mine; which: Case; wrong: s
     } else wrong.push(`${name} cannot be set on this page yet`);
     seen.add(name);
   }
-  const older: OlderGrowth = rules !== null && !BEFORE_THE_PATH.includes(rules) ? {} : Object.fromEntries(CASES.flatMap((one) => (mine[one]?.growth === undefined ? [] : [[one, mine[one].growth]])));
+  const older: OlderGrowth = rules !== null && !BEFORE_THE_PATH.includes(written(rules)) ? {} : Object.fromEntries(CASES.flatMap((one) => (mine[one]?.growth === undefined ? [] : [[one, mine[one].growth]])));
   return { mine: inUse(mine, from), which, wrong, older };
 }
 
