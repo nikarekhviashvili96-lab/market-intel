@@ -13,7 +13,7 @@ import { forPage } from "../lib/companies/valuation-service";
 const WHOLE = (JSON.parse(readFileSync(path.resolve(__dirname, "fixtures/valuation-lab-sample.json"), "utf8")) as { whole: object }).whole;
 const COMPANY = "00000000-0000-4000-8000-0000d0000001";
 const PRINT = "a".repeat(64);
-const KEPT: Kept = { is: "kept", id: "00000000-0000-4000-8000-000000000001", on: "2026-03-02", again: false, otherEngine: false, named: { is: "none" } };
+const KEPT: Kept = { is: "kept", id: "00000000-0000-4000-8000-000000000001", on: "2026-03-02", again: false, named: { is: "none" } };
 type Sent = { company: string; mine: object; lab: string[]; methods?: string[]; print?: string; name?: string };
 
 let asked: Sent[];
@@ -119,7 +119,6 @@ describe("\"Generate\"", () => {
   });
   it.each<[string, Kept | { status: number; error: string } | "nothing", string]>([
     ["kept already", { ...KEPT, again: true }, "Already kept on Mar 2, 2026; no second one was made."],
-    ["by another version", { ...KEPT, again: true, otherEngine: true }, "Already kept on Mar 2, 2026; no second one was made.It was kept by another version of the calculation, so its figures may differ from those on the screen."],
     ["the database refused", { is: "not kept", why: "the database has no room left" }, "This valuation could not be kept: the database has no room left."],
     ["the calculation did not come twice", { status: 502, error: "the calculation did not answer" }, "This valuation could not be kept: the calculation did not answer."],
     ["no answer", "nothing", "No answer came, so it is not known whether this valuation was kept. \u201cSave my case\u201d asks again; nothing is kept twice."],

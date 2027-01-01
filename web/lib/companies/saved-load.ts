@@ -1,7 +1,7 @@
 // Kept valuations in the database (SPEC-0028 REQ-2846, REQ-2856, section 4j; ADR-0121 point 11; PLAN-0019 T9b): the one row a valuation
 // makes, its fingerprint, and its name. Server only, in the owner's own session: reads through `ownerOnly()`, and the tables' own rules
 // refuse anybody else's row. Every value of a row comes from what was stored and from the calculation this server asked for. A row is only
-// ever added; nothing here changes or deletes one.
+// ever added; nothing here changes or deletes one. That the figures are calculated is held here and by the route; the table checks their form alone.
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import settings from "@/api/_engine/valuation_inputs/settings.json";
@@ -39,13 +39,13 @@ const plainNumbers = (raw: unknown): unknown =>
 
 /** One print of a valuation (section 4j, "the same"): the company; everything the calculation was given, the price with its day among it;
  *  the version of the rules; the methods and the depth; and the day of the press, in one fixed order of the fields.
- *  Two things are left out on purpose. `market.today` is the day by another clock (UTC): the day of the press stands in its place, or one
- *  Tbilisi day would hold two. And the engine's version: section 4j's list does not hold it, so after a change of the code alone the same
- *  press finds the row of that day, and the page says that another version made it. */
-export function fingerprintOf({ company, request, methods, day, rules = rulesVersion }: { company: string; request: Record<string, unknown>; methods: readonly Method[]; day: string; rules?: number }): string {
+ *  Two things are left out on purpose. `market.today` is the day by another clock (UTC): the day of the press stands in its place. And the
+ *  engine's version. Both count where they make a difference, and only there: the answer itself is part of the print. So one Tbilisi day or a
+ *  change of the code alone makes no second row while the answer is the same, and an answer that differs is never taken for the kept one. */
+export function fingerprintOf({ company, request, answer, methods, day, rules = rulesVersion }: { company: string; request: Record<string, unknown>; answer: unknown; methods: readonly Method[]; day: string; rules?: number }): string {
   const { market, values = {}, ...rest } = request;
   const given = { ...rest, values: plainNumbers(values), market: { ...(market as object), today: null } };
-  return createHash("sha256").update(JSON.stringify(["kept valuation 1", company, day, rules, [...methods].sort(), "calculation", inOrder(given)])).digest("hex");
+  return createHash("sha256").update(JSON.stringify(["kept valuation 1", company, day, rules, [...methods].sort(), "calculation", inOrder(given), inOrder(plainNumbers(answer))])).digest("hex");
 }
 
 // ------------------------------------------------------------------------------------------------ the row
@@ -71,7 +71,7 @@ export function rowOf({ company, methods, day, inputs, done, valuation, named, r
   };
   return {
     company_id: company,
-    fingerprint: fingerprintOf({ company, request: done.request, methods, day }),
+    fingerprint: fingerprintOf({ company, request: done.request, answer: done.raw, methods, day }),
     currency: "USD", // every close the valuation takes is in US dollars (./newest-close)
     price: close, price_day: close_day,
     report_source_id: report.source_id, report_filed: report.filed,
@@ -114,8 +114,9 @@ export const tablesAre = (supabase: SupabaseClient): Promise<"there" | "off"> =>
 
 /** The company's name, and the newest report a valuation of it reads: of the stored ones the one filed last, on the same day the one with
  *  the higher number. An annual report of a later year than the document's newest is stored and not read yet: the job writes the document
- *  after the report, so a valuation of the moment between the two does not claim it. null: no stored report. */
-export const aboutOf = (supabase: SupabaseClient, company: string, document: unknown): Promise<{ named: { name: string; ticker: string | null }; report: Report | null } | null> =>
+ *  after the report, so a valuation of the moment between the two does not claim it. Nor does it claim a later quarterly report while nothing it was
+ *  given is of that report's time: no year, no quarter, and no count of shares on a report's cover. null: no stored report. */
+export const aboutOf = (supabase: SupabaseClient, company: string, { document, own }: Pick<StoredInputs, "document" | "own">): Promise<{ named: { name: string; ticker: string | null }; report: Report | null } | null> =>
   reading(supabase, "kept-valuations-about", company, async () => {
     const db = schema(supabase);
     const [[named], reports] = await Promise.all([
@@ -123,16 +124,18 @@ export const aboutOf = (supabase: SupabaseClient, company: string, document: unk
       every<Report>(db, "documents", "source_id, form, kind, is_amendment, period_end, filed, link", ["-filed", "-source_id"], (query) => query.eq("company_id", company)),
     ]);
     if (!named) return null;
-    const { years } = (document ?? {}) as { years?: unknown };
+    const { years, counts } = (document ?? {}) as { years?: unknown; counts?: unknown };
     const ends = (Array.isArray(years) ? years : []).flatMap((one: { end?: unknown } | null) => (typeof one?.end === "string" ? [one.end] : [])).sort();
     const newest = ends.at(-1);
-    const read = reports.filter(({ kind, period_end }) => kind !== "annual" || newest === undefined || period_end <= newest);
+    const covers = (Array.isArray(counts) ? counts : []).flatMap((one: { day?: unknown } | null) => (typeof one?.day === "string" ? [one.day] : []));
+    const given = [...ends, ...covers, ...(own?.quarters ?? []).map(({ quarter_end }) => quarter_end)].sort().at(-1);
+    const read = reports.filter(({ kind, period_end }) => newest === undefined || period_end <= (kind === "annual" ? newest : (given ?? newest)));
     const [report = null] = read.sort((a, b) => b.filed.localeCompare(a.filed) || b.source_id.localeCompare(a.source_id));
     return { named: { name: named.name, ticker: named.ticker }, report };
   });
 
-type Stands = { id: string; kept_on: string; engine_version: string };
-const STANDS = "id, kept_on, engine_version";
+type Stands = { id: string; kept_on: string };
+const STANDS = "id, kept_on";
 /** Adds the row, or finds the one that is the same: the database refuses a second one with the same fingerprint, so two presses at one moment make one.
  *  "unknown": no answer came to the writing, so the row may stand; the same press once more finds it. */
 export async function addRow(supabase: SupabaseClient, owner: string, row: Row): Promise<{ row: Stands; again: boolean } | { why: string } | "unknown"> {
