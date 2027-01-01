@@ -147,6 +147,11 @@ def test_a_growth_of_65_takes_its_limits_around_25_and_its_span_from_rates_held_
     assert alike.span(tuple(alike.held(D(one), alike.HELD) for one in (53, 60, 70, 100, 110))) == 47
 
 
+def test_a_shrinking_company_takes_its_limits_around_minus_5_and_its_row_by_the_span_of_its_own_rates() -> None:
+    # the middle -10 is held at -5; the span is 35, "below 0, over 28 to 55": -5 - 2 and -5 + 17
+    assert "two in three grew between \u22127% and 12% a year" in line(made(margins=FIRST["margins"], rates="-30 -20 -10 0 5"))
+
+
 def test_a_company_with_a_stand_in_takes_row_and_limits_from_its_own_middle_and_without_five_years_has_no_range() -> None:
     boeing_like = made(margins="1 -9.8 -2.1 -5.3 -1.3 -14.2", rates="-18 3 8 18 -14")
     got = asked(boeing_like)

@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import Paper from "@/app/companies/lab/Paper";
+import Scenarios from "@/app/companies/lab/Scenarios";
 import ValuationBehind from "@/app/companies/ValuationBehind";
 import ValuationSlider from "@/app/companies/ValuationSlider";
 import { CasesTable } from "@/app/companies/ValuationValues";
@@ -33,6 +34,18 @@ describe("the line two in three", () => {
     expect(texts(container, "valuation-two-in-three")).toEqual([LINE]);
     const range = container.querySelector('[data-testid="valuation-range"]')!;
     expect(range.nextElementSibling?.getAttribute("data-testid")).toBe("valuation-two-in-three");
+  });
+  it("stands in the lab's view Scenarios too, where the three cases stand side by side, after the sentence on the range", () => {
+    const valuation = readLabValuation(forPage((JSON.parse(readFileSync(path.resolve(__dirname, "fixtures/valuation-lab-sample.json"), "utf8")) as { whole: object }).whole));
+    expect(valuation.range).toMatch(/range/);
+    const scenarios = (one: typeof valuation) => render(<Scenarios valuation={one} views={one.lab!.views!} bars={[]} old={false} />).container;
+    const container = scenarios(valuation);
+    expect(texts(container, "valuation-range")).toEqual([valuation.range]);
+    expect(texts(container, "valuation-two-in-three")).toEqual([LINE]);
+    expect(container.querySelector('[data-testid="valuation-range"]')!.nextElementSibling?.getAttribute("data-testid")).toBe("valuation-two-in-three");
+    cleanup();
+    const without = scenarios({ ...valuation, range: null, alike: null });
+    expect([...texts(without, "valuation-range"), ...texts(without, "valuation-two-in-three")]).toEqual([]);
   });
   it("says in words when too few companies were counted, and is absent for a financial company and in an older answer", () => {
     expect(read("NOREVENUE").alike?.line).toBe("No comparison: too few companies like this one were counted.");
