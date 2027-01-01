@@ -440,7 +440,11 @@ def test_example_b_with_the_parts_of_4c_is_carried_at_their_cost_of_equity():
                       "price, as it does when the cost of capital is not set directly.")
     # the risk-free rate from 4.50% to 4.00% moves nothing at the balance-sheet day, and the carrying alone after it
     lower = base(e2(("wacc_direct", "8"), ("risk_free", "4.00"), shared=parts))
-    assert lower.per_share_balance_day.exact == c.per_share_balance_day.exact and lower.per_share_price_day.exact != c.per_share_price_day.exact
+    assert lower.per_share_balance_day.exact == c.per_share_balance_day.exact
+    assert lower.per_share_price_day.text == "26.05"  # by hand: 4.00% + 1.07775 x 4.60% = 8.958%; 25.3287 x 1.08958^(120 / 365)
+    # at 2.50% the suggested growth for ever falls to 2.50% with it, and that does move the value
+    low = base(e2(("wacc_direct", "8"), ("risk_free", "2.50"), shared=parts))
+    assert low.inputs["growth_forever"].used.exact == D("2.5") and low.per_share_balance_day.exact != c.per_share_balance_day.exact
 
 
 def test_rule_8_wacc_direct_for_one_case_alone():
@@ -455,6 +459,7 @@ def test_no_part_is_needed_when_the_cost_of_capital_is_set_directly():
     c = base(e2(("wacc_direct", "8"), drop=("beta_unlevered", "equity_premium", "debt_spread", "debt_weight")))
     # no part, so no cost of equity: carried at the cost set directly
     assert c.per_share_price_day.text == "25.98" and c.cost_of_capital.wacc_parts is None and c.cost_of_capital.carried_at.exact == D("8")
+    assert "8.00%" in c.cost_of_capital.line and "no cost of equity" in c.cost_of_capital.line  # and the line says so (§4m, rule 2)
 
 
 def test_rule_3_weights_one_follows_both_must_add_up():
