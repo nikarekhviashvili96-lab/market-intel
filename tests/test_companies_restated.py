@@ -21,7 +21,7 @@ from ingest.companies import quarters as Q
 from ingest.companies import sec
 from ingest.companies.figures import Document, Figure, Figures, from_sec
 from tests.companies_made_up import MILLION, REGISTRY, day, document
-from tests.companies_quarters_made_up import ends, reports
+from tests.companies_quarters_made_up import ends, reports, starts
 from tests.test_companies_seven import NAMES
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -267,6 +267,96 @@ def test_alphabets_depreciation_of_the_fourth_quarter_of_2025_and_its_twelve_mon
     assert [str(one.end) for one in four] == ["2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]
     sums = {line: sum((Q.amount(found, LINES[line], one).value for one in four), Decimal(0)) / MILLION for line in ("operating_income", "depreciation_amortisation")}
     assert sums == {"operating_income": 156_976, "depreciation_amortisation": 28_915} and sum(sums.values()) == 185_891  # EBITDA of the twelve months
+
+
+# ── the last twelve months (§4o, point 7) ──
+def twelve(found: Figures, line: str) -> Any:
+    """A line over the last twelve months, as every measure takes it: its amount, or the reason why there is none; and what is said of it."""
+    working = M._Working(REGISTRY, M.Company("ordinary", found), None)
+    try:
+        return millions(working.line(LINES[line], found.last_twelve_months())), working
+    except M._Empty as empty:
+        return empty.detail, working
+
+
+def test_alphabets_twelve_months_are_the_sum_of_four_quarters_where_the_reports_name_different_lines() -> None:
+    # the year 21,136 is depreciation alone; the nine months of 2026 (22,875) and of 2025 (15,471) hold amortisation too. 21,136 + 22,875 -
+    # 15,471 = 28,540 takes off 375 of amortisation that the year does not hold; the four quarters are 6,040 + 22,875 = 28,915
+    found = real("companies_sec_googl_quarters.json")
+    value, working = twelve(found, "depreciation_amortisation")
+    assert value == 28_915
+    assert any("the sum of its four newest quarters" in note for note in working.notes) and any("only depreciation is named in this filing" in note for note in working.notes)
+    ebitda = M.calculate(REGISTRY, M.Company("ordinary", found), "ebitda", found.last_twelve_months())
+    assert millions(ebitda.value) == 185_891 and any("the sum of its four newest quarters" in note for note in ebitda.notes)
+
+
+def mixed(year: dict[str, int], now: dict[str, int], before: dict[str, int]) -> Figures:
+    """The invented company with depreciation of its own, its newest report that of nine months of 2025: the year 2024, and nine months
+    of 2025 and of 2024, each under the names given. The three quarters of 2025 are 30 each, as depreciation alone."""
+    line = "depreciation_amortisation"
+    kept = [one for one in reports(upto=(2025, 2)) if one.line != line]
+    of = {one.document.id: one.document for one in kept}
+    three = [given(line, of[f"quarter-2025-{n + 1}"], (str(starts(2025)[n]), str(ends(2025)[n])), Depreciation=30) for n in range(3)]
+    return Figures([*kept, *three, given(line, of["annual-2024"], ("2024-01-01", "2024-12-31"), **year),
+                    given(line, of["quarter-2025-3"], NINE_MONTHS, **now), given(line, of["quarter-2024-3"], ("2024-01-01", "2024-09-30"), **before)])
+
+
+def test_the_same_names_change_nothing_and_an_empty_quarter_empties_the_twelve_months_with_its_reason() -> None:
+    same = mixed(year={"Depreciation": 100}, now={"Depreciation": 90}, before={"Depreciation": 70})
+    assert twelve(same, "depreciation_amortisation")[0] == 120  # 100 + 90 - 70, as before
+    assert not any("four newest quarters" in note for note in twelve(same, "depreciation_amortisation")[1].notes)
+    other = mixed(year={"Depreciation": 100}, now={"Depreciation": 90}, before={"Depreciation": 70, "AmortizationOfIntangibleAssets": 5})
+    assert twelve(other, "depreciation_amortisation")[0] == (100 - 70) + 90  # not 100 + 90 - 75
+    # the two periods of 2024 share no name: the fourth quarter cannot be made, and the twelve months say why
+    none = mixed(year={"Depreciation": 100}, now={"Depreciation": 90}, before={"Whole": 75})
+    said = twelve(none, "depreciation_amortisation")[0]
+    assert isinstance(said, str) and "2024-10-01 to 2024-12-31: not calculated" in said
+
+
+def mixed_line(line: str, year: dict[str, int], now: dict[str, int], before: dict[str, int], quarters_named: tuple[int, ...] = (1, 2, 3)) -> Figures:
+    """As `mixed`, for any line; the quarters of 2025 whose own report gives the line are those in `quarters_named`, 30 each."""
+    kept = [one for one in reports(upto=(2025, 2)) if one.line != line]
+    of = {one.document.id: one.document for one in kept}
+    name = next(iter(now))
+    three = [given(line, of[f"quarter-2025-{n}"], (str(starts(2025)[n - 1]), str(ends(2025)[n - 1])), **{name: 30}) for n in quarters_named]
+    return Figures([*kept, *three, given(line, of["annual-2024"], ("2024-01-01", "2024-12-31"), **year),
+                    given(line, of["quarter-2025-3"], NINE_MONTHS, **now), given(line, of["quarter-2024-3"], ("2024-01-01", "2024-09-30"), **before)])
+
+
+def test_a_quarter_that_names_no_such_line_empties_the_twelve_months_and_is_never_counted_as_nothing() -> None:
+    found = mixed_line("dividends", {"PaymentsOfDividends": 100}, {"PaymentsOfDividendsCommonStock": 90}, {"PaymentsOfDividends": 70}, ())
+    working = M._Working(REGISTRY, M.Company("ordinary", found), None)
+    try:
+        working.line(LINES["dividends"], found.last_twelve_months())
+        raise AssertionError("the twelve months were made with a quarter missing")
+    except M._Empty as empty:
+        assert empty.part_missing and "Dividends" in empty.detail
+    cash = [one for one in found.all if one.line == "operating_cash_flow"]  # the other lines of the measure, so that it gets as far as dividends
+    more = [Figure(line, one.value, one.end, one.document, line, one.start, named=((1, line, one.value),)) for one in cash for line in ("change_in_cash", "investing_cash_flow")]
+    whole = Figures([*found.all, *more])
+    rest = M.calculate(REGISTRY, M.Company("ordinary", whole), "cash_everything_else", whole.last_twelve_months())
+    assert rest.value is None and "Dividends" in rest.detail
+
+
+def test_a_one_off_item_that_cannot_be_made_is_named_beside_the_tax_rate() -> None:
+    other = mixed_line("disposal_gain", {"GainLossOnDispositionOfAssets": 100}, {"GainLossOnSaleOfPropertyPlantEquipment": 30}, {"GainLossOnSaleOfPropertyPlantEquipment": 20})
+    working = M._Working(REGISTRY, M.Company("ordinary", other), None)
+    assert not working.moves_the_rate(LINES["disposal_gain"], other.last_twelve_months(), Decimal(100) * MILLION, Decimal(1000) * MILLION)
+    assert any("could not be weighed in the tax rate" in note for note in working.notes)
+
+
+def test_a_one_off_line_read_under_different_names_follows_the_same_rule() -> None:
+    other = mixed_line("disposal_gain", {"GainLossOnDispositionOfAssets": 100}, {"GainLossOnSaleOfPropertyPlantEquipment": 30}, {"GainLossOnSaleOfPropertyPlantEquipment": 20})
+    assert isinstance(twelve(other, "disposal_gain")[0], str)  # the fourth quarter of 2024 shares no name: not 100 + 30 - 20
+    same = mixed_line("disposal_gain", {"GainLossOnDispositionOfAssets": 100}, {"GainLossOnDispositionOfAssets": 30}, {"GainLossOnDispositionOfAssets": 20})
+    assert twelve(same, "disposal_gain")[0] == 110
+
+
+def test_twelve_months_of_mixed_names_without_four_stored_quarters_are_empty() -> None:
+    found = mixed(year={"Depreciation": 100}, now={"Depreciation": 90}, before={"Depreciation": 70, "AmortizationOfIntangibleAssets": 5})
+    halves = Figures([one for one in found.all if (one.start, one.end) != (starts(2025)[1], ends(2025)[1]) and one.end != ends(2025)[1]])
+    said = twelve(halves, "depreciation_amortisation")[0]
+    assert isinstance(said, str) and "are not all stored" in said
 
 
 def test_teslas_net_income_of_the_fourth_quarter_of_2024_stays_empty_and_names_both_answers() -> None:

@@ -605,7 +605,7 @@ class Job:
             if segment and result.value is None:
                 continue  # what stood for it from before is followed below by a result without a value
             given.add((name, basis, column.fiscal_year if column else None, segment))
-            used = sorted({numbers[reported.last] for reported in result.figures})
+            used = sorted({numbers[reported.last.read_from or reported.last] for reported in result.figures})
             row = {"measure_id": one.id, "measure_version": one.version, "unit": one.unit, "basis": basis,
                    "fiscal_year": column.fiscal_year if column else None, "period_start": first_day(column), "period_end": column.at if column else None,
                    "value": result.value, "currency": CURRENCY if one.unit == "money" and result.value is not None else None,
