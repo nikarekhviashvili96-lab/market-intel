@@ -99,6 +99,24 @@ describe("what cannot be proven stays as it is stored", () => {
     expect(countDay(stored)).toBeNull();
   });
 
+  it("a newer count of the whole company's shares is stored, up to the day of the newest close: the job would take it, so the rows stay as stored", () => {
+    const stored = company("ZZFORG");
+    const day = countDay(stored)!;
+    const count = stored.figures.find((f) => f.line_id === "shares_outstanding" && f.period_end === day)!;
+    stored.figures.push({ ...count, id: 9_999_998, period_end: "2026-12-28", value: count.value * 2 }); // no row rests on it yet
+    const again = repriced(stored, NEW);
+    expect(again).toBe(stored);
+    expect(row(again, "market_value", "twelve").close_day).toBe("2026-12-24");
+    // a count dated after the newest close is not one the job could take with it
+    const later = company("ZZFORG");
+    later.figures.push({ ...count, id: 9_999_997, period_end: "2026-12-31" });
+    expect(row(repriced(later, NEW), "market_value", "twelve").close_day).toBe("2026-12-30");
+    // nor is the count of one segment, which is no count of the whole company
+    const part = company("ZZFORG");
+    part.figures.push({ ...count, id: 9_999_996, period_end: "2026-12-28", segment: "a part" });
+    expect(row(repriced(part, NEW), "market_value", "twelve").close_day).toBe("2026-12-30");
+  });
+
   it("figures that rest on counts of shares of two days: no single close is safe for all, so nothing moves", () => {
     const stored = company("ZZFORG");
     const day = countDay(stored)!;
@@ -140,7 +158,31 @@ describe("the closes of a page are read together (Compare, a company's page)", (
     expect([row(forge, "market_value", "twelve").close_day, row(grid, "market_value", "twelve").close_day]).toEqual(["2026-12-30", "2026-12-29"]);
     near(row(forge, "market_value", "twelve").value, 187_200_000_000);
     expect(loss.measures.every((m) => m.close_day === null)).toBe(true);
+    // the closes, the splits and the currencies once each for all three; the one ticker without a close in the last days is looked for once more
+    expect(db.reads.sort()).toEqual(["core.series", "markets.price_basis_latest", "markets.price_basis_latest", "markets.price_basis_latest"]);
+    db.reads = [];
+    await withNewestCloses(supabase, [company("ZZFORG"), company("ZZGRID")], TODAY);
     expect(db.reads.sort()).toEqual(["core.series", "markets.price_basis_latest", "markets.price_basis_latest"]);
+  });
+
+  it("a company read before its closes were stored: 'no stored price' is no longer true, so the newest period says what is true; an older period and a company without closes keep the job's words", async () => {
+    (db.tables["markets.price_basis_latest"] as object[]).push(basis("ZZLOSS", "2026-12-30", "9.5000"));
+    const stored = company("ZZLOSS");
+    const year = newestYear(stored);
+    const [again] = await withNewestCloses(supabase, [stored], TODAY);
+    for (const at of [year, "twelve"] as const) {
+      const one = row(again, "market_value", at);
+      expect([one.value, one.close_day, one.reason]).toEqual([null, null, "waits for the next reading"]);
+      expect(one.detail).toBe("A closing price is stored now, of 2026-12-30, but this figure was made when the company was last read, before that price was there. It is worked out at the company's next reading, if a count of all its shares is stored then");
+    }
+    expect(row(again, "market_value", year - 1)).toBe(row(stored, "market_value", year - 1)); // an older period is not touched
+    expect(JSON.stringify(buildShown(again, "year"))).toContain("waits for the next reading");
+    // no close of its ticker: the job's own reason is still the true one
+    db.tables["markets.price_basis_latest"] = [];
+    expect(await withNewestCloses(supabase, [stored], TODAY)).toEqual([stored]);
+    // a close older than the balance sheet: the job itself would give no value with it, and says so
+    db.tables["markets.price_basis_latest"] = [basis("ZZLOSS", "2020-01-02", "9.5000")];
+    expect(await withNewestCloses(supabase, [stored], TODAY)).toEqual([stored]);
   });
 
   it("closes that cannot be read: the stored rows stand as they are", async () => {

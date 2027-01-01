@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import BarWorking from "../app/companies/lab/BarWorking";
 import Dcf from "../app/companies/lab/Dcf";
 import Sensitivity from "../app/companies/lab/Sensitivity";
+import Summary from "../app/companies/lab/Summary";
 import { WorkingFrame } from "../app/companies/lab/Working";
 import { readLabValuation } from "../lib/companies/lab-ask";
 import type { Drawn } from "../lib/companies/lab-picture";
@@ -150,5 +151,33 @@ describe("the way to one share", () => {
     const { why } = reasonOf("share_count", "base", valuation);
     expect(why).not.toBe("");
     expect(words("Diluted shares", false)).toContain(why);
+  });
+});
+
+describe("the press from a missing value to its slider (D-783)", () => {
+  type Name = "bear" | "base" | "bull";
+  // Bear and Bull lack the margin, Base has its value: the same answer of the sample with the two cases emptied, as a company of loss years has it
+  const lacking = (without: Name[]) => ({
+    ...valuation,
+    refusals: without.map((of) => ({ id: "margin", case: of, sentence: "the operating margin is missing" })),
+    cases: Object.fromEntries(Object.entries(valuation.cases!).map(([name, one]) => [name, without.includes(name as Name) ? { ...one, value: null } : one])) as typeof valuation.cases,
+  });
+  const press = (without: Name[], which: Name) => {
+    const onCase = vi.fn();
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }); // the charts measure their width: none here
+    render(<WorkingFrame><Summary valuation={lacking(without)} views={views} which={which} onCase={onCase} bars={[]} implied={false} old={false} /></WorkingFrame>);
+    const button = screen.getByTestId("lab-set");
+    const names = button.textContent;
+    fireEvent.click(button);
+    cleanup();
+    vi.unstubAllGlobals();
+    return { opened: onCase.mock.calls.map(([of]) => of as string), names };
+  };
+  it("with Base open, the button's own press opens Bear, the first case without the value, before the jump", () => {
+    expect(press(["bear", "bull"], "base")).toEqual({ opened: ["bear"], names: "Go to Operating margin reached" });
+  });
+  it("the second press, when Bear is filled and open: Bull; and a case that lacks the value and is open already stays", () => {
+    expect(press(["bull"], "bear").opened).toEqual(["bull"]);
+    expect(press(["bear", "bull"], "bull").opened).toEqual([]);
   });
 });

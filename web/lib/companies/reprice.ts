@@ -51,6 +51,11 @@ export function repriced(stored: Stored, close: NewestClose | null): Stored {
   const definitions = new Map([...stored.definitions].sort((a, b) => a.version - b.version).map((d) => [d.id, d]));
   const all = targets(stored).filter((one) => close.day > one.day);
   if (!all.length) return stored;
+  // a count of the whole company's shares newer than the one these rows rest on, up to the day of the close: the job would take it
+  // (measures.py, `latest`), and no row here rests on it yet. The rows stay as stored, each with its own day.
+  const counted = countDay(stored)!;
+  const cover = new Set(stored.lines.filter((line) => line.statement === "cover").map((line) => line.id));
+  if (stored.figures.some((f) => cover.has(f.line_id) && f.segment === null && f.period_start === null && f.period_end > counted && f.period_end <= close.day)) return stored;
   const prove = { year: reckoner(stored, "year"), quarter: reckoner(stored, "quarter") };
   // rule 1: the row's own close must give its stored value
   let waiting = all.filter((one) => prove[one.view](one.id, one.period)?.own === true);
@@ -84,14 +89,39 @@ export function repriced(stored: Stored, close: NewestClose | null): Stored {
   return made.size ? now : stored;
 }
 
+/** The job's reason for a figure it could not make without a close (ingest/companies/measures.py, NO_PRICE). */
+const NO_PRICE = "no stored price";
+/** What stands in its place once a close of the ticker is stored: the figure is not there, and the reason is no longer the price. */
+export const WAITS = "waits for the next reading";
+
+/** A company read before its closes were stored says "no stored price" in every figure made with one. Once a close is stored that is
+ *  untrue: the newest periods' empty rows then say what is true. No value is made here (rule 2 above). A close older than the period's
+ *  balance sheet leaves the job's words, which are then still right. */
+function toldTruly(stored: Stored, close: NewestClose | null): Stored {
+  if (!close) return stored;
+  const whole = stored.measures.filter((m) => m.segment === null);
+  const year = Math.max(...whole.flatMap((m) => (m.basis === "fiscal year" && m.fiscal_year !== null ? [m.fiscal_year] : [])));
+  const last = (stored.quarters ?? []).map((q) => q.quarter_end).sort().at(-1);
+  const detail = `A closing price is stored now, of ${close.day}, but this figure was made when the company was last read, before that price was there. It is worked out at the company's next reading, if a count of all its shares is stored then`;
+  const waits = (row: MeasureRow | QuarterRow, newest: boolean) => newest && row.value === null && row.reason === NO_PRICE && row.period_end !== null && close.day >= row.period_end;
+  const measures = stored.measures.map((m) => (waits(m, m.segment === null && (m.basis === "last twelve months" || m.fiscal_year === year)) ? { ...m, reason: WAITS, detail } : m));
+  const quarters = stored.quarters?.map((q) => (waits(q, q.kind === "measure" && q.quarter_end === last) ? { ...q, reason: WAITS, detail } : q));
+  const changed = measures.some((m, i) => m !== stored.measures[i]) || (quarters ?? []).some((q, i) => q !== stored.quarters![i]);
+  return changed ? { ...stored, measures, ...(quarters ? { quarters } : {}) } : stored;
+}
+
 /** These companies' stored rows, each with its newest periods' priced figures at the newest stored close: the closes of all of them are
  *  read together. When the closes cannot be read, the stored rows stand as they are. */
 export async function withNewestCloses(supabase: SupabaseClient, all: readonly Stored[], today?: string): Promise<Stored[]> {
-  const wanted = all.map((stored) => ({ stored, ticker: stored.company.ticker, counted: countDay(stored) })).filter(({ counted }) => counted !== null);
+  // a company none of whose figures rests on a count is not worked out again (`repriced`): its close only tells whether a price is stored
+  const wanted = all.filter((stored) => stored.company.ticker !== null && stored.measures.length > 0).map((stored) => ({ stored, ticker: stored.company.ticker, counted: countDay(stored) }));
   if (!wanted.length) return [...all];
   try {
     const closes = await newestCloses(supabase, wanted, today);
-    return all.map((stored) => (wanted.some((one) => one.stored === stored) && stored.company.ticker ? repriced(stored, closes.get(stored.company.ticker) ?? null) : stored));
+    return all.map((stored) => {
+      const close = wanted.some((one) => one.stored === stored) ? (closes.get(stored.company.ticker!) ?? null) : null;
+      return toldTruly(repriced(stored, close), close);
+    });
   } catch {
     return [...all];
   }

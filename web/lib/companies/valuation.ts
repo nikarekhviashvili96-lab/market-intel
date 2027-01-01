@@ -65,6 +65,8 @@ export type Valuation = {
   price: Num | null;
   /** The day of the close, in words. */
   priceDay: string | null;
+  /** There is no price, and the daily update can bring one: the ticker has a series of closes in US dollars (the route says so). */
+  priceComes: boolean;
   /** null: no method of this stage fits the company, and `refusals` says why; or there is nothing to start from (`noFigures`). */
   cases: Record<Case, CaseAnswer> | null;
   /** A figure the forecast starts from is not stored: there is no input to show or to set, and `missing` says what is missing. */
@@ -272,6 +274,7 @@ export function readValuation(raw: unknown): Valuation {
     missing: arr(all.missing, "missing").map((one) => str(one, "missing")),
     price,
     priceDay: maybe(all.price_day, "price_day", str),
+    priceComes: all.price_comes === true,
     cases: none || noFigures ? null : { bear: oneCase(named.bear, "bear", price), base: oneCase(named.base, "base", price), bull: oneCase(named.bull, "bull", price) },
     noFigures,
     cost: costOf(none ? { bear: NO_COST, base: NO_COST, bull: NO_COST } : named),
