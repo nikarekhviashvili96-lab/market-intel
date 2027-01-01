@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from itertools import combinations
 from typing import Any
@@ -67,6 +67,11 @@ class Figure:
     note: str = ""  # what must be said beside it
     stand_in: bool = False  # preferred shares at their balance-sheet amount, a part counted as none or under a wider name, or debt without finance leases that are not named
     weak: bool = False  # a stand-in that leaves out a part nothing proves to be none: the last choice, also among stand-ins
+    # Two things a reading holds in memory and the store has no place for (SPEC-0027 §4o); neither makes two figures differ.
+    # The amount under each of the source's names the figure is added up from, with its sign: `from_sec` keeps them.
+    named: tuple[tuple[int, str, Decimal], ...] = field(default=(), compare=False)
+    # For an amount read again under some of those names only: the figure of the report it is read from.
+    read_from: Figure | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.value, Decimal) or not self.value.is_finite():
@@ -75,6 +80,14 @@ class Figure:
     @property
     def is_added_up(self) -> bool:
         return " " in self.place
+
+    @property
+    def amounts(self) -> dict[tuple[int, str], Decimal]:
+        """(sign, the source's name) → the amount under that name. A figure of one name is that amount itself; one added up from
+        several whose amounts were not kept (a stored row) gives none, and can then only be held whole against whole."""
+        if self.named:
+            return {(sign, name): value for sign, name, value in self.named}
+        return {} if self.is_added_up or not self.place else {(1, self.place): self.value}
 
 
 @dataclass(frozen=True)
@@ -345,10 +358,11 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
             for start, end in {period for tag in names.tags(names.ways[line.id]) for period in stand.get(tag, {})}:
                 if (start is not None) != (line.period == "flow"):
                     continue
-                got = _Reading({tag: at[(start, end)] for tag, at in stand.items() if (start, end) in at}, names, {*stand}).line(line.id)
+                here = {tag: at[(start, end)] for tag, at in stand.items() if (start, end) in at}
+                got = _Reading(here, names, {*stand}).line(line.id)
                 if isinstance(got, _Taken):
-                    place = " ".join(f"{'+' if sign > 0 else '-'} {tag}" for sign, tag in got.tags).removeprefix("+ ")
-                    found.append(Figure(line.id, got.value, end, document, place, start, note="; ".join(got.notes), stand_in=got.stand_in, weak=got.unnamed))
+                    found.append(Figure(line.id, got.value, end, document, place_of(got.tags), start, note="; ".join(got.notes), stand_in=got.stand_in,
+                                        weak=got.unnamed, named=tuple((sign, tag, here[tag]) for sign, tag in got.tags)))
                 elif got.names:
                     gaps.append(Gap(line.id, start, end, document, got.names))
                 if len(found) + len(gaps) > MOST_FIGURES:
@@ -357,6 +371,11 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
         gaps += one_class
         gaps += _shown(document, values, found, names)
     return Figures(found, gaps)
+
+
+def place_of(tags: Iterable[tuple[int, str]]) -> str:
+    """The names a figure is added up from, as its place says them: "A + B - C"."""
+    return " ".join(f"{'+' if sign > 0 else '-'} {tag}" for sign, tag in tags).removeprefix("+ ")
 
 
 def _whole_company(own: list[Figure]) -> tuple[list[Figure], list[Gap]]:
