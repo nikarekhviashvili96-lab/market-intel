@@ -26,6 +26,7 @@ NOT_PUBLISHED = "not published by the company"
 DOES_NOT_FIT = "does not fit this kind of company"
 CHECK_FAILED = "audit check failed"
 NOT_ENOUGH = "not enough history"
+MIXED_NAMES = "the year and the two parts of a year are read under different names of the reports"
 NO_PRICE = "no stored price"
 NO_SEGMENTS = "segments not available in structured data"
 # Not in the list of REQ-2615: a proposal to the owner (PLAN-0017, deviations). None of the seven is true of a division by a loss.
@@ -270,7 +271,20 @@ class _Working:
         periods = [(1, column.start, column.end), (1, column.end + _DAY, column.to_date), (-1, column.start, column.before)]
         if line.one_off or line.id in {other.total for other in self.registry.lines.values()}:
             return self.where_named(line, periods)
-        return [(sign, self.stored(line, start, end)) for sign, start, end in periods]
+        three = [(sign, self.stored(line, start, end)) for sign, start, end in periods]
+        if line.unit != "money" or len({(reported.last.place, reported.last.stand_in) for _, reported in three}) == 1:
+            return three
+        return self.by_quarter(line, column)
+
+    def by_quarter(self, line: Line, column: Column) -> list[tuple[int, Reported]]:
+        """The last twelve months of a line whose three amounts are read under different names of the source: one may hold what another
+        does not, so like is held against like quarter by quarter (SPEC-0027 §4o, point 7). Empty where one of the four is."""
+        four = quarters.four_of(self.figures, column)
+        if four is None:
+            raise _Empty(NOT_PUBLISHED, f"{line.name}: {MIXED_NAMES}, and the four quarters to {column.at:%Y-%m-%d} are not all stored", part_missing=True)
+        made = [part for quarter in four for part in self.of_quarter(line, quarter, False)]
+        self.notes.append(f"{line.name.lower()}: {MIXED_NAMES}, so the last twelve months are the sum of its four newest quarters")
+        return made
 
     def of_quarter(self, line: Line, quarter: Quarter, opening: bool) -> list[tuple[int, Reported]]:
         """A line in one quarter (quarters.amount): as reported, or made from the year-to-date figures and said so, or empty with the

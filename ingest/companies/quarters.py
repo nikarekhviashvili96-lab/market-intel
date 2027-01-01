@@ -187,6 +187,15 @@ def twelve_months(figures: Figures, quarter: Quarter) -> Column | None:
     return Column(year.start, year.end, quarter.end, before) if year and before else None
 
 
+def four_of(figures: Figures, column: Column) -> tuple[Quarter, ...] | None:
+    """The four quarters the last twelve months are made of, oldest first and without a gap; None when the reports do not give them."""
+    if column.to_date is None or column.before is None:
+        return None
+    found = tuple(one for one in quarters(figures) if column.before < one.end <= column.to_date)
+    whole = len(found) == 4 and found[0].start == column.before + _DAY and found[-1].end == column.to_date
+    return found if whole and all(a.end + _DAY == b.start for a, b in zip(found, found[1:], strict=False)) else None
+
+
 def amount(figures: Figures, line: Line, quarter: Quarter, segment: str | None = None, where_named: bool = False, rule: bool = True) -> Amount:
     """`where_named`: a one-off item, which a report names only where there was one. `rule=False`: without the rule on a figure that a
     later report gives differently (§4o), as the quarters were read before it; the tests hold the two against each other."""
