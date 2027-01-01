@@ -32,14 +32,18 @@ TABLES = {
     "documents": "form", "figures": "value", "document_events": "event", "checks": "status", "measures": "value", "measure_figures": "company_id",
     "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name", "list_marks": "company_id",
     "quarters": "value", "filers": "name", "peer_proposals": "name", "peer_choices": "choice", "report_checks": "outcome",
-    "measure_names": "short",
+    "measure_names": "short", "kept_valuations": "base", "kept_valuation_names": "name",
 }
 VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures",
-         "quarters_current", "peer_proposals_current", "peer_choices_current", "measure_names_current")
-JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks", "peer_choices"}
+         "quarters_current", "peer_proposals_current", "peer_choices_current", "measure_names_current", "kept_valuations_list", "kept_valuations_space",
+         "kept_valuations_by_company")
+JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks", "peer_choices", "kept_valuations", "kept_valuation_names"}
 CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"},
-           "peer_choices": {"company_id", "created_by", "peer_cik", "choice"}}
+           "peer_choices": {"company_id", "created_by", "peer_cik", "choice"},
+           "kept_valuations": {"company_id", "created_by", "fingerprint", "currency", "price", "price_day", "bear", "base", "bull", "difference", "methods", "depth",
+                               "report_source_id", "report_filed", "form_version", "engine_version", "rules_version", "site_version", "request", "result", "beside", "renewed_from", "comparison"},
+           "kept_valuation_names": {"valuation_id", "created_by", "name"}}
 # what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
@@ -227,9 +231,18 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
     put(s, "peer_choices", {"company_id": company, "created_by": owner, "peer_cik": "12", "choice": "confirmed"})
     put(s, "document_events", {"company_id": company, "document_id": paper, "event": "confirmed", "mapping_version": 1, "created_by": owner})
     put(s, "list_marks", {"company_id": company, "created_by": owner})
+    valuation = put(s, "kept_valuations", kept_row(company, owner))["id"]
+    put(s, "kept_valuation_names", {"valuation_id": valuation, "created_by": owner, "name": "My case"})
     s.conn.execute("set constraints all immediate")
     s.conn.execute("set constraints all deferred")
     return owner, company
+
+
+def kept_row(company: uuid.UUID, owner: uuid.UUID | None, print_: str = "first") -> dict[str, Any]:
+    """A kept valuation of the owner's (SPEC-0028 section 4j), as the site writes it."""
+    return {"company_id": company, "created_by": owner, "fingerprint": sha(print_), "currency": "USD", "base": 1, "methods": ["dcf"], "depth": "calculation",
+            "form_version": 1, "engine_version": "1", "rules_version": 2, "request": "{}", "result": "{}", "beside": "{}",
+            "report_source_id": "INV-10K", "report_filed": dt.date(2026, 7, 30)}
 
 
 def inputs_row(company: uuid.UUID, **changed: Any) -> dict[str, Any]:
@@ -303,11 +316,14 @@ def test_the_owner_writes_only_his_choices_and_only_in_his_own_name(s) -> None:
     s.admin()
     [(peer,)] = s.rows("select peer_id from companies.peers")
     s.user(owner)
+    [(valuation,)] = s.rows("select id from companies.kept_valuations")
     for table in set(TABLES) - set(CHOICES):
         s.refused(f"insert into companies.{table} default values")
     good = {"additions": {"ticker": "MSFT"}, "industries": {"company_id": company, "playbook": "retail", "second_playbook": "software"},
             "peers": {"company_id": company, "place": 1, "peer_id": peer}, "list_marks": {"company_id": peer},
-            "peer_choices": {"company_id": company, "peer_cik": "12", "choice": "removed"}}
+            "peer_choices": {"company_id": company, "peer_cik": "12", "choice": "removed"},
+            "kept_valuations": {key: value for key, value in kept_row(company, None, "second").items() if key != "created_by"},
+            "kept_valuation_names": {"valuation_id": valuation, "name": "Other"}}
     for table, row in good.items():
         s.refused(*insert(table, {**row, "created_by": uuid.uuid4()}))
         s.refused(*insert(table, {**row, "created_by": None}))  # not in the system's name either
@@ -378,16 +394,17 @@ def test_every_table_has_its_row_rules_and_no_view_goes_around_them(s) -> None:
         *((table, "SELECT", f"{{{JOB}}}") for table in JOB_ADDS | {"additions", "list_marks"}), *((table, "INSERT", f"{{{JOB}}}") for table in JOB_ADDS)}
 
 
-def test_the_functions_run_with_no_more_than_the_callers_rights_but_one_and_each_may_be_called_by_one_role_at_most(s) -> None:
-    """`track_prices` alone runs with its owner's rights: it adds registry rows for the companies on the site, takes no argument, and spares the
+def test_the_functions_run_with_no_more_than_the_callers_rights_but_two_and_each_may_be_called_by_one_role_at_most(s) -> None:
+    """Two run with their owner's rights. `delete_kept_valuation` deletes one kept valuation of the calling owner (tests/db/test_companies_kept_valuations.py).
+    `track_prices` adds registry rows for the companies on the site, takes no argument, and spares the
     job the right to add rows to core.series (migration 20261231000750). Only the job may call it."""
     s.admin()
     found = s.rows("select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'companies'::regnamespace order by p.proname")
     assert [(name, definer, settings) for _, name, definer, settings in found] == [
-        ("measure_has_its_figures", False, ['search_path=""']), ("search_listings", False, ['search_path=""']), ("track_prices", True, ['search_path=""'])]
+        ("delete_kept_valuation", True, ['search_path=""']), ("measure_has_its_figures", False, ['search_path=""']), ("refuse_other_delete", False, ['search_path=""']), ("search_listings", False, ['search_path=""']), ("track_prices", True, ['search_path=""'])]
     for number, name, *_ in found:
         for role in ("anon", "authenticated", "ai_reader", "service_role", JOB):
-            may = (name, role) in {("search_listings", "authenticated"), ("track_prices", JOB)}
+            may = (name, role) in {("search_listings", "authenticated"), ("delete_kept_valuation", "authenticated"), ("track_prices", JOB)}
             assert s.rows("select has_function_privilege(%s, %s::oid, 'EXECUTE')", (role, number)) == [(may,)], (name, role)
     assert s.rows("select pronargs from pg_proc where oid = 'companies.track_prices()'::regprocedure") == [(0,)]
     assert s.rows("select has_any_column_privilege(%s, 'core.series', 'INSERT')", (JOB,)) == [(False,)]
