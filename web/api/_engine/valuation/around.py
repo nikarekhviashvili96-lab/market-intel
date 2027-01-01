@@ -46,6 +46,12 @@ from .sentences import (
     GAP_LINE,
     GAP_LINE_FALL,
     GAP_WHAT_FALL,
+    MARGIN_HALF,
+    MARGIN_HALF_NO_BASE,
+    MARGIN_HALF_NO_OWN,
+    MARGIN_HALF_NO_RESULT,
+    MARGIN_HALF_NONE,
+    MARGIN_HALF_SAME,
     GAP_NAMES,
     GAP_OVERLAP,
     GAP_PAST,
@@ -635,6 +641,27 @@ class Around:
                 value=None if worth is None else num(worth, PER_SHARE_DIGITS), reason=reason,
                 nearest_the_price=(r, c) == nearest) for c, (worth, reason) in enumerate(line))
                 for r, line in enumerate(table)))
+
+    # ------------------------------------------------- §4g: the line of the margin half way to the newest year
+    def margin_half_way(self) -> str:
+        """REQ-2734: Base once more with (the middle of the company's own yearly margins + the margin of year 0) / 2 in place
+        of the margin Base uses, everything else as Base uses it. A run of its own: no figure of the answer changes by it.
+        The margin is rounded to the two digits shown and used as exactly that, so that typing it gives the line's value."""
+        own = self.book.suggestion.get(("margin", "base"))
+        if own is None or "margin" in self.facts.stand_ins:
+            return MARGIN_HALF_NONE.format(why=MARGIN_HALF_NO_OWN)
+        state, base = self.base.state, shown_value(self.cases.get("base"))
+        if state is None or base is None:
+            return MARGIN_HALF_NONE.format(why=MARGIN_HALF_NO_BASE)
+        half = ((own + self.facts.margin) / 2).quantize(SHOWN, rounding=ROUND_HALF_UP)
+        used = state.sliders["margin"]
+        if text(half, 2) == text(used, 2):
+            return MARGIN_HALF_SAME.format(m=text(half, 2))
+        worth = self.run(replace(self.book, mine={**self.book.mine, ("margin", "base"): half}), "base")
+        if worth is None or base == 0:
+            return MARGIN_HALF_NONE.format(why=MARGIN_HALF_NO_RESULT)
+        return MARGIN_HALF.format(m=text(half, 2), b=text(used, 2), v=text(worth, PER_SHARE_DIGITS),
+                                  d=num((worth / base - 1) * HUNDRED, 1, signed=True).text)
 
     # ------------------------------------------------- §4e: the values out of the order Bear, Base, Bull
     def order(self) -> Order | None:

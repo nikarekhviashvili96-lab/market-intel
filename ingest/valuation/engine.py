@@ -590,7 +590,8 @@ def _value(request: Request, made: list[Any]) -> Answer:
     return Answer(refusals=refusals, warnings=warnings, cases=cases, price=price, notes=tuple(notes),
                   effects=around.effects(), as_if=around.as_if(), implied=around.implied(),
                   sensitivity=around.sensitivity(), order=around.order(), keeps_return=keeps,
-                  gap=around.gap(keeps), range_line=_range_line(cases, book, facts))
+                  gap=around.gap(keeps), range_line=_range_line(cases, book, facts),
+                  margin_line=around.margin_half_way())
 
 
 def _range_line(cases: dict[str, CaseAnswer], book: _Book, facts: _Facts) -> str | None:

@@ -58,6 +58,12 @@ RANGE_OWN_PAST = "The range from Bear to Bull comes from the company's own past,
 RANGE_STAND_IN = ("Part of this range comes from the industry or the market, not from the company's own past. "
                   "Ranges made from companies' own past have been too narrow in most cases.")
 RANGE_MINE = "Part of this range is your own figures. Ranges made from companies' own past have been too narrow in most cases."
+# §4g, REQ-2734: the second line under the sensitivity table. It is no rule and enters no value
+MARGIN_HALF = ("With a margin half way to the newest year: {m}% in place of {b}%, Base would be {v} dollars a share ({d}% against "
+               "Base). Not our rule: in a test it was nearer for the first years only.")
+MARGIN_HALF_NONE = "With a margin half way to the newest year: not available ({why})."
+MARGIN_HALF_SAME = "With a margin half way to the newest year: {m}%, the same as Base's; nothing changes."
+MARGIN_HALF_NO_BASE = "Base has no value"
 # §4m, the table, `return_new_capital`: the field's sentence, case by case (§4d, rule A). {n} is the last forecast year: 10
 RETURN_AT_COST = "New investment earns exactly its cost: growth after year {n} adds no value."
 RETURN_FALLS = ("Starts at {r}%, the lowest of this company's own middle return of five years ({m}%), the forecast's year {n} "
@@ -71,6 +77,9 @@ RETURN_FEW = ("New investment earns exactly its cost: this company has {n} yearl
 DIRECT_LINE_NO_PARTS = ("The cost of capital is set directly at {x}%. The parts below do not make it, and one of them is "
                         "missing, so there is no cost of equity: the value is carried from the balance-sheet day to the "
                         "day of the price at this same {x}%.")
+# §4g: why the line of the margin half way is not available, where the specification gives no words
+MARGIN_HALF_NO_OWN = "this company's own margins give no middle, so a stand-in is used"
+MARGIN_HALF_NO_RESULT = "the calculation has no result with this margin"
 # §4d, rule A: the field's sentence where the specification names the case and not its words
 RETURN_FALLS_NO_YEAR = ("Starts at {r}%, the lower of this company's own middle return of five years ({m}%) and the limit of 30%; "
                         "year {n} of the forecast opens with capital at or below zero and shows no return, so it is left out. The "

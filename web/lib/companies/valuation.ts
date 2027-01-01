@@ -93,6 +93,10 @@ export type Valuation = {
   gap: Gap | null;
   implied: Implied | null;
   table: Table | null;
+  /** SPEC-0027 §4g: the lines under the sensitivity table, in the engine's and the rules' own words: the premium under our own rules
+   *  (REQ-2731), then the margin half way to the newest year (REQ-2734). Neither is a rule, and no figure of the page reads them.
+   *  Empty in an answer made before they existed. */
+  under: string[];
   asIf: { /** The sentence on a last year's sales to capital far from the median. */ sales: string | null; base: Num | null; growth: Far | null; margin: Far | null; both: Num | null; /** Base's growth, which the sentence names, stands at the rule's limit. */ cut: boolean };
 };
 
@@ -308,6 +312,7 @@ export function readValuation(raw: unknown): Valuation {
     gap: gapOf(maybe(answer.gap, "gap", rec)),
     implied: impliedOf(maybe(answer.implied, "implied", rec)),
     table: tableOf(maybe(answer.sensitivity, "sensitivity", rec)),
+    under: [all.premium_line, answer.margin_line].flatMap((one) => (typeof one === "string" ? [one] : [])),
     asIf: {
       sales: sales && str(sales.sentence, "as_if.sales_to_capital"),
       base: asIf && maybe(asIf.base, "as_if", num),

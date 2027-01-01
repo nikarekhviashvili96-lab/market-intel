@@ -548,6 +548,9 @@ class Answer:
     # REQ-2735: the one sentence beside Bear, Base and Bull on what their range is worth; None where the three values are equal
     # to the cent or one of them is missing
     range_line: str | None = None
+    # §4g, REQ-2734: the one line under the sensitivity table on the margin half way to the newest year. No rule: it changes no other
+    # figure of the answer. None only where the answer has no cases at all
+    margin_line: str | None = None
 
 
 def to_plain(node: Any) -> Any:
