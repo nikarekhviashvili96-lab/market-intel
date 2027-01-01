@@ -1,8 +1,8 @@
 "use client";
 
 // The football field (D-774; the owner's repairs of 2026-12-31): one bar for each method from low to high with its middle marked, and the price
-// as one line through all. A method without figures shows its name in grey and the reason, and no shape. What is there for orientation has the
-// second line colour. A bar opens its working, and in the full form each can be switched off. Nothing is averaged.
+// as one line through all. A method without figures shows its name in grey and the reason, and no shape. What is there for orientation is
+// grey-blue, the third line colour: the second one is the accent itself in the dark view (D-789). A bar opens its working, and in the full form each can be switched off. Nothing is averaged.
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { field, isDrawn, isPoint, type Drawn, type Placed } from "@/lib/companies/lab-picture";
@@ -112,7 +112,7 @@ function Range({ bar }: { bar: Drawn }) {
 }
 
 function Plot({ bar, at, price, old, small }: { bar: Drawn; at: Placed | undefined; price: number | null; old: boolean; small: boolean }) {
-  const colour = old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-b" : "bg-accent";
+  const colour = old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-c" : "bg-accent";
   const point = isPoint(bar);
   const line = { price, plot: useOnPaper() ? PAPER_PLOT[small ? "small" : "full"] : null };
   return (
@@ -123,7 +123,7 @@ function Plot({ bar, at, price, old, small }: { bar: Drawn; at: Placed | undefin
         <span aria-hidden="true" data-from={at.low} data-to={at.high}>
           {point ? (
             <>
-              <span className={cn("absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45", old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-b" : "bg-ink")} style={{ left: `${at.low}%` }} data-point="" />
+              <span className={cn("absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45", old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-c" : "bg-ink")} style={{ left: `${at.low}%` }} data-point="" />
               <Beside side="left" at={at.low} gap={16} {...line}>{bar.low.text}</Beside>
             </>
           ) : (

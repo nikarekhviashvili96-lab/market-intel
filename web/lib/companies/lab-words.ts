@@ -117,6 +117,8 @@ export const LAB = {
   nothing: "Nothing yet. Each change stands here with its effect in dollars a share and the way back.",
   toOneShare: "From the business to one share",
   cases: "The three cases beside the price",
+  /** D-789 point 4: stands until the owner has decided on the rules; it is of the suggestions, so it stays true beside what he typed. */
+  careful: "Base, as suggested, is a careful case: after year 10 new investments earn only what their capital costs, and growth and margin are the middle of recent years, not the newest.",
   comesFrom: "Where the value comes from",
   returns: "Return on capital against WACC",
   methods: "Every method beside the price",

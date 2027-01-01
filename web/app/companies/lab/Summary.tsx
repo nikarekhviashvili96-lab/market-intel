@@ -32,6 +32,7 @@ export default function Summary({ valuation, views, which, onCase, bars, implied
         <div className="flex flex-col gap-2 max-sm:px-3 [&_caption]:sr-only" data-testid="lab-cases" data-old={old}>
           <CasesTable valuation={valuation} old={old} />
           <p className="type-meta text-ink-2">{price ? SAY.close(price, priceDay) : SAY.noClose}</p>
+          {cases!.base.value ? <p className="type-meta text-ink-2" data-testid="lab-careful">{LAB.careful}</p> : null}
           {CASES.some((name) => cases![name].value?.text.startsWith("\u2212")) ? <p className="type-body">{SAY.belowZero}</p> : null}
           {reasons.map(({ why, todo, slider, cases: without }) => (
             <p key={why} className="type-body" data-testid="lab-no-case">
