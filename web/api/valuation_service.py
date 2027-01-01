@@ -13,6 +13,7 @@ pack them with this file (the owner's trial of 2026-12-31). So a copy travels wi
 tests/valuation_engine_copy.py and held to its sources by a test (ADR-0120, "Consequences"). Without the copy the sources serve.
 """
 
+import functools
 import hashlib
 import hmac
 import importlib
@@ -37,11 +38,29 @@ ENGINE_FOLDERS = (HERE / "_engine", HERE.parent.parent / "ingest")
 NEEDED = ("valuation/engine.py", "valuation_inputs/document.py", "valuation_inputs/settings.json")
 
 
-def calculation() -> Any:
-    """The module of `answer`: the copy packed beside this file, or the repository's own."""
+def engine_folder() -> Path:
     folder = next((one for one in ENGINE_FOLDERS if all((one / name).is_file() for name in NEEDED)), None)
     if folder is None:
         raise ModuleNotFoundError("the rules and the engine are not beside the calculation")
+    return folder
+
+
+@functools.cache
+def code_print(folder: Path) -> str:
+    """The version of the engine's code, made by code and never typed (SPEC-0028 section 4j: kept beside every kept valuation as
+    `engine_version`): the first 16 digits of the SHA-256 of every Python file of the engine and the rules, each with its name, in the
+    order of the names, whatever the line ends. So it changes with any change of that code, and with nothing else: the held tables
+    (settings.json) carry a version of their own."""
+    print_ = hashlib.sha256()
+    for name, file in sorted((one.relative_to(folder).as_posix(), one) for package in ("valuation", "valuation_inputs") for one in (folder / package).rglob("*.py")):
+        text = file.read_bytes().replace(b"\r\n", b"\n")
+        print_.update(f"{name} {len(text)}\n".encode() + text)
+    return print_.hexdigest()[:16]
+
+
+def calculation() -> Any:
+    """The module of `answer`: the copy packed beside this file, or the repository's own."""
+    folder = engine_folder()
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
     return importlib.import_module("valuation_inputs.document")
@@ -80,12 +99,12 @@ class handler(BaseHTTPRequestHandler):  # the name the host looks for
         if not is_genuine(self.headers.get("X-Valuation-Time", ""), self.headers.get("X-Valuation-Signature", ""), body):
             return self.refuse()
         try:
-            text = answer_to(body)
+            text, version = answer_to(body), code_print(engine_folder())
         except (ImportError, AttributeError, OSError):  # a part of the calculation is not here
             return self.answer(503, "text/plain; charset=utf-8", "no engine")
         if text is None:
             return self.refuse()
-        self.answer(200, "application/json; charset=utf-8", text)
+        self.answer(200, "application/json; charset=utf-8", text, {"X-Valuation-Engine": version})
 
     def refuse(self) -> None:
         self.answer(403, "text/plain; charset=utf-8", "refused")
@@ -96,12 +115,14 @@ class handler(BaseHTTPRequestHandler):  # the name the host looks for
         """An unknown method or a line that is no request: the server's own page of reasons is not sent."""
         self.refuse()
 
-    def answer(self, status: int, kind: str, text: str) -> None:
+    def answer(self, status: int, kind: str, text: str, more: dict[str, str] | None = None) -> None:
         self.close_connection = True  # a refused body may be unread
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(text.encode())))
         self.send_header("Cache-Control", "no-store")
+        for name, value in (more or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(text.encode())
