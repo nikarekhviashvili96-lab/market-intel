@@ -175,7 +175,7 @@ G10–G12 come from the Economy hub scope (§1, **owner**, 2026-12-21). G13 and 
 
 One exception: the title of a Regulatory Newsletter issue is Georgian (§1, "Regulatory Newsletter"). Everything else stays English and en-US. — **owner**, 2026-12-22. Still open, for the owner to confirm in SPEC-0019: the twelve Georgian month names, and the form of the title when the period is not a calendar month (the spec's default writes the two dates day first, DD.MM.YYYY, which would be a second exception to en-US).
 
-მომხმარებელი ფინანსისტია (ცენტრალური ბანკი, აუდიტი, valuation) და არა პროგრამისტი: კოდს არ კითხულობს, ყოველი ცვლილების შემდეგ იღებს მოკლე შეჯამებას (რა შეიცვალა, რატომ, რა ტესტმა გაიარა) და ერთ რამეს, რაც ეკრანზე უნდა შეამოწმოს. — **მფლობელი**, 2026-11-14
+მომხმარებელი არ არის პროგრამისტი: კოდს არ კითხულობს, ყოველი ცვლილების შემდეგ იღებს მოკლე შეჯამებას (რა შეიცვალა, რატომ, რა ტესტმა გაიარა) და ერთ რამეს, რაც ეკრანზე უნდა შეამოწმოს. — **მფლობელი**, 2026-11-14
 
 ## 4. რას არ ვაკეთებთ (non-goals)
 
@@ -200,7 +200,7 @@ v1-ში არ შედის (roadmap — არქიტექტურა 
 
 სხვა:
 - საჯარო გამოყენება, თავისუფალი რეგისტრაცია, გაყიდვა — **მფლობელი**, 2026-11-14; 2026-11-15-იდან მოწვეული მნახველები (`viewer`, მხოლოდ კითხვა) დაშვებულია (§3). — **მფლობელი**, 2026-11-15
-- სამსახურის (NBG) შიდა მასალა — მხოლოდ საჯარო მონაცემები. — **მფლობელი**, 2026-11-14
+- No internal or confidential material; public data only. — **owner**, 2026-11-14; wording 2027-01-01
 
 ## 5. შეზღუდვები, რომლებსაც ვერ ავცდებით
 

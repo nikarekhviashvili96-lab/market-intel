@@ -26,7 +26,7 @@ approved before the intent is.
 
 ## 1. Problem and goal
 
-The owner values companies for a living and wants one page per company that shows only the main topics, with figures
+The owner wants one page per company that shows only the main topics, with figures
 he can trust because code calculated each of them from the filings, each shows where it came from, and the statements
 were checked the way an auditor checks them. Stage 1 is the part that needs no valuation: what the business is
 (block 2), how good its profit and how heavy its debt are (block 3), who its peers are (block 5), and a Compare page
