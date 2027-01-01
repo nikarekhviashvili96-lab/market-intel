@@ -12,6 +12,7 @@ import { waitingOf } from "./list";
 import { readableName, withReadableName } from "./names";
 import { LIST_MEASURES } from "./overview";
 import { PEER_MEASURES, proposePeers } from "./peer-rules";
+import { withNewestCloses } from "./reprice";
 import { peerSet, type PeerSet, type PeerWord, type Proposed } from "./peer-set";
 import type { Unit } from "./words";
 
@@ -222,6 +223,11 @@ export async function loadListFigures(supabase: SupabaseClient, tickers: string[
   return { results: first, definitions: second, closes: third };
 }
 
+/** The company's rows with what rests on a price at the newest stored close (./reprice, D-783). */
+async function atNewestClose(supabase: SupabaseClient, found: Found): Promise<Found> {
+  return found.is === "company" ? { ...found, stored: (await withNewestCloses(supabase, [found.stored]))[0] } : found;
+}
+
 export async function loadCompany(supabase: SupabaseClient, wanted: { id: string } | { ticker: string }, quarterly = false): Promise<Found> {
   const db = schema(supabase);
   try {
@@ -229,7 +235,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
     // two companies can carry one ticker after a renaming: the one with the newer report is meant
     const found = (await rows<CompanyRow>("id" in wanted ? listed.eq("id", wanted.id) : listed.eq("ticker", wanted.ticker))).map(withReadableName);
     const company = found.sort((a, b) => (b.latest_filed ?? "").localeCompare(a.latest_filed ?? ""))[0];
-    if (company) return await loadFound(db, company, quarterly);
+    if (company) return await atNewestClose(supabase, await loadFound(db, company, quarterly));
     if ("id" in wanted) return { is: "nothing" };
     const wishes = await every<Wish>(db, "additions", WISH, ["-created_at", "id"], (query) => query.in("ticker", [...new Set([wanted.ticker, wanted.ticker.replaceAll("-", ".")])]));
     if (!wishes[0]) return { is: "nothing" };
@@ -237,7 +243,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
     // a company renamed since, or asked for by the ticker of another share class: the answer to the wish names it
     const named = answers.find((r) => r.company_id !== null && (r.outcome === "stored" || r.outcome === ALREADY))?.company_id;
     const [renamed] = named ? (await rows<CompanyRow>(db.from("company_list").select(COMPANY).eq("id", named))).map(withReadableName) : [];
-    if (renamed) return await loadFound(db, renamed, quarterly);
+    if (renamed) return await atNewestClose(supabase, await loadFound(db, renamed, quarterly));
     const reading = answers.find((r) => r.addition_id === wishes[0].id) ?? null;
     return { is: "waiting", ticker: wishes[0].ticker, asked: wishes[0].created_at, reading };
   } catch {
@@ -423,7 +429,7 @@ export async function loadCompared(supabase: SupabaseClient, wanted: readonly st
     const [shown, over] = [found.slice(0, most), found.slice(most)];
     const isCompany = (one: CompanyRow | Waiting): one is CompanyRow => "id" in one;
     return {
-      companies: onList(companies), stored: await Promise.all(shown.filter(isCompany).map((company) => loadStored(db, company, quarterly))), waiting: shown.filter((one): one is Waiting => !isCompany(one)),
+      companies: onList(companies), stored: await withNewestCloses(supabase, await Promise.all(shown.filter(isCompany).map((company) => loadStored(db, company, quarterly)))), waiting: shown.filter((one): one is Waiting => !isCompany(one)),
       order: shown.map((one) => (isCompany(one) ? (one.ticker ?? one.id) : one.ticker)),
       unknown: wanted.filter((_, i) => each[i] === undefined), over: over.map((one) => one.ticker ?? (isCompany(one) ? one.name : "")),
     };
