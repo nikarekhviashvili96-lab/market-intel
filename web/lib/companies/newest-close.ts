@@ -83,7 +83,16 @@ export async function newestCloses(supabase: SupabaseClient, wanted: readonly Pr
 export const newestClose = async (supabase: SupabaseClient, ticker: string | null, counted: string | null, today?: string): Promise<NewestClose | null> =>
   (await newestCloses(supabase, [{ ticker, counted }], today)).get(ticker ?? "") ?? null;
 
-/** Whether the daily update can bring this ticker a price at all: a text a filter may hold, and not a series that is certainly in another
- *  currency than US dollars. Only then is "the price comes with the next update" true. */
-export const canBePriced = async (supabase: SupabaseClient, ticker: string | null): Promise<boolean> =>
-  ticker !== null && TICKER.test(ticker) && !(await notDollars(supabase, [ticker])).has(ticker);
+/** Whether the daily update can bring this ticker a price at all: a text a filter may hold, and a series the registry itself answers with, in US
+ *  dollars or with a currency that is not told. Only then is "the price comes with the next update" true: no row of it, or a registry that
+ *  cannot be read, is no ground for that promise. */
+export async function canBePriced(supabase: SupabaseClient, ticker: string | null): Promise<boolean> {
+  if (ticker === null || !TICKER.test(ticker)) return false;
+  try {
+    const { data, error } = await supabase.schema("core").from("series").select("id, currency").in("id", [ticker]);
+    if (error || !Array.isArray(data)) return false;
+    return (data as { id: string; currency: string | null }[]).some((row) => row.id === ticker && (row.currency === null || row.currency === undefined || row.currency === "USD"));
+  } catch {
+    return false;
+  }
+}
