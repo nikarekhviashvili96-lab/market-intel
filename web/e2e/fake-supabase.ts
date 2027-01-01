@@ -105,6 +105,13 @@ const DEMO_OBSERVATIONS = DEMO_TICKERS.flatMap(([ticker, , start, drift, , seed]
 const closeOn = (ticker: string, date: string) =>
   DEMO_OBSERVATIONS.filter((o) => o.series_id === ticker && o.observation_date <= date).at(-1)?.value ?? 1;
 const year = (n: number) => `${new Date().getUTCFullYear() - n}`;
+/** The date itself, or the Friday before a weekend. The demo lots' years move with the clock: a buy on a Saturday or Sunday
+ *  would carry Friday's close and enter on Monday, a gap the demo portfolio is not meant to have (seen on 2027-01-01). */
+const weekday = (date: string) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
 const DEMO_LOTS = [
   ["VOO", 900, `${year(8)}-03-01`],
   ["VOO", 400, `${year(3)}-06-15`],
@@ -113,7 +120,7 @@ const DEMO_LOTS = [
   ["IEUR", 1800, `${year(4)}-02-03`],
   ["EWJ", 1200, `${year(2)}-05-20`],
   ["BGEO.L", 900, `${year(3)}-04-14`],
-].map(([symbol, quantity, buy_date], i) => ({
+].map(([symbol, quantity, date]) => [symbol, quantity, weekday(String(date))]).map(([symbol, quantity, buy_date], i) => ({
   id: `00000000-0000-4000-8000-00000000010${i}`, portfolio_id: DEMO_PORTFOLIO, symbol, quantity,
   buy_price: closeOn(String(symbol), String(buy_date)), buy_date,
 }));
