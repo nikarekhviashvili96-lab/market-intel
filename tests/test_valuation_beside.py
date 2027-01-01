@@ -635,6 +635,50 @@ def test_an_average_filed_before_its_year_ended_or_with_no_place_for_the_day_is_
     assert bar["low"] is None and bar["reason"].startswith("The company's yearly figures and year-end closes handed to the calculation could not be read: The company's own years")
 
 
+# No count, so stage 1 stores no market value and no enterprise value of the year either (its `market_value` wants a count): the year's
+# bridge is then stage 1's own expression, net debt plus the three lines where a report gives them (D-791, the review of 7bc5cb50).
+def by_lines(year: int, net_debt: int | None = None, **lines: int) -> list[dict[str, Any]]:
+    """The rows of `with_averages`, the year without stage 1's two values; its net debt and lines of the reports in their place."""
+    rows = [row for row in with_averages() if (row["measure"], row["fiscal_year"]) not in (("enterprise_value", year), ("market_value", year))]
+    more = {**({} if net_debt is None else {"net_debt": net_debt}), **lines}
+    return [*rows, *({"measure": name, "fiscal_year": year, "period_end": f"{year}-12-31", "value": str(worth * M)} for name, worth in more.items())]
+
+
+def test_a_year_without_stage_1s_market_value_takes_net_debt_and_the_lines_a_report_gives() -> None:
+    # 2023 by hand: net debt 250, non-controlling interests 30, preferred shares 20, no redeemable interests filed: 300, the bridge of the table
+    # above. 150 a share times 100 million is 15,000; plus 300 is 15,300; over an EBITDA of 1,275 is 12
+    bar = field(asked(own=own_handed(by_lines(2023, 250, non_controlling_interests=30, preferred_shares=20)), counts=[]))["own_multiples"]
+    years = {one["fiscal_year"]: one for one in bar["figures"]["multiples"]["ev_to_ebitda"]["years"]}
+    assert (D(years[2023]["market_value"]["exact"]), D(years[2023]["bridge"]["exact"]), D(years[2023]["multiple"]["exact"])) == (15000, 300, 12)
+    assert (D(150) * 100 + 250 + 30 + 20) / 1275 == 12 and set(years) == {2021, 2022, 2023, 2024, 2025} and bar["reason"] is None
+    # more cash than debt, and no other line filed: the bridge is the net debt alone, below zero
+    cash = field(asked(own=own_handed(by_lines(2023, -480)), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]["years"][2]
+    assert (cash["fiscal_year"], D(cash["bridge"]["exact"]), D(cash["multiple"]["exact"])) == (2023, -480, (D(15000) - 480) / 1275)
+
+
+def test_without_net_debt_such_a_year_is_left_out_and_names_it() -> None:
+    ebitda = field(asked(own=own_handed(by_lines(2023, non_controlling_interests=30)), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert ebitda["left_out"] == [{"fiscal_year": 2023, "reason": "Missing: net debt of fiscal year 2023."}] and len(ebitda["years"]) == 4
+    empty = [{**row, "value": None} if row["measure"] == "net_debt" else row for row in by_lines(2023, 250)]  # stored, and without a value
+    assert field(asked(own=own_handed(empty), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]["left_out"] == ebitda["left_out"]
+
+
+def test_net_debt_makes_no_bridge_where_a_count_is_stored_or_stage_1_has_one_of_its_two_values() -> None:
+    # a stored count, and still no enterprise value: stage 1 left it out for a reason of its own (preferred shares without their amount)
+    counted = field(asked(own=own_handed(by_lines(2023, 250)), counts=COUNTS))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert counted["left_out"] == [{"fiscal_year": 2023, "reason": "Missing: enterprise value of fiscal year 2023; market value of fiscal year 2023."}]
+    rows = [row for row in with_averages() if (row["measure"], row["fiscal_year"]) != ("enterprise_value", 2023)]
+    rows.append({"measure": "net_debt", "fiscal_year": 2023, "period_end": "2023-12-31", "value": str(250 * M)})
+    one = field(asked(own=own_handed(rows), counts=[]))["own_multiples"]["figures"]["multiples"]["ev_to_ebitda"]
+    assert one["left_out"] == [{"fiscal_year": 2023, "reason": "Missing: enterprise value of fiscal year 2023."}]
+
+
+def test_where_stage_1_has_its_two_values_they_are_the_bridge_whatever_net_debt_says() -> None:
+    rows = [*with_averages(), *({"measure": name, "fiscal_year": 2023, "period_end": "2023-12-31", "value": str(999 * M)} for name in ("net_debt", "preferred_shares"))]
+    before, after = (field(asked(own=own_handed(given), counts=[]))["own_multiples"] for given in (with_averages(), rows))
+    assert after == before
+
+
 def test_without_a_count_and_without_the_average_the_year_stays_empty_and_says_what_is_missing() -> None:
     rows = [row for row in with_averages(**{"2024": 0}) if (row["measure"], row["fiscal_year"]) != ("weighted_shares_diluted", 2023)]
     rows = [{**row, "value": None} if (row["measure"], row["fiscal_year"]) == ("weighted_shares_diluted", 2022) else row for row in rows]

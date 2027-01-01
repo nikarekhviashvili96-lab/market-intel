@@ -98,10 +98,19 @@ NONE_LEFT = "No confirmed peer has this multiple. {what}."
 # that filing day, and the average is divided by every split after the close up to that day, however far away: COUNT_SLACK is for a count
 # of a day, which says how many shares there were near it, and has no meaning for an average of the year itself. An average without
 # its filing day is no count.
+# Such a year has no bridge of stage 1's either: its `market_value` wants a count too, and its `enterprise_value` with it. Where the
+# average stands in and stage 1 stores neither of the two for the year, the bridge is made here by stage 1's own expression
+# (ingest/companies/measures.json, `enterprise_value`): its stored `net_debt` of the year, plus non-controlling interests, redeemable
+# interests and preferred shares where a report gives them at the year's end. Without net debt the year is left out and named. Where
+# one of the two is stored, or a count is, nothing is made: stage 1 then left the other out for a reason of its own.
+# Known limit: a report that shows preferred shares without their amount leaves no stored row, so here it reads as "none filed";
+# stage 1 gives no enterprise value then. The site stores no mark of that for a past year.
 YEARS, FEWEST_YEARS = 5, 3
 CLOSE_SLACK, COUNT_SLACK = dt.timedelta(days=7), dt.timedelta(days=120)
 MOST_YEAR_ROWS, MOST_SPLITS = 80, 60
 AT_YEAR = {"enterprise_value": "enterprise value", "market_value": "market value"}
+NET_DEBT = {"net_debt": "net debt"}  # stage 1's measure of a fiscal year
+BRIDGE_LINES = ("non_controlling_interests", "redeemable_interests", "preferred_shares")  # lines of a report, at the year's end
 # in the order the entry falls back by: the name, stage 1's yearly measure, the lines of the last twelve months
 OWN: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
     "ev_to_ebitda": ("EV/EBITDA", "EBITDA", "ebitda", ("operating_income", "depreciation_amortisation")),
@@ -271,7 +280,7 @@ def read_own(raw: Any) -> Own | None:
         here = f"{where}, row {at}"
         averaged = isinstance(one, dict) and one.get("measure") == AVERAGE
         _keys(one, ("measure", "fiscal_year", "period_end", "value", *(("filed",) if averaged else ())), here)
-        if one["measure"] not in (*AT_YEAR, AVERAGE) and one["measure"] not in {measure for _, _, measure, _ in OWN.values()}:
+        if one["measure"] not in (*AT_YEAR, AVERAGE, *NET_DEBT, *BRIDGE_LINES) and one["measure"] not in {measure for _, _, measure, _ in OWN.values()}:
             raise NotADocument(f"{here} is of {one['measure']!r}, which is not asked for.")
         if type(one["fiscal_year"]) is not int or not 1900 <= one["fiscal_year"] <= 2200:
             raise NotADocument(f"{here} names no fiscal year.")
@@ -517,7 +526,9 @@ def own_multiple(own: Own, counts: tuple[tuple[dt.date, Decimal], ...], multiple
         stands_in = close is not None and count is None and average is not None and average > 0 and filed.get(year) is not None
         if stands_in:  # the year's own diluted average: of the year, in the shares of its filing day
             count = (end, average_at(average / MILLION, filed[year], own.splits, close.day))
-        missing = [YEAR_MISSING.format(name=said, year=year) for of, said in (*AT_YEAR.items(), (measure, name)) if value.get((of, year)) is None]
+        # no count and so no market value and no enterprise value of stage 1's: the year's bridge by stage 1's own expression
+        by_lines = stands_in and all(value.get((of, year)) is None for of in AT_YEAR)
+        missing = [YEAR_MISSING.format(name=said, year=year) for of, said in (*(NET_DEBT if by_lines else AT_YEAR).items(), (measure, name)) if value.get((of, year)) is None]
         if close is None:
             missing.append(YEAR_CLOSE.format(day=in_words(end), year=year))
         elif count is None:
@@ -529,7 +540,10 @@ def own_multiple(own: Own, counts: tuple[tuple[dt.date, Decimal], ...], multiple
         if figure <= 0:
             left.append({"fiscal_year": year, "reason": YEAR_NOT_ABOVE_ZERO.format(name=name, year=year) + "."})
             continue
-        of_year = (value[("enterprise_value", year)] - value[("market_value", year)]) / MILLION
+        if by_lines:
+            of_year = sum((worth for line in BRIDGE_LINES if (worth := value.get((line, year))) is not None), value[("net_debt", year)]) / MILLION
+        else:
+            of_year = (value[("enterprise_value", year)] - value[("market_value", year)]) / MILLION
         market = close.close * count[1]
         used.append({"fiscal_year": year, "year_end": end, "close_day": close.day, "close": close.close, "count_day": count[0], "count": count[1],
                      "count_note": AVERAGE_YEAR.format(year=year) if stands_in else None, "market_value": market, "bridge": of_year, "figure": figure, "multiple": (market + of_year) / figure})

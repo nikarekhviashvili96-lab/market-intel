@@ -51,8 +51,9 @@ export function ownOrigin(address: string): string | null {
 /** What the calculation needs of a company (ingest/valuation_inputs/document.py, `answer`): the stored document of its filings, passed on
  *  as it is, and the day's market, each a text or null. */
 export type StoredInputs = { document: unknown; market: Record<"close" | "close_day" | "risk_free" | "risk_free_day" | "today", string | null>; prices: HandedPrices | null; peers: HandedPeers | null; own: HandedOwn | null };
-/** The company's own past for its multiples of five fiscal year ends (beside.py, `read_own`): stage 1's yearly measures in dollars, the closes of the week up to each year end, every split since, and its own quarters. */
-export type HandedOwn = { years: { measure: string; fiscal_year: number; period_end: string; value: string | null }[]; closes: HandedClose[]; splits: [day: string, ratio: string][]; quarters: HandedQuarter[] };
+/** The company's own past for its multiples of five fiscal year ends (beside.py, `read_own`): stage 1's yearly measures in dollars, the closes of the week up to each year end, every split since, and its own quarters.
+ *  Among the years, from the reports themselves: the diluted average of a year in shares, with `filed`, the filing day of the report it was read from, and the lines stage 1 adds to net debt. */
+export type HandedOwn = { years: { measure: string; fiscal_year: number; period_end: string; value: string | null; filed?: string }[]; closes: HandedClose[]; splits: [day: string, ratio: string][]; quarters: HandedQuarter[] };
 /** A stored daily close as the calculation reads it (ingest/valuation_inputs/beside.py): the day, the close as quoted, and the ratio of a split on that day (1 on any other), each a text. */
 export type HandedClose = [day: string, close: string, split: string];
 /** The company's own stored daily closes, oldest first; null: they could not be read, or the company has no ticker. */
