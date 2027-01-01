@@ -91,3 +91,4 @@ status: living
 | 2026-12-30 15:03 +0400 | PLAN-0018 | draft → approved | docs/plans/PLAN-0018-companies-stage-2-valuation.md | — |
 | 2027-01-01 11:18 +0400 | SPEC-0027 | draft → approved | docs/specs/SPEC-0027-companies-stage-2-valuation.md | — |
 | 2027-01-01 16:19 +0400 | SPEC-0027 | draft → approved | docs/specs/SPEC-0027-companies-stage-2-valuation.md | — |
+| 2027-01-01 23:58 +0400 | SPEC-0027 | draft → approved | docs/specs/SPEC-0027-companies-stage-2-valuation.md | — |
