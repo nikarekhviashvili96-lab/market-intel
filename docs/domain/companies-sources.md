@@ -3,7 +3,7 @@ id: companies-sources
 type: domain
 title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills, New York University's industry data) and the US statutory tax rate, read on 2026-12-28 to 2026-12-30
 status: living
-updated: 2026-12-30
+updated: 2027-01-01
 related:
   - "[[SPEC-0027-companies-stage-2-valuation]]"
   - "[[intent]]"
@@ -406,6 +406,50 @@ and Boeing both axes. For the part outside the segments both use a member of the
 segments on `IntersegmentEliminationMember` beside the segment, as a positive number: they are no elimination to add.
 
 **Not verified:** quarterly files, older reports, and any other company.
+
+## 12. What was read for the return on new capital after year 10 and for the premium's own assumptions (2027-01-01)
+
+Read on 2027-01-01 by the sessions of the studies for [[SPEC-0027-companies-stage-2-valuation]] §4d (rule A) and
+§4g (the line on the premium). The number 12 is taken on purpose: the branch `valuation-suggestions` adds a
+section 11 on the stand-ins by industry, which is not on the main branch when this is written.
+
+**A return above the cost fades slowly; no speed is given.**
+
+- Aswath Damodaran, "Closure in Valuation: Estimating Terminal Value", chapter 12,
+  `https://pages.stern.nyu.edu/~adamodar/pdfiles/valn2ed/ch12.pdf`, page 11: "While, in principle, excess returns
+  in perpetuity are not feasible, it is difficult in practice to assume that firms will suddenly lose the
+  capacity to earn excess returns."
+- Aswath Damodaran, "Return on Capital (ROC), Return on Invested Capital (ROIC) and Return on Equity (ROE):
+  Measurement and Implications", July 2007,
+  `https://pages.stern.nyu.edu/~adamodar/pdfiles/papers/returnmeasures.pdf`, pages 56 to 63: "there is a
+  tendency, albeit slow, for the returns at companies to converge on industry averages"; page 63: "At best, mature
+  firms have earned 2-3% over their cost of capital over long periods and this should represent a cap on excess
+  returns in perpetuity."
+
+Neither names a speed. The halving every 5 years in the specification is our judgement, not a reading.
+
+**How high a return on capital goes.**
+
+- Jan Weber and Ellis Scharfenaker, University of Utah, Department of Economics, working paper 2022-03,
+  `https://www.econ.utah.edu/research/publications/2022_03.pdf`, page 11: "The 90th percentile constantly exceeds
+  the 30% ROIC mark for the full sample for all years"; page 10: without goodwill it stays below 60%.
+- Damodaran's table of returns by industry, `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/EVA.html`,
+  "Data used is as of January 2026": Tobacco 63.08%, Computers/Peripherals 44.76%, Household Products 34.42%,
+  Software (System & Application) 29.32%, the total market without financials 15.07%.
+
+The limit of 30% in the specification is our judgement, taken from this region. No source read names the highest
+return a large company kept for ten years.
+
+**What the source of the equity risk premium assumes.** The file behind the premium of 1 December 2026,
+`https://pages.stern.nyu.edu/~adamodar/pc/implprem/ERPDec26.xlsx`, sheet "Impl premium calculator": earnings grow
+15.891% a year for five years and then for ever at the Treasury rate of 4.96%; with "adjust the payout" the share
+paid out moves to 1 − 4.96 ÷ 19.445, where 19.445% is the mean return on equity of ten years. So its 4.62% holds
+a return of 19.4% on new equity for ever, against an implied cost of equity of 9.58%. The terms of his pages: §8
+and §9.
+
+**Not verified:** each text was read at one address and compared with no second one; the quotations were checked
+against the copies the study saved, not opened again for this section; studies that measure the speed of the fall
+(Fama and French 2000; McKinsey's long-term look at returns) were not reached and are not used.
 
 ## What this file does not hold
 

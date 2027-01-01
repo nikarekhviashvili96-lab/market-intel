@@ -87,7 +87,10 @@ One user: the owner, signed in, on a laptop or a phone.
   firm as the headline; peer multiples and the economic-profit reading beside it as checks; Bear, Base and Bull;
   today's stored price, the difference, what the price implies; four sliders; a sensitivity table; warnings; the
   number line of block 1 ("our value beside the price") and the Compare angle "our value against the price", both
-  last and first to fall (PLAN-0018).
+  last and first to fall (PLAN-0018). Since 2027-01-01 also: a stand-in for every assumption the company's own
+  history cannot give (§4n), and one rule of the reading of quarters, a figure that a later report gives
+  differently (§4o), which belongs to stage 1's figures and stands here because the owner approved it with the
+  valuation's rules and the valuation's multiples use what it fills.
 - **Out, with the reason:**
   - banks, insurers and other financial companies — after stage 2, "with their own method: residual income on tangible
     book, no WACC, no EBITDA" (owner, 2026-12-28);
@@ -115,7 +118,7 @@ One user: the owner, signed in, on a laptop or a phone.
 | REQ-2707 | **The cost of capital** is built from the risk-free rate, the equity risk premium, beta, the cost of debt, the tax rate and the weights exactly as §4c defines them, and the page shows each of the six with its source, the date of the figure and the date we read it. A source whose terms are not recorded in `docs/domain/` is not used. | G20, G16 | must |
 | REQ-2708 | **The terminal value** follows §4d: the suggested growth for ever is the lower of the risk-free rate and 3% (owner, 2026-12-30), and the reinvestment it needs follows from the return on new capital. Its suggestion is the cost of capital, except for a company with at least five yearly returns of its own whose middle is above that cost: there it starts higher and the part above the cost halves every 5 years (§4d, rule A; owner, 2027-01-01). The owner can change both (REQ-2723); a growth for ever at or above the cost of capital is refused in words, and one above the lower of the risk-free rate and 3% is allowed with a warning (§4m). The share of the firm's value that the terminal value makes up is shown beside the value, always. | G20 | must |
 | REQ-2709 | **The bridge** from the value of the firm to the value of one share follows §4f and is shown line by line with each amount's source and date: non-operating assets added; borrowings with finance leases, preferred shares and non-controlling interests taken off; operating leases counted once; the diluted number of shares with its date; several classes of shares named. The lines add up to the cent. | G20, G16 | must |
-| REQ-2710 | **Bear, Base and Bull** follow the rule of §4e: each driver's Bear and Bull value comes from the company's own history by a rule that is shown; the owner can change each of the three by itself (REQ-2726). No probability is shown or used, no expected value is made, and the three are shown under their own names whatever order their values come out in (Bull below Base, Bear above Base, any other), with one line of reason chosen by code (§4e). | G20 | must |
+| REQ-2710 | **Bear, Base and Bull** follow the rule of §4e: each driver's Bear and Bull value comes from the company's own history by a rule that is shown, or, around a stand-in, by §4n; the owner can change each of the three by itself (REQ-2726). No probability is shown or used, no expected value is made, and the three are shown under their own names whatever order their values come out in (Bull below Base, Bear above Base, any other), with one line of reason chosen by code (§4e). | G20 | must |
 | REQ-2711 | **The price and what it implies.** Beside the three values stand the latest stored close with its date and source, and for each value the difference in percent (§4g). One sentence in a fixed form says which value of one driver, the others held at Base, makes our value equal the price; the owner can choose which driver. Where no value of that driver gives the price, the page says so and shows the values at both ends of the range. | G20 | must |
 | REQ-2712 | **Sliders.** Revenue growth, operating margin, sales to capital and cost of capital each have a slider on the main view, with the suggestion marked on it and a switch Bear · Base · Bull that says whose sliders they are (§4m, rule 8); every other input is changed under "Assumptions" (REQ-2721 to REQ-2725). After a change every shown number comes from one new calculation; while it runs the old numbers are visibly not current, and when it fails they are removed with one line of reason. | G20 | must |
 | REQ-2713 | **Sensitivity.** A table of the Base value per share for five costs of capital against five terminal growth rates (§4g), from the same engine in the same call; the cell nearest the price is marked. | G20 | should |
@@ -212,7 +215,7 @@ this specification, approved by the owner.
   number of firms and date and the warning "The margin target is not from this company's own history". That page gives
   a reference, "not a level" (§8): it is the whole group added up. Which of the page's columns is the operating margin
   before tax, not adjusted for research or leases, is read and named in PLAN-0018 T0 — **not verified** today, when
-  only the gross-margin column is used by the playbooks. With fewer than three yearly margins, with no group named,
+  only the gross-margin column is used by the playbooks. With fewer than three yearly margins, with no group confirmed,
   or with a group whose row is not above zero, the next step of §4n's order stands in (owner, 2027-01-01; until then
   the owner set the slider).
 - **Sales to capital, S.** The series: revenue ÷ the average of opening and closing invested capital of the year
@@ -269,9 +272,15 @@ measured alike. The value of these investments is still added in the bridge, onc
 - *"Every year"* means the balance sheets in use: those behind the newest five yearly values of sales to capital
   and of the return on capital (§4d), which are the five fiscal years and the one before them, six balance sheets;
   fewer where fewer are stored.
-- *The amount is reported in every one of them:* nothing changes. In each year invested capital = net operating
-  assets − (long-term investments − equity-method investments), and step 3 of the bridge adds year 0's long-term
-  investments less its equity-method investments.
+- *The amount is reported in every one of them:* nothing changes, in either of the two earlier cases. Where the
+  income is **proven outside** operating income, the whole line still leaves capital in every year and is still
+  added in the bridge. Where it is inside or cannot be told, in each year invested capital = net operating assets
+  − (long-term investments − equity-method investments), and step 3 of the bridge adds year 0's long-term
+  investments less its equity-method investments. The owner's rule concerns only years that are not reported.
+- *When the rule switches back:* as soon as every balance sheet in use has the amount. A company that begins to
+  report it in one year returns to the earlier measure when the sixth balance sheet with an amount is stored
+  (Microsoft, whose first is of fiscal 2024: with the report of fiscal 2029); its sales to capital then moves once,
+  and the sentence on the page leaves.
 - *The amount is missing in any of them:* it is separated in **none**, year 0 and the bridge included. In every
   year in use invested capital = net operating assets − the whole line of long-term investments, and step 3 adds
   the whole line of year 0, once, the equity-method investments inside it included. One sentence stands at sales
@@ -319,7 +328,7 @@ dollars.
 | Cost of equity, kₑ | kₑ = r_f + β × ERP | from the three above | — |
 | Cost of debt before tax, k_d | k_d = r_f + the default spread of the synthetic rating that the table gives for the company's interest cover (operating income ÷ interest expense of year 0, stage 1's `cover`) | **Decided by the owner (answer 8):** the table "Ratings, Interest Coverage Ratios and Default Spread", part "For large non-financial service firms", data "as of January 2026" ([[companies-sources]] §9); for example a cover above 8.5 gives Aaa/AAA and 0.40%. Where "large" ends the page does not say (**not verified**); the page names which part was used | Operating income zero or below: the table would say "D" for a company that is merely in a bad year, so it is not used. The stand-in is the **higher** of (a) the effective rate, interest expense ÷ average borrowings of year 0, and (b) the risk-free rate plus the table's spread for Baa2/BBB (1.11% in January 2026): old cheap debt can make (a) fall below the risk-free rate, and no company borrows below it. The page says which of the two was used. Borrowings but no stored interest line: (b), with a warning. No borrowings: D = 0 and k_d is not needed |
 | Tax rate for the interest shield, τ_m | The US statutory rate, 21% | [[companies-sources]] §7, read 2026-12-29; federal only, state taxes are not in it | — |
-| E | The market value of the shares: stage 1's `market_value` (the stored close × the count of shares, with stage 1's rule against one class passing for the whole company) | Closes: the site's stored closes ([[yahoo-company-data]]: an unofficial service, personal use; the page is the owner's alone). Shares: the filing's cover | Empty market value: the diluted weighted average shares of the latest report × the close stands in, with the warning of §4f |
+| E | The market value of the shares: stage 1's `market_value` (the stored close × the count of shares, with stage 1's rule against one class passing for the whole company) | Closes: the site's stored closes ([[yahoo-company-data]]: an unofficial service, personal use; the page is the owner's alone). Shares: the filing's cover | Empty market value: the diluted weighted average shares of the latest report × the close stands in, with the warning of §4f. On purpose the **newest** report and not year 0's: E is the market value on the day of the price, while step 10 of §4f divides the equity of the balance-sheet day and takes year 0's count; the two are kept apart |
 | D | Borrowings with finance leases at the end of year 0, at book value (stage 1's `borrowings`) | the stored line, with its filing | Book value stands for market value: a stated limit. Operating lease liabilities are **not** in D (§4f) |
 
 **The premium stays the source's** (owner, 2027-01-01: "The premium of the source stays. With B our values would
@@ -373,29 +382,37 @@ for years does not lose that on one day. So, in the suggestion:
    (§4b). A year has no value where a part is missing or that average is at or below zero. The series is the
    newest unbroken run of such values, at most five.
 2. *Who qualifies,* case by case: the series has **five** values, and their middle (the third) is above the cost
-   of capital in use in that case. With four values or fewer, or a middle at or below the cost: R = the cost of
-   capital, exactly as before.
+   of capital in use in that case, and growth for ever in that case is not below zero. With four values or fewer,
+   or a middle at or below the cost, or growth for ever below zero: R = the cost of capital, exactly as before.
+   (With growth for ever below zero the firm takes capital out, and a higher return on it would *lower* the value;
+   the rule is about new investment, so it is not used there. §9a, point 3.) **A jump by design:** a company with
+   four returns gets nothing of the rule and with its fifth gets all of it; in the study of 2027-01-01 the rule was
+   worth about 6% to a company like Walmart (its Base about 40.25 without and 42.77 with). The page says how many
+   returns a company has (§4m).
 3. *The start,* R₀ = the lowest of three: that middle; the return the forecast itself shows in year 10, EBIT(10) ×
-   (1 − τ(10)) ÷ IC(9), of that case; and **30%**. If R₀ comes out at or below the cost of capital (the forecast's
-   year 10 earns no more than its cost), the rule is not used and R = the cost of capital: a return never starts
-   below its cost and rises.
-4. *The fall.* In year 10 + k (k = 1, 2, 3, …) new capital earns R(k) = WACC + (R₀ − WACC) × 0.5^(k ÷ 5): the part
-   above the cost halves every 5 years. R(5) is half way, R(10) a quarter above the cost.
+   (1 − τ(10)) ÷ IC(9), of that case; and **30%**. Where IC(9), the capital at the start of year 10, is at or
+   below zero, that return does not exist and is left out: R₀ is the lower of the other two, and the field's
+   sentence says so. If R₀ comes out at or below the cost of capital (the forecast's year 10 earns no more than its
+   cost), the rule is not used and R = the cost of capital: a return never starts below its cost and rises.
+4. *The fall.* In year 10 + k (k = 1, 2, 3, …) new capital earns R(k) = WACC + (R₀ − WACC) × 0.5^((k − 1) ÷ 5).
+   In words: year 11, the first year after the forecast, earns R₀ itself; year 16 earns the cost plus half of the
+   part above it; year 21 the cost plus a quarter; and so on, the part above the cost halving every 5 years.
 5. *The terminal value.* Profit still grows at g_T for ever: NOPAT(10 + k) = NOPAT(11) × (1 + g_T)^(k − 1), and
    FCFF(10 + k) = NOPAT(10 + k) × (1 − g_T ÷ R(k)). No closed form exists, so it is a sum:
    TV(10) = Σ, k = 1 to 200, of FCFF(10 + k) ÷ (1 + WACC)^k, plus the rest after year 210, where the return is
    taken as the cost itself: NOPAT(11) × (1 + g_T)^200 ÷ WACC ÷ (1 + WACC)^200. (After 200 years the part above the
    cost is one part in a million million of what it was.) TV(10) is then discounted as before (§4e). Growth for ever, its
    suggestion, its refusal at or above the cost of capital and its warnings are unchanged; R(k) is always above the
-   cost and so above g_T.
+   cost and so above g_T. The same sum with R₀ = WACC gives NOPAT(11) ÷ WACC exactly (identity 14).
 
-**What is a judgement here, not a measurement:** the 5 years of the halving, the 30%, and the five years of
-history asked for. Two texts of the premium's own source support a slow fall; none names a speed. 30% is about
-what the best tenth of companies earn on capital when bought businesses are counted at their full price (Weber and
-Scharfenaker, University of Utah, working paper 2022-03, page 11); above it a return is mostly the sign of a
-company that holds almost no capital, and a new dollar cannot be invested at such a rate. In the study of
-2027-01-01 the limit moved a value by 1 to 2% between 25% and 40%, and the halving time by about 3% either way
-between 2 and 10 years.
+**Three judgements, not measurements:** the 5 years of the halving, the 30%, and the five years of history asked
+for. What was read, with address and page, stands in [[companies-sources]] §12. In short: two texts of the
+premium's own source say that a return above the cost fades slowly and not on one day, and neither names a speed,
+so the 5 years are ours. One working paper finds that the best tenth of US companies earn about 30% on capital
+when bought businesses are counted at their full price; we take that as a limit because we judge that a higher
+measured return mostly shows a company that holds almost no capital; no source read names the highest return a
+large company kept for ten years. In the study of 2027-01-01 the limit moved a value by 1 to 2% between 25% and
+40%, and the halving time by about 3% either way between 2 and 10 years.
 
 **How it goes with everything else.**
 
@@ -405,9 +422,10 @@ between 2 and 10 years.
 - *Bear, Base and Bull:* each case has its own cost of capital in use and its own forecast, so each has its own
   test, its own R₀ and its own terminal value. One case can qualify and another not; the page says so per case.
 - *The cost of capital set directly* (§4m, rule 2) is "the cost of capital in use" in points 2 to 5.
-- *The sensitivity table* (§4g): each row is one run with that row's cost set directly, so the test, R₀ and the fall
-  are made anew against the row's cost; along a row the returns R(k) stay the row's and only g_T moves. The cell at
-  Base's cost and Base's growth is the Base value, to the cent.
+- *The sensitivity table* (§4g): **each cell is a whole run of its own**, with that cell's cost set directly and
+  that cell's growth for ever; the test, R₀ (the forecast's year 10 moves with the growth of years 6 to 10) and the
+  fall are made anew in each. So typing a cell's cost and growth gives the cell's value to the cent, and the cell
+  at Base's cost and Base's growth is the Base value.
 - *What the price implies* (§4g) and *the "as if" runs* (§4l): each tried value is one whole run, with R₀ made anew
   from that run's year 10. The implied driver put back gives the price (identity 7).
 - *Economic profit* (§4i): the terminal part is TV(10) − IC(10), with this TV(10); the two methods agree as before
@@ -419,17 +437,18 @@ between 2 and 10 years.
 205.6395; the forecast's last year earns 199.65 ÷ 605 = 33.0%):
 
 - *(A1) five own returns of 12, 18, 21, 24 and 40%:* the middle, 21%, is above 9%; R₀ = the lowest of 21%, 33.0%
-  and 30% = 21%. R(1) = 9% + 12% × 0.870551 = 19.4466%, R(2) = 18.0943%, R(3) = 16.9170%. The first three years
-  after the forecast: NOPAT 205.640, 211.809, 218.163; reinvestment 31.724, 35.118, 38.688; free cash flow 173.916,
-  176.691, 179.475; present values 159.556, 148.718, 138.588. The 200 years add up to 2,533.412 and the rest is
-  0.028: TV = **2,533.439**, present value 1,956.280; value of the operating assets 2,275.706 at year end and
-  2,375.907 mid-year; **20.26** a share. By economic profit: 500 + 333.315 (the present value of 120.0, 132.0
-  and 145.2) + (2,533.439 − 665.5) × 0.772183 = 2,275.706.
-- *(A2) the middle is 52%:* R₀ = 30%, the limit. TV = **2,628.235**; **21.02** a share.
+  and 30% = 21%. The first year after the forecast earns R(1) = 21%; R(2) = 9% + 12% × 0.870551 = 19.4466%;
+  R(3) = 9% + 12% × 0.757858 = 18.0943%. Those three years: NOPAT 205.640, 211.809, 218.163; reinvestment 29.377,
+  32.675, 36.171; free cash flow 176.262, 179.133, 181.992; present values 161.709, 150.773, 140.531. The 200 years
+  add up to 2,555.665 and the rest is 0.028: TV = **2,555.693**, present value 1,973.464; value of the operating
+  assets 2,292.890 at year end and 2,393.848 mid-year; **20.44** a share. By economic profit: 500 + 333.315 (the
+  present value of 120.0, 132.0 and 145.2) + (2,555.693 − 665.5) × 0.772183 = 2,292.890.
+- *(A2) the middle is 52%:* R₀ = 30%, the limit; R(1) = 30%, R(2) = 27.2816%, R(3) = 24.9150%. TV =
+  **2,653.355**; **21.23** a share.
 - *(A3) the middle is 8%, or only four returns exist:* the rule is not used; R = 9%; TV = 205.6395 ÷ 9% =
   **2,284.883**; **18.26** a share.
 - *(A4) the owner types a return of 12%:* the example as it stands in §4k, TV 2,570.494 and **20.56**, whatever the
-  history; typed 21% it is 2,937.707 and **23.52**, against 20.26 when 21% is only the start.
+  history; typed 21% it is 2,937.707 and **23.52**, against 20.44 when 21% is only the start.
 
 **The share shown:** PV(TV) ÷ the value of the operating assets, in percent, beside the value. Above 75% it is a
 warning (§4j).
@@ -500,8 +519,9 @@ Neither company has been loaded yet: **not verified** ([[companies-first-compari
 **A share count that is not stored** (owner, 2027-01-01: "The diluted average of the same year for a missing share
 count is allowed, because it is the company's own figure"). Where no count of the cover, and no other dated count,
 is stored for a fiscal year — not only where stage 1 refused one — the diluted weighted average number of shares
-of **that same fiscal year** is used in its place: in step 10 (with no further dilution ratio, it is diluted
-already), in E of §4c, and in the company's own multiples of past years. It is put across a later split as every
+of **that same fiscal year** is used in its place: in step 10, for year 0 (with no further dilution ratio, it is
+diluted already), and in the company's own multiples of each past year. E of §4c keeps its own rule, the newest
+report's diluted average, because it is of the day of the price. It is put across a later split as every
 count is. Each place says so in one sentence: "No share count is stored for {year}; this is the diluted average
 of that year, the company's own figure." A stored count always wins, and the two are never mixed without the
 mark. Where the diluted average is missing too, the place stays empty (§4n, "Facts"). By hand: equity 1,000 at the
@@ -529,11 +549,14 @@ with a cover count of 100 and a ratio of 1.02 stored it would be the same 102 an
   terminal growth at the Base (the lower of the risk-free rate and 3%) and four steps of half a point below it — with a
   risk-free rate of 4.96%: 3.0%, 2.5%, 2.0%, 1.5%, 1.0%; with one of 2.40%: 2.4%, 1.9%, 1.4%, 0.9%, 0.4% — so that no
   column is above the Base. **Each row counts as the slider counts** (owner, 2026-12-31): its cost of capital is one set
-  directly (§4m, rule 2), and the return on new capital follows it, unless the owner has set that return; then the
-  owner's stays. A cost or a growth for ever beside Base's is rounded to the two digits shown and calculated at exactly
+  directly (§4m, rule 2), and the return on new capital is made anew by §4d against that cost (until 2027-01-01:
+  "follows it"), unless the owner has set that return; then the owner's stays. A cost or a growth for ever beside Base's is rounded to the two digits shown and calculated at exactly
   that, so that typing the number of a row gives the row's value; the row of Base keeps all its digits. On the page a cost
-  typed, or reached with the slider, that equals the parts' cost as shown is not taken as the owner's own: it is Base. In the columns of a row the return stays the row's, so that growth matters in the columns beside the
-  Base's. The bar of the cost of capital and growth for ever in the football field, "one input at a time" and every
+  typed, or reached with the slider, that equals the parts' cost as shown is not taken as the owner's own: it is Base. **Each cell is a whole run of its own** (2027-01-01, in place of "in the columns of a row the return
+  stays the row's"): the cell's cost set directly, the cell's growth for ever, and the return on new capital made
+  anew by §4d for exactly that run; so a cost and a growth typed by the owner give the cell's value to the cent.
+  Where rule A is not used the return is the cell's cost, and growth after year 10 then matters only through year
+  11's profit and the path of years 6 to 10 (§4d). The bar of the cost of capital and growth for ever in the football field, "one input at a time" and every
   other place that moves the cost of capital follow the same rule: the same assumptions give the same value everywhere,
   to the cent.
   Base growth stands at the edge of the table, not in its middle, because the table shows no growth above the Base:
@@ -547,8 +570,9 @@ with a cover count of 100 and a ratio of 1.02 stored it would be the same 102 an
   Treasury rate the source solved against, and its ten-year average return on equity. The engine values the index
   as §4b and §4d value a company: the source's growth for five years; in years 6 to 10 growth steps to the lower of
   that Treasury rate and 3%, and the share of earnings paid out steps to what year 11 needs; after year 10 new
-  money earns as §4d says (rule A asked of the index with the source's average return on equity in place of a
-  middle of five, and no "year 10" test; see §9a, point 1). The premium is the one that makes this value equal the
+  money earns as §4d says: rule A asked of the index, with the source's ten-year average return on equity in place
+  of a middle of five, the cost of equity in place of the cost of capital, no "year 10" test, and **the same limit
+  of 30%** (the average was 19.4% in December 2026, so the limit did not bind); see §9a, point 1. The premium is the one that makes this value equal the
   index's level, found to a hundredth of a point; it is a premium over the Treasury rate it was solved against,
   as the source's own is. Base is then calculated once more with this premium in place of the source's, everything else
   as Base.
@@ -557,8 +581,11 @@ with a cover count of 100 and a ratio of 1.02 stored it would be the same 102 an
   input of the month is missing or older than 45 days: "With a premium worked out under our own rules: not
   available ({what is missing})."
   *For size only, from the study of 2027-01-01, not from the engine:* on the source's file of 1 December 2026 the
-  premium came out at 3.07% with new money at its cost and 3.61% with the slow fall, against the source's 4.62%;
-  how the source's five years are laid onto our ten moves it between about 0.9% and 3.1%.
+  premium came out at 3.61% with the slow fall, which is what the line shows, and at 3.07% with new money at its
+  cost, against the source's 4.62%. The range of about 0.9% to 3.1% belongs to the variant **without** the slow
+  fall: it is how far that 3.07% moves with the way the source's five years of growth are laid onto our ten; the
+  same range with the slow fall was not worked out. The study's 3.61% was made before the formula of §4d, point 4,
+  was written as it now stands, and is not checked against it.
 
 ### 4h. Inputs that stage 1 does not yet store
 
@@ -703,10 +730,11 @@ value 5,299.350, the value of the operating assets 4,128.163 at year end and 4,3
 13. **The proof of a request:** the calculation service answers the same inputs with the same numbers as the engine
     called directly, and gives no number to a request with no proof, a wrong proof or one older than its limit.
 14. **Rule A at its edges** (§4d). With R₀ equal to the cost of capital the sum gives EBIT(10) × (1 + g_T) ×
-    (1 − τ_T) ÷ WACC, identity 6's value, to one part in a billion; with growth for ever of zero the terminal value
-    does not depend on R₀; a higher R₀ never lowers the value when g_T is above zero; the value lies between the
-    value at R = WACC and the value at R = R₀ held for ever (18.26 and 23.52 around 20.26 in example A1); DCF and
-    economic profit agree as in identity 2.
+    (1 − τ_T) ÷ WACC, identity 6's value, to one part in a billion; the first year after the forecast earns R₀
+    itself, and the sixth exactly half way between R₀ and the cost; with growth for ever of zero the terminal value
+    does not depend on R₀; with growth for ever below zero the rule is not used; a higher R₀ never lowers the value
+    when g_T is above zero; the value lies between the value at R = WACC and the value at R = R₀ held for ever
+    (18.26 and 23.52 around 20.44 in example A1); DCF and economic profit agree as in identity 2.
 15. **A stand-in never enters silently** (§4n): in every answer of the engine, each input whose value came from
     step 2 or 3 of the order carries its sentence "Weak: …", and so does every case that uses it; an input from the
     company's own figures carries none; a financial company's answer holds no suggestion at all.
@@ -799,7 +827,7 @@ fixed form; a word in braces is a slot filled by code. Source and date are those
 | `debt_weight`, `equity_weight` | Weight of debt, weight of equity | A | shared | % of capital | §4c: borrowings at book value and the market value of the shares | "Debt of {D} at book value and shares worth {E} at the close of {date}." | both set and not adding to 100.0%: "The weights of debt and equity add up to {sum}%, not 100%." | debt 0% to 80%; a weight below 0 is warned of |
 | `tax_start`, `tax_end` | Tax rate on operating profit, year 1; year 10 and after | A | shared | % | §4b: stage 1's `tax_rate_used` of year 0, with that rule's own reason; 21% | "This year's rate of tax on profit ({why})." (none stored: "Weak: the company's own figures give no usable value, so this is the US statutory rate.") / "The US statutory rate, reached in equal steps by year 10." | none | 0% to 40% |
 | `growth_forever` | Growth for ever, after year 10 | A | shared | % a year | §4d: the lower of the risk-free rate and 3% | "The lower of the risk-free rate ({rate}) and 3%: no company outgrows the economy for ever." With the cost of capital set directly the sentence goes on: "The risk-free rate still sets this suggestion, although the parts are not used for the cost of capital." | at or above the cost of capital in use: "Growth for ever of {g}% is at or above the cost of capital of {w}%: the value would be without limit. Lower the growth or raise the cost of capital." | −2% to the lower of the risk-free rate and 3%; and a warning when it is within one point of the cost of capital |
-| `return_new_capital` | Return on new capital, after year 10 | A | shared | % a year | §4d: the cost of capital in use; for a case that rule A reaches, the start R₀, shown with the returns of years 15 and 20. A value of the owner's is held for ever and does not fall | "New investment earns exactly its cost: growth after year 10 adds no value." — only where that is so. Under rule A: "Starts at {r}%, the lowest of this company's own middle return of five years ({m}%), the forecast's year 10 ({y}%) and the limit of 30%; the part above the cost of capital ({w}%) halves every 5 years. The 5 years and the 30% are judgements." With fewer than five returns: "… earns exactly its cost: this company has {n} yearly returns of its own, and the slow fall asks for five." | exactly 0 while growth for ever is not 0: "With a return on new capital of 0% the investment that growth needs has no value: set a return, or a growth for ever of 0%." (the one case where the formula g ÷ R has no result) | from the cost of capital to twice it; below the growth for ever the warning reads "A return of {r}% does not pay for growth of {g}%: the firm would invest more than it earns, for ever." |
+| `return_new_capital` | Return on new capital, after year 10 | A | shared | % a year | §4d: the cost of capital in use; for a case that rule A reaches, the start R₀, which year 11 earns, shown with the returns of years 16 and 21 (half and a quarter of the part above the cost). A value of the owner's is held for ever and does not fall | "New investment earns exactly its cost: growth after year 10 adds no value." — only where that is so. Under rule A: "Starts at {r}%, the lowest of this company's own middle return of five years ({m}%), the forecast's year 10 ({y}%) and the limit of 30%; the part above the cost of capital ({w}%) halves every 5 years. The 5 years and the 30% are judgements." With fewer than five returns: "… earns exactly its cost: this company has {n} yearly returns of its own, and the slow fall asks for five." | exactly 0 while growth for ever is not 0: "With a return on new capital of 0% the investment that growth needs has no value: set a return, or a growth for ever of 0%." (the one case where the formula g ÷ R has no result) | from the cost of capital to the larger of twice it and 30% (so that rule A's own suggestion never warns); below the growth for ever the warning reads "A return of {r}% does not pay for growth of {g}%: the firm would invest more than it earns, for ever." |
 | `cash`, `long_term_investments`, `debt`, `pension_deficit`, `preferred_shares`, `minority_interests` | the bridge's lines of §4f (steps 2, 3, 4, 6, 7, 8) | A | shared | million dollars | the stored figure of year 0's balance sheet, by §4f | "{Line} in the balance sheet of {date} ({filing})." or "Not counted: the line could not be read." | none | from half to twice the suggestion; below 0 the warning names the line |
 | `share_count` | Diluted shares | A | shared | million | §4f, step 10 | "{count} shares on the cover of the report of {date}, times {ratio} for options and awards." | at or below 0: "The number of shares must be above zero." | from 0.8 to 1.2 times the suggestion |
 | `timing` | When in the year cash arrives | A | shared | one of two words | middle of the year (§4e) | "Cash comes in through the year, so each year's cash is counted from its middle." | any other word | — |
@@ -826,7 +854,7 @@ values on the page then stay those of the last accepted state, marked as such. A
    change to a part is kept; it does not move the value at the balance-sheet day, unless a risk-free rate below 3%
    moves the suggested growth for ever, and it moves the value on the day of the price a little, through the carrying
    alone. Where a part is missing, the rate set directly carries the value, and the line says so. The return on new
-   capital follows the rate set directly unless the owner has set that return (§4d). Clearing `wacc_direct` returns to
+   capital is made anew by §4d against the rate set directly, unless the owner has set that return. Clearing `wacc_direct` returns to
    the parts.
 3. *The weights.* Setting one of the pair makes the other follow as 100% less it, marked "follows". Only when both
    are set by the owner (or stand in an address) must they add to 100.0%, to one decimal; otherwise the refusal of the
@@ -1139,10 +1167,10 @@ EBITDA), and the figure says so. Tesla's net income of the fourth quarter of 202
 | AC-2729 | Given the owner, a viewer and nobody signed in / When the owner saves a case, saves it again under the same name, puts it away, and opens the first after the risk-free rate, the cash of a newer report and the rules' version have changed; and the others ask for it / Then two rows exist and none was changed; the list shows the newest; the opened case is calculated anew, beside today's suggestion, with "Since you saved this on …" naming exactly the three things that changed; a row holds the owner's values, the stored figures and held source values with their documents and dates, the close and the versions, and no number the engine calculated by a rule (no suggested growth, margin or WACC, no value per share); the row is read only through `ownerOnly()` and the cache test finds it kept nowhere between requests; at 20 names a new name is refused while putting away and bringing back still work; a saved id that is no longer an input is named and not used; a viewer and nobody read 0 rows; no role can update or delete; the address holds the case's id and no name | You save a case, come back another day, open it and read what has changed since | database access tests; a test that builds a row from an engine answer and fails on any key or number of that answer beyond the allowed ones; the cache test of [[REVIEW]]; page tests |
 | AC-2730 | Given invented companies: one with two growth rates; one with five loss margins and a confirmed group (examples a and b of §4n); one with a confirmed group whose row is missing; one with no confirmed group; one with no stored tax rate; one whose own sales to capital has the middle 39.13, one 9.9, one 10.0 and one at or below zero; a bank / When the suggestions are made / Then the first takes the group's growth and the Bear and Bull of example (c) or (d); the second gives margins of 7.95, 8.65 and 9.35%, and 4.0, 8.0 and 12.0% where "half" binds; the third takes the market's row and the sentence of step 3; the fourth a beta of 0.90 and the fifth a tax rate of 21%, each with its own sentence; sales to capital is 10 with the sentence "… above the rule's limit of 10; 10 is used." and no "Weak:", 9.9 and 10.0 as they are with no sentence, and the group's figure with "Weak:" for the last; Bear, Base and Bull come out for every one but the bank, which gets no suggestion at all; each "Weak:" sentence stands at the field and at the result of each case that uses it, and leaves the case in which the owner sets the input; no company's price is an argument of any rule | On Boeing you read "Weak: …" beside the margin and under each of the three values; on Apple you read that 10 is used | engine tests, one per row of §4n's table and per example (identity 15); a test that the functions of the rules take no price; page test of the two places of the sentence |
 | AC-2731 | Given invented companies that lack, one each, borrowings, cash, the share count with and without a diluted average of the year, revenue of year 0, an amount of preferred shares / When the valuation is asked / Then each shows an empty field with the sentence that names the fact and its period, and no value per share, with "No value: {fact} is missing."; no average stands in; the company without a count but with the diluted average of the same fiscal year gets its value (1,000 ÷ 102 = 9.80) with the sentence "No share count is stored for {year}; this is the diluted average of that year …", and a stored count beats the average | On Alphabet you read that the share count is the diluted average of the year | engine tests, one per fact; page test |
-| AC-2732 | Given the second hand example and the cases A1 to A4 of §4d; R₀ equal to the cost; growth for ever of zero; Bear qualifying and Bull not; a cost set directly above the middle return; a sensitivity table and an implied growth for a qualifying company / When the terminal value is made / Then TV is 2,533.439 (20.26 a share) with a middle of 21%, with R(1) to R(3) of 19.4466, 18.0943 and 16.9170%; 2,628.235 (21.02) at the limit of 30%; 2,284.883 (18.26) with a middle of 8% and with four returns; 2,570.494 (20.56) with the owner's 12%, held for ever; identity 14 holds; DCF and economic profit agree; each case carries its own start and its own sentence; with the cost set above the middle the rule is not used; the table's cell at Base's cost and growth equals Base to the cent, and the implied growth put back gives the price to half a cent; the field's sentence names the three candidates, the cost, and the words "are judgements" | Under "Assumptions" you read where the return starts and that it halves every 5 years; you type your own return and it stays for ever | engine tests with these numbers; page test of the sentence |
+| AC-2732 | Given the second hand example and the cases A1 to A4 of §4d; R₀ equal to the cost; growth for ever of zero; Bear qualifying and Bull not; a cost set directly above the middle return; a sensitivity table and an implied growth for a qualifying company / When the terminal value is made / Then TV is 2,555.693 (20.44 a share) with a middle of 21%, with R(1) to R(3) of 21.0000, 19.4466 and 18.0943%, the first year after the forecast earning the start itself; 2,653.355 (21.23) at the limit of 30%; 2,284.883 (18.26) with a middle of 8%, with four returns, and with growth for ever below zero; where the capital at the start of year 10 is at or below zero the start is the lower of the middle and 30%; 2,570.494 (20.56) with the owner's 12%, held for ever; identity 14 holds; DCF and economic profit agree; each case carries its own start and its own sentence; with the cost set above the middle the rule is not used; the table's cell at Base's cost and growth equals Base to the cent, and the implied growth put back gives the price to half a cent; the field's sentence names the three candidates, the cost, and the words "are judgements" | Under "Assumptions" you read where the return starts and that it halves every 5 years; you type your own return and it stays for ever | engine tests with these numbers; page test of the sentence |
 | AC-2733 | Given a Base valuation and the versioned file with the source's inputs of a month; the same file with one input missing; an invented index whose value under our rules equals its level at a known premium / When the page is made / Then under the sensitivity table stands exactly one line that begins "With a premium worked out under our own rules:", with the premium, the source's premium, the Base value it gives and the words "Not our rule"; the solver returns the known premium of the invented index to a hundredth of a point; the three values, the sliders' marks, the table's cells, the implied assumption and the suggestion of `equity_premium` are the same to the cent with and without the line; with an input missing the line says "not available" and names it | You read one line under the table and nothing else changes | engine tests; page test that compares the page with and without the line |
 | AC-2734 | Given the three invented cases (a), (b), (c) of §4o and the recorded SEC answers of Alphabet and Tesla / When the quarters are read / Then (a) gives 110 with no mark, also after the later report names a further line; (b) gives 310 with the mark "assumes no second change within the year" and "the first reports give 300"; (c) is empty and its reason names 2,000, 1,500 and 1,560 and the answers 500 and 440; Alphabet's depreciation of the fourth quarter of 2025 is 6,040 and its twelve-month EBITDA 185,891, marked as lacking the unnamed amortisation; Tesla's net income of the fourth quarter of 2024 is empty and names 2,317 and 2,128; every figure that existed before the rule is unchanged; a figure built on a marked one carries the mark | In the quarters table you press the mark and read the two amounts, their names and their generation | tests of the reading on invented and recorded answers; a test that counts the unchanged figures |
-| AC-2735 | Given the invented company of §4b (net operating assets 900, 1,000, 1,100; long-term investments 200, 220, 240) with equity-method amounts in every year, with the first year's missing, and with a year outside the six in use missing; and Microsoft's recorded answers / When invested capital and the bridge are made / Then 1.91 and 1.89 with 180 added in the bridge; 2.03 and 2.01 with 240 added and the sentence that names the years; the year outside the six changes nothing; never 1.96; for Microsoft the five values 2.02, 1.58, 1.21, 0.97 and 0.87, Base 1.21 and no stand-in, the bridge adding 36,348, and the sentence that the income cannot be told with the 12,000 and its amount per share | On Microsoft you read its own sales to capital with the sentence on equity-method investments | engine tests; the control document for Microsoft |
+| AC-2735 | Given the invented company of §4b (net operating assets 900, 1,000, 1,100; long-term investments 200, 220, 240) with equity-method amounts in every year, with the first year's missing, and with a year outside the six in use missing; and Microsoft's recorded answers / When invested capital and the bridge are made / Then 1.91 and 1.89 with 180 added in the bridge; 2.03 and 2.01 with 240 added and the sentence that names the years; the year outside the six changes nothing; never 1.96; with the amounts in every year and the income proven outside operating income the whole line leaves capital in every year (2.03 and 2.01) and 240 is added, with no sentence, as before the rule; for Microsoft the five values 2.02, 1.58, 1.21, 0.97 and 0.87, Base 1.21 and no stand-in, the bridge adding 36,348, and the sentence that the income cannot be told with the 12,000 and its amount per share | On Microsoft you read its own sales to capital with the sentence on equity-method investments | engine tests; the control document for Microsoft |
 
 ## 6. Success measures and evals
 
@@ -1368,26 +1396,27 @@ His words, from the two orders of that day (D-793, D-795), and where each stands
 
 ## 9a. Open questions
 
-Five points where the owner's words leave something to settle. The text above is written on the recommendation in
-each; a word from him changes it before approval.
+Seven points where the owner's words leave something to settle, one sentence and one recommendation each. The text
+above is written on the recommendation; a word from him changes it before approval.
 
-1. **The one line on the premium: with or without rule A on the index?** "Our own rules" now hold rule A. Asked of
-   the index it gave 3.61% in the study, without it 3.07%. *Recommendation, and written so in §4g:* with rule A,
-   because the line promises our rules as they stand. The other way is one sentence less.
-2. **Equity-method income that may be inside operating income.** Where the amount is missing in a year, the whole
-   line is added in the bridge, as he said. If the income of these investments is inside operating income, the
-   amount of year 0 is counted twice (Microsoft at the worst: 12,000 million, about 1.70 dollars a share). The more
-   careful way measures the past years alike but leaves year 0 and the bridge as before. *Recommendation:* his
-   wording as written, with the sentence on the page that says what cannot be told; it is half a percent.
-3. **Rule A when the start comes out at or below the cost** (the forecast's year 10 earns less than the cost
-   although the history earned more). *Written so:* the rule is not used and the return is the cost; it never
-   starts below the cost and rises. *Recommendation:* keep.
-4. **Rule A and the owner's own return.** *Written so:* a return he types is held for ever and does not fall; only
-   the suggestion falls. The other way (his number as the start of the fall) would change what "Return on new
-   capital" has meant since 2026-12-30. *Recommendation:* keep, and say it at the field.
-5. **A fact the owner types where it is missing** (borrowings, cash): allowed today by §4m, marked "changed by me".
-   His word of 2027-01-01 says such a field "stays empty"; *read here as:* empty of any stand-in, not closed to
-   him. *Recommendation:* keep the field open.
+1. **The premium line:** "our own rules" now hold rule A, and the line can be made with it on the index (3.61% in
+   the study) or without it (3.07%). *Recommendation, written so in §4g:* with it.
+2. **Equity-method income:** where the whole line is added in the bridge and the income of these investments is
+   inside operating income, the amount is counted twice (Microsoft at the worst 12,000 million, about 1.70 dollars
+   a share). *Recommendation, written so in §4b:* his wording, with the sentence on the page that says it.
+3. **Rule A and growth for ever below zero:** there a higher starting return would lower the value.
+   *Recommendation, written so in §4d:* the rule is not used when growth for ever is below zero.
+4. **Rule A when the start comes out at or below the cost,** because the forecast's year 10 earns less than the
+   history did. *Recommendation, written so:* the rule is not used and the return is the cost.
+5. **Rule A and a return the owner types himself.** *Recommendation, written so:* his number is held for ever and
+   does not fall; only the suggestion falls.
+6. **Long-term investments and a pension deficit that cannot be proven** count as nothing with a warning, by the
+   text approved on 2026-12-30 (§4f steps 3 and 6), while his new word says a missing fact stays empty and gives no
+   value. *Recommendation, and not changed here:* keep the two as they are, because leaving out an asset or taking
+   off no deficit is said on the page and an empty value for every such company would be the "No value" he called
+   a fault; only borrowings, cash, the share count and the others of §4n's list leave the value empty.
+7. **A missing fact the owner types** (borrowings, cash) is allowed by §4m, marked "changed by me", while his word
+   says the field "stays empty". *Recommendation, read so:* empty of any stand-in, open to him.
 
 Not in this text, by his word: a rule for a clear trend ("no rule now"); whether the middle of five is the right
 start for any company (the test on at least 200 companies, §4b); and the second, third and fourth view beside
@@ -1412,6 +1441,12 @@ at the cost (§4d, point 5); a yearly return on capital uses that year's own `ta
 newest unbroken run (§4d, point 1); "every year" for the equity-method amount is the six balance sheets in use
 (§4b); the inputs of the premium line may be 45 days old, as the premium itself (§4g); the words of the mark
 "assumes no second change within the year" and of the sentences for a missing fact (§4o, §4n).
+
+**Not new: three choices the owner has seen and said yes to,** in the paper "Three rules of the valuation: for
+your decision" that he answered on 2027-01-01: Bear and Bull lie as far from a stand-in as the company's own lie
+from its own Base; for a margin never further than half of the stand-in, "a judgement, not a measurement"; and the
+start of rule A is never above the forecast's own year 10 (named in the study of the upper limit that he answered
+with "YES: 30 %").
 
 The earlier point on the upper limit of growth for ever is settled by the owner's point 7: above the risk-free rate
 is allowed with a warning; only at or above the cost of capital is it refused. What is **not verified** is named where it stands (§4b, §4c, §4f, ADR-0120) and is proved by
@@ -1480,6 +1515,17 @@ their first form, and their text is never needed for the block to work.
   REQ-2706; §4b (the table by the number of values, the margin, sales to capital above 10 is 10); §4c (beta with no
   confirmed group, the tax rate of year 1); §4e; §4i; §4j; identities 6 and 15; §4m's rows for growth, margin, sales
   to capital, beta, tax and the return on new capital; AC-2706, AC-2707, AC-2715; M-2701; answers 10 and 11 of §9
-  keep their record and point to §9c. The middle of five years stays and is marked as under examination (§4b). Five
-  points for the owner in §9a. Nothing is built by this text, and nothing goes live before the owner has seen the
+  keep their record and point to §9c. The middle of five years stays and is marked as under examination (§4b).
+  Points for the owner in §9a. Nothing is built by this text, and nothing goes live before the owner has seen the
   issue of 3 January.
+- 2027-01-01 — after a recalculation and the specification review, fifteen points. Rule A: the first year after
+  the forecast earns the start itself, R(k) = WACC + (R₀ − WACC) × 0.5^((k − 1) ÷ 5), which is the formula behind
+  the values the owner saw; examples A1 and A2 worked again (20.44 and 21.23), identity 14 and AC-2732 with them;
+  not used when growth for ever is below zero; a year-10 return that does not exist is left out; the jump from four
+  to five returns is named. Each cell of the sensitivity table is a whole run of its own (§4g, §4d), and "the
+  return follows" reads "is made anew by §4d" (§4g, §4m rule 2). The premium line: the 30% limit holds for the
+  index too, and the range 0.9 to 3.1% belongs to the variant without the slow fall. Equity-method investments:
+  amounts reported in every year and income proven outside leave the whole line out as before (§4b, AC-2735), and
+  when the rule switches back. The sensible range of the return on new capital reaches 30%. E of §4c keeps the
+  newest report's average, apart from step 10. REQ-2710, §3 and §9b follow; the judgements are worded as
+  judgements and their sources stand in [[companies-sources]] §12. Seven points for the owner in §9a.
