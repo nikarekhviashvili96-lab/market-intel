@@ -19,10 +19,12 @@ from tests.db.test_companies_access import JOB, insert, new_company, put, sha
 
 E = psycopg.errors
 KEPT, NAMES, LIST, SPACE = "kept_valuations", "kept_valuation_names", "kept_valuations_list", "kept_valuations_space"
+NEWEST = "kept_valuations_by_company"
 NO_RIGHT = ("anon", "ai_reader", "service_role", JOB)
 COLUMNS = {
     KEPT: {"company_id", "created_by", "fingerprint", "currency", "price", "price_day", "bear", "base", "bull", "difference", "methods", "depth", "form_version",
-           "engine_version", "rules_version", "site_version", "request", "result", "beside", "renewed_from", "comparison"},
+           "engine_version", "rules_version", "site_version", "request", "result", "beside", "renewed_from", "comparison",
+           "report_source_id", "report_filed"},
     NAMES: {"valuation_id", "created_by", "name"}}
 # not in the order of the alphabet, one field twice as long, a space and a zero at the end: the text has to come back as it was sent
 RESULT = '{"views": {"wacc": 1, "dcf": 2}, "base": {"exact": "109.857528", "text": "109.86"}, "a":  [1.50, 1E+3]}'
@@ -32,7 +34,7 @@ def row(company: uuid.UUID, owner: uuid.UUID | None, print_: str = "first", **ch
     return {"company_id": company, "created_by": owner, "fingerprint": sha(print_), "currency": "USD", "price": Decimal("195.20"), "price_day": day("2026-12-30"),
             "bear": Decimal("80.10"), "base": Decimal("109.86"), "bull": Decimal("140.00"), "difference": Decimal("-43.7"), "methods": ["dcf"],
             "depth": "calculation", "form_version": 1, "engine_version": "1", "rules_version": 2, "site_version": "aaf02695", "request": '{"values": {}}',
-            "result": RESULT, "beside": '{"ticker": "INV"}'} | changed
+            "result": RESULT, "beside": '{"ticker": "INV"}', "report_source_id": "INV-10K", "report_filed": day("2026-07-30")} | changed
 
 
 def name_row(valuation: uuid.UUID, owner: uuid.UUID | None, name: str = "My case") -> dict[str, Any]:
@@ -125,6 +127,8 @@ RULES: dict[str, tuple[str, Callable[[SimpleNamespace], tuple[str, tuple]], int 
         "next owner", lambda k: (f"select * from companies.{NAMES}", ()), 0, [policy(NAMES, "read_owner", OWNER)]),
     "the library's view follows the row rules": (
         "next owner", lambda k: (f"select * from companies.{LIST}", ()), 0, [f"alter view companies.{LIST} set (security_invoker = false)"]),
+    "the view of each company's newest follows the row rules": (
+        "next owner", lambda k: (f"select * from companies.{NEWEST}", ()), 0, [f"alter view companies.{NEWEST} set (security_invoker = false)"]),
     "a viewer keeps no result": (
         "viewer", lambda k: insert(KEPT, row(k.company, k.other, "new")), E.InsufficientPrivilege, [policy(KEPT, "insert_owner", HIS)]),
     "the owner keeps none in another's name": (
@@ -181,7 +185,7 @@ def test_the_rule_holds_and_without_it_the_statement_gets_through(s, kept, rule:
 def test_nobody_but_the_owner_reads_adds_changes_or_deletes(s, kept, who: str) -> None:
     before = snapshot(s)
     become(s, kept, who)
-    for name in (KEPT, NAMES, LIST, SPACE):
+    for name in (KEPT, NAMES, LIST, SPACE, NEWEST):
         assert attempt(s, f"select * from companies.{name}") == (0 if who == "viewer" else E.InsufficientPrivilege), name
     for named in (kept.owner, kept.other):
         s.refused(*insert(KEPT, row(kept.company, named, "new")))
@@ -198,7 +202,7 @@ def test_an_account_without_a_role_reads_and_deletes_none(s, kept) -> None:
     s.admin()
     s.conn.execute("delete from core.user_roles where user_id = %s", (kept.owner,))
     s.user(kept.owner)
-    for name in (KEPT, NAMES, LIST, SPACE):
+    for name in (KEPT, NAMES, LIST, SPACE, NEWEST):
         assert s.rows(f"select * from companies.{name}") == [], name
     s.refused(DELETE, (kept.first,))
     s.refused(*insert(KEPT, row(kept.company, kept.owner, "new")))
@@ -211,13 +215,13 @@ def test_the_rights_the_row_rules_and_the_functions_are_exactly_these(s) -> None
     who = "coalesce(r.rolname, 'public'), a.privilege_type"
     given = "cross join lateral aclexplode({}) a left join pg_roles r on r.oid = a.grantee"
     assert set(s.rows(f"select c.relname, {who} from pg_class c {given.format('c.relacl')} where {of_ours} and a.grantee <> c.relowner")) == {
-        (name, "authenticated", "SELECT") for name in (KEPT, NAMES, LIST, SPACE)}
+        (name, "authenticated", "SELECT") for name in (KEPT, NAMES, LIST, SPACE, NEWEST)}
     assert set(s.rows(f"select c.relname, t.attname, {who} from pg_class c join pg_attribute t on t.attrelid = c.oid {given.format('t.attacl')}"
                       f" where {of_ours} and a.grantee <> c.relowner")) == {
         (table, column, "authenticated", "INSERT") for table, columns in COLUMNS.items() for column in columns}
     assert dict(s.rows(f"select c.relname, c.relrowsecurity from pg_class c where {of_ours} and c.relkind = 'r'")) == {KEPT: True, NAMES: True}
     assert dict(s.rows(f"select c.relname, c.reloptions from pg_class c where {of_ours} and c.relkind = 'v'")) == {
-        LIST: ["security_invoker=true"], SPACE: ["security_invoker=true"]}
+        LIST: ["security_invoker=true"], SPACE: ["security_invoker=true"], NEWEST: ["security_invoker=true"]}
     assert sorted(s.rows("select tablename, policyname, cmd, roles::text[]::text from pg_policies where schemaname = 'companies' and tablename = any(%s)", ([KEPT, NAMES],))) == sorted(
         (table, name, command, "{authenticated}") for table in (KEPT, NAMES) for name, command in (("read_owner", "SELECT"), ("insert_owner", "INSERT")))
     assert sorted(s.rows("select p.proname, p.prosecdef, p.proconfig, p.pronargs from pg_proc p where p.pronamespace = 'companies'::regnamespace"
@@ -283,6 +287,24 @@ def test_deleting_one_takes_its_names_and_nothing_else_and_is_final(s, kept) -> 
     put(s, KEPT, row(kept.company, kept.owner))  # the same valuation may be kept again after that
 
 
+def test_each_company_has_one_line_with_the_one_kept_last_and_a_deleted_one_gives_its_place(s, kept) -> None:
+    """By the moment of the keeping, not by the price's day, the report or the name (D-798)."""
+    s.role(JOB)
+    second = new_company(s, "INVB")
+    s.admin()
+    old = put(s, KEPT, row(second, kept.owner, "old", created_at="2099-01-01 10:00:00+00", price_day=day("2026-12-31"), report_filed=day("2026-12-31")))["id"]
+    new = put(s, KEPT, row(second, kept.owner, "new", created_at="2099-01-01 15:00:00+00", report_source_id="INV-10Q", report_filed=day("2026-10-29")))["id"]
+    s.user(kept.owner)
+    put(s, NAMES, name_row(old, kept.owner, "Named later"))
+    line = f"select id, report_source_id, report_filed from companies.{NEWEST} where company_id = %s"
+    assert s.rows(f"select count(*) from companies.{NEWEST}") == [(2,)]
+    assert s.rows(line, (second,)) == [(new, "INV-10Q", day("2026-10-29"))]
+    assert s.rows("select companies.delete_kept_valuation(%s)", (new,)) == [(True,)]
+    assert s.rows(line, (second,)) == [(old, "INV-10K", day("2026-12-31"))]
+    assert s.rows("select companies.delete_kept_valuation(%s)", (old,)) == [(True,)]
+    assert s.rows(line, (second,)) == []
+
+
 def test_no_number_is_a_limit_and_the_space_is_the_databases_own_measure(s, kept) -> None:
     columns = ", ".join(sorted(COLUMNS[KEPT] - {"fingerprint"}))
     s.conn.execute(f"insert into companies.{KEPT} ({columns}, fingerprint) select {columns}, encode(sha256(convert_to(n::text, 'UTF8')), 'hex')"
@@ -301,7 +323,7 @@ def test_no_number_is_a_limit_and_the_space_is_the_databases_own_measure(s, kept
 
 @pytest.mark.parametrize("wrong", [
     {"company_id": None}, {"fingerprint": None}, {"base": None}, {"currency": None}, {"methods": None}, {"depth": None}, {"form_version": None},
-    {"engine_version": None}, {"rules_version": None}, {"request": None}, {"result": None}, {"beside": None}])
+    {"report_source_id": None}, {"report_filed": None}, {"engine_version": None}, {"rules_version": None}, {"request": None}, {"result": None}, {"beside": None}])
 def test_a_result_that_is_not_whole_is_refused(s, kept, wrong: dict[str, Any]) -> None:
     s.refused(*insert(KEPT, row(kept.company, kept.owner, "new") | wrong), error=E.NotNullViolation)
 
@@ -310,7 +332,7 @@ def test_a_result_that_is_not_whole_is_refused(s, kept, wrong: dict[str, Any]) -
     {"fingerprint": "a" * 63}, {"fingerprint": "G" * 64}, {"currency": "usd"}, {"price": 0}, {"price": "NaN"}, {"price": None}, {"price_day": None},
     {"price": None, "price_day": None}, {"base": "NaN"}, {"base": "Infinity"}, {"bear": "NaN"}, {"bull": "-Infinity"}, {"difference": "NaN"},
     {"methods": []}, {"methods": ["dcf", "guess"]}, {"methods": ["dcf"] * 5}, {"depth": "deep"}, {"form_version": 0}, {"engine_version": " "},
-    {"rules_version": 0}, {"site_version": "main"}, {"request": "[]"}, {"result": "[]"}, {"result": "null"}, {"beside": '"x"'},
+    {"report_source_id": " "}, {"report_source_id": "x" * 201}, {"rules_version": 0}, {"site_version": "main"}, {"request": "[]"}, {"result": "[]"}, {"result": "null"}, {"beside": '"x"'},
     {"comparison": "{}"}, {"renewed_from": uuid.uuid4()}, {"renewed_from": uuid.uuid4(), "comparison": "[]"}])
 def test_a_wrong_value_is_refused(s, kept, wrong: dict[str, Any]) -> None:
     s.refused(*insert(KEPT, row(kept.company, kept.owner, "new") | wrong), error=E.CheckViolation)
