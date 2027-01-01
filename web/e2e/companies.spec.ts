@@ -127,7 +127,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       // d: the failed check in one line near the top; what passed or could not run is not on the main view
       await expect(page.locator("p[data-testid=failed-check]")).toHaveText("An audit check failed: “the balance sheet balances” does not hold at Jun 30, 2025, off by $12 million. It touches the figures of fiscal 2025 and fiscal 2026. Annual report to Jun 30, 2026 (10-K), filed Aug 14, 2026");
       await expect(page.getByTestId("checks")).toBeHidden();
-      await expect(page.getByTestId("stage-two")).toHaveCount(1);
+      await expect(page.getByText(/in stage \d/)).toHaveCount(0);
       // b: the charts carry the page
       for (const picture of ["revenue-picture", "margins-picture", "cash-profit-picture", "cash-picture"]) await expect(page.getByTestId(picture)).toBeVisible();
       // c: sources, crosses, "restated", "not reported" and the checks that could not run are off the main view
@@ -295,10 +295,10 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await part(page, "industry-choice", "industry-choice", width);
       await box.getByRole("button", { name: "Save" }).click();
       await expect(box).toBeHidden();
-      await expect(which).toContainText("Your choice.");
+      await expect(which).toContainText("Industry chosen by you.");
       await page.reload();
       await openIndustry(page);
-      await expect(which).toContainText(/Retail.*and Software.*Your choice\./);
+      await expect(which).toContainText(/Retail.*and Software.*Industry chosen by you\./);
       await expect(page.getByRole("table", { name: "Industry: Retail" })).toBeVisible();
       await part(page, "industry", "industry-two", width);
 
@@ -314,7 +314,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await change.click();
       await box.getByRole("radio", { name: "No playbook" }).check();
       await box.getByRole("button", { name: "Save" }).click();
-      await expect(which).toHaveText("No playbook fitsYour choice.");
+      await expect(which).toHaveText("No playbook fitsIndustry chosen by you.");
       await expect(page.getByTestId("draft")).toHaveCount(0);
       await expect(page.getByTestId("more-playbook")).toHaveCount(0);
     });
@@ -393,7 +393,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await box.getByRole("button", { name: "Save" }).click();
       await expect(box).toBeHidden();
       await page.reload();
-      await expect(page.getByTestId("peers-which")).toHaveText("Your choice.");
+      await expect(page.getByTestId("peers-which")).toHaveText("Peers confirmed by you.");
       await expect(heads.nth(2)).toHaveText(/ZZSHOP.*Jan 2026$/);
       await expect(table.locator("thead th")).toHaveCount(7);
 

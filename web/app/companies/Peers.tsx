@@ -28,7 +28,7 @@ export default function PeersBlock({ peers }: { peers: Peers | null }) {
         {list ? <PeersList company={peers.company} list={list} /> : (
         <div className="flex items-center justify-between gap-3 max-sm:px-3">
           <p className="type-body min-w-0 text-ink-2" data-testid="peers-which">
-            {any ? (chosen ? "Your choice." : "Proposed: the same industry, nearest in revenue.") : none}
+            {any ? (chosen ? "Peers confirmed by you." : "Proposed: the same industry, nearest in revenue.") : none}
             {any && missing ? ` ${missing} more needed for a set of four.` : ""}
           </p>
           {options.length ? <PeersChoice company={peers.company} now={now} chosen={chosen} most={MOST_PEERS} options={options} /> : null}

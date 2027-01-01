@@ -200,11 +200,11 @@ describe("the stored rows on the page", () => {
     }
   });
 
-  it("the blocks stand in the specification's order, the stage-2 line once (AC-2606)", () => {
-    const heads = [...dom(html).querySelectorAll("h2, [data-testid=stage-two], [data-testid=more] > summary > :first-child")].map((el) => el.textContent!.trim());
+  it("the blocks stand in the specification's order, and no line speaks of a later stage (AC-2606; the owner, 2027-01-01)", () => {
+    const heads = [...dom(html).querySelectorAll("h2, [data-testid=more] > summary > :first-child")].map((el) => el.textContent!.trim());
     // the audit checks stand under "More detail" since the owner's order of 2026-12-29; a failed one has its line on top
-    expect(heads).toEqual(["In short", "Revenue", "Margins", "Cash against profit", "Quality and debt", "Where the cash went", "Cash river", "Conclusion and valuation come in stage 2.", "Peers", "More detail"]);
-    expect(html.match(/Conclusion and valuation come in stage 2/g)).toHaveLength(1);
+    expect(heads).toEqual(["In short", "Revenue", "Margins", "Cash against profit", "Quality and debt", "Where the cash went", "Cash river", "Peers", "More detail"]);
+    expect(html).not.toMatch(/in stage \d/);
   });
 
   it("what rests on the stored close is shown once, for the newest period, with the day of the close", () => {

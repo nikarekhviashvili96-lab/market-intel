@@ -174,7 +174,7 @@ describe("the block on the page", () => {
   it("the owner's choice wins, in his order, another industry's too", async () => {
     const { peers, block } = await opened(chosen("ZZSHOP", "ZZAERO"));
     expect([tickers(peers), peers.chosen, peers.missing]).toEqual([["ZZTOOL", "ZZSHOP", "ZZAERO"], true, 2]);
-    expect(block.textContent).toContain("Your choice. 2 more needed for a set of four.");
+    expect(block.textContent).toContain("Peers confirmed by you. 2 more needed for a set of four.");
     expect(peers.options.filter((o) => !o.same).map((o) => o.text)).toEqual(["ZZSHOP, Invented Stores"]);
   });
   it("a chosen peer that became a bank, or files under other rules, leaves the set and the window (C2)", async () => {

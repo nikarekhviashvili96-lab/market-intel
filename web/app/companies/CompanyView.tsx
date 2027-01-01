@@ -1,6 +1,6 @@
 // A company's page (SPEC-0026 REQ-2603 to REQ-2608, REQ-2617, REQ-2622; look B, "the dashboard", the owner's choice of 2026-12-31, D-759 and
 // D-762): what the company is, the switch of the periods, the line of sections that stays on top, five large figures, a failed audit
-// check in one line, the short summary, then the charts side by side, each in its own card, the line of stage 2, Peers, and
+// check in one line, the short summary, then the charts side by side, each in its own card, Peers, and
 // everything else whole behind "More detail": the industry, all years, the statements, the sources, what was restated or not
 // reported, and every check. This is Annual, and the other two periods are ./SheetView. The page shows stored rows and calculates nothing
 // (lib/companies/view.ts) but the shares and one sum of the table of segments (lib/companies/segments.ts); every stored string is a text node, every address passed safeLink.
@@ -248,10 +248,6 @@ export default function CompanyView({ page, note, peers = null, valuation = null
         </div>
 
         {card}
-
-        <p className="type-body px-1 text-ink-3 print:hidden" data-testid="stage-two">
-          {valuation ? "The conclusion comes in stage 2." : "Conclusion and valuation come in stage 2."}
-        </p>
 
         <div id="peers" className={JUMP}>
           <PeersBlock peers={peers} />

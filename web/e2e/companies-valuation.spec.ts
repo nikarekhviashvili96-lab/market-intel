@@ -416,10 +416,12 @@ for (const width of [375, 1440]) {
 
 test("switched on for no other company, and nothing for a viewer (AC-2701)", async ({ page }) => {
   await page.goto("/companies/ZZTOOL");
-  await expect(page.getByTestId("stage-two")).toHaveText("Conclusion and valuation come in stage 2.");
+  await expect(page.getByTestId("peers")).toBeVisible();
+  await expect(page.getByText(/in stage \d/)).toHaveCount(0);
   await expect(page.getByTestId("price-card")).toHaveCount(0);
   await page.goto("/companies/ZZFORG");
-  await expect(page.getByTestId("stage-two")).toHaveText("The conclusion comes in stage 2.");
+  await expect(page.getByTestId("price-card")).not.toHaveCount(0);
+  await expect(page.getByText(/in stage \d/)).toHaveCount(0);
   const ask = () => page.request.post("/api/companies/valuation", { data: { company: Object.keys(IDS)[0], mine: {} } });
   await fetch(`${FAKE_URL}/__fake/today?role=viewer&quiet=1`, { method: "POST" });
   await page.goto("/companies/ZZFORG");

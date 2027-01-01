@@ -224,7 +224,7 @@ async function confirmPeers(page: Page) {
   const block = page.getByTestId("peers");
   await block.getByRole("button", { name: /the peers$/ }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(block.getByTestId("peers-which")).toContainText("Your choice.");
+  await expect(block.getByTestId("peers-which")).toContainText("Peers confirmed by you.");
 }
 
 type Multiple = { label: string; years: { fiscal_year: number; multiple: { text: string } }[]; left_out: { fiscal_year: number }[]; value_low: { text: string } };
