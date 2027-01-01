@@ -184,7 +184,7 @@ describe("the press from a missing value to its slider (D-783)", () => {
       cleanup();
       return text;
     };
-    expect(shown([])).toMatch(/^Base, as suggested, is a careful case: .*after year 10.*\.$/);
+    expect(shown([])).toBe("Base, as suggested, is a careful case for a company that earns more than its capital costs: after year 10 its new investments earn only that cost.");
     expect(shown(["base"])).toBeNull();
     vi.unstubAllGlobals();
   });
