@@ -122,12 +122,13 @@ for (const width of [375, 1440]) {
       await service(page);
       await open(page, "ZZFORG");
       for (const name of ["bear", "base", "bull"]) await expect(shown(page, name)).toHaveText(value("ZZFORG", {}, name));
-      await expect(before(page)).toContainText("the price equals our value if revenue grows 8.8% a year");
+      await expect(before(page)).toContainText("the price equals our value if revenue grows 6.7% a year");
       // REQ-2735, AC-2737: what the range is worth, once beside the three cases
       await expect(page.getByTestId("lab-cases").getByTestId("valuation-range")).toHaveText("The range from Bear to Bull comes from the company's own past, and in most cases it has been too narrow.");
-      // each mark stands where its value does: Bear and Base left of the close, Bull right of it
+      // each mark stands where its value does: since rule A of SPEC-0027 §4d all three lie right of the close (201.69, 210.02, 223.65 against 195.20)
       const at = await lab(page).getByTestId("valuation-track").evaluateAll((all) => all.map((one) => Number((one as SVGElement).dataset.at) - Number((one as SVGElement).dataset.close)));
-      expect(at.map(Math.sign)).toEqual([-1, -1, 1]);
+      expect(at.map(Math.sign)).toEqual([1, 1, 1]);
+      expect(at[0] < at[1] && at[1] < at[2], "Bear, Base and Bull from left to right").toBe(true);
       // AC-2725: every input of the table stands in the rail, the amounts of "to one share" behind one press
       await assumptions(page);
       await rail(page).locator("details > summary").first().click();
@@ -161,8 +162,8 @@ for (const width of [375, 1440]) {
       its.as = "FARBELOW";
       await open(page, "ZZFORG");
       await more();
-      await expect(before(page)).toContainText("Base would be $235.25 (+$45.81).");
-      await expect(before(page)).toContainText("An operating margin reached of about 36.2% alone would give the price of $410.00; Base uses 16.9%.");
+      await expect(before(page)).toContainText("Base would be $235.25 (+$26.36).");
+      await expect(before(page)).toContainText("An operating margin reached of about 32.9% alone would give the price of $410.00; Base uses 16.9%.");
       expect(its.asked).toHaveLength(1);
       await look(page, "far-below", width);
       its.as = "FARABOVE";

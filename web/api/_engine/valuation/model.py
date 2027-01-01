@@ -117,6 +117,9 @@ class History:
     # the drivers ("growth", "margin") whose suggestions are a stand-in and not made from the company's own years: §4l's sentence on a
     # last year far from "what the rule takes from this company's own years" is not said of them
     stand_ins: Any = None
+    # §4d, rule A: the yearly returns on capital of the newest unbroken run of past fiscal years, in percent, oldest first; the engine
+    # reads the newest five and asks for five
+    return_on_capital_values: Any = None
 
 
 @dataclass(frozen=True)
@@ -264,6 +267,22 @@ class TerminalAnswer:
 
 
 @dataclass(frozen=True)
+class ReturnRule:
+    """§4d, rule A, asked of one case: where the suggested return on new capital starts and why. Every rate in percent.
+    `used`: the case is valued with the fall (false also where the owner's own return is held for ever; `start` is then
+    still the suggestion beside it)."""
+
+    used: bool
+    count: int  # the yearly returns the company has, at most five
+    middle: Num | None  # of the five; None with fewer
+    year_last: Num | None  # the return the forecast itself shows in its last year; None where that year opens with no capital
+    start: Num | None  # R0, what the first year after the forecast earns; None where the rule does not reach the case
+    after_5_years: Num | None  # the return five years later: the cost plus half of the part above it
+    after_10_years: Num | None  # and ten years later: the cost plus a quarter
+    sentence: str  # the field's "why", every slot filled
+
+
+@dataclass(frozen=True)
 class Operating:
     year_end: Num
     mid_year: Num
@@ -300,6 +319,7 @@ class CaseAnswer:
     operating: Operating | None = None
     economic_profit: EconomicProfit | None = None
     return_on_capital_last_year: Num | None = None
+    return_rule: ReturnRule | None = None  # None where a setting of the hand examples holds the return, and where the case has no value
     bridge: tuple[BridgeLine, ...] = ()
     equity: Num | None = None
     shares: Num | None = None
@@ -376,7 +396,9 @@ class KeepsReturn:
     value: Num | None = None  # per share, on the day of the price where Base's is
     return_on_capital: Num | None = None  # of the last forecast year of Base, in percent: the return put in
     return_used: Num | None = None  # the return on new capital Base itself uses, in percent
-    set_by: str | None = None  # whose `return_used` is: "rule", "mine" (the owner set it) or "setting"
+    # whose `return_used` is: "rule" (the cost of capital), "fall" (rule A: only the start, which falls to the cost), "mine" (the owner
+    # set it) or "setting"
+    set_by: str | None = None
     base: Num | None = None  # Base as used, the value compared with
     from_base: Num | None = None  # value - Base, dollars a share, signed
     from_price: Num | None = None  # value - price, dollars a share, signed; None without a price of that day

@@ -153,8 +153,8 @@ RANGE_WARNINGS = [
      "Growth for ever of 8.50% is within one percentage point of the cost of capital of 9.00%."),
     (("return_new_capital", "2"), "return_new_capital",
      "A return of 2.00% does not pay for growth of 3.00%: the firm would invest more than it earns, for ever."),
-    (("return_new_capital", "20"), "return_new_capital",
-     "The return on new capital of 20.00% is outside the sensible range of 9.00% to 18.00%."),
+    (("return_new_capital", "31"), "return_new_capital",  # §4m: to the larger of twice the cost and 30%, so that rule A's own start never warns
+     "The return on new capital of 31.00% is outside the sensible range of 9.00% to 30.00%."),
     (("cash", "-10"), "cash", "Cash and short-term investments is below zero: \u221210.000."),
     (("debt", "1200"), "debt", "Borrowings of 1,200.000 is outside the sensible range of 250.000 to 1,000.000."),
     (("minority_interests", "20"), "minority_interests",
@@ -182,7 +182,7 @@ def test_inside_its_range_and_at_its_edges_nothing_is_said():
     for change in (("growth", "60", "base"), ("growth", "-20", "base"), ("margin", "70", "base"),
                    ("sales_to_capital", "0.2", "base"), ("wacc_direct", "20"), ("beta_unlevered", "0.3"),
                    ("debt_spread", "0"), ("cost_of_debt", "4"), ("growth_forever", "3"), ("growth_forever", "-2"),
-                   ("return_new_capital", "9"), ("return_new_capital", "18"), ("debt", "250"), ("debt", "1000"),
+                   ("return_new_capital", "9"), ("return_new_capital", "18"), ("return_new_capital", "30"), ("debt", "250"), ("debt", "1000"),
                    ("share_count", "80"), ("share_count", "120"), ("cash", "100"), ("growth", "60", "base", 2)):
         c = base(e2(change))
         assert said(c, change[0]) == [] and said(c, f"{change[0]}_year_2") == [], change

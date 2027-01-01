@@ -37,6 +37,9 @@ export type CaseAnswer = {
   day: "price" | "balance sheet" | null;
   difference: Num | null;
   inputs: Record<string, Input>;
+  /** SPEC-0027 §4d, rule A: the engine's sentence on the return on new capital of this case (where it starts and how it falls, or why
+   *  new investment earns its cost); null in an answer made before the rule, and where the engine gives none. */
+  returnWhy: string | null;
 };
 export type Far = { last: Num; direction: "above" | "below"; base: Num | null; value: Num | null; tooFar: boolean };
 /** One assumption of Base changed alone: what Base uses, what it is changed to and what that figure is, the value of one share it gives,
@@ -166,6 +169,7 @@ function oneCase(raw: unknown, name: Case, price: Num | null): CaseAnswer {
     day: onPriceDay ? "price" : onBalanceDay ? "balance sheet" : null,
     difference,
     inputs,
+    returnWhy: one.return_rule === undefined || one.return_rule === null ? null : str(rec(one.return_rule, `${name}.return_rule`).sentence, `${name}.return_rule`),
   };
 }
 
@@ -338,7 +342,7 @@ export type Discounting = {
   timing: string;
   years: { year: number; free_cash_flow: Num; factor: Num; present_value: Num }[];
   years_sum: Num;
-  terminal: Record<"operating_profit_last_year" | "growth_forever" | "tax_rate" | "nopat" | "return_new_capital" | "reinvestment" | "free_cash_flow" | "cost_of_capital" | "value" | "factor" | "present_value" | "share", Num> & { reinvestment_rate: Num | null };
+  terminal: Record<"operating_profit_last_year" | "growth_forever" | "tax_rate" | "nopat" | "return_new_capital" | "reinvestment" | "free_cash_flow" | "cost_of_capital" | "value" | "factor" | "present_value" | "share", Num> & { reinvestment_rate: Num | null; /** §4d, rule A: the return above is only the start, and the value is a sum of years. Absent in an answer made before the rule. */ fall?: { start: Num; after_5_years: Num; after_10_years: Num; years_summed: number } | null };
   operating_assets: Num; bridge: BridgeLine[]; equity: Num; shares: Num | null; per_share_balance_day: Num | null;
   carry: { rate: Num; days: number; factor: Num; per_share_price_day: Num } | null;
 };

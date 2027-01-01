@@ -97,10 +97,10 @@ test("a computer and a phone give the same document: the strip, every view with 
     expect(await save(page), "the file's name").toBe(heading);
     await onSheet(page);
     const its = paper(page);
-    await expect(its.locator("[data-strip=value]")).toContainText("$227.07");
+    await expect(its.locator("[data-strip=value]")).toContainText("$252.14");
     await expect(its.locator("[data-strip=price]")).toContainText("$195.20");
     await expect(its.locator("[data-strip=price]")).toContainText("Feb 27, 2026");
-    await expect(its.locator("[data-strip=terminal]")).toContainText("62.8% of the value");
+    await expect(its.locator("[data-strip=terminal]")).toContainText("66.5% of the value");
     expect(await its.locator("[data-strip]").evaluateAll((all) => all.filter((one) => one.checkVisibility()).map((one) => (one as HTMLElement).dataset.strip)), "each figure of the strip once").toEqual(["value", "price", "difference", "wacc", "growth_forever", "implied", "terminal"]);
     await expect(its.getByRole("heading", { name: "Return on capital against WACC" })).toHaveCount(1);
     // REQ-2735, AC-2737: the PDF says once what the range from Bear to Bull is worth

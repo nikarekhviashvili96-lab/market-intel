@@ -13,7 +13,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from . import core
-from .engine import DIGITS, HUNDRED, PER_SHARE_DIGITS, RANGES, _Book, _Case, _Facts
+from .engine import DIGITS, HUNDRED, PER_SHARE_DIGITS, RANGES, _Book, _Case, _Facts, start_of_return
 from .model import (
     ALL,
     ALL_THREE,
@@ -44,6 +44,8 @@ from .sentences import (
     GAP_HOW,
     GAP_HOW_NONE,
     GAP_LINE,
+    GAP_LINE_FALL,
+    GAP_WHAT_FALL,
     GAP_NAMES,
     GAP_OVERLAP,
     GAP_PAST,
@@ -273,7 +275,7 @@ class Around:
         if state is None or base is None:
             return KeepsReturn(reason=KEEPS_NO_BASE)
         origin = case.inputs["return_new_capital"].origin
-        set_by = "mine" if origin == "mine" else "rule" if self.settings[3] is None else "setting"
+        set_by = "mine" if origin == "mine" else "setting" if self.settings[3] is not None else "fall" if state.falls else "rule"
         known = dict(return_used=num(state.new_return, 2), set_by=set_by, base=num(base, PER_SHARE_DIGITS))
         earned = case.return_on_capital_last_year
         if earned is None:
@@ -342,13 +344,15 @@ class Around:
             unit = "" if rid == "sales_to_capital" else "%"
             name = GAP_NAMES[rid].format(n=n, m=m)
             what = GAP_WHAT[rid].format(n=n, lower="lower" if below else "higher")
+            falls = rid == "return_new_capital" and state.falls  # §4d, rule A: what Base "uses" is only a start
             past = worth > price if below else worth < price
-            sentence = GAP_LINE.format(
+            sentence = (GAP_LINE_FALL if falls else GAP_LINE).format(
                 name=name, a=text(used, was), b=text(to, now), unit=unit, what=what,
                 v=text(worth, PER_SHARE_DIGITS), d=apart(worth, base, signed=False).text,
                 more="less" if worth < base else "more", past=GAP_PAST if past else "")
             lines.append(GapLine(
-                id=rid, name=name, unit=unit, used=num(used, was), changed_to=num(to, now), what=what,
+                id=rid, name=name, unit=unit, used=num(used, was), changed_to=num(to, now),
+                what=GAP_WHAT_FALL.format(n=n, a=text(used, was)) if falls else what,
                 value=num(worth, PER_SHARE_DIGITS), dollars=apart(worth, base),
                 closes=num(closes, PER_SHARE_DIGITS), past=past, sentence=sentence))
         together = self.run(book, "base") if len(lines) > 1 else None  # one alone is its own line already
@@ -445,7 +449,7 @@ class Around:
         if state is None or not state.each:
             return None
         try:
-            return self._again(state, growth, margin, cost, forever)
+            return self._again(state, growth, margin, cost, forever)[0]
         except ArithmeticError:
             return None
 
@@ -470,8 +474,23 @@ class Around:
             return cost
         return state.new_return
 
+    def start_at(self, cost: Decimal, forever: Decimal, last: core.Year) -> Decimal | None:
+        """§4d, rule A, asked anew of one run of Base: where its return on new capital starts, or None where the rule does not
+        reach the run (then `return_at`). The owner's own return and a setting's are held, and no rule is asked."""
+        if self.settings[3] is not None or self.cases["base"].inputs["return_new_capital"].origin == "mine":
+            return None
+        return start_of_return(self.facts.returns, cost, forever, last).start
+
+    def return_used(self, cost: Decimal, forever: Decimal) -> Decimal | None:
+        """The return on new capital of Base at this cost of capital and growth for ever: under rule A its start."""
+        state = self.base.state
+        try:
+            return self._again(state, None, None, cost, forever)[1]
+        except ArithmeticError:
+            return None
+
     def _again(self, state: Any, growth: Decimal | None, margin: Decimal | None, cost: Decimal | None,
-               forever: Decimal | None) -> Decimal:
+               forever: Decimal | None) -> tuple[Decimal, Decimal]:
         f, years, growth_years = self.facts, self.base.years, self.base.growth_years
         cost = state.cost if cost is None else cost
         forever = state.forever if forever is None else forever
@@ -494,14 +513,15 @@ class Around:
                 else:
                     path.append(sliders[driver])
             paths[driver] = path
-        new_return = self.return_at(cost)
         rate = cost / HUNDRED
         rows, _ = core.forecast(
             f.revenue, f.capital, [g / HUNDRED for g in paths["growth"]], [m / HUNDRED for m in paths["margin"]],
             [core.tax_path(state.tax_start, state.tax_end, year, years) / HUNDRED for year in range(1, years + 1)],
             paths["sales_to_capital"])
-        end = core.terminal(rows[-1].ebit, forever / HUNDRED, state.tax_end / HUNDRED, new_return / HUNDRED,
-                            rate)
+        start = self.start_at(cost, forever, rows[-1])
+        new_return = self.return_at(cost) if start is None else start
+        make = core.terminal if start is None else core.terminal_fading
+        end = make(rows[-1].ebit, forever / HUNDRED, state.tax_end / HUNDRED, new_return / HUNDRED, rate)
         step, factor, total = 1 / (1 + rate), Decimal(1), Decimal(0)
         for row in rows:
             factor *= step
@@ -515,7 +535,7 @@ class Around:
         each = core.per_share(equity, state.count)
         if state.priced:
             each = core.carried(each, self.carry_at(cost) / HUNDRED, state.days)
-        return each
+        return each, new_return
 
     def implied(self) -> Implied | None:
         state, driver = self.base.state, self.implied_driver
