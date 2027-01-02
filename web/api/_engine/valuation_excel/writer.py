@@ -28,7 +28,6 @@ TOP_ROW = {"revenue": 4, "operating_income": 5, "net_operating_assets": 6, "long
            "equity_method_investments": 10, "unlisted_equity_investments": 11, "investments_added": 12}
 NEWEST_TOP = 15
 WACC_COLUMN = {"use": "C", "bear": "D", "base": "E", "bull": "F"}
-CHANGED = "The calculation has changed since: the formulas of this file give other figures than the site kept. Checks shows where."
 NOT_READ = "not read"  # never "not reported": the reading gives no figure under the names it knows, and the company may still report the line
 
 
@@ -135,28 +134,36 @@ def build(path: Any, data: dict[str, Any], values: dict[str, Any] | None = None,
     ws = b.sheet("Cover", f"{data['company']} ({data['ticker']}): valuation model", "US dollars; amounts in millions unless a line says otherwise",
                  (44, 16, 16, 16, 16, 4), freeze=(2, 0), landscape=False)
     b.text(ws, "A4", "Company"), b.text(ws, "B4", data["company"], bold=True, align="left")  # a long name runs on over the empty cells
-    b.text(ws, "A5", "Valuation as of"), b.f(ws, "B5", f"={given('today', 'bear')}", DAY, align="right")
-    b.text(ws, "A6", "Share price, $"), b.f(ws, "B6", f"={given('price', 'bear')}", SHARE, align="right")
-    b.text(ws, "A7", "Day of the price"), b.f(ws, "B7", f"={given('price_day', 'bear')}", DAY, align="right")
-    b.head(ws, 9, {"A": "Value of one share, $", "B": "Bear", "C": "Base", "D": "Bull", "E": "Price"})
-    b.text(ws, "A10", "Discounted cash flow, at the day of the price")
-    for column, at in zip("BCD", "DEF"):
-        b.f(ws, f"{column}10", f"=DCF!{at}54", SHARE, bold=True)
-    b.f(ws, "E10", f"={given('price', 'bear')}", SHARE)
-    b.text(ws, "A11", "Difference to the price, %")
-    for column, at in zip("BCD", "DEF"):
-        b.f(ws, f"{column}11", f"=DCF!{at}56", RATE)
-    b.text(ws, "A12", "Case in use now (the switch on Inputs)"), b.f(ws, "B12", "=Inputs!C4", None, align="right"), b.f(ws, "C12", "=DCF!C54", SHARE, bold=True)
-    b.text(ws, "A13", "All checks"), b.f(ws, "B13", "=Checks!C4", None, align="left")  # from the left: the sentence runs on over the empty cells
     kept_one = data.get("kept")
-    if kept_one:  # a kept valuation: every figure is of its own day
+    # price and day from one place: Base's on Inputs, as on Summary and Valuation; of a kept valuation those Summary keeps
+    price, price_day = ("Summary!$B$8", "Summary!$D$8") if kept_one else (given("price", "base"), given("price_day", "base"))
+    b.text(ws, "A5", "Valuation as of"), b.f(ws, "B5", f"={given('today', 'base')}", DAY, align="right")
+    b.text(ws, "A6", "Share price, $"), b.f(ws, "B6", f"={price}", SHARE, align="right")
+    b.text(ws, "A7", "Day of the price"), b.f(ws, "B7", f"={price_day}", DAY, align="right")
+    b.head(ws, 9, {"A": "Value of one share, $", "B": "Bear", "C": "Base", "D": "Bull", "E": "Price"})
+    if kept_one:  # a kept valuation: every figure is of its own day, and the values are those the site kept
         on = f"{kept_one['on'].day} {kept_one['on']:%B %Y}"
         b.text(ws, "A3", f"The valuation kept on {on}, with the price, the filings and the assumptions of that day.", italic=True, colour="#595959")
-    if kept_one and not kept_one["same"]:
-        b.text(ws, "A14", f"The site's values, as kept on {on}, $", bold=True, colour="#C00000")
+        b.text(ws, "A10", f"The site's values, as kept on {on}, $", bold=True)
         for column, case in zip("BCD", ("bear", "base", "bull")):
-            b.typed(ws, f"{column}14", data["engine"][case], SHARE)
-        b.text(ws, "A15", CHANGED, bold=True, colour="#C00000")
+            b.typed(ws, f"{column}10", data["engine"][case], SHARE)
+    else:
+        b.text(ws, "A10", "Discounted cash flow, at the day of the price")
+        for column, at in zip("BCD", "DEF"):
+            b.f(ws, f"{column}10", f"=DCF!{at}54", SHARE, bold=True)
+    b.f(ws, "E10", "=$B$6", SHARE)
+    b.text(ws, "A11", "Difference to the price, %")
+    for column, case in zip("BCD", ("bear", "base", "bull")):
+        if not kept_one or data["engine"][case] is not None:
+            b.f(ws, f"{column}11", f"=({column}10/$B$6-1)*100", RATE)
+    b.text(ws, "A12", "Case in use now (the switch on Inputs)"), b.f(ws, "B12", "=Inputs!C4", None, align="right"), b.f(ws, "C12", "=DCF!C54", SHARE, bold=True)
+    b.text(ws, "A13", "All checks"), b.f(ws, "B13", "=Checks!C4", None, align="left")  # from the left: the sentence runs on over the empty cells
+    if kept_one:
+        b.text(ws, "A14", "What this file's formulas give now, $")
+        for column, at in zip("BCD", "DEF"):
+            b.f(ws, f"{column}14", f"=DCF!{at}54", SHARE)
+        ws.merge_range("A15:F15", kept_one["today"], b.fmt(None, "#595959" if kept_one["same"] else "#C00000", bold=not kept_one["same"], text_wrap=True))
+        ws.set_row(14, 15 if kept_one["same"] else 30)
     else:
         b.text(ws, "A14", "The three cases are calculated side by side at all times; the switch only chooses which one the blocks \"In use\" show.", italic=True, colour="#595959")
     chart = b.wb.add_chart({"type": "column"})
@@ -186,6 +193,7 @@ def build(path: Any, data: dict[str, Any], values: dict[str, Any] | None = None,
         b.text(ws, f"{column}5", words, bold=True)
     b.head(ws, 6, {"A": "Input", "B": "Unit", "C": "Bear", "D": "Base", "E": "Bull", "F": "Bear", "G": "Base", "H": "Bull", "I": "Bear", "J": "Base", "K": "Bull",
                    "L": "In use", "M": "Weak", "N": "Reason", "O": "Source", "P": "Date"})
+    apart: dict[str, list[str]] = {case: ["1"] if case in (data.get("changed") or ()) else [] for case in SUGGESTED}  # what was changed for one case alone
     kept: list[str] = []  # one part for each typed suggestion: is it still what the file was made with
     mine: dict[tuple[str, str], float] = data.get("own") or {}  # the owner's own figures the valuation was made with
     for one in data["inputs"]:
@@ -203,6 +211,7 @@ def build(path: Any, data: dict[str, Any], values: dict[str, Any] | None = None,
             elif "cases" in one:
                 b.typed(ws, f"{column}{r}", one["cases"][case], number)
                 kept.append(as_made(f"Inputs!{column}{r}", one["cases"][case]))
+                apart[case].append(kept[-1])
             elif case == "bear":
                 b.typed(ws, f"{column}{r}", one["value"], number)
                 kept.append(as_made(f"Inputs!{column}{r}", one["value"]))
@@ -217,6 +226,11 @@ def build(path: Any, data: dict[str, Any], values: dict[str, Any] | None = None,
                 # one where the cell holds another figure or none: COUNTA below counts a filled cell once already
                 kept.append(f"({as_made(f'Inputs!{own}{r}', worth)}+(Inputs!{own}{r}=\"\")-1)")
             b.f(ws, f"{use}{r}", f'=IF({own}{r}="",{"I" if shared else column}{r},{own}{r})', number)
+            carries = "value" in one and not one.get("link") and not (one["id"] in FOLLOWS and not one.get("typed"))  # typed once under Bear, for all three
+            if not carries:  # a figure under each of the three is one for all
+                apart[case].append(f'({own}{r}<>"")*(COUNTA(F{r}:H{r})<3)')
+            elif case != "bear":
+                apart[case].append(f'({own}{r}<>"")')
         b.f(ws, f"L{r}", f"=CHOOSE($D$4,I{r},J{r},K{r})", number, bold=True)
         b.text(ws, f"M{r}", one.get("weak") or ""), b.text(ws, f"N{r}", one.get("why") or "", **wrap)
         b.text(ws, f"O{r}", one.get("source") or "", **wrap), b.text(ws, f"P{r}", one.get("date") or "", **wrap)
@@ -224,6 +238,10 @@ def build(path: Any, data: dict[str, Any], values: dict[str, Any] | None = None,
     b.note(ws, end, "Suggested: blue is typed (an input or a reported fact), black and green are formulas from Reported and Restated or from other inputs. To set your own figure, type it in "
                     "the shaded column of the case; the model takes it. For a line that holds for all three cases (typed once under Bear), your own figure under Bear carries to Base and Bull "
                     "unless they have their own.", "N", 44)
+    b.text(ws, f"A{end + 1}", "Figures you changed for one case alone")
+    for case, column in OWN.items():
+        b.f(ws, f"{column}{end + 1}", "=" + "+".join(apart[case]), WHOLE)
+    changed = {case: f"Inputs!${column}${end + 1}" for case, column in OWN.items()}
     # ------------------------------------------------------------------------------------------------ Reported
     st = data.get("statements") or {"columns": [], "lines": {}}
     wide = [column_name(2 + n) for n in range(len(st["columns"]))]
@@ -585,9 +603,9 @@ def build(path: Any, data: dict[str, Any], values: dict[str, Any] | None = None,
         w, base = wide[-1], after
         b.head(ws, base, {"A": f"The company's own multiples at the price, FY{st['columns'][-1]['fiscal_year']} figures", "B": "Unit", "C": "Amount"})
         cover_read = any(label == "Shares on the cover of the annual report" and amount is not None for label, _unit, amount in data["newest"])
-        own = (("Share price", "$", f"={given('price', 'bear')}", SHARE),
+        own = (("Share price", "$", f"={given('price', 'base')}", SHARE),
                ("Shares on the cover of the annual report", "m shares", f"=Reported!C{newest_row['Shares on the cover of the annual report']}", SHARE) if cover_read else
-               ("Shares on the balance-sheet day, as the model counts them (the cover's count is not read)", "m shares", f"={given('share_count', 'bear')}", SHARE),
+               ("Shares on the balance-sheet day, as the model counts them (the cover's count is not read)", "m shares", f"={given('share_count', 'base')}", SHARE),
                ("Market value of the shares = price x shares", "$m", f"=C{base + 1}*C{base + 2}", MONEY),
                ("+ Borrowings with finance leases", "$m", f"=Reported!C{newest_row['Borrowings with finance leases']}", MONEY),
                ("- Cash and short-term investments", "$m", f"=Reported!C{newest_row['Cash and short-term investments']}", MONEY),
@@ -681,7 +699,7 @@ def build(path: Any, data: dict[str, Any], values: dict[str, Any] | None = None,
     cells["dcf_cases"] = ("DCF!$D$54", "DCF!$E$54", "DCF!$F$54")
     cells["economic_profit"] = (f"'{name}'!$E$38",) * 3
     rows_all = methods.rows_of(data, cells)
-    row_of_checks = methods.summary_sheet(b, summary_ws, data, rows_all, given("price", "base"), given("price_day", "base"))
+    row_of_checks = methods.summary_sheet(b, summary_ws, data, rows_all, given("price", "base"), given("price_day", "base"), changed)
     where = methods.valuation_sheet(b, valuation_ws, data, rows_all, given("price", "base"), given("price_day", "base"))
     # ------------------------------------------------------------------------------------------------ Checks
     ws = b.sheet("Checks", "Checks: each says OK or shows the difference", "", (74, 8, 14, 18, 70, 14, 14), freeze=(5, 0))
@@ -709,8 +727,11 @@ def build(path: Any, data: dict[str, Any], values: dict[str, Any] | None = None,
         checks.append((f"The file = the engine, {TITLES[case]}", "$", f"=IF(ROUND(DCF!{c}54,2)=D{{r}},\"OK\",ROUND(DCF!{c}54,2)-D{{r}})", data["engine"][case],
                        "The engine's value for the inputs the file was made with; a changed input must show a difference here"))
     ends: dict[int, tuple[float, float]] = {}
-    of_field = methods.checks_of(rows_all, where)
+    of_field = methods.checks_of(rows_all, where, kept_one and kept_one["field"])
     for one in of_field:  # the ends of a range that runs from Bear to Bull are its lowest and its highest case
+        if not one["both"]:
+            checks.append((one["label"], "$", None, one["middle"], "Only one of the two has a value here: the calculation has changed since the valuation was kept"))
+            continue
         ends[len(checks)] = (one["low"], one["high"])
         over3 = f"Valuation!D{one['row']}:F{one['row']}"
         checks.append((one["label"], "$", f"=IF(AND(ROUND(MIN({over3}),2)=F{{r}},ROUND(Valuation!E{one['row']},2)=D{{r}},ROUND(MAX({over3}),2)=G{{r}}),\"OK\",ROUND(Valuation!E{one['row']},2)-D{{r}})",

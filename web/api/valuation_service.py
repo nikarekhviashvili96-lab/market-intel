@@ -66,16 +66,17 @@ def calculation() -> Any:
     return importlib.import_module("valuation_inputs.document")
 
 
-def signature(base: str, at: str, body: bytes) -> str:
-    key = hmac.new(base.encode(), LABEL, hashlib.sha256).digest()
+def signature(base: str, at: str, body: bytes, label: bytes = LABEL) -> str:
+    """`label`: each service has one of its own, so a request signed for one is refused by the other."""
+    key = hmac.new(base.encode(), label, hashlib.sha256).digest()
     return hmac.new(key, at.encode() + b"." + body, hashlib.sha256).hexdigest()
 
 
-def is_genuine(at: str, given: str, body: bytes) -> bool:
+def is_genuine(at: str, given: str, body: bytes, label: bytes = LABEL) -> bool:
     base = os.environ.get(BASE_NAME, "").strip()
     if len(base) < LEAST_BASE or not re.fullmatch(r"[0-9]{10}", at):
         return False
-    same = hmac.compare_digest(signature(base, at, body).encode(), given.encode("utf-8", "replace"))
+    same = hmac.compare_digest(signature(base, at, body, label).encode(), given.encode("utf-8", "replace"))
     return same and -AHEAD <= time.time() - int(at) <= OLDEST
 
 

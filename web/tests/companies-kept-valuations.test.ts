@@ -68,7 +68,7 @@ import { readLabValuation } from "@/lib/companies/lab-ask";
 import { dayOfPress, fingerprintOf, MOST_BYTES } from "@/lib/companies/saved-load";
 import { cleanName, FORM_VERSION, KEPT_WORDS, readKept, type Kept } from "@/lib/companies/saved-valuations";
 import { LAB_PARTS } from "@/lib/companies/valuation";
-import { forPage } from "@/lib/companies/valuation-service";
+import { EXCEL_LABEL, forPage, sign } from "@/lib/companies/valuation-service";
 
 const LAB = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-lab-sample.json"), "utf8")) as { whole: Row };
 const COMPANY = "00000000-0000-4000-8000-0000d0000001";
@@ -408,7 +408,7 @@ describe("the form and its kept sample", () => {
 describe("\"Save as Excel\" (the owner's order of 2027-01-02)", () => {
   const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   /** The part of the site that makes the file stands in here: what it was sent is what the file is made of. */
-  let made: { url: string; headers: Record<string, string>; body: { company: string; request: Row; kept: { on: string; result: Row } | null } }[];
+  let made: { url: string; headers: Record<string, string>; body: { company: string; request: Row; kept: { on: string; result: Row; versions: Row } | null } }[];
   let answer: () => Response;
   beforeEach(() => {
     made = [];
@@ -430,7 +430,9 @@ describe("\"Save as Excel\" (the owner's order of 2027-01-02)", () => {
     expect(await excel({ mine: MINE, lab: LAB_PARTS, print })).toEqual({ status: 200, kind: XLSX, name: 'attachment; filename="Forge-Works-invented-valuation-2026-03-02.xlsx"', cache: "no-store", text: "PK file" });
     expect(made).toHaveLength(1);
     expect(made[0].url).toBe(`https://${HOST}/api/excel_service`);
-    expect(made[0].headers["x-valuation-signature"]).toMatch(/^[0-9a-f]{64}$/);
+    const [time, body, letters] = [made[0].headers["x-valuation-time"], JSON.stringify(made[0].body), "x".repeat(43)];
+    expect(made[0].headers["x-valuation-signature"]).toBe(sign(letters, time, body, EXCEL_LABEL));
+    expect(made[0].headers["x-valuation-signature"]).not.toBe(sign(letters, time, body)); // the calculation beside it refuses this request
     expect(made[0].body).toMatchObject({ company: "Forge Works (invented)", kept: null, request: { values: MINE, market: { close: "195.20", close_day: "2026-02-27" }, document: SAMPLE.ZZFORG.request.document } });
     expect(counts()).toEqual([0, 0]); // nothing is kept by it
   });
@@ -457,6 +459,7 @@ describe("\"Save as Excel\" (the owner's order of 2027-01-02)", () => {
     expect(body.request).toEqual(row.request);
     expect(JSON.stringify(body)).not.toContain("999.99");
     expect([body.company, body.kept!.on]).toEqual(["Forge Works (invented)", "2026-03-02"]);
+    expect(body.kept!.versions).toEqual({ engine: row.engine_version, rules: row.rules_version }); // by these the file says why today differs
     const { answer: then, lab } = row.result as { answer: { cases: Record<string, Row> }; lab: { views: Row } };
     expect(body.kept!.result).toEqual({
       answer: { cases: Object.fromEntries(["bear", "base", "bull"].map((one) => [one, { per_share_price_day: then.cases[one].per_share_price_day }])) },

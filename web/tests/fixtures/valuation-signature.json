@@ -1,8 +1,9 @@
 {
-  "note": "Not a key: the base is one letter repeated. Both sides must make this signature.",
+  "note": "Not a key: the base is one letter repeated. Both sides must make these signatures, one for each service.",
   "letter": "a",
   "times": 43,
   "time": "1700000000",
   "body": "{\"figures\":{\"revenue\":\"1000\"},\"values\":[]}",
-  "signature": "97907073db110575ee87ce8d6f2d51e8ce37822fe3ce451116993799720bfadd"
+  "signature": "97907073db110575ee87ce8d6f2d51e8ce37822fe3ce451116993799720bfadd",
+  "excel_signature": "c432100f4108708abb5b7c893046d3f0f501415be68391d0e6eca70c91e87820"
 }

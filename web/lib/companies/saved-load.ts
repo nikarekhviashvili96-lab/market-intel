@@ -172,10 +172,10 @@ export async function addName(supabase: SupabaseClient, owner: string, valuation
 
 /** One kept valuation as its Excel file is made from it: what the calculation was given and what it answered on that day, and nothing of today.
  *  null: there is none of this number and company, or it is of a form this site has no reader for. */
-export const keptForExcel = (supabase: SupabaseClient, id: string, company: string): Promise<{ on: string; name: string; request: unknown; result: unknown } | null> =>
+export const keptForExcel = (supabase: SupabaseClient, id: string, company: string): Promise<{ on: string; name: string; request: unknown; result: unknown; versions: { engine: string; rules: number } } | null> =>
   reading(supabase, "kept-valuation-excel", id, async () => {
-    const { data, error } = await schema(supabase).from("kept_valuations").select("company_id, form_version, kept_on, request, result, beside").eq("id", id).limit(1);
+    const { data, error } = await schema(supabase).from("kept_valuations").select("company_id, form_version, engine_version, rules_version, kept_on, request, result, beside").eq("id", id).limit(1);
     if (error) throw new Error("the kept valuation could not be read");
-    const [row] = data as unknown as { company_id: string; form_version: number; kept_on: string; request: unknown; result: unknown; beside: Beside }[];
-    return row && row.company_id === company && row.form_version === FORM_VERSION ? { on: row.kept_on, name: row.beside.company.name, request: row.request, result: row.result } : null;
+    const [row] = data as unknown as { company_id: string; form_version: number; engine_version: string; rules_version: number; kept_on: string; request: unknown; result: unknown; beside: Beside }[];
+    return row && row.company_id === company && row.form_version === FORM_VERSION ? { on: row.kept_on, name: row.beside.company.name, request: row.request, result: row.result, versions: { engine: row.engine_version, rules: row.rules_version } } : null;
   });
