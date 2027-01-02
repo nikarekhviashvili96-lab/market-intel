@@ -229,6 +229,47 @@ figure is known by its period, not by the form alone; (4) Alibaba's US dollar fi
 (5) a bank's loans are "after allowance" plus the allowance when the plain line is only the retained loans; (6) the provision
 is the whole one, and where only the part for loans exists the page says so; (7) the two kinds of intangibles are added, since tangible book value rests on them.
 
+### 7a. The filed documents, read on 2 January 2027 (they replace "print not read" above)
+
+The Companies job on GitHub read the newest annual report of ten companies as filed with the SEC (run 53270373394; nothing stored on the site). The printed side was typed again by a session that had not seen ours [P].
+
+| Company | Year | Compared | Result |
+|---|---|---|---|
+| SAP | 2025 | revenue, operating profit, net profit, assets, equity, operating cash flow | equal |
+| M&T Bank | 2025 | the figures of the table above, now from its own 10-K | equal; provision 505 = 485 for loans + 20 for undrawn commitments, both printed |
+| Toyota | to March 2026 | revenue, operating profit, both net profits, assets | the report's data file equals print. 3,985,761 is the profit with the minority owners, 3,848,098 that of Toyota's shareholders |
+| TSMC | 2025 | operating profit, both net profits, assets | the report's data file equals print. 1,695,124.9 with the minority owners, 1,697,604.0 of the shareholders |
+| Canadian National | 2025 | – | **still open:** its 40-F holds no statements; they were filed the same day, 2026-02-04, in a 6-K (0000016868-26-000011) |
+
+**The banks' capital is in the report's own data file,** so FR Y-9C is not needed for it. Millions of dollars, end of 2025:
+
+| | CET1 | Risk-weighted assets | Ratio | Requirement |
+|---|---|---|---|---|
+| JPMorgan Chase, the holding company | 288,469 | 1,981,692 standardized; 2,045,249 advanced | 14.6%; 14.1% | 11.5% |
+| its bank | 294,804 | 1,928,039; 1,864,923 | 15.3%; 15.8% | 7.0% |
+| M&T, the holding company | 17,551 | 161,892 | 10.84% | 7.2% |
+| its main bank | 19,542 | 161,143 | 12.13% | 4.5% minimum, 2.5% buffer; no sum printed |
+
+JPMorgan marks the two with `ParentCompanyMember` and `JpmorganChaseBankNAMember`; its figure without any mark does not exist, so a reader that takes only unmarked figures finds nothing. HSBC: CET1 132,593 (US dollars), 14.9%.
+Santander: 94,383 of 629,430 (euros). Both are in their data files.
+JPMorgan's total of non-accrual loans (9,857) is only in the text, its parts are in the data file. Its other intangible assets stand there as two parts of 1,300, rounded; exact is the balance sheet's line less goodwill less
+mortgage servicing rights: 64,458 − 52,731 − 9,167 = 2,560, the printed figure.
+
+**Shares in one depositary share, from the filings:**
+
+| Company | Ordinary shares in one | The sentence | Ordinary shares on the cover |
+|---|---|---|---|
+| Toyota | 10 | "Each American Depositary Share representing ten shares of the registrant’s Common Stock." | 13,033,931,974 (2026-03-31) |
+| TSMC | 5 | "(each ADS represents five (5) common shares)"; not on the cover | 25,932,524,521 (2025-12-31) |
+| Alibaba | 8 | "each representing eight Ordinary Shares" | 18,580,374,278 (2026-03-31) |
+| Novo Nordisk | 1 B share | "each representing one B Share" | A 1,074,872,000 and B 3,390,128,000 |
+| SAP | 1 | "each Representing one Ordinary Share" | 1,228,504,232, of them 60,945,184 its own |
+| HSBC | 5 | "American Depositary Shares, each representing 5 Ordinary Shares" | not typed |
+| Santander | 1 | "American Depositary Shares, each representing the right to receive one Share"; also a figure in the data file | not typed |
+
+**Traps.** (1) Santander's report also holds the sentence "each representing five series 'B' shares": that is its former Mexican subsidiary's. The cover comes first, and a sentence counts only for the company itself. (2) Toyota bought back
+1,192,330,962 shares from March 31 to April 27, 2026, about 9% of all: the cover's count is from before it. (3) SAP's cover counts its own shares in; for the market value they are taken out.
+
 **How the report's own data file is reached:** `www.sec.gov` refuses a reader who names no contact ("Undeclared Automated Tool", 2 January). The site's job names it, from its
 secret; a script on the laptop does not, and did not try to look like a browser.
 
