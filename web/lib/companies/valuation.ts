@@ -27,7 +27,9 @@ export type Line = { id: string; case: string; sentence: string };
 const ORIGINS = ["suggestion", "mine", "follows", "not used", "not counted", "missing"] as const;
 export type Input = { suggestion: Num | string | null; used: Num | string | null; origin: (typeof ORIGINS)[number] };
 /** Why the rules suggest what they suggest, with its source and day. */
-export type Reason = { id: string; case: string; why: string; source: string | null; date: string | null };
+export type Reason = { id: string; case: string; why: string; source: string | null; date: string | null; /** The one sentence of a stand-in for the company's own figures; null: the rule's own value. */ weak: string | null };
+/** An input whose value in use is a stand-in, with its one sentence. */
+export type Weak = { id: string; sentence: string };
 export type CaseAnswer = {
   /** The value of one share under these assumptions; null: there is none, and a refusal says why. */
   value: Num | null;
@@ -35,6 +37,9 @@ export type CaseAnswer = {
   day: "price" | "balance sheet" | null;
   difference: Num | null;
   inputs: Record<string, Input>;
+  /** SPEC-0027 §4d, rule A: the engine's sentence on the return on new capital of this case (where it starts and how it falls, or why
+   *  new investment earns its cost); null in an answer made before the rule, and where the engine gives none. */
+  returnWhy: string | null;
 };
 export type Far = { last: Num; direction: "above" | "below"; base: Num | null; value: Num | null; tooFar: boolean };
 /** One assumption of Base changed alone: what Base uses, what it is changed to and what that figure is, the value of one share it gives,
@@ -58,6 +63,8 @@ export type Implied = { sentence: string; ends: { low: Num; high: Num; atLow: Nu
 /** §4g, Base's value for five costs of capital (rows) and five rates of growth for ever (columns). A cell without a value says why. */
 export type Cell = { value: Num | null; reason: string | null; nearest: boolean };
 export type Table = { costs: Num[]; growths: Num[]; rows: Cell[][] };
+/** The sentence beside a number of a case that lies outside what two in three similar companies did; nothing where it lies inside. */
+export type Outside = Partial<Record<"growth" | "margin", string>>;
 export type Valuation = {
   kind: { name: string; recommended: string | null; sentence: string };
   /** What is missing, with the reason the rules give. */
@@ -75,15 +82,26 @@ export type Valuation = {
    *  slider), what follows from them, the one in use, and the engine's sentence when it is set directly. */
   cost: { parts: Num | null; beta: Num | null; equity: Num | null; used: Num | null; line: string | null };
   reasons: Reason[];
+  /** For each case, the inputs whose value in use is a stand-in for the company's own figures: the mark at the result. A figure he set is not in it. */
+  weak: Record<Case, Weak[]>;
+  /** SPEC-0027 §4e, REQ-2736, REQ-2737: what two in three similar companies did, and the sentence beside a growth or a margin of a case that
+   *  lies outside it. null: a company without a valuation, or an answer made before the line existed. */
+  alike: { line: string; outside: Record<Case, Outside> } | null;
   refusals: Line[];
   warnings: Line[];
   order: string | null;
+  /** REQ-2735: the engine's one sentence on what the range from Bear to Bull is worth; null where it says none (and in an answer made before it). */
+  range: string | null;
   /** Under the three values: Base if new capital kept earning what it earns in the last forecast year, or why that is not made. `base`:
    *  Base has a value. */
   keeps: { base: boolean; sentence: string | null; reason: string | null } | null;
   gap: Gap | null;
   implied: Implied | null;
   table: Table | null;
+  /** SPEC-0027 §4g: the lines under the sensitivity table, in the engine's and the rules' own words: the premium under our own rules
+   *  (REQ-2731), then the margin half way to the newest year (REQ-2734). Neither is a rule, and no figure of the page reads them.
+   *  Empty in an answer made before they existed. */
+  under: string[];
   asIf: { /** The sentence on a last year's sales to capital far from the median. */ sales: string | null; base: Num | null; growth: Far | null; margin: Far | null; both: Num | null; /** Base's growth, which the sentence names, stands at the rule's limit. */ cut: boolean };
 };
 
@@ -160,6 +178,7 @@ function oneCase(raw: unknown, name: Case, price: Num | null): CaseAnswer {
     day: onPriceDay ? "price" : onBalanceDay ? "balance sheet" : null,
     difference,
     inputs,
+    returnWhy: one.return_rule === undefined || one.return_rule === null ? null : str(rec(one.return_rule, `${name}.return_rule`).sentence, `${name}.return_rule`),
   };
 }
 
@@ -251,6 +270,23 @@ function tableOf(raw: unknown): Table | null {
   return { costs, growths, rows };
 }
 
+/** The marks at the result, by case; an answer made before they existed has none. */
+function alikeOf(raw: unknown): Valuation["alike"] {
+  if (raw === undefined || raw === null) return null;
+  const { line, outside } = rec(raw, "two_in_three");
+  const all = rec(outside, "two_in_three.outside");
+  const of = (name: Case): Outside => {
+    const one = rec(all[name], "two_in_three.outside");
+    return Object.fromEntries((["growth", "margin"] as const).flatMap((id) => (one[id] === undefined ? [] : [[id, str(one[id], "two_in_three.outside")]])));
+  };
+  return { line: str(line, "two_in_three"), outside: { bear: of("bear"), base: of("base"), bull: of("bull") } };
+}
+function weakOf(raw: unknown): Record<Case, Weak[]> {
+  const all = raw === undefined || raw === null ? {} : rec(raw, "weak");
+  const of = (name: Case): Weak[] => (all[name] === undefined ? [] : arr(all[name], "weak").map((raw) => { const one = rec(raw, "weak"); return { id: str(one.id, "weak"), sentence: str(one.sentence, "weak") }; }));
+  return { bear: of("bear"), base: of("base"), bull: of("bull") };
+}
+
 /** The site's answer: the kind of company and what the rules say of its inputs, and the engine's own answer (ingest/valuation/model.py, to_plain). */
 export function readValuation(raw: unknown): Valuation {
   const all = rec(raw, "answer");
@@ -280,15 +316,19 @@ export function readValuation(raw: unknown): Valuation {
     cost: costOf(none ? { bear: NO_COST, base: NO_COST, bull: NO_COST } : named),
     reasons: arr(all.suggestions, "suggestions").map((raw) => {
       const one = rec(raw, "suggestions");
-      return { id: str(one.id, "suggestions"), case: str(one.case, "suggestions"), why: str(one.why, "suggestions"), source: maybe(one.source, "suggestions", str), date: maybe(one.date, "suggestions", str) };
+      return { id: str(one.id, "suggestions"), case: str(one.case, "suggestions"), why: str(one.why, "suggestions"), source: maybe(one.source, "suggestions", str), date: maybe(one.date, "suggestions", str), weak: one.weak === undefined ? null : str(one.weak, "suggestions") };
     }),
+    weak: weakOf(all.weak),
+    alike: alikeOf(all.two_in_three),
     refusals,
     warnings: [...notes, ...arr(answer.warnings, "warnings").map((one) => line(one, "warnings"))],
     order: order && str(order.line, "order"),
+    range: answer.range_line === undefined ? null : maybe(answer.range_line, "range_line", str),
     keeps: keepsOf(maybe(answer.keeps_return, "keeps_return", rec)),
     gap: gapOf(maybe(answer.gap, "gap", rec)),
     implied: impliedOf(maybe(answer.implied, "implied", rec)),
     table: tableOf(maybe(answer.sensitivity, "sensitivity", rec)),
+    under: [all.premium_line, answer.margin_line].flatMap((one) => (typeof one === "string" ? [one] : [])),
     asIf: {
       sales: sales && str(sales.sentence, "as_if.sales_to_capital"),
       base: asIf && maybe(asIf.base, "as_if", num),
@@ -323,7 +363,7 @@ export type Discounting = {
   timing: string;
   years: { year: number; free_cash_flow: Num; factor: Num; present_value: Num }[];
   years_sum: Num;
-  terminal: Record<"operating_profit_last_year" | "growth_forever" | "tax_rate" | "nopat" | "return_new_capital" | "reinvestment" | "free_cash_flow" | "cost_of_capital" | "value" | "factor" | "present_value" | "share", Num> & { reinvestment_rate: Num | null };
+  terminal: Record<"operating_profit_last_year" | "growth_forever" | "tax_rate" | "nopat" | "return_new_capital" | "reinvestment" | "free_cash_flow" | "cost_of_capital" | "value" | "factor" | "present_value" | "share", Num> & { reinvestment_rate: Num | null; /** §4d, rule A: the return above is only the start, and the value is a sum of years. Absent in an answer made before the rule. */ fall?: { start: Num; after_5_years: Num; after_10_years: Num; years_summed: number } | null };
   operating_assets: Num; bridge: BridgeLine[]; equity: Num; shares: Num | null; per_share_balance_day: Num | null;
   carry: { rate: Num; days: number; factor: Num; per_share_price_day: Num } | null;
 };

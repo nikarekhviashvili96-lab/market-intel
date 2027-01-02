@@ -122,10 +122,16 @@ for (const width of [375, 1440]) {
       await service(page);
       await open(page, "ZZFORG");
       for (const name of ["bear", "base", "bull"]) await expect(shown(page, name)).toHaveText(value("ZZFORG", {}, name));
-      await expect(before(page)).toContainText("the price equals our value if revenue grows 8.8% a year");
-      // each mark stands where its value does: Bear and Base left of the close, Bull right of it
+      await expect(before(page)).toContainText("the price equals our value if revenue grows 6.7% a year");
+      // REQ-2735, AC-2737: what the range is worth, once beside the three cases
+      await expect(page.getByTestId("lab-cases").getByTestId("valuation-range")).toHaveText("The range from Bear to Bull comes from the company's own past, and in most cases it has been too narrow.");
+      // REQ-2736, AC-2738: the line "two in three" below it, on the phone as on the computer
+      await expect(page.getByTestId("lab-cases").getByTestId("valuation-two-in-three")).toBeVisible();
+      await expect(page.getByTestId("lab-cases").getByTestId("valuation-two-in-three")).toHaveText("Of US companies of all sizes whose margins were about as steady and as high as ZZFORG's, two in three had a margin between 8% and 21% five years later. Of those whose revenue had grown about as fast and as steadily, two in three grew between 0% and 11% a year over the next five years. Each holds alone, not for both together: both at once held for about one in two.");
+      // each mark stands where its value does: since rule A of SPEC-0027 §4d all three lie right of the close (201.69, 210.02, 223.65 against 195.20)
       const at = await lab(page).getByTestId("valuation-track").evaluateAll((all) => all.map((one) => Number((one as SVGElement).dataset.at) - Number((one as SVGElement).dataset.close)));
-      expect(at.map(Math.sign)).toEqual([-1, -1, 1]);
+      expect(at.map(Math.sign)).toEqual([1, 1, 1]);
+      expect(at[0] < at[1] && at[1] < at[2], "Bear, Base and Bull from left to right").toBe(true);
       // AC-2725: every input of the table stands in the rail, the amounts of "to one share" behind one press
       await assumptions(page);
       await rail(page).locator("details > summary").first().click();
@@ -133,8 +139,10 @@ for (const width of [375, 1440]) {
       await look(page, "assumptions-open", width);
 
       await open(page, "ZZLOSS");
-      await expect(page.getByTestId("lab-cases").locator("[data-value]")).toHaveCount(1);
-      await expect(page.getByTestId("lab-no-case")).toContainText("No value for Bear and Bull: this company's own margins are from loss years, so the rules set no margin for them.");
+      // a company in losses has all three values; its margin is the industry's, and the result says so (the owner, 2027-01-01)
+      await expect(page.getByTestId("lab-cases").locator("[data-value]")).toHaveCount(3);
+      await expect(page.getByTestId("valuation-weak").first()).toHaveText("Weak: the company's own figures give no usable value, so this is the average of its industry. Input: Operating margin reached.");
+      await expect(page.getByTestId("lab-cases").getByTestId("valuation-range")).toHaveText("Part of this range comes from the industry or the market, not from the company's own past. Ranges made from companies' own past have been too narrow in most cases.");
       await look(page, "boeing-like", width);
 
       await open(page, "ZZMILL");
@@ -158,8 +166,8 @@ for (const width of [375, 1440]) {
       its.as = "FARBELOW";
       await open(page, "ZZFORG");
       await more();
-      await expect(before(page)).toContainText("Base would be $235.25 (+$45.81).");
-      await expect(before(page)).toContainText("An operating margin reached of about 36.2% alone would give the price of $410.00; Base uses 16.9%.");
+      await expect(before(page)).toContainText("Base would be $235.25 (+$26.36).");
+      await expect(before(page)).toContainText("An operating margin reached of about 32.9% alone would give the price of $410.00; Base uses 16.9%.");
       expect(its.asked).toHaveLength(1);
       await look(page, "far-below", width);
       its.as = "FARABOVE";
@@ -197,6 +205,9 @@ for (const width of [375, 1440]) {
       await assumptions(page);
       await expect(slider(page, "wacc_direct")).toContainText("Suggested 8.10%, changed by me");
       await expect(rail(page).getByTestId("valuation-cost-line")).toContainText("The parts below do not make it; they would give 8.10%.");
+      // REQ-2737, AC-2739: Bear's own growth lies below the range, and the sentence stands under that slider and no other
+      await expect(slider(page, "growth").getByTestId("valuation-outside")).toHaveText("Over the first five years this is \u22125.0% a year on average. Below this range: at most about one in six such companies of all sizes did worse.");
+      await expect(rail(page).getByTestId("valuation-outside")).toHaveCount(1);
       await look(page, "cost-set-directly", width);
     });
   });

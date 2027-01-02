@@ -37,6 +37,7 @@ from .model import (
     Operating,
     Refusal,
     Request,
+    ReturnRule,
     Settings,
     Shares,
     TerminalAnswer,
@@ -73,11 +74,23 @@ from .sentences import (
     OUTSIDE_RANGE,
     PRICE_DAY_BEFORE,
     PRICE_WITHOUT_DAY,
+    RANGE_MINE,
+    RANGE_OWN_PAST,
+    RANGE_STAND_IN,
     RELEVER,
+    RETURN_AT_COST,
     RETURN_BELOW_GROWTH,
+    RETURN_FALLS,
+    RETURN_FALLS_LATER,
+    RETURN_FALLS_NO_YEAR,
+    RETURN_FEW,
+    RETURN_GROWTH_BELOW_ZERO,
+    RETURN_LIMIT_NOT_ABOVE,
+    RETURN_MIDDLE_NOT_ABOVE,
     RETURN_MEDIAN_ONE_YEAR,
     RETURN_MEDIAN_YEARS,
     RETURN_TWICE_MEDIAN,
+    RETURN_YEAR_NOT_ABOVE,
     RETURN_ZERO,
     REVENUE_FALL,
     SALES_TO_CAPITAL,
@@ -112,6 +125,37 @@ RANGES = {
 }
 BRIDGE_IDS = ("cash", "long_term_investments", "debt", "pension_deficit", "preferred_shares", "minority_interests")
 TERMINAL_SHARE_LIMIT = Decimal(75)  # §4d: above 75% of the value of the operating assets, a warning
+RETURN_LIMIT = Decimal(30)  # §4d, rule A: no return on new capital starts above 30% (a judgement, as the 5 years of the halving are)
+RETURNS_ASKED = 5  # and the rule asks for five yearly returns of the company's own
+
+
+@dataclass(frozen=True)
+class Start:
+    """§4d, rule A, asked of one run: its points 2 and 3. Every rate in percent."""
+
+    count: int
+    middle: Decimal | None
+    year_last: Decimal | None  # EBIT(10) x (1 - tax(10)) / IC(9); None where IC(9) is at or below zero
+    start: Decimal | None  # R0; None: the rule does not reach this run, and new capital earns its cost
+    why: str  # "falls", or why not: "few", "middle", "shrinks", "year", "limit"
+
+
+def start_of_return(returns: tuple[Decimal, ...], cost: Decimal, forever: Decimal, last: core.Year) -> Start:
+    """Who qualifies, and the start: the lowest of the middle of five own returns, the return the forecast itself shows
+    in its last year, and 30%. Asked anew of every run, with that run's cost of capital, growth for ever and forecast."""
+    count = len(returns)
+    year_last = None if last.capital_opening <= 0 else last.ebit * (1 - last.tax_rate) / last.capital_opening * HUNDRED
+    if count < RETURNS_ASKED:
+        return Start(count, None, year_last, None, "few")
+    middle = sorted(returns)[RETURNS_ASKED // 2]
+    if middle <= cost:
+        return Start(count, middle, year_last, None, "middle")
+    if forever < 0:
+        return Start(count, middle, year_last, None, "shrinks")
+    start = min(one for one in (middle, year_last, RETURN_LIMIT) if one is not None)
+    if start <= cost:  # a return never starts below its cost and rises
+        return Start(count, middle, year_last, None, "year" if year_last is not None and year_last <= cost else "limit")
+    return Start(count, middle, year_last, start, "falls")
 
 
 @dataclass
@@ -137,9 +181,11 @@ class _Facts:
     last_growth: Decimal | None = None
     last_sales: Decimal | None = None  # sales to capital of year 0 itself
     sales_history: tuple[Decimal, ...] = ()  # the yearly sales to capital behind the rule, oldest first
+    stand_ins: tuple[str, ...] = ()  # the drivers whose suggestions are not made from the company's own years
     roic_median: Decimal | None = None
     roic_median_years: int | None = None
     roic_note: str = ""
+    returns: tuple[Decimal, ...] = ()  # §4d, rule A: the newest yearly returns on capital, at most five, oldest first
     noted: tuple[str, ...] = ()  # the ids the caller's own notes speak of
     cover: Decimal | None = None
     averages: bool = False  # both the diluted and the basic number of the report are there
@@ -165,6 +211,7 @@ class _State:
     carry_rate: Decimal | None
     timing: str
     direct: bool
+    falls: bool = False  # §4d, rule A: `new_return` is only the start, and the part above the cost halves every 5 years
     each: bool = False  # a value per share is shown
     priced: bool = False  # and it is carried to the day of the price
     days: int | None = None
@@ -465,6 +512,7 @@ def _value(request: Request, made: list[Any]) -> Answer:
     median = median_years = None
     note = ""
     sales_history: tuple[Decimal, ...] = ()
+    returns: tuple[Decimal, ...] = ()
     if not isinstance(history, History):
         refuse("history", NOT_AN_INPUT.format(id="history"))
     else:
@@ -484,6 +532,13 @@ def _value(request: Request, made: list[Any]) -> Answer:
                 refuse("sales_to_capital_values", NOT_AN_INPUT.format(id="sales_to_capital_values"))
             else:
                 sales_history = tuple(read)
+        yearly = history.return_on_capital_values
+        if yearly is not None:
+            read = [to_decimal(one) for one in yearly] if isinstance(yearly, (list, tuple)) else [None]
+            if None in read:
+                refuse("return_on_capital_values", NOT_AN_INPUT.format(id="return_on_capital_values"))
+            else:
+                returns = tuple(read[-RETURNS_ASKED:])
     notes = request.notes if isinstance(request.notes, (list, tuple)) else None
     if notes is None or not all(isinstance(n, Note) and isinstance(n.id, str) and isinstance(n.text, str)
                                 for n in notes):
@@ -493,6 +548,10 @@ def _value(request: Request, made: list[Any]) -> Answer:
         return Answer(refusals=tuple(general), warnings=(), cases=blank, notes=tuple(notes))
     facts.roic_median, facts.roic_median_years, facts.roic_note = median, median_years, note
     facts.sales_history = sales_history
+    facts.returns = returns
+    if isinstance(history, History) and history.stand_ins is not None:
+        if isinstance(history.stand_ins, (list, tuple)) and all(one in ("growth", "margin") for one in history.stand_ins):
+            facts.stand_ins = tuple(history.stand_ins)  # anything else names no driver, and the sentence is said as before
     facts.noted = tuple(n.id for n in notes if n.text.strip())  # a note that says nothing stands for nothing
     mine, refused = ((), ()) if request.document is None else values_from_document(request.document)
     book = _book([*values, *mine], years)
@@ -531,7 +590,20 @@ def _value(request: Request, made: list[Any]) -> Answer:
     return Answer(refusals=refusals, warnings=warnings, cases=cases, price=price, notes=tuple(notes),
                   effects=around.effects(), as_if=around.as_if(), implied=around.implied(),
                   sensitivity=around.sensitivity(), order=around.order(), keeps_return=keeps,
-                  gap=around.gap(keeps))
+                  gap=around.gap(keeps), range_line=_range_line(cases, book, facts),
+                  margin_line=around.margin_half_way())
+
+
+def _range_line(cases: dict[str, CaseAnswer], book: _Book, facts: _Facts) -> str | None:
+    """REQ-2735: which of the three sentences on the range stands beside Bear, Base and Bull, or none."""
+    worth = [case.per_share_price_day or case.per_share_balance_day for case in cases.values()]
+    if len(worth) != len(CASES) or None in worth or len({one.text for one in worth}) == 1:
+        return None
+    for name in ("bear", "bull"):
+        for driver in ("growth", "margin"):
+            if cases[name].inputs[driver].origin == "mine" or book.typed.get((driver, name)):
+                return RANGE_MINE
+    return RANGE_STAND_IN if facts.stand_ins else RANGE_OWN_PAST
 
 
 # ---------------------------------------------------------------------------------------------------- one case
@@ -799,7 +871,22 @@ class _Case:
             [core.tax_path(tax_start, tax_end, year, self.years) / HUNDRED for year in range(1, self.years + 1)],
             paths["sales_to_capital"])
         last = rows[-1]
-        end = core.terminal(last.ebit, forever / HUNDRED, tax_end / HUNDRED, new_return / HUNDRED, rate)
+        # §4d, rule A: asked of this case's own cost, growth for ever and forecast, unless a setting of the hand examples holds the return
+        rule = None
+        if self.fixed_return is None:
+            asked = start_of_return(f.returns, cost, forever, last)
+            own, scope = self.mine("return_new_capital")
+            if asked.start is not None and own is not None:  # the owner's own is held for ever; the suggestion beside it is the start
+                self.put("return_new_capital", asked.start, own, "mine", scope, own)
+            elif asked.start is not None:
+                new_return = self.state.new_return = asked.start
+                self.state.falls = True
+                self.put("return_new_capital", asked.start, asked.start, "suggestion")
+            rule = self.return_rule(asked, cost)
+        if self.state.falls:
+            end = core.terminal_fading(last.ebit, forever / HUNDRED, tax_end / HUNDRED, new_return / HUNDRED, rate)
+        else:
+            end = core.terminal(last.ebit, forever / HUNDRED, tax_end / HUNDRED, new_return / HUNDRED, rate)
         money = self.money
         lines: list[YearLine] = []
         sum_end = sum_mid = returns = Decimal(0)
@@ -908,11 +995,34 @@ class _Case:
             operating=Operating(num(value_end, money), num(value_mid, money), num(operating, money)),
             economic_profit=EconomicProfit(num(f.capital, money), num(returns, money),
                                            num(f.capital + returns, money)),
-            return_on_capital_last_year=return_last, bridge=tuple(bridge), equity=num(equity, money),
+            return_on_capital_last_year=return_last, return_rule=rule, bridge=tuple(bridge), equity=num(equity, money),
             shares=None if count is None else num(count, DIGITS["shares"]),
             per_share_balance_day=None if each is None else num(each, PER_SHARE_DIGITS), days_carried=days,
             per_share_price_day=None if at_price is None else num(at_price, PER_SHARE_DIGITS),
             difference=difference)
+
+    def return_rule(self, asked: Start, cost: Decimal) -> ReturnRule:
+        """What the page says of the return on new capital of this case: the field's sentence with every slot filled."""
+        n, rate = self.years, DIGITS["rate"]
+
+        def shown(worth: Decimal | None) -> Num | None:
+            return None if worth is None else num(worth, rate)
+
+        slots = dict(n=n, w=text(cost, rate), m="" if asked.middle is None else text(asked.middle, rate),
+                     y="" if asked.year_last is None else text(asked.year_last, rate))
+        half = quarter = None
+        if asked.why == "falls":
+            half, quarter = cost + (asked.start - cost) / 2, cost + (asked.start - cost) / 4
+            form = RETURN_FALLS if asked.year_last is not None else RETURN_FALLS_NO_YEAR
+            sentence = form.format(r=text(asked.start, rate), **slots) + RETURN_FALLS_LATER.format(
+                a=n + 6, x=text(half, rate), b=n + 11, z=text(quarter, rate))
+        elif asked.why == "few":
+            sentence = RETURN_FEW.format(n=asked.count, s="" if asked.count == 1 else "s")
+        else:
+            sentence = {"middle": RETURN_MIDDLE_NOT_ABOVE, "shrinks": RETURN_GROWTH_BELOW_ZERO, "year": RETURN_YEAR_NOT_ABOVE,
+                        "limit": RETURN_LIMIT_NOT_ABOVE}[asked.why].format(**slots)
+        return ReturnRule(used=self.state.falls, count=asked.count, middle=shown(asked.middle), year_last=shown(asked.year_last),
+                          start=shown(asked.start), after_5_years=shown(half), after_10_years=shown(quarter), sentence=sentence)
 
     def sensible(self, risk_free: Decimal | None, cost: Decimal, forever: Decimal, new_return: Decimal) -> None:
         """§4m, the table's last column: a value of mine outside its sensible range is used as it is, and said."""
@@ -954,7 +1064,7 @@ class _Case:
             elif rid == "return_new_capital" and worth < forever:
                 self.warn(rid, RETURN_BELOW_GROWTH.format(r=text(worth, 2), g=text(forever, 2)))
             elif rid == "return_new_capital":
-                outside(rid, rid, worth, cost, 2 * cost)
+                outside(rid, rid, worth, cost, max(2 * cost, RETURN_LIMIT))  # so that rule A's own suggestion never warns
             elif rid in BRIDGE_IDS and worth < 0:
                 self.warn(rid, LINE_BELOW_ZERO.format(name=NAMES[rid], value=text(worth, self.money)))
             elif rid in BRIDGE_IDS and suggestion is not None:

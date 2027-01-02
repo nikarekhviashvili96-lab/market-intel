@@ -2,7 +2,7 @@
 // all of it, the valuation lab the table alone. Every figure is the engine's text.
 import { CASES, type Valuation } from "@/lib/companies/valuation";
 import { places } from "@/lib/companies/valuation-picture";
-import { CASE_NAMES, dollars, noValue, SAY } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, dollars, noValue, SAY, weakLines } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import { Keeps } from "./ValuationGap";
 import { Implies } from "./ValuationPrice";
@@ -37,10 +37,12 @@ export function Values({ valuation, old }: { valuation: Valuation; old: boolean 
 }
 
 /** The three values alone, each with its mark beside the close: the block and the lab show the same. */
-export function CasesTable({ valuation: { cases, price }, old }: { valuation: Valuation; old: boolean }) {
+export function CasesTable({ valuation: { cases, price, weak, range, alike }, old }: { valuation: Valuation; old: boolean }) {
   if (!cases) return null;
+  const marks = weakLines({ weak });
   const at = places(CASES.map((name) => cases[name].value), price);
   return (
+    <>
     <table className={cn("w-full border-collapse tabular-nums", old && "text-ink-3")}>
       <caption className="type-meta pb-1.5 text-left font-semibold text-ink-2">{SAY.value}</caption>
       <thead className="sr-only">
@@ -76,6 +78,22 @@ export function CasesTable({ valuation: { cases, price }, old }: { valuation: Va
         })}
       </tbody>
     </table>
+    {range ? (
+      <p className={cn("type-body max-w-3xl", old ? "text-ink-3" : "text-ink-2")} data-testid="valuation-range">
+        {range}
+      </p>
+    ) : null}
+    {alike ? (
+      <p className={cn("type-body max-w-3xl", old ? "text-ink-3" : "text-ink-2")} data-testid="valuation-two-in-three">
+        {alike.line}
+      </p>
+    ) : null}
+    {marks.map((line) => (
+      <p key={line} className={cn("type-body max-w-3xl", old && "text-ink-3")} data-testid="valuation-weak">
+        {line}
+      </p>
+    ))}
+    </>
   );
 }
 

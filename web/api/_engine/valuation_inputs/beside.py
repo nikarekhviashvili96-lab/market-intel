@@ -90,10 +90,30 @@ NONE_LEFT = "No confirmed peer has this multiple. {what}."
 #     zero, is left out and named. Fewer than FEWEST_YEARS years: no range;
 #   * the lowest, the median and the highest are applied to the last twelve months, then Base's bridge and share count, as for peers.
 # P/E is not among them: net income of a fiscal year is stored as a line of the reports only, not as a yearly measure.
+# A share count that is not stored (SPEC-0027 §4f; the owner, 2027-01-01: "The diluted average of the same year for a missing share count
+# is allowed, because it is the company's own figure"): where no stored count lies within COUNT_SLACK of a year end's close, the diluted
+# weighted average number of shares of that same fiscal year stands in. A stored count always wins; each such year carries AVERAGE_YEAR
+# and the entry AVERAGE_ENTRY. The average is of the year, but its SHARES are those of the day its report was filed: a report filed after
+# a split gives every year in shares of after it, and stage 1 keeps the newest filing's word (the review of 7bc5cb50). So its row carries
+# that filing day, and the average is divided by every split after the close up to that day, however far away: COUNT_SLACK is for a count
+# of a day, which says how many shares there were near it, and has no meaning for an average of the year itself. An average without
+# its filing day is no count.
+# Such a year has no bridge of stage 1's either: its `market_value` wants a count too, and its `enterprise_value` with it. Where the
+# average stands in and stage 1 stores neither of the two for the year, the bridge is made here by stage 1's own expression
+# (ingest/companies/measures.json, `enterprise_value`): its stored `net_debt` of the year, plus non-controlling interests, redeemable
+# interests and preferred shares where a report gives them at the year's end. Without net debt the year is left out and named. Where
+# one of the two is stored, or a count is, nothing is made: stage 1 then left the other out for a reason of its own.
+# Preferred shares that a report shows without their amount (the review of cd9b8eb6): stage 1 gives no enterprise value then, and a
+# bridge made here never counts them as nought in silence. For the newest fiscal year the stored document says so (`preferred_missing`,
+# handed to `entries` as the end of that year): the year is left out and names the amount. For a past year nothing stored tells "shown
+# without an amount" from "none filed": the site keeps figures, not the lines a report left empty. Such a year is used, and the entry
+# says that its preferred shares could not be checked (PREFERRED_UNKNOWN).
 YEARS, FEWEST_YEARS = 5, 3
 CLOSE_SLACK, COUNT_SLACK = dt.timedelta(days=7), dt.timedelta(days=120)
 MOST_YEAR_ROWS, MOST_SPLITS = 80, 60
 AT_YEAR = {"enterprise_value": "enterprise value", "market_value": "market value"}
+NET_DEBT = {"net_debt": "net debt"}  # stage 1's measure of a fiscal year
+BRIDGE_LINES = ("non_controlling_interests", "redeemable_interests", "preferred_shares")  # lines of a report, at the year's end
 # in the order the entry falls back by: the name, stage 1's yearly measure, the lines of the last twelve months
 OWN: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
     "ev_to_ebitda": ("EV/EBITDA", "EBITDA", "ebitda", ("operating_income", "depreciation_amortisation")),
@@ -108,8 +128,26 @@ HOW_OWN_NONE = "The company's own enterprise value over its own profit at each o
 OWN_WEAKNESS = ("Known weakness: the share count of a year end is the stored count nearest to it, from the cover or the balance sheet of a "
                 "report, a few days or weeks away from the close it is multiplied with; both days are given for each year. The debt and "
                 "cash of a year are those the site counts in its stored enterprise value of that fiscal year.")
+# The same, said year by year where the years do not all have a stored count and a stored enterprise value (the review of cd9b8eb6):
+# each sentence names the fiscal years it is true of, and only those.
+COUNT_STORED = ("for fiscal year {years} the share count of the year end is the stored count nearest to it, from the cover or the balance "
+                "sheet of a report, a few days or weeks away from the close it is multiplied with; both days are given for each year.")
+COUNT_AVERAGE = ("for fiscal year {years} the share count is the diluted average of that whole year, not a count of a day, so it is "
+                 "not the number of shares on the day of the close it is multiplied with.")
+BRIDGE_STORED = "The debt and cash of fiscal year {years} are those the site counts in its stored enterprise value of that fiscal year."
+BRIDGE_LINES_SAID = ("The debt and cash of fiscal year {years} are the stored net debt of that year plus the non-controlling interests, "
+                     "redeemable interests and preferred shares that a report gives at the year's end: the site stores no enterprise "
+                     "value of a year without a share count.")
+PREFERRED_UNKNOWN = ("For fiscal year {years} no amount of preferred shares is stored and none is counted: what is stored does not tell a "
+                     "report that shows preferred shares without their amount from a report that has none.")
+PREFERRED_MISSING_YEAR = "the amount of the preferred shares of fiscal year {year}: the report shows preferred shares and not their amount"
+AVERAGE = "weighted_shares_diluted"  # the line of stage 1, of a fiscal year, in shares; handed among the years' rows, with "filed"
+AVERAGE_YEAR = "No share count is stored for fiscal year {year}; this is the diluted average of that year, the company's own figure."
+AVERAGE_ENTRY = ("No share count is stored for fiscal year {years}; there the diluted average number of shares of that same year is "
+                 "used, the company's own figure.")
 OWN_NOT_HANDED = "The company's yearly figures and year-end closes were not handed to the calculation."
 NO_YEARS = "{who}: no fiscal year is stored."
+ONLY_YEARS = "{who}: only {count} fiscal {years} stored, and the rule needs three."
 YEAR_MISSING = "{name} of fiscal year {year}"
 YEAR_CLOSE = "a stored close on {day} or in the seven days before it (fiscal year {year})"
 YEAR_COUNT = "a stored share count within 120 days of {day} (fiscal year {year})"
@@ -131,10 +169,19 @@ PEER_NOT_READ = "{who}: what was handed over could not be read: {why}"
 # of others. Base's bridge, which the owner ordered for the way to one share, also adds long-term investments and takes off a pension
 # deficit. Where Base counts either, every value here carries that amount, and the entry says it in dollars a share.
 BEYOND_STAGE_1 = {"long_term_investments": "long-term investments", "pension_deficit": "the pension deficit"}
-BRIDGE_APART = ("Base also {lines}, which the site's stored enterprise values behind these multiples do not count: that {does} "
+BRIDGE_APART = ("Base also {lines}, which the enterprise values behind these multiples do not count, neither the site's stored ones nor any made here "
+                "from stored net debt and the lines of the reports: that {does} "
                 "{amount} dollars a share {side} each value here.")
 BRIDGE_DOES = {"+": "adds {name}", "-": "takes off {name}"}
 OWN_FIGURE = "{label}: {what}"
+# SPEC-0027 §4o: the mark of a quarter made from amounts a later report gives differently, as stage 1 writes it (ingest/companies/
+# quarters.py, ASSUMES), and what an entry says where its twelve months hold such a quarter
+ASSUMES = "assumes no second change within the year"
+ASSUMED = ("{who}: the last twelve months hold a figure that {mark}: {what}. The company's quarters table says from which amounts it is made.")
+# The same section, AC-2734: a quarter whose report names depreciation alone lacks the amortisation of intangible assets, and every
+# twelve months and every multiple built on it says so
+NARROW = ("{who}: the last twelve months hold depreciation alone where the report does not name the amortisation of intangible assets ({what}). "
+          "The twelve months lack that amortisation.")
 
 
 # ---------------------------------------------------------------------------------------------- what is handed over
@@ -156,6 +203,8 @@ class Row:
     value: Decimal | None
     close_day: dt.date | None
     close: Decimal | None
+    assumes: bool = False  # stage 1 made it on the assumption that nothing was changed twice within a year (SPEC-0027 §4o)
+    narrow: bool = False  # depreciation alone: its report does not name the amortisation of intangible assets (AC-2734)
 
 
 @dataclass(frozen=True)
@@ -218,7 +267,13 @@ def read_quarters(raw: Any, where: str) -> tuple[Row, ...]:
     out = []
     for at, one in enumerate(_listed(raw, MOST_QUARTER_ROWS, where), 1):
         here = f"{where}, row {at}"
-        _keys(one, ("item", "basis", "quarter_start", "quarter_end", "value", "close_day", "close"), here)
+        marked, narrow = (isinstance(one, dict) and mark in one for mark in ("assumes", "narrow"))  # only a row that carries a mark names it
+        _keys(one, ("item", "basis", "quarter_start", "quarter_end", "value", "close_day", "close", *(("assumes",) if marked else ()),
+                    *(("narrow",) if narrow else ())), here)
+        if marked and one["assumes"] is not True:
+            raise NotADocument(f"{here}: the mark of an assumption is there or it is not.")
+        if narrow and (one["narrow"] is not True or one["item"] != "depreciation_amortisation"):
+            raise NotADocument(f"{here}: only depreciation can stand without the amortisation, and then it says so.")
         if one["item"] not in LINES and one["item"] not in AT_CLOSE:
             raise NotADocument(f"{here} is of {one['item']!r}, which is not asked for.")
         if (one["close_day"] is None) != (one["close"] is None):
@@ -226,7 +281,7 @@ def read_quarters(raw: Any, where: str) -> tuple[Row, ...]:
         row = Row(one["item"], _text(one["basis"], here), _day_in(one["quarter_start"], here), _day_in(one["quarter_end"], here),
                   None if one["value"] is None else _number_in(one["value"], here),
                   None if one["close_day"] is None else _day_in(one["close_day"], here),
-                  None if one["close"] is None else _above_zero(one["close"], here))
+                  None if one["close"] is None else _above_zero(one["close"], here), marked, narrow)
         if row.start > row.end:
             raise NotADocument(f"{here} ends before it starts.")
         out.append(row)
@@ -239,7 +294,8 @@ def read_quarters(raw: Any, where: str) -> tuple[Row, ...]:
 class Own:
     """The company's own past: stage 1's yearly measures, the closes at the year ends, every split, and its quarters."""
 
-    years: tuple[tuple[str, int, dt.date, Decimal | None], ...]  # measure, fiscal year, the year's end, the value in dollars
+    # measure, fiscal year, the year's end, the value in dollars (the average: in shares), and of the average the day its report was filed
+    years: tuple[tuple[str, int, dt.date, Decimal | None, dt.date | None], ...]
     closes: tuple[Close, ...]
     splits: tuple[tuple[dt.date, Decimal], ...]
     quarters: tuple[Row, ...]
@@ -247,7 +303,7 @@ class Own:
 
 def read_own(raw: Any) -> Own | None:
     """`own` of a request: null, or {"years": [{"measure", "fiscal_year", "period_end", "value"}], "closes": rows, "splits": [[day,
-    ratio]], "quarters": rows}."""
+    ratio]], "quarters": rows}. A row of the diluted average carries "filed" too: the filing day of the report it was read from, or null."""
     if raw is None:
         return None
     where = "The company's own years"
@@ -255,13 +311,17 @@ def read_own(raw: Any) -> Own | None:
     years = []
     for at, one in enumerate(_listed(raw["years"], MOST_YEAR_ROWS, where), 1):
         here = f"{where}, row {at}"
-        _keys(one, ("measure", "fiscal_year", "period_end", "value"), here)
-        if one["measure"] not in AT_YEAR and one["measure"] not in {measure for _, _, measure, _ in OWN.values()}:
+        averaged = isinstance(one, dict) and one.get("measure") == AVERAGE
+        _keys(one, ("measure", "fiscal_year", "period_end", "value", *(("filed",) if averaged else ())), here)
+        if one["measure"] not in (*AT_YEAR, AVERAGE, *NET_DEBT, *BRIDGE_LINES) and one["measure"] not in {measure for _, _, measure, _ in OWN.values()}:
             raise NotADocument(f"{here} is of {one['measure']!r}, which is not asked for.")
         if type(one["fiscal_year"]) is not int or not 1900 <= one["fiscal_year"] <= 2200:
             raise NotADocument(f"{here} names no fiscal year.")
-        years.append((one["measure"], one["fiscal_year"], _day_in(one["period_end"], here), None if one["value"] is None else _number_in(one["value"], here)))
-    if len({(measure, year) for measure, year, _, _ in years}) != len(years):
+        end, filed = _day_in(one["period_end"], here), _day_in(one["filed"], here) if averaged and one["filed"] is not None else None
+        if filed is not None and filed < end:
+            raise NotADocument(f"{here} was filed before its year ended.")
+        years.append((one["measure"], one["fiscal_year"], end, None if one["value"] is None else _number_in(one["value"], here), filed))
+    if len({(measure, year) for measure, year, *_ in years}) != len(years):
         raise NotADocument(f"{where} hold one figure of one year twice.")
     splits = []
     for at, one in enumerate(_listed(raw["splits"], MOST_SPLITS, f"{where}, splits"), 1):
@@ -360,6 +420,27 @@ def twelve_months(rows: tuple[Row, ...], lines: tuple[str, ...], who: str) -> tu
     return (None if missing else total / MILLION), newest, missing
 
 
+def assumed(rows: tuple[Row, ...], lines: tuple[str, ...], who: str) -> str | None:
+    """The sentence for twelve months that hold a quarter stage 1 made on the assumption that nothing was changed twice within a year
+    (SPEC-0027 §4o): a sum built on a marked figure carries the mark, and so does a multiple of it. Also the sentence for a quarter of
+    depreciation alone (AC-2734). The same four quarters as `twelve_months`. None: none of them is marked."""
+    of_quarter = [row for row in rows if row.item in LINES and row.basis == QUARTER]
+    starts = {row.end: row.start for row in of_quarter}
+    end, marked, narrow = max(starts, default=None), [], []
+    for _ in range(4):
+        if end is None or end not in starts:
+            break
+        marked += [(end, LINES[row.item]) for row in of_quarter if row.end == end and row.item in lines and row.assumes]
+        narrow += [end for row in of_quarter if row.end == end and row.item in lines and row.narrow]
+        end = starts[end] - A_DAY
+    told = []
+    if marked:
+        told.append(ASSUMED.format(who=who, mark=ASSUMES, what="; ".join(f"{name} of the quarter ended {in_words(day)}" for day, name in sorted(marked))))
+    if narrow:
+        told.append(NARROW.format(who=who, what="; ".join(f"the quarter ended {in_words(day)}" for day in sorted(narrow))))
+    return " ".join(told) or None
+
+
 def too_old(end: dt.date | None, price_day: dt.date) -> bool:
     """Whether the newest stored quarter ended too long before the day of the price for four quarters to be its last twelve months."""
     return end is not None and (price_day - end).days > MOST_DAYS_OLD
@@ -455,8 +536,9 @@ def peer_range(given: Peers | None, multiple: str, price_day: dt.date | None, ba
     few = len(ordered) < FOUR
     points = [ordered[0], quartile(ordered, 2), ordered[-1]] if few else [quartile(ordered, quarter) for quarter in (1, 2, 3)]
     each = [(point * figure + bridge) / shares if enterprise else point * figure / shares for point in points]
+    marks = [said for said in (assumed(given.own, lines, who), *(assumed(peer.quarters, lines, peer.name) for peer in given.peers if peer.name in periods)) if said]
     return {"low": each[0], "middle": each[1], "high": each[2], "few": few, "points": points, "peers": used, "left_out": left_out,
-            "figure": figure, "figure_name": name, "twelve_months_to": end, "enterprise": enterprise, "periods": periods}
+            "figure": figure, "figure_name": name, "twelve_months_to": end, "enterprise": enterprise, "periods": periods, "assumes": marks}
 
 
 # ------------------------------------------------------------------------------------- the company's own five years
@@ -474,18 +556,61 @@ def count_near(counts: tuple[tuple[dt.date, Decimal], ...], splits: tuple[tuple[
     return counted, count
 
 
+def average_at(average: Decimal, filed: dt.date, splits: tuple[tuple[dt.date, Decimal], ...], day: dt.date) -> Decimal:
+    """A diluted average, in the shares of the day its report was filed, as shares were counted on an earlier day: divided by every
+    split after that day up to the filing."""
+    for split, ratio in splits:
+        if day < split <= filed:
+            average /= ratio
+    return average
+
+
+def listed(years: list[int]) -> str:
+    """2021, 2022 and 2023."""
+    return " and ".join(filter(None, (", ".join(map(str, years[:-1])), str(years[-1]))))
+
+
+def own_weakness(made: dict[str, dict[str, Any]]) -> str:
+    """What is weak in the years the multiples are made of, each sentence for the fiscal years it is true of. Where every year has a
+    stored count and stage 1's enterprise value (or no year is used at all), it is OWN_WEAKNESS as it stands."""
+    years = {one["fiscal_year"]: one for got in made.values() for one in got["years"]}
+    averaged = sorted(year for year, one in years.items() if one["count_note"])
+    by_lines = sorted(year for year, one in years.items() if one["by_lines"])
+    if not averaged and not by_lines:
+        return OWN_WEAKNESS
+    counted, stored = sorted(set(years) - set(averaged)), sorted(set(years) - set(by_lines))
+    unknown = sorted(year for year in by_lines if not years[year]["preferred_stored"])
+    said = [COUNT_STORED.format(years=listed(counted))] if counted else []
+    said.append(COUNT_AVERAGE.format(years=listed(averaged)))
+    said = ["Known weakness: " + said[0], *(one[0].upper() + one[1:] for one in said[1:])]
+    said += [BRIDGE_STORED.format(years=listed(stored))] if stored else []
+    said += [BRIDGE_LINES_SAID.format(years=listed(by_lines))] if by_lines else []
+    said += [PREFERRED_UNKNOWN.format(years=listed(unknown))] if unknown else []
+    return " ".join(said)
+
+
 def own_multiple(own: Own, counts: tuple[tuple[dt.date, Decimal], ...], multiple: str, balance_day: dt.date | None, bridge: Decimal,
-                 shares: Decimal, who: str) -> dict[str, Any]:
-    """One multiple over the last five fiscal years: {"low", "middle", "high", "points", "years", "left_out", ...} or {"reason", ...}."""
+                 shares: Decimal, who: str, preferred_missing: dt.date | None = None) -> dict[str, Any]:
+    """One multiple over the last five fiscal years: {"low", "middle", "high", "points", "years", "left_out", ...} or {"reason", ...}.
+    `preferred_missing`: the end of the fiscal year whose report shows preferred shares without their amount, as the stored document says."""
     label, name, measure, lines = OWN[multiple]
-    ends = {year: end for _, year, end, _ in own.years}
-    value = {(of, year): worth for of, year, _, worth in own.years}
+    ends = {year: end for of, year, end, *_ in own.years if of != AVERAGE}  # an average alone makes no fiscal year of the measures
+    value = {(of, year): worth for of, year, _, worth, _ in own.years}
+    filed = {year: day for of, year, _, _, day in own.years if of == AVERAGE}
     used, left = [], []
     for year in sorted(ends, reverse=True)[:YEARS]:
         end = ends[year]
         close = max((row for row in own.closes if end - CLOSE_SLACK <= row.day <= end), key=lambda row: row.day, default=None)
         count = None if close is None else count_near(counts, own.splits, close.day)
-        missing = [YEAR_MISSING.format(name=said, year=year) for of, said in (*AT_YEAR.items(), (measure, name)) if value.get((of, year)) is None]
+        average = value.get((AVERAGE, year))
+        stands_in = close is not None and count is None and average is not None and average > 0 and filed.get(year) is not None
+        if stands_in:  # the year's own diluted average: of the year, in the shares of its filing day
+            count = (end, average_at(average / MILLION, filed[year], own.splits, close.day))
+        # no count and so no market value and no enterprise value of stage 1's: the year's bridge by stage 1's own expression
+        by_lines = stands_in and all(value.get((of, year)) is None for of in AT_YEAR)
+        missing = [YEAR_MISSING.format(name=said, year=year) for of, said in (*(NET_DEBT if by_lines else AT_YEAR).items(), (measure, name)) if value.get((of, year)) is None]
+        if by_lines and end == preferred_missing and value.get(("preferred_shares", year)) is None:  # never a silent nought
+            missing.append(PREFERRED_MISSING_YEAR.format(year=year))
         if close is None:
             missing.append(YEAR_CLOSE.format(day=in_words(end), year=year))
         elif count is None:
@@ -497,13 +622,18 @@ def own_multiple(own: Own, counts: tuple[tuple[dt.date, Decimal], ...], multiple
         if figure <= 0:
             left.append({"fiscal_year": year, "reason": YEAR_NOT_ABOVE_ZERO.format(name=name, year=year) + "."})
             continue
-        of_year = (value[("enterprise_value", year)] - value[("market_value", year)]) / MILLION
+        if by_lines:
+            of_year = sum((worth for line in BRIDGE_LINES if (worth := value.get((line, year))) is not None), value[("net_debt", year)]) / MILLION
+        else:
+            of_year = (value[("enterprise_value", year)] - value[("market_value", year)]) / MILLION
         market = close.close * count[1]
         used.append({"fiscal_year": year, "year_end": end, "close_day": close.day, "close": close.close, "count_day": count[0], "count": count[1],
-                     "market_value": market, "bridge": of_year, "figure": figure, "multiple": (market + of_year) / figure})
+                     "count_note": AVERAGE_YEAR.format(year=year) if stands_in else None, "by_lines": by_lines,
+                     "preferred_stored": value.get(("preferred_shares", year)) is not None, "market_value": market, "bridge": of_year, "figure": figure, "multiple": (market + of_year) / figure})
     out: dict[str, Any] = {"label": label, "figure_name": name, "years": used, "left_out": left}
     if len(used) < FEWEST_YEARS:
-        what = " ".join(one["reason"] for one in left).rstrip(".") or NO_YEARS.format(who=who).rstrip(".")
+        few = [ONLY_YEARS.format(who=who, count=len(ends), years="year is" if len(ends) == 1 else "years are")] if 0 < len(ends) < FEWEST_YEARS else []
+        what = " ".join([*few, *(one["reason"] for one in left)]).rstrip(".") or NO_YEARS.format(who=who).rstrip(".")
         return out | {"reason": FEW_YEARS.format(label=label, what=what)}
     figure, end, missing = twelve_months(own.quarters, lines, who)
     if end is not None and balance_day is not None and end < balance_day:
@@ -521,9 +651,10 @@ def own_multiple(own: Own, counts: tuple[tuple[dt.date, Decimal], ...], multiple
 # ------------------------------------------------------------------------------------------------- into the football field
 def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[Close, ...] | None, peers: Peers | None,
             price: Decimal | None, price_day: dt.date | None, balance_day: dt.date | None, who: str, engine: Any, own: Own | None = None,
-            counts: tuple[tuple[dt.date, Decimal], ...] = (), faults: dict[str, str] | None = None) -> None:
+            counts: tuple[tuple[dt.date, Decimal], ...] = (), faults: dict[str, str] | None = None, preferred_missing: bool = False) -> None:
     """Puts the entries made here into the football field, each in the place of the entry of the same id. `faults`: why a part
-    (`prices`, `peers`, `own`) could not be read; its entries then say so, and the other parts are made as ever."""
+    (`prices`, `peers`, `own`) could not be read; its entries then say so, and the other parts are made as ever. `preferred_missing`:
+    the report of the newest fiscal year (`balance_day`) shows preferred shares without their amount."""
     faults = faults or {}
 
     def not_read(part: str) -> dict[str, Any]:
@@ -574,7 +705,8 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
                             "multiple_high": high, "peers": [{"name": peer, "multiple": num(worth, MULTIPLE_DIGITS), "twelve_months_to": got["periods"][peer][0].isoformat(),
                                        "stored_close": got["periods"][peer][1].isoformat()} for peer, worth in got["peers"]],
                             "figure": num(got["figure"], 0), "figure_name": name, "twelve_months_to": got["twelve_months_to"].isoformat(),
-                            "day": price_day.isoformat(), "shares": base["shares"], **({"bridge": num(bridge, 0)} if enterprise else {})}
+                            "day": price_day.isoformat(), "shares": base["shares"], **({"bridge": num(bridge, 0)} if enterprise else {}),
+                            **({"assumes": " ".join(got["assumes"])} if got["assumes"] else {})}
             put(f"peers_{multiple}", how.format(figure=name), got, **figures)
         if "own" in faults:
             put("own_multiples", HOW_OWN_NONE, not_read("own"))
@@ -587,12 +719,13 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
             put("own_multiples", HOW_OWN_NONE, {"reason": TOO_OLD.format(who=who, day=in_words(newest), days=MOST_DAYS_OLD, price_day=in_words(price_day),
                                                                          to_what=OLD_OWN)})
             return
-        made = {multiple: own_multiple(own, counts, multiple, balance_day, bridge, shares, who) for multiple in OWN}
+        made = {multiple: own_multiple(own, counts, multiple, balance_day, bridge, shares, who, balance_day if preferred_missing else None) for multiple in OWN}
         shown = next((multiple for multiple in OWN if "low" in made[multiple]), None)
 
         def year_out(one: dict[str, Any]) -> dict[str, Any]:
             return {"fiscal_year": one["fiscal_year"], "year_end": one["year_end"].isoformat(), "close_day": one["close_day"].isoformat(),
                     "close": num(one["close"], 2), "count_day": one["count_day"].isoformat(), "count": num(one["count"], 3),
+                    "count_note": one["count_note"],
                     "market_value": num(one["market_value"], 0), "bridge": num(one["bridge"], 0), "figure": num(one["figure"], 0),
                     "multiple": num(one["multiple"], MULTIPLE_DIGITS)}
 
@@ -607,7 +740,13 @@ def entries(field: list[dict[str, Any]], result: dict[str, Any], prices: tuple[C
             return out
 
         figures = {"shown": shown, "order": list(OWN), "multiples": {multiple: multiple_out(got) for multiple, got in made.items()},
-                   "weakness": OWN_WEAKNESS + beyond, "range": "lowest to highest", "shares": base["shares"], "bridge": num(bridge, 0)}
+                   "weakness": own_weakness(made) + beyond, "range": "lowest to highest", "shares": base["shares"], "bridge": num(bridge, 0)}
+        averaged = sorted({one["fiscal_year"] for got in made.values() for one in got["years"] if one["count_note"]})
+        if averaged:  # said once for the entry, beside the sentence of each year
+            figures["average_counts"] = AVERAGE_ENTRY.format(years=listed(averaged))
+        marked = assumed(own.quarters, OWN[shown][3], who) if shown is not None else None
+        if marked:
+            figures["assumes"] = marked
         if shown is None:
             put("own_multiples", HOW_OWN_NONE, {"reason": " ".join(got["reason"] for got in made.values())}, **figures)
         else:

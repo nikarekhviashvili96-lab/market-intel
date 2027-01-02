@@ -51,14 +51,15 @@ export function ownOrigin(address: string): string | null {
 /** What the calculation needs of a company (ingest/valuation_inputs/document.py, `answer`): the stored document of its filings, passed on
  *  as it is, and the day's market, each a text or null. */
 export type StoredInputs = { document: unknown; market: Record<"close" | "close_day" | "risk_free" | "risk_free_day" | "today", string | null>; prices: HandedPrices | null; peers: HandedPeers | null; own: HandedOwn | null };
-/** The company's own past for its multiples of five fiscal year ends (beside.py, `read_own`): stage 1's yearly measures in dollars, the closes of the week up to each year end, every split since, and its own quarters. */
-export type HandedOwn = { years: { measure: string; fiscal_year: number; period_end: string; value: string | null }[]; closes: HandedClose[]; splits: [day: string, ratio: string][]; quarters: HandedQuarter[] };
+/** The company's own past for its multiples of five fiscal year ends (beside.py, `read_own`): stage 1's yearly measures in dollars, the closes of the week up to each year end, every split since, and its own quarters.
+ *  Among the years, from the reports themselves: the diluted average of a year in shares, with `filed`, the filing day of the report it was read from, and the lines stage 1 adds to net debt. */
+export type HandedOwn = { years: { measure: string; fiscal_year: number; period_end: string; value: string | null; filed?: string }[]; closes: HandedClose[]; splits: [day: string, ratio: string][]; quarters: HandedQuarter[] };
 /** A stored daily close as the calculation reads it (ingest/valuation_inputs/beside.py): the day, the close as quoted, and the ratio of a split on that day (1 on any other), each a text. */
 export type HandedClose = [day: string, close: string, split: string];
 /** The company's own stored daily closes, oldest first; null: they could not be read, or the company has no ticker. */
 export type HandedPrices = { closes: HandedClose[] };
 /** One line or one measure of one quarter, as companies.quarters_current stores it; the value in dollars, a text. */
-export type HandedQuarter = { item: string; basis: string; quarter_start: string; quarter_end: string; value: string | null; close_day: string | null; close: string | null };
+export type HandedQuarter = { item: string; basis: string; quarter_start: string; quarter_end: string; value: string | null; close_day: string | null; close: string | null; /** Only on a row stage 1 marked "assumes no second change within the year" (SPEC-0027 §4o). */ assumes?: true; /** Only on a depreciation whose report names no amortisation of intangible assets (AC-2734). */ narrow?: true };
 /** The owner's confirmed peers with their stored quarters (null: the peer is not on the site) and their closes between their stored close and the day of the price. Never a proposed peer. */
 export type HandedPeers = { confirmed: boolean; own: HandedQuarter[]; peers: { name: string; quarters: HandedQuarter[] | null; closes: HandedClose[] }[] };
 
@@ -85,12 +86,12 @@ function withDays(raw: unknown): unknown {
 
 /** What the browser gets of the calculation's answer: what the page shows, and no more. */
 export function forPage(raw: unknown): object {
-  const { kind, missing, price_day, growth_cut_cases, suggestions, reasons: without, answer } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const { kind, missing, price_day, growth_cut_cases, suggestions, reasons: without, answer, weak: marks, premium_line: premium, two_in_three: alike } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   // the values of the suggestions stand in the answer, as the engine's text; their reasons stand here alone, with those of what has none
-  const reasons = Array.isArray(suggestions) && Array.isArray(without) ? [...suggestions, ...without].map(({ id, case: of, why, source, date = null }: Record<string, unknown>) => ({ id, case: of, why, source, date })) : null;
+  const reasons = Array.isArray(suggestions) && Array.isArray(without) ? [...suggestions, ...without].map(({ id, case: of, why, source, date = null, weak }: Record<string, unknown>) => ({ id, case: of, why, source, date, ...(typeof weak === "string" ? { weak } : {}) })) : null;
   // the lab stands beside the answer, whole: its views show the working that the block on the company's page leaves out
   const { lab } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
-  return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer), ...(lab === undefined ? {} : { lab }) };
+  return { kind, missing, price_day, growth_cut_cases, suggestions: withDays(reasons), answer: cut(answer), ...(marks === undefined ? {} : { weak: marks }), ...(typeof premium === "string" ? { premium_line: premium } : {}), ...(alike === undefined ? {} : { two_in_three: alike }), ...(lab === undefined ? {} : { lab }) };
 }
 
 /** The owner's values as the calculation takes them (SPEC-0027 §4m): typed years stand under their case, beside its sliders. */

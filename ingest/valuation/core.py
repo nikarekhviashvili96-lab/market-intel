@@ -6,7 +6,7 @@ is refused; this file only calculates, and is called inside the engine's decimal
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Context, Decimal
 
 ZERO = Decimal(0)
 ONE = Decimal(1)
@@ -132,6 +132,60 @@ def terminal(ebit_last: Decimal, growth_forever: Decimal, tax: Decimal, return_n
     return Terminal(nopat=nopat, reinvestment=reinvestment, fcff=fcff, value=fcff / (cost_of_capital - growth_forever))
 
 
+# ------------------------------------------------------------------- §4d, rule A: a proven return falls slowly
+FALL_HALVES_IN = 5  # years in which the part of the return above the cost of capital halves
+FALL_YEARS = 200  # the years summed one by one; after them new capital is taken to earn its cost
+# 0.5^(1/5), what is left of the part above the cost after one year: made once, with more digits than the engine's context keeps
+FALL_STEP = Context(prec=60).power(HALF, ONE / FALL_HALVES_IN)
+
+
+def fading_return(cost_of_capital: Decimal, start: Decimal, k: int) -> Decimal:
+    """R(k) = WACC + (R0 - WACC) x 0.5^((k - 1) / 5): the return on new capital in the k-th year after the forecast."""
+    return cost_of_capital + (start - cost_of_capital) * HALF ** (Decimal(k - 1) / FALL_HALVES_IN)
+
+
+@dataclass(frozen=True)
+class FallYear:
+    k: int  # the k-th year after the forecast
+    return_new_capital: Decimal
+    nopat: Decimal
+    reinvestment: Decimal
+    fcff: Decimal
+    present_value: Decimal  # at the end of the last forecast year
+
+
+def fading_years(nopat_first: Decimal, growth_forever: Decimal, start: Decimal, cost_of_capital: Decimal,
+                 years: int = FALL_YEARS) -> list[FallYear]:
+    """The years after the forecast one by one: profit grows at g for ever, and each year puts back g / R(k) of it."""
+    above, nopat, factor = start - cost_of_capital, nopat_first, ONE
+    lines: list[FallYear] = []
+    for k in range(1, years + 1):
+        factor = factor / (ONE + cost_of_capital)
+        earns = cost_of_capital + above
+        reinvestment = ZERO if growth_forever == 0 else nopat * growth_forever / earns
+        lines.append(FallYear(k, earns, nopat, reinvestment, nopat - reinvestment, (nopat - reinvestment) * factor))
+        above, nopat = above * FALL_STEP, nopat * (ONE + growth_forever)
+    return lines
+
+
+def terminal_fading(ebit_last: Decimal, growth_forever: Decimal, tax: Decimal, start: Decimal,
+                    cost_of_capital: Decimal) -> Terminal:
+    """The terminal value under rule A: the sum of FALL_YEARS years, and the rest after them with the return taken as
+    the cost itself, NOPAT(11) x (1 + g)^200 / WACC / (1 + WACC)^200. `nopat`, `reinvestment` and `fcff` are those of
+    the first year after the forecast, which earns the start itself. With the start at the cost of capital the sum is
+    NOPAT(11) / WACC (identity 14)."""
+    nopat = ebit_last * (ONE + growth_forever) * (ONE - tax)
+    # the same years as `fading_years`, without their lines: every search of the engine runs this sum hundreds of times
+    back = ONE / (ONE + cost_of_capital)
+    above, flow, grow, total = start - cost_of_capital, nopat * back, (ONE + growth_forever) * back, ZERO
+    for _ in range(FALL_YEARS):
+        total += flow - flow * growth_forever / (cost_of_capital + above)
+        above, flow = above * FALL_STEP, flow * grow
+    rest = flow * (ONE + cost_of_capital) / cost_of_capital  # NOPAT(11) x (1 + g)^200 / WACC / (1 + WACC)^200
+    reinvestment = ZERO if growth_forever == 0 else nopat * growth_forever / start
+    return Terminal(nopat=nopat, reinvestment=reinvestment, fcff=nopat - reinvestment, value=total + rest)
+
+
 # ---------------------------------------------------------------------------------------- discounting, §4e
 def factor(rate: Decimal, years: Decimal | int) -> Decimal:
     """1 / (1 + rate)^years; `years` may be a half year."""
@@ -155,7 +209,7 @@ class ByEconomicProfit:
 
 def by_economic_profit(capital_0: Decimal, profits: list[Decimal], capital: list[Decimal], profit_after: Decimal,
                        growth_forever: Decimal, return_new_capital: Decimal, cost_of_capital: Decimal,
-                       middle: bool) -> ByEconomicProfit:
+                       middle: bool, falls: bool = False) -> ByEconomicProfit:
     """The operating assets by economic profit, with the cash flows' own timing; no cash flow and no terminal value
     is read here. `profits` and `capital` are each forecast year's operating profit after tax and its closing
     capital; `profit_after` is the profit after tax of the year after the last.
@@ -170,6 +224,10 @@ def by_economic_profit(capital_0: Decimal, profits: list[Decimal], capital: list
     timing; each later year invests profit x g / R, and an investment I earns R x I for ever from a year later,
     worth I x R / WACC against its cost I. Summed for ever at growth g that is profit x (g / R) x (R - WACC) /
     (WACC x (WACC - g)). Mid-year, each of these arrives half a year earlier: x (1 + WACC)^0.5.
+
+    `falls` (§4d, rule A): `return_new_capital` is only the start, and the investment of the k-th year after the
+    forecast earns R(k) for ever, worth I x (R(k) - WACC) / WACC above its cost at the end of that year; these are
+    summed year by year. After FALL_YEARS years new capital earns its cost and adds nothing.
     """
     rate = cost_of_capital
     half = (ONE + rate) ** HALF - ONE
@@ -182,7 +240,10 @@ def by_economic_profit(capital_0: Decimal, profits: list[Decimal], capital: list
             in_years += (profit - rate * opening) * factor(rate, year)
         opening = capital[index]
     earned = profit_after / rate
-    if growth_forever != 0:
+    if growth_forever != 0 and falls:
+        for year in fading_years(profit_after, growth_forever, return_new_capital, rate):
+            earned += year.reinvestment * (year.return_new_capital - rate) / rate * factor(rate, year.k)
+    elif growth_forever != 0:
         earned += profit_after * growth_forever / return_new_capital * (return_new_capital - rate) / (rate * (rate - growth_forever))
     if middle:
         earned *= (ONE + rate) ** HALF

@@ -337,15 +337,15 @@ def test_the_rules_pass_the_last_year_and_the_service_answers_with_the_sentence_
     known, found = sample.held(), sample.companies()
     slower = answered(sample.request(sample.asked_of(found["SLOWER"][0]), {}), known)["answer"]
     far = slower["as_if"]["sales_to_capital"]
-    assert (far["last"]["text"], far["median"]["text"], far["direction"], far["value"]["text"], far["base"]["text"]) == ("1.44", "2.18", "below", "178.95", "190.33")
+    assert (far["last"]["text"], far["median"]["text"], far["direction"], far["value"]["text"], far["base"]["text"]) == ("1.44", "2.18", "below", "190.64", "204.15")  # since rule A of §4d (2027-01-01): its five returns lie above its cost
     assert slower["as_if"]["growth"] is None and slower["as_if"]["margin"] is None and slower["as_if"]["both"] is None and slower["gap"] is None
     assert slower["keeps_return"]["value"]["text"] == "226.77"
     steady = answered(sample.request(sample.asked_of(found["ZZFORG"][0]), {}), known)["answer"]
     assert steady["as_if"]["sales_to_capital"] is None  # its five values lie within a quarter of their median
     below, above = (answered(sample.request(sample.asked_of(found[ticker][0]), {}), known)["answer"]["gap"] for ticker in ("FARBELOW", "FARABOVE"))
-    assert (below["direction"], [line["id"] for line in below["lines"]], below["together"]["text"]) == ("below", ["return_new_capital", "wacc_direct", "margin"], "309.77")
+    assert (below["direction"], [line["id"] for line in below["lines"]], below["together"]["text"]) == ("below", ["wacc_direct", "return_new_capital", "margin"], "309.77")
     assert (above["direction"], [line["id"] for line in above["lines"]], above["together"]) == ("above", ["wacc_direct"], None)
-    assert (below["reach"]["outcome"], below["reach"]["id"], below["reach"]["figure"]["text"], below["reach"]["used"]["text"]) == ("one", "margin", "36.2", "16.9")
+    assert (below["reach"]["outcome"], below["reach"]["id"], below["reach"]["figure"]["text"], below["reach"]["used"]["text"]) == ("one", "margin", "32.9", "16.9")
     alone = answered({**sample.request(sample.asked_of(found["FARBELOW"][0]), {}), "settings": {"searches": False}}, known)["answer"]["gap"]
     assert alone["reach"] == {"outcome": "not asked", "id": None, "figure": None, "used": None, "sentence": None}  # whoever leaves the searches out
     bank = answered(sample.request(sample.asked_of(found["BANK"][0]), {}), known)["answer"]

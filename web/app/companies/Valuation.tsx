@@ -10,7 +10,7 @@ import { SectionCard } from "@/app/components/SectionCard";
 import { buttonClass } from "@/app/portfolio/ui";
 import { askValuation, CASES, type Field, type Valuation } from "@/lib/companies/valuation";
 import { inAddress, mineOf, nothingMine, sameField, SLIDERS } from "@/lib/companies/valuation-address";
-import { CASE_NAMES, lastYear, missingLines, SAY, warningLines } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, lastYear, missingLines, outsideOf, SAY, warningLines } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import ValuationBehind from "./ValuationBehind";
 import { Distance } from "./ValuationGap";
@@ -58,7 +58,7 @@ function Block({ company }: { company: string }) {
         ) : null}
         {shown?.cases ? (
           <>
-            <Sliders v={v} cases={shown.cases} cost={shown.cost} open={open} />
+            <Sliders v={v} cases={shown.cases} cost={shown.cost} alike={shown.alike} old={waiting} open={open} />
             <div className="flex flex-col gap-4 border-t pt-4">
               <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)} className={buttonClass("outline", "self-start max-sm:mx-3")} data-testid="valuation-assumptions">
                 {SAY.assumptions}
@@ -154,7 +154,7 @@ function Weak({ valuation }: { valuation: Valuation }) {
   );
 }
 
-function Sliders({ v, cases, cost, open }: { v: ReturnType<typeof useValuation>; cases: NonNullable<Valuation["cases"]>; cost: Valuation["cost"]; /** The list of the other assumptions stands open below. */ open: boolean }) {
+function Sliders({ v, cases, cost, alike, old, open }: { v: ReturnType<typeof useValuation>; cases: NonNullable<Valuation["cases"]>; cost: Valuation["cost"]; alike: Valuation["alike"]; old: boolean; /** The list of the other assumptions stands open below. */ open: boolean }) {
   const { which, mine } = v;
   const group = useId();
   const its = cases[which];
@@ -194,6 +194,8 @@ function Sliders({ v, cases, cost, open }: { v: ReturnType<typeof useValuation>;
               onSet={(value) => v.change({ field: slider, which, value })}
               cleared={v.cleared}
               stands={v.stands}
+              outside={outsideOf({ alike }, which, slider)}
+              old={old}
             />
           );
         })}

@@ -184,9 +184,22 @@ def test_four_growth_rates_lowest_mean_of_the_two_middle_highest_with_the_warnin
 def test_three_values_and_two() -> None:
     three, two = with_growth("3", "1", "2"), with_growth("3", "1")
     assert [round(value(three, "growth", case), 9) for case in ("bear", "base", "bull")] == [D(1), D(2), D(3)]
-    assert [value(two, "growth", case) for case in ("bear", "base", "bull")] == [None, None, None]
-    assert any(line.startswith("revenue growth is missing: the history gives 2 yearly growth rates") for line in two.missing)
-    assert two.warned("few_values")[0].startswith("Revenue growth rests on 2 values: the rule gives none")
+    # two values are no rule: the industry's growth stands in, with half the distance of the two on either side (tests/test_valuation_suggestions.py)
+    assert [value(two, "growth", case) for case in ("bear", "base", "bull")] == [D("10.10"), D("11.10"), D("12.10")] and two.drivers["growth"].stand_in == "industry"
+    assert not any(line.startswith("revenue growth is missing") for line in two.missing)
+    # the warning says what is in the field: not "the owner sets the slider" where a figure stands in
+    assert two.warned("few_values")[0] == ("Revenue growth: this company's own 2 yearly values (2024 3.0%, 2025 1.0%) give no rule value, which needs three, "
+                                           "so the figure of its industry stands in.")
+    bare = dataclasses.replace(CONFIRMED, growth={}, market={})  # truly nothing stands in: the old sentence
+    assert inputs(company(years=years(["1000", "1030", "1040.3"])), bare).warned("few_values")[0].startswith(
+        "Revenue growth rests on 2 values: the rule gives none, and the owner sets the slider (2024 3.0%, 2025 1.0%)")
+    none = inputs(company(years=years(["1000", "1030", "1040.3"]), ticker="NONE"), HELD).warned("few_values")
+    assert none[0].endswith("so the figure of the market stands in.") and none[1].startswith("The operating margin rests on three values")
+    short = made(years=years(STEADY[-2:]))  # one growth rate, two margins, one value of sales to capital: all three say so
+    assert [line.split(":")[0] for line in short.warned("few_values")] == ["Revenue growth", "The operating margin", "Sales to capital"]
+    assert all("the owner sets the slider" not in line and "so the figure of its industry stands in" in line for line in short.warned("few_values"))
+    assert short.warned("few_values")[0].startswith("Revenue growth: this company's own 1 yearly value (2025 10.0%) gives no rule value")
+    assert short.warned("few_values")[2].endswith("so the figure of its industry stands in; no balance sheet is stored before fiscal 2024.")
 
 
 def test_a_growth_outside_the_limits_is_held_and_the_history_s_own_value_named() -> None:
@@ -214,21 +227,22 @@ def test_the_margin_target_follows_the_table_and_is_not_held_at_a_limit() -> Non
 
 def test_a_base_margin_of_zero_or_below_takes_the_industry_s_margin_marked() -> None:
     found = made(years=years(STEADY, ["-9", "-8", "-1", "-7", "3", "-2"]))
-    assert value(found, "margin", "base") == D("8.65") and value(found, "margin", "bear") is None and value(found, "margin", "bull") is None
-    assert found.drivers["margin"].used == {"bear": None, "base": D("8.65"), "bull": None}  # its own would be -7 and -1: a Bull below the Base
-    assert found.warned("margin_no_bear_bull") == ["This company's own margins are from loss years and give no Bear or Bull; set the margin to see them."]
-    assert made().warned("margin_no_bear_bull") == []
+    # its own would be -7, -2 and -1: a Bull below the Base. Bear and Bull stand as far from the stand-in as its own lie from their middle (5 and 1 points),
+    # the Bear held at half of the stand-in
+    assert found.drivers["margin"].used == {"bear": D("4.325"), "base": D("8.65"), "bull": D("9.65")} and found.drivers["margin"].stand_in == "industry"
+    assert [value(found, "margin", case) for case in ("bear", "base", "bull")] == [D("4.325"), D("8.65"), D("9.65")]
+    assert found.warned("margin_no_bear_bull") == [] and {one.weak for one in found.suggestions if one.id == "margin"} == {rules.WEAK_INDUSTRY}
     assert found.warned("margin_not_own")[0].startswith("The margin target is not from this company's own history: its own Base would be \u22122.0%; "
                                                         "the operating margin before tax of Aerospace/Defense, 79 companies, January 2026, 8.65%, stands in.")
     assert found.of("margin", "base").why == "This company's own margins give no target; this is the operating margin of Aerospace/Defense, 79 companies, January 2026."
     assert "margin.html" in found.of("margin", "base").source
 
 
-def test_without_a_confirmed_group_a_margin_below_zero_has_no_base() -> None:
+def test_without_a_confirmed_group_a_margin_below_zero_takes_the_market_s_margin_marked() -> None:
     found = inputs(company(years=years(STEADY, ["-9", "-8", "-1", "-7", "3", "-2"])), PROPOSED)
-    assert value(found, "margin", "base") is None and found.drivers["margin"].used == dict.fromkeys(("bear", "base", "bull"))
-    assert value(found, "margin", "bear") is None and value(found, "margin", "bull") is None and len(found.warned("margin_no_bear_bull")) == 1
-    assert any(line.startswith("the operating margin reached (Base) is missing: this company's own margins give no target") for line in found.missing)
+    assert value(found, "margin", "base") == D("13.14") and found.drivers["margin"].stand_in == "market"
+    assert {one.weak for one in found.suggestions if one.id == "margin"} == {rules.WEAK_MARKET}
+    assert not any(line.startswith("the operating margin reached") for line in found.missing)
 
 
 def test_sales_to_capital_is_revenue_on_the_average_capital_the_same_in_all_three() -> None:
@@ -239,12 +253,14 @@ def test_sales_to_capital_is_revenue_on_the_average_capital_the_same_in_all_thre
     assert found.of("sales_to_capital", "base").why.startswith("The middle of 5 years of revenue for each dollar of capital in the business (2021 2.20")
 
 
-def test_sales_to_capital_above_ten_or_below_zero_has_no_value_and_no_stand_in() -> None:
-    for capital in (["50"] * 6, ["-500"] * 6):
+def test_sales_to_capital_not_above_zero_takes_the_industry_s_the_same_in_all_three() -> None:
+    for capital in (["-500"] * 6,):
         found = made(years=years(STEADY, capital=capital))
-        assert value(found, "sales_to_capital", "base") is None
+        assert [value(found, "sales_to_capital", case) for case in ("bear", "base", "bull")] == [D("2.74")] * 3
         assert found.warned("no_sales_to_capital")[0].startswith("Sales to capital cannot be read from this company's history (")
-        assert any(line.startswith("sales to capital is missing") for line in found.missing)
+        assert found.warned("no_sales_to_capital")[0].endswith("the figure of its industry stands in.")
+        assert not any(line.startswith("sales to capital is missing") for line in found.missing)
+        assert found.year0["sales_to_capital_values"] is None  # no median of its own that the rule takes
 
 
 # ══ (4) the tax rate of year 1 (§4b: stage 1's tax_rate_used, no new rule) ══════════════════════════════════════════
@@ -261,7 +277,7 @@ def test_the_tax_rate_of_year_1_is_stage_1_s_with_its_own_reason_and_ends_at_the
                                             "gain on the sale of a business; 10-K of 2026-02-01")
     none = made(years=years(STEADY, tax_rate_used=None))
     assert not any("tax_rate_used" in line or "stage 1" in line for line in none.missing)
-    assert value(none, "tax_start") is None and any(line.startswith("the tax rate on operating profit of year 1 is missing") for line in none.missing)
+    assert value(none, "tax_start") == D(21) and none.of("tax_start").weak == rules.WEAK_STATUTORY and not any("tax rate" in line for line in none.missing)
 
 
 # ══ (5) the cost of capital (§4c, AC-2707) ══════════════════════════════════════════════════════════════════════════
@@ -305,14 +321,17 @@ def test_a_cover_exactly_at_a_bound_takes_the_row_that_starts_there_as_the_sourc
     assert HELD.spread_of(D(bound)).rating == at and HELD.spread_of(D(bound) - D("0.000001")).rating == below
 
 
-def test_a_proposed_group_is_refused_no_base_beta_without_the_owner_s_yes() -> None:
+def test_a_proposed_group_is_refused_and_the_market_s_beta_stands_in_marked() -> None:
     refused = PROPOSED.group_of("MADE")
     assert isinstance(refused, settings.Refused) and refused.reason == "the industry group Aerospace/Defense is proposed for MADE and not confirmed by the owner"
     found = inputs(company(), PROPOSED)
-    assert value(found, "beta_unlevered") is None and found.cost_of_capital.wacc is None and not found.preliminary
-    assert any(line.startswith("the beta without debt is missing: the industry group") and "not confirmed by the owner" in line for line in found.missing)
-    assert isinstance(HELD.group_of("NONE"), settings.Refused) and value(inputs(company(ticker="NONE"), HELD), "beta_unlevered") is None
-    assert any(line.startswith("the beta without debt is missing: no industry group is named for NONE") for line in inputs(company(ticker="NONE"), HELD).missing)
+    # never the proposed group's own beta (0.87): the market's, and it says so
+    assert value(found, "beta_unlevered") == D("0.90") and found.cost_of_capital.wacc is not None and not found.preliminary
+    assert found.of("beta_unlevered").weak == rules.WEAK_NO_INDUSTRY
+    assert found.of("beta_unlevered").why.startswith("The industry group Aerospace/Defense is proposed for MADE and not confirmed by the owner; this is the average of 4822 companies")
+    assert isinstance(HELD.group_of("NONE"), settings.Refused) and value(inputs(company(ticker="NONE"), HELD), "beta_unlevered") == D("0.90")
+    assert inputs(company(ticker="NONE"), HELD).of("beta_unlevered").why.startswith("No industry group is named for NONE; ")
+    assert made().of("beta_unlevered").weak == ""
 
 
 def test_the_ten_groups_are_the_owner_s_of_30_december_amazon_as_software() -> None:
@@ -566,8 +585,13 @@ def test_the_request_carries_only_what_the_engine_takes() -> None:
     yearly = list(made().drivers["sales_to_capital"].values)
     assert len(yearly) == 5 and all(round(one, 9) == round(D(1000) / D("477.2727272727"), 9) or one > 2 for one in yearly)
     assert request["history"] == {"return_on_capital_median": made().year0["return_on_capital_median"], "return_on_capital_years": 5, "return_on_capital_note": "",
-                                  "sales_to_capital_values": yearly}  # the five yearly values behind the rule, the last year's last
+                                  "sales_to_capital_values": yearly,  # the five yearly values behind the rule, the last year's last
+                                  "return_on_capital_values": made().year0["return_on_capital_values"],  # §4d, rule A: the newest five
+                                  "stand_ins": []}  # no driver of this company is a stand-in for its own years
     assert request["figures"]["last_sales_to_capital"] == yearly[-1] and None not in yearly
+    returns = request["history"]["return_on_capital_values"]
+    assert len(returns) == 5 and sorted(returns)[2] == made().year0["return_on_capital_median"]  # oldest first, the newest unbroken run
+    assert len(made(years=years(STEADY[-3:])).request()["history"]["return_on_capital_values"]) == 2  # three years give two returns
     assert made(years=years(STEADY[-2:])).request()["history"]["sales_to_capital_values"] is None  # no value of the rule: no median to be far from
     short = made(years=years(STEADY[-4:])).request()["history"]
     assert (short["return_on_capital_years"], short["return_on_capital_note"]) == (3, "The median return on invested capital is of 3 years, fewer than five.")
@@ -628,7 +652,7 @@ def test_every_source_of_the_settings_file_is_named_in_docs_domain() -> None:
         row = raw[name]
         assert row["domain"] in domain, f"{name}: docs/domain/{row['domain']}.md does not exist"
         assert any(row["address"] in text for text in domain.values()), f"{name}: {row['address']} is named in no file of docs/domain/"
-        assert dt.date.fromisoformat(row["read"]) <= dt.date(2026, 12, 30) and row["source"] and row.get("data_as_of") or name == "equity_premium"
+        assert dt.date.fromisoformat(row["read"]) <= dt.date(2027, 1, 1) and row["source"] and row.get("data_as_of") or name == "equity_premium"
     assert raw["risk_free"]["domain"] in domain and "H.15" in domain[raw["risk_free"]["domain"]]
 
 
@@ -679,12 +703,75 @@ def test_a_short_series_of_sales_to_capital_says_which_year_lacks_what() -> None
     no_assets = list(years(STEADY))
     no_assets[2] = dataclasses.replace(no_assets[2], net_operating_assets=None)
     found = made(years=tuple(no_assets))
-    assert found.drivers["sales_to_capital"].years == (2024, 2025) and value(found, "sales_to_capital", "base") is None
+    assert found.drivers["sales_to_capital"].years == (2024, 2025) and found.drivers["sales_to_capital"].stand_in == "industry"
     assert found.warned("few_values")[-1].endswith("net operating assets at the end of fiscal 2022 are not stored.")
     partly = tuple(dataclasses.replace(year, long_term_investments=D(100), equity_method_investments=D(30) if year.fiscal_year >= 2024 else None) for year in years(STEADY))
-    stops = made(years=partly)  # the line less the equity-method amount: a year without that amount cannot be made the same way
-    assert stops.drivers["sales_to_capital"].years == (2025,)
-    assert "the investments that the bridge adds are not stored for the end of fiscal 2023" in stops.warned("few_values")[-1]
+    alike = made(years=partly)  # the equity-method amount is not reported in every year: it is taken out in no year, and no year is lost
+    assert alike.drivers["sales_to_capital"].years == (2021, 2022, 2023, 2024, 2025) and alike.drivers["sales_to_capital"].stand_in == ""
+
+
+# The owner, 2027-01-01: "where the equity-method amount is not reported in every year, it is taken out in no year, so that all years are
+# measured alike. The value of these investments is still added in the bridge, once." Every year: the six balance sheets in use.
+def reported_from(first: int, income_inside: D | None = None, **more: object) -> rules.Inputs:
+    held = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=D(12000) if year.fiscal_year >= first else None)
+                 for year in years(STEADY))
+    return made(years=held, equity_method_income_inside=income_inside, **more)
+
+
+def test_an_equity_method_amount_not_reported_in_every_year_is_taken_out_in_no_year() -> None:
+    found = reported_from(2023)
+    assert step3(found) == D(36348) and found.figures["invested_capital"] == D(90000 - 36348) and one_asset_in_one_place(found, "90000")  # added once, whole
+    assert found.drivers["sales_to_capital"].n == 5 and found.drivers["sales_to_capital"].stand_in == ""
+    assert found.warned("equity_method_left_out") == []
+    assert found.warned("equity_method_not_every_year") == [
+        "Long-term investments of 36,348 million dollars are added whole, with the equity-method investments of 12,000 million dollars inside them: that amount is not reported "
+        "for every one of the 6 balance sheets in use (none for fiscal 2020, 2021, 2022), so it is taken out of the capital of the operations in no year and all years are measured "
+        "alike. Whether its income stands inside operating income cannot be told from the filing's sum; if it does, it is counted a second time."]
+
+
+def test_an_equity_method_amount_reported_in_every_year_in_use_is_left_in_capital_as_before() -> None:
+    found = reported_from(2020)
+    assert step3(found) == D(24348) and found.warned("equity_method_not_every_year") == [] and len(found.warned("equity_method_left_out")) == 1
+    older = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=D(12000) if year.fiscal_year >= 2020 else None)
+                  for year in years(["900", *STEADY]))  # seven years stored: the oldest is not one of the six in use
+    assert step3(made(years=older, equity_method_income_inside=None)) == D(24348)
+
+
+def test_only_the_balance_sheets_the_run_uses_are_counted_not_an_older_stored_year_without_its_capital() -> None:
+    # the oldest of six stored years has revenue alone: no net operating assets, no long-term investments, no equity-method amount. The
+    # series of sales to capital never reaches it, so it is no balance sheet in use and cannot turn the rule (the review of 2027-01-01)
+    held = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=D(12000)) if year.fiscal_year > 2020
+                 else dataclasses.replace(year, net_operating_assets=None) for year in years(STEADY))
+    found = made(years=held, equity_method_income_inside=None)
+    assert rules.years_without_equity_method(company(years=held, equity_method_income_inside=None)) == () and [year.fiscal_year for year in rules.sheets_in_use(company(years=held))] == [2021, 2022, 2023, 2024, 2025]
+    assert step3(found) == D(24348) and found.warned("equity_method_not_every_year") == [] and len(found.warned("equity_method_left_out")) == 1
+    # the same with the amount missing in 2021, a sheet in use: the warning counts five sheets and names that year only
+    gap = tuple(dataclasses.replace(year, equity_method_investments=None) if year.fiscal_year == 2021 else year for year in held)
+    said = made(years=gap, equity_method_income_inside=None).warned("equity_method_not_every_year")
+    assert len(said) == 1 and "for every one of the 5 balance sheets in use (none for fiscal 2021)" in said[0]
+    # a year in the middle without its capital ends the run there: the older years behind it are not in use either
+    broken = tuple(dataclasses.replace(year, net_operating_assets=None, equity_method_investments=None) if year.fiscal_year == 2022
+                   else dataclasses.replace(year, equity_method_investments=None) if year.fiscal_year < 2022 else year for year in held)
+    assert [year.fiscal_year for year in rules.sheets_in_use(company(years=broken))] == [2023, 2024, 2025] and step3(made(years=broken)) == D(24348)
+
+
+def test_an_amount_reported_as_zero_in_an_older_year_is_reported() -> None:
+    held = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=D(0) if year.fiscal_year < 2023 else D(12000))
+                 for year in years(STEADY))
+    found = made(years=held, equity_method_income_inside=None)
+    assert rules.years_without_equity_method(company(years=held, equity_method_income_inside=None)) == () and step3(found) == D(24348) and found.warned("equity_method_not_every_year") == []
+    assert found.drivers["sales_to_capital"].n == 5  # the older years take nothing out: zero is what they reported
+
+
+def test_the_newest_year_alone_without_the_amount_is_the_whole_line_as_before_and_says_nothing_new() -> None:
+    held = tuple(dataclasses.replace(year, net_operating_assets=D(90000), long_term_investments=D(36348), equity_method_investments=None if year.fiscal_year == 2025 else D(12000))
+                 for year in years(STEADY))
+    found = made(years=held, equity_method_income_inside=None)
+    assert step3(found) == D(36348) and found.warned("equity_method_not_every_year") == []
+
+
+def test_income_known_to_stand_inside_says_so_in_the_sentence() -> None:
+    assert reported_from(2023, D(33)).warned("equity_method_not_every_year")[0].endswith("alike. Its income stands inside operating income, so it is counted a second time.")
 
 
 def test_the_table_holds_the_inputs_and_no_value_per_share() -> None:
@@ -722,22 +809,21 @@ def reason(found: rules.Inputs, id_: str, case: str = rules.ALL) -> str:
 def test_an_input_without_a_suggestion_says_the_rules_own_reason() -> None:
     assert [one.id for one in made().reasons] == ["long_term_investments", "share_count"]
     losses = made(years=years(STEADY, ["1", "-9", "-2", "-4", "-1", "-14"]))
-    assert {(one.id, one.case) for one in losses.reasons if one.id == "margin"} == {("margin", "bear"), ("margin", "bull")}
-    assert reason(losses, "margin", "bear") == reason(losses, "margin", "bull") == rules.MARGIN_NO_BEAR_BULL
+    assert [one for one in losses.reasons if one.id == "margin"] == [] and losses.of("margin", "bear").weak == rules.WEAK_INDUSTRY
     turned = made(years=years(STEADY, capital=["50", "50", "50", "50", "50", "50"]))
-    assert reason(turned, "sales_to_capital").startswith("Sales to capital cannot be read from this company's history (")
+    assert turned.of("sales_to_capital", "base").why.startswith("This company's own sales to capital is 26.62, above the rule's limit of 10; 10 is used.")
     free = made(borrowings=D(0), interest_expense=None)
     assert free.of("debt_weight").value == 0
     assert reason(free, "debt_spread") == "No borrowings stand in the balance sheet, so no cost of debt is needed unless you set a weight of debt."
     short = made(years=years(STEADY[-3:]))
-    assert reason(short, "growth") == "the history gives 2 yearly growth rates, and the rule needs three"
+    assert short.of("growth", "base").why.startswith("The history gives 2 yearly growth rates, and the rule needs three; this is the yearly growth of revenue over five years of Aerospace/Defense")
     assert reason(made(pension_deficit=None), "pension_deficit") == "Not counted: the line could not be read."
     unpriced = made(market_value=None, price=None, price_day=None)
     assert "no count of the whole company's shares at a stored close" in reason(unpriced, "debt_weight")
-    assert "group" in reason(inputs(company(), dataclasses.replace(CONFIRMED, groups={})), "beta_unlevered")
+    assert "group" in inputs(company(), dataclasses.replace(CONFIRMED, groups={})).of("beta_unlevered").why
     assert reason(made(risk_free=None, risk_free_day=None), "risk_free") == "the risk-free rate is not stored"
     nothing_read = inputs(company(risk_free=None, risk_free_day=None), dataclasses.replace(CONFIRMED, groups={}))
-    assert {one.id: one.source for one in nothing_read.reasons} == {"risk_free": "", "beta_unlevered": "", "long_term_investments": "10-K of 2026-02-01", "share_count": "10-K of 2026-02-01"}
+    assert {one.id: one.source for one in nothing_read.reasons} == {"risk_free": "", "long_term_investments": "10-K of 2026-02-01", "share_count": "10-K of 2026-02-01"}
 
 
 def test_the_number_of_shares_says_its_count_day_and_ratio() -> None:

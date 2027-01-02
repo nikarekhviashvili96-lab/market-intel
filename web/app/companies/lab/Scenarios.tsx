@@ -7,9 +7,10 @@ import ScrollHint from "@/app/components/ScrollHint";
 import type { LabValuation } from "@/lib/companies/lab-ask";
 import { LAB, RAIL, TO_ONE_SHARE } from "@/lib/companies/lab-words";
 import { CASES, type Bar, type Field as Id, type LabViews, type Num, type Scenario } from "@/lib/companies/valuation";
-import { CASE_NAMES, dollars, FIELD_NAMES, SAY, unit } from "@/lib/companies/valuation-words";
+import { CASE_NAMES, dollars, FIELD_NAMES, SAY, unit, weakLines } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 import Field from "./Field";
+import { useOnPaper } from "./on-paper";
 
 const GROUPS: { title: string; fields: Id[] }[] = [...RAIL.map(({ title, sliders, fields }) => ({ title, fields: [...sliders, ...fields] })), { title: LAB.toOneShare, fields: TO_ONE_SHARE }];
 const MILLIONS = FIELD_NAMES.cash.unit;
@@ -25,6 +26,7 @@ const OUTCOMES: { name: string; of: (one: Scenario) => Num | null; as: (one: Num
 ];
 
 export default function Scenarios({ valuation, views, bars, old }: { valuation: LabValuation; views: LabViews; bars: Bar[]; old: boolean }) {
+  const paper = useOnPaper();
   const { cases } = views.scenarios;
   const mine = CASES.some((name) => Object.values(cases[name]?.assumptions ?? {}).some((one) => one?.origin === "mine"));
   const there = CASES.filter((name) => cases[name]);
@@ -102,6 +104,11 @@ export default function Scenarios({ valuation, views, bars, old }: { valuation: 
                         return (
                           <td key={name} className={cn(figure, one?.origin === "mine" && "font-semibold")}>
                             {one ? words(id, one.used) : "\u2013"}
+                            {one && one.origin !== "mine" && valuation.weak[name].some((mark) => mark.id === id) ? (
+                              <span className="type-meta block font-normal whitespace-normal text-ink-2 normal-nums" data-weak>
+                                Weak: a stand-in
+                              </span>
+                            ) : null}
                             {one?.origin === "mine" ? (
                               <span className="type-meta block font-normal whitespace-normal text-ink-2 normal-nums">
                                 {SAY.mine}
@@ -117,6 +124,22 @@ export default function Scenarios({ valuation, views, bars, old }: { valuation: 
             ))}
           </table>
         </ScrollHint>
+        {/* on paper the same two sentences stand under the three cases of Summary, so the printed document holds them once */}
+        {valuation.range && !paper ? (
+          <p className={cn("type-body mt-3 max-w-3xl max-sm:px-3", old && "text-ink-3")} data-testid="valuation-range">
+            {valuation.range}
+          </p>
+        ) : null}
+        {valuation.alike && !paper ? (
+          <p className={cn("type-body mt-3 max-w-3xl max-sm:px-3", old && "text-ink-3")} data-testid="valuation-two-in-three">
+            {valuation.alike.line}
+          </p>
+        ) : null}
+        {weakLines(valuation).map((line) => (
+          <p key={line} className={cn("type-body mt-3 max-w-3xl max-sm:px-3", old && "text-ink-3")} data-testid="lab-scenarios-weak">
+            {line}
+          </p>
+        ))}
       </SectionCard>
     </>
   );

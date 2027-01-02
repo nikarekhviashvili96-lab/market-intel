@@ -3,7 +3,7 @@ id: companies-sources
 type: domain
 title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills, New York University's industry data) and the US statutory tax rate, read on 2026-12-28 to 2026-12-30
 status: living
-updated: 2026-12-30
+updated: 2027-01-01
 related:
   - "[[SPEC-0027-companies-stage-2-valuation]]"
   - "[[intent]]"
@@ -406,6 +406,179 @@ and Boeing both axes. For the part outside the segments both use a member of the
 segments on `IntersegmentEliminationMember` beside the segment, as a positive number: they are no elimination to add.
 
 **Not verified:** quarterly files, older reports, and any other company.
+
+## 11. Stand-ins for a missing input of the valuation: sales to capital and growth by industry, and the rows of the whole market
+
+Read on **2027-01-01** for the proposal [[PROPOSAL-valuation-suggestions]] (the owner's order of that day: every input of the
+valuation has a suggestion; a company's own figures first, then its industry's average "from the source we already use", then
+the market's). Each page was fetched once by a plain request with a generic client name, saved, its tags stripped by a script
+and the rows read directly, not through a tool's summary. The terms are those of §8 (the same site). The figures in force
+are in `ingest/valuation_inputs/settings.json` (version 3); nothing of this is live before the owner's yes.
+
+- **Sales to capital by industry.** `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/capex.html`, "Capital
+  Expenditures by Sector (US)", "Data Used : Multiple data services", "Data used is as of January 2026". Columns: "Industry
+  Name", "Number of Firms", "Capital Expenditures (US $ millions)", "Depreciation & Amort ((US $ millions)", "Cap
+  Ex/Deprecn", "Acquisitions (US $ millions)", "Net R&D (US $ millions)", "Net Cap Ex/Sales", "Net Cap Ex/ EBIT (1-t)",
+  **"Sales/ Invested Capital (LTM)"**. 96 rows carry a number in the last column, from 0.07 (Financial Svcs. (Non-bank &
+  Insurance)) to 11.75 (Healthcare Support Services). §8 left this page out for its capital expenditure against
+  depreciation; only its last column is taken here.
+- **What his invested capital is.** `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm`: "Invested
+  Capital: Book value of equity + Book value of debt - Cash". For a sector: "We use the cumulated values for both
+  variables" (said there of the return on capital, which divides by the same invested capital). **How it differs from
+  ours** (SPEC-0027 §4b: revenue on the average of the opening and the closing net operating assets, less the long-term
+  investments that the bridge adds): (1) his capital keeps long-term investments, ours takes them out, so for a group
+  that holds many his figure is lower than ours would be; (2) his is the whole group added up, so a few very large
+  companies weigh most; (3) "LTM" is the last twelve months of sales; whether the capital is that of one day or an average
+  the page does not say; (4) his starts from the financing side and ours from the assets: the two agree where a balance
+  sheet holds nothing else, and differ by what is neither (pension deficits, deferred taxes, non-controlling interests).
+  Near enough for a stand-in that is marked as weak; not the same figure.
+- **Growth of revenue by industry.** `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histgr.html`,
+  "Historical (Compounded Annual) Growth Rates by Sector", "Data used is as of January 2026". Columns: "Industry Name",
+  "Number of Firms", "CAGR in Net Income- Last 5 years", **"CAGR in Revenues- Last 5 years"**, "Expected Growth in
+  Revenues - Next 2 years", "Expected Growth in Revenues - Next 5 years", "Expected Growth in EPS - Next 5 years". The
+  column taken is the one of history, as the rules' own growth is; the expected ones are analysts' estimates.
+- **The rows, as printed** (sales to invested capital; growth of revenue over five years), and the rows of the market in
+  the four tables. "Total Market (without financials)", 4822 firms, is the row taken: the valuation leaves banks out, and
+  the row with them reads 0.82 for sales to capital because a bank's capital is its raw material.
+
+| Group, as printed | Number of firms | Sales/ Invested Capital (LTM) | CAGR in Revenues- Last 5 years |
+|---|---|---|---|
+| Aerospace/Defense | 79 | 2.74 | 11.10% |
+| Auto & Truck | 33 | 1.08 | 8.64% |
+| Computers/Peripherals | 36 | 3.62 | 6.71% |
+| Household Products | 110 | 2.21 | 8.09% |
+| Retail (General) | 23 | 3.51 | 9.92% |
+| Semiconductor | 66 | 1.21 | 11.18% |
+| Software (Entertainment) | 77 | 1.34 | 16.72% |
+| Software (System & Application) | 309 | 1.54 | 19.56% |
+| Total Market | 5994 | 0.82 | 12.77% |
+| Total Market (without financials) | 4822 | 1.43 | 13.75% |
+
+  "Total Market (without financials)" in the two tables of §8 and §9, read again the same day: "Pre-tax Unadjusted Operating
+  Margin" 13.14% (`…/datafile/margin.html`; "Total Market" 12.82%); "Unlevered beta corrected for cash" 0.90
+  (`…/datafile/Betas.html`; "Total Market" 0.76).
+
+**Two rules that decide when a row of these tables is asked at all** (the owner, 2027-01-01; SPEC-0027 §4b and §4n;
+`ingest/valuation_inputs/rules.py`):
+
+- *The limit of 10.* A company's own sales to capital above 10 takes 10, the limit itself, in all three cases; the
+  industry's row is not asked, so that 10.1 does not fall below 9.9. The row stands in only where the own figures give
+  fewer than three yearly values or a Base not above zero.
+- *Equity-method investments.* Where their amount is not reported for every balance sheet in use (back from year 0 while
+  net operating assets and long-term investments are stored, at most six), it is taken out of invested capital in no
+  year and the whole line of long-term investments is added in the bridge, once. All years are then measured alike, and
+  no year of sales to capital is lost that would have sent the company to the industry's row.
+
+**Not verified:** how the five-year growth of a group is made (of the added-up revenue, or an average of the companies' own
+rates: `variable.htm` defines a historical growth rate for earnings per share only); whether the capital under "Sales/
+Invested Capital" is of one day or an average; that the groups' rows hold the same companies as in §9; the figures were not
+compared with a second source. The betas table also prints a "Standard deviation in operating income (last 10 years)" for
+each group; `variable.htm` does not define it, so it is not used as a spread.
+
+## 13. What similar US companies did in the next five years: the tables behind the line "two in three" (2027-01-01)
+
+This is the one place of the two tables that [[SPEC-0027-companies-stage-2-valuation]] §4e uses (REQ-2736,
+REQ-2737). The group rule, the words on the page and which companies get no line are the specification's; the
+points, the counts and the limits of the evidence are here.
+
+**What it is, and its source.** Our own count, not an outside publication: two sessions on 1 January 2027, each
+with its own program, on the yearly figures the SEC's service gives for US companies (§1 to §3 of this file),
+standing years 2011 to 2020, each company weighing once within a row and once in a total, without banks, insurers, real estate trusts and companies
+with revenue under 50 million dollars. The first session made the tables; the second rebuilt every row and found
+every count equal, and its corrections are written in below. The programs and the samples lay in the sessions' working
+folders and are **not in the repository**; a builder who needs them again must run the count again.
+
+**How a point is read.** A row's lower and upper point are added to the company's own middle of five years (for
+growth after it is held within −5% and +25%), and the sum is rounded to a whole percent, a half away from zero.
+Margin: points of operating margin, for the level around year 5 (the average of years 4 to 6). Growth: points a
+year, for the compounded average growth of the next five years. The points are those of both samples together
+(1,031 + 901 companies for the margin, 1,043 + 913 for growth).
+
+**Margin** (how steady = highest less lowest of five yearly margins, in points; how high = their middle, in %)
+
+| How steady | How high | Lower / upper point | Companies |
+|---|---|---|---|
+| at most 4 | below 0 | no line | 37 |
+| at most 4 | 0 to under 5 | −4 / +4 | 197 |
+| at most 4 | 5 to under 10 | −6 / +4 | 265 |
+| at most 4 | 10 to under 20 | −9 / +4 | 273 |
+| at most 4 | 20 and above | −10 / +3 | 99 |
+| over 4 to 9 | below 0 | −6 / +9 | 81 |
+| over 4 to 9 | 0 to under 5 | −6 / +5 | 228 |
+| over 4 to 9 | 5 to under 10 | −9 / +5 | 322 |
+| over 4 to 9 | 10 to under 20 | −13 / +4 | 397 |
+| over 4 to 9 | 20 and above | −16 / +4 | 187 |
+| over 9 to 21 | below 0 | −9 / +16 | 210 |
+| over 9 to 21 | 0 to under 5 | −7 / +7 | 254 |
+| over 9 to 21 | 5 to under 10 | −11 / +6 | 296 |
+| over 9 to 21 | 10 to under 20 | −14 / +6 | 307 |
+| over 9 to 21 | 20 and above | −28 / +3 | 189 |
+| over 21 | below 0 | −10 / +29 | 318 |
+| over 21 | 0 to under 5 | −11 / +12 | 160 |
+| over 21 | 5 to under 10 | −13 / +9 | 183 |
+| over 21 | 10 to under 20 | −21 / +8 | 198 |
+| over 21 | 20 and above | −47 / +5 | 145 |
+
+The three rows "below 0" with points are counted **without** the 101 companies whose middle margin was below
+−50%; a company below −50% gets no margin line (before that cut the rows held 85, 214 and 370 companies and the
+points −6 / +10, −9 / +16 and −8 / +40). The row "at most 4, below 0" has too few companies, and of its 37 only 46%
+were inside the points it would have borrowed: no line.
+
+**Growth** (how fast = the middle of five yearly growth rates, held within −5% and +25%, in %; how steady = highest
+less lowest of those rates, each first held within −50% and +100%, in points)
+
+| How fast | How steady | Lower / upper point | Companies |
+|---|---|---|---|
+| below 0 | at most 15 | −3 / +9 | 193 |
+| below 0 | over 15 to 28 | −1 / +13 | 270 |
+| below 0 | over 28 to 55 | −2 / +17 | 306 |
+| below 0 | over 55 | −2 / +20 | 242 |
+| 0 to under 5 | at most 15 | −4 / +7 | 412 |
+| 0 to under 5 | over 15 to 28 | −5 / +7 | 384 |
+| 0 to under 5 | over 28 to 55 | −7 / +8 | 330 |
+| 0 to under 5 | over 55 | −9 / +14 | 214 |
+| 5 to under 10 | at most 15 | −8 / +3 | 327 |
+| 5 to under 10 | over 15 to 28 | −8 / +4 | 372 |
+| 5 to under 10 | over 28 to 55 | −10 / +5 | 328 |
+| 5 to under 10 | over 55 | −12 / +7 | 181 |
+| 10 and above | at most 15 | −13 / +2 | 226 |
+| 10 and above | over 15 to 28 | −17 / +1 | 365 |
+| 10 and above | over 28 to 55 | −22 / 0 | 486 |
+| 10 and above | over 55 | −30 / 0 | 493 |
+
+In both tables the rows' counts, as the first session's table gives them, add up to more than the companies (4,406
+against 1,932 for the margin before the cut at −50%, 5,129 against 1,956 for growth). Rows add up to more than the
+companies because one company's years may fall into different groups: it is counted in each such row, once in that
+row. In the totals each company weighs once. Confirmed from the data: 1,244 of the 1,932 companies stand in
+several rows for the margin, and 1,345 of the 1,956 for growth. The second session found each row's count equal to
+the first's.
+
+**What was counted inside, below and above.**
+
+- With the number compared rounded to a whole percent first, as the limit is: margin 69.3% inside, 15.5% below,
+  15.2% above; growth 68.8 / 15.9 / 15.3; both ranges at once 51%. Row by row 67 to 74% inside and 10 to 17% on a
+  side. Without that rounding: 67.1 / 16.2 / 16.7 and 66.1 / 17.4 / 16.5, both at once 47.7% (55.7% above 5 billion).
+- The points of the first sample held 65.8% (margin) and 65.9% (growth) of the second sample; points made on nine
+  tenths of the companies held 66.6 to 66.9% and 66.2 to 66.3% of the other tenth.
+- Growth held at the limit of 25% (415 companies): 59% inside, 26% below, 15% above, counted without the rounding
+  of the compared number. So "at most about one in six
+  did worse" is untrue there, and the page says "about one in four".
+- Above 5 billion dollars: margin 72% inside, 9% below, 19% above; growth 74 / 16 / 10. With margins of 20% and
+  above (105 companies): 24% above the upper limit, 22% with the rounding; redrawn, 18 to 31%. So among large
+  companies with high margins about one in four did better, not one in six.
+- One company's own middle is the engine's figure, without a gain on a disposal: Boeing −5.3%, against −4.6% as
+  filed, which is how the samples were counted. The row and the limits are the same.
+
+**Limits of the evidence.**
+
+- One decade, and only companies that still reported five years later (about two in five had stopped by year 5).
+- The three corrections of the second session (rounding before comparing; the cut at −50%, chosen after looking;
+  the words "of all sizes") come from the same companies as the tables. All US filers of the samples are used: no
+  untouched sample is left to confirm them.
+- A point is less exact than it looks: with another draw of companies, 95 of 100 draws put a growth point within a
+  span of 1 to 6 points and a margin point within 1 to 15 (those spans were not rebuilt by the second session).
+- The samples' margins are as filed, and the site's leave out gains on disposals.
+- The groups do not ask for size or industry. In the study of the range industry added nothing and size little.
 
 ## What this file does not hold
 

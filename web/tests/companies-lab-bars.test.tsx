@@ -51,6 +51,31 @@ describe("a bar opened", () => {
     expect(others).toEqual(Object.entries(multiples).filter(([id]) => id !== shown).map(([, { label }]) => label));
     expect(its.querySelector("details")!.open).toBe(false);
   });
+  it("own multiples: a year without a stored share count says that its count is the year's diluted average, and the entry says it once", () => {
+    const own = structuredClone(bar("own_multiples"));
+    const { shown, multiples } = own.figures as { shown: string; multiples: Record<string, { label: string; years: (Year & { count_note: string | null })[] }> };
+    expect(opened(own).textContent).not.toContain("average");
+    cleanup();
+    const [first, second] = multiples[shown].years;
+    first.count_note = "The sentence of the year.";
+    own.figures.average_counts = "The sentence of the entry.";
+    const its = opened(own);
+    const block = its.querySelector<HTMLElement>(`[data-multiple="${multiples[shown].label}"]`)!;
+    expect(within(block).getByRole("row", { name: new RegExp(`^${first.fiscal_year} `) }).lastElementChild!.textContent).toBe("Diluted average of the year");
+    expect(within(block).getByRole("row", { name: new RegExp(`^${second.fiscal_year} `) }).lastElementChild!.textContent).toMatch(/^[A-Z][a-z]{2} \d/);
+    expect(within(its).getAllByText("The sentence of the entry.")).toHaveLength(1);
+  });
+  it("twelve months that hold a quarter resting on an assumption say so under the bar, once, for the company's own multiples and for a peers' multiple (SPEC-0027 §4o)", () => {
+    const said = "ZZFORG: the last twelve months hold a figure that assumes no second change within the year: depreciation and amortisation of the quarter ended Jun 30, 2025. The company's quarters table says from which amounts it is made.";
+    for (const id of ["own_multiples", "peers_ev_to_ebitda"]) {
+      const one = structuredClone(bar(id));
+      expect(opened(one).textContent, id).not.toContain("assumes no second change");
+      cleanup();
+      one.figures.assumes = said;
+      expect(within(opened(one)).getAllByText(said), id).toHaveLength(1);
+      cleanup();
+    }
+  });
   it("own multiples: another multiple without enough years says why, and shows no marks", () => {
     const own = structuredClone(bar("own_multiples"));
     const { multiples } = own.figures as { multiples: Record<string, Partial<Multiple>> };

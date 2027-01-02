@@ -22,7 +22,9 @@ const money = (raw: unknown): string => (isNum(raw) ? dollars(raw) : NONE);
 const million = (raw: unknown): string => (isNum(raw) ? `${raw.text} million dollars` : NONE);
 const day = (raw: unknown): string => (typeof raw === "string" ? formatDate(raw) : NONE);
 /** A day in a table is a word, not a figure: no figures of one width. */
-const isDay = (text: string): boolean => /^[A-Z][a-z]{2} \d/.test(text);
+const isDay = (text: string): boolean => /^[A-Z][a-z]{2} \d/.test(text) || text === AVERAGED;
+/** In the place of the day of a share count, for a year whose count is the year's diluted average (the engine's `count_note`; SPEC-0027 §4f). */
+const AVERAGED = "Diluted average of the year";
 const words = (raw: unknown): string => (typeof raw === "string" ? raw : "");
 
 export default function BarWorking({ bar }: { bar: Drawn }) {
@@ -32,7 +34,7 @@ export default function BarWorking({ bar }: { bar: Drawn }) {
       <p>{bar.how}</p>
       <p className="font-semibold">{bar.kind === "orientation" ? "No valuation: it only shows where the price has been or is expected." : bar.independent_of_dcf ? "Independent of the DCF: it uses none of its forecast." : "Not independent of the DCF: it stands on the same forecast."}</p>
       {bar.id === "own_multiples" ? <OwnMultiples figures={figures} /> : bar.id.startsWith("peers_") ? <PeerMultiples bar={bar} /> : bar.id === "price_range_52_weeks" ? <Weeks bar={bar} /> : <Listed bar={bar} />}
-      {[figures.basis, figures.weakness].filter((one) => typeof one === "string").map((one) => (
+      {[figures.basis, figures.weakness, figures.average_counts, figures.assumes].filter((one) => typeof one === "string").map((one) => (
         <p key={String(one)} className="type-meta max-w-4xl text-ink-2">
           {whole(String(one))}
         </p>
@@ -107,7 +109,7 @@ function OneMultiple({ of, shared }: { of: Rec; shared: Rec }) {
         <Table
           title={`${name} at each fiscal year end`}
           head={["Fiscal year", name, "Day of the close", "Day of the share count"]}
-          rows={years.map((one) => [String(one.fiscal_year), figure(one.multiple, "\u00d7"), day(one.close_day), day(one.count_day)])}
+          rows={years.map((one) => [String(one.fiscal_year), figure(one.multiple, "\u00d7"), day(one.close_day), typeof one.count_note === "string" ? AVERAGED : day(one.count_day)])}
         />
       ) : null}
       <LeftOut title="Years left out" rows={recs(of.left_out).map((one) => [String(one.fiscal_year), words(one.reason)])} />

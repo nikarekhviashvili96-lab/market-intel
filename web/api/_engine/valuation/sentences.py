@@ -53,12 +53,46 @@ IMPLIED_ONE = ("At {price} dollars the price equals our value if revenue grows {
 IMPLIED_NONE = "No growth rate between {low}% and {high}% gives today's price with the other assumptions at Base"
 IMPLIED_SEVERAL = ("{count} growth rates give today's price with the other assumptions at Base: {list}. Between "
                    "them our value is {side} the price")
+# REQ-2735: what the range from Bear to Bull is worth, beside the three values
+RANGE_OWN_PAST = "The range from Bear to Bull comes from the company's own past, and in most cases it has been too narrow."
+RANGE_STAND_IN = ("Part of this range comes from the industry or the market, not from the company's own past. "
+                  "Ranges made from companies' own past have been too narrow in most cases.")
+RANGE_MINE = "Part of this range is your own figures. Ranges made from companies' own past have been too narrow in most cases."
+# §4g, REQ-2734: the second line under the sensitivity table. It is no rule and enters no value
+MARGIN_HALF = ("With a margin half way to the newest year: {m}% in place of {b}%, Base would be {v} dollars a share ({d}% against "
+               "Base). Not our rule: in a test it was nearer for the first years only.")
+MARGIN_HALF_NONE = "With a margin half way to the newest year: not available ({why})."
+MARGIN_HALF_SAME = "With a margin half way to the newest year: {m}%, the same as Base's; nothing changes."
+MARGIN_HALF_NO_BASE = "Base has no value"
+# §4m, the table, `return_new_capital`: the field's sentence, case by case (§4d, rule A). {n} is the last forecast year: 10
+RETURN_AT_COST = "New investment earns exactly its cost: growth after year {n} adds no value."
+RETURN_FALLS = ("Starts at {r}%, the lowest of this company's own middle return of five years ({m}%), the forecast's year {n} "
+                "({y}%) and the limit of 30%; the part above the cost of capital ({w}%) halves every 5 years. The 5 years and "
+                "the 30% are judgements.")
+RETURN_FEW = ("New investment earns exactly its cost: this company has {n} yearly return{s} of its own, and the slow fall "
+              "asks for five.")
 
 # ================================================= PART TWO: written by the builder, for the owner to read and change
 # the cost of capital set directly while a part is missing: the specification's line without "they would give"
 DIRECT_LINE_NO_PARTS = ("The cost of capital is set directly at {x}%. The parts below do not make it, and one of them is "
                         "missing, so there is no cost of equity: the value is carried from the balance-sheet day to the "
                         "day of the price at this same {x}%.")
+# §4g: why the line of the margin half way is not available, where the specification gives no words
+MARGIN_HALF_NO_OWN = "this company's own margins give no middle, so a stand-in is used"
+MARGIN_HALF_NO_RESULT = "the calculation has no result with this margin"
+# §4d, rule A: the field's sentence where the specification names the case and not its words
+RETURN_FALLS_NO_YEAR = ("Starts at {r}%, the lower of this company's own middle return of five years ({m}%) and the limit of 30%; "
+                        "year {n} of the forecast opens with capital at or below zero and shows no return, so it is left out. The "
+                        "part above the cost of capital ({w}%) halves every 5 years. The 5 years and the 30% are judgements.")
+RETURN_FALLS_LATER = " Year {a} earns {x}%, year {b} {z}%."
+RETURN_MIDDLE_NOT_ABOVE = ("New investment earns exactly its cost: the middle of this company's five yearly returns, {m}%, is "
+                           "not above the cost of capital of {w}%, and the slow fall asks for that.")
+RETURN_GROWTH_BELOW_ZERO = ("New investment earns exactly its cost: with growth for ever below zero the firm takes capital "
+                            "out, and the slow fall is about new investment.")
+RETURN_LIMIT_NOT_ABOVE = ("New investment earns exactly its cost: the limit of 30% is not above the cost of capital of {w}%, and a "
+                          "return never starts below its cost and rises.")
+RETURN_YEAR_NOT_ABOVE = ("New investment earns exactly its cost: year {n} of the forecast earns {y}%, no more than the cost of "
+                         "capital of {w}%, and a return never starts below its cost and rises.")
 # an input set combination for which no formula has a result and no sentence of the specification fits
 NO_RESULT = "The calculation has no result for these inputs."
 # §4f step 12: "a warning shows both counts and their days"
@@ -148,7 +182,7 @@ PEER_NAMES = {"ebitda": "EBITDA", "revenue": "revenue", "net_income": "net incom
 # its average capital, a little lower for a growing company. The sentence names its own basis, so the two figures do not contradict.
 KEEPS_RETURN = ("If new capital after year {n} kept earning the {r}% that year {n} earns on the capital at its start instead of {used}, "
                 "Base would be {v} ({d}).")
-KEEPS_USED = {"rule": "its cost of {m}%", "mine": "the {m}% you set",
+KEEPS_USED = {"rule": "its cost of {m}%", "mine": "the {m}% you set", "fall": "starting at {m}% and falling to its cost",
               "setting": "the {m}% of the hand examples' setting"}
 KEEPS_NO_BASE = "Base has no value per share, so there is nothing to compare this figure with."
 KEEPS_FINANCIAL = "A bank or an insurer is not valued by this method, so this figure is not made."
@@ -163,6 +197,11 @@ GAP_HOW_NONE = "None of the assumptions measured, changed alone, brings the valu
 GAP_LINE = ("{name}: Base uses {a}{unit}; with {b}{unit}, {what}, the value would be {v} dollars a share, {d} "
             "dollars {more}{past}.")
 GAP_PAST = ", past the price"
+# the same line where Base's return is only a start (§4d, rule A)
+GAP_WHAT_FALL = ("what capital earns in year {n} of Base, held for ever; Base's {a}% is only where its return starts, "
+                 "before it falls to its cost")
+GAP_LINE_FALL = ("{name}: Base starts at {a}{unit} and lets the part above its cost halve every 5 years; with {b}{unit} held "
+                 "for ever, {what}, the value would be {v} dollars a share, {d} dollars {more}{past}.")
 GAP_TYPED = "Years you typed are left as they are."
 GAP_NAMES = {"return_new_capital": "The return on new capital after year {n}", "wacc_direct": "The cost of capital",
              "growth": "Revenue growth of years 1 to {m}", "margin": "The operating margin reached",

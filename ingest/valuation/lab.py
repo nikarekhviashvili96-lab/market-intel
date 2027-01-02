@@ -202,6 +202,7 @@ def discounting(case: CaseAnswer) -> dict[str, Any] | None:
     kept = None if forever.exact == 0 or new_return.exact == 0 else num(forever.exact / new_return.exact * HUNDRED, 1)
     factor = last.factor_mid_year if middle else last.factor_year_end
     each, at_price = case.per_share_balance_day, case.per_share_price_day
+    rule = case.return_rule if case.return_rule is not None and case.return_rule.used else None
     return {
         "timing": timing_of(case),
         "years": [{"year": line.year, "free_cash_flow": line.fcff, "factor": line.factor_mid_year if middle else line.factor_year_end,
@@ -211,7 +212,10 @@ def discounting(case: CaseAnswer) -> dict[str, Any] | None:
             "operating_profit_last_year": last.ebit, "growth_forever": forever, "tax_rate": rows["tax_end"].used, "nopat": end.nopat,
             "return_new_capital": new_return, "reinvestment_rate": kept, "reinvestment": end.reinvestment,
             "free_cash_flow": end.fcff, "cost_of_capital": rate, "value": end.value, "factor": factor,
-            "present_value": end.present_value_mid_year if middle else end.present_value_year_end, "share": end.share},
+            "present_value": end.present_value_mid_year if middle else end.present_value_year_end, "share": end.share,
+            # §4d, rule A: the return above is only the start; the value is then a sum of years and no single division
+            "fall": None if rule is None else {"start": rule.start, "after_5_years": rule.after_5_years,
+                                               "after_10_years": rule.after_10_years, "years_summed": core.FALL_YEARS}},
         "operating_assets": case.operating.used, "bridge": list(case.bridge), "equity": case.equity, "shares": case.shares,
         "per_share_balance_day": each,
         "carry": None if at_price is None else {"rate": case.cost_of_capital.carried_at, "days": case.days_carried,
@@ -239,7 +243,8 @@ def by_profit(case: CaseAnswer) -> core.ByEconomicProfit:
         case.economic_profit.capital_invested.exact, [line.nopat.exact for line in case.years],
         [line.invested_capital.exact for line in case.years], case.terminal.nopat.exact,
         rows["growth_forever"].used.exact / HUNDRED, rows["return_new_capital"].used.exact / HUNDRED,
-        case.cost_of_capital.wacc.exact / HUNDRED, timing_of(case) == "middle")
+        case.cost_of_capital.wacc.exact / HUNDRED, timing_of(case) == "middle",
+        falls=case.return_rule is not None and case.return_rule.used)
 
 
 def economic_profit(case: CaseAnswer) -> dict[str, Any] | None:
@@ -303,7 +308,8 @@ def football_field(around: Around, peer_multiples: Any) -> list[dict[str, Any]]:
             for forever in (around.off(state.forever, by) for by in (-HALF_A_POINT, ZERO, HALF_A_POINT)):
                 value, reason = moved(around, cost, forever)
                 cell = {"cost_of_capital": num(cost, 2), "growth_forever": num(forever, 2), "value": maybe(value), "reason": reason,
-                        "return_new_capital": num(around.return_at(cost), 2), "carried_at": maybe(around.carry_at(cost), 2)}
+                        "return_new_capital": maybe(around.return_used(cost, forever) if value is not None else around.return_at(cost), 2),
+                        "carried_at": maybe(around.carry_at(cost), 2)}
                 (cells if value is not None else left_out).append(cell)
         values = [cell["value"].exact for cell in cells]
         bars.append(bar("dcf_cost_and_growth", HOW["dcf_cost_and_growth"], False, min(values), base, max(values), cells=cells,

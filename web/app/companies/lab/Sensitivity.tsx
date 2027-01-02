@@ -27,7 +27,7 @@ export default function Sensitivity({ valuation, old }: { valuation: LabValuatio
       </SectionCard>
       <div className="grid min-w-0 gap-[var(--card-gap)] xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <SectionCard label="Cost of capital against growth for ever" title="Cost of capital against growth for ever" caption="The value of one share in Base, in dollars">
-          <div className="max-sm:px-3 [&>section]:border-t-0 [&>section]:pt-0 xl:[&_td]:px-2 xl:[&_th]:px-2">{table ? <CostTable table={table} price={price} old={old} headed={false} /> : none}</div>
+          <div className="max-sm:px-3 [&>section]:border-t-0 [&>section]:pt-0 xl:[&_td]:px-2 xl:[&_th]:px-2">{table ? <CostTable table={table} price={price} old={old} headed={false} under={valuation.under} /> : none}</div>
         </SectionCard>
         <SectionCard label="Growth against margin" title="Growth against margin">
           {lab?.growth_by_margin ? <Margins its={lab.growth_by_margin} old={old} /> : none}
