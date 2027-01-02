@@ -350,7 +350,7 @@ REQ-2843) are approved to be built on branches; REQ-2836 and REQ-2851 are not.
 
 | What | Rule | When it is not clear |
 |---|---|---|
-| Group | "US companies": reports to the SEC under US rules. "Other": all else | never unclear |
+| Group | "US companies": files the reports of a US company (10-K, 10-Q) with the SEC, under US rules. "Other": all else, so also a foreign company that uses US rules on form 20-F or 40-F (Alibaba, Canadian National) | never unclear |
 | Registered country | the LEI register (GLEIF, free licence CC0), or the SEC's state of incorporation | the owner sets it |
 | Main country | the largest share of assets in the report's note on segments, with the note's name and quote (a page only for a PDF): "Main country by the largest share of assets, confirmed by me once" (**owner**, 2027-01-01, answer 3) | where code cannot read the note, or the segments are products, the owner sets it; otherwise proposed; confirmed once by the owner. A sign that it must be looked at: the report's currency is not the registered country's. For HSBC the register says London, and its note on segments says where its assets are. (For Lion Finance, in T2: the register says London twice; only the lari and the segment note, 69 % of assets in Georgia, say Georgia) |
 | Kind | the industry code and the accounts must agree. The code is the SEC's official one for US companies; outside the SEC none is published, and Damodaran's yearly list of the world's listed companies stands in, named as such. Bank: net interest income stands as a line and there are no "current assets". Insurer: an insurer's code (its accounts were not tested yet) | proposed; the owner confirms |
