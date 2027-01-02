@@ -2099,6 +2099,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return send(req, res, 201, String(req.headers.prefer ?? "").includes("return=representation") ? [row] : undefined);
   }
 
+  // SPEC-0028 (PLAN-0019 T9b), the kept valuations: their tables are not there, as on a site whose database has not been changed yet
+  if (/^\/rest\/v1\/kept_valuation(s|_names)$/.test(url.pathname)) {
+    return send(req, res, 404, { code: "PGRST205", message: "Could not find the table in the schema cache", details: null, hint: null });
+  }
+
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];
   const schema = String(req.headers["accept-profile"] ?? "public");
   const stored = table ? TABLES[`${schema}.${table}`] : undefined;

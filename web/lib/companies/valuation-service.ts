@@ -1,10 +1,10 @@
 // The site's server side of the calculation (ADR-0120 point 2; the way of PLAN-0018 T0): it signs each request to the Python
 // calculation beside the site (web/api/valuation_service.py) and hands its answer on. Server only: it reads the base value. Neither
-// that value, a signature, a body nor an answer is logged or kept.
+// that value, a signature, a body nor an answer is logged or kept here; what the owner keeps is a row of ./saved-load.ts.
 //
 // SWITCHED OFF: without VALUATION_BASE_KEY (the base value) and VALUATION_COMPANIES (the tickers whose page shows the block, parted by
 // commas, or "all") the page is as it was and the route says "not found".
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { formatDate } from "@/lib/format";
 import { readLab, readValuation, type LabPart, type Mine, type TypedYears } from "./valuation";
 
@@ -105,7 +105,14 @@ export function valuesOf(mine: Mine, years: TypedYears | null): Record<string, u
  *  searches 0.15 s, without 0.03 s; on top of it the views under 0.01 s, one input at a time 0.01 s, growth against margin 0.05 s. */
 export const settingsOf = (lab: LabPart[] | null): Record<string, unknown> => (lab ? { searches: true, lab } : { searches: true });
 
-export type Calculated = { ok: true; answer: object } | { ok: false; why: string };
+/** `answer`: what the browser gets. `request`, `raw`, `engine`: what was sent, what came back, whole, and the version of the engine's code
+ *  that made it (the calculation's own word, code_print of web/api/valuation_service.py). A kept valuation is made of these; they do not go
+ *  to the browser. `engine` null: the calculation named no version. */
+export type Calculated = { ok: true; answer: object; request: Record<string, unknown>; raw: Record<string, unknown>; engine: string | null } | { ok: false; why: string };
+
+/** One print of a whole answer of the calculation. The page gets it with the answer and hands it back when the valuation is to be kept: so
+ *  the server, which calculates once more itself, keeps nothing but what stood on the screen. */
+export const printOf = (raw: unknown): string => createHash("sha256").update(JSON.stringify(raw)).digest("hex");
 
 export async function calculate({ origin, cookie, inputs, mine, stop, years = null, lab = null }: { origin: string; cookie: string; inputs: StoredInputs; mine: Mine; /** The page asked again or went away. */ stop: AbortSignal; /** Years typed for one case. */ years?: TypedYears | null; /** The parts of the lab asked for; none: the block's own answer, with the searches. */ lab?: LabPart[] | null }): Promise<Calculated> {
   const base = baseValue();
@@ -121,10 +128,12 @@ export async function calculate({ origin, cookie, inputs, mine, stop, years = nu
   const headers: Record<string, string> = { "content-type": "application/json", "x-valuation-time": time, "x-valuation-signature": sign(base, time, body) };
   if (cookie) headers.cookie = cookie;
   let raw: unknown;
+  let engine: string | null;
   try {
     const got = await fetch(`${origin}${SERVICE_PATH}`, { method: "POST", headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.any([stop, AbortSignal.timeout(TIMEOUT_MS)]) });
     if (got.status !== 200) return { ok: false, why: "the calculation did not answer" };
     raw = await got.json();
+    engine = /^[0-9a-f]{16}$/.exec(got.headers.get("x-valuation-engine") ?? "")?.[0] ?? null;
   } catch {
     return { ok: false, why: "the calculation did not answer" };
   }
@@ -135,5 +144,6 @@ export async function calculate({ origin, cookie, inputs, mine, stop, years = nu
   } catch {
     return { ok: false, why: "the answer was not in the expected form" };
   }
-  return { ok: true, answer };
+  // the strict reading above has seen that `raw` is a set of named values
+  return { ok: true, answer, request: JSON.parse(body) as Record<string, unknown>, raw: raw as Record<string, unknown>, engine };
 }
