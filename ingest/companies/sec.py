@@ -277,16 +277,27 @@ class Record:
     business_country: str | None = None  # of its business address: ISO, two letters; None when it is not known for certain
     registered_country: str | None = None  # of its incorporation
     industry: str = ""  # the SEC's own words for the code
+    annual_form: str | None = None  # of its newest annual report: 10-K, 20-F or 40-F; None when the record lists none
+    structured: bool = False  # whether that report came with figures a program can read
 
 
-# The SEC's own two letters of a place, FROM MEMORY and not from a page we read. A state is the United States; a code that begins with a
-# letter and a digit is a place abroad, and it counts only when the record's own words beside it name the same country.
+ANNUAL = ("10-K", "20-F", "40-F")
+# The SEC's own two letters of a place, FROM MEMORY and not from a page we read (_SEEN: met in records and covers on 2027-01-02). A state is the United States; any other code is a place abroad, and it counts only when the record's own words beside it
+# name the same country.
 _STATES = frozenset("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN"
                     " TX UT VT VA WA WV WI WY".split())
 _ABROAD = {**dict.fromkeys(("A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "B0"), ("CA", "canada")),
-           "D0": ("BM", "bermuda"), "E9": ("KY", "cayman"), "F4": ("CN", "china"), "K3": ("HK", "hong kong"), "L2": ("IE", "ireland"),
+           "Z4": ("CA", "canada"), "2M": ("DE", "germany"), "C1": ("AR", "argentina"), "C3": ("AU", "australia"), "C9": ("BE", "belgium"), "D0": ("BM", "bermuda"),
+           "D5": ("BR", "brazil"), "F3": ("CL", "chile"), "F5": ("TW", "taiwan"), "F8": ("CO", "colombia"), "G7": ("DK", "denmark"), "H9": ("FI", "finland"),
+           "I0": ("FR", "france"), "K7": ("IN", "india"), "L6": ("IT", "italy"), "M5": ("KR", "korea"), "O5": ("MX", "mexico"), "Q8": ("NO", "norway"),
+           "T3": ("ZA", "south africa"), "U3": ("ES", "spain"), "V7": ("SE", "sweden"), "E9": ("KY", "cayman"), "F4": ("CN", "china"), "K3": ("HK", "hong kong"), "L2": ("IE", "ireland"),
            "L3": ("IL", "israel"), "M0": ("JP", "japan"), "N4": ("LU", "luxembourg"), "P7": ("NL", "netherlands"), "U0": ("SG", "singapore"),
            "V8": ("CH", "switzerland"), "X0": ("GB", "united kingdom")}
+
+
+_SEEN = frozenset(("2M", "A8", "E9", "F5", "G7", "K3", "M0", "U3", "X0", "Z4"))
+NAME_OF = {"US": "the United States", "GB": "the United Kingdom", "NL": "the Netherlands", "KY": "the Cayman Islands", "KR": "South Korea"}  # in words for the owner
+NAME_OF = {country: words.title() for country, words in _ABROAD.values()} | NAME_OF
 
 
 def country_of(code: Any, words: Any) -> str | None:
@@ -297,6 +308,24 @@ def country_of(code: Any, words: Any) -> str | None:
         return "US"
     country, name = _ABROAD.get(code, (None, ""))
     return country if country and isinstance(words, str) and name in words.casefold() else None
+
+
+def country_on_cover(code: Any) -> str | None:
+    """The country of the two letters alone, as a report's own cover gives its place of incorporation (`EntityIncorporationStateCountryCode`): the
+    cover prints the words in another place, so here the code stands by itself, and only one we have met counts. None: no code, or another."""
+    return "US" if code in _STATES else _ABROAD[code][0] if code in _SEEN else None
+
+
+def newest_annual(answer: dict[str, Any]) -> tuple[str | None, bool]:
+    """The form of the newest annual report the record lists (without an amendment's mark), and whether it holds figures in structured form."""
+    try:
+        recent = answer["filings"]["recent"]
+        forms, days, marks = recent["form"], recent["filingDate"], recent.get("isXBRL") or [0] * len(recent["form"])
+        rows = [(day, form.removesuffix("/A").removesuffix("T"), mark == 1) for form, day, mark in zip(forms, days, marks, strict=True)
+                if isinstance(form, str) and isinstance(day, str) and form.removesuffix("/A").removesuffix("T") in ANNUAL]
+    except (KeyError, TypeError, AttributeError, ValueError):
+        return None, False
+    return max(rows)[1:] if rows else (None, False)
 
 
 def ticker_numbers(answer: Any) -> dict[str, int]:
@@ -322,11 +351,13 @@ def record_of(answer: Any) -> Record:
     addresses = answer.get("addresses")
     business = addresses.get("business") if isinstance(addresses, dict) else None
     business = business if isinstance(business, dict) else {}
+    annual_form, structured = newest_annual(answer)
+    # a place abroad stands in one of two pairs of fields: the older records fill the first, newer ones the second
     return Record(name[:300], tuple(one for one in tickers if isinstance(one, str)) if isinstance(tickers, list) else (),
                   code if re.fullmatch(r"[0-9]{3,4}", code) else "", _year_end(answer.get("fiscalYearEnd")),
-                  country_of(business.get("stateOrCountry"), business.get("stateOrCountryDescription")),
+                  country_of(business.get("stateOrCountry"), business.get("stateOrCountryDescription")) or country_of(business.get("countryCode"), business.get("country")),
                   country_of(answer.get("stateOfIncorporation"), answer.get("stateOfIncorporationDescription")),
-                  plain(words)[:100].strip() if isinstance(words, str) else "")
+                  plain(words)[:100].strip() if isinstance(words, str) else "", annual_form, structured)
 
 
 def plain(text: str) -> str:

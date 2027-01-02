@@ -26,15 +26,17 @@ OUTSIDE = f"{playbooks.NO_REFERENCE}the industry code does not place the company
 BANKS = "A financial company: it comes with the banks' method, and none of the five playbooks is for it."
 SECOND_FROM = Decimal("0.25")  # of revenue
 # SIC codes of finance: the first two digits → what it is. From memory, like every name of the SEC's data until T0's run. Real
-# estate operators (65) are ordinary companies here.
+# estate operators (65) are ordinary companies here. The code alone settles nothing: what a company IS says ingest/companies/kinds.py, from the code
+# and the accounts together. Here it is only which companies may stand beside each other as peers before their accounts were read.
 FINANCIAL = {"60": "bank", "63": "insurer", "61": "other", "62": "other", "64": "other", "67": "other"}
 NOT_FINANCIAL = ("6794",)  # patent owners and lessors
+NO_BANKS_CODE = "609"  # services around deposits: trust companies and payment networks stand there, so this code makes no bank
 _CODE = re.compile(r"[0-9]{4}")
 
 
 def financial_kind(industry_code: str) -> str | None:
     code = industry_code.zfill(4)
-    return None if code in NOT_FINANCIAL else FINANCIAL.get(code[:2])
+    return None if code in NOT_FINANCIAL or code.startswith(NO_BANKS_CODE) else FINANCIAL.get(code[:2])
 
 
 @dataclass(frozen=True)

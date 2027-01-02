@@ -22,8 +22,9 @@ export type OverviewRow = {
   note: string | null;
   group: Named;
   sector: Named;
-  /** Where the business is; `registered` only when that is another country. */
-  country: (Named & { flag: Flag | null; registered: string | null }) | null;
+  /** The main country, or before one was stored the country of the business address; `registered` only when that is another country. `mark`: what is
+   *  not settled about it, for it is a proposal until he confirms it. */
+  country: (Named & { flag: Flag | null; registered: string | null; mark: string | null }) | null;
   price: number | null;
   change: number | null;
   day: string | null;

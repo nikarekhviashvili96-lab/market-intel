@@ -4,12 +4,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CompanyAnswer } from "./ask";
 import { linkOf } from "./list";
-import { schema, type CompanyRow } from "./load";
+import { loadTraits, schema, type CompanyRow } from "./load";
 import { EXCEPTIONS, readableName } from "./names";
+import { aboutOf, type RecordRow } from "./traits";
 
 const MOST_LETTERS = 40;
 const MOST_ROWS = 8;
-type Row = { source: string; ticker: string; name: string; exchange: string | null; site_id: string | null; site_ticker: string | null };
+type Row = { source: string; ticker: string; name: string; exchange: string | null; site_id: string | null; site_ticker: string | null } & RecordRow;
 
 const letters = (text: string, apostrophe: "" | " "): string => text.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase().replace(/['’]/g, apostrophe).replace(/[^A-Z0-9]+/g, " ").trim();
 /** The shown names whose letters differ from those of the list: "Charles Schwab" stands there as "SCHWAB CHARLES". */
@@ -31,11 +32,19 @@ export function queriesOf(raw: unknown): string[] {
 
 /** Before the migration has run there is no such function: then nothing is suggested, and the box works by the ticker as before. */
 const NOT_THERE = ["PGRST202", "42883"];
+type Db = ReturnType<typeof schema>;
+
+/** The rows for one form of what was typed, with country and kind (20270102000100); before that migration has run, as the older function gives them. */
+async function ask(db: Db, query: string) {
+  const answer = await db.rpc("search_companies", { p_query: query });
+  return answer.error && NOT_THERE.includes(answer.error.code) ? db.rpc("search_listings", { p_query: query }) : answer;
+}
 
 export async function searchCompanies(supabase: SupabaseClient, raw: unknown): Promise<CompanyAnswer> {
   const queries = queriesOf(raw);
   if (!queries.length) return { ok: true, suggestions: [] };
-  const answers = await Promise.all(queries.map((query) => schema(supabase).rpc("search_listings", { p_query: query })));
+  const db = schema(supabase);
+  const answers = await Promise.all(queries.map((query) => ask(db, query)));
   const error = answers.find((answer) => answer.error)?.error;
   if (error && NOT_THERE.includes(error.code)) return { ok: true, suggestions: [] };
   if (error || !answers.every(({ data }) => Array.isArray(data))) return { ok: false, message: "No suggestions just now: the stored list could not be read. Type the full ticker and press Add." };
@@ -43,11 +52,12 @@ export async function searchCompanies(supabase: SupabaseClient, raw: unknown): P
   const data = found.filter((row, i) => found.findIndex((other) => other.source === row.source && other.ticker === row.ticker) === i).slice(0, MOST_ROWS);
   const there = [...new Set(data.flatMap((row) => row.site_id ?? []))];
   // which of them are not on his list; when it cannot be told, they count as on it, as before
-  const known = there.length ? await schema(supabase).from("company_list").select("*").in("id", there) : null;
+  const [known, traits] = there.length ? await Promise.all([db.from("company_list").select("*").in("id", there), loadTraits(db, there)]) : [null, null];
   const compared = new Set(((known?.data ?? []) as CompanyRow[]).filter((company) => company.for_comparison).map((company) => company.id));
   return {
     ok: true,
     suggestions: data.map((row) => ({
+      about: aboutOf(row, row.site_id ? traits?.get(row.site_id) : undefined) ?? undefined,
       source: row.source,
       symbol: row.ticker,
       name: readableName(row.name),

@@ -86,6 +86,7 @@ export default function AddCompany({ said }: { said: Said | null }) {
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{found.name}</span>
               <span className="block text-xs text-muted-foreground">{[found.symbol, found.exchange].filter(Boolean).join(" · ")}</span>
+              {found.about ? <span className="block text-xs text-muted-foreground">{found.about}</span> : null}
             </span>
             {found.site ? <span className="type-meta shrink-0 text-ink-2">{found.site.comparison ? "Read for a comparison" : "On the site"}</span> : null}
           </>

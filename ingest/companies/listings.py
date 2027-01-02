@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any
 
-from ingest.companies import sec
+from ingest.companies import kinds, sec
 from ingest.companies.store import Store
 
 SOURCE = "sec"
@@ -25,6 +25,8 @@ FEWEST = 1_000  # tickers; the SEC's list holds about ten times as many
 SHORTEST = 0.9  # of the stored list, and of the first list for the second one
 MOST_ODD = 0.05  # of the rows of an answer that are no ticker with a number and a name
 MOST_MOVED = 0.5  # of the stored tickers that suddenly belong to another number
+MOST_RECORDS = 150  # companies of the list whose record is asked in a run, for the country and the kind beside a suggestion
+RECORD_SECONDS = 120.0  # of a run for them, whichever ends first: the peers come after, and the job has thirty minutes
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,14}")  # as the table takes it
 
 
@@ -124,6 +126,44 @@ def refresh(db: Store, reader: sec.Reader, answer: Any = None) -> str | None:
     except Exception as exc:  # noqa: BLE001 — its text could hold anything, and the log is public
         return type(exc).__name__
     return None
+
+
+def records(db: Store, reader: sec.Reader) -> str | None:
+    """Reads the SEC's record of the next companies of the list, the largest first, each once: where it is registered, and what its industry code
+    says of its kind (SPEC-0028 REQ-2807). The kind is by the code alone, so the site calls it a proposal. What was read is kept when the SEC refuses. Gives back the
+    kind of a fault of ours, or None."""
+    try:
+        if not db.has_traits():
+            return None
+        until, rows, why = reader.now() + RECORD_SECONDS, [], ""
+        for cik in db.without_record(SOURCE, MOST_RECORDS):
+            if reader.now() > until:
+                break
+            try:
+                rows.append(_record(reader, cik))
+            except sec.Stopped as exc:
+                why = f"; {exc}"
+                break
+        with db.transaction():
+            db.add("listing_records", rows)
+        print(f"companies: the records for the search: {len(rows)} read{why}")
+    except Exception as exc:  # noqa: BLE001 — its text could hold anything, and the log is public
+        return type(exc).__name__
+    return None
+
+
+def _record(reader: sec.Reader, cik: str) -> dict[str, Any]:
+    """A record that cannot be used is a row without a country or a kind: it is not asked again."""
+    empty = {"cik": cik, "registered_country": None, "business_country": None, "kind": None, "annual_form": None, "structured": False}
+    try:
+        answer = sec.parsed(reader.get(sec.submissions(int(cik))))
+        if not sec.is_about(answer, int(cik)):
+            return empty
+        said = sec.record_of(answer)
+    except sec.NotRead:
+        return empty
+    return empty | {"registered_country": said.registered_country, "business_country": said.business_country, "annual_form": said.annual_form, "structured": said.structured,
+                    "kind": kinds.kind_of(cik, said.name, said.industry_code, None).value if said.industry_code else None}
 
 
 def _asked(reader: sec.Reader, address: str) -> Any:

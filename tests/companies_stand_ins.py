@@ -63,6 +63,16 @@ def filings(quarter: bool = True, **changed: Any) -> Facts:
     return facts
 
 
+def bank_filings() -> Facts:
+    """The same with a bank's accounts: net interest income and deposits, no current assets."""
+    facts = filings()
+    gaap = facts["facts"]["us-gaap"]
+    gaap.pop("AssetsCurrent")
+    gaap["InterestIncomeExpenseNet"] = gaap["Deposits"] = {"units": {"USD": [
+        {"start": "2025-01-01", "end": "2025-12-31", "val": 5, "accn": "0000000001-26-000001", "form": "10-K", "filed": "2026-02-01"}]}}
+    return facts
+
+
 def record(name: str = "Invented Company", cik: int = 11, tickers: Sequence[str] = ("INV",), **more: Any) -> dict[str, Any]:
     return {"cik": f"{cik:010d}", "name": name, "tickers": list(tickers), "sic": "7372", "fiscalYearEnd": "1231", **more}
 
@@ -90,7 +100,8 @@ class Sec:
     def company(self, cik: int, ticker: str = "INV", facts: Any = None, **more: Any) -> None:
         self.listed[ticker] = cik
         self.answers[sec.submissions(cik)] = record(**{"cik": cik, "tickers": (ticker,), **more})
-        self.answers[sec.company_facts(cik)] = {**filings(), "cik": cik} if facts is None else {"cik": cik, **facts} if isinstance(facts, dict) else facts
+        usual = bank_filings if str(more.get("sic", "")).startswith("60") else filings  # the code and the accounts agree
+        self.answers[sec.company_facts(cik)] = {**usual(), "cik": cik} if facts is None else {"cik": cik, **facts} if isinstance(facts, dict) else facts
 
     def reader(self, *also: Any) -> sec.Reader:
         def sleep(seconds: float) -> None:
@@ -157,6 +168,10 @@ def against_the_rules(table: str, row: Row) -> str | None:
                    "half a revenue": (get("revenue") is None) != (get("revenue_end") is None),
                    "an industry nobody asked for": get("code_read_on") is None and (get("industry_code") or get("industry")) is not None,
                    "names longer than the table takes": len(get("names") or "") > 100_000},
+        "traits": {"a value that was not read, or none that was": (get("value") is None) != (get("standing") == "not read"),
+                   "a word of the owner's without him, or his without his name": (get("created_by") is not None) != (get("standing") == "confirmed"),
+                   "a main country set by a run": get("trait") == "main_country" and get("standing") == "set",
+                   "no source": get("created_by") is None and get("source") is None, "a source too long": len(get("source") or "") > 1000},
         "readings": {"no detail": get("outcome") in ("could not be refreshed", "failed") and get("detail") is None},
         "report_checks": {"half a waiting report": len({get("waiting_id") is None, get("waiting_form") is None, get("waiting_filed") is None}) != 1,
                           "nothing new, and one waits": get("outcome") == "nothing new" and get("waiting_id") is not None,
@@ -175,15 +190,17 @@ class Memory(Store):
     def __init__(self) -> None:
         super().__init__(None)
         self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "measure_names", "additions", "company_details", "industries", "readings", "valuation_inputs", "listings", "filers", "peer_proposals",
-                                                                  "report_checks", "list_marks")}
+                                                                  "report_checks", "list_marks", "traits", "listing_records")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
+        self.with_traits = True  # whether migration 20270102000100 is applied
         self.scored = False  # whether migration 20261231000900 is applied: the columns of the better choice of peers
         self.day: dt.date | None = None  # the day the database stamps on a set of proposals; a test that needs it sets it before a run
         self._proposed_on: dict[uuid.UUID, dt.date | None] = {}
         self._numbers = itertools.count(1)
         self._own_numbers = itertools.count(1)  # of the valuation's inputs: the table has its own, as in the database
         self._check_numbers = itertools.count(1)
+        self._trait_numbers = itertools.count(1)
         self._turns: dict[tuple[str, int], int] = {}  # the order in which rows of all tables came: the database compares their times
         self._name_numbers = itertools.count(1)
         self._quarter_numbers = itertools.count(1)  # and so have the quarters: the rows of the older tables keep the numbers they had
@@ -226,7 +243,7 @@ class Memory(Store):
                     continue
                 raise DatabaseRefuses(f"{table}: there already")
             there.add(mark)
-            number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._check_numbers if table == "report_checks" else self._name_numbers if table == "measure_names" else self._numbers)
+            number = next(self._own_numbers if table == "valuation_inputs" else self._quarter_numbers if table == "quarters" else self._check_numbers if table == "report_checks" else self._trait_numbers if table in ("traits", "listing_records") else self._name_numbers if table == "measure_names" else self._numbers)
             new = {"id": uuid.uuid4() if table in ("companies", "documents") else number, **row, "number": number}
             self.tables[table].append(new)
             if table == "peer_proposals":
@@ -280,6 +297,25 @@ class Memory(Store):
     def listings(self, source: str) -> list[tuple[Any, ...]]:
         newest = {row["ticker"]: row for row in self._of("listings", source=source)}
         return [tuple(row[name] for name in ("ticker", "cik", "name", "exchange")) for row in newest.values() if row["listed"]]
+
+    def has_traits(self) -> bool:
+        return self.with_traits
+
+    def say(self, company: uuid.UUID, trait: str, value: str) -> None:
+        """The owner's word, as the site writes it."""
+        self.add("traits", [{"company_id": company, "created_by": uuid.uuid4(), "trait": trait, "value": value, "standing": "confirmed"}])
+
+    def traits(self, company: uuid.UUID) -> dict[str, tuple[str | None, str, str]]:
+        return {row["trait"]: (row["value"], row["standing"], row["source"]) for row in self._of("traits", company_id=company) if row.get("created_by") is None}
+
+    def owners_kind(self, company: uuid.UUID) -> str | None:
+        return next((row["value"] for row in reversed(self._of("traits", company_id=company, trait="kind")) if row.get("created_by") is not None), None)
+
+    def without_record(self, source: str, most: int) -> list[str]:
+        read = {row["cik"] for row in self.tables["listing_records"]}
+        newest = {row["ticker"]: row for row in self._of("listings", source=source)}
+        there = [row["cik"] for row in sorted(newest.values(), key=lambda row: row["list_order"]) if row["listed"] and row["cik"] not in read]
+        return list(dict.fromkeys(there))[:most]
 
     def filers(self) -> list[tuple[Any, ...]]:
         newest = {row["cik"]: row for row in self.tables["filers"]}

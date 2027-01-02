@@ -14,6 +14,7 @@ import { LIST_MEASURES } from "./overview";
 import { PEER_MEASURES, proposePeers } from "./peer-rules";
 import { withNewestCloses } from "./reprice";
 import { peerSet, type PeerSet, type PeerWord, type Proposed } from "./peer-set";
+import type { Trait, Traits } from "./traits";
 import type { Unit } from "./words";
 
 export { sameTicker };
@@ -173,7 +174,20 @@ export const every = <T,>(db: Db, table: string, columns: string, order: string[
     return query.range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: { message: string } | null; count?: number | null }>;
   }, table);
 
-export type Listed = { companies: CompanyRow[]; readings: Reading[]; wishes: Wish[]; industries: Industry[] };
+export type Listed = { companies: CompanyRow[]; readings: Reading[]; wishes: Wish[]; industries: Industry[]; /** What each company is, by its id; not there or empty: not read. */ traits?: Map<string, Traits> };
+
+/** What the companies are (companies.traits_current, 20270102000100): `ids`, or all of them. Null: it could not be read, which is also how it is
+ *  before the migration has run; every page stands without it. */
+export async function loadTraits(db: Db, ids?: string[]): Promise<Map<string, Traits> | null> {
+  try {
+    const found = await every<Trait & { company_id: string }>(db, "traits_current", "company_id, trait, value, standing, source, created_at", ["company_id", "trait"], (query) => (ids ? query.in("company_id", ids) : query));
+    const of = new Map<string, Traits>();
+    for (const { company_id, ...one } of found) of.set(company_id, { ...of.get(company_id), [one.trait]: one });
+    return of;
+  } catch {
+    return null;
+  }
+}
 
 /** Every company of the site, with its everyday name. */
 const companiesOf = async (db: Db): Promise<CompanyRow[]> => (await every<CompanyRow>(db, "company_list", COMPANY, ["name", "id"], (query) => query)).map(withReadableName);
@@ -185,13 +199,14 @@ const onList = <T extends { for_comparison?: boolean }>(rows: T[]): T[] => rows.
 export async function loadList(supabase: SupabaseClient): Promise<Listed | null> {
   const db = schema(supabase);
   try {
-    const [companies, readings, wishes, industries] = await Promise.all([
+    const [companies, readings, wishes, industries, traits] = await Promise.all([
       companiesOf(db),
       every<Reading>(db, "readings", READING, ["-ended_at", "-id"], (query) => query),
       every<Wish>(db, "additions", WISH, ["-created_at", "id"], (query) => query),
       every<Industry>(db, "industries_current", "company_id, playbook", ["company_id"], (query) => query),
+      loadTraits(db),
     ]);
-    return { companies: onList(companies), readings, wishes: onList(wishes), industries };
+    return { companies: onList(companies), readings, wishes: onList(wishes), industries, traits: traits ?? undefined };
   } catch {
     return null;
   }

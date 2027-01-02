@@ -1,0 +1,801 @@
+{
+ "about": "Public data of the US Securities and Exchange Commission: each company's record (data.sec.gov, submissions), the days and forms of a few names of its figures (companyfacts) and the place of incorporation on the cover of its newest annual report's data file, read on 2027-01-02 and cut. Nothing was changed; the amounts are left out.",
+ "companies": {
+  "TM": {
+   "record": {
+    "cik": "0001094517",
+    "name": "TOYOTA MOTOR CORP/",
+    "tickers": [
+     "TM",
+     "TOYOF"
+    ],
+    "sic": "3711",
+    "sicDescription": "Motor Vehicles & Passenger Car Bodies",
+    "fiscalYearEnd": "0331",
+    "stateOfIncorporation": "M0",
+    "stateOfIncorporationDescription": "Japan",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "M0",
+      "stateOrCountryDescription": "Japan",
+      "country": null,
+      "countryCode": null
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0001193125-26-264811"
+      ],
+      "filingDate": [
+       "2026-06-10"
+      ],
+      "form": [
+       "20-F"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "M0",
+   "facts": {
+    "us-gaap": {
+     "Assets": {
+      "units": {
+       "JPY": [
+        {"end": "2018-03-31", "form": "20-F"},
+        {"end": "2019-03-31", "form": "20-F"},
+        {"end": "2020-03-31", "form": "20-F"}
+       ]
+      }
+     },
+     "AssetsCurrent": {
+      "units": {
+       "JPY": [
+        {"end": "2018-03-31", "form": "20-F"},
+        {"end": "2019-03-31", "form": "20-F"},
+        {"end": "2020-03-31", "form": "20-F"}
+       ]
+      }
+     }
+    },
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "JPY": [
+        {"end": "2023-03-31", "form": "20-F"},
+        {"end": "2024-03-31", "form": "20-F"},
+        {"end": "2025-03-31", "form": "20-F"}
+       ]
+      }
+     },
+     "CurrentAssets": {
+      "units": {
+       "JPY": [
+        {"end": "2023-03-31", "form": "20-F"},
+        {"end": "2024-03-31", "form": "20-F"},
+        {"end": "2025-03-31", "form": "20-F"}
+       ]
+      }
+     }
+    }
+   }
+  },
+  "SAP": {
+   "record": {
+    "cik": "0001000184",
+    "name": "SAP SE",
+    "tickers": [
+     "SAP",
+     "SAPGF"
+    ],
+    "sic": "7372",
+    "sicDescription": "Services-Prepackaged Software",
+    "fiscalYearEnd": "1231",
+    "stateOfIncorporation": "2M",
+    "stateOfIncorporationDescription": "Germany",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "2M",
+      "stateOrCountryDescription": "Germany",
+      "country": null,
+      "countryCode": null
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0001104659-26-020058"
+      ],
+      "filingDate": [
+       "2026-02-26"
+      ],
+      "form": [
+       "20-F"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "2M",
+   "facts": {
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "EUR": [
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "20-F"},
+        {"end": "2025-12-31", "form": "20-F"}
+       ]
+      }
+     },
+     "CurrentAssets": {
+      "units": {
+       "EUR": [
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "20-F"},
+        {"end": "2025-12-31", "form": "20-F"}
+       ]
+      }
+     }
+    }
+   }
+  },
+  "TSM": {
+   "record": {
+    "cik": "0001046179",
+    "name": "TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD",
+    "tickers": [
+     "TSM",
+     "TSMWF"
+    ],
+    "sic": "3674",
+    "sicDescription": "Semiconductors & Related Devices",
+    "fiscalYearEnd": "1231",
+    "stateOfIncorporation": "",
+    "stateOfIncorporationDescription": "",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "",
+      "stateOrCountryDescription": "",
+      "country": "Taiwan",
+      "countryCode": "F5"
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0001628280-26-025362"
+      ],
+      "filingDate": [
+       "2026-04-16"
+      ],
+      "form": [
+       "20-F"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "F5",
+   "facts": {
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "TWD": [
+        {"end": "2022-12-31", "form": "20-F"},
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "20-F"}
+       ],
+       "USD": [
+        {"end": "2022-12-31", "form": "20-F"},
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "20-F"}
+       ]
+      }
+     },
+     "CurrentAssets": {
+      "units": {
+       "TWD": [
+        {"end": "2022-12-31", "form": "20-F"},
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "20-F"}
+       ],
+       "USD": [
+        {"end": "2022-12-31", "form": "20-F"},
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "20-F"}
+       ]
+      }
+     }
+    }
+   }
+  },
+  "NVO": {
+   "record": {
+    "cik": "0000353278",
+    "name": "NOVO NORDISK A S",
+    "tickers": [
+     "NVO",
+     "NONOF"
+    ],
+    "sic": "2834",
+    "sicDescription": "Pharmaceutical Preparations",
+    "fiscalYearEnd": "1231",
+    "stateOfIncorporation": "",
+    "stateOfIncorporationDescription": "",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "G7",
+      "stateOrCountryDescription": "Denmark",
+      "country": null,
+      "countryCode": null
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0000353278-26-000012"
+      ],
+      "filingDate": [
+       "2026-02-04"
+      ],
+      "form": [
+       "20-F"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "G7",
+   "facts": {
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "DKK": [
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "20-F"},
+        {"end": "2025-12-31", "form": "20-F"}
+       ]
+      }
+     },
+     "CurrentAssets": {
+      "units": {
+       "DKK": [
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "20-F"},
+        {"end": "2025-12-31", "form": "20-F"}
+       ]
+      }
+     }
+    }
+   }
+  },
+  "BABA": {
+   "record": {
+    "cik": "0001577552",
+    "name": "Alibaba Group Holding Ltd",
+    "tickers": [
+     "BABA",
+     "BABAF",
+     "BBAAY"
+    ],
+    "sic": "7389",
+    "sicDescription": "Services-Business Services, NEC",
+    "fiscalYearEnd": null,
+    "stateOfIncorporation": "K3",
+    "stateOfIncorporationDescription": "Hong Kong",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "",
+      "stateOrCountryDescription": "",
+      "country": "Hong Kong",
+      "countryCode": "K3"
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0001193125-26-231755"
+      ],
+      "filingDate": [
+       "2026-05-20"
+      ],
+      "form": [
+       "20-F"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "E9",
+   "facts": {
+    "us-gaap": {
+     "Assets": {
+      "units": {
+       "CNY": [
+        {"end": "2024-03-31", "form": "20-F"},
+        {"end": "2025-03-31", "form": "20-F"},
+        {"end": "2026-03-31", "form": "20-F"}
+       ],
+       "USD": [
+        {"end": "2024-03-31", "form": "20-F"},
+        {"end": "2025-03-31", "form": "20-F"},
+        {"end": "2026-03-31", "form": "20-F"}
+       ]
+      }
+     },
+     "AssetsCurrent": {
+      "units": {
+       "CNY": [
+        {"end": "2024-03-31", "form": "20-F"},
+        {"end": "2025-03-31", "form": "20-F"},
+        {"end": "2026-03-31", "form": "20-F"}
+       ],
+       "USD": [
+        {"end": "2024-03-31", "form": "20-F"},
+        {"end": "2025-03-31", "form": "20-F"},
+        {"end": "2026-03-31", "form": "20-F"}
+       ]
+      }
+     }
+    }
+   }
+  },
+  "CNI": {
+   "record": {
+    "cik": "0000016868",
+    "name": "CANADIAN NATIONAL RAILWAY CO",
+    "tickers": [
+     "CNI"
+    ],
+    "sic": "4011",
+    "sicDescription": "Railroads, Line-Haul Operating",
+    "fiscalYearEnd": "1231",
+    "stateOfIncorporation": "A8",
+    "stateOfIncorporationDescription": "Quebec, Canada",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "A8",
+      "stateOrCountryDescription": "Quebec, Canada",
+      "country": null,
+      "countryCode": null
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0001104659-26-010352"
+      ],
+      "filingDate": [
+       "2026-02-04"
+      ],
+      "form": [
+       "40-F"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "Z4",
+   "facts": {
+    "us-gaap": {
+     "Assets": {
+      "units": {
+       "CAD": [
+        {"end": "2023-12-31", "form": "6-K"},
+        {"end": "2024-12-31", "form": "6-K"},
+        {"end": "2025-12-31", "form": "6-K"}
+       ]
+      }
+     },
+     "AssetsCurrent": {
+      "units": {
+       "CAD": [
+        {"end": "2023-12-31", "form": "6-K"},
+        {"end": "2024-12-31", "form": "6-K"},
+        {"end": "2025-12-31", "form": "6-K"}
+       ]
+      }
+     }
+    }
+   }
+  },
+  "JPM": {
+   "record": {
+    "cik": "0000019617",
+    "name": "JPMORGAN CHASE & CO",
+    "tickers": [
+     "JPM",
+     "JPM-PC",
+     "AMJB",
+     "JPM-PD",
+     "JPM-PJ",
+     "JPM-PK",
+     "JPM-PL",
+     "JPM-PM",
+     "VYLD"
+    ],
+    "sic": "6021",
+    "sicDescription": "National Commercial Banks",
+    "fiscalYearEnd": "1231",
+    "stateOfIncorporation": "DE",
+    "stateOfIncorporationDescription": "DE",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "NY",
+      "stateOrCountryDescription": "NY",
+      "country": null,
+      "countryCode": null
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0001628280-26-008131"
+      ],
+      "filingDate": [
+       "2026-02-13"
+      ],
+      "form": [
+       "10-K"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "DE",
+   "facts": {
+    "us-gaap": {
+     "Assets": {
+      "units": {
+       "USD": [
+        {"end": "2024-09-30", "form": "10-Q"},
+        {"end": "2024-12-31", "form": "10-K"},
+        {"end": "2024-12-31", "form": "10-Q"},
+        {"end": "2025-03-31", "form": "10-Q"},
+        {"end": "2025-06-30", "form": "10-Q"},
+        {"end": "2025-09-30", "form": "10-Q"},
+        {"end": "2025-12-31", "form": "10-K"},
+        {"end": "2025-12-31", "form": "10-Q"},
+        {"end": "2026-03-31", "form": "10-Q"},
+        {"end": "2026-06-30", "form": "10-Q"},
+        {"end": "2026-09-30", "form": "10-Q"}
+       ]
+      }
+     },
+     "InterestIncomeExpenseNet": {
+      "units": {
+       "USD": [
+        {"end": "2024-09-30", "form": "10-Q"},
+        {"end": "2024-12-31", "form": "10-K"},
+        {"end": "2025-03-31", "form": "10-Q"},
+        {"end": "2025-06-30", "form": "10-Q"},
+        {"end": "2025-09-30", "form": "10-Q"},
+        {"end": "2025-12-31", "form": "10-K"},
+        {"end": "2026-03-31", "form": "10-Q"},
+        {"end": "2026-06-30", "form": "10-Q"},
+        {"end": "2026-09-30", "form": "10-Q"}
+       ]
+      }
+     },
+     "InterestRevenueExpense": {
+      "units": {
+       "USD": [
+        {"end": "2010-12-31", "form": "10-K"},
+        {"end": "2011-03-31", "form": "10-Q"},
+        {"end": "2011-03-31", "form": "10-Q/A"},
+        {"end": "2011-06-30", "form": "10-Q"},
+        {"end": "2011-12-31", "form": "10-K"},
+        {"end": "2012-03-31", "form": "10-Q"},
+        {"end": "2012-03-31", "form": "10-Q/A"},
+        {"end": "2012-06-30", "form": "10-Q"}
+       ]
+      }
+     },
+     "Deposits": {
+      "units": {
+       "USD": [
+        {"end": "2024-09-30", "form": "10-Q"},
+        {"end": "2024-12-31", "form": "10-K"},
+        {"end": "2024-12-31", "form": "10-Q"},
+        {"end": "2025-03-31", "form": "10-Q"},
+        {"end": "2025-06-30", "form": "10-Q"},
+        {"end": "2025-09-30", "form": "10-Q"},
+        {"end": "2025-12-31", "form": "10-K"},
+        {"end": "2025-12-31", "form": "10-Q"},
+        {"end": "2026-03-31", "form": "10-Q"},
+        {"end": "2026-06-30", "form": "10-Q"},
+        {"end": "2026-09-30", "form": "10-Q"}
+       ]
+      }
+     }
+    }
+   }
+  },
+  "MTB": {
+   "record": {
+    "cik": "0000036270",
+    "name": "M&T BANK CORP",
+    "tickers": [
+     "MTB",
+     "MTB-PH",
+     "MTB-PJ",
+     "MTB-PK",
+     "MTB-PL"
+    ],
+    "sic": "6022",
+    "sicDescription": "State Commercial Banks",
+    "fiscalYearEnd": "1231",
+    "stateOfIncorporation": "NY",
+    "stateOfIncorporationDescription": "NY",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "NY",
+      "stateOrCountryDescription": "NY",
+      "country": null,
+      "countryCode": null
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0000036270-26-000010"
+      ],
+      "filingDate": [
+       "2026-02-18"
+      ],
+      "form": [
+       "10-K"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "NY",
+   "facts": {
+    "us-gaap": {
+     "Assets": {
+      "units": {
+       "USD": [
+        {"end": "2024-09-30", "form": "10-Q"},
+        {"end": "2024-12-31", "form": "10-K"},
+        {"end": "2024-12-31", "form": "10-Q"},
+        {"end": "2025-03-31", "form": "10-Q"},
+        {"end": "2025-06-30", "form": "10-Q"},
+        {"end": "2025-09-30", "form": "10-Q"},
+        {"end": "2025-12-31", "form": "10-K"},
+        {"end": "2025-12-31", "form": "10-Q"},
+        {"end": "2026-03-31", "form": "10-Q"},
+        {"end": "2026-06-30", "form": "10-Q"},
+        {"end": "2026-09-30", "form": "10-Q"}
+       ]
+      }
+     },
+     "InterestIncomeExpenseNet": {
+      "units": {
+       "USD": [
+        {"end": "2024-09-30", "form": "10-Q"},
+        {"end": "2024-12-31", "form": "10-K"},
+        {"end": "2025-03-31", "form": "10-Q"},
+        {"end": "2025-06-30", "form": "10-Q"},
+        {"end": "2025-09-30", "form": "10-Q"},
+        {"end": "2025-12-31", "form": "10-K"},
+        {"end": "2026-03-31", "form": "10-Q"},
+        {"end": "2026-06-30", "form": "10-Q"},
+        {"end": "2026-09-30", "form": "10-Q"}
+       ]
+      }
+     },
+     "InterestRevenueExpense": {
+      "units": {
+       "USD": [
+        {"end": "2009-12-31", "form": "10-K"},
+        {"end": "2010-12-31", "form": "10-K"},
+        {"end": "2011-12-31", "form": "10-K"}
+       ]
+      }
+     },
+     "Deposits": {
+      "units": {
+       "USD": [
+        {"end": "2024-09-30", "form": "10-Q"},
+        {"end": "2024-12-31", "form": "10-K"},
+        {"end": "2024-12-31", "form": "10-Q"},
+        {"end": "2025-03-31", "form": "10-Q"},
+        {"end": "2025-06-30", "form": "10-Q"},
+        {"end": "2025-09-30", "form": "10-Q"},
+        {"end": "2025-12-31", "form": "10-K"},
+        {"end": "2025-12-31", "form": "10-Q"},
+        {"end": "2026-03-31", "form": "10-Q"},
+        {"end": "2026-06-30", "form": "10-Q"},
+        {"end": "2026-09-30", "form": "10-Q"}
+       ]
+      }
+     }
+    }
+   }
+  },
+  "HSBC": {
+   "record": {
+    "cik": "0001089113",
+    "name": "HSBC HOLDINGS PLC",
+    "tickers": [
+     "HSBC",
+     "HBCYF"
+    ],
+    "sic": "6035",
+    "sicDescription": "Savings Institution, Federally Chartered",
+    "fiscalYearEnd": "1231",
+    "stateOfIncorporation": "",
+    "stateOfIncorporationDescription": "",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "X0",
+      "stateOrCountryDescription": "United Kingdom",
+      "country": null,
+      "countryCode": null
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0001089113-26-000010"
+      ],
+      "filingDate": [
+       "2026-02-26"
+      ],
+      "form": [
+       "20-F"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "X0",
+   "facts": {
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "USD": [
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2023-12-31", "form": "6-K"},
+        {"end": "2024-06-30", "form": "6-K"},
+        {"end": "2024-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "6-K"},
+        {"end": "2025-06-30", "form": "6-K"},
+        {"end": "2025-12-31", "form": "20-F"}
+       ]
+      }
+     },
+     "InterestRevenueExpense": {
+      "units": {
+       "USD": [
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2024-06-30", "form": "6-K"},
+        {"end": "2024-12-31", "form": "20-F"},
+        {"end": "2025-06-30", "form": "6-K"},
+        {"end": "2025-12-31", "form": "20-F"}
+       ]
+      }
+     },
+     "DepositsFromCustomers": {
+      "units": {
+       "USD": [
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2023-12-31", "form": "6-K"},
+        {"end": "2024-06-30", "form": "6-K"},
+        {"end": "2024-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "6-K"},
+        {"end": "2025-06-30", "form": "6-K"},
+        {"end": "2025-12-31", "form": "20-F"}
+       ]
+      }
+     }
+    }
+   }
+  },
+  "SAN": {
+   "record": {
+    "cik": "0000891478",
+    "name": "Banco Santander, S.A.",
+    "tickers": [
+     "SAN",
+     "BCDRF"
+    ],
+    "sic": "6029",
+    "sicDescription": "Commercial Banks, NEC",
+    "fiscalYearEnd": "1231",
+    "stateOfIncorporation": "U3",
+    "stateOfIncorporationDescription": "Spain",
+    "addresses": {
+     "business": {
+      "stateOrCountry": "U3",
+      "stateOrCountryDescription": "Spain",
+      "country": null,
+      "countryCode": null
+     }
+    },
+    "filings": {
+     "recent": {
+      "accessionNumber": [
+       "0000891478-26-000030"
+      ],
+      "filingDate": [
+       "2026-02-27"
+      ],
+      "form": [
+       "20-F"
+      ],
+      "isXBRL": [
+       1
+      ]
+     }
+    }
+   },
+   "cover": "U3",
+   "facts": {
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "EUR": [
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2023-12-31", "form": "6-K"},
+        {"end": "2024-06-30", "form": "6-K"},
+        {"end": "2024-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "6-K"},
+        {"end": "2025-06-30", "form": "6-K"},
+        {"end": "2025-12-31", "form": "20-F"},
+        {"end": "2025-12-31", "form": "6-K"}
+       ]
+      }
+     },
+     "InterestRevenueExpense": {
+      "units": {
+       "EUR": [
+        {"end": "2023-12-31", "form": "20-F"},
+        {"end": "2023-12-31", "form": "6-K"},
+        {"end": "2024-06-30", "form": "6-K"},
+        {"end": "2024-12-31", "form": "20-F"},
+        {"end": "2024-12-31", "form": "6-K"},
+        {"end": "2025-06-30", "form": "6-K"},
+        {"end": "2025-12-31", "form": "20-F"},
+        {"end": "2025-12-31", "form": "6-K"}
+       ]
+      }
+     },
+     "DepositsFromCustomers": {
+      "units": {
+       "EUR": [
+        {"end": "2019-12-31", "form": "20-F"},
+        {"end": "2019-12-31", "form": "6-K"},
+        {"end": "2020-12-31", "form": "20-F"},
+        {"end": "2020-12-31", "form": "6-K"},
+        {"end": "2021-12-31", "form": "20-F"},
+        {"end": "2021-12-31", "form": "6-K"}
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

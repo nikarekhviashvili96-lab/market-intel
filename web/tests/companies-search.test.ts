@@ -6,10 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let role: { data: unknown; error: unknown };
 let answer: { data: unknown; error: { code: string; message: string } | null };
 let asked: [string, unknown][];
+let older: unknown[] | null; // what search_listings gives where search_companies is not there yet
 let known: { data: unknown; error: unknown }; // of the companies on the site, which were read for a comparison only
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    schema: (name: string) => ({ from: () => ({ select: () => ({ in: async () => known }) }), rpc: async (fn: string, given?: unknown) => (fn === "app_role" ? role : (asked.push([`${name}.${fn}`, given]), answer)) }),
+    schema: (name: string) => ({ from: () => ({ select: () => ({ in: async () => known }) }), rpc: async (fn: string, given?: unknown) => (fn === "app_role" ? role : (asked.push([`${name}.${fn}`, given]), older === null ? answer : fn === "search_listings" ? { data: older, error: null } : { data: null, error: { code: "PGRST202", message: "secret" } })) }),
   }),
 }));
 import * as route from "@/app/api/companies/search/route";
@@ -20,6 +21,7 @@ const get = async (q: string) => {
   return [res.status, await res.json(), res.headers.get("cache-control")];
 };
 beforeEach(() => {
+  older = null;
   [role, answer, asked, known] = [{ data: "owner", error: null }, { data: [], error: null }, [], { data: [], error: null }];
 });
 
@@ -33,7 +35,7 @@ describe("the suggestions", () => {
       { source: "sec", symbol: "ZZA", name: "Invented", legal: "INVENTED INC", exchange: "Nasdaq", site: { href: "/companies/ZZB", ticker: "ZZB", comparison: false } },
       { source: "sec", symbol: "ZZN", name: "Invented New", legal: "INVENTED NEW", exchange: null, site: null },
     ] }, "private, no-store"]);
-    expect(asked).toEqual([["companies.search_listings", { p_query: "INV" }]]);
+    expect(asked).toEqual([["companies.search_companies", { p_query: "INV" }]]);
     known = { data: [{ id: "c-1", for_comparison: true }], error: null };
     expect((await get("inv"))[1].suggestions[0].site.comparison, "it is not on his list").toBe(true);
     known = { data: null, error: { message: "secret" } };
@@ -52,14 +54,26 @@ describe("the suggestions", () => {
   it.each([["%", ""], ["_a_", "A"], ["brk.b", "BRK B"], ["  at&t  ", "AT T"], ["x'; drop--", "X DROP"], ["é", "E"], ["a".repeat(99), "A".repeat(40)]])("%s reaches the database as “%s”", async (typed, clean) => {
     expect(queriesOf(typed)).toEqual(clean ? [clean] : []);
     await get(typed);
-    expect(asked).toEqual(clean ? [["companies.search_listings", { p_query: clean }]] : []);
+    expect(asked).toEqual(clean ? [["companies.search_companies", { p_query: clean }]] : []);
   });
 
   it("a name with an apostrophe is asked for in both spellings, and a company found twice is suggested once", async () => {
     const once = (await get("inv"))[1].suggestions.length;
     asked.length = 0;
     expect((await get("O’Inv"))[1].suggestions).toHaveLength(once);
-    expect(asked).toEqual([["companies.search_listings", { p_query: "OINV" }], ["companies.search_listings", { p_query: "O INV" }]]);
+    expect(asked).toEqual([["companies.search_companies", { p_query: "OINV" }], ["companies.search_companies", { p_query: "O INV" }]]);
+  });
+
+  it("before the migration of SPEC-0028 the older function answers, without country and kind", async () => {
+    const row = { source: "sec", ticker: "ZZN", name: "INVENTED NEW", exchange: null, site_id: null, site_ticker: null };
+    answer.data = [{ ...row, registered_country: "JP", business_country: "JP", kind: "ordinary", annual_form: "20-F", structured: true }];
+    expect((await get("inv"))[1].suggestions[0].about).toBe("Japan, main country to be confirmed · Ordinary company (proposed) · structured figures exist");
+    asked.length = 0;
+    older = [row];
+    const before = await get("inv");
+    expect(before[1].suggestions).toHaveLength(1);
+    expect(before[1].suggestions[0]).not.toHaveProperty("about");
+    expect(asked.map(([name]) => name)).toEqual(["companies.search_companies", "companies.search_listings"]);
   });
 
   it("before the migration nothing is suggested; a database that fails is said without its text", async () => {

@@ -1221,6 +1221,7 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   "companies.peer_choices": [],
   "companies.listings_current": [],
   "companies.quarters_current": [],
+  "companies.traits_current": [],
   "companies.list_measures": listMeasures(companiesTables().measures_current),
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
@@ -1401,7 +1402,8 @@ function putCompanies(tables: ReturnType<typeof companiesTables>) {
   for (const [table, rows] of Object.entries(tables)) TABLES[`companies.${table}`] = rows;
   TABLES["companies.peers_current"] = [];
   TABLES["companies.quarters_current"] = tables.quarters_current ?? [];
-  for (const none of ["peers_current", "peer_proposals_current", "peer_choices_current", "peer_choices"]) TABLES[`companies.${none}`] = [];
+  for (const none of ["peers_current", "peer_proposals_current", "peer_choices_current", "peer_choices", "traits_current"]) TABLES[`companies.${none}`] = [];
+  companyRecords = {};
   TABLES["companies.list_measures"] = listMeasures(tables.measures_current);
   companyListings = [];
   companyHidden = null;
@@ -1411,6 +1413,8 @@ function putCompanies(tables: ReturnType<typeof companiesTables>) {
 let companyHidden: Record<string, unknown> | null = null;
 /** The stored list of the search ([ticker, name, exchange, cik]); empty, as before the job's first run, until a check puts one here. */
 let companyListings: [string, string, string | null, string][] = [];
+/** What the SEC's record says of a listing, by its number (companies.listing_records), for search_companies. */
+let companyRecords: Record<string, Record<string, unknown>> = {};
 function resetTables() {
   flagForToday(null);
   TABLES["core.series"] = [...PRISTINE.series];
@@ -1761,8 +1765,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // wish ({wish: ticker, minutes: how long ago}), the job's answer to the newest wish ({reading}), a company ({company}). The site's
   // own insert is answered below. /__fake/reset puts the sample back.
   if (req.method === "POST" && url.pathname === "/__fake/companies") {
-    const { wish, minutes = 0, reading, company, listings, closes, basis, hide, revealed, comparison = false } = (await readBody(req)) as { /** The raw daily closes of the invented companies, each with its row in the registry: [ticker, day, close]; the word replaces the one before. */ basis?: [string, string, number][]; comparison?: boolean; hide?: string; revealed?: boolean; closes?: [string, string, number][]; listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
+    const { wish, minutes = 0, reading, company, listings, closes, basis, hide, revealed, comparison = false, traits, records } = (await readBody(req)) as { /** What the job found a company to be: [ticker, trait, value, standing, source]. */ traits?: [string, string, string | null, string, string][]; records?: typeof companyRecords; /** The raw daily closes of the invented companies, each with its row in the registry: [ticker, day, close]; the word replaces the one before. */ basis?: [string, string, number][]; comparison?: boolean; hide?: string; revealed?: boolean; closes?: [string, string, number][]; listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
     const [additions, readings] = [TABLES["companies.additions"], TABLES["companies.readings"]];
+    if (records) companyRecords = records;
+    if (traits) TABLES["companies.traits_current"] = traits.map(([ticker, trait, value, standing, source]) => ({ company_id: TABLES["companies.company_list"].find((row) => row.ticker === ticker)!.id, trait, value, standing, source, created_by: null, created_at: "2027-01-02T00:00:00Z" }));
     if (wish) additions.unshift({ ...companyWish(wish, new Date(Date.now() - minutes * 60_000).toISOString())!, for_comparison: comparison });
     if (company) TABLES["companies.company_list"].push(company);
     if (listings) {
@@ -1917,8 +1923,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return send(req, res, 200, answer);
   }
 
-  // companies.search_listings (20261231000100): the ticker, the start of the name, the start of a word of it; the owner's alone
-  if (req.method === "POST" && url.pathname === "/rest/v1/rpc/search_listings" && req.headers["content-profile"] === "companies") {
+  // companies.search_companies (20270102000100) is search_listings with what the SEC's record says beside each row; search_listings (20261231000100): the ticker, the start of the name, the start of a word of it; the owner's alone
+  if (req.method === "POST" && ["/rest/v1/rpc/search_listings", "/rest/v1/rpc/search_companies"].includes(url.pathname) && req.headers["content-profile"] === "companies") {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
     const typed = String((await readBody(req)).p_query);
     const plain = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
@@ -1926,7 +1932,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const found = fakeRole === "owner" ? companyListings.filter((one) => rank(one)).sort((a, b) => rank(a) - rank(b)).slice(0, 8) : [];
     return send(req, res, 200, found.map(([ticker, name, exchange, cik]) => {
       const site = TABLES["companies.company_list"].find((row) => row.cik === cik);
-      return { source: "sec", ticker, name, exchange, site_id: site?.id ?? null, site_ticker: site?.ticker ?? null };
+      return { source: "sec", ticker, name, exchange, site_id: site?.id ?? null, site_ticker: site?.ticker ?? null, ...(url.pathname.endsWith("search_companies") ? (companyRecords[String(cik)] ?? {}) : {}) };
     }));
   }
 
@@ -2028,6 +2034,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const row = await readBody(req);
     if (fakeRole !== "owner" || row.created_by !== USER.id || Object.keys(row).sort().join() !== "company_id,created_by") return send(req, res, 403, { code: "42501", message: "new row violates row-level security policy" });
     TABLES["companies.company_list"] = TABLES["companies.company_list"].map((one) => (one.id === row.company_id ? { ...one, for_comparison: false } : one));
+    return send(req, res, 201);
+  }
+
+  // SPEC-0028 REQ-2806: his word on what a company is, as companies.traits and its rules decide it: his alone, in his own name, with no standing and no
+  // source given; the view traits_current then shows it in place of what the rule found
+  if (req.method === "POST" && url.pathname === "/rest/v1/traits" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table traits", details: null, hint: null });
+    const row = await readBody(req);
+    if (fakeRole !== "owner" || row.created_by !== USER.id || Object.keys(row).sort().join() !== "company_id,created_by,trait,value") {
+      return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "traits"', details: null, hint: null });
+    }
+    const name = "companies.traits_current";
+    TABLES[name] = [...TABLES[name].filter((r) => r.company_id !== row.company_id || r.trait !== row.trait), { ...row, standing: "confirmed", source: null, created_at: new Date().toISOString() }];
     return send(req, res, 201);
   }
 

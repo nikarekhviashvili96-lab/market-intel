@@ -168,11 +168,12 @@ def test_the_job_brings_the_list_and_then_the_peers_up_to_date_after_the_compani
     monkeypatch.setattr(job, "connect", lambda url: contextlib.nullcontext(url))
     monkeypatch.setattr(job.Job, "run", run)
     monkeypatch.setattr(job.listings, "refresh", lambda db, reader, answer: done.append(answer) or fault)
+    monkeypatch.setattr(job.listings, "records", lambda db, reader: done.append("records"))
     monkeypatch.setattr(job.peers, "refresh", lambda db, reader, today: done.append("peers") or unpeered)
     monkeypatch.setenv("SEC_CONTACT", CONTACT)
     monkeypatch.setenv("INGEST_DATABASE_URL", "invented")
     monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
-    assert job.main() == code and done == ["companies", {"0": 1}, "peers"]
+    assert job.main() == code and done == ["companies", {"0": 1}, "records", "peers"]
     assert ("a fault of this code" in capsys.readouterr().out) is (code == 1)
 
 
