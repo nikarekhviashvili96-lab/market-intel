@@ -9,7 +9,7 @@ import { ownerOnly } from "@/lib/cached";
 import { DGS10 } from "@/lib/registry";
 import type { Method } from "./lab-words";
 import { every, schema } from "./load";
-import { FORM_VERSION, type Beside, type Named, type Report } from "./saved-valuations";
+import { FORM_VERSION, hasReader, type Beside, type Named, type Report } from "./saved-valuations";
 import type { LabValuation } from "./lab-ask";
 import type { Num } from "./valuation";
 import type { Calculated, StoredInputs } from "./valuation-service";
@@ -177,5 +177,5 @@ export const keptForExcel = (supabase: SupabaseClient, id: string, company: stri
     const { data, error } = await schema(supabase).from("kept_valuations").select("company_id, form_version, engine_version, rules_version, kept_on, request, result, beside").eq("id", id).limit(1);
     if (error) throw new Error("the kept valuation could not be read");
     const [row] = data as unknown as { company_id: string; form_version: number; engine_version: string; rules_version: number; kept_on: string; request: unknown; result: unknown; beside: Beside }[];
-    return row && row.company_id === company && row.form_version === FORM_VERSION ? { on: row.kept_on, name: row.beside.company.name, request: row.request, result: row.result, versions: { engine: row.engine_version, rules: row.rules_version } } : null;
+    return row && row.company_id === company && hasReader(row.form_version) ? { on: row.kept_on, name: row.beside.company.name, request: row.request, result: row.result, versions: { engine: row.engine_version, rules: row.rules_version } } : null;
   });

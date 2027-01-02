@@ -1,4 +1,4 @@
-"""SPEC-0027 §4e, REQ-2736, REQ-2737 (AC-2738, AC-2739; AC-2762 for today's path of growth): the line "two in three" under Bear, Base and
+"""SPEC-0027 §4e, REQ-2736, REQ-2737 (AC-2738, AC-2739, AC-2740): the line "two in three" under Bear, Base and
 Bull, and the sentence beside a number outside it. Every company is INVENTED; every expected figure is the specification's own or is worked
 out beside its test. Through the one function the service calls."""
 from __future__ import annotations
@@ -205,17 +205,20 @@ def test_growth_typed_as_13_4_is_inside_and_as_13_5_outside_and_the_sentence_nam
         "growth": "Over the first five years this is 13.5% a year on average. " + ABOVE}
 
 
-def test_with_todays_level_path_a_start_of_13_4_left_as_it_is_is_inside() -> None:
-    assert beside(made(**SECOND), {"base": {"growth": "13.4"}})["base"] == {}
+def test_a_start_of_13_4_left_as_it_is_is_inside() -> None:
+    assert beside(made(**SECOND), {"base": {"growth": "13.4"}})["base"] == {}  # 7.0% a year on average over its five years
 
 
-def test_with_todays_level_path_a_start_of_25_is_compared_as_25_and_growth_runs_level_for_five_years() -> None:
+def test_a_start_of_25_is_compared_as_the_average_of_its_five_years_11_5() -> None:
+    """The specification's own numbers (§4b, AC-2739, AC-2740): 3 + 22 x 0.7^t."""
     got = asked(made(**FIRST), {"bull": {"growth": "25"}, "shared": {"growth_forever": "3"}})
-    assert got["two_in_three"]["outside"]["bull"]["growth"] == "Over the first five years this is 25.0% a year on average. " + ABOVE
-    years = got["answer"]["cases"]["bull"]["years"]
-    assert [one["growth"]["text"] for one in years] == ["25.0"] * 5 + ["20.6", "16.2", "11.8", "7.4", "3.0"]  # AC-2762
+    case = got["answer"]["cases"]["bull"]
+    assert got["two_in_three"]["outside"]["bull"] == {} and case["growth_average"]["text"] == "11.5"  # the range ends at 12
+    assert [one["growth"]["text"] for one in case["years"]] == ["18.4", "13.8", "10.5", "8.3", "6.7", "5.6", "4.8", "4.3", "3.9", "3.6"]
     start = D(5000) * D("1.06") * D("1.08") * D("1.10") * D("1.12") * D("1.14")
-    assert [round(D(years[at]["revenue"]["exact"]) / start, 2) for at in (4, 9)] == [D("3.05"), D("5.29")]
+    assert [round(D(case["years"][at]["revenue"]["exact"]) / start, 2) for at in (4, 9)] == [D("1.72"), D("2.14")]
+    above = asked(made(**FIRST), {"bull": {"growth": "28"}, "shared": {"growth_forever": "3"}})["two_in_three"]["outside"]["bull"]["growth"]
+    assert above == "Over the first five years this is 12.6% a year on average. " + ABOVE  # 3 + 25 x 0.7^t, by hand
 
 
 def test_typed_years_of_25_20_15_10_and_5_are_compared_as_14_8() -> None:
@@ -225,11 +228,11 @@ def test_typed_years_of_25_20_15_10_and_5_are_compared_as_14_8() -> None:
 
 def test_below_the_range_of_a_company_held_at_25_it_is_about_one_in_four() -> None:
     fast = made(margins=FIRST["margins"], rates="60 62 65 67 70")  # the limits 12 and 27
-    assert beside(fast, {"bear": {"growth": "11"}})["bear"]["growth"] == (
+    assert beside(fast, {"bear": typed("growth", "11 11 11 11 11")})["bear"]["growth"] == (
         "Over the first five years this is 11.0% a year on average. Below this range: about one in four such companies of all sizes did worse.")
-    assert beside(fast, {"bear": {"growth": "28"}})["bear"]["growth"].endswith(ABOVE)
+    assert beside(fast, {"bear": typed("growth", "28 28 28 28 28")})["bear"]["growth"].endswith(ABOVE)
     exactly = made(margins=FIRST["margins"], rates="21 23 25 27 29")  # 25 itself is not above 25
-    assert beside(exactly, {"bear": {"growth": "11"}})["bear"]["growth"].endswith(BELOW)
+    assert beside(exactly, {"bear": typed("growth", "11 11 11 11 11")})["bear"]["growth"].endswith(BELOW)
 
 
 def test_a_typed_margin_of_the_years_4_to_6_is_compared_as_their_average() -> None:

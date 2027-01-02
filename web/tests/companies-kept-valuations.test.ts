@@ -139,7 +139,7 @@ describe("what one \"Generate\" keeps (REQ-2846)", () => {
       id: expect.any(String), kept_on: "2026-03-02", company_id: COMPANY, created_by: db.user, currency: "USD", price: "195.20", price_day: "2026-02-27",
       report_source_id: "0001-26-000002", report_filed: "2026-02-10", bear: plain("bear"), base: plain("base"), bull: plain("bull"),
       difference: cases!.base.difference!.text.replace("\u2212", "-").replace("+", ""), methods: ["dcf", "economic_profit"], depth: "calculation",
-      form_version: 1, engine_version: ENGINE, rules_version: settings.version, site_version: "abcdef0123456789abcdef0123456789abcdef01",
+      form_version: FORM_VERSION, engine_version: ENGINE, rules_version: settings.version, site_version: "abcdef0123456789abcdef0123456789abcdef01",
     });
     expect(Number(row.base)).toBeGreaterThan(0);
     expect(fingerprint).toMatch(/^[0-9a-f]{64}$/);
@@ -465,6 +465,12 @@ describe("\"Save as Excel\" (the owner's order of 2027-01-02)", () => {
       answer: { cases: Object.fromEntries(["bear", "base", "bull"].map((one) => [one, { per_share_price_day: then.cases[one].per_share_price_day }])) },
       lab: { views: { football_field: lab.views.football_field } },
     });
+  });
+  it("a valuation kept in an earlier form still gives its file", async () => {
+    await keep();
+    rows()[0].form_version = 1;
+    expect((await excel({ kept: rows()[0].id })).status).toBe(200);
+    expect(made).toHaveLength(1);
   });
   it("a number that is none, of nothing, of another company or of a form not known: no file", async () => {
     await keep();

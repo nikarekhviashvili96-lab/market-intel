@@ -41,6 +41,11 @@ function Block({ company }: { company: string }) {
             {SAY.address(v.wrong, notUsed)}
           </p>
         ) : null}
+        {shown?.cases && Object.keys(v.older).length ? (
+          <p className={TEXT} data-testid="valuation-older">
+            {SAY.olderGrowth([...new Set(Object.values(v.older))])}
+          </p>
+        ) : null}
         {shown ? shown.noFigures ? <Missing valuation={shown} /> : <Method valuation={shown} /> : null}
         {shown?.cases ? <Weak valuation={shown} /> : null}
         {shown?.cases ? <Values valuation={shown} old={waiting} /> : null}
@@ -195,6 +200,7 @@ function Sliders({ v, cases, cost, alike, old, open }: { v: ReturnType<typeof us
               cleared={v.cleared}
               stands={v.stands}
               outside={outsideOf({ alike }, which, slider)}
+              path={slider === "growth" ? its.growthLine : null}
               old={old}
             />
           );

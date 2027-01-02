@@ -15,6 +15,7 @@ from tests.test_valuation_engine import (
     base,
     e2,
     e2_figures,
+    mine,
     suggestions,
 )
 from tests.test_valuation_second import M, priced, said
@@ -29,6 +30,7 @@ from ingest.valuation import (
     Request,
     Settings,
     Shares,
+    core,
     numbers,
     request_from_document,
     to_plain,
@@ -116,7 +118,7 @@ def test_review_a3_a_document_gives_what_the_same_request_in_code_gives_and_refu
 
 
 def test_the_number_of_years_is_the_hand_examples_own_and_no_document_can_set_it():
-    for key, worth in (("years", 3), ("growth_years", 3), ("years", 10), ("growth_years", 5)):
+    for key, worth in (("years", 3), ("growth_years", 3), ("years", 10), ("growth_years", 5), ("growth_held", 3), ("growth_held", 0)):
         plain = plain_e2()
         plain["settings"][key] = worth
         request, refused = request_from_document(plain)
@@ -124,7 +126,7 @@ def test_the_number_of_years_is_the_hand_examples_own_and_no_document_can_set_it
         assert value_of_document(plain).cases == {}
     ten = value_of_document(plain_e2())
     assert [len(c.years) for c in ten.cases.values()] == [10, 10, 10]
-    assert base(ten).years[4].growth.text == "10.0" and base(ten).years[9].growth.text == "3.0"
+    assert base(ten).years[4].growth.text == "4.2" and base(ten).years[9].growth.text == "3.2"  # 3 + 7 x 0.7^5 and 3 + 7 x 0.7^10
     assert value_of_document({**plain_e2(), "settings": {"implied_driver": "margin"}}).refusals == ()
 
 
@@ -138,7 +140,7 @@ def test_the_searches_can_be_left_out_so_that_a_moved_slider_is_answered_fast():
     whole, fast = run(True), run(False)
     assert whole == value(Request(e2_figures(price="25"), suggestions(E2_SHARED, E2_DRIVERS), E2_SETTINGS, None, given))
     assert (fast.implied.outcome, fast.implied.solutions, fast.implied.sentence) == ("not asked", (), None)
-    assert (fast.implied.base.text, fast.implied.low.text, fast.implied.high.text) == ("10.0", M + "20.0", "60.0")
+    assert (fast.implied.base.text, fast.implied.low.text, fast.implied.high.text) == ("10.0", M + "20.0", "25.0")
     for name, line in fast.peer_multiples.lines.items():
         full = whole.peer_multiples.lines[name]
         assert (line.implied_growth, line.why, line.why_not) == (None, None, "the searches were not asked for")
@@ -157,7 +159,7 @@ def test_the_searches_can_be_left_out_so_that_a_moved_slider_is_answered_fast():
         run(False)
         assert calls == []
         run(True)
-        assert len(calls) == 4  # the implied driver, and one for each of the three multiples
+        assert len(calls) == 8  # the implied growth and the three multiples, each in whole tenths and the rest up to the end
     finally:
         around.solve = original
     for wrong in (None, 0, 1, "no", "false"):
@@ -179,7 +181,7 @@ def test_the_reviewers_case_of_reason_2_with_no_tax_in_the_first_year():
     per_case = {name: {"growth": g} for name, g in (("bear", "4"), ("base", "8"), ("bull", "12"))}
     a = value(Request(figures, suggestions(shared, {"margin": "22", "sales_to_capital": "0.4"}, per_case)))
     assert a.refusals == ()
-    assert [c.per_share_price_day.text for c in a.cases.values()] == ["80.97", "79.61", "77.86"]
+    assert [c.per_share_price_day.text for c in a.cases.values()] == ["81.18", "80.84", "80.48"]  # by hand, as the case above
     assert (a.order.reason, a.order.scenario) == ("return", "base")
     assert a.order.line == ("Each new dollar of capital earns 8.0% against a cost of 8.4%, so faster growth lowers "
                             "the value here")
@@ -223,13 +225,13 @@ def test_review_a4_three_solutions_are_said_in_words_that_are_true_of_three(monk
     from ingest.valuation import around
 
     def three_roots(self, growth=None, margin=None, cost=None, forever=None):
-        return None if growth is None else 25 + (growth - 3) * (growth - 20) * (growth - 41) / 1000
+        return None if growth is None else 25 + (growth - 3) * (growth - 14) * (growth - 21) / 1000
 
     monkeypatch.setattr(around.Around, "again", three_roots)
     i = priced().implied
-    assert (i.outcome, [x.text for x in i.solutions], i.between) == ("several", ["3.0", "20.0", "41.0"], "above")
-    assert i.sentence == ("Three growth rates give today's price with the other assumptions at Base: 3.0%, 20.0% "
-                          "and 41.0%. Between the first two our value is above the price")
+    assert (i.outcome, [x.text for x in i.solutions], i.between) == ("several", ["3.0", "14.0", "21.0"], "above")
+    assert i.sentence == ("Three paths of growth give today's price with the other assumptions at Base: 3.0%, 14.0% "
+                          "and 21.0% a year over three years. Between the first two our value is above the price")
 
 
 def test_review_a4_with_a_return_of_zero_the_tables_other_columns_give_the_sentence_of_the_return():
@@ -395,7 +397,7 @@ def test_why_the_two_differ_is_said_in_the_fixed_form_with_the_growth_the_peers_
     assert (line.value.text, line.implied_growth.text, a.implied.solutions[0].text) == ("25.00", "17.0", "17.0")
     assert line.why == ("The peers' multiple values this year's profit; the DCF values three years of forecast. At "
                         "the peers' median multiple the price of this company would imply revenue growth of 17.0% "
-                        "(Base: 10.0%).")
+                        "a year over three years (Base: 10.0%).")
     put_back = e2(("growth", str(line.implied_growth.exact), "base"), figures=e2_figures(price="25"))
     assert abs(base(put_back).per_share_price_day.exact - line.value.exact) < D("0.005")
     assert replace(a, peer_multiples=None) == run(None)  # the line reads the forecast and changes nothing in it
@@ -405,7 +407,8 @@ def test_why_the_two_differ_is_said_in_the_fixed_form_with_the_growth_the_peers_
     line = out_of_reach.peer_multiples.lines["price_to_earnings"]
     assert (line.value.text, line.implied_growth, line.why) == ("250.00", None, None)
     assert (line.why_not, a.peer_multiples.lines["price_to_earnings"].why_not) == (
-        "no growth rate between \u221220% and +60% gives the peers' value with the other assumptions at Base", None)
+        "The peers' multiple values this year's profit; the DCF values three years of forecast. No growth within the limits explains the "
+        "peers' multiple.", None)
     for silent in (run(at_25, price_day=None), run(at_25, shares=SPLIT)):
         line = silent.peer_multiples.lines["price_to_earnings"]  # no value at the day of the price: no such line
         assert (line.value.text, line.implied_growth, line.why) == ("25.00", None, None)
@@ -422,14 +425,14 @@ def test_more_than_one_growth_rate_for_the_peers_value_gives_the_reason_and_no_s
     from ingest.valuation import around
 
     def two_roots(self, growth=None, margin=None, cost=None, forever=None):
-        return None if growth is None else 25 + (growth - D("3.14")) * (growth - 41) / 100
+        return None if growth is None else 25 + (growth - D("3.14")) * (growth - 21) / 100
 
     monkeypatch.setattr(around.Around, "again", two_roots)
     a = value(Request(e2_figures(price="25"), suggestions(E2_SHARED, E2_DRIVERS), E2_SETTINGS, None,
                       PeerFigures(peers=FOUR, **{**OWN, "net_income": "100"})))
     line = a.peer_multiples.lines["price_to_earnings"]
     assert (line.implied_growth, line.why, line.why_not) == (
-        None, None, "more than one growth rate gives the peers' value with the other assumptions at Base")
+        None, None, "more than one path of growth gives the peers' value with the other assumptions at Base")
 
 
 def test_a_financial_company_gets_no_peer_check_at_all():
@@ -657,3 +660,175 @@ def test_the_printed_table_of_a_refused_request_says_why_and_never_raises():
     split = printed(e2(figures=e2_figures(price="25", shares=SPLIT)))
     assert "INPUTS" in split and "SENSITIVITY" not in split
     assert "IF THE LAST YEAR HELD" in printed(e2(figures=e2_figures(price="25", last_growth="40")))
+
+
+# ------------------------------------------------------------------------- §4b, the path of growth (AC-2740, AC-2761)
+TEN = Settings(money_digits=3)
+
+
+def grows(start, forever="3", *more, **given):
+    return base(e2(("growth", start, "base"), ("growth_forever", forever), *more, settings=TEN, **given))
+
+
+def rates(case, digits=4):
+    return [numbers.text(year.growth.exact, digits) for year in case.years]
+
+
+def test_the_path_gives_the_specifications_years_from_every_start():
+    c = grows("25")
+    assert rates(c) == ["18.4000", "13.7800", "10.5460", "8.2822", "6.6975", "5.5883", "4.8118", "4.2683", "3.8878", "3.6214"]
+    assert [numbers.text(c.years[at].revenue.exact / 1000, 2) for at in (4, 9)] == ["1.72", "2.14"] and c.growth_average.text == "11.5"
+    assert (rates(grows("-5"))[0], rates(grows("-5"))[9]) == (M + "2.6000", "2.7740")
+    assert set(rates(grows("3"), 20)) == {"3." + "0" * 20}
+    assert [rates(grows("10", "-2"))[at] for at in (0, 4, 9)] == ["6.4000", "0.0168", M + "1.6610"] and rates(grows("10", "2.5"))[0] == "7.7500"
+    assert "years 1 to 5 on average: 11.5%" in c.growth_line
+
+
+def test_each_case_has_its_own_start_and_year_11_grows_at_the_growth_for_ever():
+    a = e2(("growth", "4", "bear"), ("growth", "10", "base"), ("growth", "25", "bull"), settings=TEN)
+    assert [rates(a.cases[name])[0] for name in ("bear", "base", "bull")] == ["3.7000", "7.9000", "18.4000"]
+    for case in a.cases.values():
+        last = case.years[-1]
+        with numbers.exact():
+            assert abs(case.terminal.nopat.exact - last.ebit.exact * D("1.03") * D("0.75")) < D("1e-30")
+
+
+def test_a_typed_year_replaces_the_path_and_bends_no_other_year():
+    """§4m, example (c) with the path itself: a start of 10, year 3 typed as 0; the values of the specification."""
+    path = replace(E2_SETTINGS, growth_held=0)
+    values = [base(e2(*changes, settings=path)).per_share_balance_day.text for changes in (
+        (), (("growth", "0", "base", 3),), (("growth", "20", "base"), ("growth", "0", "base", 3)), (("growth", "20", "base"),))]
+    assert values == ["18.94", "18.15", "20.01", "21.45"]
+    c = grows("10", "3", ("growth", "0", "base", 3))
+    assert rates(c)[:4] == ["7.9000", "6.4300", "0.0000", "4.6807"] and [y.growth_origin for y in c.years[1:4]] == ["mine", "mine", "mine"]
+
+
+def test_identity_16_the_paths_revenue_is_the_product_and_the_average_its_root():
+    c = grows("25")
+    product = D(1)
+    with numbers.exact():
+        for year in c.years[:5]:
+            product *= 1 + year.growth.exact / 100
+        assert abs(c.years[4].revenue.exact / 1000 - product) < D("1e-40")
+        assert abs((1 + c.growth_average.exact / 100) ** 5 - product) < D("1e-28")
+
+
+def test_if_the_last_years_growth_held_it_stands_five_years_and_then_fades_from_there():
+    from ingest.valuation import around
+
+    seen = []
+    original = around.Around.sensitivity
+
+    def keep(self):
+        seen.append(self)
+        return original(self)
+
+    around.Around.sensitivity = keep
+    try:
+        e2(("growth_forever", "3"), settings=TEN)
+    finally:
+        around.Around.sensitivity = original
+    near = seen[-1]
+    with numbers.exact():
+        book = near.lasting(near.book, "growth", D("65.5"))
+        got = [core.growth_path(D("65.5"), D(3), year, book.growth_held, book.growth_keeps) for year in range(1, 11)]
+    assert [numbers.text(one, 4) for one in got] == ["65.5000"] * 5 + ["46.7500", "33.6250", "24.4375", "18.0063", "13.5044"]
+
+
+def test_the_implied_growth_of_ten_years_is_an_average_and_its_start_put_back_gives_the_price():
+    def run(*changes, price="25"):
+        return e2(*changes, settings=TEN, figures=e2_figures(price=price))
+
+    i = run().implied
+    assert i.outcome == "one" and i.base.text == "4.6" and i.base_multiple.text == "1.6"  # 3 + 7 x 0.7^t, by hand 4.5769 and 1.5644
+    assert i.high.text == "25.0" and i.sentence == (
+        f"At 25.00 dollars the price needs revenue to grow {i.solutions[0].text}% a year for ten years, to {i.multiples[0].text} times today's, the other "
+        "assumptions unchanged; Base gives 4.6% a year, 1.6 times.")
+    back = base(run(("growth", str(i.starts[0].exact), "base")))
+    assert abs(back.per_share_price_day.exact - D(25)) < D("0.005")
+    product = D(1)
+    for year in back.years:
+        product *= 1 + year.growth.exact / 100
+    with numbers.exact():
+        assert abs((1 + i.solutions[0].exact / 100) ** 10 - product) < D("1e-9") and abs(i.multiples[0].exact - product) < D("1e-9")
+    assert run(price="5000").implied.sentence == "No growth within the limits explains this price."
+    # seven years typed: the search still goes to its end, an average of 25%; nine: it stops before, and says so
+    seven = run(*[("growth", "10", "base", t) for t in range(1, 8)]).implied
+    assert (seven.outcome, seven.high.text) == ("one", "25.0") and "were tried" not in seven.sentence
+    for price in ("25", "5000"):
+        nine = e2(*[("growth", "10", "base", t) for t in range(1, 10)], settings=TEN, figures=e2_figures(price=price)).implied
+        assert D(10) < nine.high.exact < D(25)
+        assert nine.sentence.endswith(f" With these years typed, only paths up to an average of {nine.high.text}% a year were tried.")
+    assert nine.sentence.startswith("No growth within the limits explains this price. With")
+    every = run(*[("growth", "10", "base", t) for t in range(1, 11)]).implied
+    assert (every.outcome, every.base.text, every.low, every.high, every.base_multiple.text) == ("none", "10.0", None, None, "2.6")
+
+
+def test_the_search_for_growth_never_takes_a_step_wider_than_a_tenth_and_shows_every_answer(monkeypatch):
+    from ingest.valuation import around
+
+    tried = []
+
+    def two_answers_close_together(self, start):  # above the price only between two starts 0.3 apart, far out: a wider step walks over both
+        tried.append(start)
+        return D(51) if D("950.05") < start < D("950.35") else D(49)
+
+    monkeypatch.setattr(around.Around, "worth_from", two_answers_close_together)
+    i = e2(*[("growth", "10", "base", t) for t in range(1, 8)], settings=TEN, figures=e2_figures(price="50")).implied
+    walked = sorted({*tried})
+    assert max(b - a for a, b in zip(walked, walked[1:])) <= D("0.1")
+    assert i.outcome == "several" and len(i.starts) == 2 and D(950) < i.starts[0].exact < i.starts[1].exact < D("950.4")
+    assert i.sentence.startswith("Two paths of growth give today's price")
+
+
+def test_an_answer_is_a_growth_that_has_a_value_and_none_is_left_out_of_the_sentence(monkeypatch):
+    from ingest.valuation import around
+
+    assert around.solve(lambda x: None if x == D("0.5") else x - D("0.5"), D(0), D(1), 1, D("0.005")) == []
+    assert around.solve(lambda x: x - D("0.3"), D(0), D(1), 1, D("0.005"))[0].quantize(D("0.001")) == D("0.300")
+    assert around.solve(lambda x: x - 1, D(0), D(1), 10, D("0.005")) == [D(1)]  # exactly on the last step
+
+    def nothing_between(self, start):
+        return None if D(2) < start < D(8) else D(49) if start < 0 or start > 10 else D(51)
+
+    monkeypatch.setattr(around.Around, "worth_from", nothing_between)
+    i = e2(settings=TEN, figures=e2_figures(price="50")).implied
+    assert i.outcome == "several" and i.between is None
+    assert i.sentence == f"Two paths of growth give today's price with the other assumptions at Base: {i.solutions[0].text}% and {i.solutions[1].text}% a year over ten years"
+
+
+def test_the_peers_line_says_too_how_far_the_search_looked():
+    def line(years, net_income):
+        typed = [("growth", "10", "base", t) for t in range(1, years + 1)]
+        values = suggestions(E2_SHARED, E2_DRIVERS) + mine(*typed)
+        peers = PeerFigures(peers=FOUR, **{**OWN, "net_income": net_income})
+        return value(Request(e2_figures(price="25"), values, TEN, None, peers)).peer_multiples.lines["price_to_earnings"]
+
+    for years in (8, 9):
+        assert " With these years typed, only paths up to an average of " in line(years, "4000").why_not
+        assert line(years, "4000").why_not.endswith("% a year were tried.")
+    assert line(7, "4000").why_not.endswith("explains the peers' multiple.")
+
+
+def steady(rates_, start, *changes, **history):
+    values = suggestions(E2_SHARED, {**E2_DRIVERS, "growth": start}) + mine(*changes)
+    return value(Request(e2_figures(price="25"), values, TEN, history=History(growth_values=rates_.split(), **history)))
+
+
+def test_the_line_for_a_steady_company_and_when_it_stands():
+    from ingest.valuation import around
+
+    a = steady("4 5 6 7 5", "5")
+    seen = [core.growth_path(D(5), D(3), year, 0, core.NINE_TENTHS) for year in (1, 10)]
+    assert [numbers.text(one, 4) for one in seen] == ["4.8000", "3.6974"]
+    shown = base(a).per_share_price_day.text
+    assert a.steady_line.startswith("Growth here has been steady: the five yearly rates lie at most 10 points apart, and the start is at least 3%. If growth "
+                                    "kept nine tenths of its distance to the growth for ever each year, in place of seven, Base would be $")
+    assert a.steady_line.endswith(f" in place of ${shown}; a test did not prove the slower fading better, so Base stays as it is.")
+    assert replace(a, steady_line=None) == value(Request(e2_figures(price="25"), suggestions(E2_SHARED, {**E2_DRIVERS, "growth": "5"}), TEN, history=History()))
+    assert steady("0 3 5 7 10", "5").steady_line and steady("-0.1 3 5 7 10", "5").steady_line is None  # exactly ten points, and a tenth more
+    assert steady("4 5 6 7 5", "3").steady_line and steady("4 5 6 7 5", "2.9").steady_line is None
+    assert steady("4 5 6 7", "5").steady_line is None and steady("4 5 6 7 5", "5", stand_ins=["growth"]).steady_line is None
+    assert steady("101 110 130 95 100", "25").steady_line  # held within -50 and 100
+    assert steady("4 5 6 7 5", "5", ("growth", "6", "base")).steady_line is None  # a growth of his own is not the company's
+    assert steady("4 5 6 7 5", "5", ("growth", "6", "bull")).steady_line and around.STEADY_APART == 10

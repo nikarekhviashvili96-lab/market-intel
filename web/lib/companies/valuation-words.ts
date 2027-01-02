@@ -7,7 +7,7 @@ import type { Case, Far, Field, Line, Num, Valuation } from "./valuation";
 export const CASE_NAMES: Record<Case, string> = { bear: "Bear", base: "Base", bull: "Bull" };
 
 export const SLIDER_NAMES: Record<Slider, { name: string; about: string; unit: string; said: string }> = {
-  growth: { name: "Future revenue growth", about: "a year, years 1 to 5", unit: "%", said: "percent a year" },
+  growth: { name: "Revenue growth at the start", about: "a year; each year moves it toward the growth for ever", unit: "%", said: "percent a year" },
   margin: { name: "Operating margin reached", about: "in year 5", unit: "%", said: "percent of revenue" },
   sales_to_capital: { name: "Sales to capital", about: "revenue for each new dollar of capital", unit: "\u00d7", said: "times" },
   wacc_direct: { name: "Cost of capital", about: "a year, for all three cases", unit: "%", said: "percent a year" },
@@ -64,7 +64,8 @@ export function reasonOf(field: Field, which: Case, { cases, cost, reasons }: Pi
   // a filing the reason names already, with its day, is not said twice
   // a stand-in for the company's own figures says so first, in the owner's sentence; a figure he set himself is no stand-in
   const mark = own?.weak && origin === "suggestion" ? `${own.weak} ` : "";
-  if (own) return { why: `${mark}${whole(own.why)}`, source: [own.source, own.date].every((one) => one === null || own.why.includes(one)) ? "" : from(field) };
+  const goesOn = field === "growth" ? cases?.[which].growthWhy : null;
+  if (own) return { why: `${mark}${whole(own.why)}${goesOn ? ` ${goesOn}` : ""}`, source: [own.source, own.date].every((one) => one === null || own.why.includes(one)) ? "" : from(field) };
   const [rate, weight, parts] = [text("risk_free"), text("debt_weight"), cost.parts?.text];
   const direct = cases?.[which].inputs.wacc_direct.used != null;
   const follows: Partial<Record<Field, [string, Field[]]>> = {
@@ -230,8 +231,8 @@ export const SAY = {
   none: "No value",
   gap: { assumption: "Assumption", uses: "Base uses", changed: "Changed to", to: "changed to", value: "Value of a share", past: ", past the price" },
   implied: "What the price implies",
-  /** No growth gives the price: the values at both ends of the range searched. */
-  ends: (at: { rate: Num; value: Num | null }[]) => at.map(({ rate, value }) => `At ${rate.text}% a year ${value ? `the value of a share is ${dollars(value)}` : "there is no value"}.`).join(" "),
+  /** No growth gives the price: the values at both ends of the search, each with the average growth of its path. */
+  ends: (at: { rate: Num; value: Num | null }[]) => at.map(({ rate, value }) => `At ${rate.text}% a year on average ${value ? `the value of a share is ${dollars(value)}` : "there is no value"}.`).join(" "),
   table: {
     title: "Sensitivity: the value of one share in Base, in dollars",
     about: "Down: the cost of capital, as its slider sets it. Across: growth for ever; Base stands first, and no column is above it. Everything else is as in Base.",
@@ -251,6 +252,8 @@ export const SAY = {
   restKept: "Your other changes are used.",
   /** `refused`: the values the engine refused, each named; `wrong`: what could not be read, at most five. */
   address: (wrong: string[], refused: string[] = []) => `Not used from the address: ${[...refused, ...wrong.slice(0, MOST_WRONG)].join("; ")}${wrong.length > MOST_WRONG ? `; and ${wrong.length - MOST_WRONG} more` : ""}.`,
+  /** §4m: a growth of his own from an address made when growth stayed level for five years. Nothing is converted. */
+  olderGrowth: (growths: string[]) => `Your growth of ${list(growths.map((one) => `${one.replace("-", "\u2212")}%`))} was set when growth stayed level for five years; it is now the start of a path that fades, so this case gives another value than on the day you copied it.`,
   noFigures: "No value can be calculated from the stored figures of this company. What is missing:",
   whose: "Assumptions of",
   suggested: "Suggested",

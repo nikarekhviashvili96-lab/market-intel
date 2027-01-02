@@ -1,7 +1,7 @@
 """The lab of one INVENTED company whose free cash flow is below nought (SPEC-0028 REQ-2850): python -m tests.valuation_lab_negative_sample
 
-As tests/valuation_lab_sample.py, for the same ZZFORG, with one more typed assumption in Base: each dollar of capital brings only half a
-dollar of sales, so the reinvestment is above the profit after tax in every year and the money comes from lenders and shareholders.
+As tests/valuation_lab_sample.py, for the same ZZFORG, with one more typed assumption in Base: each dollar of capital brings only a
+quarter of a dollar of sales, so the reinvestment is above the profit after tax in each of the first eight years and the money comes from lenders and shareholders.
 Written to web/tests/fixtures/valuation-lab-negative-sample.json; no figure in it is typed. Run it again after a change of the rules,
 the engine or the lab: tests/test_valuation_lab_negative_sample.py is red until then.
 """
@@ -18,7 +18,7 @@ from tests import valuation_page_sample as sample
 
 OUT = sample.ROOT / "web" / "tests" / "fixtures" / "valuation-lab-negative-sample.json"
 TICKER = "ZZFORG"
-MINE: dict[str, Any] = {"base": {"growth": "12", "sales_to_capital": "0.5"}}
+MINE: dict[str, Any] = {"base": {"growth": "12", "sales_to_capital": "0.25"}}
 
 
 def made() -> str:

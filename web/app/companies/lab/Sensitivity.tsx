@@ -92,7 +92,7 @@ function Margins({ its: { reason, growth_rates: growths, margins, rows }, old }:
   const meta = "type-meta py-1.5 font-semibold text-ink-2";
   return (
     <div className={cn("flex flex-col gap-2 max-sm:px-3", old && "text-ink-3")} data-testid="lab-growth-by-margin" data-old={old}>
-      <p className="type-meta text-ink-2">Down: revenue growth of years 1 to 5. Across: the operating margin reached. The value of one share in Base, in dollars.</p>
+      <p className="type-meta text-ink-2">Down: revenue growth at the start. Across: the operating margin reached. The value of one share in Base, in dollars.</p>
       <ScrollHint className="relative">
         <table aria-label="Growth against margin" className="w-full border-collapse">
           <thead>

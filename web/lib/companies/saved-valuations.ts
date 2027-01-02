@@ -14,8 +14,14 @@ import { readLabValuation, type LabValuation } from "./lab-ask";
  *   request  what the calculation was sent, as it was sent (valuation-service.ts, `calculate`): document, market, prices, peers, own,
  *            settings, and `values`, the owner's own, where he typed any.
  *   result   the calculation's whole answer, before anything is left out for the browser, with the views of the lab under `lab`.
- *   beside   what the page adds from the database and the calculation does not say (`Beside`). */
-export const FORM_VERSION = 1;
+ *   beside   what the page adds from the database and the calculation does not say (`Beside`).
+ *
+ *  Form 2: the path of growth that slows every year (SPEC-0027 section 4b). `result` has more: of each case the line on its growth, its reason and
+ *   the average of five years; under `implied` the starts, the multiples and the values at the two ends; the line of a company that has grown
+ *   steadily. Nothing of form 1 is gone or means another thing. */
+export const FORM_VERSION = 2;
+/** The forms this site has a reader for: every one that was ever kept. */
+export const hasReader = (form: number): boolean => form === 1 || form === 2;
 
 export type Report = { source_id: string; form: string; kind: "annual" | "quarterly"; is_amendment: boolean; period_end: string; filed: string; link: string | null };
 export type Beside = {
@@ -34,7 +40,7 @@ export type Beside = {
 /** A kept result as the lab shows a valuation: the same strict reading, nothing calculated. `forPage` is the server's (./valuation-service):
  *  it leaves out and writes days as for an answer of today. Throws for a form this site has no reader for. */
 export function readKept({ form_version: form, result }: { form_version: number; result: unknown }, forPage: (raw: unknown) => object): LabValuation {
-  if (form !== 1) throw new Error(`no reader for form ${form} of a kept valuation`);
+  if (!hasReader(form)) throw new Error(`no reader for form ${form} of a kept valuation`);
   return readLabValuation(forPage(result));
 }
 

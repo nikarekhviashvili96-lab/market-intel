@@ -39,11 +39,32 @@ def cost_of_debt_stand_in(effective_rate: Decimal | None, risk_free: Decimal,
 
 
 # ------------------------------------------------------------------------------------------ the forecast, §4b
-def growth_path(slider: Decimal, growth_forever: Decimal, year: int, growth_years: int, years: int) -> Decimal:
-    """§4m rule 7: the slider's value to the last growth year, then equal steps to growth for ever."""
-    if year <= growth_years:
-        return slider
-    return slider + (growth_forever - slider) * (year - growth_years) / (years - growth_years)
+SEVEN_TENTHS = Decimal(7).scaleb(-1)  # what growth keeps each year of its distance to the growth for ever
+NINE_TENTHS = Decimal(9).scaleb(-1)  # the slower fading of the one line for a steady company; it makes no value of a case
+# a root of a product of fifty digits misses its exact value in the last ones: the average is cut to these before it is rounded
+ROOT_DIGITS = Decimal(1).scaleb(-32)
+
+
+def growth_path(start: Decimal, growth_forever: Decimal, year: int, held: int = 0, keeps: Decimal = SEVEN_TENTHS) -> Decimal:
+    """growth(y) = G + (start - G) x 0.7^y: each year growth keeps seven tenths of its distance to the growth for ever. The start is
+    no year's growth: year 1 has made the first step already. `held`: so many years stand at the start itself first, and the path
+    begins after them ("if the last year held", §4l, and the hand examples, whose growth is given for each year)."""
+    if year <= held:
+        return start
+    return growth_forever + (start - growth_forever) * keeps ** (year - held)
+
+
+def grown(rates: list[Decimal]) -> Decimal:
+    """Revenue after these years as a multiple of what it was before them."""
+    product = ONE
+    for rate in rates:
+        product *= ONE + rate
+    return product
+
+
+def average_growth(rates: list[Decimal]) -> Decimal:
+    """((1 + g1) x ... x (1 + gn))^(1 / n) - 1; every rate above -100% is the caller's refusal."""
+    return (grown(rates) ** (ONE / len(rates)) - ONE).quantize(ROOT_DIGITS)
 
 
 def margin_path(slider: Decimal, margin_year_0: Decimal, year: int, growth_years: int) -> Decimal:

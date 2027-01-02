@@ -14,7 +14,7 @@ from ingest.valuation import Figures, History, Request, Settings, core, numbers,
 from ingest.valuation import lab as the_lab
 from tests.test_valuation_engine import E2_DRIVERS, E2_SETTINGS, E2_SHARED, base, e2_figures, mine, suggestions
 
-OWN = Settings(years=3, growth_years=3, money_digits=3)  # no return held by a setting: the rule itself is asked
+OWN = Settings(years=3, growth_years=3, growth_held=3, money_digits=3)  # no return held by a setting: the rule itself is asked
 FIVE = ("12", "18", "21", "24", "40")  # the middle is 21%
 AT_BALANCE_DAY = dict(price_day=None)
 
@@ -227,7 +227,7 @@ def test_a_cell_whose_cost_is_above_the_middle_return_is_valued_without_the_rule
 
 @pytest.mark.parametrize(("driver", "price"), [("growth", "25"), ("growth", "18"), ("margin", "25")])
 def test_identity_7_the_implied_driver_put_back_gives_the_price_under_the_rule(driver, price):
-    answer = a(price=price, settings=Settings(years=3, growth_years=3, money_digits=3, implied_driver=driver))
+    answer = a(price=price, settings=Settings(years=3, growth_years=3, growth_held=3, money_digits=3, implied_driver=driver))
     implied = answer.implied
     assert implied.outcome == "one" and base(answer).return_rule.used
     with numbers.exact():

@@ -75,7 +75,7 @@ describe("the valuation on paper", () => {
       expect(row.textContent!.includes("changed by me")).toBe(which === "base" && field === "growth");
     }
     if (which === "base") expect(table.querySelector("[data-assumption=growth]")!.textContent).toMatch(/12\.0%.*8\.2%/);
-    expect(el.querySelector("[data-testid=lab-changed]")!.textContent).toContain("Future revenue growth, Base: 12%");
+    expect(el.querySelector("[data-testid=lab-changed]")!.textContent).toContain("Revenue growth at the start, Base: 12%");
   });
   it("names the day, the price with its day, the case and the version", () => {
     const about = paper().querySelector<HTMLElement>("[data-testid=lab-paper-about]")!;

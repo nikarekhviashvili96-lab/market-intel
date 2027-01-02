@@ -123,7 +123,7 @@ def test_economic_profit_is_the_discounted_cash_flows_in_every_case(ticker: str,
 
 
 def test_microsoft_and_walmart_to_the_cent() -> None:
-    want = {"MSFT": {"bear": "310.09", "base": "340.76", "bull": "383.86"}, "WMT": {"bear": "39.48", "base": "40.18", "bull": "43.27"}}
+    want = {"MSFT": {"bear": "233.22", "base": "249.28", "bull": "262.81"}, "WMT": {"bear": "40.04", "base": "40.39", "bull": "42.36"}}
     for ticker, cases in want.items():
         got = value(replace(asked(COMPANIES[ticker]), settings=Settings(searches=False, lab=["views"])))
         views = got.lab["views"]
@@ -133,11 +133,11 @@ def test_microsoft_and_walmart_to_the_cent() -> None:
         assert entry["figures"]["timing"] == entry["figures"]["base_timing"] == "middle" and entry["figures"]["apart"].text == "0.00"
     # the figure this entry showed before, every year counted at its end, is still there under its own name
     field = value(replace(asked(COMPANIES["MSFT"]), settings=Settings(searches=False, lab=["views"]))).lab["views"]["football_field"]
-    assert next(bar for bar in field if bar["id"] == "economic_profit")["figures"]["at_year_end"].text == "323.80"
+    assert next(bar for bar in field if bar["id"] == "economic_profit")["figures"]["at_year_end"].text == "236.88"
 
 
 def test_a_return_on_new_capital_above_its_cost_adds_value_after_the_forecast_in_both_calculations() -> None:
-    plain = value(replace(asked(COMPANIES["MSFT"]), settings=Settings(searches=False))).cases["base"]
+    plain = value(replace(asked(COMPANIES["MSFT"]), settings=Settings(searches=False), document={"shared": {"return_new_capital": "11"}})).cases["base"]
     above = value(replace(asked(COMPANIES["MSFT"]), settings=Settings(searches=False), document={"shared": {"return_new_capital": "19"}})).cases["base"]
     assert above.inputs["return_new_capital"].used.exact > above.cost_of_capital.wacc.exact
     assert the_lab.by_profit(above).after > the_lab.by_profit(plain).after and the_lab.by_profit(above).in_years == the_lab.by_profit(plain).in_years
@@ -173,7 +173,9 @@ def test_a_fault_in_the_discounted_cash_flows_shows_as_a_difference(broken: str,
     def factor(rate: Decimal, years: Any) -> Decimal:
         return whole(rate, years) * (D("0.999") if D(years) % 1 != 0 else 1)  # the mid-year factors alone
 
-    monkeypatch.setattr(core, broken, {"terminal": terminal, "forecast": forecast, "factor": factor}[broken])
+    if broken == "terminal":  # Microsoft's return on new capital falls slowly (§4d, rule A): its terminal value is the sum
+        broken, whole = "terminal_fading", core.terminal_fading
+    monkeypatch.setattr(core, broken, {"terminal_fading": terminal, "terminal": terminal, "forecast": forecast, "factor": factor}[broken])
     got = value(replace(asked(COMPANIES["MSFT"]), settings=Settings(searches=False, lab=["views"])))
     shown = got.lab["views"]["cases"]["base"]["economic_profit"]
     assert shown["agrees"] is False and shown["apart"].text != "0.00"

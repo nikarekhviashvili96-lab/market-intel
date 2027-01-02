@@ -87,10 +87,10 @@ for (const width of [375, 1440]) {
       await ready(page);
       expect(its.asked).toHaveLength(1);
       expect(its.asked[0]).toMatchObject({ mine: { base: { growth: "12" } }, lab: ["views", "one_at_a_time", "growth_by_margin"] });
-      await expect(strip(page, "value")).toHaveText("$252.14");
+      await expect(strip(page, "value")).toHaveText("$189.62");
       await expect(strip(page, "price")).toHaveText("$195.20");
-      await expect(strip(page, phone ? "implied-small" : "implied")).toHaveText("6.7% growth a year");
-      await expect(strip(page, phone ? "terminal-small" : "terminal")).toHaveText("66.5% of the value");
+      await expect(strip(page, phone ? "implied-small" : "implied")).toHaveText("5.4% average growth a year");
+      await expect(strip(page, phone ? "terminal-small" : "terminal")).toHaveText("59.3% of the value");
       // the small field: only the bars with figures, and no switch
       const small = page.getByTestId("lab-field-small");
       await expect(small.locator("[data-bar]")).toHaveCount(3);
@@ -186,8 +186,8 @@ for (const width of [375, 1440]) {
       if (phone) await page.getByTestId("lab-assumptions").click();
       const rail = page.getByTestId(phone ? "lab-sheet" : "lab-rail");
       await expect(rail.locator("[data-group]")).toHaveCount(3);
-      await expect(page.getByTestId("lab-changed")).toContainText("Future revenue growth, Base: 12%");
-      await expect(page.getByTestId("lab-changed")).toContainText("+$42.12");
+      await expect(page.getByTestId("lab-changed")).toContainText("Revenue growth at the start, Base: 12%");
+      await expect(page.getByTestId("lab-changed")).toContainText("+$11.16");
       await look(page, "rail", phone);
       if (!phone) {
         // the rail scrolls by itself: it is never higher than the screen, and the page is not made longer by it
@@ -201,13 +201,13 @@ for (const width of [375, 1440]) {
       await page.keyboard.press("ArrowLeft");
       await expect(lab(page)).toHaveAttribute("data-phase", "asking");
       await expect(page.getByTestId("lab-strip")).toHaveAttribute("data-old", "true");
-      await expect(strip(page, "value")).toHaveText("$252.14");
+      await expect(strip(page, "value")).toHaveText("$189.62");
       await ready(page);
       its.wait = 0;
       expect(its.asked).toHaveLength(2);
       expect(its.asked[1].mine).toEqual({ base: { growth: "12" }, shared: { growth_forever: "2.9" } });
       expect(new URL(page.url()).searchParams.get("growth_forever")).toBe("2.9");
-      await page.getByTestId("lab-changed").getByRole("button", { name: "Back to the suggestion: Future revenue growth" }).click();
+      await page.getByTestId("lab-changed").getByRole("button", { name: "Back to the suggestion: Revenue growth at the start" }).click();
       await expect.poll(() => its.asked.length).toBe(3);
       expect(its.asked[2].mine).toEqual({ shared: { growth_forever: "2.9" } });
       if (phone) {
