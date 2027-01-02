@@ -660,6 +660,26 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(block.locator('[data-trait="kind"]')).toContainText("Confirmed by you.");
       await expect(block.getByTestId("trait-mark")).toHaveCount(0);
     });
+
+    test(`a company from abroad at ${width} px: its currency, what one security stands for, and the report that could not be read (SPEC-0028 AC-2831, AC-2861)`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await logIn(page);
+      const report = {
+        report_form: "20-F", report_filed: "2026-06-10", report_end: "2026-03-31", figures_read: false, figures_why: "the report names no data file", depositary: true, shares_in_one: 8, line: "1 ADS = 8 shares",
+        quote: "American Depositary Shares, each representing eight Ordinary Shares", place: "the cover of the annual report", shares: 1170000000, shares_day: "2026-03-31", shares_notes: [],
+      };
+      await put({ foreign: { ticker: "ZZTOOL", currency: "JPY", report, note: "at 0.0064 US dollars for 1 JPY, the stored rate of 2026-12-24" }, traits: [["ZZTOOL", "group", "other", "set", "It reports to the SEC on form 20-F."], ["ZZTOOL", "currency", "JPY", "set", "The currency of its balance sheet."]] });
+      await page.goto(PAGE);
+      await expect(page.getByTestId("year-unread")).toHaveText(/The annual report for the year to March 2026 was filed on June 10, 2026; its figures could not be read: the report names no data file\./);
+      const facts = page.getByTestId("foreign-facts");
+      for (const said of ["1 ADS = 8 shares", "1,170,000,000 as of Mar 31, 2026", "Japanese Yen (JPY)"]) await expect(facts).toContainText(said);
+      await expect(page.getByTestId("tiles")).toContainText("JPY ");
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await look(page, "from-abroad", width, { scan: BOTH });
+      await page.goto("/companies");
+      await expect(page.locator('[data-company="ZZTOOL"] [data-column="revenue"]')).toContainText("JPY ");
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
   });
 }
 

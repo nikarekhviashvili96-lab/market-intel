@@ -33,6 +33,8 @@ export type OverviewRow = {
   capital: Measured;
   revenue: Measured;
   revenues: Point[];
+  /** The currency of its revenue. */
+  money: string;
   /** The newest report known and the last check for a new one (./checked). */
   form: string | null;
   filed: string | null;
@@ -54,7 +56,7 @@ export const SORTS = [
   { id: "growth", title: null, first: "desc", of: (row: OverviewRow) => row.growth.value },
   { id: "margin", title: null, first: "desc", of: (row: OverviewRow) => row.margin.value },
   { id: "capital", title: null, first: "desc", of: (row: OverviewRow) => row.capital.value },
-  { id: "revenue", title: null, first: "desc", of: (row: OverviewRow) => row.revenue.value },
+  { id: "revenue", title: null, first: "desc", of: (row: OverviewRow) => (row.money === "USD" ? row.revenue.value : null) }, // amounts in other currencies have no place in the order: they stand last
   { id: "filed", title: "Newest report", first: "desc", of: (row: OverviewRow) => row.filed },
 ] as const;
 export type SortId = (typeof SORTS)[number]["id"];
@@ -113,5 +115,5 @@ export const MOST_MARKED = 4;
 export const compareMarked = (names: readonly string[]): string => `/companies/compare?companies=${names.map(encodeURIComponent).join(",")}`;
 
 /** The five years in words, for a reader who hears the page. */
-export const revenueWords = (points: readonly Point[]): string =>
-  points.length ? `Revenue by fiscal year: ${points.map((p) => `to ${formatDate(p.date)} ${long(p.value, "money", "USD")}`).join(", ")}.` : "";
+export const revenueWords = (points: readonly Point[], money = "USD"): string =>
+  points.length ? `Revenue by fiscal year: ${points.map((p) => `to ${formatDate(p.date)} ${long(p.value, "money", money)}`).join(", ")}.` : "";

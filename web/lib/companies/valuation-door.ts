@@ -3,7 +3,7 @@
 // company's own page reads and decides nothing about figures.
 import { formatDate } from "@/lib/format";
 import { noFiguresBecause, wishState } from "./list";
-import type { CompanyRow, Found } from "./load";
+import { fits, type CompanyRow, type Found } from "./load";
 
 export type Door =
   | { is: "lab"; company: CompanyRow; bank: boolean }
@@ -25,7 +25,9 @@ export function doorOf(found: Found, named: string, on: (ticker: string | null) 
   const { company } = found.stored;
   if (!on(company.ticker)) return { is: "words", state: "switched-off", name: company.name, words: setUp ? `The valuation is not switched on for ${company.name}. It is switched on for the companies named in the site's setting VALUATION_COMPANIES; “all” switches it on for every company.` : OFF };
   const bank = company.kind === "financial";
-  const none = noFiguresBecause(company);
+  const figures = found.stored.measures.length > 0;
+  const none = noFiguresBecause(company, figures);
+  if (!bank && figures && !fits(company)) return { is: "words", state: "no-figures", name: company.name, words: `The valuation is made for US companies only so far: it does not know other currencies and depositary shares yet, so there is none of ${company.name}. Its figures stand on its own page.` };
   // a bank opens the lab, which says that its method comes later; any other company without figures has nothing a method could start from
   if (none && !bank) return { is: "words", state: "no-figures", name: company.name, words: `${none} A valuation starts from those figures, so there is none of ${company.name}.` };
   return { is: "lab", company, bank };

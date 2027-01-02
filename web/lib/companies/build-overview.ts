@@ -36,14 +36,14 @@ const groupOf = (company: CompanyRow, traits: Traits | undefined): Named =>
   (traits?.group?.value ?? (company.accounting_rules === "us_gaap" ? "us" : "other")) === "us" ? { id: "us", title: "US companies" } : { id: "other", title: "Other" };
 
 /** One measure of the company's latest fiscal year. */
-function measured(company: CompanyRow, results: Result[] | null, id: MeasureId, unit: Definition["unit"]): Measured {
+function measured(company: CompanyRow, results: Result[] | null, id: MeasureId, unit: Definition["unit"], money: string | null): Measured {
   const year = Math.max(...(results ?? []).map((one) => one.year));
   const one = results?.find((r) => r.id === id && r.year === year);
-  const refused = company.kind === "financial" ? NO_FIT : company.accounting_rules !== "us_gaap" ? NOT_COVERED : null; // whatever is stored of it
+  const refused = company.kind === "financial" ? NO_FIT : company.accounting_rules !== "us_gaap" && !(results?.length && money) ? NOT_COVERED : null; // a bank shows none, whatever is stored of it
   const detail = { period: one ? `Fiscal ${one.year}` : "No fiscal year", from: [], reports: [] };
   if (!refused && one && one.value !== null) {
     const failed = one.failed.length ? [`Audit check failed: ${one.failed.join(", ")}.`] : [];
-    return { value: one.value, text: `${unit === "money" ? "$" : ""}${short(one.value, unit)}`, failed: failed.length > 0, detail: { ...detail, text: long(one.value, unit, "USD"), empty: false, notes: [...failed, "The figures it is made of and their reports stand on the company’s own page."] } };
+    return { value: one.value, text: `${unit !== "money" ? "" : money === "USD" ? "$" : `${money} `}${short(one.value, unit)}`, failed: failed.length > 0, detail: { ...detail, text: long(one.value, unit, money), empty: false, notes: [...failed, "The figures it is made of and their reports stand on the company’s own page."] } };
   }
   const reason = refused ?? (results === null ? NOT_READ : (one?.reason ?? NOT_CALCULATED));
   return { value: null, text: SHORT_REASONS[reason] ?? reason, failed: false, detail: { ...detail, text: `${upper(reason)}.`, empty: true, notes: one?.detail ? [`${upper(plainDays(one.detail))}.`] : [] } };
@@ -58,7 +58,9 @@ export function buildOverview(listed: Listed, figures: ListFigures, now: Date): 
   const rows = listed.companies.map((company, i): OverviewRow => {
     const { href, note, state } = said[i]; // the companies stand first there, in this order
     const results = figures.results ? (figures.results.get(company.id) ?? []) : null;
-    const of = (id: MeasureId, { unit }: Pick<Definition, "unit">) => measured(company, results, id, unit);
+    // the amounts of a company outside the group "US companies" are in the currency of its reports, which the job stored with what the company is
+    const money = company.accounting_rules === "us_gaap" ? "USD" : (listed.traits?.get(company.id)?.currency?.value ?? null);
+    const of = (id: MeasureId, { unit }: Pick<Definition, "unit">) => measured(company, results, id, unit, money);
     const closes = company.ticker ? figures.closes?.get(company.ticker) : undefined;
     const { price, changePct } = dayMove(closes);
     return {
@@ -67,7 +69,7 @@ export function buildOverview(listed: Listed, figures: ListFigures, now: Date): 
       sector: sectorOf(company, books.get(company.id) ?? null), country: countryOf(company, listed.traits?.get(company.id)),
       price, change: changePct, day: price === null ? null : (closes?.at(-1)?.date ?? null),
       revenue: of("revenue_shown", revenue), growth: of("revenue_growth", growth), margin: of("operating_margin", margin), capital: of("return_on_operating_assets", capital),
-      revenues: company.kind === "ordinary" && company.accounting_rules === "us_gaap" ? revenuesOf(results ?? []) : [], ...checkedOf(company),
+      money: money ?? "USD", revenues: company.kind === "ordinary" && money ? revenuesOf(results ?? []) : [], ...checkedOf(company),
     };
   });
   const words = ({ label, words: text }: Heading): Heading => ({ label, words: text });

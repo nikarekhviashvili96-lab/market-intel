@@ -1222,6 +1222,7 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   "companies.listings_current": [],
   "companies.quarters_current": [],
   "companies.traits_current": [],
+  "companies.foreign_reports_current": [],
   "companies.list_measures": listMeasures(companiesTables().measures_current),
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
@@ -1402,7 +1403,7 @@ function putCompanies(tables: ReturnType<typeof companiesTables>) {
   for (const [table, rows] of Object.entries(tables)) TABLES[`companies.${table}`] = rows;
   TABLES["companies.peers_current"] = [];
   TABLES["companies.quarters_current"] = tables.quarters_current ?? [];
-  for (const none of ["peers_current", "peer_proposals_current", "peer_choices_current", "peer_choices", "traits_current"]) TABLES[`companies.${none}`] = [];
+  for (const none of ["peers_current", "peer_proposals_current", "peer_choices_current", "peer_choices", "traits_current", "foreign_reports_current"]) TABLES[`companies.${none}`] = [];
   companyRecords = {};
   TABLES["companies.list_measures"] = listMeasures(tables.measures_current);
   companyListings = [];
@@ -1765,10 +1766,18 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // wish ({wish: ticker, minutes: how long ago}), the job's answer to the newest wish ({reading}), a company ({company}). The site's
   // own insert is answered below. /__fake/reset puts the sample back.
   if (req.method === "POST" && url.pathname === "/__fake/companies") {
-    const { wish, minutes = 0, reading, company, listings, closes, basis, hide, revealed, comparison = false, traits, records } = (await readBody(req)) as { /** What the job found a company to be: [ticker, trait, value, standing, source]. */ traits?: [string, string, string | null, string, string][]; records?: typeof companyRecords; /** The raw daily closes of the invented companies, each with its row in the registry: [ticker, day, close]; the word replaces the one before. */ basis?: [string, string, number][]; comparison?: boolean; hide?: string; revealed?: boolean; closes?: [string, string, number][]; listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
+    const { wish, minutes = 0, reading, company, listings, closes, basis, hide, revealed, comparison = false, traits, records, foreign } = (await readBody(req)) as { /** A company becomes one from abroad, its report's row and the currency of its amounts given. */ foreign?: { ticker: string; currency: string; report: Record<string, unknown>; note: string }; /** What the job found a company to be: [ticker, trait, value, standing, source]. */ traits?: [string, string, string | null, string, string][]; records?: typeof companyRecords; /** The raw daily closes of the invented companies, each with its row in the registry: [ticker, day, close]; the word replaces the one before. */ basis?: [string, string, number][]; comparison?: boolean; hide?: string; revealed?: boolean; closes?: [string, string, number][]; listings?: typeof companyListings; wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
     const [additions, readings] = [TABLES["companies.additions"], TABLES["companies.readings"]];
     if (records) companyRecords = records;
     if (traits) TABLES["companies.traits_current"] = traits.map(([ticker, trait, value, standing, source]) => ({ company_id: TABLES["companies.company_list"].find((row) => row.ticker === ticker)!.id, trait, value, standing, source, created_by: null, created_at: "2027-01-02T00:00:00Z" }));
+    if (foreign) {
+      const one = TABLES["companies.company_list"].find((row) => row.ticker === foreign.ticker)!;
+      TABLES["companies.company_list"] = TABLES["companies.company_list"].map((row) => (row === one ? { ...row, accounting_rules: "ifrs" } : row));
+      for (const table of ["companies.measures_current", "companies.figures_current"])
+        TABLES[table] = TABLES[table].map((row) => (row.company_id !== one.id || row.currency !== "USD" ? row : row.close_day ? { ...row, notes: [...((row.notes as string[] | null) ?? []), foreign.note] } : { ...row, currency: foreign.currency }));
+      TABLES["companies.quarters_current"] = TABLES["companies.quarters_current"].filter((row) => row.company_id !== one.id);
+      TABLES["companies.foreign_reports_current"] = [{ company_id: one.id, ...foreign.report }];
+    }
     if (wish) additions.unshift({ ...companyWish(wish, new Date(Date.now() - minutes * 60_000).toISOString())!, for_comparison: comparison });
     if (company) TABLES["companies.company_list"].push(company);
     if (listings) {

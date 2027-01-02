@@ -6,11 +6,12 @@ import { ALREADY, sameTicker, type CompanyRow, type Listed, type Reading } from 
 
 export type ListRow = { id: string; href: string | null; name: string; facts: string[]; state: string; note: string | null };
 
-/** The sentence of a company stage 1 has no figures for; null for one it has. */
-export const noFiguresBecause = (company: Pick<CompanyRow, "kind" | "accounting_rules">): string | null =>
+/** The sentence of a company the site has no figures for; null for one it has. `stored`: whether any is stored, which a company from outside the
+ *  group "US companies" may or may not have. */
+export const noFiguresBecause = (company: Pick<CompanyRow, "kind" | "accounting_rules">, stored = false): string | null =>
   company.kind === "financial"
     ? "A bank, an insurer or another financial company comes with the banks’ method, which is built after stage 2. The measures of this page do not fit it, so none is shown."
-    : company.accounting_rules !== "us_gaap"
+    : company.accounting_rules !== "us_gaap" && !stored
       ? "Not covered yet: this company does not report under US accounting rules, so no figure of it is stored."
       : null;
 
@@ -79,7 +80,7 @@ export function saidOf({ companies, readings, wishes }: Listed, now: Date): Said
   if (reading.outcome === ALREADY) return say(`${ticker} is already on the site.`, false, link);
   if (reading.outcome === "stored") {
     if (company?.kind === "financial") return say(`${ticker} is on the list with its name only. Banks and other financial companies come later.`, false, link);
-    if (company && company.accounting_rules !== "us_gaap") return say(`${ticker} is on the list with its name only. Companies under other accounting rules come later.`, false, link);
+    if (company && company.accounting_rules !== "us_gaap") return say(`${ticker} is on the site. It is not one of the US companies: its page shows what its annual reports give.`, false, link);
     return say(`${ticker} is on the site.`, false, link);
   }
   if (reading.outcome === "unknown ticker") return say(`The SEC’s list has no company with the ticker ${ticker}. Nothing was added.`, true);

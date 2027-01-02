@@ -10,6 +10,7 @@ import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
 import { checkedLines, checkedOf } from "@/lib/companies/checked";
 import { formulasOf } from "@/lib/companies/formula";
+import { foreignFacts, loadForeignReport, reportCurrency, unreadYear } from "@/lib/companies/foreign-report";
 import { noFiguresBecause, readingNote, wishState } from "@/lib/companies/list";
 import { fits, loadCompany, loadTraits, parseCompany, schema, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
@@ -21,6 +22,7 @@ import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import AddToList from "../AddToList";
 import CompanyView, { ValuationLink } from "../CompanyView";
+import ForeignFacts from "../ForeignFacts";
 import PriceCard from "../PriceCard";
 import WhatItIs from "../WhatItIs";
 
@@ -48,8 +50,10 @@ async function Company({ params, searchParams }: { params: Params; searchParams:
   // the way to the valuation stands at the top, and its small card below, whatever periods the page stands on; neither calculates anything
   const company = found.is === "company" ? found.stored.company : null;
   const traits = company ? await loadTraits(schema(supabase), [company.id]) : null;
+  const report = company && !fits(company) ? await loadForeignReport(supabase, company.id) : null;
+  const unread = unreadYear(report);
   const lab = company && hasBlock(company.ticker) ? `/companies/${encodeURIComponent(company.ticker ?? company.id)}/valuation` : null;
-  const card = lab && found.is === "company" ? <PriceCard price={await cardPrice(supabase, found.stored)} href={lab} /> : null;
+  const card = lab && found.is === "company" && (fits(found.stored.company) || !found.stored.measures.length) ? <PriceCard price={await cardPrice(supabase, found.stored)} href={lab} /> : null;
   return (
     <main data-paper="" className="flex flex-col gap-[var(--card-gap)]">
       <div className="flex items-center justify-between gap-2 print:hidden">
@@ -57,8 +61,14 @@ async function Company({ params, searchParams }: { params: Params; searchParams:
         {found.is === "company" ? <SavePdfButton /> : null}
       </div>
       {found.is === "company" && found.stored.company.for_comparison ? <AddToList company={found.stored.company.id} /> : null}
+      {unread ? (
+        <CardBlock label="Newest report" data-testid="year-unread">
+          <p className="type-body">{unread}</p>
+        </CardBlock>
+      ) : null}
       <Body found={found} view={view} lab={lab} card={card} />
-      {company ? <WhatItIs company={company} traits={traits && (traits.get(company.id) ?? {})} open={!fits(company)} /> : null}
+      {report && found.is === "company" ? <ForeignFacts facts={foreignFacts(report, found.stored.measures, reportCurrency(found.stored.measures))} /> : null}
+      {company ? <WhatItIs company={company} traits={traits && (traits.get(company.id) ?? {})} open={found.is !== "company" || !found.stored.measures.length} /> : null}
       <p className="type-meta hidden text-ink-2 print:block">Source: the reports the company files with the SEC (www.sec.gov). On the site a press on a figure shows its own report.</p>
     </main>
   );
@@ -86,7 +96,7 @@ function Body({ found, view, lab, card }: { found: Exclude<Found, { is: "nothing
     );
   }
   const { company, reading } = found.stored;
-  const none = noFiguresBecause(company);
+  const none = noFiguresBecause(company, found.stored.measures.length > 0);
   const note = readingNote(reading);
   // a company with figures draws its own head: logo, name, industry and the five large figures (CompanyView)
   if (!none) {
