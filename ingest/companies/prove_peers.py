@@ -256,5 +256,7 @@ def main(argv: list[str], transport: Any = None) -> int:
     return 1
 
 
-if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+if __name__ == "__main__":  # on this branch alone, which is never merged: the filed annual reports in its place
+    from ingest.companies import prove_filings
+
+    raise SystemExit(prove_filings.main(sys.argv[1:]))
