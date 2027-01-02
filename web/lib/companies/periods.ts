@@ -84,7 +84,7 @@ function tilesOf(rows: ReadonlyMap<string, Row>, currency: boolean, about: { gre
     const now = row.cells.at(-1)!;
     const grew = rows.get(id === "revenue_shown" ? "revenue_growth" : `${id}_growth`)?.cells.at(-1)?.value ?? null;
     const change = grew !== null && grew !== 0 ? `${grew > 0 ? "Up" : "Down"} ${percent(Math.abs(grew))} on ${about.grew}` : (about.before?.(row) ?? null);
-    return [{ row, ...tileText(now, currency && UNITS_IN_DOLLARS.has(id)), change, points: row.cells.length > 1 ? row.cells.map((c) => (c.text === "no meaning" ? null : c.value)) : [], from: about.from, to: about.to }];
+    return [{ row, ...tileText(now, currency && UNITS_IN_DOLLARS.has(id) ? "USD" : null), change, points: row.cells.length > 1 ? row.cells.map((c) => (c.text === "no meaning" ? null : c.value)) : [], from: about.from, to: about.to }];
   });
 }
 

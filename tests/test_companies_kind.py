@@ -13,8 +13,9 @@ from typing import Any
 
 import pytest
 
-from ingest.companies import industries, job, kinds, listings, sec
+from ingest.companies import industries, job, kinds, listings, peers, sec
 from ingest.companies.kinds import Accounts, Share
+from tests import companies_foreign_made_up as made_up
 from tests.companies_stand_ins import CONTACT, NAMES, NOW, REGISTRY, Memory, Sec, filings, record
 
 FOLDER = Path(__file__).parent / "fixtures"
@@ -41,7 +42,7 @@ A_SHOP = Accounts(dt.date(2025, 12, 31), "us_gaap", "USD", (), lends=False, curr
 def found(ticker: str, cover: bool = True, **more: Any) -> dict[str, kinds.Trait]:
     its = REAL[ticker]
     said = sec.record_of(its["record"])
-    return {one.name: one for one in kinds.traits_of(said, str(int(its["record"]["cik"])), kinds.accounts_of(its), said.annual_form == "10-K",
+    return {one.name: one for one in kinds.traits_of(said, str(int(its["record"]["cik"])), kinds.accounts_of(its), kinds.of_the_us(its),
                                                      cover=sec.country_on_cover(its["cover"]) if cover else None, **more)}
 
 
@@ -92,6 +93,7 @@ def test_a_sum_in_dollars_for_the_readers_ease_is_not_the_reports_currency() -> 
     ("6099", A_SHOP, "ordinary", "set"), ("6099", A_BANK, "bank", "proposed"), ("6099", None, "other_financial", "proposed"),
     ("6141", A_BANK, "other_financial", "set"), ("6141", A_SHOP, "other_financial", "proposed"), ("6211", None, "other_financial", "proposed"),
     ("6331", A_SHOP, "insurer", "proposed"), ("6331", A_BANK, "insurer", "proposed"), ("6794", A_SHOP, "ordinary", "set"), ("6500", A_SHOP, "ordinary", "set"),
+    ("3711", Accounts(dt.date(2025, 12, 31), "us_gaap", "USD", (), lends=True, current=True, deposits=False), "ordinary", "set"),  # a net interest line beside current assets
     ("3711", A_SHOP, "ordinary", "set"), ("3711", None, "ordinary", "proposed"), ("3711", A_BANK, "bank", "proposed"), ("", A_SHOP, "ordinary", "proposed"),
     # a maker of machines with a bank of its own prints no current assets: that alone makes it no bank
     ("3523", Accounts(dt.date(2025, 12, 31), "us_gaap", "USD", (), lends=True, current=False, deposits=False), "ordinary", "proposed"),
@@ -206,6 +208,38 @@ def test_a_banks_code_with_an_ordinary_companys_accounts_is_read_as_one_and_only
     assert [(row["value"], row["standing"]) for row in world.db.tables["traits"] if row["trait"] == "kind"] == [("ordinary", "proposed"), ("bank", "set")]
 
 
+def test_a_kind_proposed_from_the_accounts_alone_stops_no_figure(world: World) -> None:
+    facts = filings()
+    gaap = facts["facts"]["us-gaap"]
+    day = {"end": "2025-12-31", "val": 5, "accn": "0000000001-26-000001", "form": "10-K", "filed": "2026-02-01"}
+    gaap["InterestIncomeExpenseNet"] = {"units": {"USD": [day | {"start": "2025-01-01"}]}}
+    gaap["Deposits"] = {"units": {"USD": [day]}}
+    gaap.pop("AssetsCurrent", None)
+    world.sec.company(11, facts=facts, sic="3523")
+    assert world.run() == 0
+    assert world.traits()["kind"] == ("bank", "proposed")
+    assert world.db.tables["company_details"][0]["kind"] == "ordinary" and world.db.tables["figures"]
+    company = world.db.tables["companies"][0]["id"]
+    world.db.say(company, "kind", "bank")  # the owner's word does stop them
+    world.run(refresh=True)
+    assert world.db.tables["company_details"][-1]["financial_kind"] == "bank"
+
+
+def test_a_company_on_a_20_f_under_us_rules_is_in_the_group_other(world: World) -> None:
+    facts = made_up.collected([made_up.money("us-gaap:Revenues", "1000", "CNY", "2025-01-01", "2025-12-31"), made_up.money("us-gaap:Assets", "1500", "CNY", None, "2025-12-31"),
+                               made_up.money("us-gaap:AssetsCurrent", "600", "CNY", None, "2025-12-31")])
+    made_up.put(world.sec, data=made_up.data_file(made_up.cover()), text=made_up.page(), facts=facts)
+    assert job.Job(world.db, world.sec.reader(peers.REPORT), REGISTRY, NAMES, lambda: NOW).run(False) == 0
+    its = world.traits()
+    assert (its["group"], its["accounting_rules"], its["currency"]) == (("other", "set"), ("us_gaap", "set"), ("CNY", "set"))
+    assert world.db.tables["company_details"][0]["accounting_rules"] == "other"  # the site's group without a stored one
+    assert {row["accounting_rules"] for row in world.db.tables["documents"]} == {"us_gaap"}
+    world.sec.company(12, "USA")
+    world.db.ask("USA")
+    world.run()
+    assert [row["value"] for row in world.db.tables["traits"] if row["trait"] == "group"] == ["other", "us"]
+
+
 def test_before_the_migration_the_job_reads_as_before(world: World) -> None:
     world.db.with_traits = False
     assert world.run() == 0 and world.db.tables["traits"] == [] and len(world.db.tables["company_details"]) == 1
@@ -231,6 +265,17 @@ def test_the_records_of_toyota_and_hsbc_give_country_and_kind_for_the_suggestion
     assert listings.records(world.db, world.sec.reader()) is None and len(world.sec.asked) == asked  # each once
     log = capsys.readouterr().out
     assert "3 read" in log and not re.search("TM|HSBC|TOYOTA|1094517", log)  # the public log holds no company
+
+
+def test_a_record_without_an_annual_report_is_asked_again_after_a_year(world: World) -> None:
+    listed(world, NEW=1, OLD=2)
+    row = {"registered_country": None, "business_country": None, "kind": None, "structured": False}
+    now = dt.datetime.now(dt.UTC)
+    for cik, form, days in (("1", None, 400), ("2", "20-F", 400)):
+        world.db.add("listing_records", [{"cik": cik, "annual_form": form, "as_of": now - dt.timedelta(days=days), **row}])
+    assert world.db.without_record("sec", 9) == ["1"]
+    world.db.add("listing_records", [{"cik": "1", "annual_form": None, "as_of": now - dt.timedelta(days=300), **row}])
+    assert world.db.without_record("sec", 9) == []
 
 
 def test_a_refusal_keeps_what_was_read_and_a_run_asks_no_more_than_its_number(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -304,3 +349,11 @@ def test_the_migrations_lists_are_those_of_the_code() -> None:
     assert CODE.count(f"in {quoted(kinds.KINDS)}") == 2 and CODE.count(f"in {quoted(kinds.TRAITS)}") == 1
     assert f"in {quoted((kinds.SET, kinds.PROPOSED, kinds.STANDS_IN, kinds.NOT_READ, 'confirmed'))}" in CODE and f"in {quoted(sec.ANNUAL)}" in CODE
     assert "check (trait <> 'main_country' or standing <> 'set')" in CODE
+
+
+@pytest.mark.parametrize("kind, code, chosen, wanted", [
+    (kinds.BANK, "6021", None, "bank"), (kinds.ORDINARY, "6021", None, None),  # a bank's code: unless the accounts are an ordinary company's
+    (kinds.BANK, "3711", None, None), (kinds.OTHER, "", None, None),  # the accounts alone never make it financial
+    (kinds.ORDINARY, "3711", kinds.BANK, "bank"), (kinds.BANK, "6021", kinds.ORDINARY, None)])  # his word decides both ways
+def test_only_his_word_or_the_code_makes_a_company_financial(kind: str, code: str, chosen: str | None, wanted: str | None) -> None:
+    assert kinds.financial_of(kind, code, chosen) == wanted

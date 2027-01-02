@@ -334,6 +334,8 @@ export function buildFormulas(stored: Stored, periods: readonly Period[], view: 
       try {
         const values = drawing.leaves.map((leaf) => leafValue(leaf, stand, leaf.when, period));
         const again = evaluate(drawing.tree, values.map((v) => v.value));
+        const turned = stand.notes.filter((note) => /^1 ADS = | US dollars for 1 /.test(note)); // a company from abroad (ingest/companies/measures.py, PriceOf)
+        if (!gives(again, value) && turned.length) return { why: `No formula is drawn: the stored price was first set against one ordinary share and the currency of the reports (${plainDays(turned.join("; "))}).` };
         if (!gives(again, value)) return { why: "Our figures do not add up to exactly this result, so no formula is shown." };
         const said = below(value, period);
         return { result: write(value, stand.unit, stand.currency), ...(said ? { said: upper(said) } : {}), parts: values.map(({ text, period, place, made, documents }) => ({ text, period, place, made, reports: documents.flatMap((d) => placeOf.get(d) ?? []).sort((a, b) => a - b) })) };

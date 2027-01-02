@@ -190,9 +190,11 @@ class Memory(Store):
     def __init__(self) -> None:
         super().__init__(None)
         self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "measure_names", "additions", "company_details", "industries", "readings", "valuation_inputs", "listings", "filers", "peer_proposals",
-                                                                  "report_checks", "list_marks", "traits", "listing_records")}
+                                                                  "report_checks", "list_marks", "traits", "listing_records", "foreign_reports")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
+        self.with_foreign = True  # whether migration 20270102000200 is applied
+        self.rates: dict[str, tuple[Any, dt.date]] = {}  # a currency → US dollars for one of it, and the day of that rate
         self.with_traits = True  # whether migration 20270102000100 is applied
         self.scored = False  # whether migration 20261231000900 is applied: the columns of the better choice of peers
         self.day: dt.date | None = None  # the day the database stamps on a set of proposals; a test that needs it sets it before a run
@@ -298,6 +300,21 @@ class Memory(Store):
         newest = {row["ticker"]: row for row in self._of("listings", source=source)}
         return [tuple(row[name] for name in ("ticker", "cik", "name", "exchange")) for row in newest.values() if row["listed"]]
 
+    def has_foreign(self) -> bool:
+        return self.with_foreign
+
+    def foreign(self, company: uuid.UUID) -> list[Row]:
+        assert self.with_foreign, "the table is not there"
+        newest = {row["report_id"]: row for row in self._of("foreign_reports", company_id=company)}
+        return [{name: row[name] for name in self.FOREIGN} for row in sorted(newest.values(), key=lambda row: (row["report_filed"], row["report_id"]), reverse=True)]
+
+    def rate(self, currency: str, day: dt.date) -> tuple[Any, dt.date] | None:
+        held = (1, day) if currency == "USD" else self.rates.get(currency)
+        return held if held and held[1] <= day else None
+
+    def last_read(self, company: uuid.UUID) -> dict[str, dt.datetime]:
+        return {}
+
     def has_traits(self) -> bool:
         return self.with_traits
 
@@ -312,7 +329,8 @@ class Memory(Store):
         return next((row["value"] for row in reversed(self._of("traits", company_id=company, trait="kind")) if row.get("created_by") is not None), None)
 
     def without_record(self, source: str, most: int) -> list[str]:
-        read = {row["cik"] for row in self.tables["listing_records"]}
+        year_ago = dt.datetime.now(dt.UTC) - dt.timedelta(days=365)
+        read = {row["cik"] for row in self.tables["listing_records"] if row["annual_form"] is not None or row.get("as_of", dt.datetime.now(dt.UTC)) > year_ago}
         newest = {row["ticker"]: row for row in self._of("listings", source=source)}
         there = [row["cik"] for row in sorted(newest.values(), key=lambda row: row["list_order"]) if row["listed"] and row["cik"] not in read]
         return list(dict.fromkeys(there))[:most]

@@ -17,6 +17,7 @@ from ingest.companies.measures import Close
 
 FINISHED = ("stored", "unknown ticker", "already on the site")  # after any other end a company asked for is tried again
 _ROWS = 500  # in one statement
+RATE_DAYS = dt.timedelta(days=14)  # an official rate holds over a weekend and a row of holidays; one older than this is no rate of that day
 Row = dict[str, Any]
 
 
@@ -183,10 +184,12 @@ class Store:
                                                     " order by created_at desc, id desc limit 1", company)), None)
 
     def without_record(self, source: str, most: int) -> list[str]:
-        """The SEC's numbers of its list whose record was never read for the suggestions, the largest companies first."""
+        """The SEC's numbers of its list whose record was never read for the suggestions, or showed no form of an annual report when it was last read, more
+        than a year ago (a company just listed has filed none yet); the largest companies first."""
         return [cik for cik, in self._read(
             "select n.cik from (select distinct on (l.ticker) l.* from companies.listings l where l.source = %s order by l.ticker, l.as_of desc, l.id desc) n"
-            " where n.listed and not exists (select 1 from companies.listing_records r where r.cik = n.cik)"
+            " where n.listed and not exists (select 1 from companies.listing_records r where r.cik = n.cik"
+            " and (r.annual_form is not null or r.as_of > now() - interval '1 year'))"
             " group by n.cik order by min(n.list_order), n.cik limit %s", source, most)]
 
     # ── what is stored ──
@@ -214,6 +217,10 @@ class Store:
         return {number: Stored(document, version) for number, document, version in self._read(
             "select d.source_id, d.id, max(f.mapping_version) from companies.documents d join companies.figures f on f.document_id = d.id"
             " where d.company_id = %s and d.way = 'sec' group by d.source_id, d.id", company)}
+
+    def last_read(self, company: uuid.UUID) -> dict[str, dt.datetime]:
+        """The way a report came in by → when the newest one that came by it was read."""
+        return dict(self._read("select way, max(read_at) from companies.documents where company_id = %s group by way", company))
 
     def figures(self, company: uuid.UUID) -> list[tuple[Any, ...]]:
         """Each figure under the newest mapping of its document, as the view figures_current shows them."""
@@ -257,6 +264,34 @@ class Store:
         from psycopg.types.json import Jsonb
 
         return Jsonb(document)
+
+    # ── a foreign company's security and newest report (depositary.py; supabase/migrations/20270102000200_spec0028_foreign_reports.sql) ──
+    def has_foreign(self) -> bool:
+        """Whether the table is there and the job may use it: the job can run minutes before the migration is applied."""
+        return bool(self._read("select 1 from information_schema.columns where table_schema = 'companies' and table_name = 'foreign_reports' limit 1"))
+
+    FOREIGN = ("report_id", "report_form", "report_filed", "report_end", "figures_read", "figures_why", "ticker", "depositary", "shares_in_one", "shares_read", "line", "quote",
+               "place", "shares", "shares_day", "shares_place", "shares_notes")
+
+    def foreign(self, company: uuid.UUID) -> list[Row]:
+        """What was read of the company's annual reports about its security, the newest report first, the newest row of each."""
+        found = self._read(f"select * from (select distinct on (report_id) {', '.join(self.FOREIGN)}, read_at, id from companies.foreign_reports"
+                           " where company_id = %s order by report_id, read_at desc, id desc) n order by report_filed desc, report_id desc", company)
+        return [dict(zip(self.FOREIGN, row, strict=False)) for row in found]
+
+    def rate(self, currency: str, day: dt.date) -> tuple[Decimal, dt.date] | None:
+        """US dollars for one unit of a currency, by the official rates in force on a day, and the older day of the two rates it is made of: lari per
+        unit over lari per dollar (National Bank of Georgia), else dollars per euro over units per euro (European Central Bank), as web/lib/fx.ts
+        does. None: no such rate is stored, or the last one is older than RATE_DAYS before that day."""
+        if currency == "USD":
+            return Decimal(1), day
+        for over, under in ((f"NBGGEL{currency}", "NBGGELUSD"), ("ECBEURUSD", f"ECBEUR{currency}")):
+            found = {series: (Decimal(value), of) for series, value, of in self._read(
+                "select distinct on (o.series_id) o.series_id, o.value, o.observation_date from markets.observations_latest o where o.series_id = any(%s)"
+                " and o.observation_date <= %s and o.observation_date >= %s order by o.series_id, o.observation_date desc", [over, under], day, day - RATE_DAYS)}
+            if len(found) == 2 and all(value > 0 for value, _ in found.values()):
+                return found[over][0] / found[under][0], min(of for _, of in found.values())
+        return None
 
     def close(self, ticker: str) -> Close | None:
         """The newest closing price the site stores for a ticker, as quoted, in US dollars. From markets.price_basis: it holds

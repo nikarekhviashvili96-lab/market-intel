@@ -86,7 +86,7 @@ export type Page = {
   /** As the source writes it. */
   legal: string;
   ticker: string | null;
-  /** The currency of the stored amounts: that of the newest one. Null: none is stored. */
+  /** The currency of the reports' amounts: that of the newest one made without a price, for an amount made with one is in the price's. Null: none is stored. */
   currency: string | null;
   /** Its newest report and the last check for a new one. */
   checked: Checked;
@@ -155,10 +155,10 @@ export const wordsBelowZero = (id: string, value: number | null | undefined, net
 export const inWords = (cell: Cell, words: string, amount: string): Cell => ({ ...cell, text: words === NET_CASH ? "net cash" : "no meaning", full: `${upper(words)} (${amount})` });
 export const noteBelowZero = (words: string): string => (words === NET_CASH ? "Cash and short-term investments are larger than the debt, so net debt and this ratio are below zero." : "EBITDA is below zero, so the ratio says nothing.");
 /** What a large figure says; `words`: words stand where a number would mislead. */
-export function tileText(now: Cell, dollars: boolean): { text: string; words: boolean } {
+export function tileText(now: Cell, money: string | null): { text: string; words: boolean } {
   const words = now.value === null || now.text === "net cash" || now.text === "no meaning";
   // the minus sign stands before the dollar sign, as in every sentence: −$825M
-  return { words, text: now.value === null ? upper(now.reason === NO_DIVISOR ? NO_MEANING : now.text) : words ? upper(now.full.replace(/ \(.*$/, "")) : dollars ? now.text.replace(/^(−?)/, "$1$$") : now.text };
+  return { words, text: now.value === null ? upper(now.reason === NO_DIVISOR ? NO_MEANING : now.text) : words ? upper(now.full.replace(/ \(.*$/, "")) : money ? now.text.replace(/^(−?)/, (minus) => `${minus}${money === "USD" ? "$" : `${money} `}`) : now.text };
 }
 
 export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS): Page {
@@ -176,6 +176,9 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
 
   // ── the periods
   const whole = stored.measures.filter((m) => m.segment === null);
+  const currency = (whole.findLast((m) => m.unit === "money" && m.currency && !m.close_day) ?? whole.findLast((m) => m.unit === "money" && m.currency))?.currency ?? null;
+  // the sentences are made for dollars (./summary, ./not-the-business): those of a company that reports in another currency name that one
+  const told = (text: string): string => (currency === null || currency === "USD" ? text : text.replaceAll("$", `${currency} `));
   const years = [...new Map(whole.flatMap((m) => (m.basis === "fiscal year" && m.fiscal_year !== null && m.period_end !== null ? [[m.fiscal_year, m] as const] : []))).values()]
     .sort((a, b) => a.fiscal_year! - b.fiscal_year!)
     .slice(-5)
@@ -193,7 +196,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
   // what each period's profit holds that is not the business itself; a figure that rests on such a period says so
   const said = (p: Period): string => (p.year === null ? `the twelve months to ${formatDate(p.end)}` : `fiscal ${p.year}`);
   const foundIn = new Map(all.map((p): [Period, Found[]] => [p, findIn((id) => cellOf.get(`${id}||${p.year ?? "twelve"}`)?.value ?? null, { ticker: stored.company.ticker, period: p.year === null ? "last twelve months" : "fiscal year", end: p.end }, reasons)]));
-  const notesOn = (line: string, p: Period): string[] => (line === "net_income" || line === "operating_income" ? (foundIn.get(p) ?? []).flatMap((found) => noteOf(found, line, { said: said(p) }) ?? []) : []);
+  const notesOn = (line: string, p: Period): string[] => (line === "net_income" || line === "operating_income" ? (foundIn.get(p) ?? []).flatMap((found) => noteOf(found, line, { said: said(p) }) ?? []).map(told) : []);
   const notesBehind = (m: MeasureRow, period: Period, used: FigureRow[]): string[] =>
     // the last twelve months are put together from three periods, and only their own total counts; a growth rests on the year before too
     m.segment !== null ? [] : [...new Set(used.flatMap((f) => {
@@ -330,7 +333,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     touches: marked(same),
     name: same[0].name,
     day: formatDate(same[0].period_end),
-    difference: same[0].difference === null ? "" : longMoney(Math.abs(same[0].difference)),
+    difference: same[0].difference === null ? "" : longMoney(Math.abs(same[0].difference), currency ?? "USD"),
     reports: same.flatMap((c) => placeOf.get(c.document_id) ?? []),
   }));
   const annual = documents.filter((d) => d.kind === "annual" && !d.is_amendment).sort((a, b) => b.period_end.localeCompare(a.period_end) || newest(b, a))[0];
@@ -401,7 +404,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     const [now, was] = [row.cells.at(-1)!, before ? row.cells.at(-2)! : null];
     const m = cellOf.get(`${id}||${lastYear.year}`);
     const grew = cellOf.get(`${id === "revenue_shown" ? "revenue_growth" : `${id}_growth`}||${lastYear.year}`)?.value ?? null;
-    const { text, words } = tileText(now, m?.unit === "money" && m.currency === "USD");
+    const { text, words } = tileText(now, m?.unit === "money" ? m.currency : null);
     const change = !before ? null : grew !== null && grew !== 0 ? `${grew > 0 ? "Up" : "Down"} ${percent(Math.abs(grew))} on ${before.head}` : was && was.value !== null ? `${was.text} in ${before.head}` : null;
     return [{ row, text, words, change, points: row.cells.map((c) => (c.text === "no meaning" ? null : c.value)), from: years[0].head, to: lastYear.head }];
   });
@@ -418,14 +421,14 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     tiles,
     notTheBusiness: [twelve, last].flatMap((p) => (p ? (foundIn.get(p) ?? []).filter((found, _, [first]) => found.kind === first.kind).map((found) => ({
       year: p.year,
-      sentence: sentenceOf(found, { said: said(p) }),
+      sentence: told(sentenceOf(found, { said: said(p) })),
       sources: (found.reason?.sources ?? []).map((s) => ({ text: `${s.name}${s.page === null ? "" : `, page ${s.page}`}, read on ${formatDate(s.read)}`, href: safeLink(s.link) })),
     })) : [])),
     charts: { revenue: over("revenue_shown"), growth: over("revenue_growth"), margins: MARGINS.flatMap((id) => over(id) ?? []), cashFlow: over("cash_from_business"), profit },
     main: MAIN_ROWS.flatMap((id) => (hasFigure(id) ? qualityRows.find((row) => row.id === id) ?? [] : [])),
     years, twelve, reports,
-    currency: whole.findLast((m) => m.unit === "money" && m.currency)?.currency ?? null,
-    summary: writeSummary(sentences),
+    currency,
+    summary: writeSummary(sentences)?.map(told) ?? null,
     segments: buildSegments(stored, { years, measure: (id, segment, year) => cellOf.get(`${id}|${segment ?? ""}|${year}`), detail: detailOf, reportOf, byAge, line: (id) => lines.get(id) }),
     quality: rowsOf(quality.filter((d) => !isDebt(d) && !isOneOff(d)), near),
     debt: rowsOf(quality.filter(isDebt), near),
@@ -459,7 +462,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
         return {
           report: i,
           passed: mine.filter((c) => c.status === "passed").map(say),
-          failed: mine.filter((c) => c.status === "failed").map((c) => `${say(c)}: a difference of ${longMoney(Math.abs(c.difference ?? 0))}${isOpen(c) ? "" : "; a later report passed it"}`),
+          failed: mine.filter((c) => c.status === "failed").map((c) => `${say(c)}: a difference of ${longMoney(Math.abs(c.difference ?? 0), currency ?? "USD")}${isOpen(c) ? "" : "; a later report passed it"}`),
           notRun: group(mine.filter((c) => c.status === "not checked"), (c) => c.because ?? "").map((same) => ({ because: same[0].because ?? "", names: same.map(say) })),
         };
       }).filter((one) => one.passed.length + one.failed.length + one.notRun.length > 0),

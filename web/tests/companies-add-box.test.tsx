@@ -243,7 +243,7 @@ describe("the sentence of the company asked for last", () => {
   it.each<[string, Partial<Reading>, Partial<CompanyRow>, string, object | null, boolean]>([
     ["stored", { company_id: "c-1" }, {}, "ZZNEW is on the site.", LINK, false],
     ["a bank", { company_id: "c-1" }, { kind: "financial", financial_kind: "bank" }, "ZZNEW is on the list with its name only. Banks and other financial companies come later.", LINK, false],
-    ["other accounting rules", { company_id: "c-1" }, { accounting_rules: "ifrs" }, "ZZNEW is on the list with its name only. Companies under other accounting rules come later.", LINK, false],
+    ["other accounting rules", { company_id: "c-1" }, { accounting_rules: "ifrs" }, "ZZNEW is on the site. It is not one of the US companies: its page shows what its annual reports give.", LINK, false],
     ["there under another ticker", { company_id: "c-1", outcome: "already on the site" }, { ticker: "ZZOTHER" }, "ZZNEW is already on the site.", { ...LINK, href: "/companies/ZZOTHER" }, false],
     ["unknown", { outcome: "unknown ticker" }, {}, "The SEC’s list has no company with the ticker ZZNEW. Nothing was added.", null, true],
     ["the day's limit", { outcome: "day limit reached" }, {}, "ZZNEW was not read: 20 new companies a day is the limit, those for a comparison and those added by hand included. Add it again after midnight in Tbilisi.", null, true],

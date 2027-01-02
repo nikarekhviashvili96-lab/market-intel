@@ -9,12 +9,12 @@ import PeersChoice from "./PeersChoice";
 import PeersList from "./PeersList";
 import PeersTable from "./PeersTable";
 
-export default function PeersBlock({ peers }: { peers: Peers | null }) {
+export default function PeersBlock({ peers, abroad = false }: { peers: Peers | null; /** It reports in another currency than the US dollar. */ abroad?: boolean }) {
   if (!peers) {
     return (
       <SectionCard label="Peers" title="Peers">
         <p className="type-body text-ink-2 max-sm:px-3" data-testid="peers">
-          The peers cannot be shown now: they could not be read.
+          {abroad ? "Peers are shown for US companies only so far: amounts in other currencies are not set beside each other yet." : "The peers cannot be shown now: they could not be read."}
         </p>
       </SectionCard>
     );

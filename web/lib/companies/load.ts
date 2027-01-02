@@ -278,6 +278,8 @@ async function definitionsOf(db: Db): Promise<Definition[]> {
   return definitions.map((d) => ({ ...d, short: named.get(d.id)?.short ?? null, tells: named.get(d.id)?.tells ?? null }));
 }
 
+/** A company of the group "US companies" that has figures. Only these stand beside each other in Compare and as peers, and are valued: the amounts of
+ *  the others are in other currencies, which those pages do not turn into one yet. Their own page shows their figures. */
 export const fits = (company: CompanyRow): boolean => company.kind === "ordinary" && company.accounting_rules === "us_gaap";
 
 async function loadFound(db: Db, company: CompanyRow, quarterly: boolean): Promise<Found> {
@@ -380,7 +382,7 @@ async function yearly(db: Db, companies: string[], measures: string[]): Promise<
 async function loadStored(db: Db, company: CompanyRow, quarterly: boolean): Promise<Stored> {
   const [reading = null] = await rows<Reading>(db.from("readings").select(READING).eq("company_id", company.id).neq("outcome", ALREADY).order("ended_at", { ascending: false }).order("id", { ascending: false }).limit(1));
   const empty = { company, reading, industry: null, documents: [], figures: [], checks: [], measures: [], rests: new Map(), definitions: [], lines: [] };
-  if (!fits(company)) return empty; // nothing is stored for it, and nothing would fit
+  if (company.kind !== "ordinary") return empty; // nothing is stored for it, and nothing would fit
   const of = <T,>(table: string, columns: string, order: string[]) => every<T>(db, table, columns, order, (query) => query.eq("company_id", company.id));
   const [documents, figures, checks, measures, definitions, lines, [industry = null], quarters] = await Promise.all([
     of<DocumentRow>("documents", DOCUMENT, ["filed", "id"]),

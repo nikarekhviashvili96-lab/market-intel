@@ -42,6 +42,7 @@ afterEach(cleanup);
 describe("the block on a company's page", () => {
   it("names all seven values, each with where it comes from; one that was not read says so", () => {
     render(<WhatItIs company={company} traits={ALL} open />);
+    expect(document.querySelector('[data-trait="sector"]')!.textContent).toContain("The list’s sector follows the playbook, not these words.");
     expect([...document.querySelectorAll("[data-trait]")].map((el) => el.getAttribute("data-trait"))).toEqual([...TRAITS]);
     for (const { trait, source } of Object.values(ALL)) expect(row(trait).getByText(source!)).toBeTruthy();
     expect(row("registered_country").getByText("not read")).toBeTruthy();

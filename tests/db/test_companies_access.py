@@ -33,11 +33,11 @@ TABLES = {
     "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name", "list_marks": "company_id",
     "quarters": "value", "filers": "name", "peer_proposals": "name", "peer_choices": "choice", "report_checks": "outcome",
     "measure_names": "short", "kept_valuations": "base", "kept_valuation_names": "name",
-    "traits": "value", "listing_records": "kind",
+    "traits": "value", "listing_records": "kind", "foreign_reports": "line",
 }
 VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures",
          "quarters_current", "peer_proposals_current", "peer_choices_current", "measure_names_current", "kept_valuations_list", "kept_valuations_space",
-         "kept_valuations_by_company", "traits_current", "listing_records_current")
+         "kept_valuations_by_company", "traits_current", "listing_records_current", "foreign_reports_current")
 JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks", "peer_choices", "kept_valuations", "kept_valuation_names"}
 CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"},
@@ -51,7 +51,7 @@ OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "rea
        "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}, "listings": {"id", "as_of", "words"},
        "quarters": {"id", "calculated_at"}, "report_checks": {"id", "checked_at"}, "measure_names": {"id", "given_at"},
        "filers": {"id", "as_of"}, "peer_proposals": {"id", "created_at"},
-       "traits": {"id", "created_at", "created_by"}, "listing_records": {"id", "as_of"}}
+       "traits": {"id", "created_at", "created_by"}, "listing_records": {"id", "as_of"}, "foreign_reports": {"id", "read_at"}}
 LINES, MAPPING, RULES = REGISTRY.version[0], 1, 1
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.UTC)
 WAYS = ("sec", "xbrl_org", "pdf")
@@ -227,6 +227,8 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
     put(s, "filers", {"cik": "11", "name": "Invented"})
     put(s, "traits", {"company_id": company, "trait": "main_country", "value": "GB", "standing": "stands in", "source": "Invented."})
     put(s, "listing_records", {"cik": "11", "registered_country": "GB", "kind": "bank", "annual_form": "20-F", "structured": True})
+    put(s, "foreign_reports", {"company_id": company, "report_id": "0000000011-26-000020", "report_form": "20-F", "report_filed": day("2026-03-01"), "figures_read": True,
+                               "ticker": "INV", "line": "Not known."})
     put(s, "peer_proposals", {"company_id": company, "place": 1, "peer_cik": "12", "ticker": "PEER", "name": "Peer", "evidence": "same code", "weak": False, "reason": "Invented."})
     put(s, "readings", {"addition_id": addition, "company_id": company, "started_at": NOW, "ended_at": NOW, "outcome": "stored"})
     put(s, "report_checks", {"company_id": company, "outcome": "nothing new", "newest_id": "0000000001-26-000001", "newest_form": "10-K",

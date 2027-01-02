@@ -29,6 +29,7 @@ XBRLI, XBRLDI = "http://www.xbrl.org/2003/instance", "http://xbrl.org/2006/xbrld
 CURRENCY, NIL = "http://www.xbrl.org/2003/iso4217", "http://www.w3.org/2001/XMLSchema-instance nil"
 CIK = "http://www.sec.gov/CIK"
 STANDARD = re.compile(r"https?://(?:fasb\.org|xbrl\.sec\.gov)/([a-z][a-z-]*)/[0-9]{4}(?:-[0-9]{2}-[0-9]{2})?")
+IFRS = re.compile(r"https?://xbrl\.ifrs\.org/taxonomy/[0-9]{4}-[0-9]{2}-[0-9]{2}/(ifrs-full)")  # seen in five reports of 2026
 SEGMENTS = "us-gaap:StatementBusinessSegmentsAxis"
 ITEMS = ("srt:ConsolidationItemsAxis", "us-gaap:ConsolidationItemsAxis")
 OPERATING = ("us-gaap:OperatingSegmentsMember", "srt:OperatingSegmentsMember")
@@ -242,7 +243,7 @@ class _Reader:
 
 def named(space: str, local: str) -> str:
     """A name with its list: "us-gaap:Revenues" whatever the year of the list and the prefix in the file; "own:…" for every other."""
-    standard = STANDARD.fullmatch(space)
+    standard = STANDARD.fullmatch(space) or IFRS.fullmatch(space)
     return f"{standard[1] if standard else 'own'}:{local}"
 
 

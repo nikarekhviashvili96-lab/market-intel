@@ -117,7 +117,7 @@ function Row({ row, headings, marked, mark }: { row: OverviewRow; headings: Head
         {row.revenues.length > 1 ? (
           <span className="block w-full max-w-28 xl:-mt-1" data-testid="revenue-line">
             <Sparkline points={row.revenues} neutral />
-            <span className="sr-only">{revenueWords(row.revenues)}</span>
+            <span className="sr-only">{revenueWords(row.revenues, row.money)}</span>
           </span>
         ) : null}
       </Cell>

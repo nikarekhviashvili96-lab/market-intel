@@ -52,11 +52,41 @@ class Close:
 
 
 @dataclass(frozen=True)
+class PriceOf:
+    """What the stored closing price is a price of, where that is not one share in the currency of the reports (SPEC-0028 REQ-2863): the ordinary
+    shares in one security, and the stored rate into the price's currency with its day. `why`: one of them is not known, so nothing is made
+    with the price; never assumed, also not as 1."""
+
+    shares: Decimal | None
+    currency: str  # of the reports
+    rate: Decimal | None  # US dollars for one unit of it, in force on the day of the price
+    rate_day: dt.date | None = None
+    depositary: bool = False
+    why: str = ""
+    reason: str = NOT_REPORTED  # of REASONS: for a missing rate NO_PRICE
+
+    def of_one_share(self, close: Decimal) -> Decimal:
+        """The price of one ordinary share in the currency of the reports: every multiple is then made in one unit and one currency."""
+        assert self.shares is not None and self.rate is not None
+        return close / self.shares / self.rate
+
+    @property
+    def notes(self) -> tuple[str, ...]:
+        shares = f"{self.shares.normalize():f}" if self.shares is not None else ""
+        return (*([f"1 ADS = {shares} share{'' if self.shares == 1 else 's'}"] if self.depositary else []),
+                *([f"at {self.rate.normalize():f} US dollars for 1 {self.currency}, the stored rate of {self.rate_day}"] if self.rate_day and self.rate is not None else []))
+
+
+DOLLARS = "USD"  # every stored close is in US dollars (store.py, `close`)
+
+
+@dataclass(frozen=True)
 class Company:
     kind: str  # one of registry.KINDS
     figures: Figures
     close: Close | None = None
     failed: Mapping[tuple[str, dt.date], Sequence[Check]] = field(default_factory=dict)  # audit.failed()
+    price_of: PriceOf | None = None  # none: the close is of one share in the currency of the reports
 
 
 @dataclass(frozen=True)
@@ -75,6 +105,7 @@ class Result:
     basis: str = ""  # for a quarter: registry.QUARTER, TWELVE_MONTHS or AT_END, by the measure's definition
     calculated: tuple[str, ...] = ()  # the lines of a quarter that no report gives and that were made from year-to-date figures, each with how
     over: Column | Quarter | None = None  # what it was calculated over: for a quarter's return or debt against profit, the twelve months to its end
+    currency: str = ""  # of an amount made with the price, where it is not the currency of the reports
 
     @property
     def restated(self) -> bool:
@@ -104,7 +135,7 @@ def calculate(registry: Registry, company: Company, measure_id: str, column: Col
     profit over the last twelve months to the quarter's end, never over the quarter alone."""
     measure = registry.measures[measure_id]
     working = _Working(registry, company, segment)
-    value, reason, detail = None, "", ""
+    value, reason, detail, currency = None, "", "", ""
     basis, over = registry.over_a_quarter(measure_id) if isinstance(column, Quarter) else "", column
     try:
         if company.kind not in measure.fits:
@@ -118,12 +149,17 @@ def calculate(registry: Registry, company: Company, measure_id: str, column: Col
             working.notes.append(f"last twelve months to {column.end:%Y-%m-%d}: this measure is never made from a single quarter")
         with localcontext(prec=34):
             value = working.value(measure.tree, over)
+            if working.priced and company.price_of and measure.unit == "money":  # an amount made with the price is shown in the price's currency
+                value, currency = value * company.price_of.rate, DOLLARS  # type: ignore[operator]  # a missing rate ended it in close()
+        if currency or working.priced and company.price_of:
+            with localcontext(prec=28):  # one sixth of a share has no last digit: the six digits more above are there to be rounded here
+                value = +value
     except _Empty as empty:
         reason, detail = empty.reason, empty.detail
     checks = {id(check): check for used in working.used.values() for document in used.documents
               for check in company.failed.get((document.id, used.last.end), ())}
     return Result(measure.id, measure.version, column, value, reason, detail, tuple(dict.fromkeys(working.notes)), tuple(working.used.values()),
-                  (*checks.values(), *dict.fromkeys(working.failed)), basis, tuple(dict.fromkeys(working.calculated)), over if column else None)
+                  (*checks.values(), *dict.fromkeys(working.failed)), basis, tuple(dict.fromkeys(working.calculated)), over if column else None, currency)
 
 
 def line_of_quarter(registry: Registry, company: Company, line_id: str, quarter: Quarter) -> Result:
@@ -149,6 +185,7 @@ class _Working:
         self.used: dict[tuple[str, dt.date | None, dt.date], Reported] = {}
         self.notes: list[str] = []
         self.calculated: list[str] = []
+        self.priced = False  # the price was used
         self.failed: list[Check] = []  # of a quarter held against its year to date (quarters.QUARTERS_ADD_UP)
 
     def value(self, node: ast.expr, column: Period, opening: bool = False) -> Decimal:
@@ -217,13 +254,20 @@ class _Working:
                 self.notes.append(f"{line.name.lower()} as of {found.last.end}")
                 return found.last.value
             case "close":
-                return self.close(column).value
+                close, of = self.close(column).value, self.company.price_of
+                self.priced = True
+                if of is None:
+                    return close
+                self.notes += of.notes
+                return of.of_one_share(close)
         raise TypeError(f"an expression calls {name}")
 
     def close(self, column: Period) -> Close:
         close = self.company.close
         if close is None or close.day < column.at:
             raise _Empty(NO_PRICE, f"the last stored close, of {close.day}, is older than the balance sheet of {column.at}" if close else "")
+        if self.company.price_of and self.company.price_of.why:
+            raise _Empty(self.company.price_of.reason, self.company.price_of.why)
         return close
 
     def prior(self, column: Period) -> Period:

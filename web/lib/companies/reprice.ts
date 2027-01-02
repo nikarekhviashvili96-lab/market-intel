@@ -105,14 +105,14 @@ export const WAITS = "waits for the next reading";
 
 /** A company read before its closes were stored says "no stored price" in every figure made with one. Once a close is stored that is
  *  untrue: the newest periods' empty rows then say what is true. No value is made here (rule 2 above). A close older than the period's
- *  balance sheet leaves the job's words, which are then still right. */
+ *  balance sheet leaves the job's words, which are then still right; so does a missing exchange rate, which no close brings. */
 function toldTruly(stored: Stored, close: NewestClose | null): Stored {
   if (!close) return stored;
   const whole = stored.measures.filter((m) => m.segment === null);
   const year = Math.max(...whole.flatMap((m) => (m.basis === "fiscal year" && m.fiscal_year !== null ? [m.fiscal_year] : [])));
   const last = (stored.quarters ?? []).map((q) => q.quarter_end).sort().at(-1);
   const detail = `A closing price is stored now, of ${close.day}, but this figure was made when the company was last read, before that price was there. It is worked out at the company's next reading, if a count of all its shares is stored then`;
-  const waits = (row: MeasureRow | QuarterRow, newest: boolean) => newest && row.value === null && row.reason === NO_PRICE && row.period_end !== null && close.day >= row.period_end;
+  const waits = (row: MeasureRow | QuarterRow, newest: boolean) => newest && row.value === null && row.reason === NO_PRICE && !/exchange rate/.test(row.detail ?? "") && row.period_end !== null && close.day >= row.period_end;
   const measures = stored.measures.map((m) => (waits(m, m.segment === null && (m.basis === "last twelve months" || m.fiscal_year === year)) ? { ...m, reason: WAITS, detail } : m));
   const quarters = stored.quarters?.map((q) => (waits(q, q.kind === "measure" && q.quarter_end === last) ? { ...q, reason: WAITS, detail } : q));
   const changed = measures.some((m, i) => m !== stored.measures[i]) || (quarters ?? []).some((q, i) => q !== stored.quarters![i]);

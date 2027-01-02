@@ -6,7 +6,7 @@ import { mineOf } from "@/lib/companies/list";
 import { doorOf, OFF } from "@/lib/companies/valuation-door";
 
 const row = (over: Partial<CompanyRow>): CompanyRow => ({ id: "00000000-0000-4000-8000-0000d0000001", name: "Invented Forge", legal: "INVENTED FORGE INC", ticker: "ZZFORG", kind: "ordinary", accounting_rules: "us_gaap", ...over }) as CompanyRow;
-const company = (over: Partial<CompanyRow> = {}): Found => ({ is: "company", stored: { company: row(over) }, peers: null }) as unknown as Found;
+const company = (over: Partial<CompanyRow> = {}): Found => ({ is: "company", stored: { company: row(over), measures: [] }, peers: null }) as unknown as Found;
 const all = () => true;
 const only = (...names: string[]) => (ticker: string | null) => ticker !== null && names.includes(ticker);
 

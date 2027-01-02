@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from itertools import combinations
@@ -20,6 +20,7 @@ from ingest.companies.registry import Line, Mapping, Way
 FORMS = {"10-K": ("annual", False), "10-K/A": ("annual", True), "10-KT": ("annual", False), "10-KT/A": ("annual", True),  # KT: a change of the fiscal year
          "10-Q": ("quarterly", False), "10-Q/A": ("quarterly", True)}
 FOREIGN_FORMS = ("20-F", "20-F/A", "40-F", "40-F/A")  # the annual reports of companies from other countries
+ELSEWHERE = ("6-K", "6-K/A")  # where a company that files a 40-F may leave its yearly statements; most of these hold something else
 CORE = ("revenue", "net_income", "operating_cash_flow")  # the flows every report has: they say which periods are its own
 UNITS = {"money": "USD", "shares": "shares", "rate": "pure"}
 COUNTED_AS_NONE = "counted as none"
@@ -330,31 +331,39 @@ def is_weak(note: str, names: Mapping) -> bool:
     return any(part.if_unnamed and part.if_unnamed in note for part in names.parts.values())
 
 
-def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Mapping, since: dt.date = dt.date.min) -> Figures:
+def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Mapping, since: dt.date = dt.date.min, currency: str = UNITS["money"],
+             foreign: int | None = None) -> Figures:
     """The figures of the annual and quarterly reports. Within one document a line is taken the first way whose tags all
     stand there for the same period; a figure without a filing date, a form or a number is not taken at all. Where every way
     lacks something, no figure is made, and the parts that are missing are kept by name. Reports filed before `since` are left out.
-    TooMuch when there is more of anything than the ceilings above."""
+    TooMuch when there is more of anything than the ceilings above.
+    `foreign`: the month in which the year of a company from another country ends; only its yearly figures are then taken (`_only_years`), in the
+    `currency` it reports in, and not the cover's count of shares: depositary.py judges that one."""
+    units = UNITS | {"money": currency}
     of_lines = set().union(*map(names.tags, names.ways.values()))
     known = of_lines | names.beside
     documents: dict[str, Document] = {}
     values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]] = {}  # (document, unit) → tag → period → value
     for space, tag, unit, row in _rows(facts):
-        name = tag if space == "us-gaap" else f"{space}:{tag}"
+        name = tag if space == names.space else f"{space}:{tag}"
         if name not in known:
             continue
-        document, period, value = _document(row, cik), _period(row), row.get("val")
+        document, period, value = _document(row, cik, foreign is not None), _period(row), row.get("val")
         if document and document.filed >= since and period and isinstance(value, int | Decimal) and not isinstance(value, bool):
             documents[document.id] = document
             if len(documents) > MOST_REPORTS or not _of_a_size(Decimal(value)):
                 raise TooMuch
             if values.setdefault((document.id, unit), {}).setdefault(name, {}).setdefault(period, Decimal(value)) != value:
                 raise TwoValues(name)
+    if foreign is not None:
+        _only_years(documents, values, foreign)
     found, gaps = [], []
     for document in documents.values():
         first = len(found)
         for line in lines.values():
-            stand = values.get((document.id, UNITS[line.unit]), {})
+            if foreign is not None and line.id == COVER:
+                continue
+            stand = values.get((document.id, units[line.unit]), {})
             for start, end in {period for tag in names.tags(names.ways[line.id]) for period in stand.get(tag, {})}:
                 if (start is not None) != (line.period == "flow"):
                     continue
@@ -369,8 +378,25 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
                     raise TooMuch
         found[first:], one_class = _whole_company(found[first:])
         gaps += one_class
-        gaps += _shown(document, values, found, names)
+        gaps += _shown(document, values, found, names, currency, {line.id for line in lines.values() if line.period == "flow"})
     return Figures(found, gaps)
+
+
+def _only_years(documents: dict[str, Document], values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]], month: int) -> None:
+    """Leaves only the figures of whole fiscal years and of the days they begin and end at. AN ANNUAL FIGURE IS KNOWN BY ITS PERIOD, NOT BY THE FORM: a
+    6-K may be the yearly statements of a company whose 40-F holds none, and it may be a quarter's. A document without one flow over a year that ends in
+    the company's own month is left out whole."""
+    for number in list(documents):
+        of = [tags for (document, _), tags in values.items() if document == number]
+        years = {period for tags in of for at in tags.values() for period in at
+                 if period[0] and (period[1] - period[0]).days + 1 in _YEAR_DAYS and (period[1] - dt.timedelta(days=7)).month == month}
+        if not years:
+            del documents[number]
+            continue
+        days = {end for _, end in years} | {start - _DAY for start, _ in years if start}
+        for tags in of:
+            for tag, at in tags.items():
+                tags[tag] = {period: value for period, value in at.items() if (period in years if period[0] else period[1] in days)}
 
 
 def place_of(tags: Iterable[tuple[int, str]]) -> str:
@@ -399,13 +425,14 @@ def _whole_company(own: list[Figure]) -> tuple[list[Figure], list[Gap]]:
 
 
 def _shown(document: Document, values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]], found: list[Figure],
-           names: Mapping) -> Iterator[Gap]:
+           names: Mapping, currency: str, flows: Collection[str]) -> Iterator[Gap]:
     """The lines of which this document gives no amount and yet shows that they are there."""
-    stand = values.get((document.id, UNITS["money"]), {})
+    stand = values.get((document.id, currency), {})
     for line, (missing, tags) in names.shown_by.items():
         given = {figure.end for figure in found if figure.document == document and figure.line == line}
-        for end in sorted({end for tag in tags for (_, end), value in stand.get(tag, {}).items() if value} - given):
-            yield Gap(line, None, end, document, (missing,))
+        shown = {(start if line in flows else None, end) for tag in tags for (start, end), value in stand.get(tag, {}).items() if value and end not in given}
+        for start, end in sorted(shown, key=lambda period: (period[1], period[0] or dt.date.min)):
+            yield Gap(line, start, end, document, (missing,))
 
 
 @dataclass(frozen=True)
@@ -526,11 +553,16 @@ def _of_a_size(value: Decimal) -> bool:
     return value.is_finite() and isinstance(exponent, int) and exponent >= -MOST_DECIMALS and value.adjusted() < MOST_DIGITS
 
 
-def _document(row: dict[str, Any], cik: int) -> Document | None:
+def _document(row: dict[str, Any], cik: int, foreign: bool = False) -> Document | None:
     number, form, filed = row.get("accn"), row.get("form"), _date(row.get("filed"))
-    if not isinstance(number, str) or not _NUMBER.fullmatch(number) or form not in FORMS or filed is None:
+    if not isinstance(number, str) or not _NUMBER.fullmatch(number) or filed is None:
         return None
-    kind, amends = FORMS[form]
+    if foreign and form in (*FOREIGN_FORMS, *ELSEWHERE):
+        kind, amends = "annual", form.endswith("/A")
+    elif form in FORMS and not foreign:
+        kind, amends = FORMS[form]
+    else:
+        return None
     return Document(number, kind, filed, f"https://www.sec.gov/Archives/edgar/data/{cik}/{number.replace('-', '')}/", amends, form=form)
 
 
