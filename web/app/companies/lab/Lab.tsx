@@ -4,12 +4,13 @@
 // strip that stays on top, the rail of today's Assumptions, and the views as tabs. Nothing is asked before Generate; then one question for
 // each change (../useValuation). It calculates and rounds nothing: every figure is the engine's text. What "Generate" gave, and what he
 // saves under a name, the server keeps (./Kept).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CARD } from "@/app/components/CardBlock";
 import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import { TickerLogo } from "@/app/components/Logo";
 import { buttonClass } from "@/app/portfolio/ui";
+import type { ExcelOf } from "@/lib/companies/excel-ask";
 import { askLab, type LabValuation } from "@/lib/companies/lab-ask";
 import { isDrawn } from "@/lib/companies/lab-picture";
 import { isMultiple, LAB, METHOD_WORDS, methodOf, notHanded, type Method, type Tab } from "@/lib/companies/lab-words";
@@ -26,6 +27,7 @@ import KeptLine from "./Kept";
 import MoneyFlow from "./MoneyFlow";
 import Paper from "./Paper";
 import Rail from "./Rail";
+import SaveExcelButton from "./SaveExcelButton";
 import Scenarios from "./Scenarios";
 import Sensitivity from "./Sensitivity";
 import Strip from "./Strip";
@@ -43,6 +45,7 @@ export default function Lab({ company, name, ticker, bank, confirmed, version }:
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [choosing, setChoosing] = useState(true);
   const [stands, setStands] = useState<Stands>("none");
+  const [excel, setExcel] = useState<ExcelOf | null>(null);
   const top = useRef<HTMLHeadingElement | null>(null);
   return (
     <>
@@ -58,8 +61,9 @@ export default function Lab({ company, name, ticker, bank, confirmed, version }:
           <div className="flex flex-wrap items-center gap-2">
             {/* while a change is calculated it keeps its place, out of reach: the figures on the screen are from before it */}
             {stands === "none" ? null : (
-              <span className={cn("inline-flex", stands === "old" && "invisible")}>
+              <span className={cn("contents", stands === "old" && "invisible")}>
                 <SavePdfButton />
+                {excel ? <SaveExcelButton of={excel} /> : null}
               </span>
             )}
             <button type="button" onClick={() => setChoosing(true)} className={buttonClass("primary")} data-testid="lab-generate-again">
@@ -97,7 +101,7 @@ export default function Lab({ company, name, ticker, bank, confirmed, version }:
           </button>
         </p>
       ) : null}
-      {chosen ? <Generated key={chosen.run} company={company} methods={chosen.methods} sheet={{ name, ticker, day: chosen.day, version }} onStands={setStands} /> : null}
+      {chosen ? <Generated key={chosen.run} company={company} methods={chosen.methods} sheet={{ name, ticker, day: chosen.day, version }} onStands={setStands} onExcel={setExcel} /> : null}
     </>
   );
 }
@@ -111,7 +115,9 @@ function today(): string {
 /** What the printed document says of itself. */
 type Sheet = { name: string; ticker: string | null; day: string; version: string | null };
 
-function Generated({ company, methods, sheet, onStands }: { company: string; methods: Method[]; sheet: Sheet; onStands: (stands: Stands) => void }) {
+type Told = { onStands: (stands: Stands) => void; /** What "Save as Excel" saves. */ onExcel: (of: ExcelOf) => void };
+
+function Generated({ company, methods, sheet, onStands, onExcel }: { company: string; methods: Method[]; sheet: Sheet } & Told) {
   const v = useValuation(company, askLab);
   const [tab, setTab] = useState<Tab>("summary");
   const { shown, phase, which } = v;
@@ -130,6 +136,10 @@ function Generated({ company, methods, sheet, onStands }: { company: string; met
   const [paper, setPaper] = useState<{ of: LabValuation; which: Case; year: string | null } | null>(null);
   const stands: Stands = !shown?.cases || !views ? "none" : phase === "ready" ? "now" : "old";
   useEffect(() => onStands(stands), [onStands, stands]);
+  // what stands on the screen; where the server has kept that very answer, the kept one, which the day's next close cannot change any more
+  const [kept, setKept] = useState<{ id: string; of: LabValuation } | null>(null);
+  const excel = useMemo((): ExcelOf => ({ company, mine: v.mine, kept: kept && kept.of === shown ? kept.id : null, print: shown?.print ?? null }), [company, v.mine, kept, shown]);
+  useEffect(() => onExcel(excel), [onExcel, excel]);
   // The document is made when the print window opens, by the button or by the browser's own keys, and asks for nothing. It is not taken away
   // when the window closes, since a phone may say so before it has drawn the sheets: it goes with the next change of the figures.
   useEffect(() => {
@@ -147,7 +157,7 @@ function Generated({ company, methods, sheet, onStands }: { company: string; met
             {SAY.address(v.wrong, notUsed)}
           </p>
         ) : null}
-        <KeptLine company={company} methods={methods} mine={v.mine} shown={shown} phase={phase} />
+        <KeptLine company={company} methods={methods} mine={v.mine} shown={shown} phase={phase} onKept={setKept} />
         {shown?.cases ? <Strip valuation={shown} which={which} implied={implied} old={old} /> : null}
         <p role="status" className={cn("type-body text-ink-2", !old && "sr-only")} data-testid="lab-status">
           {old ? `${SAY.asking}${shown ? ` ${SAY.old}` : ""}` : ""}

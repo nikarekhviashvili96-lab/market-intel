@@ -15,10 +15,10 @@ import type { Mine } from "@/lib/companies/valuation";
 import { sameMine } from "@/lib/companies/valuation-address";
 import { cn } from "@/lib/utils";
 
-type Props = { company: string; methods: Method[]; /** What the page stands on. */ mine: Mine; /** The answer on the screen. */ shown: LabValuation | null; phase: "asking" | "ready" | "failed" };
+type Props = { company: string; methods: Method[]; /** What the page stands on. */ mine: Mine; /** The answer on the screen. */ shown: LabValuation | null; phase: "asking" | "ready" | "failed"; /** The server has kept this answer under this number. */ onKept: (kept: { id: string; of: LabValuation }) => void };
 type Outcome = { /** The values it is of. */ mine: Mine; kept: Kept };
 
-export default function KeptLine({ company, methods, mine, shown, phase }: Props) {
+export default function KeptLine({ company, methods, mine, shown, phase, onKept }: Props) {
   const [last, setLast] = useState<Outcome | null>(null);
   const [naming, setNaming] = useState(false);
   /** The first answer of this "Generate" has been dealt with. */
@@ -33,8 +33,12 @@ export default function KeptLine({ company, methods, mine, shown, phase }: Props
     // once for each "Generate": whatever this answer is, a later one comes from a slider
     dealt.current = true;
     if (!shown.cases) return;
-    void keepValuation(company, mine, methods, shown.print ?? null).then((kept) => here.current && setLast({ mine, kept }));
-  }, [company, methods, mine, shown, phase]);
+    void keepValuation(company, mine, methods, shown.print ?? null).then((kept) => {
+      if (!here.current) return;
+      setLast({ mine, kept });
+      if (kept.is === "kept") onKept({ id: kept.id, of: shown });
+    });
+  }, [company, methods, mine, shown, phase, onKept]);
   if (!last || last.kept.is === "off" || !shown?.cases || phase === "failed") return null;
   const old = phase === "asking";
   const lines = sameMine(mine, last.mine) ? KEPT_WORDS.lines(last.kept) : [{ text: KEPT_WORDS.moved, bad: false }];
@@ -60,6 +64,7 @@ export default function KeptLine({ company, methods, mine, shown, phase }: Props
             if (kept.is !== "kept") return kept.is === "off" ? "This valuation could not be kept: the tables of the kept valuations are not there." : KEPT_WORDS.lines(kept)[0].text;
             if (here.current) {
               setLast({ mine, kept });
+              onKept({ id: kept.id, of: shown });
               setNaming(false);
             }
             return null;

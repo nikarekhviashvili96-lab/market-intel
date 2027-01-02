@@ -1,0 +1,3 @@
+# The one package of the Python functions in web/api (the Excel file of a valuation, excel_service.py). The host reads this file by its
+# name and its place, the project's root folder there. The calculation itself uses Python's own library alone.
+XlsxWriter==3.3.5

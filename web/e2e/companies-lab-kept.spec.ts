@@ -50,6 +50,43 @@ test("without the tables the lab works as before: the site answers \"off\", and 
 });
 
 for (const width of [375, 1440]) {
+  test(`"Save as Excel" saves the kept valuation, and says in words when there is no file, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+    await keeping(page);
+    const asked: object[] = [];
+    let there = false;
+    await page.route("**/api/companies/valuation/excel", (route) => {
+      asked.push(route.request().postDataJSON());
+      return there
+        ? route.fulfill({ body: "PK", headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": 'attachment; filename="Forge-Works-invented-valuation-2026-03-02.xlsx"' } })
+        : route.fulfill({ status: 502, json: { error: "the part of the site that makes the file did not answer" } });
+    });
+    await generate(page);
+    await expect(page.getByTestId("lab-kept-line")).toHaveText("Kept on Mar 2, 2026.");
+    const [pdf, excel] = [page.getByRole("button", { name: "Save as PDF" }), page.getByRole("button", { name: "Save as Excel" })];
+    const [a, b] = [(await pdf.boundingBox())!, (await excel.boundingBox())!];
+    await expect(excel).toHaveAttribute("data-kept", KEPT.id);
+    expect([b.y, b.height]).toEqual([a.y, a.height]); // side by side, one height
+    if (width === 375) expect(b.height).toBeGreaterThanOrEqual(43.5);
+    await excel.click();
+    await expect(page.getByTestId("save-excel-failed")).toHaveText("No Excel file was made: the part of the site that makes the file did not answer.");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+      await page.evaluate(() => Promise.allSettled(document.getAnimations().map((one) => one.finished)));
+      const axe = await new AxeBuilder({ page }).include("main header").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(axe.violations.map((one) => one.id), theme).toEqual([]);
+    }
+    await page.screenshot({ path: `test-results/save-excel-${width}.png` });
+    there = true;
+    const [file] = await Promise.all([page.waitForEvent("download"), excel.click()]);
+    expect(file.suggestedFilename()).toBe("Forge-Works-invented-valuation-2026-03-02.xlsx");
+    await expect(page.getByTestId("save-excel-failed")).toHaveCount(0);
+    expect(asked).toEqual([1, 2].map(() => ({ company: expect.any(String), mine: {}, kept: KEPT.id })));
+  });
+}
+
+for (const width of [375, 1440]) {
   test(`kept once, a slider keeps nothing, and a name keeps what is on the screen, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
     const sent = await keeping(page);

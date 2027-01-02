@@ -16,7 +16,7 @@ WEB = copy.ROOT / "web"
 
 def test_the_copy_beside_the_calculation_is_the_projects_own() -> None:
     own = copy.wanted()
-    assert {"valuation/engine.py", "valuation/peers.py", "valuation_inputs/document.py", "valuation_inputs/settings.json"} <= set(own)
+    assert {"valuation/engine.py", "valuation/peers.py", "valuation_inputs/document.py", "valuation_inputs/settings.json", "valuation_excel/site.py"} <= set(own)
     assert copy.files(copy.COPY) == own, "out of date: run  python -m tests.valuation_engine_copy"
 
 
@@ -38,6 +38,7 @@ def test_the_copy_alone_gives_the_whole_answer(tmp_path: Path) -> None:
 def test_the_function_carries_nothing_else_of_the_site_and_the_copy_is_not_left_out() -> None:
     config = json.loads((WEB / "vercel.json").read_text(encoding="utf-8"))
     assert config["git"]["deploymentEnabled"] == {"**": False, "main": True}
+    assert len({one["excludeFiles"] for one in config["functions"].values()}) == 1  # the Excel file's function carries the same
     left_out = config["functions"]["api/valuation_service.py"]["excludeFiles"].strip("{}").split(",")
     folders = {one.name for one in WEB.iterdir() if one.is_dir()} - {"api", "test-results", "playwright-report"}
     assert {f"{name}/**" for name in folders | {"node_modules", ".next"}} <= set(left_out)

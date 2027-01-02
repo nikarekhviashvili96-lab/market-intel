@@ -60,6 +60,7 @@ vi.mock("@/lib/supabase/server", () => {
 });
 
 import * as calculating from "@/app/api/companies/valuation/route";
+import * as saving from "@/app/api/companies/valuation/excel/route";
 import * as keeping from "@/app/api/companies/valuation/kept/route";
 import settings from "@/api/_engine/valuation_inputs/settings.json";
 import { SAMPLE } from "@/e2e/valuation-sample";
@@ -401,5 +402,95 @@ describe("the form and its kept sample", () => {
       expect(read.lab!.views!.football_field.length).toBeGreaterThan(0);
     }
     expect(() => readKept({ form_version: FORM_VERSION + 1, result: {} }, forPage)).toThrow(/no reader/);
+  });
+});
+
+describe("\"Save as Excel\" (the owner's order of 2027-01-02)", () => {
+  const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  /** The part of the site that makes the file stands in here: what it was sent is what the file is made of. */
+  let made: { url: string; headers: Record<string, string>; body: { company: string; request: Row; kept: { on: string; result: Row } | null } }[];
+  let answer: () => Response;
+  beforeEach(() => {
+    made = [];
+    answer = () => new Response("PK file", { headers: { "Content-Type": XLSX, "X-Valuation-File": "Forge-Works-invented-valuation-2026-03-02.xlsx" } });
+    const calculation = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      if (!String(url).endsWith("/api/excel_service")) return calculation(url, init);
+      made.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) });
+      return answer();
+    }));
+  });
+  const excel = async (body: object, headers?: Record<string, string>) => {
+    const got = await call(saving, { company: COMPANY, mine: {}, ...body }, headers);
+    return { status: got.status, kind: got.headers.get("content-type"), name: got.headers.get("content-disposition"), cache: got.headers.get("cache-control"), text: await got.text() };
+  };
+
+  it("what stands on the screen: calculated once more, and the file is made of that very request", async () => {
+    const print = await onScreen();
+    expect(await excel({ mine: MINE, lab: LAB_PARTS, print })).toEqual({ status: 200, kind: XLSX, name: 'attachment; filename="Forge-Works-invented-valuation-2026-03-02.xlsx"', cache: "no-store", text: "PK file" });
+    expect(made).toHaveLength(1);
+    expect(made[0].url).toBe(`https://${HOST}/api/excel_service`);
+    expect(made[0].headers["x-valuation-signature"]).toMatch(/^[0-9a-f]{64}$/);
+    expect(made[0].body).toMatchObject({ company: "Forge Works (invented)", kept: null, request: { values: MINE, market: { close: "195.20", close_day: "2026-02-27" }, document: SAMPLE.ZZFORG.request.document } });
+    expect(counts()).toEqual([0, 0]); // nothing is kept by it
+  });
+  it("a screen whose figures come out differently now gets no file, and is told so", async () => {
+    const print = await onScreen();
+    (whole.answer as Row).other = 1;
+    expect(await excel({ mine: MINE, lab: LAB_PARTS, print })).toMatchObject({ status: 409, text: expect.stringContaining("comes out differently now") });
+    expect(await excel({ mine: MINE, lab: LAB_PARTS })).toMatchObject({ status: 400 });
+    expect(made).toEqual([]);
+  });
+  it("a kept one is made from its row alone: the request, the price, the day and the figures of then, whatever is stored today", async () => {
+    await keep();
+    const [row] = rows();
+    db.day = "2026-06-01";
+    db.tables.price_basis_latest = [{ series_id: "ZZFORG", observation_date: "2026-05-29", raw_close: "999.99", split_ratio: "1" }];
+    db.tables.valuation_inputs_current = [];
+    db.tables.company_list = [{ ...db.tables.company_list[0], name: "Renamed" }];
+    const before = calculated;
+    db.asked = [];
+    expect(await excel({ kept: row.id })).toMatchObject({ status: 200, text: "PK file" });
+    expect(calculated).toBe(before); // the site asks for no calculation of today
+    expect(db.asked).toEqual(["kept_valuations"]);
+    const { body } = made[0];
+    expect(body.request).toEqual(row.request);
+    expect(JSON.stringify(body)).not.toContain("999.99");
+    expect([body.company, body.kept!.on]).toEqual(["Forge Works (invented)", "2026-03-02"]);
+    const { answer: then, lab } = row.result as { answer: { cases: Record<string, Row> }; lab: { views: Row } };
+    expect(body.kept!.result).toEqual({
+      answer: { cases: Object.fromEntries(["bear", "base", "bull"].map((one) => [one, { per_share_price_day: then.cases[one].per_share_price_day }])) },
+      lab: { views: { football_field: lab.views.football_field } },
+    });
+  });
+  it("a number that is none, of nothing, of another company or of a form not known: no file", async () => {
+    await keep();
+    const { id } = rows()[0] as { id: string };
+    expect((await excel({ kept: "1 or 1=1" })).status).toBe(400);
+    expect((await excel({ kept: "00000000-0000-4000-8000-00000000ffff" })).status).toBe(404);
+    expect((await excel({ kept: id, company: "00000000-0000-4000-8000-0000d0000002" })).status).toBe(404);
+    rows()[0].form_version = FORM_VERSION + 1;
+    expect((await excel({ kept: id })).status).toBe(404);
+    expect(made).toEqual([]);
+  });
+  it("nobody but the owner, and no page elsewhere, is told even that the way is there", async () => {
+    await keep();
+    const body = { kept: rows()[0].id };
+    expect((await excel(body, { "Sec-Fetch-Site": "cross-site" })).status).toBe(404);
+    for (const role of ["viewer", null]) {
+      db.role = { data: role, error: null };
+      expect(await excel(body)).toMatchObject({ status: 404, text: JSON.stringify({ error: "Not found." }) });
+    }
+    expect([made, saving.GET().status]).toEqual([[], 404]);
+  });
+  it("says in words why there is no file, and hands no name on that is not of plain letters", async () => {
+    const print = await onScreen();
+    const ask = () => excel({ mine: MINE, lab: LAB_PARTS, print });
+    answer = () => new Response("the Excel file cannot carry years typed one by one", { status: 422 });
+    expect(await ask()).toMatchObject({ status: 502, text: JSON.stringify({ error: "the Excel file cannot carry years typed one by one" }) });
+    for (const wrong of [() => new Response("no engine", { status: 503 }), () => new Response("x", { headers: { "X-Valuation-File": 'a"; b.xlsx' } }), () => { throw new TypeError("network"); }]) {
+      answer = wrong;
+      expect(await ask()).toMatchObject({ status: 502, text: JSON.stringify({ error: "the part of the site that makes the file did not answer" }) });
+    }
   });
 });

@@ -124,7 +124,7 @@ def test_a_body_that_never_comes_does_not_hold_the_function(ask: Ask, monkeypatc
         line.sendall(b"POST /api/valuation_service HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n")
         assert line.recv(4096) == b""  # closed, no answer; without the limit this waits until the test's own five seconds
     config = json.loads((ROOT / "web/vercel.json").read_text(encoding="utf-8"))
-    assert list(config["functions"]) == ["api/valuation_service.py"] and config["functions"]["api/valuation_service.py"]["maxDuration"] == 10
+    assert list(config["functions"]) == ["api/valuation_service.py", "api/excel_service.py"] and config["functions"]["api/valuation_service.py"]["maxDuration"] == 10
 
 
 def test_an_engine_that_is_not_there_gives_no_number(ask: Ask, monkeypatch: pytest.MonkeyPatch) -> None:

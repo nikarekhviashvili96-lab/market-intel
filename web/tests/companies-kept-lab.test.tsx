@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Lab from "../app/companies/lab/Lab";
+import { EXCEL_PATH } from "../lib/companies/excel-ask";
 import { KEPT_PATH, type Kept } from "../lib/companies/saved-valuations";
 import { LAB_PARTS, VALUATION_PATH } from "../lib/companies/valuation";
 import { forPage } from "../lib/companies/valuation-service";
@@ -20,11 +21,15 @@ let asked: Sent[];
 let kept: Sent[];
 let answers: (Kept | { status: number; error: string } | "nothing")[];
 let figures: object | null;
+let files: Record<string, unknown>[];
+let file: () => Response;
 beforeEach(() => {
   asked = [];
   kept = [];
   answers = [];
   figures = forPage(WHOLE);
+  files = [];
+  file = () => new Response("PK", { headers: { "Content-Disposition": 'attachment; filename="Forge-Works-valuation-2026-03-02.xlsx"' } });
   window.history.replaceState(null, "", "/companies/ZZFORG/valuation?growth_base=12"); // the sample's own question
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -33,6 +38,10 @@ beforeEach(() => {
     if (to === VALUATION_PATH) {
       asked.push(body);
       return figures ? Response.json(figures, { headers: { "x-valuation-print": PRINT } }) : Response.json({ error: "the calculation did not answer" }, { status: 502 });
+    }
+    if (to === EXCEL_PATH) {
+      files.push(JSON.parse(String(init.body)));
+      return file();
     }
     expect(to).toBe(KEPT_PATH);
     kept.push(body);
@@ -164,5 +173,58 @@ describe("\"Save my case\"", () => {
     expect((await within(form).findByRole("alert")).textContent).toBe("This valuation could not be kept: the database did not take one of its values.");
     expect(within(form).getByLabelText<HTMLInputElement>("Name").value).toBe("Mine");
     expect(await said()).toBe("Kept on Mar 2, 2026.");
+  });
+});
+
+describe("\"Save as Excel\"", () => {
+  const button = () => screen.getByTestId("save-excel");
+  let saved: string[];
+  beforeEach(() => {
+    saved = [];
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
+  });
+  afterEach(() => void vi.restoreAllMocks());
+
+  it("stands beside \"Save as PDF\" in the same form, and saves the kept valuation under the name the server gave", async () => {
+    await generate();
+    await line();
+    await waitFor(() => expect(button().dataset.kept).toBe((KEPT as { id: string }).id)); // before that it saves the same figures by their print
+    const pdf = screen.getByRole("button", { name: "Save as PDF" });
+    expect(pdf.nextElementSibling).toBe(button());
+    expect(button().textContent).toBe("Save as Excel");
+    for (const one of pdf.className.split(" ")) expect(button().className.split(" ")).toContain(one);
+    fireEvent.click(button());
+    await waitFor(() => expect(saved).toEqual(["Forge-Works-valuation-2026-03-02.xlsx"]));
+    expect(files).toEqual([{ company: COMPANY, mine: {}, kept: (KEPT as { id: string }).id }]);
+  });
+  it("after a slider it saves what stands on the screen, known by its print, and not the kept one", async () => {
+    await generate();
+    await line();
+    await move("9");
+    fireEvent.click(button());
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(files).toEqual([{ company: COMPANY, mine: asked.at(-1)!.mine, lab: LAB_PARTS, print: PRINT }]);
+  });
+  it("one press makes one file, and where there is none it says why", async () => {
+    answers = [{ is: "off" }];
+    await generate();
+    await screen.findByTestId("save-excel");
+    let give = () => {};
+    const later = new Promise<void>((done) => (give = done));
+    const answered = file;
+    file = () => Response.json({ error: "the Excel file cannot carry years typed one by one" }, { status: 502 });
+    const plain = globalThis.fetch;
+    vi.stubGlobal("fetch", async (to: string, init: RequestInit) => (to === EXCEL_PATH && (await later), plain(to, init)));
+    fireEvent.click(button());
+    expect(button().textContent).toBe("Making the file\u2026");
+    fireEvent.click(button());
+    give();
+    expect((await screen.findByTestId("save-excel-failed")).textContent).toBe("No Excel file was made: the Excel file cannot carry years typed one by one.");
+    expect([files.length, saved.length, button().textContent]).toEqual([1, 0, "Save as Excel"]);
+    file = answered;
+    fireEvent.click(button());
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(screen.queryByTestId("save-excel-failed")).toBeNull();
   });
 });
