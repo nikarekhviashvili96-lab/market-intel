@@ -268,7 +268,8 @@ mortgage servicing rights: 64,458 − 52,731 − 9,167 = 2,560, the printed figu
 | Santander | 1 | "American Depositary Shares, each representing the right to receive one Share"; also a figure in the data file | not typed |
 
 **Traps.** (1) Santander's report also holds the sentence "each representing five series 'B' shares": that is its former Mexican subsidiary's. The cover comes first, and a sentence counts only for the company itself. (2) Toyota bought back
-1,192,330,962 shares from March 31 to April 27, 2026, about 9% of all: the cover's count is from before it. (3) SAP's cover counts its own shares in; for the market value they are taken out.
+1,192,330,962 shares from March 31 to April 27, 2026, about 9% of all: the cover's count is from before it. (3) SAP's cover counts its own shares in; for the market value they are taken out. (4) Alibaba's
+wrong count, 1,858,037,427, stands in the company's own data file, not only in the SEC's service; the printed cover says 18,580,374,278. A cover's count is checked against the statements.
 
 **How the report's own data file is reached:** `www.sec.gov` refuses a reader who names no contact ("Undeclared Automated Tool", 2 January). The site's job names it, from its
 secret; a script on the laptop does not, and did not try to look like a browser.
