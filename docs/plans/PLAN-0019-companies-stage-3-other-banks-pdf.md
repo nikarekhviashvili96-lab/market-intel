@@ -241,7 +241,8 @@ the second.
   A migration that only adds. (REQ-2801, REQ-2806, REQ-2807, REQ-2815; AC-2801, AC-2806, AC-2807, AC-2815) — verify: `tests/test_companies_kind.py`, the
   table of AC-2806 seen by the owner
 - [ ] T2a — **The door and the first module: foreign companies at the SEC** (20-F, 40-F), the first source of "Other" by the
-  owner's answer 1. The SEC's reader is there already; new are the IFRS names, the currencies and annual figures only. After T1. The part of AC-2830 on Peers and Compare is T6a's. (REQ-2831 to REQ-2833; AC-2830 to AC-2832) —
+  owner's answer 1. The SEC's reader is there already; new are the IFRS names, the currencies and annual figures only. After T1. The part of AC-2830 on Peers and Compare is T6a's. With it: how many shares one depositary share stands for, read from the filing (D-808), and the newest year
+  from the report's own data file where the service has only its cover. (REQ-2831 to REQ-2833, REQ-2863, REQ-2864; AC-2830 to AC-2832, AC-2860, AC-2861) —
   verify: `tests/test_companies_door.py`, `tests/test_companies_foreign.py`; Toyota, SAP, TSMC, Novo Nordisk, Alibaba and Canadian National against print, every difference explained
 - [ ] T2 — **The second source, filings.xbrl.org: Europe and the UK; then Lion Finance and TBC Bank.** After T2a and the US banks. The reader with the contact
   address from the secret, the choice among several reports, the IFRS mapping file, the owner's
@@ -250,7 +251,7 @@ the second.
   REQ-2816; AC-2802 to AC-2805, AC-2814) — verify: `tests/test_companies_other.py`; the comparison with five printed reports (LVMH, Inditex, Volvo, Tesco, BNP Paribas); Lion Finance and TBC Bank with figures, page and the sentence that there is no valuation yet
 - [ ] T2b — **A country's official database**: Korea first ("Korea: yes, later"), when the owner has the key. One module, no change elsewhere. (REQ-2831, REQ-2832) — verify:
   `tests/test_companies_korea.py`; Samsung against print
-- [ ] T3 — **The banks' measures and page**, US banks first. After T1 and T0 (a); it does not wait for T2. (REQ-2808; AC-2808) — verify: `tests/test_companies_banks.py`; hand-worked cases;
+- [ ] T3 — **The banks' measures and page**, US banks first. After T1 and T0 (a); it does not wait for T2. CET1, risk-weighted assets and the requirement from the report's data file, then FR Y-9C if a job may read it; loans with their parts; the full provision; both kinds of intangibles (D-808). (REQ-2808, REQ-2865; AC-2808, AC-2862) — verify: `tests/test_companies_banks.py`; hand-worked cases;
   JPMorgan Chase and M&T Bank against print
 - [ ] T4 — **The banks' engine, alone.** Residual income in the currency of the bank's accounts, dividends beside it, the
   return falling to the cost of equity by year ten; the cost of equity with beta 0.76 as Base and as a driver, the second value
