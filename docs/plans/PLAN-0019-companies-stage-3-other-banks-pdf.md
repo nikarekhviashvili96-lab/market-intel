@@ -30,9 +30,8 @@ this plan, and not of the work that stands before it.
 moving river; the fresh look at the ten companies with the eight other companies; then stage 3 from the top of "One order". A
 step that waits for him does not hold up the next one.
 
-**His approval of this plan starts neither "Deep analysis", nor the investment memo, nor Monte Carlo** (his answer 8: "I decide
-later, separately. My approval of SPEC-0028 is NOT a yes to start them."). Their tasks stand in §2b, marked "not approved,
-decided separately"; no task of the order waits for one of them.
+**"Deep analysis" and the investment memo are built on branches since his decision of 2 January (D-807);** their tasks and their place, between the page of the views and T4, stand in §2b.
+**Monte Carlo and the peer analyst are not:** they stand there too, marked "not approved, decided separately"; no task of the order waits for one of them.
 
 **The owner, 2 January 2027 (D-804), changes the order:** what a company is, then foreign companies at the SEC; then US banks: the engine, the
 page, the valuation; then Europe and the UK, with Lion Finance and TBC Bank at their end; then the rest as before, Korea and the PDF upload
@@ -325,15 +324,14 @@ T14 and T6b stay "not approved, decided separately": nothing of them is built.
 
   Then the exam itself, in the small form first: the owner's press, three companies, the session's points and the owner's. One point below 8
   and nothing is switched on, and the plan says so here with the date. The usage of the first real analysis and of the exam is written here
-  beside the estimates ($6 and $22). (REQ-2839 to REQ-2843; AC-2837 to AC-2840, AC-2851) — verify: `tests/test_companies_method_files.py`,
+  beside the estimates ($6 and $22.50). (REQ-2839 to REQ-2843; AC-2837 to AC-2840, AC-2851) — verify: `tests/test_companies_method_files.py`,
   `tests/test_companies_deep_analysis.py`, `tests/test_companies_exam.py`, `web/e2e/companies-deep-analysis.spec.ts`; the stored exam result
 
-**What the draft reckoned for them** (estimates of 31 December; the costs here are the draft's, the newer ones stand in the specification's §4i, and the place is the one above): T8a one piece, T8b two, T8c two,
+**What the draft reckoned for them** (estimates of 31 December; the costs are those of 2 January, and the place is the one above): T8a one piece, T8b two, T8c two,
 T8d one; T15 seven; T14 two; T6b two. "Deep analysis" and the memo are one piece of work: the team of the specification's §4i
 stands where the first draft had a single analyst's session, so T15 comes before T8c, and T8a's decision record and method files
-are written once for both. The smallest form of the memo: the small form of the specification's §4d and §4i, about $5 of usage
-at list prices for the analysis with its memo, against $7.50 (estimates). If he decides for them, they get places of their own
-behind place 19 and before the PDF upload, in the order T8a, T8b, T15, the exam, T8c, T8d, then T6b, then T14; the owner's
+are written once for both. The smallest form of the memo: the small form of the specification's §4d and §4i, about $7.50 of usage
+at list prices for the analysis with its memo, against $11 (estimates). T6b and T14, if he decides for them, come behind place 19 and before the PDF upload; the owner's
 condition of the intent (28 December 2026) holds for them: no agent of Companies runs before he has read the first Research report.
 
 ## 3. Gates, tests and evals
