@@ -33,23 +33,25 @@ TABLES = {
     "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint", "listings": "name", "list_marks": "company_id",
     "quarters": "value", "filers": "name", "peer_proposals": "name", "peer_choices": "choice", "report_checks": "outcome",
     "measure_names": "short", "kept_valuations": "base", "kept_valuation_names": "name",
+    "traits": "value", "listing_records": "kind",
 }
 VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current", "listings_current", "list_measures",
          "quarters_current", "peer_proposals_current", "peer_choices_current", "measure_names_current", "kept_valuations_list", "kept_valuations_space",
-         "kept_valuations_by_company")
+         "kept_valuations_by_company", "traits_current", "listing_records_current")
 JOB_ADDS = set(TABLES) - {"additions", "document_events", "list_marks", "peer_choices", "kept_valuations", "kept_valuation_names"}
 CHOICES = {"additions": {"ticker", "created_by", "for_comparison"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}, "list_marks": {"company_id", "created_by"},
            "peer_choices": {"company_id", "created_by", "peer_cik", "choice"},
            "kept_valuations": {"company_id", "created_by", "fingerprint", "currency", "price", "price_day", "bear", "base", "bull", "difference", "methods", "depth",
                                "report_source_id", "report_filed", "form_version", "engine_version", "rules_version", "site_version", "request", "result", "beside", "renewed_from", "comparison"},
-           "kept_valuation_names": {"valuation_id", "created_by", "name"}}
+           "kept_valuation_names": {"valuation_id", "created_by", "name"}, "traits": {"company_id", "created_by", "trait", "value"}}
 # what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
        "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}, "listings": {"id", "as_of", "words"},
        "quarters": {"id", "calculated_at"}, "report_checks": {"id", "checked_at"}, "measure_names": {"id", "given_at"},
-       "filers": {"id", "as_of"}, "peer_proposals": {"id", "created_at"}}
+       "filers": {"id", "as_of"}, "peer_proposals": {"id", "created_at"},
+       "traits": {"id", "created_at", "created_by"}, "listing_records": {"id", "as_of"}}
 LINES, MAPPING, RULES = REGISTRY.version[0], 1, 1
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.UTC)
 WAYS = ("sec", "xbrl_org", "pdf")
@@ -223,6 +225,8 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
                         "quarter_start": day("2025-10-01"), "quarter_end": day("2025-12-31"), "basis": "at the quarter's end",
                         "reason": "not enough history", "fingerprint": sha("quarter")})
     put(s, "filers", {"cik": "11", "name": "Invented"})
+    put(s, "traits", {"company_id": company, "trait": "main_country", "value": "GB", "standing": "stands in", "source": "Invented."})
+    put(s, "listing_records", {"cik": "11", "registered_country": "GB", "kind": "bank", "annual_form": "20-F", "structured": True})
     put(s, "peer_proposals", {"company_id": company, "place": 1, "peer_cik": "12", "ticker": "PEER", "name": "Peer", "evidence": "same code", "weak": False, "reason": "Invented."})
     put(s, "readings", {"addition_id": addition, "company_id": company, "started_at": NOW, "ended_at": NOW, "outcome": "stored"})
     put(s, "report_checks", {"company_id": company, "outcome": "nothing new", "newest_id": "0000000001-26-000001", "newest_form": "10-K",
@@ -287,6 +291,7 @@ def test_an_outsider_reads_no_row_and_writes_nothing(s, who: str) -> None:
         s.refused(*insert("industries", {"company_id": company, "created_by": named, "playbook": "retail"}))
         s.refused(*insert("peers", {"company_id": company, "created_by": named, "place": 2, "peer_id": uuid.uuid4()}))
         s.refused(*insert("peer_choices", {"company_id": company, "created_by": named, "peer_cik": "12", "choice": "removed"}))
+        s.refused(*insert("traits", {"company_id": company, "created_by": named, "trait": "kind", "value": "bank"}))
     assert counts(s) == before
 
 
@@ -323,7 +328,7 @@ def test_the_owner_writes_only_his_choices_and_only_in_his_own_name(s) -> None:
             "peers": {"company_id": company, "place": 1, "peer_id": peer}, "list_marks": {"company_id": peer},
             "peer_choices": {"company_id": company, "peer_cik": "12", "choice": "removed"},
             "kept_valuations": {key: value for key, value in kept_row(company, None, "second").items() if key != "created_by"},
-            "kept_valuation_names": {"valuation_id": valuation, "name": "Other"}}
+            "kept_valuation_names": {"valuation_id": valuation, "name": "Other"}, "traits": {"company_id": company, "trait": "main_country", "value": "GE"}}
     for table, row in good.items():
         s.refused(*insert(table, {**row, "created_by": uuid.uuid4()}))
         s.refused(*insert(table, {**row, "created_by": None}))  # not in the system's name either
@@ -401,10 +406,10 @@ def test_the_functions_run_with_no_more_than_the_callers_rights_but_two_and_each
     s.admin()
     found = s.rows("select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'companies'::regnamespace order by p.proname")
     assert [(name, definer, settings) for _, name, definer, settings in found] == [
-        ("delete_kept_valuation", True, ['search_path=""']), ("measure_has_its_figures", False, ['search_path=""']), ("refuse_other_delete", False, ['search_path=""']), ("search_listings", False, ['search_path=""']), ("track_prices", True, ['search_path=""'])]
+        ("delete_kept_valuation", True, ['search_path=""']), ("measure_has_its_figures", False, ['search_path=""']), ("refuse_other_delete", False, ['search_path=""']), ("search_companies", False, ['search_path=""']), ("search_listings", False, ['search_path=""']), ("track_prices", True, ['search_path=""'])]
     for number, name, *_ in found:
         for role in ("anon", "authenticated", "ai_reader", "service_role", JOB):
-            may = (name, role) in {("search_listings", "authenticated"), ("delete_kept_valuation", "authenticated"), ("track_prices", JOB)}
+            may = (name, role) in {("search_companies", "authenticated"), ("search_listings", "authenticated"), ("delete_kept_valuation", "authenticated"), ("track_prices", JOB)}
             assert s.rows("select has_function_privilege(%s, %s::oid, 'EXECUTE')", (role, number)) == [(may,)], (name, role)
     assert s.rows("select pronargs from pg_proc where oid = 'companies.track_prices()'::regprocedure") == [(0,)]
     assert s.rows("select has_any_column_privilege(%s, 'core.series', 'INSERT')", (JOB,)) == [(False,)]

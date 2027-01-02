@@ -16,7 +16,7 @@ from typing import Any
 import psycopg
 import pytest
 
-from ingest.companies import audit, figures, job, measures, sec
+from ingest.companies import audit, figures, industries, job, measures, sec
 from ingest.companies.figures import Document, Figure, accounting_rules, from_sec
 from ingest.companies.measures import Close
 from tests.companies_made_up import MILLION, REGISTRY, day
@@ -306,7 +306,7 @@ def test_a_ticker_with_a_point_is_looked_up_as_the_sec_writes_it(world: World) -
 @pytest.mark.parametrize("code, kind", [("6021", "bank"), ("6331", "insurer"), ("6211", "other"), ("6798", "other"), ("6500", None), ("6794", None),
                                         ("7372", None), ("100", None)])
 def test_a_financial_company_is_told_by_its_industry_code(code: str, kind: str | None) -> None:
-    assert job.financial_kind(code) == kind
+    assert industries.financial_kind(code) == kind
 
 
 def test_a_bank_gets_its_name_and_no_figure(world: World) -> None:
@@ -769,6 +769,7 @@ def start(monkeypatch: pytest.MonkeyPatch, **settings: str) -> None:
     for name in ("SEC_CONTACT", "INGEST_DATABASE_URL", "COMPANIES_REFRESH", "GITHUB_EVENT_PATH"):
         monkeypatch.setenv(name, settings.get(name, ""))
     monkeypatch.setattr(job.peers, "refresh", lambda db, reader, today: None)  # tests/test_companies_peers.py
+    monkeypatch.setattr(job.listings, "records", lambda db, reader: None)  # tests/test_companies_kind.py
 
 
 ADDRESS = "postgresql://invented:hidden@db.invented.example/x"  # gitleaks:allow — made up for these tests, no real address or password

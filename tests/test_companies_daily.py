@@ -302,6 +302,7 @@ def test_only_the_word_check_starts_the_check_and_it_reads_no_ticker(monkeypatch
     monkeypatch.setattr(job.Job, "run", lambda self, refresh, hand=(): done.append("run") or 0)
     monkeypatch.setattr(job.Job, "daily", lambda self: done.append("check") or 0)
     monkeypatch.setattr(job.listings, "refresh", lambda *_: done.append("listings"))
+    monkeypatch.setattr(job.listings, "records", lambda *_: None)  # tests/test_companies_kind.py
     monkeypatch.setattr(job.peers, "refresh", lambda *_: done.append("peers"))
     monkeypatch.setenv("SEC_CONTACT", CONTACT)
     monkeypatch.setenv("INGEST_DATABASE_URL", "postgresql://invented.example/none")

@@ -166,6 +166,29 @@ class Store:
         [(day,)] = self._read("select (max(created_at) at time zone 'utc')::date from companies.peer_proposals where company_id = %s", company)
         return day
 
+    # ── what a company is (kinds.py; supabase/migrations/20270102000100_spec0028_what_a_company_is.sql) ──
+    def has_traits(self) -> bool:
+        """Whether its tables are there and the job may use them: the job can run minutes before the migration is applied."""
+        return len(self._read("select distinct table_name from information_schema.columns where table_schema = 'companies' and table_name in ('traits', 'listing_records')")) == 2
+
+    def traits(self, company: uuid.UUID) -> dict[str, tuple[str | None, str, str]]:
+        """What the rule last found: trait → (value, standing, source). The owner's words are not among them."""
+        return {trait: (value, standing, source) for trait, value, standing, source in self._read(
+            "select distinct on (trait) trait, value, standing, source from companies.traits where company_id = %s and created_by is null"
+            " order by trait, created_at desc, id desc", company)}
+
+    def owners_kind(self, company: uuid.UUID) -> str | None:
+        """The kind the owner chose, which goes before every rule; None: he has not spoken."""
+        return next((value for value, in self._read("select value from companies.traits where company_id = %s and trait = 'kind' and created_by is not null"
+                                                    " order by created_at desc, id desc limit 1", company)), None)
+
+    def without_record(self, source: str, most: int) -> list[str]:
+        """The SEC's numbers of its list whose record was never read for the suggestions, the largest companies first."""
+        return [cik for cik, in self._read(
+            "select n.cik from (select distinct on (l.ticker) l.* from companies.listings l where l.source = %s order by l.ticker, l.as_of desc, l.id desc) n"
+            " where n.listed and not exists (select 1 from companies.listing_records r where r.cik = n.cik)"
+            " group by n.cik order by min(n.list_order), n.cik limit %s", source, most)]
+
     # ── what is stored ──
     def rows(self, table: str, columns: Sequence[str], version: str, value: int) -> list[Row]:
         """The rows of one of the two registries."""

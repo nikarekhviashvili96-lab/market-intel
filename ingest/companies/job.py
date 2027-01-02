@@ -37,10 +37,9 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ingest.companies import audit, daily, industries, listings, measures, own_file, peers, playbooks, quarters, registry, sec, segments
+from ingest.companies import audit, daily, industries, kinds, listings, measures, own_file, peers, playbooks, quarters, registry, sec, segments
 from ingest.companies.figures import (
     CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, numbers_in, until)
-from ingest.companies.industries import financial_kind
 from ingest.companies.prove import MAX_SEGMENT_BYTES, annuals, data_file
 from ingest.companies.prove import names as names_only
 from ingest.companies.store import Asked, Row, Store
@@ -163,6 +162,7 @@ class Job:
     def __init__(self, store: Store, reader: sec.Reader, found: registry.Registry, names: registry.Mapping,
                  now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
         self.store, self.reader, self.registry, self.names, self.now = store, reader, found, names, now
+        self.what: tuple[kinds.Trait, ...] = ()  # what the company being read is
         self.industries = industries.load(found)  # a playbook that is not whole stops the run before the SEC is asked
         self.numbers: dict[str, int] | None = None  # ticker → the SEC's number, asked once in a run
         self.listed: Any = None  # the answer they are from
@@ -348,6 +348,7 @@ class Job:
                 [(company,)] = self.store.add("companies", [{"addition_id": one.addition, "country": "US", "cik": str(cik)}], "id")
             if self.store.details(company, DETAILS) != details:
                 self.store.add("company_details", [{"company_id": company, **details}])
+            self.traits(company)
             self.about = None
             detail = self.figures(company, found, hashlib.sha256(body).hexdigest(), details["ticker"], parts) if found else (
                 BANKS if details["kind"] == "financial" else NOT_COVERED)
@@ -357,6 +358,15 @@ class Job:
             if watch:
                 self.checked(one, watch, daily.NEW_READ, arrived)
         return STORED
+
+    def traits(self, company: uuid.UUID) -> None:
+        """Stores what the rule finds the company to be, where it says something new. The owner's word stands in rows of its own, which the site
+        shows before these whatever is written here (SPEC-0028 REQ-2806)."""
+        if not self.store.has_traits():
+            return
+        there = self.store.traits(company)
+        self.store.add("traits", [{"company_id": company, "trait": one.name, "value": one.value, "standing": one.standing, "source": one.source}
+                                  for one in self.what if there.get(one.name) != (one.value, one.standing, one.source)])
 
     def inputs(self, company: uuid.UUID, details: Row) -> str | None:
         """Stores the ONE document of the company's inputs of the valuation (SPEC-0027 REQ-2703; ingest/valuation_inputs/document.py) when
@@ -412,7 +422,6 @@ class Job:
         """What the company is, its figures where stage 1 calculates with them (REQ-2622), and how many reports were left out for their date."""
         if not record.industry_code:
             raise Refused(NO_INDUSTRY)
-        financial = financial_kind(record.industry_code)
         today = self.now().date()  # in UTC; no place where a report is filed or read is more than a day ahead of it
         found = None
         try:
@@ -420,6 +429,10 @@ class Job:
             rules = accounting_rules(facts)
             if rules is None:
                 raise Refused(" ".join(filter(None, (NO_REPORT, left_out(late)))))
+            self.what = kinds.traits_of(record, str(cik), kinds.accounts_of(facts), rules == "us_gaap")
+            chosen = self.store.owners_kind(one.company) if one.company and self.store.has_traits() else None
+            kind = chosen or next(trait.value for trait in self.what if trait.name == "kind")
+            financial = {kinds.BANK: "bank", kinds.INSURER: "insurer", kinds.OTHER: "other"}.get(kind or "")
             if rules == "us_gaap" and not financial:
                 found = from_sec(facts, cik, self.registry.lines, self.names, today - HISTORY)
         except (KeyError, TypeError, AttributeError):
@@ -741,6 +754,7 @@ def main(words: Sequence[str] = ()) -> int:
                 return one.daily()
             code = one.run(os.environ.get("COMPANIES_REFRESH") == "true", hand)
             fault = listings.refresh(store, reader, one.listed)  # last: a refusal here takes nothing from the companies
+            fault = listings.records(store, reader) or fault
             if fault:
                 print(f"companies: a fault of this code or of the database (the list for the search, {fault}): 1")
             unpeered = peers.refresh(store, reader, dt.datetime.now(dt.UTC).date())  # after the list: a peer is one of its companies
