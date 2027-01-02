@@ -37,8 +37,8 @@ decided separately"; no task of the order waits for one of them.
 **The owner, 2 January 2027 (D-804), changes the order:** what a company is, then foreign companies at the SEC; then US banks: the engine, the
 page, the valuation; then Europe and the UK, with Lion Finance and TBC Bank at their end; then the rest as before, Korea and the PDF upload
 last. Nothing waits for Lion Finance any more. His words, the test companies and what replaces Lion Finance in each check stand in the
-specification, "What the owner changed on 2 January 2027". Before a line is built in T2a and T3, the figures of the eight test companies are
-compared with their printed reports and the differences are shown to him.
+specification, "What the owner changed on 2 January 2027". Before T1 and T2a are built, the figures of the eight test companies are
+compared with their printed reports (T0, part d) and the differences are shown to him.
 
 ## 1. Approach
 
@@ -111,13 +111,13 @@ because their branches touch the same files and are merged in the same row of me
 | 4 | T9d | "Renew" and the comparison | `ingest/valuation/lab.py`, `ingest/valuation/engine.py`, `web/app/companies/lab/`, `tests/test_valuation_renew.py` | T9b, T9c | same branch |
 | C | D-783 C | The moving river | `web/lib/companies/cash-river.ts`, `web/app/companies/CashRiver.tsx`, `web/app/globals.css` | main | no |
 | D | D-784, D-786 | The fresh look at the ten companies, with the eight other companies by the proof way that stores nothing: a table of faults by cause. Repairs that follow from it are branches of their own | none by itself; its repairs are named when the table is there | rows A and C | **yes, row A** (it tests the fallbacks) |
-| 5 | T0 | The proofs: (a) US banks before place 8; (c) the source of Europe and the UK before place 11; (b) is set aside where it is of Lion Finance | one new workflow file, `docs/domain/` | main | no; part (c) waits for the secret |
+| 5 | T0 | The proofs: (a) US banks before place 8; (c) the source of Europe and the UK before place 11; (b) the exchange rates, before place 12; (d) the eight test companies against print, before place 6 | one new workflow file, `docs/domain/` | main | no; part (c) waits for the secret |
 | 6 | T1 | What a company is | a migration, `ingest/companies/industries.py`, `registry.py`, `listings.py`, `web/lib/companies/search.ts`, `list.ts`, `CompanyList.tsx`, `AddCompany.tsx` | main | `list.ts`: **after place 3** |
 | 7 | T2a | The door and foreign companies at the SEC | `ingest/companies/sec.py`, `figures.py`, `store.py`, a new folder for the sources, a new IFRS mapping file beside `us_gaap.json`, `web/lib/companies/load.ts` | T1 | **yes, T1** (the kind and the countries are columns it writes) |
 | 8 | T4 | The banks' engine, alone | a new module in `ingest/valuation/`, the bank's rules in `ingest/valuation_inputs/` (`rules.py`, `settings.json`), `tests/test_valuation_banks.py` | main | **after row A** (`rules.py`, `settings.json`), and after the owner's yes to the rules for a bank's return and growth of loans when its own years give nothing (the table below); built meanwhile |
 | 9 | T3 | The banks' measures and page, proved on JPMorgan Chase and M&T Bank | `ingest/companies/measures.py`, `measures.json`, `playbooks/`, `web/lib/companies/playbooks`, `CompanyView.tsx` | T1, T0 (a) | **yes, place 6**; `CompanyView.tsx`: after place 3 |
 | 10 | T5 | The banks' valuation on the page | `web/app/companies/lab/`, `web/lib/companies/valuation.ts`, `valuation-inputs.ts`, `valuation-service.ts`, the valuation's route | T3, T4, T9 | **yes: places 4, 8 and 9** |
-| 11 | T2 | filings.xbrl.org: Europe and the UK, proved on four large companies and one large European bank; then Lion Finance and TBC Bank | a new module behind the door, the IFRS mapping file, `.github/workflows/companies.yml`, a migration for the confirmed own-name lines | T2a, T3 | **yes, place 7** (the door and the mapping file) **and place 9** (a bank's page) |
+| 11 | T2 | filings.xbrl.org: Europe and the UK, proved on four large companies and one large European bank; then Lion Finance and TBC Bank | a new module behind the door, the IFRS mapping file, `.github/workflows/companies.yml`, a migration for the confirmed own-name lines | T2a, T3, T5 | **yes, place 7** (the door and the mapping file), **place 9** (a bank's page) **and place 10** (BNP Paribas's valuation) |
 | 12 | T6 | Compare and peers for unlike companies | `web/lib/companies/compare.ts`, `peers.ts`, `web/app/companies/compare/`, the rates (`ingest/ecb.py`; a migration only if T0 (b) finds no stored rates) | T3, T2 | yes, places 9 and 11 |
 | 13 | T6a | Peers from the whole world | `web/lib/companies/peers.ts`, `peer-set.ts`, `ingest/companies/peer_score.py`, `tests/db/test_companies_peers.py` | T2a, T6 | **yes, place 12** (`peers.ts`) |
 | 14 | T13 | "How it works", for "Calculation" | a new module beside `ingest/valuation/`, one kept file in `web/lib/`, `web/app/companies/lab/` | main | after place 10 (the lab's files) |
@@ -184,7 +184,7 @@ merging; if two were named out of that order, the later one is renamed before it
 | The contact address for filings.xbrl.org as a secret (answer 2), **if** the SEC's job does not hold it in a form the new job can use; set by him on GitHub, never in the chat | before T0 (c), the first request of a job to that source | T0 (a) and (b), T1, T2a, T4, T9 |
 | His yes to the new table of kept valuations, after its security review | before T9's branch is merged | T0, T1, T4 |
 | His confirmation of a company's main country (answer 3: "confirmed by me once"), on the company's page | in T1, when the table of AC-2806 is shown to him; for each company once, when it is added. Lion Finance alone is confirmed by his approval of the specification (REQ-2807) | nothing is held up: until his press the proposed country is shown and used, marked "not confirmed yet" at the field and at a bank's value (AC-2859) |
-| **His yes to the test companies** and to the differences from their printed reports (D-804, point 4) | before T1 and T2a are built; the banks' differences before T3 | the page of the views; T4 |
+| **His yes to the test companies** and to the differences from their printed reports (D-804, point 4) | before T1 and T2a are built | the page of the views; T4 |
 | His confirmation of own-name lines (BNP Paribas, then Lion Finance: customer loans, cost of risk) | in T2, when the figures stand beside the printed ones | everything that does not need the line |
 | His choice of 0.76 or 1.0 as the Base of a bank outside the US: **set aside** (D-804) | when he wishes; until then 0.76 is Base and 1.0 stands beside it | everything; his choice is one setting changed afterwards |
 | A source for the rates of the lari | before Lion Finance and TBC Bank get a value; until then the page says so | everything |
@@ -222,12 +222,17 @@ the second.
   `web/tests/companies-valuation-kept.test.tsx`, `web/e2e/companies-valuation-library.spec.ts`,
   `web/e2e/companies-valuation-kept.spec.ts`, `web/e2e/companies-valuation-renew.spec.ts`; the owner opens a kept valuation
   after the price has changed
-- [ ] T0 — **Two proofs, on GitHub.** (a) Two or three US banks from the SEC (one large, one regional): which names exist for
+- [ ] T0 — **The proofs.** (a) Two or three US banks from the SEC (one large, one regional): which names exist for
   net interest income, interest-earning assets, deposits, loans, credit losses, CET1 and non-accrual loans, in the figures
-  service and in the report's own data file. The two are JPMorgan Chase and M&T Bank. (b) Is there a source for the lari's rate? **Set aside
-  on 2 January 2027** with the National Bank of Georgia's inflation target; Lion's London close is looked up in T2.
+  service and in the report's own data file. The two are JPMorgan Chase and M&T Bank. The same is asked of HSBC and Santander, and
+  whether their assets by country are there. (b) Are the exchange rates that Compare needs stored already: yen, Taiwan dollar, krone, yuan,
+  Canadian dollar, euro, pound? The lari's interest rate is **set aside on 2 January 2027**; Lion's London close is looked up in T2.
   (c) LVMH, Inditex, Volvo, Tesco and BNP Paribas from filings.xbrl.org at the site's own pace, with the contact address from the
-  secret: does the job get through? Lion Finance and TBC Bank are opened with them. The findings go into `docs/domain/`. If (a)
+  secret: does the job get through? Lion Finance and TBC Bank are opened with them. (d) The eight test
+  companies' last year as the SEC's data gives it, read by a script that stores nothing on the site, beside the printed reports typed in by
+  somebody who has not seen our side; the table of differences goes to the owner. Toyota's year to March 2026 and TSMC's 2025 are not in the
+  SEC's figures service, only in the data file of the report itself, and that server answers only a reader who names a contact: the job on
+  GitHub reads them, with the contact from its secret. The findings go into `docs/domain/`. If (a)
   finds no loans or no deposits, the owner is told before T3 is begun. (REQ-2802, REQ-2808) — verify: the
   two logs, the domain note
 - [ ] T1 — **What a company is.** Group, both countries, sector, currency, rules, kind; the evidence beside each; confirm and
@@ -240,7 +245,8 @@ the second.
   verify: `tests/test_companies_door.py`, `tests/test_companies_foreign.py`; Toyota, SAP, TSMC, Novo Nordisk, Alibaba and Canadian National against print, every difference explained
 - [ ] T2 — **The second source, filings.xbrl.org: Europe and the UK; then Lion Finance and TBC Bank.** After T2a and the US banks. The reader with the contact
   address from the secret, the choice among several reports, the IFRS mapping file, the owner's
-  confirmation of own-name lines, the checks, the page's sentence on what is missing. (REQ-2802 to REQ-2805, REQ-2814,
+  confirmation of own-name lines, the checks, the page's sentence on what is missing. The pound's inflation target is read with its source; BNP
+  Paribas is valued, with the value at a beta of 1.0 beside Base (AC-2809). (REQ-2802 to REQ-2805, REQ-2814,
   REQ-2816; AC-2802 to AC-2805, AC-2814) — verify: `tests/test_companies_other.py`; the comparison with five printed reports (LVMH, Inditex, Volvo, Tesco, BNP Paribas); Lion Finance and TBC Bank with figures, page and the sentence that there is no valuation yet
 - [ ] T2b — **A country's official database**: Korea first ("Korea: yes, later"), when the owner has the key. One module, no change elsewhere. (REQ-2831, REQ-2832) — verify:
   `tests/test_companies_korea.py`; Samsung against print
@@ -249,7 +255,8 @@ the second.
 - [ ] T4 — **The banks' engine, alone.** Residual income in the currency of the bank's accounts, dividends beside it, the
   return falling to the cost of equity by year ten; the cost of equity with beta 0.76 as Base and as a driver, the second value
   at a beta of 1.0 for a bank outside the US, the countries' risk weighed by assets with "other" at the main country's premium;
-  Bear, Base and Bull; warnings. **A suggestion for every input,** from where the specification's §4c says, and a written rule
+  Bear, Base and Bull; warnings; no value where the currency's interest rate has no source (the lari). The euro's inflation target is read with its
+  source here, for Santander's check. **A suggestion for every input,** from where the specification's §4c says, and a written rule
   for each gap named there before the task is called finished. Its formulas are worked a second time by somebody who has not
   seen the code. (REQ-2809, REQ-2810; AC-2809, AC-2810) — verify: `tests/test_valuation_banks.py`
 - [ ] T5 — **The banks' valuation on the page**, with the working and the sliders, beta among them, and for a bank outside the
