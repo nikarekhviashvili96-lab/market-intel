@@ -2,7 +2,7 @@
 id: SPEC-0029
 type: spec
 title: Companies — the page of the views, one calculation with the future seen from history, by analysts and by the owner, side by side, never averaged and never fitted to the price
-status: review
+status: approved
 created: 2027-01-02
 updated: 2027-01-02
 intent: "[[intent]]"
