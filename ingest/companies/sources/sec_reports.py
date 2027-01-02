@@ -14,11 +14,11 @@ class _Sec:
     place, way, words = 1, "sec", "the SEC"
 
     def __init__(self) -> None:
-        self._last: tuple[int, Figures] | None = None  # one company is asked for several years in a row
+        self._last: tuple[Company, Figures] | None = None  # one company is asked for several years in a row; held itself, for a freed object's id comes back
 
     def _all(self, company: Company) -> Figures:
-        if self._last is None or self._last[0] != id(company.collected):
-            self._last = id(company.collected), from_sec(company.collected, company.cik, company.lines, company.names, company.since, company.currency, company.year_end_month)
+        if self._last is None or self._last[0] is not company:
+            self._last = company, from_sec(company.collected, company.cik, company.lines, company.names, company.since, company.currency, company.year_end_month)
         return self._last[1]
 
     def knows(self, company: Company) -> bool:

@@ -2,8 +2,10 @@
 ALWAYS ONE SHARE"; docs/domain/companies-stage-3-sources.md section 7a). Pure functions over a report's cover, its statements and its text.
 
 THE RATIO IS READ, NEVER ASSUMED, ALSO NOT AS 1. It comes from the newest annual report with its quote and place. The cover comes first. A sentence
-of the text counts only for the company itself: one that names the company, or says "our", or, where the cover gives no number and no such sentence
-stands there, one that names nobody. Two places that disagree, or none: no ratio, and the reason. TSMC shows why an ordinary share on the cover
+of the text counts only for the company itself: one that names the company, or says "our" or "the registrant", or says "the Company" of the very shares
+its cover lists (Santander's report calls its former subsidiary in Mexico "the Company" too, and speaks of other shares there). Two places that disagree,
+or none: no ratio, and the reason. A ratio that differs from the report read before it is taken only when the filing states the change with its date, or
+when the next report says it again. TSMC shows why an ordinary share on the cover
 proves nothing: its cover lists "Common Shares" under the ticker of its depositary shares, and only the text says that one stands for five. So an
 ordinary share counts as one only when the whole text was read and speaks of no depositary shares.
 
@@ -17,6 +19,7 @@ from __future__ import annotations
 import codecs
 import datetime as dt
 import html
+import itertools
 import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -48,10 +51,15 @@ IS_ONE = re.compile(rf"{_SECURITY}\b")
 _STANDS_FOR = re.compile(
     rf"\b(?i:represent(?:s|ing)?|equals?|equal\s+to|equivalent\s+to|corresponds?\s+to)\s+(?i:the\s+(?:right|ownership|beneficial)\s+(?:to\s+(?:receive\s+)?|of\s+))?(?i:a\s+)?"
     rf"(?P<n>(?i:{_NUM}))(?:\s+\([0-9]+\))?(?:\s+(?i:of\s+(?:one|a|an)))?(?P<of>(?:\s+[^\s.;,()]+){{0,6}}?)\s+(?i:shares?|stock)\b")
-_EACH = re.compile(rf"\b(?i:each|every|one)\b|\b(?P<many>(?i:{_NUM}))\s+(?:of\s+our\s+)?{_SECURITY}")
+_NO_COUNT = re.compile(r"\b(?:hundreds?|thousands?|dozens?|millions?|billions?|trillions?|m|mn|bn|per\s?cent|percentage|pct)\b|%", re.I)  # after the number: it counts no shares
+_EACH = re.compile(rf"\b(?i:each|every)\b|\b(?i:one)\s+(?i:of\s+(?:our|the)\s+)?(?:[^\s.;,()]+\s+)?{_SECURITY}|\b(?P<many>(?i:{_NUM}))\s+(?:of\s+our\s+)?{_SECURITY}")
 _INCLUDING = re.compile(r"\b(?i:includ(?:ing|es))\s+([0-9]{1,3}(?:,[0-9]{3})+)\s+(?i:treasury\s+shares|own\s+shares|shares\s+held\s+in\s+treasury)")
 _IN_CAPITAL = re.compile(r"\b(?i:divided\s+into|represented\s+by|consist(?:s|ing|ed)\s+of)\s+([0-9]{1,3}(?:,[0-9]{3})+)\b")
-_OUR = re.compile(r"\b(?i:our|the\s+registrant)\b")
+_OUR = re.compile(r"\b(?i:our|we|the\s+registrant)\b")
+_THE_COMPANY = re.compile(r"\b(?i:the)\s+Company\b")
+_CHANGED, _RATIO = re.compile(r"\b(?:chang|adjust|revis)\w*", re.I), re.compile(r"\bratio\b", re.I)
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
+_A_DATE = re.compile(rf"\b(?:(?P<m>{'|'.join(_MONTHS)})\s+(?P<d>[0-9]{{1,2}}),?|(?P<d2>[0-9]{{1,2}})\s+(?P<m2>{'|'.join(_MONTHS)}),?)\s+(?P<y>[0-9]{{4}})\b", re.I)
 _BLOCK = re.compile(r"</?(?:p|div|tr|td|th|br|li|h[1-6]|table)\b[^>]*>", re.I)
 _TAG = re.compile(r"<[^>]*>")
 _HEAD, _HEAD_ENDS = re.compile(r"<ix:header\b", re.I), re.compile(r"</ix:header\s*>", re.I)
@@ -70,6 +78,16 @@ class Said:
     quote: str
     place: str
     own: bool = True  # it speaks of the company itself
+    of: str = ""  # where it says "the Company" and nothing surer: the shares it speaks of ("common shares")
+
+
+@dataclass(frozen=True)
+class Change:
+    """A sentence of the company that says its ratio was changed, from what, to what and when."""
+
+    before: Decimal
+    after: Decimal
+    day: dt.date
 
 
 @dataclass(frozen=True)
@@ -80,6 +98,7 @@ class Text:
     speaks_of_depositary: bool = False
     own_in_cover: Decimal | None = None  # "Including 60,945,184 treasury shares", on the cover
     in_capital: frozenset[Decimal] = frozenset()  # counts the capital is divided into: they hold the company's own shares
+    changes: tuple[Change, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -91,6 +110,7 @@ class Security:
     quote: str = ""
     place: str = ""
     why: str = ""
+    read: Decimal | None = None  # what the report says, where that was not accepted
 
     @property
     def line(self) -> str:
@@ -149,24 +169,47 @@ def read_text(body: bytes | Iterable[bytes], name: str) -> Text:
     """Every sentence of a report that says what a depositary share stands for. `name`: the company's, to tell its own sentences from another's."""
     own = [re.compile(rf"\b{re.escape(word)}\b", re.I) for word in re.findall(r"[^\W\d_]{3,}", name) if word.casefold() not in _COMMON]
     said: dict[tuple[Decimal, str], Said] = {}
+    changes: dict[Change, None] = {}
     speaks, including, capital = False, None, set()
     before, at = "", 0  # the letters before `before`
     for piece in passages(body):
         text = f"{before} {piece}" if before else piece
         speaks = speaks or IS_ONE.search(text) is not None
-        for found in _STANDS_FOR.finditer(text):
-            one = _said(text, found, own, ON_COVER if at + found.start() < COVER_LETTERS else IN_TEXT)
+        numbers = list(_STANDS_FOR.finditer(text))
+        told = set()  # the numbers inside a statement of a change: neither is a statement of the ratio
+        for first, second in itertools.pairwise(numbers):
+            if change := _change(text, first, second, own):
+                changes[change] = None
+                told |= {first.start(), second.start()}
+        for found in numbers:
+            one = None if found.start() in told else _said(text, found, own, ON_COVER if at + found.start() < COVER_LETTERS else IN_TEXT)
             if one:
                 said.setdefault((one.shares, one.quote[:60]), one)
         if at < COVER_LETTERS and including is None and (mark := _INCLUDING.search(text[:COVER_LETTERS - at])):
             including = _number(mark[1])
         capital |= {_number(mark[1]) for mark in _IN_CAPITAL.finditer(text)}
         before, at = text[-_TAIL:], at + max(0, len(text) - _TAIL)
-    return Text(tuple(said.values()), speaks, including, frozenset(capital))
+    return Text(tuple(said.values()), speaks, including, frozenset(capital), tuple(changes))
 
 
 def _number(text: str) -> Decimal:
     return Decimal(text.replace(",", ""))
+
+
+def _change(text: str, first: re.Match[str], second: re.Match[str], own: Sequence[re.Pattern[str]]) -> Change | None:
+    """"On this day the ratio of our ADSs was changed from one ADS representing five shares to one ADS representing ten": the whole of it in one sentence."""
+    back, between = re.split(r"[.;]\s", text[max(0, first.start() - _TAIL):first.start()])[-1], text[first.end():second.start()]
+    if re.search(r"[.;]\s", between) or not re.search(r"\bfrom\b", back, re.I) or not re.match(r"[^.;]{0,40}?\bto\b", between, re.I):
+        return None
+    sentence = f"{back}{text[first.start():second.end()]}{re.split(r'[.;] ', text[second.end():second.end() + _ON])[0]}"
+    days = {(int(one["y"]), _MONTHS.index((one["m"] or one["m2"]).casefold()) + 1, int(one["d"] or one["d2"])) for one in _A_DATE.finditer(sentence)}
+    before, after = (_said(text, one, own, IN_TEXT) for one in (first, second))
+    if not (_CHANGED.search(back) and _RATIO.search(sentence) and len(days) == 1 and before and after and (_OUR.search(sentence) or any(word.search(sentence) for word in own))):
+        return None
+    try:
+        return Change(before.shares, after.shares, dt.date(*days.pop()))
+    except ValueError:  # no day of the calendar
+        return None
 
 
 def _said(text: str, found: re.Match[str], own: Sequence[re.Pattern[str]], place: str) -> Said | None:
@@ -175,7 +218,7 @@ def _said(text: str, found: re.Match[str], own: Sequence[re.Pattern[str]], place
     back = text[start:found.start()]
     cut = max((mark.end() for mark in re.finditer(r"[.;]\s|\bCDIs?\b", back)), default=0)
     back = back[cut:]
-    if not IS_ONE.search(back):
+    if not IS_ONE.search(back) or _NO_COUNT.search(found["of"]):
         return None
     each = None
     for each in _EACH.finditer(back):  # the nearest one before the number
@@ -192,7 +235,8 @@ def _said(text: str, found: re.Match[str], own: Sequence[re.Pattern[str]], place
     sentence = f"{back}{found[0]}{after}"
     mine = bool(_OUR.search(sentence)) or any(word.search(sentence) for word in own)
     whole = back if start == 0 or cut else back.partition(" ")[2]  # never from the middle of a word
-    return Said(Decimal(plain(shares.quantize(Decimal("1e-12")))), sec.plain(f"{whole}{found[0]}")[-QUOTE:], place, mine)
+    of = " ".join(found[0][found.start("of") - found.start():].casefold().split()) if not mine and _THE_COMPANY.search(sentence) else ""
+    return Said(Decimal(plain(shares.quantize(Decimal("1e-12")))), sec.plain(f"{whole}{found[0]}")[-QUOTE:], place, mine, of)
 
 
 def _value(text: str) -> Decimal | None:
@@ -212,9 +256,10 @@ def security_of(filed: Filed, text: Text | None, ticker: str) -> Security:
         return Security(None, None, why=NOT_LISTED)
     cover = [one for title in titles for found in _STANDS_FOR.finditer(title) if (one := _said(title, found, (), ON_COVER))]
     cover = [Said(one.shares, title[:QUOTE], ON_COVER) for one in cover for title in titles if one.quote[-40:] in title]
-    printed = [one for one in text.said if one.own] if text else []
+    listed = [" ".join(title.casefold().split()) for title in filed.of_class("Security12bTitle").values()]
+    printed = [one for one in text.said if one.own or " " in one.of and any(one.of in title for title in listed)] if text else []
     first = [*cover, *(one for one in printed if one.place == ON_COVER)]
-    said = [*first, *(one for one in printed if one.place == IN_TEXT)] or [*(text.said if text else ())]
+    said = [*first, *(one for one in printed if one.place == IN_TEXT)]
     if said:
         if len({one.shares for one in said}) > 1:
             other = next(one for one in said if one.shares != said[0].shares)
@@ -229,11 +274,15 @@ def security_of(filed: Filed, text: Text | None, ticker: str) -> Security:
     return Security(Decimal(1), False, titles[0][:QUOTE], ON_COVER)
 
 
-def across(newest: Security, before: Decimal | None) -> Security:
-    """The newest report's ratio beside that of the report read before it: two filings that disagree give none."""
+def across(newest: Security, before: Decimal | None, changes: Sequence[Change] = (), filed_on: dt.date | None = None) -> Security:
+    """The newest report's ratio beside what the report read before it says, accepted or not: two filings that disagree give none, unless the newest states
+    that very change, in force when it was filed. So a real change closes the market value until the next report at the longest."""
     if newest.shares is None or before is None or newest.shares == before:
         return newest
-    return Security(None, newest.depositary, newest.quote, newest.place, f"{TWO_FILINGS}: {plain(newest.shares)} in the newest, {plain(before)} in the one before")
+    if filed_on and any((one.before, one.after) == (before, newest.shares) and one.day <= filed_on for one in changes):
+        return newest
+    return Security(None, newest.depositary, newest.quote, newest.place, f"{TWO_FILINGS}: {plain(newest.shares)} in the newest, {plain(before)} in the one before",
+                    newest.shares)
 
 
 def _letters(ticker: str) -> str:
@@ -316,7 +365,7 @@ def _without_own(value: Decimal, day: dt.date | None, place: str, notes: tuple[s
 
 def _own(filed: Filed, day: dt.date | None) -> Decimal | None:
     for tag in (*_OWN_TAGS, *_OUTSTANDING):
-        for (end, members), value in filed.counts(tag).items():
+        for (end, members), value in sorted(filed.counts(tag).items(), key=lambda row: len(row[0][1])):  # the whole before a part of it
             if end == day and value > 0 and (any(member == _OWN_MEMBER for _, member in members) or tag in _OWN_TAGS and not members):
                 return value
     return None

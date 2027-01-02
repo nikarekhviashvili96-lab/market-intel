@@ -12,7 +12,7 @@ import pytest
 from ingest.companies import depositary, filed, foreign, job, measures, peers, sec
 from ingest.companies.figures import Document, Figure, Figures
 from ingest.companies.measures import Close, PriceOf
-from tests.companies_foreign_made_up import ADS, COVERS, NUMBER, collected, cover, data_file, page, put, words, year_facts
+from tests.companies_foreign_made_up import ADS, COVERS, NUMBER, SUBSIDIARY, collected, cover, data_file, page, put, words, year_facts
 from tests.companies_foreign_made_up import shares as count_of_shares
 from tests.companies_made_up import REGISTRY
 from tests.companies_stand_ins import NAMES, Memory, Sec
@@ -27,6 +27,9 @@ def read(ticker: str) -> tuple[depositary.Security, depositary.Count]:
     return depositary.security_of(own, said, ticker), depositary.count_of(own, said)
 
 
+# By hand, the counts: TM, TSM, BABA as printed; NVO 1,074,872,000 A + 3,390,128,000 B = 4,465,000,000 less 21,000,000 own; SAP 1,228,504,232 less 60,945,184
+# own; HSBC 17,175,239,862 less 35,354,337 own shares held = 17,139,885,525; SAN 14,689,319,502 less 11,077,291 = 14,678,242,211.
+# By hand, HSBC: 17,139,885,525 ÷ 5 × 80 = 274,238,168,400 dollars. SAN: 14,678,242,211 × 11 = 161,460,664,321 dollars.
 # By hand: market value = price × (shares ÷ shares in one); price to earnings = market value ÷ (net income × rate). Net income as printed in the reports of
 # 2026, in millions; the prices and rates are invented round numbers.
 HAND = [  # ticker, in one, quote, shares, price, currency, rate, net income, market value, price to earnings
@@ -77,7 +80,9 @@ def test_the_number_is_read_in_words_digits_and_fractions(sentence: str, shares:
 
 @pytest.mark.parametrize("sentence", [
     "Shareholders representing 5 percent of our ADSs may call a meeting.", "There were 10 common shares, represented by 2 ADSs.", "Each CDI represents one share.",
-    "Each ordinary share represents one vote.", "ADSs are deposited. Each unit represents five shares.", "Holders of ADSs representing 1% of the shares"])
+    "Each ordinary share represents one vote.", "ADSs are deposited. Each unit represents five shares.", "Holders of ADSs representing 1% of the shares",
+    "We sold one tranche of ADSs representing 20 million ordinary shares.", "One of them holds ADSs representing 5 percent of our shares.", "Each holder of ADSs representing 5 per cent of our shares",
+    "Every ADS offering represented two billion shares.", "each ADS holder representing 10 thousand shares", "One ADS programme represents three hundred shares."])
 def test_other_sentences_give_no_number(sentence: str) -> None:
     assert depositary.read_text(page(sentence), "Invented").said == ()
 
@@ -99,6 +104,34 @@ def test_two_places_that_disagree_give_none_and_another_companys_sentence_does_n
     both = security(cover(), "Each of our ADSs represents ten ordinary shares.")
     assert both.shares is None and depositary.TWO_PLACES in both.why and "five" in both.why and "ten" in both.why
     assert security(cover(), "The ADSs of Elsewhere (each ADS represents ten shares) were sold.").shares == 5
+
+
+def test_a_sentence_counts_only_for_the_company_itself_and_nothing_stands_in_for_it() -> None:
+    assert security(cover(ADS), "Each ADS represents ten shares.").why == depositary.NOT_FOUND  # it names nobody
+    # "the Company" is the report's own only where it speaks of the shares the cover lists: TSMC's sentence does, Santander's of its former subsidiary does not
+    assert security(cover(ADS), SUBSIDIARY).shares is None
+    assert security(cover(), SUBSIDIARY).shares == 5 and depositary.read_text(page(SUBSIDIARY), "Invented Works").said[0].own is False
+    told = "The common shares of the Company include those held as ADSs (each ADS represents five (5) common shares)."
+    assert security(cover("Common Shares"), told).shares == 5
+    assert security(cover("Shares of Capital Stock"), told).shares is None
+
+
+CHANGE = ("Effective January 22, 2026, the ratio of our ADSs to ordinary shares was changed from one ADS representing five ordinary shares to one ADS representing ten ordinary shares.")
+
+
+@pytest.mark.parametrize("sentence, before, after", [
+    (CHANGE, 5, 10), ("On 22 January 2026 we adjusted the ADS ratio from each ADS representing five ordinary shares to each ADS representing ten ordinary shares.", 5, 10)])
+def test_a_change_the_filing_states_with_its_date_is_accepted(sentence: str, before: int, after: int) -> None:
+    text = depositary.read_text(page(sentence), "Invented Works")
+    [one] = text.changes
+    assert (one.before, one.after, one.day) == (before, after, day("2026-01-22")) and text.said == ()
+    newest = security(cover(f"{ADS}, each representing ten ordinary shares"), sentence)
+    assert newest.shares == 10
+    assert depositary.across(newest, D(5), text.changes, day("2026-03-01")) == newest
+    assert depositary.across(newest, D(8), text.changes, day("2026-03-01")).shares is None  # another change than the one that is stated
+    assert depositary.across(newest, D(5), text.changes, day("2026-01-21")).shares is None  # not yet in force when it was filed
+    assert depositary.read_text(page(sentence.replace("22", "").replace("2026", "")), "Invented Works").changes == ()  # without its date
+    assert depositary.read_text(page(sentence.replace("our", "its").replace("we ", "it ")), "Invented Works").changes == ()  # of nobody named
 
 
 def test_two_filings_that_disagree_give_none() -> None:
@@ -174,11 +207,27 @@ def test_a_newer_report_with_another_ratio_gives_none() -> None:
     world.run()
     [stored] = world.db.tables["companies"]
     newer = "0000000011-26-000077"
-    put(world.sec, data=data_file([*cover(f"{ADS}, each representing ten ordinary shares"), *year_facts()]), text=page(), facts=collected(cover()[-2:]), number=newer, filed="2026-06-01")
-    world.run(refresh=True)
+    file(world, "ten", newer, "2026-06-01")
     row = world.db.foreign(stored["id"])[0]
     assert row["report_id"] == newer != NUMBER and row["shares_in_one"] is None and depositary.TWO_FILINGS in row["line"]
-    assert world.result("market_value")["value"] is None
+    assert world.result("market_value")["value"] is None and row["shares_read"] == 10  # what was read is kept beside the refusal
+    # the next report says the same: the change was real, and the market value is back
+    file(world, "ten", "0000000011-26-000099", "2026-09-01")
+    assert world.db.foreign(stored["id"])[0]["shares_in_one"] == 10 and world.result("market_value")["value"] == 200000000  # 20 × 100 million ÷ 10
+
+
+def file(world: World, number: str, report: str, filed_on: str, *sentences: str) -> None:
+    """A later annual report of the invented company, and the reading of it."""
+    put(world.sec, data=data_file([*cover(f"{ADS}, each representing {number} ordinary shares"), *year_facts()]), text=page(*sentences), facts=collected(cover()[-2:]), number=report,
+        filed=filed_on)
+    world.run(refresh=True)
+
+
+def test_a_newer_report_that_states_the_change_with_its_date_is_accepted_at_once() -> None:
+    world = World(cover())
+    world.run()
+    file(world, "ten", "0000000011-26-000077", "2026-06-01", CHANGE)
+    assert world.result("market_value")["value"] == 200000000
 
 
 def test_before_the_table_is_there_the_company_is_read_all_the_same() -> None:

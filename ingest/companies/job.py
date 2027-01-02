@@ -438,8 +438,8 @@ class Job:
         if newest is None:
             return facts, None
         before = self.store.foreign(company) if company and self.store.has_foreign() else []
-        ratio = next((row["shares_in_one"] for row in before if row["report_id"] != newest.number and row["report_filed"] <= newest.filed
-                      and row["shares_in_one"] is not None), None)
+        ratio = next((row["shares_read"] for row in before if row["report_id"] != newest.number and row["report_filed"] <= newest.filed
+                      and row["shares_read"] is not None), None)
         self.foreign, facts = foreign.read(
             newest, facts, cik, record.name, ticker, ratio, {*self.ifrs_names.tags_of_all, *self.us_names.tags_of_all},
             lambda: self.data_file(cik, newest.number, newest.document), lambda: self.reader.get(sec.report_file(cik, newest.number, newest.document)))

@@ -1,5 +1,5 @@
-"""Small data files and pages of annual reports from other countries, for the tests. The cut-outs of the real ones (COVERS, SAID) hold only the cover's words
-on its shares, the counts of shares and the one sentence on the depositary share, typed from the filed reports of 2026; everything else is invented."""
+"""Small data files and pages of annual reports from other countries, for the tests. The cut-outs of the real ones (COVERS) hold only the cover's words
+on its shares, the counts of shares and the sentences on them, copied from the filed reports of 2026; everything else is invented."""
 
 from __future__ import annotations
 
@@ -62,49 +62,78 @@ def page(*sentences: str, cover: str = "Annual report") -> bytes:
 
 
 # ── cut-outs of the filed reports ──────────────────────────────────────────────────────────────────────────────────
-_CLASS, _ADR, _ORDINARY = "us-gaap:StatementClassOfStockAxis", "dei:AdrMember", "us-gaap:CommonStockMember"
-OWN = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:TreasurySharesMember")
-ISSUED = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:IssuedCapitalMember")
+# Banco Santander's report on its former subsidiary in Mexico, which it calls "the Company" there
+SUBSIDIARY = ("On November 30, 2022, an Extraordinary Shareholders' Meeting of Banco Santander México, was held at which it was approved (a) to cancel the registration of all of the shares"
+              " representing the capital stock of the Company in the National Securities Registry (RNV) maintained by the National Banking and Securities Commission and to delist them from"
+              " the Mexican Stock Exchange (Bolsa Mexicana de Valores, S.A.B. de C.V.), and (b) delist the American Depositary Shares (each representing five series 'B' shares of the"
+              " Company) from the New York Stock Exchange and delist the Company's series 'B' shares and such American Depositary Shares from registration with the US Securities and"
+              " Exchange Commission; and (c) to conduct certain tender offers for the series 'B' shares.")
 ADS = "American Depositary Shares"
+_CLASS, _EQUITY = "ifrs-full:ClassesOfShareCapitalAxis", "ifrs-full:ComponentsOfEquityAxis"
+_ADR, _ORDINARY, _ISSUED, _OWN = "dei:AdrMember", "ifrs-full:OrdinarySharesMember", "ifrs-full:IssuedCapitalMember", "ifrs-full:TreasurySharesMember"
+_STANDING = "ifrs-full:NumberOfSharesOutstanding"
 
 
-def _listed(title: str, ticker: str, of: str = _ADR) -> list[Fact]:
-    return [words("Security12bTitle", title, of=of), words("TradingSymbol", ticker, of=of)]
+def _listed(title: str, ticker: str = "", of: str = "", axis: str = _CLASS, day: str = "2025-12-31") -> list[Fact]:
+    """A security on the cover, as the filed file gives it: for its class of shares, or for none where the cover lists one security only."""
+    members = {axis: of} if of else {}
+    rows = [("dei:Security12bTitle", title, None, "2025-01-01", day, members, "")]
+    return [*rows, ("dei:TradingSymbol", ticker, None, "2025-01-01", day, members, "")] if ticker else rows
 
 
-# ticker → (the company's name, the facts of its cover and notes, its text)
+# ticker → (the company's name in the SEC's record, the facts of its cover and notes, its text). Every fact has the name, the members (a company's own
+# under the prefix "inv") and the number of the filed data file, and every sentence stands so in the filed report, cut at its ends alone.
 COVERS: dict[str, tuple[str, list[Fact], bytes]] = {
-    "TM": ("TOYOTA MOTOR CORP/", [*_listed(ADS, "TM"), *_listed("Common Stock", "TM", _ORDINARY)[:1], shares(COUNT, "13033931974", "2026-03-31"),
-                                  shares("ifrs-full:NumberOfSharesIssued", "15794987460", "2026-03-31"), shares("ifrs-full:NumberOfSharesOutstanding", "13033384000", "2026-03-31")],
-           page("Toyota’s ADSs, each representing ten shares, have been listed on the New York Stock Exchange.",
-                cover="<td>American Depositary Shares*</td><p>* Each American Depositary Share representing ten shares of the registrant’s Common Stock.</p>")),
-    "TSM": ("TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD", [*_listed("Common Shares, par value NT$10.00 each", "TSM", _ORDINARY), shares(COUNT, "25932524521"),
-                                                          shares("ifrs-full:NumberOfSharesOutstanding", "25932500000", "2025-12-31", *ISSUED),
-                                                          shares("ifrs-full:NumberOfSharesOutstanding", "5313600000", "2025-12-31", "ifrs-full:ClassesOfOrdinarySharesAxis",
-                                                                 "ifrs-full:OrdinarySharesMember")],
-            page("The number was calculated by including both common shares and shares held in the form of ADSs (each ADS represents five (5) common shares).",
-                 "There were 5,313,450,863 common shares, represented by 1,062,690,167 ADSs.")),
-    "BABA": ("Alibaba Group Holding Ltd", [*_listed(f"{ADS}, each representing eight Ordinary Shares", "BABA"), shares(COUNT, "1858037427", "2026-03-31"),
-                                           shares("us-gaap:CommonStockSharesOutstanding", "18580374278", "2026-03-31")], page("Each ADS represents eight Shares.")),
-    "NVO": ("NOVO NORDISK A S", [*_listed("American Depositary Receipts, each representing one B Share", "NVO"),
-                                 shares(COUNT, "1074872000", "2025-12-31", _CLASS, "inv:AShares"), shares(COUNT, "3390128000", "2025-12-31", _CLASS, "inv:BShares"),
-                                 shares("ifrs-full:NumberOfSharesOutstanding", "4444000000"), shares("ifrs-full:NumberOfSharesOutstanding", "4465000000", "2025-12-31", *ISSUED),
-                                 shares("ifrs-full:NumberOfSharesOutstanding", "21000000", "2025-12-31", *OWN)],
-            page("Each ADR represents one deposited Novo Nordisk B share.")),
-    "SAP": ("SAP SE", [*_listed(f"{ADS}, each Representing one Ordinary Share, without nominal value", "SAP"), *_listed("Ordinary Shares, without nominal value", "SAP", _ORDINARY),
-                       shares(COUNT, "1228504232"), shares("ifrs-full:NumberOfSharesIssued", "1229000000"), shares("ifrs-full:NumberOfTreasurySharesHeld", "61000000")],
+    "TM": ("TOYOTA MOTOR CORP/", [*_listed(ADS, "TM", _ADR, day="2026-03-31"), *_listed("Common Stock", "", _ORDINARY, day="2026-03-31"), shares(COUNT, "13033931974", "2026-03-31"),
+                                  shares("ifrs-full:NumberOfSharesIssued", "15794987460", "2026-03-31", _CLASS, _ORDINARY), shares(_STANDING, "13033384000", "2026-03-31")],
+           page("Toyota’s ADSs, each representing ten shares of Toyota common stock, are listed on the New York Stock Exchange, or NYSE, under the ticker symbol “TM.”",
+                "Since September 29, 1999, American Depositary Shares, each equal to ten shares of Toyota’s common stock, have been traded and listed on the New York Stock Exchange"
+                " through a sponsored ADS facility operated by The Bank of New York Mellon, as Depositary.",
+                cover="<p>* Each American Depositary Share representing ten shares of the registrant’s Common Stock.</p>")),
+    "TSM": ("TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD", [
+        *_listed("Common Shares", "TSM"), shares(COUNT, "25932524521"), shares("ifrs-full:NumberOfSharesIssuedAndFullyPaid", "25932500000"),
+        shares(_STANDING, "25932500000", "2025-12-31", _EQUITY, _ISSUED), shares(_STANDING, "5313600000", "2025-12-31", _CLASS, _ORDINARY),
+        shares(_STANDING, "1062700000", "2025-12-31", _CLASS, "inv:AmericanDepositorySharesMember")],
+            page("The percentage of shares held by each individual as to the total outstanding common shares of the Company was calculated by including both common shares and shares"
+                 " held in the form of ADSs (each ADS represents five (5) common shares) held by such individuals.",
+                 "As of February 28, 2026, 5,313,450,863 common shares, represented by 1,062,690,167 ADSs, were registered in the name of a nominee of Citibank, N.A.,"
+                 " the depositary under our ADS deposit agreement.")),
+    "BABA": ("Alibaba Group Holding Ltd", [
+        *_listed(f"{ADS}, each representing eight Ordinary Shares", "BABA", _ADR, "us-gaap:StatementClassOfStockAxis", "2026-03-31"), shares(COUNT, "1858037427", "2026-03-31"),
+        shares("us-gaap:CommonStockSharesIssued", "18580374278", "2026-03-31"), shares("us-gaap:CommonStockSharesOutstanding", "18580374278", "2026-03-31"),
+        shares("us-gaap:CommonStockSharesOutstanding", "18580374278", "2026-03-31", "us-gaap:StatementEquityComponentsAxis", "us-gaap:CommonStockMember")],
+             page("Our ADSs have been listed on the NYSE since September 19, 2014 under the symbol “BABA.” Each ADS represents eight Shares.")),
+    "NVO": ("NOVO NORDISK A S", [
+        *_listed("American Depositary Receipts, each representing one B Share", "NVO", "inv:AmericanDepositaryReceiptsMember"),
+        *_listed("B shares, nominal value DKK 0.10 each", "", "inv:BShareCapitalMember"), shares(COUNT, "1074872000", "2025-12-31", _CLASS, "inv:AShareCapitalMember"),
+        shares(COUNT, "3390128000", "2025-12-31", _CLASS, "inv:BShareCapitalMember"), shares(_STANDING, "4444000000"),
+        shares(_STANDING, "4465000000", "2025-12-31", _CLASS, _ISSUED), shares(_STANDING, "21000000", "2025-12-31", _CLASS, _OWN),
+        shares(_STANDING, "1075000000", "2025-12-31", _CLASS, "inv:AShareCapitalMember"), shares(_STANDING, "3390000000", "2025-12-31", _CLASS, "inv:BShareCapitalMember")],
+            page("Each ADR represents one deposited Novo Nordisk B share. One ADR carries the same voting rights as one Novo Nordisk B share.")),
+    "SAP": ("SAP SE", [
+        *_listed(f"{ADS}, each Representing one Ordinary Share, without nominal value", "SAP", "inv:AmericanDepositarySharesMember"),
+        *_listed("Ordinary Shares, without nominal value", "SAP", _ORDINARY), shares(COUNT, "1228504232"), shares("ifrs-full:NumberOfSharesIssued", "1229000000"),
+        shares("ifrs-full:NumberOfSharesIssuedAndFullyPaid", "1229000000", "2025-12-31", _EQUITY, _ISSUED),
+        shares("ifrs-full:NumberOfTreasurySharesHeld", "61000000", "2025-12-31", _EQUITY, _OWN)],
             page("One SAP ADR currently represents one SAP SE ordinary share.",
-                 cover="Ordinary Shares, without nominal value: 1,228,504,232 (as of December 31, 2025). Including 60,945,184 treasury shares.")),
-    "HSBC": ("HSBC HOLDINGS PLC", [*_listed(f"{ADS}, each representing 5 Ordinary Shares of nominal value US$0.50 each", "HSBC"),
-                                   *_listed("Ordinary Shares, nominal value US$0.50 each", "HSBC", _ORDINARY), shares(COUNT, "17175239862"),
-                                   shares("ifrs-full:NumberOfSharesIssued", "17175239862"), shares("ifrs-full:NumberOfSharesOutstanding", "35354337", "2025-12-31", *OWN)],
-             page("The capital is divided into 17,175,239,862 ordinary shares.", "Each ADS represents five HSBC Holdings ordinary shares.")),
-    "SAN": ("Banco Santander, S.A.", [*_listed(f"{ADS}, each representing the right to receive one Share of Capital Stock of Banco Santander, S.A., par value euro 0.50 each", "SAN"),
-                                      shares(COUNT, "14689319502"), shares("ifrs-full:NumberOfSharesIssued", "14689319502"),
-                                      shares("ifrs-full:NumberOfSharesOutstanding", "11077291", "2025-12-31", *OWN)],
-            page("Our share capital is represented by 14,689,319,502 shares.", "Each ADS represents the right to receive one of our shares.",
-                 "To delist the American Depositary Shares (each representing five series 'B' shares of the Company) of the subsidiary in Mexico.")),
-    "CNI": ("CANADIAN NATIONAL RAILWAY CO", [*_listed("Common     shares", "CNI", _ORDINARY), shares(COUNT, "614433951")], page("The common shares are listed in Toronto and New York.")),
+                 cover="<p>Ordinary Shares, without nominal value: 1,228,504,232 (as of December 31, 2025)**</p><p>** Including 60,945,184 treasury shares.</p>")),
+    "HSBC": ("HSBC HOLDINGS PLC", [
+        *_listed(f"{ADS}, each representing 5 Ordinary Shares of nominal value US$0.50 each (US4042804066)", "HSBC", "inv:AmericanDepositorySharesMember"),
+        *_listed("Ordinary Shares, nominal value US$0.50 each (GB0005405286)", "HSBC", _ORDINARY), shares(COUNT, "17175239862"),
+        shares(_STANDING, "17175239862", "2025-12-31", _CLASS, _ORDINARY),
+        (_STANDING, "35354337", "shares", None, "2025-12-31", {_EQUITY: _OWN, "dei:LegalEntityAxis": "inv:HSBCHoldingsMember"}, "0")],
+             page("The nominal value of HSBC Holdings’ issued share capital paid up at 31 December 2025 was $8,587,619,931 divided into 17,175,239,862 ordinary shares of $0.50 each"
+                  " and one non-cumulative preference share of £0.01.", "At 31 December 2025, retained earnings included 35,354,337 own shares held.",
+                  "Each ADS represents five HSBC Holdings ordinary shares.")),
+    "SAN": ("Banco Santander, S.A.", [
+        *_listed(f"{ADS}, each representing the right to receive one Share of Capital Stock of Banco Santander, S.A., par value euro 0.50 each", "SAN",
+                 "inv:ADRAmericanDepositaryReceiptMember"),
+        *_listed("Shares of Capital Stock of Banco Santander, S.A., par value euro 0.50 each", "", _ORDINARY), shares(COUNT, "14689319502"), shares(_STANDING, "14689319502"),
+        shares(_STANDING, "11077291", "2025-12-31", _EQUITY, _OWN)],
+            page("As at 31 December 2025, Banco Santander's share capital amounted to EUR 7,344,659,751, divided into 14,689,319,502 shares.", "Each ADS represents one of our shares and is"
+                 " evidenced by an American Depositary Receipt or 'ADR.'", SUBSIDIARY)),
+    "CNI": ("CANADIAN NATIONAL RAILWAY CO", [*_listed("Common     shares", "CNI"), shares(COUNT, "614433951")],
+            page(cover="At December 31, 2025, 614,433,951 common shares were issued and outstanding.")),
 }
 
 

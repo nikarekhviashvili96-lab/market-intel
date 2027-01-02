@@ -73,7 +73,7 @@ class Report:
         return {"report_id": self.of.number, "report_form": self.of.form, "report_filed": self.of.filed,
                 "report_end": self.year_end if self.year_end and self.year_end <= self.of.filed else None,
                 "figures_read": not self.why, "figures_why": self.why[:1000] or None, "ticker": self.ticker[:20], "depositary": one.depositary,
-                "shares_in_one": one.shares, "line": one.line[:1000], "quote": one.quote or None, "place": one.place or None,
+                "shares_in_one": one.shares, "shares_read": one.read if one.shares is None else one.shares, "line": one.line[:1000], "quote": one.quote or None, "place": one.place or None,
                 "shares": count.value if count.day else None, "shares_day": count.day, "shares_place": count.place or None,
                 "shares_notes": [*count.notes, *([f"{count.why}"] if count.why else [])]}
 
@@ -101,8 +101,8 @@ class Report:
 
 def read(of: Newest, facts: Any, cik: int, name: str, ticker: str, before: Decimal | None, tags: Collection[str], data: Callable[[], bytes],
          page: Callable[[], bytes]) -> tuple[Report, Any]:
-    """The report, and the collected figures with its own where they lack them. `before`: the ordinary shares in one depositary share by the annual report
-    read before it. What cannot be read is said; only sec.Stopped goes on up."""
+    """The report, and the collected figures with its own where they lack them. `before`: the ordinary shares in one depositary share that the annual report
+    read before it says, also where that was not accepted. What cannot be read is said; only sec.Stopped goes on up."""
     own, text, why = filed.Filed({}, {}), None, ""
     try:
         own = filed.read(data(), cik, tags)
@@ -117,7 +117,7 @@ def read(of: Newest, facts: Any, cik: int, name: str, ticker: str, before: Decim
     if not _year(facts, end, of.number):  # the service has its cover alone, or a part
         facts = _with(facts, filed.as_facts(own, of.number, of.form, of.filed))
     missing = "" if _year(facts, end) else f"{COVER_ONLY}, and {why or NO_YEAR}"
-    security = depositary.across(depositary.security_of(own, text, ticker), before)
+    security = depositary.across(depositary.security_of(own, text, ticker), before, text.changes if text else (), of.filed)
     count = depositary.count_of(own, text, _beside(facts))
     document = Document(of.number, "annual", of.filed, f"https://www.sec.gov/Archives/edgar/data/{cik}/{of.number.replace('-', '')}/", of.form.endswith("/A"), form=of.form)
     return Report(of, ticker, security, count, own.word("EntityIncorporationStateCountryCode"), document, missing, end), facts

@@ -20,7 +20,7 @@ day = dt.date.fromisoformat
 
 def read(company: uuid.UUID, **changed: Any) -> dict[str, Any]:
     return {"company_id": company, "report_id": "0000000011-26-000020", "report_form": "20-F", "report_filed": day("2026-03-01"), "report_end": day("2025-12-31"),
-            "figures_read": True, "figures_why": None, "ticker": "INV", "depositary": True, "shares_in_one": Decimal(5), "line": "1 ADS = 5 shares",
+            "figures_read": True, "figures_why": None, "ticker": "INV", "depositary": True, "shares_in_one": Decimal(5), "shares_read": Decimal(5), "line": "1 ADS = 5 shares",
             "quote": "each representing five shares", "place": "the cover of the annual report", "shares": Decimal(100), "shares_day": day("2025-12-31"),
             "shares_place": "dei:X", "shares_notes": []} | changed
 
@@ -41,8 +41,16 @@ def test_the_newest_reading_of_the_newest_report_stands(s) -> None:
     assert s.rows("select report_id, figures_read from companies.foreign_reports_current where company_id = %s", (company,)) == [("0000000011-26-000020", True)]
 
 
+def test_a_refused_ratio_keeps_what_was_read(s) -> None:
+    s.role(JOB)
+    company = new_company(s)
+    put(s, "foreign_reports", read(company, shares_in_one=None, shares_read=Decimal(10), line="Two annual reports disagree."))
+    [row] = Store(s.conn).foreign(company)
+    assert (row["shares_in_one"], row["shares_read"]) == (None, 10)
+
+
 @pytest.mark.parametrize("changed", [
-    {"report_id": "x"}, {"report_form": "10-K"}, {"figures_read": False}, {"figures_why": "Why."}, {"shares_in_one": 0}, {"shares_in_one": 1001}, {"quote": None}, {"depositary": None},
+    {"report_id": "x"}, {"report_form": "10-K"}, {"figures_read": False}, {"figures_why": "Why."}, {"shares_in_one": 0}, {"shares_in_one": 1001}, {"shares_read": None}, {"shares_read": 6}, {"shares_read": 0}, {"quote": None}, {"depositary": None},
     {"shares": 0}, {"shares_day": None}, {"line": " "}, {"report_end": day("2026-03-02")}])
 def test_the_table_refuses_a_row_that_contradicts_itself(s, changed: dict[str, Any]) -> None:
     s.role(JOB)

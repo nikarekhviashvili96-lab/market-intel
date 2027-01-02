@@ -101,6 +101,18 @@ def test_two_sources_that_agree_say_nothing_and_two_at_one_place_stop_the_run(as
         door.sources()
 
 
+def test_two_companies_whose_objects_share_an_id_get_their_own_figures(asked: Company, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A freed object's id comes back, so an id says nothing of whose figures are asked for."""
+    from ingest.companies.sources import sec_reports
+
+    monkeypatch.setattr(sec_reports, "id", lambda _: 1, raising=False)
+    other = replace(asked, cik=12, name="Another", collected=collected(year_facts(revenue="77")))
+    [first] = door.sources()
+    given = [next(figure.value for figure in door.read(one, [first]).all if figure.line == "revenue") for one in (asked, other, asked)]
+    assert given == [1_000_000_000, 77_000_000, 1_000_000_000]
+    assert {figure.document.link for figure in door.read(replace(asked, cik=12), [first]).all} != {figure.document.link for figure in door.read(asked, [first]).all}
+
+
 def test_when_a_source_was_last_read(asked: Company) -> None:
     [first] = door.sources()
     moment = dt.datetime(2026, 3, 1, tzinfo=dt.UTC)

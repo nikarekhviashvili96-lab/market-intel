@@ -28,6 +28,7 @@ create table companies.foreign_reports (
   ticker text not null check (btrim(ticker) <> '' and length(ticker) <= 20),
   depositary boolean,  -- whether the ticker is of a depositary share; empty: not known
   shares_in_one numeric check (shares_in_one > 0 and shares_in_one <= 1000),  -- ordinary shares in one security; empty: not known, never assumed
+  shares_read numeric check (shares_read > 0 and shares_read <= 1000),  -- what the report says, also where it was not accepted beside the report before it
   line text not null check (btrim(line) <> '' and length(line) <= 1000),  -- "1 ADS = 8 shares", or why it is not known
   quote text check (btrim(quote) <> '' and length(quote) <= 1000),
   place text check (btrim(place) <> '' and length(place) <= 200),
@@ -37,6 +38,7 @@ create table companies.foreign_reports (
   shares_notes text[] not null default '{}' check (array_position(shares_notes, null) is null),
   check (figures_read = (figures_why is null)),
   check (shares_in_one is null or (depositary is not null and quote is not null and place is not null)),
+  check (shares_in_one is null or (shares_read is not null and shares_read = shares_in_one)),
   check (report_end <= report_filed),
   check (shares is null or shares_day is not null)
 );
@@ -63,7 +65,7 @@ grant select on companies.foreign_reports_current to authenticated;
 
 -- The job: no right on the view, none on a number or a time.
 grant select on companies.foreign_reports to ingest_writer;
-grant insert (company_id, report_id, report_form, report_filed, report_end, figures_read, figures_why, ticker, depositary, shares_in_one, line, quote, place,
+grant insert (company_id, report_id, report_form, report_filed, report_end, figures_read, figures_why, ticker, depositary, shares_in_one, shares_read, line, quote, place,
               shares, shares_day, shares_place, shares_notes) on companies.foreign_reports to ingest_writer;
 create policy read_job on companies.foreign_reports for select to ingest_writer using (true);
 create policy insert_job on companies.foreign_reports for insert to ingest_writer with check (true);

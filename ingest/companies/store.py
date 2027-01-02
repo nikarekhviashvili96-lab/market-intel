@@ -270,7 +270,7 @@ class Store:
         """Whether the table is there and the job may use it: the job can run minutes before the migration is applied."""
         return bool(self._read("select 1 from information_schema.columns where table_schema = 'companies' and table_name = 'foreign_reports' limit 1"))
 
-    FOREIGN = ("report_id", "report_form", "report_filed", "report_end", "figures_read", "figures_why", "ticker", "depositary", "shares_in_one", "line", "quote",
+    FOREIGN = ("report_id", "report_form", "report_filed", "report_end", "figures_read", "figures_why", "ticker", "depositary", "shares_in_one", "shares_read", "line", "quote",
                "place", "shares", "shares_day", "shares_place", "shares_notes")
 
     def foreign(self, company: uuid.UUID) -> list[Row]:
