@@ -13,6 +13,7 @@ import sys
 from typing import Any
 
 from . import methods
+from .methods import NoValue
 from .writer import NEWEST_TOP, TOP_ROW
 
 MARKET_DAY, TODAY, RISK_FREE = "2026-12-30", "2026-12-31", "5.06"  # of the command below, which reads recorded answers
@@ -106,10 +107,6 @@ def three(got: dict[str, Any]) -> dict[str, float | None]:
     return out
 
 
-class NoValue(ValueError):
-    """The engine gives this company no value, so no model is written."""
-
-
 def no_value(got: dict[str, Any]) -> str | None:
     """Why the engine gives a case no value; None where all three have one. An amount that the filing has and the reading has not is
     never replaced by nought here: the model would show a value the site refuses."""
@@ -122,12 +119,12 @@ def data_of(got: dict[str, Any], request: dict[str, Any], company: str, statemen
             suggested: dict[str, Any] | None = None, site: dict[str, Any] | None = None) -> dict[str, Any]:
     """`statements`: the three statements where they were read, else none. `said`: where the price and the filings come from, in words.
     `suggested`: the answer to the same request without the owner's own figures, whose inputs stand as suggested. `site`: the answer whose
-    figures the file compares itself with as the site's, where that is a kept one."""
+    three values are the site's, where that is a kept one; its rows stand in `kept` (site.py)."""
     if reason := no_value(got):
         raise NoValue(f"No model for {company}: {reason}")
     document, market, facts, said = request["document"], request["market"], facts_of(request), {**SAID, **(said or {})}
     close, returns = market["close"], facts["returns"]
-    field = methods.field_of(site or got)
+    field = methods.field_of(got)
     cases = (suggested or got)["answer"]["cases"]
     why = {(one["id"], one["case"]): one for one in (suggested or got)["suggestions"]}
     years = [{**{key: (None if year[key] is None else float(year[key])) for key in ("revenue", "operating_income", "net_operating_assets", "long_term_investments", "tax_rate_used")},

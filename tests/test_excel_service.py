@@ -11,6 +11,8 @@ import json
 import re
 import threading
 import time
+import types
+import warnings
 import zipfile
 from collections.abc import Iterator
 from copy import deepcopy
@@ -22,7 +24,7 @@ import pytest
 
 from ingest.valuation_excel import methods
 from ingest.valuation_excel.from_engine import NoValue, three
-from ingest.valuation_excel.site import file_of, name_of, own_of, same
+from ingest.valuation_excel.site import file_of, name_of, own_of, reason_of, same
 from ingest.valuation_inputs.document import answer
 from tests import valuation_lab_bars_sample as bars
 
@@ -60,6 +62,12 @@ def request_() -> dict[str, Any]:
     return bars.whole()[1]  # type: ignore[no-any-return]
 
 
+@pytest.fixture
+def quick(request_: dict[str, Any]) -> dict[str, Any]:
+    """The same request without the calculation's searches: no figure of the file comes from them, and they take most of the time."""
+    return {**request_, "settings": {**request_["settings"], "searches": False}}
+
+
 # ------------------------------------------------------------------------------------------------ without the package
 def test_the_files_name_is_plain_whatever_the_company_is_called() -> None:
     assert name_of("Société \"A\"; rm -rf /../\r\nX", "ZZ", "2026-03-02") == "Societe-A-rm-rf-X-valuation-2026-03-02.xlsx"
@@ -92,10 +100,10 @@ def ask(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     server = HTTPServer(("127.0.0.1", 0), service.handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    def call(plain: Any, base: str = BASE, method: str = "POST") -> tuple[int, dict[str, str], bytes]:
+    def call(plain: Any, base: str = BASE, method: str = "POST", label: bytes = service.LABEL) -> tuple[int, dict[str, str], bytes]:
         body, at = json.dumps(plain).encode(), str(int(time.time()))
         connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=60)
-        connection.request(method, "/api/excel_service", body, {"X-Valuation-Time": at, "X-Valuation-Signature": service.door.signature(base, at, body)})
+        connection.request(method, "/api/excel_service", body, {"X-Valuation-Time": at, "X-Valuation-Signature": service.door.signature(base, at, body, label)})
         got = connection.getresponse()
         answered = got.status, dict(got.getheaders()), got.read()
         connection.close()
@@ -115,6 +123,35 @@ def test_the_door_refuses_what_is_not_signed_and_what_is_no_request(ask: Any, mo
     assert ask(good)[::2] == (503, b"no engine")
     monkeypatch.delenv(service.door.BASE_NAME)
     assert ask(good)[::2] == (403, b"refused")
+
+
+def test_a_request_signed_for_one_service_is_refused_by_the_other(ask: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    vector = json.loads((ROOT / "web/tests/fixtures/valuation-signature.json").read_text(encoding="utf-8"))
+    base, body = vector["letter"] * vector["times"], vector["body"].encode()
+    assert service.door.signature(base, vector["time"], body, service.LABEL) == vector["excel_signature"] != vector["signature"]
+    monkeypatch.setattr(service, "file_of", lambda _body: "made")
+    monkeypatch.setattr(service.door, "calculation", lambda: types.SimpleNamespace(answer=lambda plain: "calculated"))
+    good = {"company": "A", "request": {}}
+    assert ask(good)[::2] == (422, b"made") and ask(good, label=service.door.LABEL)[::2] == (403, b"refused")
+    monkeypatch.setattr(service.handler, "do_POST", service.door.handler.do_POST)  # the calculation's own door on the same port
+    assert ask(good, label=service.door.LABEL)[::2] == (200, b'"calculated"') and ask(good)[::2] == (403, b"refused")
+
+
+def test_any_fault_while_the_file_is_made_gives_the_fixed_words_and_no_line_in_the_log(ask: Any, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]) -> None:
+    def faulty(fault: Exception) -> Any:
+        def file_of(_plain: Any, _engine: Any) -> Any:
+            warnings.warn("a figure of 123.45")
+            raise fault
+        return lambda: types.SimpleNamespace(NoValue=NoValue, file_of=file_of)
+
+    good = {"company": "A", "request": {}}
+    capfd.readouterr()
+    for fault in (RuntimeError("123.45"), OSError("123.45"), ImportError("123.45"), RecursionError(), MemoryError(), AssertionError("123.45"), NotImplementedError()):
+        monkeypatch.setattr(service, "maker", faulty(fault))
+        assert ask(good)[::2] == (422, service.NOT_MADE.encode()), fault
+    monkeypatch.setattr(service, "maker", lambda: (_ for _ in ()).throw(SyntaxError("123.45")))
+    assert ask(good)[::2] == (422, service.NOT_MADE.encode())
+    assert capfd.readouterr() == ("", "")
 
 
 # ------------------------------------------------------------------------------------------------ with it
@@ -137,7 +174,7 @@ def test_a_signed_request_gets_the_file(ask: Any, writes: None, request_: dict[s
     assert not [ref for sheet in values.values() for ref, one in sheet.items() if isinstance(one, str) and one.startswith("#")]
     # no reason and no figure of a fault goes out
     status, _heads, said = ask({"company": "A", "request": {"document": {"shape": 7}}})
-    assert status == 422 and said.decode() in ("the Excel file of this valuation could not be made",) or b"shape 7" in said
+    assert status == 422 and b"shape 7" not in said
 
 
 def sent(got: dict[str, Any]) -> dict[str, Any]:
@@ -178,12 +215,97 @@ def test_a_kept_valuation_shows_its_own_day_and_says_when_the_calculation_has_ch
     file, name = file_of({"company": "Forge", "request": request_, "kept": {"on": "2026-03-02", "result": sent(other)}})
     values, _formulas, _names = read(file)
     assert name == "Forge-valuation-2026-03-02.xlsx"
-    assert values["Cover"]["A14"] == "The site's values, as kept on 2 March 2026, $" and values["Cover"]["C14"] == 1234.5
+    assert values["Cover"]["A10"] == "The site's values, as kept on 2 March 2026, $" and values["Cover"]["C10"] == 1234.5
+    assert values["Cover"]["C14"] == pytest.approx(three(then)["base"], abs=0.005) and values["Cover"]["A14"].startswith("What this file's formulas give now")
     assert "changed since" in values["Cover"]["A15"] and "changed since" in json.dumps(values["Summary"])
     assert 1234.5 in values["Checks"].values() and str(values["Checks"]["C4"]).startswith("Look below")
     fields = deepcopy(then)
     fields["lab"]["views"]["football_field"][0]["low"]["text"] = "1.00"
     assert not same(then, fields) and methods.field_of(fields)[0]["low"] == 1
+
+
+def kept_of(got: dict[str, Any], **more: Any) -> dict[str, Any]:
+    return {"on": "2026-03-02", "result": sent(got), **more}
+
+
+def moved(got: dict[str, Any], **texts: str) -> dict[str, Any]:
+    """The same answer with other values of the cases, as another version of the calculation would have given it."""
+    other = deepcopy(got)
+    for case, text in texts.items():
+        other["answer"]["cases"][case]["per_share_price_day"]["text"] = text
+    return other
+
+
+def rows_in(sheet: dict[str, Any]) -> dict[str, int]:
+    return {name: int(ref[1:]) for ref, name in sheet.items() if re.fullmatch("A[0-9]+", ref)}
+
+
+def test_summary_of_a_kept_valuation_shows_the_kept_values_typed_and_todays_in_one_line(writes: None, quick: dict[str, Any]) -> None:
+    then = answer(quick)
+    other = moved(then, base="1,234.50", bear="1,000.00", bull="1,500.25")
+    next(one for one in other["lab"]["views"]["football_field"] if one["id"] == "peers_ev_to_ebit")["middle"]["text"] = "77.70"
+    asked = {"company": "Forge", "request": quick, "kept": kept_of(other, versions={"engine": "a" * 16, "rules": 3})}
+    values, formulas, _names = read(file_of(asked, "b" * 16)[0])
+    summary = values["Summary"]
+    peers = f"C{rows_in(summary)['EV/EBIT of peers']}"
+    assert summary["A4"].endswith("as kept on 2 March 2026") and "as kept on 2 March 2026" in summary["A10"]
+    assert (summary["A5"], summary["C5"]) == (1234.5, float(quick["market"]["close"])) and formulas["Summary"]["A5"] == "C11"
+    assert [summary[f"{column}11"] for column in "BCD"] == [1000, 1234.5, 1500.25] and summary[peers] == 77.7
+    for ref in ("B8", "D8", "B11", "C11", "D11", peers):
+        assert ref not in formulas["Summary"], ref  # typed: no change of the file moves a kept value
+    version = methods.packed("document")._held().version
+    assert summary["A7"] == (f"Calculated again today: Base is ${three(then)['base']:,.2f}; other values too: Bear, Bull, EV/EBIT of peers. "
+                             f"The reason: the calculation has changed since, its code and its held tables (version 3 then, {version} now).")
+    # the two other sheets do not contradict it: the Cover leads with the kept ones, Valuation says which of the two it shows
+    assert [values["Cover"][f"{column}10"] for column in "BCD"] == [1000, 1234.5, 1500.25] and values["Cover"]["A15"] == summary["A7"]
+    assert "what the file's formulas give now" in values["Valuation"]["A4"] and "stand on Summary" in values["Valuation"]["A4"]
+    assert values["Valuation"]["E6"] == pytest.approx(three(then)["base"], abs=0.005) and formulas["Valuation"]["E6"] == "DCF!$E$54"
+    assert formulas["Cover"]["B6"] == "Summary!$B$8" and formulas["Cover"]["B7"] == "Summary!$D$8"
+
+    asked["kept"] = kept_of(then, versions={"engine": "a" * 16, "rules": 3})
+    values, formulas, _names = read(file_of(asked, "b" * 16)[0])
+    assert values["Summary"]["A7"] == "Calculated again today: the same." and "C11" not in formulas["Summary"]
+
+
+def test_the_reason_names_the_version_that_changed_and_never_guesses() -> None:
+    now = {"engine": "b", "rules": 4}
+    assert reason_of({"engine": "a", "rules": 4}, now) == "the calculation has changed since, its code"
+    assert reason_of({"engine": "b", "rules": 3}, now) == "the calculation has changed since, its held tables (version 3 then, 4 now)"
+    assert reason_of({"engine": "b", "rules": 4}, now) == "not known, for its code and its held tables are the same"
+    assert reason_of(None, now) == reason_of({"engine": "b", "rules": 3}, {"engine": None, "rules": 4}) == "the calculation has changed since"
+
+
+def test_a_row_that_only_the_kept_valuation_or_only_today_has(writes: None, quick: dict[str, Any]) -> None:
+    then, name = answer(quick), "EV/EBITDA of peers"
+    bare = {**quick, "peers": None}
+    values, _formulas, _names = read(file_of({"company": "Forge", "request": bare, "kept": kept_of(then)})[0])  # today has no peers' multiples
+    assert isinstance(values["Summary"][f"C{rows_in(values['Summary'])[name]}"], float) and values["Valuation"][f"E{rows_in(values['Valuation'])[name]}"] == methods.NO_VALUE
+    assert name in values["Summary"]["A7"] and "Not checked" in values["Checks"].values()
+    values, _formulas, _names = read(file_of({"company": "Forge", "request": quick, "kept": kept_of(answer(bare))})[0])
+    assert values["Summary"][f"E{rows_in(values['Summary'])[name]}"] == "the peers were not handed over" and isinstance(values["Valuation"][f"E{rows_in(values['Valuation'])[name]}"], float)
+
+
+def test_summary_says_when_one_changed_case_puts_base_above_bull(writes: None, quick: dict[str, Any]) -> None:
+    def said(values: dict[str, Any], kept: dict[str, Any] | None = None) -> str:
+        found, _formulas, _names = read(file_of({"company": "Forge", "request": {**quick, "values": values}, "kept": kept})[0])
+        return str(found["Summary"].get("A9" if kept else "A7") or "").strip()
+
+    assert said({}) == ""
+    assert said({"base": {"growth": "40"}}) == "Base is above Bull: you changed one case only."
+    assert said({"bear": {"growth": "40"}}) == "Bear is above Base: you changed one case only."
+    assert said({"shared": {"risk_free": "4"}, "base": {"growth": "40"}}) == "Base is above Bull: you changed one case only."
+    assert said({"shared": {"equity_weight": "90"}, "base": {"growth": "40"}}) == "Base is above Bull: you changed one case only."
+    assert said({"base": {"growth": "40"}, "bear": {"margin": "5"}}) == "Base is above Bull."  # two cases: not "one case only"
+    mine = {**quick, "values": {"base": {"growth": "40"}}}
+    assert said(mine["values"], kept_of(answer(mine))) == "Base is above Bull: you changed one case only."
+    assert said({}, kept_of(moved(answer(quick), base="9,999.00"))) == "Base is above Bull."
+
+
+def test_a_row_the_file_has_no_cells_for_is_refused_and_named(writes: None, quick: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    multiples = methods.multiples_sheet
+    monkeypatch.setattr(methods, "multiples_sheet", lambda *given: {rid: cells for rid, cells in multiples(*given).items() if rid != "peers_ev_to_ebit"})
+    with pytest.raises(NoValue, match="EV/EBIT of peers.*for which the site has a value"):
+        file_of({"company": "Forge", "request": quick, "kept": None})
 
 
 def test_no_text_from_outside_becomes_a_formula_or_a_link(writes: None, request_: dict[str, Any]) -> None:

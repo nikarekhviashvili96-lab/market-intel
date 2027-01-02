@@ -23,6 +23,39 @@ def test_the_rows_their_order_and_their_reasons_are_the_calculations() -> None:
     assert [one["id"] for one in listed if one["cells"] is None] == ["analyst_targets"]
 
 
+def filled(text: str, **more: str) -> str:
+    """A sentence of the calculation with something in each of its places."""
+    return re.sub(r"\{(\w+)\}", lambda found: more.get(found.group(1), {"name": "operating income"}.get(found.group(1), "ZZ 7")), text)
+
+
+def test_every_reason_of_the_calculation_has_a_few_words_for_summary() -> None:
+    """Every sentence the calculation gives a row as its reason, found in its source, is known and said in at most six words."""
+    source = (bars.sample.ROOT / "ingest" / "valuation_inputs" / "beside.py").read_text(encoding="utf-8")
+    beside, sentences = methods.packed("beside"), methods.packed("sentences", "valuation")
+    given = set(re.findall(r'"reason": ([A-Z_]+)', source)) | {"OWN_NOT_HANDED", "NO_BASE"}
+    of_a_year = {"YEAR_NOT_ABOVE_ZERO"}  # the reason of one year that is left out, never of a row
+    assert given - of_a_year <= {names[0] for names, _words in methods.SHORT} and {"NOT_CONFIRMED", "TOO_OLD", "MISSING"} <= given
+    said = {name: methods.short_reason(filled(getattr(beside, name))) for name in given - of_a_year}
+    for name in ("NO_QUARTERS", "OLDER", "CLOSE_MISSING", "LINE_MISSING"):
+        whole = filled(beside.MISSING, what="ZZ: one more thing; " + filled(getattr(beside, name)))
+        said[f"MISSING {name}"], said[f"OWN_FIGURE {name}"] = methods.short_reason(whole), methods.short_reason(filled(beside.OWN_FIGURE, what=whole))
+    said["OWN_FIGURE"] = methods.short_reason(filled(beside.OWN_FIGURE, what=filled(beside.OWN_NOT_ABOVE_ZERO)))
+    said["NONE_LEFT"] = methods.short_reason(filled(beside.NONE_LEFT, what=filled(beside.NOT_ABOVE_ZERO)))
+    said |= {f"LAB {rid}": methods.short_reason(text) for rid, text in sentences.LAB_NOT_STORED.items()}
+    said |= {"LAB_NO_PEERS": methods.short_reason(sentences.LAB_NO_PEERS), "LAB_NO_VALUE": methods.short_reason(sentences.LAB_NO_VALUE)}
+    for name, words in said.items():
+        assert 2 <= len(words.split()) <= 6 and "\u2026" not in words and "{" not in words, (name, words)
+    assert said["OWN_NOT_ABOVE_ZERO"] == said["OWN_FIGURE"] == "operating income is not above zero" and said["NONE_LEFT"] == "no peer has this multiple"
+    assert said["MISSING NO_QUARTERS"] == said["OWN_FIGURE NO_QUARTERS"] == "no quarter is stored"
+
+
+def test_an_unknown_reason_is_shown_as_it_is_cut_at_a_word() -> None:
+    assert methods.short_reason("Something new.") == "Something new."
+    cut = methods.short_reason("Something new that nobody has ever heard of before this day.")
+    assert cut == "Something new that nobody has ever heard of\u2026" and len(cut) <= methods.LONGEST_REASON
+    assert len(methods.short_reason("x" * 90)) == methods.LONGEST_REASON and methods.short_reason(None) == "the calculation gives no reason"
+
+
 def test_what_is_typed_gives_the_calculations_multiples() -> None:
     """The stored figures as they are typed into the file, calculated here as its formulas do it, beside the calculation's own."""
     got, request = bars.whole()

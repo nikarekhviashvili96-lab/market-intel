@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 import zipfile
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -211,7 +212,10 @@ def test_no_figure_is_typed_on_summary_and_valuation(tmp_path: Path) -> None:
         assert not [cell for cell, (kind, _) in cells.items() if kind == "number"], name
         assert sum(1 for kind, _ in cells.values() if kind == "formula") > 20
     summary = cells_of(book, "Summary")
-    assert (summary["A5"], summary["C5"]) == (("formula", "C11-B8"), ("formula", "(C11/B8-1)*100"))
+    assert (summary["A5"], summary["C5"]) == (("formula", "C11"), ("formula", "B8"))  # the two numbers themselves, side by side
+    assert summary["E11"] == ("formula", "C11-$B$8") and "below" in summary["A6"][1] and "equal to the price" in summary["A6"][1]
+    cover = cells_of(book, "Cover")
+    assert cover["B6"] == summary["B8"] == cells_of(book, "Valuation")["D3"] and cover["B7"] == summary["D8"]  # one place: Base's on Inputs
     assert summary["C11"] == ("formula", "DCF!$E$54") and summary["B8"][1].startswith("Inputs!$J$")
     words = " ".join(one for kind, one in (*summary.values(), *cells_of(book, "Valuation").values()) if kind == "text")
     assert "average of the methods" in words and "From history" not in words
@@ -244,6 +248,89 @@ def test_a_text_from_outside_never_becomes_a_formula(tmp_path: Path) -> None:
     formulas = [one for sheet in writer.SHEETS for kind, one in cells_of(book, sheet).values() if kind == "formula"]
     assert not [one for one in formulas if one.startswith(("1+1", "2+2", "3+3", "HYPERLINK", "@"))]
     assert not [name for name in book.namelist() if name.endswith(".rels") and "http://x" in book.read(name).decode("utf-8")]
+
+
+def test_the_difference_is_said_in_words(tmp_path: Path) -> None:
+    got, request = invented()
+    for price, words in ((462.17, "below"), (1.0, "above")):
+        data, found = data_of(got, request, "Invented Forge"), {}  # type: ignore[var-annotated]
+        next(one for one in data["inputs"] if one["id"] == "price")["value"] = price
+        writer.build(str(tmp_path / f"{words}.xlsx"), data, results=found)
+        base = found["Summary!A5"]
+        assert found["Summary!C5"] == price and found["Summary!A6"] == f"Base is {abs(base / price - 1) * 100:,.1f}% {words} the price"
+
+
+def test_summarys_large_figures_find_the_dcf_by_its_id(tmp_path: Path) -> None:
+    got, request = invented()
+    data = data_of(got, request, "Invented Forge")
+    data["field"] = sorted(data["field"], key=lambda one: one["id"] == "dcf_cases")  # the DCF comes last
+    summary = cells_of(build(tmp_path, data)[0], "Summary")
+    row = int(next(cell for cell, (_kind, one) in summary.items() if one.startswith("DCF, Bear to Bull"))[1:])
+    assert row != 11 and summary["A5"] == ("formula", f"C{row}") and f"D{row}" in summary["A7"][1]
+
+
+def chart_of(path: Path) -> str:
+    return zipfile.ZipFile(path).read("xl/charts/chart2.xml").decode("utf-8")
+
+
+def test_the_field_shows_what_exists_and_names_the_rest_in_one_line(tmp_path: Path) -> None:
+    got, request = invented()
+    for one in got["lab"]["views"]["football_field"]:
+        if one["id"] in ("peers_ev_to_ebitda", "own_multiples"):
+            one.update(low=None, middle=None, high=None, reason="No confirmed peers.")
+    data, found, path = data_of(got, request, "Invented Forge"), {}, tmp_path / "field.xlsx"  # type: ignore[var-annotated]
+    writer.build(str(path), data, results=found)
+    sheet = cells_of(zipfile.ZipFile(path), "Valuation")
+    start = next(int(cell[1:]) for cell, (_kind, one) in sheet.items() if one == "What the football field is drawn from") + 2
+    drawn = [one for one in data["field"] if one["low"] is not None]
+    assert [str(found[f"Valuation!A{start + n}"]).strip(methods.AIR) for n in range(len(drawn))] == [methods.NAMES[one["id"]] for one in drawn]  # the site's order
+    last = start + len(drawn) + 1
+    assert found[f"Valuation!A{last + 2}"] == "No value: EV/EBITDA of peers, Own multiples, five years, Analysts' targets"
+    assert f"Valuation!$A${last + 2}" in chart_of(path) and ": no value" not in chart_of(path)
+    assert found[f"Valuation!B{last + 1}"] == 0  # the names end at zero, and no start of the axis is typed: it follows the figures
+    axes = re.findall(r"<c:valAx>.*?</c:valAx>", chart_of(path), re.S)
+    assert len(axes) == 2 and ["<c:min " in one for one in axes] == [False, True]  # only the axis of the rows has a start of its own
+
+
+def test_a_negative_value_is_drawn_and_the_names_stand_left_of_it(tmp_path: Path) -> None:
+    got, request = invented()
+    data, found, path = data_of(got, request, "Invented Forge"), {}, tmp_path / "low.xlsx"  # type: ignore[var-annotated]
+    debt = next(one for one in data["inputs"] if one["id"] == "debt")
+    for key in ("link", "cases"):
+        debt.pop(key, None)
+    debt["value"] = 24_000.0
+    writer.build(str(path), data, results=found)
+    sheet = cells_of(zipfile.ZipFile(path), "Valuation")
+    edge = next(f"Valuation!B{cell[1:]}" for cell, (_kind, one) in sheet.items() if one.startswith("Where the names end"))
+    assert found[edge] < found["Valuation!D6"] < 0
+
+
+def test_the_counts_are_said_rightly_and_what_is_weak_is_of_its_own_row() -> None:
+    def own(years: int) -> dict:
+        return {"id": "own_multiples", "figures": {"shown": "ev_to_ebit", "multiples": {"ev_to_ebit": {"label": "EV/EBIT", "years": [{}] * years}}, "assumes": "A mark."}}
+
+    assert "at its last five fiscal year ends, on the last twelve months" in methods.about_of(own(5))
+    assert "at 4 fiscal year ends," in methods.about_of(own(4)) and "at 1 fiscal year end," in methods.about_of(own(1))
+    assert methods.weak_of(own(1), {}).endswith("EV/EBIT, 1 year end used. A mark.") and "3 year ends used" in methods.weak_of(own(3), {})
+    peers = {"id": "peers_ev_to_ebit", "figures": {"peers": [{}], "left_out": [], "assumes": "x" * 301}}
+    assert " 1 of 1 peer used." in methods.weak_of(peers, {}) and "Multiples names them" in methods.weak_of(peers, {})
+    assert "buyers" in methods.weak_of({"id": "price_range_52_weeks", "figures": {}}, {})
+    assert "buyers" not in methods.weak_of({"id": "analyst_targets", "figures": {}}, {})
+    assert "today" not in " ".join(methods.ABOUT.values())
+
+
+def test_the_mark_of_an_assumed_quarter_stands_on_multiples_and_in_the_weak_point(tmp_path: Path) -> None:
+    from ingest.valuation_inputs.document import answer
+
+    request = deepcopy(invented()[1])
+    for row in request["peers"]["own"]:
+        if row["item"] == "depreciation_amortisation" and row["quarter_end"] == "2025-12-31":
+            row["narrow"] = True
+    book, _ = build(tmp_path, data_of(answer(request), request, "Invented Forge"))
+    mark = "hold depreciation alone where the report does not name"
+    multiples, valuation = cells_of(book, "Multiples"), cells_of(book, "Valuation")
+    assert mark in multiples["M6"][1] and mark not in multiples["M7"][1]  # EV/EBITDA is built on it, EV/EBIT is not
+    assert mark in valuation["I9"][1] and mark not in valuation["I10"][1]
 
 
 def test_a_second_view_is_one_more_row(tmp_path: Path) -> None:

@@ -9,12 +9,14 @@ import { formatDate } from "@/lib/format";
 import { readLab, readValuation, type LabPart, type Mine, type TypedYears } from "./valuation";
 
 export const SERVICE_PATH = "/api/valuation_service";
-/** The Excel file of a valuation (web/api/excel_service.py): signed in the same way, with the same base value. */
+/** The Excel file of a valuation (web/api/excel_service.py): signed in the same way, with the same base value and a label of its own. */
 export const EXCEL_SERVICE_PATH = "/api/excel_service";
 /** The base value's name in the hosting account; the same in the Python file. */
 export const BASE_NAME = "VALUATION_BASE_KEY";
 export const SHOWN_NAME = "VALUATION_COMPANIES";
 const LABEL = "valuation-service/request-signature/v1";
+/** The Excel file's service has a label of its own: a request signed for one of the two is refused by the other. The same in its Python file. */
+export const EXCEL_LABEL = "excel-service/request-signature/v1";
 const LEAST_BASE = 43; // characters: 32 random bytes in base64
 const TIMEOUT_MS = 10_000;
 /** The longest request the calculation reads (web/api/valuation_service.py, LONGEST_BODY), in bytes. */
@@ -33,8 +35,8 @@ export const hasBlock = (ticker: string | null): boolean => isSetUp() && (shown(
 /** The calculation has no session to show: it refuses by itself every request the site's server did not sign (proxy.ts). */
 export const isCalculation = (pathname: string): boolean => (pathname === SERVICE_PATH || pathname === EXCEL_SERVICE_PATH) && isSetUp();
 
-export function sign(base: string, time: string, body: string): string {
-  const key = createHmac("sha256", base).update(LABEL).digest();
+export function sign(base: string, time: string, body: string, label: string = LABEL): string {
+  const key = createHmac("sha256", base).update(label).digest();
   return createHmac("sha256", key).update(`${time}.${body}`).digest("hex");
 }
 
@@ -160,14 +162,15 @@ function figuresOf(result: unknown): object {
   };
 }
 
-/** The Excel file of one valuation, made from the very request it was calculated from. `kept`: the day and the whole answer of a kept valuation. */
-export async function excelOf({ origin, cookie, company, request, kept = null, stop }: { origin: string; cookie: string; /** The company's name. */ company: string; request: unknown; kept?: { on: string; result: unknown } | null; stop: AbortSignal }): Promise<{ ok: true; file: ArrayBuffer; name: string } | { ok: false; why: string }> {
+/** The Excel file of one valuation, made from the very request it was calculated from. `kept`: the day, the whole answer and the two versions of a
+ *  kept valuation; by the versions the file says why today's calculation gives other figures, where it does. */
+export async function excelOf({ origin, cookie, company, request, kept = null, stop }: { origin: string; cookie: string; /** The company's name. */ company: string; request: unknown; kept?: { on: string; result: unknown; versions: { engine: string; rules: number } } | null; stop: AbortSignal }): Promise<{ ok: true; file: ArrayBuffer; name: string } | { ok: false; why: string }> {
   const base = baseValue();
   if (!base) return { ok: false, why: "the calculation is not set up on this site" };
   try {
-    const body = JSON.stringify({ company, request, kept: kept && { on: kept.on, result: figuresOf(kept.result) } });
+    const body = JSON.stringify({ company, request, kept: kept && { on: kept.on, result: figuresOf(kept.result), versions: kept.versions } });
     const time = String(Math.floor(Date.now() / 1000));
-    const headers: Record<string, string> = { "content-type": "application/json", "x-valuation-time": time, "x-valuation-signature": sign(base, time, body) };
+    const headers: Record<string, string> = { "content-type": "application/json", "x-valuation-time": time, "x-valuation-signature": sign(base, time, body, EXCEL_LABEL) };
     if (cookie) headers.cookie = cookie;
     const got = await fetch(`${origin}${EXCEL_SERVICE_PATH}`, { method: "POST", headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.any([stop, AbortSignal.timeout(EXCEL_TIMEOUT_MS)]) });
     if (got.status === 422) return { ok: false, why: await got.text() };

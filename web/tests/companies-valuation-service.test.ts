@@ -47,10 +47,10 @@ vi.mock("@/lib/cached", async (original) => ({
 import * as route from "@/app/api/companies/valuation/route";
 import { SAMPLE, sampleAnswer, wholeAnswer as whole } from "@/e2e/valuation-sample";
 import { readValuation } from "@/lib/companies/valuation";
-import { hasBlock, isCalculation, LONGEST_BODY, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
+import { EXCEL_LABEL, hasBlock, isCalculation, LONGEST_BODY, otherCookies, ownOrigin, sign } from "@/lib/companies/valuation-service";
 import { lastCount, storedInputs, toldApart } from "@/lib/companies/valuation-inputs";
 
-const VECTOR = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-signature.json"), "utf8")) as { letter: string; times: number; time: string; body: string; signature: string };
+const VECTOR = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "valuation-signature.json"), "utf8")) as { letter: string; times: number; time: string; body: string; signature: string; excel_signature: string };
 const BASE = VECTOR.letter.repeat(VECTOR.times);
 const HOST = "site.example.test";
 const COMPANY = "00000000-0000-4000-8000-0000d0000001";
@@ -507,7 +507,10 @@ describe("the request and its answer", () => {
 });
 
 describe("the signature and the switch", () => {
-  it("is the one the Python side makes", () => expect(sign(BASE, VECTOR.time, VECTOR.body)).toBe(VECTOR.signature));
+  it("is the one the Python side makes", () => {
+    expect(sign(BASE, VECTOR.time, VECTOR.body)).toBe(VECTOR.signature);
+    expect(sign(BASE, VECTOR.time, VECTOR.body, EXCEL_LABEL)).toBe(VECTOR.excel_signature); // the Excel file's service: a label of its own
+  });
   it("the site's own session is never passed on", () => expect(otherCookies("a=1; sb-x-auth-token.0=q; b=2")).toBe("a=1; b=2"));
   it("the block stands only on the pages the setting names, and nowhere without the base value", () => {
     expect([hasBlock("ZZFORG"), hasBlock("ZZLOSS"), hasBlock("ZZTOOL"), hasBlock(null), isCalculation("/api/valuation_service"), isCalculation("/api/valuation_service/x")]).toEqual([true, true, false, false, true, false]);

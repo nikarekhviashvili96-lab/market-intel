@@ -3,20 +3,26 @@
 The rows come from ONE place, the calculation's own list `football_field` (its ids, its order, its reasons), which the site draws too.
 A row is a method and a view; a method without a value stays in the list with the calculation's own reason. Nothing is averaged.
 
+Of a kept valuation Summary shows what the site kept, typed, with its day; Valuation and the other sheets stay formulas and say so.
+
 The peers' and the company's own multiples are made again by formulas from what the site hands to the calculation (`prices`, `peers`, `own`:
 ingest/valuation_inputs/beside.py reads them here too): the stored quarters, closes and counts are typed with their day, every sum,
 multiple, quartile and value of one share is a formula."""
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import importlib
 import math
+import re
+import textwrap
 from decimal import Decimal
 from typing import Any
 
 MONEY, RATE, SHARE, DAY, COUNT = "#,##0;(#,##0);-", "0.00;(0.00)", "#,##0.00;(#,##0.00)", "d mmm yyyy", "#,##0.000"
 TIMES = '0.00"x";(0.00"x")'
 SIGNED, SIGNED_RATE = "+#,##0.00;-#,##0.00;0.00", '+0.0"%";-0.0"%";0.0"%"'
+BIG_BASE, BIG_PRICE = '"Base $"#,##0.00;"Base -$"#,##0.00', '"Price $"#,##0.00'
 GREY, BLUE, INK, PALE = "#595959", "#0000FF", "#1F3864", "#EAF0FA"
 NO_VALUE = "no value"
 # The names of the rows are the site's own (web/lib/companies/lab-words.ts, BAR_NAMES); a test holds them together.
@@ -32,7 +38,7 @@ ABOUT = {
     "economic_profit": "A check of the DCF: capital in place plus the profit above its cost. Base.",
     "peers_ev_to_ebitda": "Profit before depreciation, at the peers' multiple.", "peers_ev_to_ebit": "Operating profit, at the peers' multiple.",
     "peers_price_to_earnings": "Net income, at the peers' multiple.", "peers_ev_to_revenue": "Revenue, at the peers' multiple.",
-    "own_multiples": "The company's own multiples at its last five year ends, on today's figures.",
+    "own_multiples": "The company's own multiples at {years}, on the last twelve months.",
     "price_range_52_weeks": "No valuation, for orientation: lowest close, price, highest close.", "analyst_targets": "No valuation, for orientation.",
 }
 WEAK = {
@@ -46,14 +52,70 @@ OWN_MEASURES = {"ev_to_ebitda": "ebitda", "ev_to_ebit": "operating_income_shown"
 OF_A_FIGURE = ("dcf_cases", "economic_profit")  # the rows whose weak point names a figure, by a formula
 LINES_ONLY = ("net_debt", "non_controlling_interests", "redeemable_interests", "preferred_shares")  # used where the site stores no enterprise value of a year
 VIEW, NO_VIEW = "Calculation", "No forecast"
+AIR = "\u00a0" * 12  # after a name in the chart: room for the figure at the low end of a bar that begins near zero
+LONGEST_REASON = 45  # of a reason no short words are known for
+# Why a row has no value, in a few words, for Summary; the whole reason stands on Valuation. Each line: the calculation's own sentences by
+# their names (ingest/valuation_inputs/beside.py; LAB_...: ingest/valuation/sentences.py), one standing inside the other, and the words.
+# The first that fits is taken, so what is special stands before what is general.
+SHORT: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("NOT_READ",), "what was handed over is unreadable"), (("FEW_YEARS",), "fewer than three usable years"),
+    (("PEERS_NOT_HANDED",), "the peers were not handed over"), (("NOT_CONFIRMED",), "no confirmed peers yet"), (("LAB_NO_PEERS",), "no confirmed peers yet"),
+    (("NONE_LEFT",), "no peer has this multiple"), (("NO_PRICE_DAY",), "no price is stored"), (("NO_BASE",), "Base has no value"), (("LAB_NO_VALUE",), "Base has no value"),
+    (("TOO_OLD",), "the newest stored quarter is old"), (("OWN_NOT_ABOVE_ZERO",), "{name} is not above zero"), (("OWN_FIGURE", "OWN_NOT_ABOVE_ZERO"), "{name} is not above zero"),
+    (("MISSING", "NO_QUARTERS"), "no quarter is stored"), (("MISSING", "OLDER"), "the stored quarters end too early"), (("MISSING", "CLOSE_MISSING"), "the day's close is not stored"),
+    (("MISSING", "LINE_MISSING"), "a quarter's figure is missing"), (("MISSING",), "a figure is missing"),
+    (("OWN_FIGURE", "NO_QUARTERS"), "no quarter is stored"), (("OWN_FIGURE", "OLDER"), "the stored quarters end too early"), (("OWN_FIGURE", "MISSING"), "a quarter's figure is missing"),
+    (("OWN_NOT_HANDED",), "past years were not handed over"), (("NOT_HANDED",), "the closes were not handed over"), (("NO_CLOSES",), "no daily closes are stored"),
+    (("CLOSE_DIFFERS",), "the stored close differs"), (("CLOSES_BEGIN",), "the stored closes begin too late"),
+    (("LAB_NOT_STORED", "ev_to_ebit"), "no EV/EBIT of peers is stored"), (("LAB_NOT_STORED", "own_multiples"), "earlier closes were not handed over"),
+    (("LAB_NOT_STORED", "price_range_52_weeks"), "earlier closes were not handed over"), (("LAB_NOT_STORED", "analyst_targets"), "no targets are stored"),
+)
 
 
-def packed(name: str) -> Any:
+class NoValue(ValueError):
+    """There is no value, or no cells for one, so no model is written."""
+
+
+def packed(name: str, package: str = "valuation_inputs") -> Any:
     """A module of the rules: beside this package in the repository, or packed at the top beside the service."""
     try:
-        return importlib.import_module(f"..valuation_inputs.{name}", __package__)
+        return importlib.import_module(f"..{package}.{name}", __package__)
     except (ImportError, ValueError):
-        return importlib.import_module(f"valuation_inputs.{name}")
+        return importlib.import_module(f"{package}.{name}")
+
+
+@functools.cache
+def short_patterns() -> tuple[tuple[re.Pattern[str], str], ...]:
+    beside, sentences = packed("beside"), packed("sentences", "valuation")
+
+    def written(name: str) -> str:
+        """The calculation's sentence as a pattern: what it fills in may be anything."""
+        text = str(getattr(sentences if name.startswith("LAB_") else beside, name)).rstrip(".")
+        parts = re.split(r"\{(\w+)\}", text)
+        return "".join(re.escape(part) if at % 2 == 0 else "(?P<name>.+?)" if part == "name" and name == "OWN_NOT_ABOVE_ZERO" else ".*?" for at, part in enumerate(parts))
+
+    out = []
+    for names, words in SHORT:
+        if names[0] == "LAB_NOT_STORED":
+            pattern = re.escape(sentences.LAB_NOT_STORED[names[1]])
+        else:
+            pattern = written(names[0]) + "".join(".*?" + written(name) for name in names[1:])
+        out.append((re.compile(pattern, re.S), words))
+    return tuple(out)
+
+
+def short_reason(reason: str | None) -> str:
+    """A reason in a few words; one that is not known here as it is, cut at a word."""
+    text = " ".join((reason or "the calculation gives no reason").split())
+    for pattern, words in short_patterns():
+        if found := pattern.match(text):
+            return words.format(**found.groupdict())
+    cut = textwrap.shorten(text, LONGEST_REASON, placeholder="\u2026")
+    return cut if len(cut) > 1 else text[: LONGEST_REASON - 1] + "\u2026"
+
+
+def counted(number: int, one: str) -> str:
+    return f"{number} {one}{'' if number == 1 else 's'}"
 
 
 def shown(node: Any) -> float | None:
@@ -304,7 +366,7 @@ def multiples_sheet(b: Any, ws: Any, data: dict[str, Any], price: str, bridge: s
     ws.write("M5", "How, or why there is none", b.fmt(bold=True, bottom=1))
     ws.set_row(4, 40)
     rows = [(rid, NAMES[rid], over.get(rid), 0, line) for rid, line in PEER_LINES.items() if rid in bars]
-    rows += [(key, f"{name}, own five years", own_over.get(key), have.get("own_at", 0), OWN_LINES[key]) for key, name in (("ev_to_ebitda", "EV/EBITDA"), ("ev_to_ebit", "EV/EBIT"), ("ev_to_revenue", "EV/Sales"))]
+    rows += [(key, f"{name}, own year ends", own_over.get(key), have.get("own_at", 0), OWN_LINES[key]) for key, name in (("ev_to_ebitda", "EV/EBITDA"), ("ev_to_ebit", "EV/EBIT"), ("ev_to_revenue", "EV/Sales"))]
     for n, (rid, name, where, company, line) in enumerate(rows):
         r, peer = 6 + n, rid.startswith("peers_")
         there = where is not None and (bars[rid]["low"] is not None if peer else rid in have.get("has_value", []))
@@ -324,6 +386,9 @@ def multiples_sheet(b: Any, ws: Any, data: dict[str, Any], price: str, bridge: s
                 b.f(ws, f"{column}{r}", f"=({multiple}{r}*F{r}+G{r})/H{r}" if whole else f"={multiple}{r}*F{r}/H{r}", SHARE, bold=column == "J")
             words = ("Lower quartile, median, upper quartile; with fewer than four peers the lowest, the median and the highest." if peer else
                      "Lowest, median and highest year end." + (" This one stands in the football field." if rid == have["shown"] else ""))
+            of_row = bars[rid] if peer else bars["own_multiples"] if rid == have["shown"] else None
+            if marked := ((of_row or {}).get("figures") or {}).get("assumes"):  # a quarter that is assumed, or depreciation alone
+                words += f" {marked}"
             cells[rid if peer else f"own {rid}"] = tuple(f"Multiples!${column}${r}" for column in "IJK")
         else:
             for column in "BCDEFGHIJK":
@@ -351,13 +416,36 @@ def rows_of(data: dict[str, Any], cells: dict[str, tuple[str, str, str]]) -> lis
         views = data.get("views") or [{"name": VIEW}]
         for view in views if one["id"] == "dcf_cases" else [{"name": VIEW if one["forecast"] else NO_VIEW}]:
             three = view.get("cells") or cells.get(one["id"])
-            out.append({**one, "name": NAMES.get(one["id"], one["id"].replace("_", " ").capitalize()), "view": view["name"], "cells": three if one["low"] is not None else None})
+            if one["low"] is not None and not three:  # never "no value" where the site has one
+                raise NoValue(f"the Excel file cannot repeat the row \u201c{name_of_row(one['id'])}\u201d, for which the site has a value, so none was made")
+            out.append({**one, "name": name_of_row(one["id"]), "view": view["name"], "cells": three if one["low"] is not None else None})
     return out
+
+
+def name_of_row(rid: str) -> str:
+    return NAMES.get(rid, rid.replace("_", " ").capitalize())
+
+
+def kept_rows(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows of a kept valuation with the values the site kept. The DCF's are its three cases, not its lowest and highest."""
+    cases = data["engine"]
+    return [{**one, "name": name_of_row(one["id"]), "view": VIEW if one["forecast"] else NO_VIEW, "cells": None if one["low"] is None else
+             tuple(cases[case] for case in ("bear", "base", "bull")) if one["id"] == "dcf_cases" else (one["low"], one["middle"], one["high"])} for one in data["kept"]["field"]]
+
+
+def about_of(one: dict[str, Any]) -> str:
+    """What a row values. The year ends are counted: "its last five" only where five are used."""
+    figures = one["figures"] or {}
+    used = len(((figures.get("multiples") or {}).get(figures.get("shown") or "") or {}).get("years") or [])
+    years = "its last five fiscal year ends" if used == 5 else counted(used, "fiscal year end") if used else "its fiscal year ends"
+    return ABOUT.get(one["id"], "").replace("{years}", years)
 
 
 def weak_of(one: dict[str, Any], have: dict[str, Any]) -> str:
     """What is weak in a row, as a text or, where it names a figure, as a formula."""
     rid, figures = one["id"], one["figures"] or {}
+    marked = figures.get("assumes") or ""  # a quarter that is assumed, or depreciation alone: many sentences stand on Multiples alone
+    marked = f" {marked}" if 0 < len(marked) <= 300 else " Some of the quarters used are assumed or hold depreciation alone: Multiples names them." if marked else ""
     if rid == "dcf_cases":
         return '="In Base "&FIXED(DCF!$E$42,0)&"% of the operations\' value lies after year 10. Growth, margin and WACC are assumptions."'
     if rid == "dcf_cost_and_growth":
@@ -367,53 +455,110 @@ def weak_of(one: dict[str, Any], have: dict[str, Any]) -> str:
     if rid.startswith("peers_"):
         used, left = len(figures.get("peers") or []), len(figures.get("left_out") or [])
         ends = " With fewer than four peers: lowest, median, highest." if figures.get("range") == "lowest to highest" else ""
-        return f"Right only if the market prices the peers rightly. {WEAK[rid]} {used} of {used + left} peers used.{ends}"
+        return f"Right only if the market prices the peers rightly. {WEAK[rid]} {used} of {counted(used + left, 'peer')} used.{ends}{marked}"
     if rid == "own_multiples":
         which = (figures.get("multiples") or {}).get(figures.get("shown") or "", {})
-        return f"Right only if the market priced the company rightly then. {which.get('label', 'The multiple')}, {len(which.get('years') or [])} year ends used."
-    return "What buyers paid, not what it is worth."
+        return f"Right only if the market priced the company rightly then. {which.get('label', 'The multiple')}, {counted(len(which.get('years') or []), 'year end')} used.{marked}"
+    return "What buyers paid, not what it is worth." if rid == "price_range_52_weeks" else "What analysts expect, not what it is worth."
 
 
-def summary_sheet(b: Any, ws: Any, data: dict[str, Any], rows: list[dict[str, Any]], price: str, price_day: str) -> int:
-    """Gives the row that shows the result of all checks: the check for error cells leaves it out, or it would read itself."""
-    big = {"font_size": 30, "bold": True, "bg_color": PALE, "align": "left", "valign": "vcenter"}
+def order_of(first: str, second: str, tail: str) -> str:
+    return f"{first} is above {second}{tail}"
+
+
+ONE_CASE = ": you changed one case only."
+
+
+def order_formula(cells: dict[str, str], changed: dict[str, str]) -> str:
+    """The sentence where the cases stand in a wrong order, else nothing. `changed`: of each case the cell that counts the figures the
+    owner changed for it alone. Why it is so is said only where he changed one case, and one of the two that the sentence names."""
+    one_only = "+".join(f"({cell}>0)" for cell in changed.values()) + "=1"
+
+    def part(low: str, high: str) -> str:
+        why = f'IF(AND({one_only},{changed[low]}+{changed[high]}>0),"{ONE_CASE}",".")'
+        return f'IF(ROUND({cells[low]},2)>ROUND({cells[high]},2),"{order_of(low.capitalize(), high.capitalize(), "")}"&{why}&" ","")'
+    return f'=IF(ISERROR({"+".join(cells.values())}),"",{part("bear", "base")}&{part("base", "bull")})'
+
+
+def order_said(worth: dict[str, float | None], changed: list[str]) -> str:
+    """The same for the values of a kept valuation, which no cell moves."""
+    said = []
+    for low, high in (("bear", "base"), ("base", "bull")):
+        below, above = worth[low], worth[high]
+        if below is not None and above is not None and below > above:
+            said.append(order_of(low.capitalize(), high.capitalize(), ONE_CASE if len(changed) == 1 and changed[0] in (low, high) else "."))
+    return " ".join(said)
+
+
+def summary_sheet(b: Any, ws: Any, data: dict[str, Any], rows: list[dict[str, Any]], price: str, price_day: str, changed: dict[str, str]) -> int:
+    """Gives the row that shows the result of all checks: the check for error cells leaves it out, or it would read itself. Of a kept
+    valuation every value here is the kept one, typed; the sheets behind it stay formulas."""
+    kept = data.get("kept")
+    on = f"{kept['on'].day} {kept['on']:%B %Y}" if kept else ""
+    shown_rows = kept_rows(data) if kept else rows
+    listed = [one for one in shown_rows if one["kind"] == "method" and one["id"] not in ("dcf_cost_and_growth", "economic_profit")]
+    first = 11
+    dcf = next((n for n, one in enumerate(listed) if one["id"] == "dcf_cases" and one["cells"]), None)
+    big = {"font_size": 28, "bold": True, "bg_color": PALE, "align": "left", "valign": "vcenter"}
     for column in "ABCDEFG":
         for r in (4, 5, 6):
             ws.write_blank(f"{column}{r}", None, b.fmt(bg_color=PALE))
-    b.text(ws, "A4", "Base against the price, in $ for one share", bold=True, colour=INK, bg_color=PALE)
-    b.text(ws, "C4", "in % of the price", bold=True, colour=INK, bg_color=PALE)
-    b.f(ws, "A5", "=C11-B8", SIGNED, **big)
-    ws.merge_range("C5:E5", None, b.fmt(**big))  # wide enough for any share of the price at this size
-    b.f(ws, "C5", "=(C11/B8-1)*100", SIGNED_RATE, **big)  # row 11: the DCF, the first row of the list
-    b.f(ws, "A6", '="Base of the DCF is $"&FIXED(C11,2)&", "&IF(A5<0,"below",IF(A5>0,"above","equal to"))&" the price."', None, bg_color=PALE)
-    ws.set_row(4, 44), ws.set_row(5, 20)
-    b.text(ws, "A8", "Price of one share, $", bold=True, font_size=12), b.f(ws, "B8", f"={price}", SHARE, bold=True, font_size=12)
-    b.text(ws, "C8", "close of", align="right"), b.f(ws, "D8", f"={price_day}", DAY, align="left")
-    b.head(ws, 10, {"A": "Method and view: value of one share, $", "B": "Bear (low)", "C": "Base (middle)", "D": "Bull (high)", "E": "Base less the price, $", "F": "Base against the price, %"})
+    b.text(ws, "A4", f"Value of one share by the DCF, as kept on {on}" if kept else "Value of one share by the DCF", bold=True, colour=INK, bg_color=PALE)
+    b.text(ws, "C4", "Price of one share of that day" if kept else "Price of one share", bold=True, colour=INK, bg_color=PALE)
+    ws.merge_range("A5:B5", None, b.fmt(**big)), ws.merge_range("C5:F5", None, b.fmt(**big))  # wide enough for a price of six digits at this size
+    b.f(ws, "C5", "=B8", BIG_PRICE, **big)
+    words = {"font_size": 14, "bold": True, "colour": INK, "bg_color": PALE, "valign": "vcenter"}
+    if dcf is None:
+        b.text(ws, "A5", "Base: no value", **big)
+        b.text(ws, "A6", short_reason(next((one["reason"] for one in listed if one["id"] == "dcf_cases"), None)), **words)
+    else:
+        b.f(ws, "A5", f"=C{first + dcf}", BIG_BASE, **big)
+        words.pop("colour")
+        b.f(ws, "A6", '=IF(ISERROR(A5),"Base has no value with these assumptions",IF(ROUND(A5,2)=ROUND(C5,2),"Base is equal to the price",'
+                      '"Base is "&IF(ABS(A5/C5-1)<0.0005,"less than 0.1",FIXED(ABS(A5/C5-1)*100,1))&"% "&IF(A5<C5,"below","above")&" the price"))', None, **words)
+        cells = {case: f"{column}{first + dcf}" for case, column in zip(("bear", "base", "bull"), "BCD")}
+        if kept:
+            b.text(ws, "A7", kept["today"], bold=not kept["same"], colour=GREY if kept["same"] else "#C00000")
+            if said := order_said(data["engine"], kept["changed"]):
+                b.text(ws, "A9", said, bold=True, colour="#C00000")
+        else:
+            b.f(ws, "A7", order_formula(cells, changed), None, bold=True, font_color="#C00000")
+    ws.set_row(4, 44), ws.set_row(5, 24), ws.set_row(6, 18)
+    b.text(ws, "A8", "Price of one share, $", bold=True, font_size=12)
+    if kept:
+        ws.write_number("B8", kept["price"], b.fmt(SHARE, BLUE, bold=True, font_size=12)), ws.write_datetime("D8", kept["price_day"], b.fmt(DAY, BLUE, align="left"))
+    else:
+        b.f(ws, "B8", f"={price}", SHARE, bold=True, font_size=12), b.f(ws, "D8", f"={price_day}", DAY, align="left")
+    b.text(ws, "C8", "close of", align="right")
+    b.head(ws, 10, {"A": f"Value of one share, $, as kept on {on}" if kept else "Method and view: value of one share, $", "B": "Bear (low)", "C": "Base (middle)", "D": "Bull (high)",
+                    "E": "Base less the price, $", "F": "Base against the price, %"})
     ws.set_row(9, 28)
-    r = 11
-    listed = [one for one in rows if one["kind"] == "method" and one["id"] not in ("dcf_cost_and_growth", "economic_profit")]
-    for one in listed:
+    for r, one in enumerate(listed, first):
         b.text(ws, f"A{r}", f"{one['name']} ({one['view'].lower()})" if one["forecast"] else one["name"], bold=one["id"] == "dcf_cases")
         if one["cells"]:
             for column, cell in zip("BCD", one["cells"]):
-                b.f(ws, f"{column}{r}", f"={cell}", SHARE, bold=column == "C", **({"bg_color": PALE} if column == "C" else {}))
+                look = {"bold": column == "C", **({"bg_color": PALE} if column == "C" else {})}
+                if not kept:
+                    b.f(ws, f"{column}{r}", f"={cell}", SHARE, **look)
+                elif cell is None:
+                    b.text(ws, f"{column}{r}", NO_VALUE, italic=True, colour="#7F7F7F", align="right")
+                else:
+                    ws.write_number(f"{column}{r}", cell, b.fmt(SHARE, BLUE, **look))
             b.f(ws, f"E{r}", f"=C{r}-$B$8", SIGNED, bold=True), b.f(ws, f"F{r}", f"=(C{r}/$B$8-1)*100", SIGNED_RATE, bold=True)
         else:
             for column in "BCD":
                 b.text(ws, f"{column}{r}", NO_VALUE if column == "C" else "", italic=True, colour="#7F7F7F", align="right")
-            b.text(ws, f"E{r}", "the reason stands on Valuation", italic=True, colour="#7F7F7F")
+            b.text(ws, f"E{r}", short_reason(one["reason"]), italic=True, colour="#7F7F7F", indent=1)
         ws.set_row(r - 1, 18)
-        r += 1
-    r += 1
+    r = first + len(listed) + 1
     check = next((one for one in rows if one["id"] == "economic_profit" and one["cells"]), None)
     if check:
-        b.text(ws, f"A{r}", "Check of the DCF by economic profit, Base"), b.f(ws, f"C{r}", f"={check['cells'][1]}", SHARE)
-        b.f(ws, f"D{r}", '=IF(ABS(\'Economic profit\'!$E$40)<0.005,"equal, as it must be","DIFFERS from the DCF")', None, align="left")
+        b.text(ws, f"A{r}", "Check of this file's DCF by economic profit, Base" if kept else "Check of the DCF by economic profit, Base"), b.f(ws, f"C{r}", f"={check['cells'][1]}", SHARE)
+        b.f(ws, f"D{r}", '=IF(ABS(\'Economic profit\'!$E$40)<0.005,"equal, as it must be","DIFFERS from the DCF")', None, align="left", indent=1)
         r += 1
     b.text(ws, f"A{r}", "All checks of the file"), b.f(ws, f"C{r}", "=Checks!C4", None, align="left")
-    if data.get("kept") and not data["kept"]["same"]:
-        b.text(ws, f"A{r + 1}", "The calculation has changed since this valuation was kept. The values the site kept stand on the Cover.", bold=True, colour="#C00000")
+    if kept:
+        b.text(ws, f"A{r + 1}", f"The values above are those the site kept on {on}, typed: they do not move. The other sheets are formulas on the figures of that day.", italic=True, colour=GREY)
     b.text(ws, f"A{r + 2}", "For peers and own multiples the three values are low, median and high. No average of the methods is made: each stands for itself.", italic=True, colour=GREY)
     return r
 
@@ -421,6 +566,10 @@ def summary_sheet(b: Any, ws: Any, data: dict[str, Any], rows: list[dict[str, An
 def valuation_sheet(b: Any, ws: Any, data: dict[str, Any], rows: list[dict[str, Any]], price: str, price_day: str) -> dict[str, int]:
     """The list of the methods and the football field; gives the row of each id."""
     b.text(ws, "A3", "Price of one share, $", bold=True), b.f(ws, "D3", f"={price}", SHARE, bold=True), b.f(ws, "E3", f"={price_day}", DAY, align="left")
+    if kept := data.get("kept"):
+        on = f"{kept['on'].day} {kept['on']:%B %Y}"
+        b.text(ws, "A4", f"This sheet and its chart show what the file's formulas give now, with the figures of {on}. The values the site kept on that day stand on Summary.",
+               bold=not kept["same"], colour=GREY if kept["same"] else "#C00000")
     b.head(ws, 5, {"A": "Method", "B": "View", "C": "What it values, and its three values", "D": "Bear (low), $", "E": "Base (middle), $", "F": "Bull (high), $", "G": "Base less the price, $",
                    "H": "Base against the price, %", "I": "Note"})
     for column, words in (("B", "View"), ("C", "What it values, and its three values"), ("I", "Weak points, or why there is no value")):
@@ -429,7 +578,7 @@ def valuation_sheet(b: Any, ws: Any, data: dict[str, Any], rows: list[dict[str, 
     where: dict[str, int] = {}
     for n, one in enumerate(rows):
         r = where[one["id"]] = 6 + n
-        about = ABOUT.get(one["id"], "")
+        about = about_of(one)
         b.text(ws, f"A{r}", one["name"], bold=True), b.text(ws, f"B{r}", one["view"]), b.text(ws, f"C{r}", about, text_wrap=True)
         if one["cells"]:
             for column, cell in zip("DEF", one["cells"]):
@@ -447,30 +596,31 @@ def valuation_sheet(b: Any, ws: Any, data: dict[str, Any], rows: list[dict[str, 
         ws.set_row(r - 1, 13.5 * max(lines_of(about, 46), lines_of(words, 74)) + 3)
     r = 6 + len(rows)
     b.text(ws, f"A{r}", "Nothing is averaged into one number. Economic profit is a check of the DCF, not a second opinion.", italic=True, colour=GREY)
-    chart_row, tall = r + 2, 90 + 36 * len(rows)
+    there = [(6 + n, one) for n, one in enumerate(rows) if one["cells"]]
+    absent = {one["name"]: 6 + n for n, one in enumerate(rows) if not one["cells"]}  # two views of one method are named once
+    chart_row, tall = r + 2, 130 + 36 * len(there)
     table = chart_row + math.ceil(tall / 20) + 2
     b.text(ws, f"A{table}", "What the football field is drawn from", bold=True)
     b.head(ws, table + 1, {"A": "Row", "B": "Low, $", "C": "Words", "D": "Middle, $", "E": "High, $", "F": "Middle less low, $", "G": "High less middle, $", "H": "Height in the chart"})
     ws.write(f"C{table + 1}", "Words beside the price line", b.fmt(bold=True, bottom=1))
-    first, end = table + 2, table + 1 + len(rows)
+    top, end = table + 2, table + 1 + len(there)
     last = end + 2
-    b.text(ws, f"A{end + 1}", "The price line, from"), b.text(ws, f"A{last}", "The price line, to"), b.text(ws, f"A{last + 1}", "Left edge, where the names stand")
+    b.text(ws, f"A{end + 1}", "The price line, from"), b.text(ws, f"A{last}", "The price line, to"), b.text(ws, f"A{last + 1}", "Where the names end")
+    b.text(ws, f"C{last + 1}", "At zero, or left of a value below it", italic=True, colour=GREY)
     chart = b.wb.add_chart({"type": "scatter", "subtype": "straight"})
     sheet, edge = "Valuation", f"=Valuation!$B${last + 1}"
-    lows = f"$B${first}:$B${end}"
-    b.f(ws, f"B{last + 1}", f"=MIN(0,{lows},B{last})-0.42*(MAX($E${first}:$E${end},B{last})-MIN(0,{lows},B{last}))", SHARE)
-    for n, one in enumerate(rows):
-        r, of = first + n, 6 + n
-        drawn, method = one["cells"] is not None, one["kind"] == "method"
-        b.f(ws, f"A{r}", f'=A{of}{"" if drawn else chr(38) + chr(34) + ": " + NO_VALUE + chr(34)}', None)
+    lowest = f"MIN($B${top}:$B${last})"
+    # the axis finds its own start: at zero while nothing lies below it, and below zero only for a value that does
+    b.f(ws, f"B{last + 1}", f"=IF({lowest}>=0,0,{lowest}-0.1*(MAX($E${top}:$E${end},B{last})-{lowest}))", SHARE)
+    for r, (of, one) in enumerate(there, top):
+        method = one["kind"] == "method"
+        b.f(ws, f"A{r}", f'=A{of}&"{AIR}"', None)
         b.f(ws, f"H{r}", f"=ROWS(A{r}:A${end})", "0")
         y = f"={sheet}!$H${r}"
         chart.add_series({"name": f"={sheet}!$A${r}", "categories": edge, "values": y, "line": {"none": True}, "marker": {"type": "none"},
-                          "data_labels": {"custom": [{"value": f"={sheet}!$A${r}"}], "value": True, "position": "right",
-                                          "font": {"size": 10, "bold": drawn, "color": "#000000" if drawn else "#7F7F7F"}}})
-        if not drawn:
-            continue
-        for column, formula in (("B", f"=D{of}"), ("D", f"=E{of}"), ("E", f"=F{of}"), ("F", f"=D{r}-B{r}"), ("G", f"=E{r}-D{r}")):
+                          "data_labels": {"custom": [{"value": f"={sheet}!$A${r}"}], "value": True, "position": "left", "font": {"size": 10, "bold": True, "color": "#000000"}}})
+        # the ends are the lowest and the highest: a changed case may put Base above Bull
+        for column, formula in (("B", f"=MIN(D{of}:F{of})"), ("D", f"=E{of}"), ("E", f"=MAX(D{of}:F{of})"), ("F", f"=D{r}-B{r}"), ("G", f"=E{r}-D{r}")):
             b.f(ws, f"{column}{r}", formula, SHARE)
         point = one["low"] == one["high"]
         mark = {"type": "diamond", "size": 9, "fill": {"color": "#000000"}, "border": {"color": "#000000"}} if method else {"type": "none"}
@@ -485,7 +635,7 @@ def valuation_sheet(b: Any, ws: Any, data: dict[str, Any], rows: list[dict[str, 
             chart.add_series({"name": f"={sheet}!$A${r}", "categories": f"={sheet}!${column}${r}", "values": y, "line": {"none": True}, "marker": {"type": "none"},
                               "data_labels": {"custom": [{"value": f"={sheet}!${column}${r}"}], "value": True, "position": side, "font": {"size": 9}, "fill": {"color": "#FFFFFF"}}})
     b.f(ws, f"B{end + 1}", f"={price}", SHARE), b.f(ws, f"B{last}", f"={price}", SHARE)
-    b.f(ws, f"H{end + 1}", f"=H{first}+0.5", "0.0"), b.f(ws, f"H{last}", f"=H{end}-0.5", "0.0")
+    b.f(ws, f"H{end + 1}", f"=H{top}+0.5", "0.0"), b.f(ws, f"H{last}", f"=H{end}-0.5", "0.0")
     b.f(ws, f"C{last}", f'="Price $"&FIXED(B{last},2)', None)
     chart.add_series({"name": f"={sheet}!$C${last}", "categories": f"={sheet}!$B${end + 1}:$B${last}", "values": f"={sheet}!$H${end + 1}:$H${last}",
                       "line": {"color": "#C00000", "width": 1.75, "dash_type": "dash"}, "marker": {"type": "none"}})
@@ -493,15 +643,26 @@ def valuation_sheet(b: Any, ws: Any, data: dict[str, Any], rows: list[dict[str, 
                       "data_labels": {"custom": [{"value": f"={sheet}!$C${last}"}], "value": True, "position": "above", "font": {"size": 10, "bold": True, "color": "#C00000"}}})
     chart.set_title({"name": "Football field: every method beside the price, $ for one share", "name_font": {"size": 12}, "overlay": False})
     chart.set_legend({"none": True})
-    chart.set_x_axis({"num_format": "#,##0;;0", "major_gridlines": {"visible": False}, "num_font": {"size": 9}, "line": {"color": "#BFBFBF"}})
-    chart.set_y_axis({"visible": False, "major_gridlines": {"visible": False}, "min": 0, "max": len(rows) + 1.6})
+    axis: dict[str, Any] = {"num_format": "#,##0;-#,##0;0", "major_gridlines": {"visible": False}, "num_font": {"size": 9}, "line": {"color": "#BFBFBF"}}
+    if absent:  # in one line under the axis, so that the field shows what exists
+        b.f(ws, f"A{last + 2}", '="No value: "&' + '&", "&'.join(f"A{of}" for of in absent.values()), None)
+        axis |= {"name": f"={sheet}!$A${last + 2}", "name_font": {"size": 9, "bold": False, "color": "#7F7F7F"}}
+    chart.set_x_axis(axis)
+    chart.set_y_axis({"visible": False, "major_gridlines": {"visible": False}, "min": 0, "max": len(there) + 1.6})
+    chart.set_plotarea({"layout": {"x": 0.22, "y": 46 / tall, "width": 0.72, "height": 1 - (46 + 62) / tall}})  # the names stand left of it
     chart.set_size({"width": 1180, "height": tall})
     ws.insert_chart(f"A{chart_row}", chart)
     return where
 
 
-def checks_of(rows: list[dict[str, Any]], where: dict[str, int]) -> list[dict[str, Any]]:
-    """For each row with a value: does the file give the three figures the site shows?"""
-    return [{"label": f"The file = the site's football field: {one['name']}", "row": where[one["id"]], "low": one["low"], "middle": one["middle"], "high": one["high"]}
-            for one in rows if one["cells"]]
-
+def checks_of(rows: list[dict[str, Any]], where: dict[str, int], kept: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """For each row with a value: does the file give the three figures the site shows, of a kept valuation those it kept? A row that only
+    one of the two has is named and not checked."""
+    site = {one["id"]: one for one in (rows if kept is None else kept)}
+    out = []
+    for one in rows:
+        theirs = site.get(one["id"]) or {"low": None, "middle": None, "high": None}
+        if one["cells"] or theirs["low"] is not None:
+            out.append({"label": f"The file = the site's football field: {one['name']}", "row": where[one["id"]], "low": theirs["low"], "middle": theirs["middle"],
+                        "high": theirs["high"], "both": bool(one["cells"]) and theirs["low"] is not None})
+    return out
