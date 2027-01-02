@@ -2,9 +2,9 @@
 id: PLAN-0019
 type: plan
 title: Companies, stage 3 — build plan for SPEC-0028 (what a company is; companies outside the SEC; banks' measures and page; banks' valuation; Compare; the PDF way last)
-status: approved
+status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 spec: "[[SPEC-0028-companies-stage-3-other-banks-pdf]]"
 adrs:
   - "[[ADR-0119-company-figures-one-store-for-three-ways-in]]"
@@ -30,9 +30,14 @@ this plan, and not of the work that stands before it.
 moving river; the fresh look at the ten companies with the eight other companies; then stage 3 from the top of "One order". A
 step that waits for him does not hold up the next one.
 
-**His approval of this plan starts neither "Deep analysis", nor the investment memo, nor Monte Carlo** (his answer 8: "I decide
-later, separately. My approval of SPEC-0028 is NOT a yes to start them."). Their tasks stand in §2b, marked "not approved,
-decided separately"; no task of the order waits for one of them.
+**"Deep analysis" and the investment memo are built on branches since his decision of 2 January (D-807);** their tasks and their place, between the page of the views and T4, stand in §2b.
+**Monte Carlo and the peer analyst are not:** they stand there too, marked "not approved, decided separately"; no task of the order waits for one of them.
+
+**The owner, 2 January 2027 (D-804), changes the order:** what a company is, then foreign companies at the SEC; then US banks: the engine, the
+page, the valuation; then Europe and the UK, with Lion Finance and TBC Bank at their end; then the rest as before, Korea and the PDF upload
+last. Nothing waits for Lion Finance any more. His words, the test companies and what replaces Lion Finance in each check stand in the
+specification, "What the owner changed on 2 January 2027". Before T1 and T2a are built, the figures of the eight test companies are
+compared with their printed reports (T0, part d) and the differences are shown to him.
 
 ## 1. Approach
 
@@ -40,8 +45,8 @@ Kept valuations come first, by the owner's order of 1 January 2027 (D-788): "ORD
 river." Then two proofs, because two things are not known: which figures of US banks the SEC's data holds, and whether the
 source for "Other" can be read every night without breaking off. Then what every part rests on: the kind and the countries of
 a company. Then the sources in his order (answer 1): "the foreign companies that report to the SEC first, then Europe and the UK
-with Lion Finance, then the rest. Korea: yes, later." The banks' page comes after Lion's figures are read, for it is proved on Lion. The
-banks' valuation is built like stage 2's: the engine alone first, proved by the equality of dividends and residual income, the
+with Lion Finance, then the rest. Korea: yes, later." Since 2 January the US banks come between the two: their figures come from the SEC as
+well, so nothing of them waits for filings.xbrl.org. The banks' valuation is built like stage 2's: the engine alone first, proved by the equality of dividends and residual income, the
 page after it. "The PDF upload comes last" (answer 6).
 
 ADR-0119 already holds the ways in, the tables and the one deletion, ADR-0120 where a valuation is calculated. What the owner
@@ -84,7 +89,7 @@ merging afterwards is one by one, each with GitHub's check of 22 to 30 minutes a
 than it builds. Not in the sum: §2b (about 21 pieces by the draft's estimate), the fallbacks and the moving river of today's
 orders, the first Saturday letter (PLAN-0011).
 
-**What stays empty until the last place is built:** CET1 and non-performing loans of Lion and of the other banks outside the
+**What stays empty until the last place is built:** CET1 and non-performing loans of Lion Finance and of the other banks outside the
 US, and any company that no source covers.
 
 ### One order
@@ -105,16 +110,16 @@ because their branches touch the same files and are merged in the same row of me
 | 4 | T9d | "Renew" and the comparison | `ingest/valuation/lab.py`, `ingest/valuation/engine.py`, `web/app/companies/lab/`, `tests/test_valuation_renew.py` | T9b, T9c | same branch |
 | C | D-783 C | The moving river | `web/lib/companies/cash-river.ts`, `web/app/companies/CashRiver.tsx`, `web/app/globals.css` | main | no |
 | D | D-784, D-786 | The fresh look at the ten companies, with the eight other companies by the proof way that stores nothing: a table of faults by cause. Repairs that follow from it are branches of their own | none by itself; its repairs are named when the table is there | rows A and C | **yes, row A** (it tests the fallbacks) |
-| 5 | T0 | The two proofs | one new workflow file, `docs/domain/` | main | no; part (c) waits for the secret |
+| 5 | T0 | The proofs: (a) US banks before place 8; (c) the source of Europe and the UK before place 11; (b) the exchange rates, before place 12; (d) the eight test companies against print, before place 6 | one new workflow file, `docs/domain/` | main | no; part (c) waits for the secret |
 | 6 | T1 | What a company is | a migration, `ingest/companies/industries.py`, `registry.py`, `listings.py`, `web/lib/companies/search.ts`, `list.ts`, `CompanyList.tsx`, `AddCompany.tsx` | main | `list.ts`: **after place 3** |
 | 7 | T2a | The door and foreign companies at the SEC | `ingest/companies/sec.py`, `figures.py`, `store.py`, a new folder for the sources, a new IFRS mapping file beside `us_gaap.json`, `web/lib/companies/load.ts` | T1 | **yes, T1** (the kind and the countries are columns it writes) |
 | 8 | T4 | The banks' engine, alone | a new module in `ingest/valuation/`, the bank's rules in `ingest/valuation_inputs/` (`rules.py`, `settings.json`), `tests/test_valuation_banks.py` | main | **after row A** (`rules.py`, `settings.json`), and after the owner's yes to the rules for a bank's return and growth of loans when its own years give nothing (the table below); built meanwhile |
-| 9 | T2 | filings.xbrl.org, with Lion Finance | a new module behind the door, the IFRS mapping file, `.github/workflows/companies.yml`, a migration for the confirmed own-name lines | T2a | **yes, place 7** (the door and the mapping file) |
-| 10 | T3 | The banks' measures and page, proved on one US bank and on Lion | `ingest/companies/measures.py`, `measures.json`, `playbooks/`, `web/lib/companies/playbooks`, `CompanyView.tsx` | T1, T2 | **yes, places 6 and 9** (Lion's figures come with T2); `CompanyView.tsx`: after place 3 |
-| 11 | T5 | The banks' valuation on the page | `web/app/companies/lab/`, `web/lib/companies/valuation.ts`, `valuation-inputs.ts`, `valuation-service.ts`, the valuation's route | T2, T3, T4, T9 | **yes: places 4, 8, 9 and 10** |
-| 12 | T6 | Compare and peers for unlike companies | `web/lib/companies/compare.ts`, `peers.ts`, `web/app/companies/compare/`, the rates (`ingest/ecb.py`; a migration only if T0 (b) finds no stored rates) | T3 | yes, place 10 |
+| 9 | T3 | The banks' measures and page, proved on JPMorgan Chase and M&T Bank | `ingest/companies/measures.py`, `measures.json`, `playbooks/`, `web/lib/companies/playbooks`, `CompanyView.tsx` | T1, T0 (a) | **yes, place 6**; `CompanyView.tsx`: after place 3 |
+| 10 | T5 | The banks' valuation on the page | `web/app/companies/lab/`, `web/lib/companies/valuation.ts`, `valuation-inputs.ts`, `valuation-service.ts`, the valuation's route | T3, T4, T9 | **yes: places 4, 8 and 9** |
+| 11 | T2 | filings.xbrl.org: Europe and the UK, proved on four large companies and one large European bank; then Lion Finance and TBC Bank | a new module behind the door, the IFRS mapping file, `.github/workflows/companies.yml`, a migration for the confirmed own-name lines | T2a, T3, T5 | **yes, place 7** (the door and the mapping file), **place 9** (a bank's page) **and place 10** (BNP Paribas's valuation) |
+| 12 | T6 | Compare and peers for unlike companies | `web/lib/companies/compare.ts`, `peers.ts`, `web/app/companies/compare/`, the rates (`ingest/ecb.py`; a migration only if T0 (b) finds no stored rates) | T3, T2 | yes, places 9 and 11 |
 | 13 | T6a | Peers from the whole world | `web/lib/companies/peers.ts`, `peer-set.ts`, `ingest/companies/peer_score.py`, `tests/db/test_companies_peers.py` | T2a, T6 | **yes, place 12** (`peers.ts`) |
-| 14 | T13 | "How it works", for "Calculation" | a new module beside `ingest/valuation/`, one kept file in `web/lib/`, `web/app/companies/lab/` | main | after place 11 (the lab's files) |
+| 14 | T13 | "How it works", for "Calculation" | a new module beside `ingest/valuation/`, one kept file in `web/lib/`, `web/app/companies/lab/` | main | after place 10 (the lab's files) |
 | 15 | T10 | The cash river on the company's page: only what the river on main (#424 to #427) and row C leave of REQ-2849; if they leave nothing, this place is ticked with that finding and no branch | `web/lib/companies/cash-river.ts`, `web/app/companies/CashRiver.tsx` | row C | **yes, row C** (the same two files) |
 | 16 | T11 | "Multiples", "Money flow", the methods' own workings | `ingest/valuation_inputs/beside.py`, `web/app/companies/lab/` | T10 | yes, places 14 and 15 |
 | 17 | T12 | The whole valuation as PDF | `web/lib/companies/lab-paper.ts`, `web/app/companies/lab/on-paper.ts` | T11, T9c | yes, place 16 |
@@ -127,7 +132,7 @@ files it will change, and a task that finds a file of an unmerged earlier place 
 
 **The order of building** is the table's, from the top: row A, places 1 to 4, row C, row D, then place 5 and on. Two builders
 work at one time at most. Beside the place whose turn it is, a second builder may take the next place that touches none of its
-files and waits for no merge: T0, T1 and T4 are such places. T2a, T2 and T3 are built on branches that start from the branch of
+files and waits for no merge: T0, T1 and T4 are such places. T2a, T3, T5 and T2 are built on branches that start from the branch of
 the place they stand on, and are merged after it.
 
 **If time is short: the one list of what could be left out.** This is the only such list; the specification points here.
@@ -139,7 +144,7 @@ missing and what it costs, and asked. The order in which he would be asked, firs
 3. Korea's database (place 18): "Korea: yes, later";
 4. inside T11, "Money flow" in the lab;
 5. inside T5, what the price implies for banks, then the slider for a lasting advantage;
-6. inside T2, the companies beyond Lion Finance and four large ones;
+6. inside T2, the companies beyond the five of its proof, Lion Finance and TBC Bank;
 7. inside T10, the river's movement and "Play" (the still picture and the table stay).
 
 Never asked for, because never left out: anything of T9 (his order names each of its six points); the comparison with printed
@@ -174,12 +179,14 @@ merging; if two were named out of that order, the later one is renamed before it
 | `/approve spec 0028`, `/approve adr 0121`, `/approve plan 0019` | now; nothing is built before | the fallbacks and the moving river of today's orders, which are not this plan's |
 | He looks at the issue of 3 January | before the first merge of any branch after 16:00 of 1 January | every row and place is built and reviewed on its branch |
 | His yes to the rules of the fallbacks (D-785), with the table of the ten companies | before row A is merged | places 1 to 4 are built from main; T9b and T4 are merged after row A |
-| **His yes to two rules that D-785 must give for a bank:** what stands in for the return on tangible equity, and what for the growth of loans, when the bank's own years give nothing usable (the industry's average, then the market's, each marked "Weak"), and whether Bear and Bull are then made around the stand-in | before T4 is merged (place 8). The rules are proposed to him in one table with D-785's, or in one of their own when T4's engine stands | T4 is built and reviewed meanwhile with the gaps named on the page; T0, T1, T2a, T2 and T3 go on |
+| **His yes to two rules that D-785 must give for a bank:** what stands in for the return on tangible equity, and what for the growth of loans, when the bank's own years give nothing usable (the industry's average, then the market's, each marked "Weak"), and whether Bear and Bull are then made around the stand-in | before T4 is merged (place 8). The rules are proposed to him in one table with D-785's, or in one of their own when T4's engine stands | T4 is built and reviewed meanwhile with the gaps named on the page; T0, T1, T2a, T3 and T2 go on |
 | The contact address for filings.xbrl.org as a secret (answer 2), **if** the SEC's job does not hold it in a form the new job can use; set by him on GitHub, never in the chat | before T0 (c), the first request of a job to that source | T0 (a) and (b), T1, T2a, T4, T9 |
 | His yes to the new table of kept valuations, after its security review | before T9's branch is merged | T0, T1, T4 |
 | His confirmation of a company's main country (answer 3: "confirmed by me once"), on the company's page | in T1, when the table of AC-2806 is shown to him; for each company once, when it is added. Lion Finance alone is confirmed by his approval of the specification (REQ-2807) | nothing is held up: until his press the proposed country is shown and used, marked "not confirmed yet" at the field and at a bank's value (AC-2859) |
-| His confirmation of Lion's own-name lines (customer loans, cost of risk) | in T2, when Lion's figures stand beside the printed ones | T4; T3 is built on one US bank and made-up figures, and is merged after T2 |
-| **His choice at Lion** (answer 4: "I choose when I see Lion"): 0.76 or 1.0 as the Base of a bank outside the US; the country weights seen | in T5, when Lion's valuation is on the page with both values | T6, T6a, T13; T5 is merged with 0.76 as Base and 1.0 beside it, and his choice is one setting changed afterwards |
+| **His yes to the test companies** and to the differences from their printed reports (D-804, point 4) | before T1 and T2a are built | the page of the views; T4 |
+| His confirmation of own-name lines (BNP Paribas, then Lion Finance: customer loans, cost of risk) | in T2, when the figures stand beside the printed ones | everything that does not need the line |
+| His choice of 0.76 or 1.0 as the Base of a bank outside the US: **set aside** (D-804) | when he wishes; until then 0.76 is Base and 1.0 stands beside it | everything; his choice is one setting changed afterwards |
+| A source for the rates of the lari | before Lion Finance and TBC Bank get a value; until then the page says so | everything |
 | The key of Korea's OpenDART, registered by him and set as a secret | before T2b | every place above and below it |
 | The round for looks | in T16 | T7's decision record |
 | A decision record on the session that reads PDFs; a private storage place; the first automatic deletion; his word whether that session waits for his reading of the first Research report | before T7 | nothing: it is the last place |
@@ -214,13 +221,18 @@ the second.
   `web/tests/companies-valuation-kept.test.tsx`, `web/e2e/companies-valuation-library.spec.ts`,
   `web/e2e/companies-valuation-kept.spec.ts`, `web/e2e/companies-valuation-renew.spec.ts`; the owner opens a kept valuation
   after the price has changed
-- [ ] T0 — **Two proofs, on GitHub.** (a) Two or three US banks from the SEC (one large, one regional): which names exist for
+- [ ] T0 — **The proofs.** (a) Two or three US banks from the SEC (one large, one regional): which names exist for
   net interest income, interest-earning assets, deposits, loans, credit losses, CET1 and non-accrual loans, in the figures
-  service and in the report's own data file. (b) Do the site's present sources hold Lion's London close and the lari's rate,
-  and is the National Bank of Georgia's inflation target read with its source (the bank's risk-free rate needs it)?
-  (c) Lion Finance and four other companies from filings.xbrl.org at the site's own pace, with the contact address from the
-  secret: does the job get through? Lion's reports of 2021 to 2024 are opened too. The findings go into `docs/domain/`. If (a)
-  finds no loans or no deposits, the banks' page starts with "Other" and the owner is told. (REQ-2802, REQ-2808) — verify: the
+  service and in the report's own data file. The two are JPMorgan Chase and M&T Bank. The same is asked of HSBC and Santander, and
+  whether their assets by country are there. (b) Are the exchange rates that Compare needs stored already: yen, Taiwan dollar, krone, yuan,
+  Canadian dollar, euro, pound? The lari's interest rate is **set aside on 2 January 2027**; Lion's London close is looked up in T2.
+  (c) LVMH, Inditex, Volvo, Tesco and BNP Paribas from filings.xbrl.org at the site's own pace, with the contact address from the
+  secret: does the job get through? Lion Finance and TBC Bank are opened with them. (d) The eight test
+  companies' last year as the SEC's data gives it, read by a script that stores nothing on the site, beside the printed reports typed in by
+  somebody who has not seen our side; the table of differences goes to the owner. Toyota's year to March 2026 and TSMC's 2025 are not in the
+  SEC's figures service, only in the data file of the report itself, and that server answers only a reader who names a contact: the job on
+  GitHub reads them, with the contact from its secret. The findings go into `docs/domain/`. If (a)
+  finds no loans or no deposits, the owner is told before T3 is begun. (REQ-2802, REQ-2808) — verify: the
   two logs, the domain note
 - [ ] T1 — **What a company is.** Group, both countries, sector, currency, rules, kind; the evidence beside each; confirm and
   correct; the main country by the largest share of assets, confirmed by the owner once; the repair of "every code with 60 is
@@ -228,25 +240,28 @@ the second.
   A migration that only adds. (REQ-2801, REQ-2806, REQ-2807, REQ-2815; AC-2801, AC-2806, AC-2807, AC-2815) — verify: `tests/test_companies_kind.py`, the
   table of AC-2806 seen by the owner
 - [ ] T2a — **The door and the first module: foreign companies at the SEC** (20-F, 40-F), the first source of "Other" by the
-  owner's answer 1. The SEC's reader is there already; new are the IFRS names, the currencies and annual figures only. After T1. The part of AC-2830 on Peers and Compare is T6a's. (REQ-2831 to REQ-2833; AC-2830 to AC-2832) —
-  verify: `tests/test_companies_door.py`, `tests/test_companies_foreign.py`; Toyota, SAP, TSMC and two others against print
-- [ ] T2 — **The second source, filings.xbrl.org: Europe and the UK, with Lion Finance.** After T2a. The reader with the contact
+  owner's answer 1. The SEC's reader is there already; new are the IFRS names, the currencies and annual figures only. After T1. The part of AC-2830 on Peers and Compare is T6a's. With it: how many shares one depositary share stands for, read from the filing (D-808), and the newest year
+  from the report's own data file where the service has only its cover. (REQ-2831 to REQ-2833, REQ-2863, REQ-2864; AC-2830 to AC-2832, AC-2860, AC-2861) —
+  verify: `tests/test_companies_door.py`, `tests/test_companies_foreign.py`; Toyota, SAP, TSMC, Novo Nordisk, Alibaba and Canadian National against print, every difference explained
+- [ ] T2 — **The second source, filings.xbrl.org: Europe and the UK; then Lion Finance and TBC Bank.** After T2a and the US banks. The reader with the contact
   address from the secret, the choice among several reports, the IFRS mapping file, the owner's
-  confirmation of own-name lines, the checks, the page's sentence on what is missing. (REQ-2802 to REQ-2805, REQ-2814,
-  REQ-2816; AC-2802 to AC-2805, AC-2814) — verify: `tests/test_companies_other.py`; the comparison with five printed reports
+  confirmation of own-name lines, the checks, the page's sentence on what is missing. The pound's inflation target is read with its source; BNP
+  Paribas is valued, with the value at a beta of 1.0 beside Base (AC-2809). (REQ-2802 to REQ-2805, REQ-2814,
+  REQ-2816; AC-2802 to AC-2805, AC-2814) — verify: `tests/test_companies_other.py`; the comparison with five printed reports (LVMH, Inditex, Volvo, Tesco, BNP Paribas); Lion Finance and TBC Bank with figures, page and the sentence that there is no valuation yet
 - [ ] T2b — **A country's official database**: Korea first ("Korea: yes, later"), when the owner has the key. One module, no change elsewhere. (REQ-2831, REQ-2832) — verify:
   `tests/test_companies_korea.py`; Samsung against print
-- [ ] T3 — **The banks' measures and page**, US and Other. After T1 and T2: it is proved on Lion's figures, which T2 reads. (REQ-2808; AC-2808) — verify: `tests/test_companies_banks.py`; hand-worked cases;
-  one US bank and Lion against print
+- [ ] T3 — **The banks' measures and page**, US banks first. After T1 and T0 (a); it does not wait for T2. CET1, risk-weighted assets and the requirement from the report's data file, then FR Y-9C if a job may read it; loans with their parts; the full provision; both kinds of intangibles (D-808). (REQ-2808, REQ-2865; AC-2808, AC-2862) — verify: `tests/test_companies_banks.py`; hand-worked cases;
+  JPMorgan Chase and M&T Bank against print
 - [ ] T4 — **The banks' engine, alone.** Residual income in the currency of the bank's accounts, dividends beside it, the
   return falling to the cost of equity by year ten; the cost of equity with beta 0.76 as Base and as a driver, the second value
   at a beta of 1.0 for a bank outside the US, the countries' risk weighed by assets with "other" at the main country's premium;
-  Bear, Base and Bull; warnings. **A suggestion for every input,** from where the specification's §4c says, and a written rule
+  Bear, Base and Bull; warnings; no value where the currency's interest rate has no source (the lari). The euro's inflation target is read with its
+  source here, for Santander's check. **A suggestion for every input,** from where the specification's §4c says, and a written rule
   for each gap named there before the task is called finished. Its formulas are worked a second time by somebody who has not
   seen the code. (REQ-2809, REQ-2810; AC-2809, AC-2810) — verify: `tests/test_valuation_banks.py`
 - [ ] T5 — **The banks' valuation on the page**, with the working and the sliders, beta among them, and for a bank outside the
-  US the value at 1.0 beside Base with what it does to the value; an unconfirmed main country marked at the field and at the value. Waits for T2, T3, T4 and T9. (REQ-2806, REQ-2809, REQ-2810, REQ-2853; AC-2809, AC-2848, AC-2859) — verify:
-  `web/e2e/companies-banks.spec.ts`; the owner reads Lion and one US bank before it is called finished, and chooses at Lion
+  US the value at 1.0 beside Base with what it does to the value; an unconfirmed main country marked at the field and at the value. Waits for T3, T4 and T9. (REQ-2806, REQ-2809, REQ-2810, REQ-2853; AC-2809, AC-2848, AC-2859) — verify:
+  `web/e2e/companies-banks.spec.ts`; the owner reads JPMorgan Chase and M&T Bank before it is called finished; BNP Paribas follows in T2
 - [ ] T6 — **Compare and peers.** Banks with banks; the line for unlike rules, currencies and kinds; money amounts in US
   dollars; the group filter. (REQ-2811; AC-2811) — verify: `web/tests/companies-compare-kinds.test.tsx`
 - [ ] T6a — **Peers from the whole world**: country, exchange, currency and rules at each; "figures come later"; one currency in Compare; confirmed peers stay. After T2a and T6; the rule of REQ-2838 too, if its branch missed the freeze.
@@ -273,17 +288,18 @@ the second.
   owner names. No figure changes. For a bank the lab's grey views come with T5. (REQ-2845, REQ-2853; AC-2842, AC-2848) — verify: pictures before and
   after, computer and phone; `web/e2e/companies-lab-first-screen.spec.ts`
 
-## 2b. Not approved, decided separately
+## 2b. "Deep analysis" and the memo: to be built; Monte Carlo and the peer analyst: not yet
 
-**The owner, 1 January 2027:** ""Deep analysis", the memo and Monte Carlo: I decide later, separately. My approval of SPEC-0028 is NOT
-a yes to start them." **The approval of this plan starts none of the tasks below.** They are not in the one order, nothing of the
-order waits for them, and no box here is ticked before he has decided each part. The text is the draft's, kept whole. T6b stands
-here because it needs T8a's decision record; whether the peer analyst is his to decide with the others is a question to him
-(the specification's §3a).
+**The owner, 2 January 2027 (D-807):** "I decide now: YES, build both, on branches. Monte Carlo stays later. They start only when I press, and the
+exam comes first, as written." And the place: "building B after the page of the views, before the bank engine."
+
+**So T8 and T15 stand between the page of the views (SPEC-0029) and T4 (place 8), in this order:** T8a, T8b, T15a, T15b, T15c, T15d, then one trial on one company and after it the exam, each by his press, then T8c, T8d. What does not need the exam's
+result is built before it, on made-up answers. The rule's cases for a bank (AC-2821) wait for the banks' engine, T4. **Building starts no agent,** and the first press waits for his word that he has read the first Research report.
+T14 and T6b stay "not approved, decided separately": nothing of them is built.
 
 - [ ] T6b — **[not approved, decided separately] The peer analyst**, by one press. Uses the closed session and the decision record of T8a, so it comes after it. Security review.
   (REQ-2836; AC-2834) — verify: `tests/test_companies_peer_analyst.py`; the owner reads the first answer
-- [ ] T8 — **[not approved, decided separately] The investment memo**, after PLAN-0018 T4 to T7; four pull requests. (REQ-2817 to REQ-2830; AC-2816 to AC-2829)
+- [ ] T8 — **The investment memo, one page**, after PLAN-0018 T4 to T7; four pull requests. (REQ-2817 to REQ-2830; AC-2816 to AC-2829)
   - T8a — the decision record on the closed sessions, for the owner's approval; the method files with their licence.
   - T8b — everything code does, without any model: the text of the reports by page or section, the facts file, the rule for the starting point, the highest confidence, the check of numbers
     and quotes, the tables that only take new rows, "Out of date, because …". A migration that only adds.
@@ -298,25 +314,26 @@ here because it needs T8a's decision record; whether the peer analyst is his to 
   what it would need (a faster short path, or a calculation that runs beside the request). No form with fewer draws. On the laptop it was about
   1.7 seconds (the ordering session's measurement of 31 December 2026, not repeated). The correctness review by a session that did not write it. (REQ-2851; AC-2846) — verify:
   `tests/test_valuation_monte_carlo.py`; the measured time
-- [ ] T15 — **[not approved, decided separately] "Deep analysis".** After T8a and T8b, before T8c; four pull requests.
-  - T15a — the method files of the four analysts and the Senior reviewer, seven parts each, and the gate that reads them. The owner reads them
+- [ ] T15 — **"Deep analysis".** After T8a and T8b, before T8c; four pull requests.
+  - T15a — the method files of the Source finder, the four analysts and the Senior reviewer, seven parts each, and the gate that reads them. The owner reads them
     before anything runs.
   - T15b — the exam: the list of six points with its written marks, the judge's method, where the result is stored, the switch that code sets
     from it. On made-up answers.
-  - T15c — the sessions and the workflow, started by the press alone; refused and partial; the result kept. Security review.
+  - T15c — the filings with their exhibits by code; the Source finder with its checks of quotes; the sessions and the workflow, started by the press alone; refused and partial; the result kept. Security review.
   - T15d — the result in the lab: the column "Analysts", the page with the texts and the reviewer's findings, "Out of date, because …".
+
+  Then **one trial** in the small form, by the owner's press, on the one company he names (about $6, an estimate): he reads the quality, the real cost is written here, and the exam's cost is reckoned again and told to him.
 
   Then the exam itself, in the small form first: the owner's press, three companies, the session's points and the owner's. One point below 8
   and nothing is switched on, and the plan says so here with the date. The usage of the first real analysis and of the exam is written here
-  beside the estimates ($3 and $13). (REQ-2839 to REQ-2843; AC-2837 to AC-2840, AC-2851) — verify: `tests/test_companies_method_files.py`,
+  beside the estimates ($6 and $22.50). (REQ-2839 to REQ-2843; AC-2837 to AC-2840, AC-2851) — verify: `tests/test_companies_method_files.py`,
   `tests/test_companies_deep_analysis.py`, `tests/test_companies_exam.py`, `web/e2e/companies-deep-analysis.spec.ts`; the stored exam result
 
-**What the draft reckoned for them** (estimates of 31 December, kept for the day he decides): T8a one piece, T8b two, T8c two,
+**What the draft reckoned for them** (estimates of 31 December; the costs are those of 2 January, and the place is the one above): T8a one piece, T8b two, T8c two,
 T8d one; T15 seven; T14 two; T6b two. "Deep analysis" and the memo are one piece of work: the team of the specification's §4i
 stands where the first draft had a single analyst's session, so T15 comes before T8c, and T8a's decision record and method files
-are written once for both. The smallest form of the memo: the small form of the specification's §4d and §4i, about $5 of usage
-at list prices for the analysis with its memo, against $7.50 (estimates). If he decides for them, they get places of their own
-behind place 19 and before the PDF upload, in the order T8a, T8b, T15, the exam, T8c, T8d, then T6b, then T14; the owner's
+are written once for both. The smallest form of the memo: the small form of the specification's §4d and §4i, about $7.50 of usage
+at list prices for the analysis with its memo, against $11 (estimates). T6b and T14, if he decides for them, come behind place 19 and before the PDF upload; the owner's
 condition of the intent (28 December 2026) holds for them: no agent of Companies runs before he has read the first Research report.
 
 ## 3. Gates, tests and evals
@@ -358,7 +375,7 @@ the strongest model; the security review of T8b, T8c and T15c always.
 ## 6. Done when
 
 Every task of §2 is ticked, but for what the owner himself took out, which is named below with the date and his words; every gate is green; the owner has
-opened Lion Finance and one US bank on the site and found no unexplained difference from the printed reports, and has opened a
+opened the eight test companies and the five of T2 on the site and found no unexplained difference from the printed reports, and has opened a
 kept valuation after a change of the price and found it as it was on its day. §2b is no part of "done".
 
 ## გადახრები
@@ -367,6 +384,7 @@ kept valuation after a change of the price and found it as it was on its day. §
 
 ## Change history
 
+- 0.9 — 2027-01-02 — the owner's order D-804: US banks (T4, T3, T5) before filings.xbrl.org (T2); nothing waits for Lion Finance; the test companies; his choice at Lion and the lari's rates set aside. Status back to draft for this change.
 - 0.8 — 2027-01-01 — after the spec reviewer's one look (not looked at again): T2 (Lion) before T3, T5 waits for both; the list of merges begins with the work before this plan (the fallbacks, the moving river, the fresh look) and no branch merges after 16:00 of 1 January before the issue of 3 January is seen; the order of building; the kept valuations carried alone onto a fresh branch, the river's and the print's commits being on main already; one list of what could be left out, and nothing cut without the owner's word; no limit on kept valuations; the owner's table names the fallbacks for a bank's return and growth of loans, the intent's line on deletion, and the mark "not confirmed yet".
 - 0.7 — 2027-01-01 — the owner's answers of that day: stage 3 starts with his approval, built on branches during the freeze, nothing merged before the issue of 3 January; the one order with the files of each place, what it stands on and the merges it waits for; the migrations' order; what waits for the owner, when, and what goes on meanwhile; the sources in his order; beta as a driver with 1.0 beside it; a suggestion for every input of a bank; the PDF upload last; T8, T15, T14 and T6b moved to §2b, "not approved, decided separately"; T9 rewritten as the dated library of kept valuations in four steps (D-788), first in the order; the draft's dated table is gone. Not reviewed yet.
 - 0.6 — 2026-12-31 — after the second review: T6a has one rank (place 3; it moves behind 12 January first and is not cut); T2b and T6b stand after the memo in the dated table; no memo before the passed exam.
