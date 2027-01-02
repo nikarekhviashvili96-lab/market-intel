@@ -92,3 +92,4 @@ status: living
 | 2027-01-01 11:18 +0400 | SPEC-0027 | draft → approved | docs/specs/SPEC-0027-companies-stage-2-valuation.md | — |
 | 2027-01-01 16:19 +0400 | SPEC-0027 | draft → approved | docs/specs/SPEC-0027-companies-stage-2-valuation.md | — |
 | 2027-01-01 23:58 +0400 | SPEC-0027 | draft → approved | docs/specs/SPEC-0027-companies-stage-2-valuation.md | — |
+| 2027-01-02 11:23 +0400 | SPEC-0029 | review → approved | docs/specs/SPEC-0029-companies-page-of-the-views.md | — |
