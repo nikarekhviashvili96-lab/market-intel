@@ -2,12 +2,13 @@
  "version": 1,
  "space": "ifrs-full",
  "proof": "2027-01-02, the filed annual reports of SAP, TSMC, Toyota, Novo Nordisk and HSBC (run 53270373394); name by name under `proven` and `unproven`",
- "about": "How the structured data of reports under IFRS name our lines (SPEC-0028 REQ-2833; PLAN-0019 T2a). Read as us_gaap.json is: for a line, the first way whose tags all stand in one filing for one period is taken. A plain name is a tag of the list `space`; dei: is named in full. `absent`: lines this file gives no name for, each with the reason; the figure is then missing and never counted as none by this file. Annual figures only.",
+ "about": "How the structured data of reports under IFRS name our lines (SPEC-0028 REQ-2833; PLAN-0019 T2a). Read as us_gaap.json is: for a line, the first way whose tags all stand in one filing for one period is taken. A plain name is a tag of the list `space`; dei: is named in full. `absent`: lines this file gives no name for, each with the reason; the figure is then missing and never counted as none by this file. Annual figures only. `sums`, `shown_by` and the keys of a part are those of us_gaap.json. BORROWINGS have one definition for every company: the debt the report itself puts into its lines for debt; lease liabilities are never added, and each figure says so (IFRS does not part finance leases from operating ones).",
  "notes": {
   "FinanceCosts": "finance costs are taken for interest expense: they can hold more than interest",
   "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets": "the report gives the purchases of property, plant, equipment and intangible assets as one amount",
   "DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss": "the report gives depreciation, amortisation and impairment as one amount",
-  "Borrowings": "borrowings are the report's own total: its name does not say whether it holds lease liabilities, or whether it is the nominal or the carrying amount"
+  "Borrowings": "borrowings are the report's own total, at the amount it gives (nominal or carrying); lease liabilities are not added to them, and the names of these lines do not say whether the company put them there",
+  "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings": "borrowings are the report's own lines for its debt; lease liabilities are not added to them, and the names of these lines do not say whether the company put them there"
  },
  "parts": {
   "net_income_of_all_owners": {
@@ -43,6 +44,38 @@
     "CashAndCashEquivalents"
    ],
    "note": "only cash and cash equivalents: the report's other short-term financial assets stand under names that can hold other things, so they are not added"
+  },
+  "bonds_due_later": {
+   "name": "bonds due later than in a year, which the balance sheet does not prove to be a line apart from the long-term borrowings",
+   "within": [
+    "NoncurrentLiabilities"
+   ],
+   "ways": [
+    "NoncurrentPortionOfNoncurrentBondsIssued"
+   ],
+   "note": "borrowings are a sum of three lines of the balance sheet: what is due within a year of the long-term debt, bonds, and other long-term borrowings; lease liabilities are not added to them: they are a line of their own"
+  },
+  "debt_due_now": {
+   "name": "the part of the long-term debt due within a year",
+   "ways": [
+    "CurrentPortionOfLongtermBorrowings"
+   ]
+  },
+  "other_debt_due_later": {
+   "name": "long-term borrowings other than bonds",
+   "ways": [
+    "LongtermBorrowings"
+   ]
+  },
+  "short_term_debt": {
+   "name": "short-term borrowings, whose name does not say whether it holds the part of the long-term debt due within a year",
+   "within": [
+    "CurrentLiabilities"
+   ],
+   "ways": [
+    "ShorttermBorrowings"
+   ],
+   "if_unnamed": "no other borrowings due within a year are named in this filing"
   }
  },
  "lines": {
@@ -159,7 +192,8 @@
   ],
   "borrowings": [
    "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings + LongtermBorrowings",
-   "Borrowings"
+   "Borrowings",
+   "debt_due_now + bonds_due_later + other_debt_due_later + short_term_debt"
   ],
   "pension_deficit": [
    "NoncurrentRecognisedLiabilitiesDefinedBenefitPlan",
@@ -263,6 +297,7 @@
   "AdjustmentsForDepreciationExpense": "TSMC",
   "AdjustmentsForSharebasedPayments": "HSBC, Novo Nordisk, SAP, TSMC",
   "Assets": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "BondsIssued": "Novo Nordisk, SAP",
   "Borrowings": "Novo Nordisk, SAP, Toyota",
   "CashAndCashEquivalents": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
   "CashFlowsFromUsedInFinancingActivities": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
@@ -273,7 +308,12 @@
   "CurrentAssets": "Novo Nordisk, SAP, TSMC, Toyota",
   "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings": "SAP, Toyota",
   "CurrentContractLiabilities": "SAP, TSMC",
+  "CurrentLeaseLiabilities": "Novo Nordisk, SAP, TSMC, Toyota",
   "CurrentLiabilities": "Novo Nordisk, SAP, TSMC, Toyota",
+  "CurrentPortionOfLongtermBorrowings": "TSMC",
+  "CurrentProvisions": "Novo Nordisk",
+  "CurrentTaxLiabilitiesCurrent": "Novo Nordisk, TSMC",
+  "DeferredTaxLiabilities": "Novo Nordisk, SAP, TSMC, Toyota",
   "DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss": "Novo Nordisk",
   "DepreciationAndAmortisationExpense": "Novo Nordisk, Toyota",
   "DividendsPaidClassifiedAsFinancingActivities": "HSBC, Novo Nordisk, TSMC",
@@ -303,8 +343,13 @@
   "LongtermBorrowings": "Novo Nordisk, SAP, TSMC, Toyota",
   "NoncontrollingInterests": "HSBC, SAP, TSMC, Toyota",
   "NoncurrentAssets": "Novo Nordisk, SAP, TSMC, Toyota",
+  "NoncurrentLeaseLiabilities": "Novo Nordisk, SAP, TSMC, Toyota",
   "NoncurrentLiabilities": "Novo Nordisk, SAP, TSMC, Toyota",
+  "NoncurrentPortionOfNoncurrentBondsIssued": "Novo Nordisk, TSMC",
   "NoncurrentRecognisedLiabilitiesDefinedBenefitPlan": "Novo Nordisk, TSMC, Toyota",
+  "NoncurrentWarrantLiability": "TSMC, for its guarantee deposits",
+  "OtherCurrentLiabilities": "Novo Nordisk",
+  "OtherNoncurrentLiabilities": "TSMC",
   "PaymentsToAcquireOrRedeemEntitysShares": "HSBC, Novo Nordisk, SAP, TSMC",
   "ProceedsFromBorrowingsClassifiedAsFinancingActivities": "Novo Nordisk, SAP",
   "ProceedsFromNoncurrentBorrowings": "TSMC, Toyota",
@@ -326,12 +371,59 @@
   "Revenue": "Novo Nordisk, SAP, Toyota",
   "RevenueFromContractsWithCustomers": "TSMC",
   "ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsingEquityMethod": "HSBC, Novo Nordisk, Toyota",
+  "ShorttermBorrowings": "Novo Nordisk, Toyota",
   "WeightedAverageShares": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
   "dei:EntityCommonStockSharesOutstanding": "HSBC, SAP, TSMC, Toyota"
  },
  "unproven": [
   "AdvertisingExpense",
   "GainsLossesOnDisposalsOfNoncurrentAssets",
-  "GainsLossesOnDisposalsOfPropertyPlantAndEquipment"
- ]
+  "GainsLossesOnDisposalsOfPropertyPlantAndEquipment",
+  "TradeAndOtherCurrentPayables"
+ ],
+ "sums": {
+  "NoncurrentLiabilities": {
+   "lines": [
+    "LongtermBorrowings"
+   ],
+   "perhaps": [
+    "NoncurrentLeaseLiabilities",
+    "DeferredTaxLiabilities",
+    "NoncurrentRecognisedLiabilitiesDefinedBenefitPlan",
+    "OtherNoncurrentLiabilities",
+    "NoncurrentWarrantLiability"
+   ]
+  },
+  "CurrentLiabilities": {
+   "lines": [
+    "CurrentPortionOfLongtermBorrowings"
+   ],
+   "perhaps": [
+    "TradeAndOtherCurrentPayables",
+    "CurrentTaxLiabilitiesCurrent",
+    "CurrentProvisions",
+    "OtherCurrentLiabilities",
+    "CurrentLeaseLiabilities",
+    "CurrentContractLiabilities"
+   ]
+  }
+ },
+ "shown_by": {
+  "borrowings": {
+   "missing": "not read: the report names parts of its debt, and nothing in it proves which of them make the whole",
+   "tags": [
+    "BondsIssued",
+    "NoncurrentPortionOfNoncurrentBondsIssued",
+    "ShorttermBorrowings",
+    "CurrentPortionOfLongtermBorrowings",
+    "LongtermBorrowings"
+   ]
+  },
+  "capital_expenditure": {
+   "missing": "not read: the report has a cash flow statement, and no line for it under a standard name; a line under a name of the company's own is read only once you have confirmed it",
+   "tags": [
+    "CashFlowsFromUsedInInvestingActivities"
+   ]
+  }
+ }
 }

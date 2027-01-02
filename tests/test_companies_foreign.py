@@ -21,21 +21,27 @@ IFRS = registry.mapping(REGISTRY.lines, registry.FOLDER / "ifrs.json")
 YEARS = json.loads((Path(__file__).parent / "fixtures" / "companies_foreign_years.json").read_text(encoding="utf-8"))["companies"]
 MILLION = 1_000_000
 # As PRINTED in the annual reports of 2026, in millions of their own currency, typed by hand by another reader than this code: revenue, operating income, net
-# income of the owners, total assets, equity of the owners, cash flow from operations. Canadian National's printed statements were not at hand: not in the table.
+# income of the owners, total assets, equity of the owners, cash flow from operations. Canadian National's stand in its 6-K of the same days.
 PRINTED = {
     "TM": ("50684952", "3766216", "3848098", "105522331", "39918854", "5472920"), "SAP": ("36800", "9617", "7161", "70362", "44586", "9156"),
     "TSM": ("3809054.3", "1936091.7", "1697604.0", "7932842.5", "5355038.7", "2274975.6"), "NVO": ("309064", "127658", "102434", "542902", "194047", "119102"),
     "BABA": ("1023670", "50150", "103592", "1909570", "1060886", "76213"),
+    "CNI": ("17304", "6587", "4720", "58555", "21568", "7049"),
 }
 LINES = ("revenue", "operating_income", "net_income", "total_assets", "equity", "operating_cash_flow")
 
 
-def newest_year(ticker: str) -> dict[str, Any]:
+def figures_of(ticker: str) -> Any:
     its = YEARS[ticker]
     rules = kinds.accounts_of(its).rules  # type: ignore[union-attr]
     found = from_sec(its, its["cik"], REGISTRY.lines, NAMES if rules == "us_gaap" else IFRS, dt.date.min, its["currency"], its["month"])
+    assert found.years[-1].end == day(its["end"])
+    return found
+
+
+def newest_year(ticker: str) -> dict[str, Any]:
+    found = figures_of(ticker)
     year = found.years[-1]
-    assert year.end == day(its["end"])
     return {line: found.get(line, year.start if REGISTRY.lines[line].period == "flow" else None, year.end).last.value for line in LINES}  # type: ignore[union-attr]
 
 
@@ -44,8 +50,47 @@ def test_the_newest_year_equals_the_printed_report(ticker: str) -> None:
     assert [str(value) for value in newest_year(ticker).values()] == [str(int(float(printed) * MILLION + 0.5)) for printed in PRINTED[ticker]]
 
 
+# As printed, in millions: the borrowings on the balance sheet (SAP: its note, the nominal amount; TSMC: 136,925.7 of long-term liabilities due within a year, bonds
+# of 856,227.5 and bank loans of 39,834.5), and what was paid for property, plant and equipment in the year (SAP: with intangible assets).
+@pytest.mark.parametrize("ticker, borrowings, paid", [("TM", "43205469", None), ("SAP", "6150", "739"), ("TSM", "1032987.7", "1272410.5"), ("NVO", "130958", "60140")])
+def test_borrowings_and_capital_expenditure_equal_the_printed_ones_or_say_why_not(ticker: str, borrowings: str, paid: str | None) -> None:
+    found = figures_of(ticker)
+    year = found.years[-1]
+    debt = found.get("borrowings", None, year.end)
+    assert debt is not None and debt.last.value == int(float(borrowings) * 10 + 0.5) * MILLION // 10
+    assert "lease liabilities" in debt.last.note  # one definition for every company, said on each figure
+    spent = found.get("capital_expenditure", year.start, year.end)
+    if paid is None:  # Toyota gives it in two lines under names of its own, which are read only once the owner has confirmed them (REQ-2804)
+        assert spent is None and found.missing("capital_expenditure", year.start, year.end) == (IFRS.shown_by["capital_expenditure"][0],)
+    else:
+        assert spent is not None and spent.last.value == int(float(paid) * 10 + 0.5) * MILLION // 10
+
+
+def test_a_sum_of_debt_names_its_parts_and_what_is_not_in_it() -> None:
+    debt = figures_of("TSM").get("borrowings", None, day("2025-12-31")).last  # type: ignore[union-attr]
+    assert debt.place == "CurrentPortionOfLongtermBorrowings + NoncurrentPortionOfNoncurrentBondsIssued + LongtermBorrowings"
+    assert "a sum of three lines of the balance sheet" in debt.note and "no other borrowings due within a year are named in this filing" in debt.note and debt.weak
+
+
+DEBT = (("CurrentPortionOfLongtermBorrowings", "10"), ("NoncurrentPortionOfNoncurrentBondsIssued", "70"), ("LongtermBorrowings", "20"), ("NoncurrentLeaseLiabilities", "5"))
+
+
+@pytest.mark.parametrize("more, value", [
+    ((("NoncurrentLiabilities", "95"),), 100 * MILLION),
+    ((("NoncurrentLiabilities", "25"),), None),  # the bonds lie inside the long-term borrowings: added, they would count twice
+    ((), None),  # nothing proves it
+    ((("NoncurrentLiabilities", "95"), ("ShorttermBorrowings", "10")), None)])  # a name that may hold the 10 already
+def test_bonds_are_added_only_where_the_balance_sheet_proves_them_a_line_of_their_own(more: tuple[tuple[str, str], ...], value: int | None) -> None:
+    rows = [money("ifrs-full:Revenue", "10", "EUR", "2025-01-01", "2025-12-31"), *(money(f"ifrs-full:{tag}", amount, "EUR", None, "2025-12-31") for tag, amount in (*DEBT, *more))]
+    found = from_sec(collected(rows), CIK, REGISTRY.lines, IFRS, dt.date.min, "EUR", 12)
+    given = found.get("borrowings", None, day("2025-12-31"))
+    assert (given.last.value if given else None) == value
+    assert value or found.missing("borrowings", None, day("2025-12-31"))  # and the cell says what is not known
+
+
 def test_canadian_nationals_year_is_known_by_its_period_though_it_stands_in_a_6_k() -> None:
-    assert newest_year("CNI") == dict(zip(LINES, (n * MILLION for n in (17304, 6587, 4720, 58555, 21568, 7049)), strict=True))  # the SEC's figures, not held against print
+    forms = {row["form"] for about in YEARS["CNI"]["facts"]["us-gaap"].values() for rows in about["units"].values() for row in rows}
+    assert "6-K" in forms and newest_year("CNI")["revenue"] == 17304 * MILLION
 
 
 def test_a_quarter_or_twelve_months_that_end_elsewhere_make_no_year() -> None:

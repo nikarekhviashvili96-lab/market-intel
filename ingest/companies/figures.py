@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from itertools import combinations
@@ -378,7 +378,7 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
                     raise TooMuch
         found[first:], one_class = _whole_company(found[first:])
         gaps += one_class
-        gaps += _shown(document, values, found, names, currency)
+        gaps += _shown(document, values, found, names, currency, {line.id for line in lines.values() if line.period == "flow"})
     return Figures(found, gaps)
 
 
@@ -425,13 +425,14 @@ def _whole_company(own: list[Figure]) -> tuple[list[Figure], list[Gap]]:
 
 
 def _shown(document: Document, values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]], found: list[Figure],
-           names: Mapping, currency: str) -> Iterator[Gap]:
+           names: Mapping, currency: str, flows: Collection[str]) -> Iterator[Gap]:
     """The lines of which this document gives no amount and yet shows that they are there."""
     stand = values.get((document.id, currency), {})
     for line, (missing, tags) in names.shown_by.items():
         given = {figure.end for figure in found if figure.document == document and figure.line == line}
-        for end in sorted({end for tag in tags for (_, end), value in stand.get(tag, {}).items() if value} - given):
-            yield Gap(line, None, end, document, (missing,))
+        shown = {(start if line in flows else None, end) for tag in tags for (start, end), value in stand.get(tag, {}).items() if value and end not in given}
+        for start, end in sorted(shown, key=lambda period: (period[1], period[0] or dt.date.min)):
+            yield Gap(line, start, end, document, (missing,))
 
 
 @dataclass(frozen=True)

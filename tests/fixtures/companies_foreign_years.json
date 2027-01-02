@@ -21,6 +21,19 @@
        ]
       }
      },
+     "Borrowings": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 43205469000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
      "CashAndCashEquivalents": {
       "units": {
        "JPY": [
@@ -30,6 +43,20 @@
          "accn": "0001193125-26-264811",
          "form": "20-F",
          "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "CashFlowsFromUsedInInvestingActivities": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": -1520307000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10",
+         "start": "2025-04-01"
         }
        ]
       }
@@ -44,6 +71,32 @@
          "form": "20-F",
          "filed": "2026-06-10",
          "start": "2025-04-01"
+        }
+       ]
+      }
+     },
+     "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 17581104000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "DeferredTaxLiabilities": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 1584505000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
         }
        ]
       }
@@ -67,6 +120,58 @@
         {
          "end": "2026-03-31",
          "val": 39918854000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "LongtermBorrowings": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 25624365000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "NoncurrentLeaseLiabilities": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 547578000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "NoncurrentLiabilities": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 30897244000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "NoncurrentRecognisedLiabilitiesDefinedBenefitPlan": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 1022483000000,
          "accn": "0001193125-26-264811",
          "form": "20-F",
          "filed": "2026-06-10"
@@ -129,6 +234,19 @@
         }
        ]
       }
+     },
+     "ShorttermBorrowings": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 5699083000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
      }
     }
    }
@@ -166,6 +284,20 @@
        ]
       }
      },
+     "CashFlowsFromUsedInInvestingActivities": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": -1144393400000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
      "CashFlowsFromUsedInOperatingActivities": {
       "units": {
        "TWD": [
@@ -176,6 +308,32 @@
          "form": "20-F",
          "filed": "2026-04-16",
          "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "CurrentPortionOfLongtermBorrowings": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 136925700000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "DeferredTaxLiabilities": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 3888800000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
         }
        ]
       }
@@ -199,6 +357,97 @@
         {
          "end": "2025-12-31",
          "val": 5355038700000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "LongtermBorrowings": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 39834500000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "NoncurrentLeaseLiabilities": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 31595000000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "NoncurrentLiabilities": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 1014209300000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "NoncurrentPortionOfNoncurrentBondsIssued": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 856227500000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "NoncurrentRecognisedLiabilitiesDefinedBenefitPlan": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 6012300000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "NoncurrentWarrantLiability": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 764200000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "OtherNoncurrentLiabilities": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 75887000000,
          "accn": "0001628280-26-025362",
          "form": "20-F",
          "filed": "2026-04-16"
@@ -248,6 +497,20 @@
        ]
       }
      },
+     "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 1272410500000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
      "RevenueFromContractsWithCustomers": {
       "units": {
        "TWD": [
@@ -285,6 +548,32 @@
        ]
       }
      },
+     "BondsIssued": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 121074000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "Borrowings": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 130958000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
      "CashAndCashEquivalents": {
       "units": {
        "DKK": [
@@ -294,6 +583,20 @@
          "accn": "0000353278-26-000012",
          "form": "20-F",
          "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "CashFlowsFromUsedInInvestingActivities": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": -79158000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04",
+         "start": "2025-01-01"
         }
        ]
       }
@@ -312,12 +615,103 @@
        ]
       }
      },
+     "CurrentPortionOfLongtermBorrowings": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 12017000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "DeferredTaxLiabilities": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 6611000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
      "Equity": {
       "units": {
        "DKK": [
         {
          "end": "2025-12-31",
          "val": 194047000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "LongtermBorrowings": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 118941000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "NoncurrentLeaseLiabilities": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 7236000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "NoncurrentLiabilities": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 133194000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "NoncurrentPortionOfNoncurrentBondsIssued": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 111373000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "NoncurrentRecognisedLiabilitiesDefinedBenefitPlan": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 861000000,
          "accn": "0000353278-26-000012",
          "form": "20-F",
          "filed": "2026-02-04"
@@ -353,6 +747,20 @@
        ]
       }
      },
+     "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 60140000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
      "Revenue": {
       "units": {
        "DKK": [
@@ -363,6 +771,19 @@
          "form": "20-F",
          "filed": "2026-02-04",
          "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "ShorttermBorrowings": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 12017000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
         }
        ]
       }
@@ -390,6 +811,32 @@
        ]
       }
      },
+     "BondsIssued": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 5294000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "Borrowings": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 6150000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
      "CashAndCashEquivalents": {
       "units": {
        "EUR": [
@@ -399,6 +846,20 @@
          "accn": "0001104659-26-020058",
          "form": "20-F",
          "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "CashFlowsFromUsedInInvestingActivities": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": -965000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26",
+         "start": "2025-01-01"
         }
        ]
       }
@@ -413,6 +874,32 @@
          "form": "20-F",
          "filed": "2026-02-26",
          "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 1600000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "DeferredTaxLiabilities": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 2391000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
         }
        ]
       }
@@ -436,6 +923,45 @@
         {
          "end": "2025-12-31",
          "val": 44586000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "LongtermBorrowings": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 4550000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "NoncurrentLeaseLiabilities": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 1430000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "NoncurrentLiabilities": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 7873000000,
          "accn": "0001104659-26-020058",
          "form": "20-F",
          "filed": "2026-02-26"
@@ -477,6 +1003,20 @@
         {
          "end": "2025-12-31",
          "val": 9617000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 739000000,
          "accn": "0001104659-26-020058",
          "form": "20-F",
          "filed": "2026-02-26",
