@@ -3,7 +3,7 @@ id: companies-stage-3-sources
 type: domain
 title: Companies, stage 3 — what may be read for companies outside the SEC and for banks, with real examples
 status: living
-updated: 2026-12-31
+updated: 2027-01-02
 related:
   - "[[SPEC-0028-companies-stage-3-other-banks-pdf]]"
   - "[[companies-sources]]"
@@ -196,6 +196,42 @@ Reason: a bank earns the spread between what it pays for funds and what it charg
 Say beside it: client money and collateral are not its own cash; it guarantees settlement between its clients.
 By rule: no customer deposits and no net interest income as the main income → ordinary method. American Express and Capital One do lend and take deposits: "other financial, comes later" [C; their accounts were not read].
 
+## 7. The eight test companies: the SEC's data beside the printed report (2 January 2027)
+
+Our side: the SEC's figures service (`companyfacts`), read on 2 January 2027. The printed side was typed by a session that had not seen ours, from
+the PDF on the company's own site [P]; for M&T from a third-party copy of its 10-K, because the two first-hand sites refuse automated reading, not compared with
+the original. Millions of the report's currency. "Equal" = every figure compared is the same to the last digit.
+
+| Company | Year | Compared | Result |
+|---|---|---|---|
+| Toyota | to March 2025 | revenue, operating profit, net profit, assets | equal |
+| Toyota | to March 2026 | revenue 50,684,952; operating profit 3,766,216; net profit 3,985,761; assets 105,522,331 (print) | **missing in the service.** It holds only the cover of the 20-F filed on 2026-06-10; the figures are in the report's own data file |
+| TSMC | 2024 | revenue, operating profit, net profit | equal |
+| TSMC | 2025 | revenue 3,809,054.3; operating profit 1,936,091.7; net profit 1,695,124.9; assets 7,932,842.5 (print) | **missing in the service,** as Toyota's (20-F filed on 2026-04-16) |
+| Novo Nordisk | 2025 | revenue, operating profit, net profit, assets, equity, operating cash flow, shares | equal; 4,444 million shares are those without the company's own, the cover prints 4,465 |
+| Alibaba | to March 2026 | the same seven | equal, but for one: the service's share count from the cover is 1,858.0 million, **ten times too small**; print and balance sheet say 18,580.4 |
+| SAP | 2025 | ours: revenue 36,800; operating profit 9,617; net profit 7,326; assets 70,362; equity 45,073; operating cash flow 9,156 | **print not read:** the company's site refuses automated reading |
+| Canadian National | 2025 | ours: revenue 17,304; operating income 6,587; net income 4,720; assets 58,555; equity 21,568; operating cash flow 7,049 | **print not read,** as SAP |
+| JPMorgan Chase | 2025 | net interest income, other income, revenue, expense, provision, both net incomes, assets, allowance, deposits, equity, goodwill | equal |
+| JPMorgan Chase | 2025 | loans: ours 1,408,905, print 1,493,429 | **differs:** ours is the loans kept to maturity ("retained"); 84,524 held for sale or at fair value are not in it. Loans after the allowance (1,467,664) plus the allowance (25,765) give the printed figure |
+| JPMorgan Chase | 2025 | other intangible assets: ours 1,300, print 2,560 | **differs:** the service has two parts of 1,300 each, rounded to hundreds; one alone is half |
+| M&T Bank | 2025 | net interest income, other income, expense, both net incomes, assets, loans, allowance, deposits, equity, preferred shares, goodwill, other intangibles, non-accrual loans | equal |
+| M&T Bank | 2025 | provision for credit losses: ours 485, print 505 | **differs:** 485 is for loans; 20 for promised, undrawn loans come on top |
+
+**Missing in the service for both banks,** under any name: CET1 capital, risk-weighted assets, average interest-earning assets. For JPMorgan also non-accrual
+loans (print 9,857) and preferred shares at the year's end (20,045); for M&T the number of shares at the year's end (issued less the bank's own, from print: 151.8 million).
+In print: CET1 ratio 14.6% at JPMorgan, 10.84% at M&T.
+
+**What the reader must do because of this** (T2a, T3): (1) where the service has only the cover of the newest report, read the report's own data file,
+and until then say "The report of {day} is filed; its figures are not read yet"; (2) never take a share count from the cover when it
+is ten times away from the balance sheet's; (3) Canadian National's figures stand under form 6-K as well as 40-F, which is why none was found on 31 December: an annual
+figure is known by its period, not by the form alone; (4) Alibaba's US dollar figures beside the yuan are a convenience and are never mixed in;
+(5) a bank's loans are "after allowance" plus the allowance when the plain line is only the retained loans; (6) the provision
+is the whole one, and where only the part for loans exists the page says so; (7) the two kinds of intangibles are added, since tangible book value rests on them.
+
+**How the report's own data file is reached:** `www.sec.gov` refuses a reader who names no contact ("Undeclared Automated Tool", 2 January). The site's job names it, from its
+secret; a script on the laptop does not, and did not try to look like a browser.
+
 ## 6. Not verified, in one list
-The SEC's facts of any bank; IFRS facts at the SEC for European companies; an insurer's tags; the group CET1 and NPL of Lion; the opening of a report package; Unilever's report; Lion's reports of 2021 to 2024 (found, not opened, so names may have changed between years);
+SAP's and Canadian National's figures against print (section 7); IFRS facts at the SEC for European companies; an insurer's tags; the group CET1 and NPL of Lion; the opening of a report package; Unilever's report; Lion's reports of 2021 to 2024 (found, not opened, so names may have changed between years);
 terms of ESMA, OpenFIGI, Companies House, FFIEC, FDIC's data service; the FCA's Acceptable Use Policy; the tangible-book version in a primary source; a lari risk-free rate; Visa's official code and its current wording.

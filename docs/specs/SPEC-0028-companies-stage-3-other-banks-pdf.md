@@ -78,6 +78,9 @@ Where his words of 1 January in the next section name Lion Finance, these of 2 J
 | JPMorgan Chase | United States, large bank | 10-K, US rules, dollar | the large bank |
 | M&T Bank | United States, regional bank | 10-K, US rules, dollar | the regional bank; it lives from loans and deposits |
 
+**Their figures beside the printed reports:** compared on 2 January for six of the eight, every difference with its cause, in
+[[companies-stage-3-sources]], section 7; what the reader must do because of them stands there as seven points and is part of T2a and T3. Print is not read yet for SAP and Canadian National.
+
 **What replaces Lion Finance in each check.** No check is dropped.
 
 | The check | Until now | Now |
