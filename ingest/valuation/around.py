@@ -75,6 +75,8 @@ from .sentences import (
     IMPLIED_NONE,
     IMPLIED_ONE,
     IMPLIED_SEVERAL,
+    IMPLIED_UNKNOWN_BETWEEN,
+    IMPLIED_UP_TO,
     NO_PRICE,
     NO_RESULT,
     ORDER_LOSS,
@@ -94,9 +96,11 @@ MARGIN_RANGE = (Decimal(-30), Decimal(70))
 LOWEST_START = Decimal(-20)
 MOST_AVERAGE = Decimal(25)
 STEPS_A_POINT = 10
-# Where the owner typed nearly every year, a start moves one late year a little, and its end lies thousands of points away: the steps
-# are then wider than a tenth, so that there are never more than these. With no year typed there are about 1,500.
-MOST_STEPS = 2500
+# A step is never wider than a tenth. Where the owner typed eight or nine years, a start moves one late year a little, and its end lies
+# thousands of points away: the search then stops after these steps, and its sentence says how far it looked. With no year typed
+# there are about 1,300, with seven typed years about 16,000.
+MOST_STEPS = 20000
+FURTHEST_START = LOWEST_START + Decimal(MOST_STEPS) / STEPS_A_POINT
 AVERAGE_FINE = Decimal(1).scaleb(-9)
 # REQ-2758: when a company counts as steady
 STEADY_APART, STEADY_START = Decimal(10), Decimal(3)
@@ -159,7 +163,8 @@ def solve(gap: Any, low: Decimal, high: Decimal, steps: int, tolerance: Decimal)
 
     The range is walked in `steps` equal steps; where the gap changes its sign between two steps, the step is
     halved until the gap is within `tolerance` and the step is under a thousandth of a point. A step where the gap is exactly zero is a solution as it stands.
-    Stated limit: a gap that touches zero between two steps without changing its sign is not seen.
+    Stated limits: a gap that touches zero between two steps without changing its sign is not seen, and where the gap cannot be made at
+    an end or in the middle of a step, that step gives no solution: an x without a value is never one.
     """
     found: list[Decimal] = []
     width = (high - low) / steps
@@ -170,17 +175,20 @@ def solve(gap: Any, low: Decimal, high: Decimal, steps: int, tolerance: Decimal)
         if gap_left is not None and gap_left == 0:
             found.append(left)
         elif gap_left is not None and gap_right is not None and gap_left * gap_right < 0:
-            a, b, gap_a, middle = left, right, gap_left, left
+            a, b, gap_a, middle, gap_middle = left, right, gap_left, left, None
             for _ in range(200):
                 middle = (a + b) / 2
                 gap_middle = gap(middle)
-                if gap_middle is None or (abs(gap_middle) < tolerance and b - a < FINE):
+                if gap_middle is None:
+                    break
+                if abs(gap_middle) < tolerance and b - a < FINE:
                     break  # within half a cent, and the driver itself is known far finer than the digit shown
                 if gap_a * gap_middle < 0:
                     b = middle
                 else:
                     a, gap_a = middle, gap_middle
-            found.append(middle)
+            if gap_middle is not None:
+                found.append(middle)
         left, gap_left = right, gap_right
     if gap_left is not None and gap_left == 0:
         found.append(left)
@@ -610,7 +618,7 @@ class Around:
                 above = middle
             else:
                 below = middle
-        return LOWEST_START, below
+        return LOWEST_START, min(below, FURTHEST_START)
 
     def worth_from(self, start: Decimal) -> Decimal | None:
         """Base's value with its growth on the path from this start."""
@@ -627,8 +635,6 @@ class Around:
             return None if worth is None else worth - price
 
         whole = int((high - low) * STEPS_A_POINT)
-        if whole >= MOST_STEPS:
-            return solve(gap, low, high, MOST_STEPS, HALF_A_CENT)
         last = low + Decimal(whole) / STEPS_A_POINT  # whole tenths, and then the rest up to the end
         found = solve(gap, low, last, whole, HALF_A_CENT) if whole else []
         return found + [x for x in solve(gap, last, high, 1, HALF_A_CENT) if x not in found] if high > last else found
@@ -681,27 +687,31 @@ class Around:
                                               base=base.text, base_k=more["base_multiple"].text)
             elif not found:
                 sentence = IMPLIED_NONE
-            elif between is not None:
+            else:
                 rates = [one.text + "%" for one in solutions]
-                form = IMPLIED_SEVERAL if len(found) == 2 else IMPLIED_MANY
+                form = IMPLIED_UNKNOWN_BETWEEN if between is None else IMPLIED_SEVERAL if len(found) == 2 else IMPLIED_MANY
                 sentence = form.format(count=a_number(len(found)).capitalize(), list=", ".join(rates[:-1]) + " and " + rates[-1], n=n,
                                        side=between)
+            if ends is not None and ends[1] == FURTHEST_START:
+                sentence = sentence.rstrip(".") + "." + IMPLIED_UP_TO.format(high=high.text)
         return Implied(
             driver=driver, outcome={0: "none", 1: "one"}.get(len(found), "several"), solutions=solutions, base=base, low=low, high=high,
             value_at_low=None if at_ends[0] is None else num(at_ends[0], PER_SHARE_DIGITS),
             value_at_high=None if at_ends[1] is None else num(at_ends[1], PER_SHARE_DIGITS), between=between, sentence=sentence, **more)
 
-    def growth_at(self, price: Decimal) -> tuple[list[Decimal] | None, Decimal | None, int]:
+    def growth_at(self, price: Decimal) -> tuple[list[Decimal] | None, Decimal | None, int, Decimal | None]:
         """§4i, "Why they differ": the average yearly growth of each path at which Base's value at the day of the price is `price` (None
-        when there is no value at that day; "not asked" when the searches are left out), Base's own average, the years."""
+        when there is no value at that day; "not asked" when the searches are left out), Base's own average, the years, and the average at which the search stopped where it could
+        not go as far as §4g's 25% (`MOST_STEPS`), else None."""
         state = self.base.state
         if state is None or not state.priced:
-            return None, None, self.base.years
+            return None, None, self.base.years, None
         if not self.searches:
-            return NOT_ASKED, None, self.base.years
+            return NOT_ASKED, None, self.base.years, None
         ends = self.growth_ends()
         found = [] if ends is None else self.starts_for(price, ends)
-        return [self.average(x) for x in found], self.average(state.sliders["growth"]), self.base.years
+        stopped = self.average(ends[1]) if ends is not None and ends[1] == FURTHEST_START else None
+        return [self.average(x) for x in found], self.average(state.sliders["growth"]), self.base.years, stopped
 
     # ------------------------------------------------- §4b, REQ-2758: the one line for a steady company
     def steady(self) -> str | None:

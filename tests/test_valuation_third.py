@@ -752,11 +752,62 @@ def test_the_implied_growth_of_ten_years_is_an_average_and_its_start_put_back_gi
     with numbers.exact():
         assert abs((1 + i.solutions[0].exact / 100) ** 10 - product) < D("1e-9") and abs(i.multiples[0].exact - product) < D("1e-9")
     assert run(price="5000").implied.sentence == "No growth within the limits explains this price."
-    # nine years typed: one late year is left to the path, and the search still ends
-    nine = run(*[("growth", "10", "base", t) for t in range(1, 10)]).implied
-    assert nine.outcome in ("one", "none") and nine.high.text == "25.0"
+    # seven years typed: the search still goes to its end, an average of 25%; nine: it stops before, and says so
+    seven = run(*[("growth", "10", "base", t) for t in range(1, 8)]).implied
+    assert (seven.outcome, seven.high.text) == ("one", "25.0") and "were tried" not in seven.sentence
+    for price in ("25", "5000"):
+        nine = e2(*[("growth", "10", "base", t) for t in range(1, 10)], settings=TEN, figures=e2_figures(price=price)).implied
+        assert D(10) < nine.high.exact < D(25)
+        assert nine.sentence.endswith(f" With these years typed, only paths up to an average of {nine.high.text}% a year were tried.")
+    assert nine.sentence.startswith("No growth within the limits explains this price. With")
     every = run(*[("growth", "10", "base", t) for t in range(1, 11)]).implied
     assert (every.outcome, every.base.text, every.low, every.high, every.base_multiple.text) == ("none", "10.0", None, None, "2.6")
+
+
+def test_the_search_for_growth_never_takes_a_step_wider_than_a_tenth_and_shows_every_answer(monkeypatch):
+    from ingest.valuation import around
+
+    tried = []
+
+    def two_answers_close_together(self, start):  # above the price only between two starts 0.3 apart, far out: a wider step walks over both
+        tried.append(start)
+        return D(51) if D("950.05") < start < D("950.35") else D(49)
+
+    monkeypatch.setattr(around.Around, "worth_from", two_answers_close_together)
+    i = e2(*[("growth", "10", "base", t) for t in range(1, 8)], settings=TEN, figures=e2_figures(price="50")).implied
+    walked = sorted({*tried})
+    assert max(b - a for a, b in zip(walked, walked[1:])) <= D("0.1")
+    assert i.outcome == "several" and len(i.starts) == 2 and D(950) < i.starts[0].exact < i.starts[1].exact < D("950.4")
+    assert i.sentence.startswith("Two paths of growth give today's price")
+
+
+def test_an_answer_is_a_growth_that_has_a_value_and_none_is_left_out_of_the_sentence(monkeypatch):
+    from ingest.valuation import around
+
+    assert around.solve(lambda x: None if x == D("0.5") else x - D("0.5"), D(0), D(1), 1, D("0.005")) == []
+    assert around.solve(lambda x: x - D("0.3"), D(0), D(1), 1, D("0.005"))[0].quantize(D("0.001")) == D("0.300")
+    assert around.solve(lambda x: x - 1, D(0), D(1), 10, D("0.005")) == [D(1)]  # exactly on the last step
+
+    def nothing_between(self, start):
+        return None if D(2) < start < D(8) else D(49) if start < 0 or start > 10 else D(51)
+
+    monkeypatch.setattr(around.Around, "worth_from", nothing_between)
+    i = e2(settings=TEN, figures=e2_figures(price="50")).implied
+    assert i.outcome == "several" and i.between is None
+    assert i.sentence == f"Two paths of growth give today's price with the other assumptions at Base: {i.solutions[0].text}% and {i.solutions[1].text}% a year over ten years"
+
+
+def test_the_peers_line_says_too_how_far_the_search_looked():
+    def line(years, net_income):
+        typed = [("growth", "10", "base", t) for t in range(1, years + 1)]
+        values = suggestions(E2_SHARED, E2_DRIVERS) + mine(*typed)
+        peers = PeerFigures(peers=FOUR, **{**OWN, "net_income": net_income})
+        return value(Request(e2_figures(price="25"), values, TEN, None, peers)).peer_multiples.lines["price_to_earnings"]
+
+    for years in (8, 9):
+        assert " With these years typed, only paths up to an average of " in line(years, "4000").why_not
+        assert line(years, "4000").why_not.endswith("% a year were tried.")
+    assert line(7, "4000").why_not.endswith("explains the peers' multiple.")
 
 
 def steady(rates_, start, *changes, **history):

@@ -11,6 +11,7 @@ from typing import Any
 from .model import ALL_THREE, MULTIPLES, Peer, PeerFigures, PeerLine, PeerMultiples, Refusal
 from .numbers import num, to_decimal
 from .sentences import (
+    IMPLIED_UP_TO,
     MISSING,
     NOT_AN_INPUT,
     PEER_NAMES,
@@ -123,7 +124,7 @@ def check(given: Any, growth_at: Any = None) -> PeerMultiples:
         rates = None
         if growth_at is not None:
             try:
-                rates, base, years = growth_at(each[1].exact)
+                rates, base, years, stopped = growth_at(each[1].exact)
             except ArithmeticError:
                 rates = None
         if rates is None:
@@ -138,6 +139,9 @@ def check(given: Any, growth_at: Any = None) -> PeerMultiples:
             implied, why_not = num(rates[0], 1), None
             why = PEERS_WHY.format(n=NUMBER_WORDS[years - 1] if years <= len(NUMBER_WORDS) else years,
                                    x=implied.text, y=num(base, 1).text)
+        if rates is not None and rates != NOT_ASKED and stopped is not None:  # the same words as what today's price implies
+            how_far = IMPLIED_UP_TO.format(high=num(stopped, 1).text)
+            why, why_not = (why and why + how_far), (why_not and why_not.rstrip(".") + "." + how_far)
         lines[multiple] = PeerLine(multiple, True, None, shown, *[num(point, MULTIPLE_DIGITS) for point in points],
                                    num(figure, 0), *each, implied, why, why_not, tuple(left[multiple]))
     return PeerMultiples((), lines, PEERS_NOTE, PEERS_QUARTILES)

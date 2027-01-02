@@ -51,6 +51,10 @@ ORDER_NEITHER = ("The values follow the assumptions above; the forecast under As
 IMPLIED_ONE = ("At {price} dollars the price needs revenue to grow {x}% a year for {n} years, to {k} times today's, the other assumptions "
                "unchanged; Base gives {base}% a year, {base_k} times.")
 IMPLIED_NONE = "No growth within the limits explains this price."
+# no full stop is in the form, as in the two others: the page sets it
+IMPLIED_UNKNOWN_BETWEEN = "{count} paths of growth give today's price with the other assumptions at Base: {list} a year over {n} years"
+# after any of the forms, where the years typed leave the search no end it can reach (`MOST_STEPS`)
+IMPLIED_UP_TO = " With these years typed, only paths up to an average of {high}% a year were tried."
 IMPLIED_SEVERAL = ("{count} paths of growth give today's price with the other assumptions at Base: {list} a year over {n} years. Between "
                    "them our value is {side} the price")
 # §4m, the table, `growth`: what stands beside its slider, and the second sentence of its reason
