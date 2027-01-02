@@ -294,7 +294,7 @@ the second.
 exam comes first, as written." And the place: "building B after the page of the views, before the bank engine."
 
 **So T8 and T15 stand between the page of the views (SPEC-0029) and T4 (place 8), in this order:** T8a, T8b, T15a, T15b, T15c, T15d, then the exam by his press, then T8c, T8d. What does not need the exam's
-result is built before it, on made-up answers. **Building starts no agent,** and the first press waits for his word that he has read the first Research report.
+result is built before it, on made-up answers. The rule's cases for a bank (AC-2821) wait for the banks' engine, T4. **Building starts no agent,** and the first press waits for his word that he has read the first Research report.
 T14 and T6b stay "not approved, decided separately": nothing of them is built.
 
 - [ ] T6b — **[not approved, decided separately] The peer analyst**, by one press. Uses the closed session and the decision record of T8a, so it comes after it. Security review.
