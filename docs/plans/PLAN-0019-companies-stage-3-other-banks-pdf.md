@@ -293,7 +293,7 @@ the second.
 **The owner, 2 January 2027 (D-807):** "I decide now: YES, build both, on branches. Monte Carlo stays later. They start only when I press, and the
 exam comes first, as written." And the place: "building B after the page of the views, before the bank engine."
 
-**So T8 and T15 stand between the page of the views (SPEC-0029) and T4 (place 8), in this order:** T8a, T8b, T15a, T15b, T15c, T15d, then the exam by his press, then T8c, T8d. What does not need the exam's
+**So T8 and T15 stand between the page of the views (SPEC-0029) and T4 (place 8), in this order:** T8a, T8b, T15a, T15b, T15c, T15d, then one trial on one company and after it the exam, each by his press, then T8c, T8d. What does not need the exam's
 result is built before it, on made-up answers. The rule's cases for a bank (AC-2821) wait for the banks' engine, T4. **Building starts no agent,** and the first press waits for his word that he has read the first Research report.
 T14 and T6b stay "not approved, decided separately": nothing of them is built.
 
@@ -321,6 +321,8 @@ T14 and T6b stay "not approved, decided separately": nothing of them is built.
     from it. On made-up answers.
   - T15c — the filings with their exhibits by code; the Source finder with its checks of quotes; the sessions and the workflow, started by the press alone; refused and partial; the result kept. Security review.
   - T15d — the result in the lab: the column "Analysts", the page with the texts and the reviewer's findings, "Out of date, because …".
+
+  Then **one trial** in the small form, by the owner's press, on the one company he names (about $6, an estimate): he reads the quality, the real cost is written here, and the exam's cost is reckoned again and told to him.
 
   Then the exam itself, in the small form first: the owner's press, three companies, the session's points and the owner's. One point below 8
   and nothing is switched on, and the plan says so here with the date. The usage of the first real analysis and of the exam is written here
