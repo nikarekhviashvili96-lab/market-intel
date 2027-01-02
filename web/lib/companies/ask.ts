@@ -34,6 +34,8 @@ export type CompanySuggestion = {
   legal?: string;
   /** Null when the list names none. */
   exchange: string | null;
+  /** Country, kind and whether structured figures exist, in one line; not there when nothing is known. */
+  about?: string;
   /** The page of the company when it is on the site already, and the ticker it has there. */
   site: { href: string; ticker: string | null; /** It was read for a comparison only and is not on his list. */ comparison?: boolean } | null;
 };

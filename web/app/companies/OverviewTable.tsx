@@ -84,6 +84,7 @@ function Row({ row, headings, marked, mark }: { row: OverviewRow; headings: Head
             ) : null}
             {row.country.title}
             {row.country.registered ? <span className="type-meta block text-ink-2">registered in {row.country.registered}</span> : null}
+            {row.country.mark ? <span className="type-meta block leading-tight text-ink-2" data-testid="country-mark">{row.country.mark}</span> : null}
           </span>
         ) : (
           <Missing>not known yet</Missing>
@@ -250,7 +251,7 @@ export default function OverviewTable({ rows, headings }: { rows: OverviewRow[];
           </button>
         </div>
       ) : null}
-      <p className="type-meta max-w-3xl px-1 text-ink-2">Figures: each company’s own latest fiscal year. The return on capital is the return on operating assets. Sector: from the SEC’s industry code, or your own choice. Country: the business address in the SEC’s record.</p>
+      <p className="type-meta max-w-3xl px-1 text-ink-2">Figures: each company’s own latest fiscal year. The return on capital is the return on operating assets. Sector: from the SEC’s industry code, or your own choice. Country: the main country, which you confirm on the company’s page; where none is stored, the business address in the SEC’s record.</p>
     </ExplainFrame>
   );
 }

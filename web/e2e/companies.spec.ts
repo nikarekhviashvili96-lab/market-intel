@@ -602,7 +602,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await put({ listings: [
         ["ZZTOOL", "INVENTED TOOLS COMPANY", "NYSE", cik], ["ZZTOOLP", "INVENTED TOOLS COMPANY", "NYSE", cik],
         ["ZZMICRO", "INVENTED MICRO DEVICES AND VERY LONG NAMES INTERNATIONAL HOLDINGS CORP /DE/", "Nasdaq", "990501"], ["ZZOTC", "INVENTED OVER THE COUNTER INC", null, "990502"],
-      ] });
+      ], records: { 990501: { registered_country: "JP", business_country: "JP", kind: "ordinary", annual_form: "20-F", structured: true } } });
       await page.goto("/companies");
       const box = page.getByRole("combobox", { name: "Ticker or company" });
       await expect(page.getByRole("button", { name: "Add", exact: true })).toBeEnabled();
@@ -612,6 +612,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(found.nth(0)).toContainText("On the site");
       await expect(found.nth(1), "the other share class of it").toContainText("On the site");
       await expect(found.nth(2)).not.toContainText("On the site");
+      await expect(found.nth(2)).toContainText("Japan, main country to be confirmed · Ordinary company (proposed) · structured figures exist");
       for (let i = 0; i < 4; i++) await expect(found.nth(i).locator("[data-logo]")).toBeVisible();
       expect((await found.nth(0).boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await sideways(page)).toBe(0);
@@ -619,6 +620,45 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await box.press("ArrowDown");
       await box.press("Enter");
       await page.waitForURL((u) => u.pathname === PAGE);
+    });
+  });
+}
+
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`what a company is, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
+
+    test(`what a company is at ${width} px: he confirms the main country and corrects the kind (SPEC-0028 AC-2806)`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await logIn(page);
+      await put({ traits: [
+        ["ZZTOOL", "group", "us", "set", "Its newest report is a 10-K or 10-Q under US accounting rules."],
+        ["ZZTOOL", "registered_country", "US", "set", "The state of incorporation in the SEC’s record."],
+        ["ZZTOOL", "main_country", "US", "stands in", "The registered country: no assets by country were read."],
+        ["ZZTOOL", "sector", "Metalworking Machinery & Equipment", "set", "The SEC’s words for its industry code 3540."],
+        ["ZZTOOL", "currency", "USD", "set", "The currency of its balance sheet of 2026-12-31."],
+        ["ZZTOOL", "accounting_rules", "us_gaap", "set", "Its balance sheet of 2026-12-31 stands under the names of US accounting rules."],
+        ["ZZTOOL", "kind", "bank", "proposed", "Its code is a bank’s, but its accounts are an ordinary company’s."],
+      ] });
+      await page.goto(PAGE);
+      const block = page.getByTestId("what-it-is");
+      await block.locator("summary").click();
+      await expect(block.locator("[data-trait]")).toHaveCount(7);
+      await expect(block.getByTestId("trait-mark")).toHaveCount(2);
+      const confirm = block.getByRole("button", { name: "Confirm Main country: United States" });
+      await expect(confirm).toBeEnabled();
+      for (const button of await block.getByRole("button").all()) if (phone) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await look(page, "what-it-is", width, { scan: BOTH });
+      await confirm.click();
+      await expect(block.locator('[data-trait="main_country"]')).toContainText("Confirmed by you.");
+      await block.getByRole("button", { name: "Correct Kind" }).click();
+      if (phone) expect((await block.getByRole("combobox").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await block.getByRole("combobox").selectOption("ordinary");
+      await block.getByRole("button", { name: "Save" }).click();
+      await expect(block.locator('[data-trait="kind"]')).toContainText("Confirmed by you.");
+      await expect(block.getByTestId("trait-mark")).toHaveCount(0);
     });
   });
 }

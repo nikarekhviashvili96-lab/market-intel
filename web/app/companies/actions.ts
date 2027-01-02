@@ -11,6 +11,7 @@ import { cleanTicker } from "@/lib/companies/ask";
 import { fits, loadPeerSet, sameTicker, schema, UUID, type CompanyRow, type Db } from "@/lib/companies/load";
 import { MOST_PEERS } from "@/lib/companies/peer-rules";
 import { parseChoice } from "@/lib/companies/playbooks";
+import { cleanWord } from "@/lib/companies/traits";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,6 +38,27 @@ export async function chooseIndustry(company: string, playbook: string, second: 
     if (known.error) return SORRY;
     if (known.data?.kind !== "ordinary") return NOT_VALID;
     const { error } = await db.from("industries").insert({ company_id: company, created_by: owner, ...choice });
+    if (error) return error.code === "42501" ? NOT_YOURS : SORRY;
+  } catch {
+    return SORRY;
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** His word on what a company is (SPEC-0028 REQ-2806): a new row of companies.traits in his own name, for the kind, the two countries and the sector. It
+ *  stands before whatever a later run finds. */
+export async function sayTrait(company: string, trait: string, value: string): Promise<Saved> {
+  try {
+    const supabase = await createClient();
+    const role = await roleAnswer(supabase);
+    if (role.error) return SORRY;
+    if (role.data !== "owner") return NOT_YOURS;
+    const word = cleanWord(trait, value);
+    if (!word || typeof company !== "string" || !UUID.test(company)) return NOT_VALID;
+    const owner = (await supabase.auth.getUser()).data.user?.id;
+    if (!owner) return NOT_YOURS;
+    const { error } = await schema(supabase).from("traits").insert({ company_id: company, created_by: owner, ...word });
     if (error) return error.code === "42501" ? NOT_YOURS : SORRY;
   } catch {
     return SORRY;

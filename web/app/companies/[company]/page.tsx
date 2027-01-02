@@ -11,7 +11,7 @@ import { RowsSkeleton } from "@/app/components/Skeleton";
 import { checkedLines, checkedOf } from "@/lib/companies/checked";
 import { formulasOf } from "@/lib/companies/formula";
 import { noFiguresBecause, readingNote, wishState } from "@/lib/companies/list";
-import { loadCompany, parseCompany, type Found } from "@/lib/companies/load";
+import { fits, loadCompany, loadTraits, parseCompany, schema, type Found } from "@/lib/companies/load";
 import { buildPeers } from "@/lib/companies/peers";
 import { cardPrice } from "@/lib/companies/price-card";
 import { buildShown, parseView, type View } from "@/lib/companies/periods";
@@ -22,6 +22,7 @@ import { createClient } from "@/lib/supabase/server";
 import AddToList from "../AddToList";
 import CompanyView, { ValuationLink } from "../CompanyView";
 import PriceCard from "../PriceCard";
+import WhatItIs from "../WhatItIs";
 
 type Params = Promise<{ company: string }>;
 type Asked = Promise<Record<string, string | string[] | undefined>>;
@@ -46,6 +47,7 @@ async function Company({ params, searchParams }: { params: Params; searchParams:
   if (found.is === "nothing") notFound();
   // the way to the valuation stands at the top, and its small card below, whatever periods the page stands on; neither calculates anything
   const company = found.is === "company" ? found.stored.company : null;
+  const traits = company ? await loadTraits(schema(supabase), [company.id]) : null;
   const lab = company && hasBlock(company.ticker) ? `/companies/${encodeURIComponent(company.ticker ?? company.id)}/valuation` : null;
   const card = lab && found.is === "company" ? <PriceCard price={await cardPrice(supabase, found.stored)} href={lab} /> : null;
   return (
@@ -56,6 +58,7 @@ async function Company({ params, searchParams }: { params: Params; searchParams:
       </div>
       {found.is === "company" && found.stored.company.for_comparison ? <AddToList company={found.stored.company.id} /> : null}
       <Body found={found} view={view} lab={lab} card={card} />
+      {company ? <WhatItIs company={company} traits={traits && (traits.get(company.id) ?? {})} open={!fits(company)} /> : null}
       <p className="type-meta hidden text-ink-2 print:block">Source: the reports the company files with the SEC (www.sec.gov). On the site a press on a figure shows its own report.</p>
     </main>
   );

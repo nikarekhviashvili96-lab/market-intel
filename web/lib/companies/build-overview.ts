@@ -2,12 +2,12 @@
 // or a reason in words; the price and its change are those of the last two closes the site stores for the ticker.
 import type { Point } from "@/lib/observations";
 import { dayMove } from "@/lib/portfolio-math";
-import { countryNamed } from "@/lib/research-countries";
 import { checkedOf } from "./checked";
 import { listRows, type ListRow } from "./list";
 import type { CompanyRow, Definition, Listed, ListFigures, Result } from "./load";
 import { LIST_MEASURES, type Heading, type Headings, type Measured, type MeasureId, type Named, type OverviewRow } from "./overview";
 import { noIndustry, playbookOf } from "./playbooks";
+import { countryTitle, flagOf, mainCountry, type Traits } from "./traits";
 import { long, NOT_CALCULATED, plainDays, SHORT_REASONS, short, upper } from "./words";
 
 export type Overview = { rows: OverviewRow[]; /** What was asked for and is not on the site. */ open: ListRow[]; headings: Headings };
@@ -15,7 +15,6 @@ export type Overview = { rows: OverviewRow[]; /** What was asked for and is not 
 const NO_FIT = "does not fit this kind of company";
 const NOT_COVERED = "not covered yet";
 const NOT_READ = "could not be read";
-const countryName = new Intl.DisplayNames(["en"], { type: "region" });
 const FINANCIAL: Record<string, string> = { bank: "Bank", insurer: "Insurer" };
 
 const sectorOf = (company: CompanyRow, playbook: string | null): Named =>
@@ -23,10 +22,12 @@ const sectorOf = (company: CompanyRow, playbook: string | null): Named =>
     ? { id: `financial-${company.financial_kind ?? "other"}`, title: FINANCIAL[company.financial_kind ?? ""] ?? "Financial company" }
     : { id: playbook ?? "no-industry", title: playbookOf(playbook)?.title ?? noIndustry(playbook) };
 
-function countryOf({ business_country: business, registered_country: registered }: CompanyRow): OverviewRow["country"] {
-  if (!business) return null;
-  const title = (countryName.of(business) ?? business).replace(" SAR China", ""); // Hong Kong and Macao
-  return { id: business, title, flag: countryNamed(title)?.flag ?? null, registered: registered && registered !== business ? (countryName.of(registered) ?? registered) : null };
+function countryOf({ business_country: business, registered_country }: CompanyRow, traits: Traits | undefined): OverviewRow["country"] {
+  const main = mainCountry(traits);
+  const code = main?.code ?? business;
+  if (!code) return null;
+  const registered = traits?.registered_country?.value ?? registered_country;
+  return { id: code, title: countryTitle(code), flag: flagOf(code), registered: registered && registered !== code ? countryTitle(registered) : null, mark: main?.mark ?? null };
 }
 
 /** One measure of the company's latest fiscal year. */
@@ -58,7 +59,7 @@ export function buildOverview(listed: Listed, figures: ListFigures, now: Date): 
     return {
       id: company.id, key: company.ticker ?? company.id, href: href!, name: company.name, ticker: company.ticker, note, state,
       group: company.accounting_rules === "us_gaap" ? { id: "us", title: "US companies" } : { id: "other", title: "Other" },
-      sector: sectorOf(company, books.get(company.id) ?? null), country: countryOf(company),
+      sector: sectorOf(company, books.get(company.id) ?? null), country: countryOf(company, listed.traits?.get(company.id)),
       price, change: changePct, day: price === null ? null : (closes?.at(-1)?.date ?? null),
       revenue: of("revenue_shown", revenue), growth: of("revenue_growth", growth), margin: of("operating_margin", margin), capital: of("return_on_operating_assets", capital),
       revenues: company.kind === "ordinary" && company.accounting_rules === "us_gaap" ? revenuesOf(results ?? []) : [], ...checkedOf(company),
