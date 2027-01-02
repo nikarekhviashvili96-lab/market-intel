@@ -31,7 +31,7 @@ LABELS = {
     "growth_forever": ("Growth for ever (the risk-free rate, at most 3)", "%"), "return_limit": ("Highest return on new capital the rule lets start", "%"),
     "cash": ("Cash and short-term investments", "$m"), "long_term_investments": ("Long-term investments", "$m"), "debt": ("Debt", "$m"),
     "pension_deficit": ("Pension deficit", "$m"), "preferred_shares": ("Preferred shares", "$m"), "minority_interests": ("Non-controlling interests", "$m"),
-    "share_count": ("Shares on the balance-sheet day", "m shares"),
+    "share_count": ("Shares on the balance-sheet day", "m shares"), "wacc_direct": ("Cost of capital, where you set it yourself", "%"),
 }
 PER_CASE = ("growth", "margin", "sales_to_capital")
 ROW = {"growth": 5, "margin": 7, "sales_to_capital": 14}  # the lines of the sheet Restated the rules read
@@ -102,7 +102,7 @@ def three(got: dict[str, Any]) -> dict[str, float | None]:
     out: dict[str, float | None] = {}
     for case, one in got["answer"]["cases"].items():
         worth = one.get("per_share_price_day")
-        out[case] = None if not worth else float(worth["text"].replace(",", ""))
+        out[case] = methods.shown(worth)
     return out
 
 
@@ -118,15 +118,18 @@ def no_value(got: dict[str, Any]) -> str | None:
     return " ".join(str(one) for one in got.get("missing") or []) or "The engine gives no value and no reason."
 
 
-def data_of(got: dict[str, Any], request: dict[str, Any], company: str, statements: dict[str, Any] | None = None, said: dict[str, str] | None = None) -> dict[str, Any]:
-    """`statements`: the three statements where they were read, else none. `said`: where the price and the filings come from, in words."""
+def data_of(got: dict[str, Any], request: dict[str, Any], company: str, statements: dict[str, Any] | None = None, said: dict[str, str] | None = None,
+            suggested: dict[str, Any] | None = None, site: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`statements`: the three statements where they were read, else none. `said`: where the price and the filings come from, in words.
+    `suggested`: the answer to the same request without the owner's own figures, whose inputs stand as suggested. `site`: the answer whose
+    figures the file compares itself with as the site's, where that is a kept one."""
     if reason := no_value(got):
         raise NoValue(f"No model for {company}: {reason}")
     document, market, facts, said = request["document"], request["market"], facts_of(request), {**SAID, **(said or {})}
     close, returns = market["close"], facts["returns"]
-    field = methods.field_of(got)
-    cases = got["answer"]["cases"]
-    why = {(one["id"], one["case"]): one for one in got["suggestions"]}
+    field = methods.field_of(site or got)
+    cases = (suggested or got)["answer"]["cases"]
+    why = {(one["id"], one["case"]): one for one in (suggested or got)["suggestions"]}
     years = [{**{key: (None if year[key] is None else float(year[key])) for key in ("revenue", "operating_income", "net_operating_assets", "long_term_investments", "tax_rate_used")},
               "equity_method_investments": number_of(year, "equity_method_investments"), "unlisted_equity_investments": number_of(year, "unlisted_equity_investments"),
               "gain_inside": number_of(year, "disposal_gains_inside") or 0.0, "fiscal_year": int(year["fiscal_year"]), "end": year["end"]} for year in document["years"]]
@@ -192,6 +195,9 @@ def data_of(got: dict[str, Any], request: dict[str, Any], company: str, statemen
                 one["why"] = "Rule A of the method: no return on new capital starts above 30%; a judgement of the method."
             if rid in ("price", "price_day"):
                 one.update(source=said["price"], date=market["close_day"])
+        elif rid == "wacc_direct":
+            one["cases"] = {case: "calculated" if (own_cost := used(rid, case)) is None else own_cost for case in ("bear", "base", "bull")}
+            one["why"] = "The model calculates it on WACC. A figure of your own here takes its place."
         elif rid in PER_CASE:
             one["cases"] = {case: used(rid, case) for case in ("bear", "base", "bull")}
             first = chr(ord("C") + len(years) - 5)
@@ -270,7 +276,7 @@ def data_of(got: dict[str, Any], request: dict[str, Any], company: str, statemen
         "restated_note": ["The middle of the newest five yearly returns on capital feeds the DCF (rule A of the method).",
                           "It is taken from the formula line above, which equals the site's rules here; the last line repeats the rules' own figures, typed, for comparison."
                           if by_formula else "It is taken from the last line, typed: the site's rules calculate these returns and the plain formula line above does not equal them here."],
-        "engine": three(got),
+        "engine": three(site or got),
         "sensitivity": {"cost": [number(one) for one in sens.get("costs_of_capital", [])], "growth": [number(one) for one in sens.get("growth_rates", [])],
                         "rows": [[number(cell["value"]) for cell in row] for row in sens.get("rows", [])],
                         "second": ""},
@@ -308,7 +314,7 @@ def notes_of(got: dict[str, Any], request: dict[str, Any], said: dict[str, str])
              "The switch on Inputs (cell C4) fills column L, and the blocks \"In use\" are built on column L. No macro is needed.",
              "On Inputs each case has a suggested figure, an empty shaded cell for your own figure, and the figure the model uses: your own where the cell is filled.",
              "Typed (blue) are inputs and reported facts only. Every other figure is a formula. Green marks a link to another sheet.",
-             "The stored result of each formula is what a spreadsheet program calculated when the file was made, so a viewer that does not calculate shows the same figures.",
+             "The stored result of each formula was calculated when the file was made, so a viewer that does not calculate shows the same figures.",
              "The tables of the Sensitivity sheet are live: each cell is a small valuation of its own, laid out below the tables. The engine's searches (what the price implies) are not part of this file.",
              "Method:", "The site's valuation method (its specification 0027): free cash flow to the firm, ten years, cash flows at the middle of the year; "
              "growth level for five years and then in equal steps to the growth for ever; the terminal value with the return on new capital falling slowly to the cost of capital "

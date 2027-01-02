@@ -2,7 +2,7 @@
 
 The host packs with web/api/valuation_service.py only what lies in web/ (the owner's trial of 2026-12-31 proved it: "The calculation from
 the project's own folder: is not there; the copy beside the service: works"). So web/api/_engine holds a copy, never edited by hand: run
-this after a change in ingest/valuation or ingest/valuation_inputs; tests/test_valuation_engine_copy.py is red until then (ADR-0120,
+this after a change in ingest/valuation, ingest/valuation_inputs or ingest/valuation_excel (the Excel file of a valuation); tests/test_valuation_engine_copy.py is red until then (ADR-0120,
 "Consequences").
 """
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE, COPY = ROOT / "ingest", ROOT / "web" / "api" / "_engine"
-PACKAGES = ("valuation", "valuation_inputs")
+PACKAGES = ("valuation", "valuation_inputs", "valuation_excel")
 # Not part of a calculation: the command line, the tables printed for a reader, and the way from stage 1's figures to the stored document.
 LEFT_OUT = ("valuation/__main__.py", "valuation/table.py", "valuation_inputs/stored.py", "valuation_inputs/table.py")
 

@@ -10,6 +10,10 @@
     "api/valuation_service.py": {
       "maxDuration": 10,
       "excludeFiles": "{node_modules/**,.next/**,.tmp/**,app/**,components/**,e2e/**,lib/**,public/**,scripts/**,tests/**}"
+    },
+    "api/excel_service.py": {
+      "maxDuration": 30,
+      "excludeFiles": "{node_modules/**,.next/**,.tmp/**,app/**,components/**,e2e/**,lib/**,public/**,scripts/**,tests/**}"
     }
   }
 }

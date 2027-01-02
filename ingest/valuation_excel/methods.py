@@ -412,6 +412,8 @@ def summary_sheet(b: Any, ws: Any, data: dict[str, Any], rows: list[dict[str, An
         b.f(ws, f"D{r}", '=IF(ABS(\'Economic profit\'!$E$40)<0.005,"equal, as it must be","DIFFERS from the DCF")', None, align="left")
         r += 1
     b.text(ws, f"A{r}", "All checks of the file"), b.f(ws, f"C{r}", "=Checks!C4", None, align="left")
+    if data.get("kept") and not data["kept"]["same"]:
+        b.text(ws, f"A{r + 1}", "The calculation has changed since this valuation was kept. The values the site kept stand on the Cover.", bold=True, colour="#C00000")
     b.text(ws, f"A{r + 2}", "For peers and own multiples the three values are low, median and high. No average of the methods is made: each stands for itself.", italic=True, colour=GREY)
     return r
 

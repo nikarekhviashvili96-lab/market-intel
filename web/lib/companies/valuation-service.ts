@@ -9,6 +9,8 @@ import { formatDate } from "@/lib/format";
 import { readLab, readValuation, type LabPart, type Mine, type TypedYears } from "./valuation";
 
 export const SERVICE_PATH = "/api/valuation_service";
+/** The Excel file of a valuation (web/api/excel_service.py): signed in the same way, with the same base value. */
+export const EXCEL_SERVICE_PATH = "/api/excel_service";
 /** The base value's name in the hosting account; the same in the Python file. */
 export const BASE_NAME = "VALUATION_BASE_KEY";
 export const SHOWN_NAME = "VALUATION_COMPANIES";
@@ -29,7 +31,7 @@ export const isSetUp = (): boolean => baseValue() !== null && shown().length > 0
 /** Does this company's page show the block? */
 export const hasBlock = (ticker: string | null): boolean => isSetUp() && (shown().includes("ALL") || (ticker !== null && shown().includes(ticker.toUpperCase())));
 /** The calculation has no session to show: it refuses by itself every request the site's server did not sign (proxy.ts). */
-export const isCalculation = (pathname: string): boolean => pathname === SERVICE_PATH && isSetUp();
+export const isCalculation = (pathname: string): boolean => (pathname === SERVICE_PATH || pathname === EXCEL_SERVICE_PATH) && isSetUp();
 
 export function sign(base: string, time: string, body: string): string {
   const key = createHmac("sha256", base).update(LABEL).digest();
@@ -146,4 +148,33 @@ export async function calculate({ origin, cookie, inputs, mine, stop, years = nu
   }
   // the strict reading above has seen that `raw` is a set of named values
   return { ok: true, answer, request: JSON.parse(body) as Record<string, unknown>, raw: raw as Record<string, unknown>, engine };
+}
+
+const EXCEL_TIMEOUT_MS = 30_000; // as the function's own limit (web/vercel.json)
+/** What of a kept answer the file shows as the site's figures of that day: the three cases and the rows of the football field. */
+function figuresOf(result: unknown): object {
+  const { answer, lab } = result as { answer: { cases: Record<string, { per_share_price_day?: unknown }> }; lab: { views: { football_field: unknown } } };
+  return {
+    answer: { cases: Object.fromEntries(Object.entries(answer.cases).map(([name, one]) => [name, { per_share_price_day: one.per_share_price_day }])) },
+    lab: { views: { football_field: lab.views.football_field } },
+  };
+}
+
+/** The Excel file of one valuation, made from the very request it was calculated from. `kept`: the day and the whole answer of a kept valuation. */
+export async function excelOf({ origin, cookie, company, request, kept = null, stop }: { origin: string; cookie: string; /** The company's name. */ company: string; request: unknown; kept?: { on: string; result: unknown } | null; stop: AbortSignal }): Promise<{ ok: true; file: ArrayBuffer; name: string } | { ok: false; why: string }> {
+  const base = baseValue();
+  if (!base) return { ok: false, why: "the calculation is not set up on this site" };
+  try {
+    const body = JSON.stringify({ company, request, kept: kept && { on: kept.on, result: figuresOf(kept.result) } });
+    const time = String(Math.floor(Date.now() / 1000));
+    const headers: Record<string, string> = { "content-type": "application/json", "x-valuation-time": time, "x-valuation-signature": sign(base, time, body) };
+    if (cookie) headers.cookie = cookie;
+    const got = await fetch(`${origin}${EXCEL_SERVICE_PATH}`, { method: "POST", headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.any([stop, AbortSignal.timeout(EXCEL_TIMEOUT_MS)]) });
+    if (got.status === 422) return { ok: false, why: await got.text() };
+    const name = /^[A-Za-z0-9-]{1,100}\.xlsx$/.exec(got.headers.get("x-valuation-file") ?? "")?.[0];
+    if (got.status !== 200 || !name) return { ok: false, why: "the part of the site that makes the file did not answer" };
+    return { ok: true, file: await got.arrayBuffer(), name };
+  } catch {
+    return { ok: false, why: "the part of the site that makes the file did not answer" };
+  }
 }

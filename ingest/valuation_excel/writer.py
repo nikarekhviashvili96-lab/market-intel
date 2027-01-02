@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from . import methods
+from . import methods, results as stored
 
 CASES = ("use", "bear", "base", "bull")
 TITLES = {"use": "In use (follows the switch)", "bear": "Bear", "base": "Base", "bull": "Bull"}
@@ -28,6 +28,7 @@ TOP_ROW = {"revenue": 4, "operating_income": 5, "net_operating_assets": 6, "long
            "equity_method_investments": 10, "unlisted_equity_investments": 11, "investments_added": 12}
 NEWEST_TOP = 15
 WACC_COLUMN = {"use": "C", "bear": "D", "base": "E", "bull": "F"}
+CHANGED = "The calculation has changed since: the formulas of this file give other figures than the site kept. Checks shows where."
 NOT_READ = "not read"  # never "not reported": the reading gives no figure under the names it knows, and the company may still report the line
 
 
@@ -53,10 +54,11 @@ def q(sheet: str) -> str:
 
 
 class Book:
-    def __init__(self, path: str, values: dict[str, Any] | None) -> None:
-        import xlsxwriter  # only here: the site never imports it
+    def __init__(self, path: Any, values: dict[str, Any] | None) -> None:
+        import xlsxwriter  # only here: the rules and the engine do without it
 
-        self.wb = xlsxwriter.Workbook(path)
+        # every text stays a text: one that begins with = + - or @, or looks like an address or a number, is never turned into anything else
+        self.wb = xlsxwriter.Workbook(path, {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False})
         self.wb.set_calc_mode("auto")
         self.values = values or {}
         self.made: dict[tuple[Any, ...], Any] = {}
@@ -114,8 +116,9 @@ class Book:
             (ws.write_string if isinstance(words, str) else ws.write)(f"{column}{row}", words, self.fmt(bold=True, bottom=1, align="left" if column == "A" or words in ("Unit", "State", "Reason", "Source", "Date", "Weak", "Note") else "right", text_wrap=True))
 
 
-def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None) -> list[str]:
-    """Writes the model; gives the names of its formula cells."""
+def build(path: Any, data: dict[str, Any], values: dict[str, Any] | None = None, results: dict[str, Any] | None = None) -> list[str]:
+    """Writes the model; gives the names of its formula cells. `path`: a file, or a place in memory. With `results` the formulas are
+    calculated here (results.py), stored with their cells and put into it."""
     b = Book(path, values)
     b.wb.set_properties({"title": f"{data['company']}: valuation model", "subject": "Discounted cash flow with live formulas", "author": "", "company": "",
                          "comments": "No macros, no links to other files, no hidden sheets."})
@@ -131,7 +134,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     # ------------------------------------------------------------------------------------------------ Cover
     ws = b.sheet("Cover", f"{data['company']} ({data['ticker']}): valuation model", "US dollars; amounts in millions unless a line says otherwise",
                  (44, 16, 16, 16, 16, 4), freeze=(2, 0), landscape=False)
-    b.text(ws, "A4", "Company"), b.text(ws, "B4", data["company"], bold=True, align="right")
+    b.text(ws, "A4", "Company"), b.text(ws, "B4", data["company"], bold=True, align="left")  # a long name runs on over the empty cells
     b.text(ws, "A5", "Valuation as of"), b.f(ws, "B5", f"={given('today', 'bear')}", DAY, align="right")
     b.text(ws, "A6", "Share price, $"), b.f(ws, "B6", f"={given('price', 'bear')}", SHARE, align="right")
     b.text(ws, "A7", "Day of the price"), b.f(ws, "B7", f"={given('price_day', 'bear')}", DAY, align="right")
@@ -145,7 +148,17 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
         b.f(ws, f"{column}11", f"=DCF!{at}56", RATE)
     b.text(ws, "A12", "Case in use now (the switch on Inputs)"), b.f(ws, "B12", "=Inputs!C4", None, align="right"), b.f(ws, "C12", "=DCF!C54", SHARE, bold=True)
     b.text(ws, "A13", "All checks"), b.f(ws, "B13", "=Checks!C4", None, align="left")  # from the left: the sentence runs on over the empty cells
-    b.text(ws, "A14", "The three cases are calculated side by side at all times; the switch only chooses which one the blocks \"In use\" show.", italic=True, colour="#595959")
+    kept_one = data.get("kept")
+    if kept_one:  # a kept valuation: every figure is of its own day
+        on = f"{kept_one['on'].day} {kept_one['on']:%B %Y}"
+        b.text(ws, "A3", f"The valuation kept on {on}, with the price, the filings and the assumptions of that day.", italic=True, colour="#595959")
+    if kept_one and not kept_one["same"]:
+        b.text(ws, "A14", f"The site's values, as kept on {on}, $", bold=True, colour="#C00000")
+        for column, case in zip("BCD", ("bear", "base", "bull")):
+            b.typed(ws, f"{column}14", data["engine"][case], SHARE)
+        b.text(ws, "A15", CHANGED, bold=True, colour="#C00000")
+    else:
+        b.text(ws, "A14", "The three cases are calculated side by side at all times; the switch only chooses which one the blocks \"In use\" show.", italic=True, colour="#595959")
     chart = b.wb.add_chart({"type": "column"})
     chart.add_series({"name": "Value of one share, $", "categories": "=Cover!$B$9:$E$9", "values": "=Cover!$B$10:$E$10", "fill": {"color": "#4472C4"},
                       "data_labels": {"value": True, "num_format": "#,##0"}})
@@ -174,6 +187,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     b.head(ws, 6, {"A": "Input", "B": "Unit", "C": "Bear", "D": "Base", "E": "Bull", "F": "Bear", "G": "Base", "H": "Bull", "I": "Bear", "J": "Base", "K": "Bull",
                    "L": "In use", "M": "Weak", "N": "Reason", "O": "Source", "P": "Date"})
     kept: list[str] = []  # one part for each typed suggestion: is it still what the file was made with
+    mine: dict[tuple[str, str], float] = data.get("own") or {}  # the owner's own figures the valuation was made with
     for one in data["inputs"]:
         r, number = rows[one["id"]], one.get("format", RATE)
         b.text(ws, f"A{r}", one["label"]), b.text(ws, f"B{r}", one["unit"])
@@ -195,7 +209,13 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
             else:
                 shared = True
                 b.f(ws, f"{column}{r}", f"=C{r}", number)
-            ws.write_blank(f"{own}{r}", None, b.fmt(number, "#0000FF", bg_color="#EEF3FB"))
+            worth = mine.get((one["id"], case))
+            if worth is None or (shared and worth == mine.get((one["id"], "bear"))):  # one for all three stands under Bear and carries
+                ws.write_blank(f"{own}{r}", None, b.fmt(number, "#0000FF", bg_color="#EEF3FB"))
+            else:
+                ws.write_number(f"{own}{r}", worth, b.fmt(number, "#0000FF", bg_color="#EEF3FB"))
+                # one where the cell holds another figure or none: COUNTA below counts a filled cell once already
+                kept.append(f"({as_made(f'Inputs!{own}{r}', worth)}+(Inputs!{own}{r}=\"\")-1)")
             b.f(ws, f"{use}{r}", f'=IF({own}{r}="",{"I" if shared else column}{r},{own}{r})', number)
         b.f(ws, f"L{r}", f"=CHOOSE($D$4,I{r},J{r},K{r})", number, bold=True)
         b.text(ws, f"M{r}", one.get("weak") or ""), b.text(ws, f"N{r}", one.get("why") or "", **wrap)
@@ -422,13 +442,14 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
              ("Equity risk premium", "%", "equity_premium"), ("Cost of equity = risk-free + beta x premium", "%", None),
              ("Spread of the debt over the risk-free rate", "%", "debt_spread"), ("Cost of debt before tax", "%", "cost_of_debt"),
              ("Weight of debt", "%", "debt_weight"), ("Weight of equity = 100 - weight of debt", "%", None),
-             ("WACC = equity weight x cost of equity + debt weight x cost of debt x (1 - tax)", "%", None))
+             ("WACC = equity weight x cost of equity + debt weight x cost of debt x (1 - tax), or your own figure of Inputs", "%", None))
     for at, (label, unit, rid) in enumerate(steps):
         r = 4 + at
         b.text(ws, f"A{r}", label, bold=rid is None), b.text(ws, f"B{r}", unit)
         for c, case in zip("CDEF", CASES):
+            direct = given("wacc_direct", case)
             formula = {4: f"={c}5*(1+(1-{c}6/100)*{c}7/(100-{c}7))", 6: f"={c}4+{c}8*{c}9", 10: f"=100-{c}13",
-                       11: f"=({c}14*{c}10+{c}13*{c}12*(1-{c}6/100))/100"}.get(at) or f"={given(rid, case)}"
+                       11: f"=IF(ISNUMBER({direct}),{direct},({c}14*{c}10+{c}13*{c}12*(1-{c}6/100))/100)"}.get(at) or f"={given(rid, case)}"
             b.f(ws, f"{c}{r}", formula, RATIO if unit == "x" else RATE, bold=at == 11)
     spreads = (data.get("spreads") or {}).get("rows") or []
     if spreads:
@@ -731,5 +752,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     ws = b.sheet("Sources and notes", "Sources and notes", "", (150,), freeze=(2, 0), landscape=False)
     for n, line in enumerate(data["notes"]):
         b.text(ws, f"A{4 + n}", line, bold=line.endswith(":"), **wrap)
+    if results is not None:
+        results.update(stored.store(b.wb))
     b.wb.close()
     return b.formulas
