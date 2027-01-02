@@ -81,6 +81,8 @@ const FIRST: [words: RegExp, short: string][] = [
   [/not handed to the calculation/, "The figures did not reach the calculation this time."],
   [/and the price of the valuation is/, "Two stored prices of the same day differ."],
   [/^No confirmed peer has this multiple/, "No confirmed peer has this multiple."],
+  // a young company: that there are too few years weighs more than what is missing in the one or two it has
+  [/\bonly \d+ fiscal years? (is|are) stored\b/, "Fewer than three fiscal years are stored."],
 ];
 /** Of these the one that is named most often is said, the first of two named as often. */
 const COUNTED: [words: RegExp, short: string][] = [

@@ -184,6 +184,12 @@ describe("the short reason beside a grey bar (D-791)", () => {
   ])("%s, as the calculation words it, gets its own true sentence", (name, short) => {
     expect(shortReason(`${said(name)} And a second sentence, so that it is long.`).short).toBe(short);
   });
+  it("a young company's one or two years are said as too few, whatever else is missing in them", () => {
+    for (const only of ["only 1 fiscal year is stored", "only 2 fiscal years are stored"]) {
+      const whole = few(`An Invented Company With A Long Name Incorporated: ${only}, and the rule needs three. ${said("YEAR_MISSING")}; ${said("YEAR_MISSING", { year: "2024" })}`);
+      expect(shortReason(whole)).toEqual({ short: "Fewer than three fiscal years are stored.", whole });
+    }
+  });
   it("years of a loss are not said as missing, and a missing year is not said as a loss", () => {
     const [loss, gone] = [(year: string) => said("YEAR_NOT_ABOVE_ZERO", { year }), (year: string) => said("YEAR_MISSING", { year })];
     expect(shortReason(few(loss("2025"), loss("2024"))).short).toBe("The figure is not above zero, so a multiple says nothing.");
