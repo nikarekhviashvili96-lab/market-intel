@@ -9,11 +9,12 @@ import BarWorking from "../app/companies/lab/BarWorking";
 import Dcf from "../app/companies/lab/Dcf";
 import Sensitivity from "../app/companies/lab/Sensitivity";
 import Summary from "../app/companies/lab/Summary";
+import Field from "../app/companies/lab/Field";
 import { WorkingFrame } from "../app/companies/lab/Working";
 import { readLabValuation } from "../lib/companies/lab-ask";
 import type { Drawn } from "../lib/companies/lab-picture";
 import { isDrawn } from "../lib/companies/lab-picture";
-import { barAbout, isMultiple, methodOf, notHanded } from "../lib/companies/lab-words";
+import { barAbout, isMultiple, methodOf, notHanded, shortReason } from "../lib/companies/lab-words";
 import { reasonOf } from "../lib/companies/valuation-words";
 import { forPage } from "../lib/companies/valuation-service";
 
@@ -154,6 +155,79 @@ describe("the way to one share", () => {
   });
 });
 
+describe("the short reason beside a grey bar (D-791)", () => {
+  const engine = readFileSync(path.resolve(__dirname, "../../ingest/valuation_inputs/beside.py"), "utf8");
+  // the calculation's own templates, read from its file: a sentence of it that is reworded there is no longer recognised here
+  const said = (name: string, words: Record<string, string> = {}) => {
+    const found = engine.match(new RegExp(`^${name} = \\(?((?:\\s*"(?:[^"\\\\]|\\\\.)*")+)`, "m"));
+    expect(found, name).not.toBeNull();
+    const text = [...found![1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(([, part]) => part).join("");
+    return text.replace(/\{(\w+)\}/g, (_, key: string) => words[key] ?? { who: "An Invented Company With A Long Name Incorporated", day: "30 September 2026", year: "2025", name: "EBITDA", label: "EV/EBITDA", days: "200" }[key] ?? `some ${key}`);
+  };
+  const few = (...years: string[]) => said("FEW_YEARS", { what: `Missing: ${years.join("; ")}` });
+  it.each([
+    ["CLOSE_DIFFERS", "Two stored prices of the same day differ."],
+    ["CLOSES_BEGIN", "Not all closing prices of the 52 weeks are stored."],
+    ["CLOSE_MISSING", "The closing price of that day is not stored."],
+    ["OLDER", "The stored quarters are older than the balance sheet."],
+    ["SPLIT_BETWEEN", "A share split lies after the last stored price."],
+    ["TOO_OLD", "The last twelve months are too old."],
+    ["NOT_ABOVE_ZERO", "The figure is not above zero, so a multiple says nothing."],
+    ["OWN_NOT_ABOVE_ZERO", "The figure is not above zero, so a multiple says nothing."],
+    ["LINE_MISSING", "A figure of the last four quarters is missing."],
+    ["AT_CLOSE_MISSING", "No market value is stored for the last quarter."],
+    ["NOT_READ", "Some of the figures could not be read this time."],
+    ["PEER_NOT_READ", "Some of the figures could not be read this time."],
+    ["NOT_ON_SITE", "No figures are stored."],
+    ["NO_QUARTERS", "No quarter is stored."],
+    ["NO_YEARS", "Fewer than three fiscal years are stored."],
+  ])("%s, as the calculation words it, gets its own true sentence", (name, short) => {
+    expect(shortReason(`${said(name)} And a second sentence, so that it is long.`).short).toBe(short);
+  });
+  it("a young company's one or two years are said as too few, whatever else is missing in them", () => {
+    for (const only of ["only 1 fiscal year is stored", "only 2 fiscal years are stored"]) {
+      const whole = few(`An Invented Company With A Long Name Incorporated: ${only}, and the rule needs three. ${said("YEAR_MISSING")}; ${said("YEAR_MISSING", { year: "2024" })}`);
+      expect(shortReason(whole)).toEqual({ short: "Fewer than three fiscal years are stored.", whole });
+    }
+  });
+  it("years of a loss are not said as missing, and a missing year is not said as a loss", () => {
+    const [loss, gone] = [(year: string) => said("YEAR_NOT_ABOVE_ZERO", { year }), (year: string) => said("YEAR_MISSING", { year })];
+    expect(shortReason(few(loss("2025"), loss("2024"))).short).toBe("The figure is not above zero, so a multiple says nothing.");
+    expect(shortReason(few(gone("2025"), gone("2024"), loss("2023"))).short).toBe("A yearly figure is missing.");
+    expect(shortReason(few(said("YEAR_COUNT"), said("YEAR_COUNT", { year: "2024" }))).short).toBe("No share count is stored for these years.");
+    expect(shortReason(few(said("YEAR_CLOSE"), said("YEAR_CLOSE", { year: "2024" }))).short).toBe("No closing price is stored for these year ends.");
+  });
+  it("peers that could not be read are said as a fault of this site, not as peers without the multiple", () => {
+    expect(shortReason(said("NONE_LEFT", { what: said("PEER_NOT_READ") })).short).toBe("Some of the figures could not be read this time.");
+    expect(shortReason(said("NONE_LEFT", { what: said("LINE_MISSING") })).short).toBe("No confirmed peer has this multiple.");
+  });
+  it("the whole reason is behind the press, and stands open on paper", () => {
+    const reason = few(said("YEAR_COUNT"), said("YEAR_COUNT", { year: "2024" }));
+    const bars = [{ ...views.football_field.find(({ id }) => id === "own_multiples")!, low: null, middle: null, high: null, reason }] as typeof views.football_field;
+    for (const paper of [false, true]) {
+      const { container, unmount } = render(<Field title="Multiples" bars={bars} price={null} old={false} opened={paper} />);
+      const press = container.querySelector("details")!;
+      expect(press.open).toBe(paper);
+      expect(press.querySelector("summary")!.textContent).toBe("No share count is stored for these years.Why");
+      expect(press.querySelector("[data-reason]")!.textContent).toContain("fiscal year 2024");
+      unmount();
+    }
+  });
+  it("Alphabet's: every year misses its share count, said once, with the whole list kept", () => {
+    const long = [2025, 2024, 2023].map((year) => `Missing: a stored share count within 120 days of 31 December ${year} (fiscal year ${year}).`).join(" ");
+    expect(shortReason(`EV/EBITDA: fewer than three fiscal years have it. ${long}`)).toEqual({ short: "No share count is stored for these years.", whole: `EV/EBITDA: fewer than three fiscal years have it. ${long}` });
+  });
+  it("the cause named most often is said; peers without the multiple are said as that; an unknown reason gets a general sentence", () => {
+    expect(shortReason("Missing: Example: depreciation of the quarter that ends on 30 June 2026; Example: depreciation of the quarter that ends on 30 September 2026.").short).toBe("A figure of the last four quarters is missing.");
+    expect(shortReason("No confirmed peer has this multiple. Missing: One: revenue of the quarter that ends on 30 June 2026. Two: no figures are stored.").short).toBe("No confirmed peer has this multiple.");
+    expect(shortReason("Something nobody has thought of. It is said in two sentences.")).toEqual({ short: "This method cannot be worked out.", whole: "Something nobody has thought of. It is said in two sentences." });
+  });
+  it("a reason that is one short sentence stands as it is, with nothing behind a press", () => {
+    expect(shortReason("No analysts' targets are stored.")).toEqual({ short: "No analysts' targets are stored.", whole: null });
+    expect(shortReason(null)).toEqual({ short: "There are no figures.", whole: null });
+  });
+});
+
 describe("the press from a missing value to its slider (D-783)", () => {
   type Name = "bear" | "base" | "bull";
   // Bear and Bull lack the margin, Base has its value: the same answer of the sample with the two cases emptied, as a company of loss years has it
@@ -175,6 +249,18 @@ describe("the press from a missing value to its slider (D-783)", () => {
   };
   it("with Base open, the button's own press opens Bear, the first case without the value, before the jump", () => {
     expect(press(["bear", "bull"], "base")).toEqual({ opened: ["bear"], names: "Go to Operating margin reached" });
+  });
+  it("Base is called a careful case and why, in one sentence, only where Base has a value (D-789 point 4)", () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    const shown = (without: Name[]) => {
+      render(<WorkingFrame><Summary valuation={lacking(without)} views={views} which="base" bars={[]} implied={false} old={false} /></WorkingFrame>);
+      const text = screen.queryByTestId("lab-careful")?.textContent ?? null;
+      cleanup();
+      return text;
+    };
+    expect(shown([])).toBe("Base, as suggested, is a careful case for a company that earns more than its capital costs: after year 10 its new investments earn only that cost.");
+    expect(shown(["base"])).toBeNull();
+    vi.unstubAllGlobals();
   });
   it("the second press, when Bear is filled and open: Bull; and a case that lacks the value and is open already stays", () => {
     expect(press(["bull"], "bear").opened).toEqual(["bull"]);

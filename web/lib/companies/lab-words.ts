@@ -74,6 +74,48 @@ export const marksOf = (range: unknown): Marks => (range === "quartiles" ? { low
 /** The site did not hand this part to the calculation, or it could not be read there: that says nothing about the company. */
 export const notHanded = ({ reason }: Pick<Bar, "reason">): boolean => reason !== null && /\b(not handed to the calculation|could not be read)\b/.test(reason);
 
+/** Why a grey bar is grey (D-791): the form of words in which the calculation gives a reason (ingest/valuation_inputs/beside.py), and the one
+ *  short sentence said for it. The first ones win wherever they stand: a fault of this site is never said as the company's or its peers'. */
+const FIRST: [words: RegExp, short: string][] = [
+  [/could not be read/, "Some of the figures could not be read this time."],
+  [/not handed to the calculation/, "The figures did not reach the calculation this time."],
+  [/and the price of the valuation is/, "Two stored prices of the same day differ."],
+  [/^No confirmed peer has this multiple/, "No confirmed peer has this multiple."],
+  // a young company: that there are too few years weighs more than what is missing in the one or two it has
+  [/\bonly \d+ fiscal years? (is|are) stored\b/, "Fewer than three fiscal years are stored."],
+];
+/** Of these the one that is named most often is said, the first of two named as often. */
+const COUNTED: [words: RegExp, short: string][] = [
+  [/a stored share count within 120 days of/g, "No share count is stored for these years."],
+  [/a stored close on/g, "No closing price is stored for these year ends."],
+  [/of the quarter that ends on/g, "A figure of the last four quarters is missing."],
+  [/at a stored close, for the quarter that ends on/g, "No market value is stored for the last quarter."],
+  [/of fiscal year \d{4}(?! is not above zero)/g, "A yearly figure is missing."],
+  [/is not above zero/g, "The figure is not above zero, so a multiple says nothing."],
+  [/are too old/g, "The last twelve months are too old."],
+  [/cannot be built from stored quarters/g, "The stored quarters are older than the balance sheet."],
+  [/a share split on/g, "A share split lies after the last stored price."],
+  // the calculation says "no fiscal year" also of a young company with one or two
+  [/no fiscal year is stored/g, "Fewer than three fiscal years are stored."],
+  [/no quarter is stored/g, "No quarter is stored."],
+  [/no figures are stored/g, "No figures are stored."],
+  [/the stored daily closes begin on/g, "Not all closing prices of the 52 weeks are stored."],
+  [/is not among the stored daily closes/g, "The closing price of that day is not stored."],
+  [/Base has no value/g, "Base has no value to compare with."],
+];
+const ENOUGH = 90; // characters: one sentence up to here is short by itself
+/** The one short sentence beside a grey bar, and the calculation's own whole reason where it says more. Nothing is cut: an unknown reason
+ *  gets a general sentence. */
+export function shortReason(reason: string | null): { short: string; whole: string | null } {
+  const all = (reason ?? "").trim();
+  if (!all) return { short: "There are no figures.", whole: null };
+  if (all.length <= ENOUGH && !/[.;!?]\s/.test(all)) return { short: all, whole: null };
+  const first = FIRST.find(([words]) => words.test(all));
+  if (first) return { short: first[1], whole: all };
+  const most = COUNTED.map(([words, short]) => ({ short, times: all.match(words)?.length ?? 0 })).reduce((best, one) => (one.times > best.times ? one : best));
+  return { short: most.times ? most.short : "This method cannot be worked out.", whole: all };
+}
+
 export const PART_NAMES: Record<string, string> = {
   years_first: "Cash flows, years 1\u20135",
   years_later: "Cash flows, years 6\u201310",
@@ -117,6 +159,8 @@ export const LAB = {
   nothing: "Nothing yet. Each change stands here with its effect in dollars a share and the way back.",
   toOneShare: "From the business to one share",
   cases: "The three cases beside the price",
+  /** D-789 point 4: stands until the owner has decided on the rules; it is of the suggestions, so it stays true beside what he typed. */
+  careful: "Base, as suggested, is a careful case for a company that earns more than its capital costs: after year 10 its new investments earn only that cost.",
   comesFrom: "Where the value comes from",
   returns: "Return on capital against WACC",
   methods: "Every method beside the price",

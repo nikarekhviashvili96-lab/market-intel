@@ -1,12 +1,12 @@
 "use client";
 
 // The football field (D-774; the owner's repairs of 2026-12-31): one bar for each method from low to high with its middle marked, and the price
-// as one line through all. A method without figures shows its name in grey and the reason, and no shape. What is there for orientation has the
-// second line colour. A bar opens its working, and in the full form each can be switched off. Nothing is averaged.
+// as one line through all. A method without figures shows its name in grey and the reason, and no shape. What is there for orientation is
+// grey-blue, the third line colour: the second one is the accent itself in the dark view (D-789). A bar opens its working, and in the full form each can be switched off. Nothing is averaged.
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { SectionCard } from "@/app/components/SectionCard";
 import { field, isDrawn, isPoint, type Drawn, type Placed } from "@/lib/companies/lab-picture";
-import { barAbout, barName, LAB, notHanded } from "@/lib/companies/lab-words";
+import { barAbout, barName, LAB, notHanded, shortReason } from "@/lib/companies/lab-words";
 import type { Bar, Num } from "@/lib/companies/valuation";
 import { dollars, whole } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export default function Field({ title, caption, bars, price, old, small = false,
                   )}
                   {isDrawn(bar) ? <Range bar={bar} /> : null}
                 </div>
-                {isDrawn(bar) ? <Plot bar={bar} at={at} price={placed.price} old={old} small={small} /> : <p className="type-meta py-2 text-ink-3 max-sm:pt-0" data-reason="">{whole(bar.reason ?? "There are no figures.")}</p>}
+                {isDrawn(bar) ? <Plot bar={bar} at={at} price={placed.price} old={old} small={small} /> : <Why reason={bar.reason} open={opened || paper} />}
               </div>
               {isDrawn(bar) ? (
                 <div id={`${id}${bar.id}`} hidden={!shown}>
@@ -102,6 +102,21 @@ export default function Field({ title, caption, bars, price, old, small = false,
   );
 }
 
+/** Beside a grey bar: one short sentence, and the calculation's whole reason behind one press (D-791); on paper it stands open. */
+export function Why({ reason, open = false }: { reason: string | null; open?: boolean }) {
+  const { short, whole: all } = shortReason(reason);
+  if (all === null) return <p className="type-meta py-2 text-ink-3 max-sm:pt-0" data-reason="">{whole(short)}</p>;
+  return (
+    <details className="type-meta text-ink-3" open={open}>
+      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 [&::-webkit-details-marker]:hidden">
+        <span data-short="">{short}</span>
+        <span className="font-semibold text-primary underline underline-offset-2 print:hidden">Why</span>
+      </summary>
+      <p className="pb-2" data-reason="">{whole(all)}</p>
+    </details>
+  );
+}
+
 /** On a phone the two ends stand beside the name: beside the bar there is no room. */
 function Range({ bar }: { bar: Drawn }) {
   return (
@@ -112,7 +127,7 @@ function Range({ bar }: { bar: Drawn }) {
 }
 
 function Plot({ bar, at, price, old, small }: { bar: Drawn; at: Placed | undefined; price: number | null; old: boolean; small: boolean }) {
-  const colour = old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-b" : "bg-accent";
+  const colour = old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-c" : "bg-accent";
   const point = isPoint(bar);
   const line = { price, plot: useOnPaper() ? PAPER_PLOT[small ? "small" : "full"] : null };
   return (
@@ -123,7 +138,7 @@ function Plot({ bar, at, price, old, small }: { bar: Drawn; at: Placed | undefin
         <span aria-hidden="true" data-from={at.low} data-to={at.high}>
           {point ? (
             <>
-              <span className={cn("absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45", old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-b" : "bg-ink")} style={{ left: `${at.low}%` }} data-point="" />
+              <span className={cn("absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rotate-45", old ? "bg-ink-3" : bar.kind === "orientation" ? "bg-line-c" : "bg-ink")} style={{ left: `${at.low}%` }} data-point="" />
               <Beside side="left" at={at.low} gap={16} {...line}>{bar.low.text}</Beside>
             </>
           ) : (

@@ -69,6 +69,51 @@ test.afterAll(async () => {
   await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
 });
 
+// the tabs are buttons (D-792). The other tests are an iPhone, which has no mouse: this one is a desktop
+test.describe("the tabs under a mouse", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+  test("a tab changes its ground under the mouse, and Monte Carlo, which comes later, does not", async ({ page }) => {
+    await service(page);
+    await generate(page);
+    const ground = (name: string) => tab(page, name).evaluate((el) => getComputedStyle(el).backgroundColor);
+    for (const [name, changes] of [["WACC", true], ["Monte Carlo", false]] as const) {
+      await page.getByTestId("lab-strip").hover();
+      const before = await ground(name);
+      await tab(page, name).hover();
+      if (changes) expect(await ground(name), name).not.toBe(before);
+      else expect(await ground(name), name).toBe(before);
+    }
+  });
+});
+
+test("on a phone every tab is at least 44 px high, and an arrow shows that more follow", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await service(page);
+  await generate(page);
+  for (const one of await page.getByTestId("lab-tabs").getByRole("tab").all()) expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByTestId("lab-tabs").locator("[data-pill-arrow=right]")).toBeVisible();
+  // a tab chosen by key is moved into view
+  await tab(page, "Summary").focus();
+  await page.keyboard.press("End");
+  await expect(tab(page, "Money flow")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Money flow")).toBeInViewport({ ratio: 0.9 });
+});
+
+test("a grey method says one short sentence under its name, and the whole reason after one press (D-791)", async ({ page }) => {
+  const its = await service(page);
+  const years = [2025, 2024].map((year) => `a stored share count within 120 days of 31 December ${year} (fiscal year ${year})`).join("; ");
+  its.change = (one) => {
+    for (const bar of one.lab.views.football_field) if (bar.id === "own_multiples") Object.assign(bar, { low: null, middle: null, high: null, reason: `EV/EBITDA: fewer than three fiscal years have it. Missing: ${years}.` });
+  };
+  await generate(page);
+  await tab(page, "Multiples").click();
+  const one = page.getByTestId("lab-no-multiples").getByRole("listitem").filter({ hasText: "No share count is stored for these years." });
+  await expect(one).toHaveCount(1);
+  await expect(one.getByText(/fiscal year 2024/)).toBeHidden();
+  await one.locator("summary").filter({ hasText: "Why" }).click(); // the whole line is the press
+  await expect(one.getByText(/fiscal year 2024/)).toBeVisible();
+});
+
 for (const width of [375, 1440]) {
   const phone = width === 375;
   test.describe(`${width} px`, () => {
@@ -329,6 +374,12 @@ test("every empty state: a failed request, a value below nought, a case without 
   await tab(page, "Scenarios").click();
   const field = page.getByTestId("lab-field");
   await expect(field.locator("[data-bar=price_range_52_weeks] [data-shape]")).toHaveCount(1);
+  // the two kinds of bars are never one colour, in the light and in the dark view (D-789 point 5)
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    const colour = (id: string) => field.locator(`[data-bar=${id}] [data-shape]`).evaluate((shape) => getComputedStyle(shape).backgroundColor);
+    expect(await colour("price_range_52_weeks"), theme).not.toBe(await colour("dcf_cases"));
+  }
   await expect(field.locator("[data-bar=price_range_52_weeks] [data-middle]")).toHaveCount(0);
   await tab(page, "Multiples").click();
   await expect(page.getByTestId("lab-multiples").locator("[data-bar=peers_ev_to_ebitda] [data-shape]")).toHaveCount(1);
