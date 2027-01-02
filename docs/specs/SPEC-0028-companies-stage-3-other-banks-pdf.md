@@ -2,9 +2,9 @@
 id: SPEC-0028
 type: spec
 title: Companies, stage 3 — companies outside the SEC (structured annual reports), banks with their own page and method, and a public annual report uploaded as a PDF
-status: approved
+status: draft
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 intent: "[[intent]]"
 adrs:
   - "[[ADR-0119-company-figures-one-store-for-three-ways-in]]"
@@ -29,7 +29,7 @@ of the same day on kept valuations as a dated library (D-788) is REQ-2846, REQ-2
 1. **Approving allows a deletion that the intent forbids.** Your order D-788 lets you delete a kept valuation; the intent says "any
    deletion of data other than the automatic deletion of uploaded PDFs" is never done in Companies, and approved SPEC-0027 says a row
    is "never deleted by the site". This document follows your later order, for kept valuations alone (§3).
-2. **Approving confirms Georgia as Lion Finance's main country** (REQ-2807). Every other company's main country waits for your
+2. **Approving confirms Georgia as Lion Finance's main country** (REQ-2807), for the day it is added in T2. Every other company's main country waits for your
    press on its page.
 
 **Your approval of this specification starts neither "Deep analysis", nor the investment memo, nor Monte Carlo** (answer 8). Their
@@ -48,6 +48,55 @@ with its addresses, stands in [[companies-stage-3-sources]]; what could not be v
 **New on the evening of 31 December 2026** (the owner's orders D-772, D-774 and D-775): the later views of the valuation lab (§4h) and
 the team of "Deep analysis" with its method files, its exam and "How it works" (§4i). To read only what is new: the box below, then
 REQ-2839 to REQ-2855, §4h, §4i, §9a.
+
+## What the owner changed on 2 January 2027 (D-804)
+
+His words: "1. No separate Georgian part. Lion Finance is no longer the test case and nothing waits for it. Lion Finance and TBC Bank are
+listed in London, so they come in through "Other" like any other UK-listed company, together with Europe and the UK. Their figures and page
+come then. Their valuation waits until the lari rates have a source; until then the page says so plainly. Set aside, not deleted: the
+National Bank's inflation target, my choice of 0.76 or 1.0 at Lion, and the SARAS way in. 2. What matters most is that "Other" works well.
+The order: a. What a company is (T1), then foreign companies that report to the SEC (T2a). b. Banks, US banks first: the engine (T4), the
+page (T3), the valuation (T5). Prove them on two US banks, one large and one regional. They no longer wait for filings.xbrl.org. c. Europe and
+the UK (T2), proved on four large companies and one large European bank; then Lion Finance and TBC Bank. d. Then the rest of the plan in its
+order. Korea and the PDF upload stay last. 3. "Works well" means: I type a name, find the right company, and see its figures in its own
+currency with the source. A figure that is missing says why. Nothing is guessed. 4. Before you build, propose the test companies: six foreign
+companies from different countries and industries, and the two US banks. Compare their figures with the printed reports and show me the
+differences. 5. If a check needed Lion, name what replaces it. Do not drop the check."
+
+Where his words of 1 January in the next section name Lion Finance, these of 2 January stand in front of them.
+
+**The test companies** (proposed on 2 January, for his yes):
+
+| Company | Country, industry | Report, rules, currency | Why this one |
+|---|---|---|---|
+| Toyota | Japan, cars | 20-F, IFRS, yen | the year to March 2026 was not found under the usual names on 31 December: the reader must find it or say why not |
+| SAP | Germany, software | 20-F, IFRS, euro | Germany is missing at filings.xbrl.org, so the SEC is its only structured source |
+| TSMC | Taiwan, chips | 20-F, IFRS, Taiwan dollar | as Toyota, for the year 2025; a currency with no rate yet |
+| Novo Nordisk | Denmark, medicines | 20-F, IFRS, krone | the number of shares was not found |
+| Alibaba | China, internet trade | 20-F, US rules, yuan | US rules in a foreign currency; a year that ends in March |
+| Canadian National | Canada, railways | 40-F, US rules, Canadian dollar | the other form; no annual figure was found on 31 December: the hardest of the six |
+| JPMorgan Chase | United States, large bank | 10-K, US rules, dollar | the large bank |
+| M&T Bank | United States, regional bank | 10-K, US rules, dollar | the regional bank; it lives from loans and deposits |
+
+**What replaces Lion Finance in each check.** No check is dropped.
+
+| The check | Until now | Now |
+|---|---|---|
+| Our figures beside the printed report (AC-2805, AC-2832) | Lion Finance 2025 and four others | the six foreign companies and the two US banks above; for T2 four large companies and one large European bank: LVMH (France), Inditex (Spain), Volvo (Sweden), Tesco (United Kingdom), BNP Paribas (France). That each of the five is at the source is looked up first in T2; one that is not there is replaced with his knowledge |
+| Registered in one country, business in another (AC-2806, §4a) | Lion Finance: London and Georgia | HSBC (registered in the United Kingdom, much of its business in Asia), which reports to the SEC and so can be read in T2a |
+| Suggestions while typing (AC-2807) | "Lion" | "Toyota" and "HSBC"; "Lion" and "TBC" again in T2 |
+| Country risk of a bank in several countries (AC-2810) | Lion Finance | Santander (Spain, Brazil, Mexico and others), which reports to the SEC; the made-up bank with 69 %, 27 % and 4 % stays |
+| A line under the company's own name (REQ-2804, AC-2804) | Lion Finance: customer loans, cost of risk | the first such line of the five companies of T2, BNP Paribas first; the recorded example in the test stays |
+| The banks' page against print (AC-2808) | one US bank and Lion Finance | JPMorgan Chase and M&T Bank; BNP Paribas in T2 |
+| The second value at a beta of 1.0 (AC-2809) | Lion Finance | the made-up bank outside the US in the test; on the site BNP Paribas, in T2 |
+| The success measure (§6) | Lion Finance | each of the test companies |
+
+**Lion Finance and TBC Bank** come at the end of T2, like any other company listed in London: figures in lari, page, source. Where a value
+would stand, the page says: "No valuation yet: this site has no source for the rates of the Georgian lari." No rate is guessed and no dollar
+rate is used in its place.
+
+**Set aside, not deleted:** the National Bank of Georgia's inflation target; the choice of 0.76 or 1.0 as Base at Lion Finance (until he
+chooses, 0.76 is Base for every bank and the value at 1.0 stands beside it for a bank outside the US); the SARAS way in.
 
 ## What the owner decided on 1 January 2027
 
@@ -84,7 +133,7 @@ ratio and its bad loans) stay empty, for Lion Finance too, and a company that no
 ## 1. Problem and goal
 
 Today only companies that report to the SEC under US rules have figures. The owner also values companies listed elsewhere,
-Lion Finance Group (Bank of Georgia) first among them, and banks, for which the figures and the method of an ordinary company
+for example Toyota or SAP, and banks, for which the figures and the method of an ordinary company
 are wrong: a bank's debt is its raw material, so a cost of capital over debt and equity, and EBITDA, mean nothing for it.
 
 After stage 3 there is **one list for all companies**, the system finds out by itself what kind of company was added, a bank
@@ -96,8 +145,9 @@ opens its own page with its own method, and a company whose report is nowhere st
 
 One user: the owner, signed in, laptop or phone.
 
-1. **Lion Finance Group.** He types "Lion" and sees "Lion Finance Group, London, Georgia, Bank". He adds it. The page says
-   "Georgia (registered in the United Kingdom)", in lari, under IFRS, with up to five years of figures, and opens as a bank.
+1. **Toyota.** He types "Toyota" and sees "Toyota Motor Corporation, Japan, Ordinary". He adds it. The page shows its figures in yen, under
+   IFRS, each with its report; a figure that is missing says why. Later the same with "Lion": "Lion Finance Group, London, Georgia, Bank",
+   in lari, as a bank, with the sentence that there is no valuation yet.
 2. **A US bank.** He adds one. Its page has net interest margin and return on tangible equity, no EBITDA, and a value per
    share from residual income.
 3. **Visa.** It opens as an ordinary company, with one line: a payment network, not a bank.
@@ -119,7 +169,7 @@ not approved with this document** (§3a): the investment memo (§4d), "Deep anal
 orders D-765, D-766 and D-775 and his answer 8. The lab's first views (Summary, Forecast, WACC, DCF, Scenarios, Sensitivity, the football field) are
 built by those orders on the branch `valuation-lab` and are not specified again here.
 
-**Not in it:** Georgian companies that are listed nowhere, Reportal and SARAS ("not now, perhaps never"; the way stays open:
+**Not in it:** Georgian companies that are listed nowhere, Reportal and SARAS ("not now, perhaps never"; set aside again on 2 January 2027, not deleted; the way stays open:
 a company's group is a stored value, a third one needs no new table); insurers' and other financial companies' own pages;
 quarterly figures of "Other" companies ("Other" stays annual, also where a source would have quarters); a live call to the source from a page; any
 agent's text outside the memo, but for the peer analyst's one sentence of reason and its quote (REQ-2836); any trade.
@@ -206,7 +256,7 @@ Rows marked **[separately]** belong to the parts of §3a that this approval does
 | REQ-2804 | **Lines by a versioned mapping file for IFRS**, as for the SEC's names (ADR-0119, point 1). A line under a company's own name (Lion: customer loans, cost of risk) is proposed by the name it is anchored to or its label, and used only after the owner confirmed it once for this company (ADR-0121). Until then the place says "waits for your confirmation". A line that is given only in parts (Santander's customer deposits) is the sum of named parts, and the sum says so. | G15, G16 | must |
 | REQ-2805 | **The same audit checks** run on every report of "Other": the balance sheet balances, the cash flow ties, subtotals add up; for a bank the checks that fit it (§4b). | G16 | must |
 | REQ-2806 | **What a company is, found by rule** (§4a): group, registered country, main country, sector, currency, accounting rules, kind (ordinary, payment network, bank, insurer, other financial). Each value says where it comes from. Clear: it is set. Not clear: proposed, and the owner confirms. **The main country is never set without his confirmation,** however clear the report is ("confirmed by me once", **owner**, 2027-01-01, answer 3): until then it is a proposal. **A proposal leaves no place empty:** the page, the list and a bank's valuation use the proposed country and show its figures (the country premium and its weight among them), each marked "not confirmed yet" beside the field, and a bank's value carries the same mark at the result. Where code can propose none, the registered country stands in, marked "registered country, main country not confirmed yet". His confirmation takes the mark away and changes no figure unless he chooses another country. He can correct it at any time; a later run never overwrites his choice. No AI model takes part. | G16 | must |
-| REQ-2807 | **Suggestions while typing** show name, exchange, country and kind for companies outside the SEC too, and say whether structured figures exist. The list they come from knows only where a company is registered, so before the first confirmation that country stands there, marked "main country to be confirmed". Lion Finance is confirmed beforehand, on this specification's approval: "Georgia". | G17 | must |
+| REQ-2807 | **Suggestions while typing** show name, exchange, country and kind for companies outside the SEC too, and say whether structured figures exist. The list they come from knows only where a company is registered, so before the first confirmation that country stands there, marked "main country to be confirmed". Lion Finance is confirmed beforehand, on this specification's approval: "Georgia"; it acts when Lion Finance is added, in T2. | G17 | must |
 | REQ-2808 | **The banks' page**: net interest margin, cost to income, return on tangible equity, cost of risk, CET1, non-performing loans, loans to deposits, growth of loans and deposits, tangible book value per share, each with one definition (§4b). No EBITDA, no free cash flow, no debt ratio of ordinary companies. A figure the report does not give as a number is empty with its reason. | G15, G17 | must |
 | REQ-2809 | **The banks' valuation**: residual income on tangible book value (§4c), in the same engine, behind the same signed request as stage 2 (ADR-0120), with Bear, Base and Bull (§4c), the full working, the price beside it, what the price implies, and the warnings. **Every input has a suggestion by itself** (§4c, "Where each suggestion comes from"), so that a bank gets its three values without a number typed. **Beta is 0.76 in Base, with a slider; for a bank outside the US the value at a beta of 1.0 stands beside it, with the difference** (**owner**, 2027-01-01, answer 4). A bank can never get a DCF with WACC, by any address. | G20 | must |
 | REQ-2810 | **The country's risk is in the cost of equity**, by where the bank's business is and not by where it is registered: "Country risk weighed by assets, "other" at its main country's premium" (**owner**, 2027-01-01, answer 3). | G20 | must |
@@ -230,7 +280,7 @@ Rows marked **[separately]** belong to the parts of §3a that this approval does
 | REQ-2829 | **[separately]** **The analysts' work together** is that of an equity research analyst who covers the company, and each part has one writer (§4i): the business first (Business analyst); then the figures and projections **with a reason for every assumption, kept or changed** (Forecast analyst); a comparison with the peers (Peer analyst); the value, a clear opinion on it against the price, and a thesis of three to five points, each with what would prove it wrong (Valuation analyst, who writes last and sees the others' texts). Code refuses a text in which its writer's part is missing. | G20 | must |
 | REQ-2830 | **[separately]** **The memo's word beside the valuation.** The valuation block shows the newest memo's word with its date, its form and the link, or nothing. The check in code against words of opinion stays in force for every other sentence of Companies. | G20 | must |
 | REQ-2831 | **One door for every source.** Each source is a module of its own that answers the same four questions: does it know this company, which years has it, the figures of a year with their origin, and when it was last read. The list, the search, the company's page, Peers and Compare ask the door and never a source, so a new source changes none of them. | G16, G17 | must |
-| REQ-2832 | **The system chooses the source by itself and names it on the page.** The order is that of §4f: SEC, filings.xbrl.org, a country's official database, PDF ("the foreign companies that report to the SEC first, then Europe and the UK with Lion Finance, then the rest" — **owner**, 2027-01-01, answer 1). A company's annual figures come from one source. Another source fills a missing year **only under the same accounting rules and in the same currency**, and that year is marked with its source; otherwise the year stays empty and the page says where it could be read. Two sources that disagree are said, not mixed. | G16 | must |
+| REQ-2832 | **The system chooses the source by itself and names it on the page.** The order is that of §4f: SEC, filings.xbrl.org, a country's official database, PDF ("the foreign companies that report to the SEC first, then Europe and the UK", Lion Finance and TBC Bank at their end, "then the rest" — **owner**, 2027-01-01, answer 1, and 2027-01-02, D-804). A company's annual figures come from one source. Another source fills a missing year **only under the same accounting rules and in the same currency**, and that year is marked with its source; otherwise the year stays empty and the page says where it could be read. Two sources that disagree are said, not mixed. | G16 | must |
 | REQ-2833 | **Foreign companies that report to the SEC** (forms 20-F and 40-F) come first of all sources of "Other", under US GAAP or IFRS, in the currency of their report. What they do not give there (quarters, a figure) is said. | G16 | must |
 | REQ-2834 | **Any company of the world can be a peer**, in the list and in Compare. One list, one search field, one page. Each company shows country, exchange, currency and accounting rules; the filters separate US companies from the rest. | G17 | must |
 | REQ-2835 | **A peer that cannot be read yet stays** in the proposal, with its logo or initials, its country and "figures come later". It is never dropped or replaced in silence; when its source is ready its figures appear without a press. | G17 | must |
@@ -269,7 +319,7 @@ Rows marked **[separately]** belong to the parts of §3a that this approval does
 |---|---|---|
 | Group | "US companies": reports to the SEC under US rules. "Other": all else | never unclear |
 | Registered country | the LEI register (GLEIF, free licence CC0), or the SEC's state of incorporation | the owner sets it |
-| Main country | the largest share of assets in the report's note on segments, with the note's name and quote (a page only for a PDF): "Main country by the largest share of assets, confirmed by me once" (**owner**, 2027-01-01, answer 3) | where code cannot read the note, or the segments are products, the owner sets it; otherwise proposed; confirmed once by the owner. A sign that it must be looked at: the report's currency is not the registered country's. For Lion the register says London twice; only the lari and the segment note (69 % of assets in Georgia) say Georgia |
+| Main country | the largest share of assets in the report's note on segments, with the note's name and quote (a page only for a PDF): "Main country by the largest share of assets, confirmed by me once" (**owner**, 2027-01-01, answer 3) | where code cannot read the note, or the segments are products, the owner sets it; otherwise proposed; confirmed once by the owner. A sign that it must be looked at: the report's currency is not the registered country's. For HSBC the register says London, and its note on segments says where its assets are. (For Lion Finance, in T2: the register says London twice; only the lari and the segment note, 69 % of assets in Georgia, say Georgia) |
 | Kind | the industry code and the accounts must agree. The code is the SEC's official one for US companies; outside the SEC none is published, and Damodaran's yearly list of the world's listed companies stands in, named as such. Bank: net interest income stands as a line and there are no "current assets". Insurer: an insurer's code (its accounts were not tested yet) | proposed; the owner confirms |
 | Payment network | a short named list (Visa, Mastercard), each checked: no customer deposits, no net interest income as main income | every other company of these codes stays ordinary |
 
@@ -316,7 +366,7 @@ parts named apart); profit before tax ties to operating income, costs and credit
   (its main country is not the United States) the engine calculates a second time with a beta of 1.0 and everything else equal, and the
   page shows beside the Base value: the beta of 1.0, the cost of equity it gives, the value per share it gives, and the difference to
   Base in the currency and in percent. The page subtracts nothing; the engine gives all four. **Which of the two is such a bank's Base
-  is not decided:** until the owner has seen Lion Finance and chosen, Base stands at 0.76 and the second value is marked "for
+  is not decided, and the question is set aside** (**owner**, 2027-01-02, D-804)**:** until he has chosen, Base stands at 0.76 and the second value is marked "for
   comparison". His choice is then one setting for all banks outside the US, never a number for one company. *What this replaces:* the
   draft showed 0.40 (the source's figure for regional US banks) beside 0.76; his answer does not name it, so it is no longer shown as a
   second value, and the slider's range holds it. *The draft's rule that the country premium is added in full and not multiplied by
@@ -327,7 +377,8 @@ parts named apart); profit before tax ties to operating income, costs and credit
 - **The currency** (**owner**, 2027-01-01, answer 5: "A bank is valued in the currency of its accounts."). The forecast, the cost of
   equity and the growth for ever are in that one currency. The risk-free rate is the US ten-year yield moved by the difference of the
   two central banks' inflation targets, each with its source; this was the draft's recommendation beside the question, his answer
-  does not name it, and it stays as recommended. A dollar rate on lari profits would be wrong.
+  does not name it, and it stays as recommended. A dollar rate on lari profits would be wrong; so a bank whose currency has no source for its
+  rates on this site, the lari today, gets no value and the sentence that says so (**owner**, 2027-01-02, D-804).
 - **End value** (**owner**, 2027-01-01, answer 5: "Its return falls to the cost of equity by year ten."): the return fades to the
   cost of equity by year ten, so nothing is added for ever after. A lasting advantage is a slider, set to zero.
 
@@ -342,7 +393,7 @@ This is that method, so a bank's inputs each need one too:
 | Return on tangible equity, Bear and Bull | the bank's own years by the table and limits of SPEC-0027 §4b and §4e | **gap,** as the line above; and where Base is a stand-in, whether Bear and Bull are made around it follows D-785's answer for Boeing |
 | Growth of loans, the three cases | the bank's own last years, by the same table and limits | **gap,** as above |
 | Beta | 0.76, and 1.0 beside it for a bank outside the US | never empty |
-| Risk-free rate | the stored US ten-year yield, moved by the difference of the inflation targets into the accounts' currency | **gap:** a central bank without a published target, or a target we have not read. Only the lari is needed first; its target and its source are **not verified** and are read in T0 |
+| Risk-free rate | the stored US ten-year yield, moved by the difference of the inflation targets into the accounts' currency | **gap:** a central bank without a published target, or a target we have not read. US banks need none. The targets of the euro and the pound are read with their source in T2, before BNP Paribas is valued. The lari's is set aside (D-804): no value, and the page says so |
 | Premium of a mature market | the one the site uses | never empty |
 | Country weights | the shares of assets in the segment note | where code cannot read the note: the main country at 100 %, marked as such, until the owner sets the weights |
 | Country premiums | the source's table of 5 January 2026 | a country that is not in the table: **gap**, the page names the country |
@@ -356,9 +407,9 @@ The rest of the method:
 
 - **Warnings** as in SPEC-0027 §4j, and: more than half of the value lies above tangible book; the report is older than 12
   months; the country premium of any part is above 10 %.
-- Carried to the day of the price as in SPEC-0027 §4f, then per share, then into the price's currency at one dated rate. For Lion:
-  shares from its annual report, the London close and the rates from the sources the site already uses for prices and currencies
-  (that they hold Lion's share and the lari is checked in T0; without one of them there is a value in lari and no comparison).
+- Carried to the day of the price as in SPEC-0027 §4f, then per share, then into the price's currency at one dated rate. For a US bank
+  all of it is in dollars. For a bank of T2: shares from its annual report, the close and the rates from the sources the site already uses for
+  prices and currencies (checked in T2). For Lion Finance and TBC Bank no value is made until the lari has a source (D-804).
 
 ### 4d. The investment memo
 
@@ -800,12 +851,12 @@ report, rates and rules together", with that reason, and his inputs apart.
 - **AC-2802** (REQ-2802) — *You will see:* nothing on the page; the job's log shows its pace, and the contact address stands in no file or log. *Test:* `tests/test_companies_other.py`: on recorded answers the job waits two seconds between requests, asks conditionally, and stops at the first refusal; a page makes no call to the source (test of the built site).
 - **AC-2803** (REQ-2803) — *You will see:* beside a year, which report it was read from, and a mark where two reports disagree. *Test:* `tests/test_companies_other.py`: on recorded answers with a wrong label, two countries and an amended report, the years are right and the report used is named; two reports that disagree in a figure leave a mark at it.
 - **AC-2804** (REQ-2804) — *You will see:* "waits for your confirmation" at a line under the company's own name, and its value after your press. *Test:* `tests/test_companies_other.py`: an own-name line has no value on the page before the confirmation and has it after; a sum of parts names its parts.
-- **AC-2805** (REQ-2802, REQ-2805) — *You will see:* one table, our figures beside the printed ones, with each difference explained. *Test:* `tests/test_companies_other.py` and the typed figures of five printed reports: for Lion Finance 2025 and four other companies our figures stand beside the **printed** ones, typed in by somebody who has not seen ours; every difference is explained before the page is live.
-- **AC-2806** (REQ-2806) — *You will see:* one table of companies with their kind and countries, and where each value comes from. *Test:* `tests/test_companies_kind.py`: the ten companies, three US banks, Lion Finance, HSBC, Santander, ASML, Visa and one insurer get the kind and countries named in a table the owner has seen; a corrected value survives the next run.
-- **AC-2807** (REQ-2807) — *You will see:* while you type, name, exchange, country and kind of each suggestion. *Test:* `tests/test_companies_kind.py`: "Lion" suggests "Lion Finance Group, London, Georgia, Bank"; a company not confirmed yet shows its registered country and "main country to be confirmed".
+- **AC-2805** (REQ-2802, REQ-2805) — *You will see:* one table, our figures beside the printed ones, with each difference explained. *Test:* `tests/test_companies_other.py` and the typed figures of five printed reports: for four large companies and one large European bank (the table of 2 January) our figures stand beside the **printed** ones, typed in by somebody who has not seen ours; every difference is explained before the page is live.
+- **AC-2806** (REQ-2806) — *You will see:* one table of companies with their kind and countries, and where each value comes from. *Test:* `tests/test_companies_kind.py`: the ten companies, the six foreign test companies, JPMorgan Chase, M&T Bank and a third US bank, HSBC, Santander, ASML, Visa and one insurer get the kind and countries named in a table the owner has seen; a corrected value survives the next run.
+- **AC-2807** (REQ-2807) — *You will see:* while you type, name, exchange, country and kind of each suggestion. *Test:* `tests/test_companies_kind.py`: "Toyota" and "HSBC" each suggest the right company with country and kind, and in T2 "Lion" suggests "Lion Finance Group, London, Georgia, Bank"; a name that fits several companies shows them all and chooses none; a company not confirmed yet shows its registered country and "main country to be confirmed".
 - **AC-2808** (REQ-2808) — *You will see:* a bank's page with the banks' measures and none of an ordinary company's. *Test:* `tests/test_companies_banks.py`: a bank's page holds no EBITDA, free cash flow or WACC in any state; each empty measure has its reason.
 - **AC-2809** (REQ-2809) — *You will see:* a bank's Bear, Base and Bull with nothing typed, the working, the beta slider, and for a bank outside the US the value at a beta of 1.0 beside Base. *Test:* `tests/test_valuation_banks.py`, `web/e2e/companies-banks.spec.ts`: what is paid out and residual income give the same value in at least twenty cases, worked by hand in five, among them rising intangibles, new shares and preferred dividends; more return or a lower cost of equity gives more value; the page prints the engine's text with its warnings, the working and the implied return; no address gives a bank a DCF. **Beta:** with nothing typed the beta of every case is 0.76; the slider moves the cost of equity by the formula and the value in the direction worked by hand; for a made-up bank outside the US the answer holds a second value at a beta of 1.0 with its cost of equity and the difference to Base, equal to a run with 1.0 typed, and the page prints them without arithmetic of its own; for a US bank there is no second value. **Suggestions:** three made-up banks, one of them outside the US, get Bear, Base and Bull with nothing typed; a bank with two years of figures gets no value and a sentence that names the input without a suggestion, until the gaps of §4c are closed.
-- **AC-2810** (REQ-2810) — *You will see:* in the working of the cost of equity, each country with its weight, premium, source and date. *Test:* `tests/test_valuation_banks.py`: Lion's cost of equity holds the premiums of its countries, each with weight, source and date; the weights are the shares of assets, and "other" carries the premium of the main country (a made-up bank with 69 %, 27 % and 4 % gives the figure worked by hand).
+- **AC-2810** (REQ-2810) — *You will see:* in the working of the cost of equity, each country with its weight, premium, source and date. *Test:* `tests/test_valuation_banks.py`: Santander's cost of equity holds the premiums of its countries, each with weight, source and date; the weights are the shares of assets, and "other" carries the premium of the main country (a made-up bank with 69 %, 27 % and 4 % gives the figure worked by hand).
 - **AC-2811** (REQ-2811) — *You will see:* in Compare, amounts in US dollars with rate and date, and a line where companies are unlike. *Test:* `web/tests/companies-compare-kinds.test.tsx`: bank beside ordinary company and IFRS beside US rules have their line; amounts in lari, euro and dollars stand in dollars, a balance at the day's rate and a year's revenue at the year's average, each with rate and date, or are empty; the ratios are the same before and after; the peers proposed for a bank are banks.
 - **AC-2812** (REQ-2812) — *You will see:* each figure of an upload with its page and quote, and a failed one marked as failed. *Test:* `tests/test_companies_pdf.py`: the reading session's settings hold no web tool, no database and no address; a quote that is not on its page, a number that is not in its quote, a table read one column off: each is refused by code, on made-up reports.
 - **AC-2813** (REQ-2813) — *You will see:* after your confirmation, that the file is gone and the figures are there. *Test:* `tests/db/test_companies_upload_deletion.py`: after the confirmation, and on day 31 without one, the file is gone; the figures, the other rows and other files are all there (counted before and after).
@@ -861,7 +912,9 @@ report, rates and rules together", with that reason, and his inputs apart.
 
 ## 6. Success measures and evals
 
-- The owner opens Lion Finance and finds no figure that differs from the printed report without an explanation.
+- The owner types the name of each test company, finds the right one, and finds no figure that differs from the printed report without an explanation
+  and no missing figure without its reason (**owner**, 2027-01-02: ""Works well" means: I type a name, find the right company, and see its
+  figures in its own currency with the source. A figure that is missing says why. Nothing is guessed.").
 - A bank's value moves in the right direction for every driver (tested), and he can say from the page why it is above or below
   tangible book.
 - An upload of a 300-page report is ready for his confirmation within 30 minutes. (hypothesis: no such run has been made)
@@ -1033,6 +1086,7 @@ What filings.xbrl.org covers, asked on 30 December 2026:
 
 ## Change history
 
+- 1.0 — 2027-01-02 — the owner's order D-804: no separate Georgian part; US banks before Europe and the UK; the test companies and what replaces Lion Finance in each check; Lion Finance and TBC Bank at the end of T2, without a valuation until the lari has a source. Status back to draft for this change.
 - 0.9 — 2027-01-01 — after the spec reviewer's one look (needs-changes, nine points, all taken; not looked at again): the deletion of a kept valuation is said to replace the intent's line and SPEC-0027 §4m for kept valuations alone, at the head and in §3; the comparison's fourth step is "rates and market tables", every untyped input has one step, peers stand beside the sum; the main country is never set without the owner's confirmation and a proposal leaves no place empty (REQ-2806, AC-2859); one list of cuts, in the plan; no limit stops the keeping, a warning from 70 % of the database and a shown fault instead; "You will see" and the test's name at AC-2801 to AC-2815 and AC-2830 to AC-2836; the count of 1,233 marked not verified; §9a sorted into "know this before you approve" and "can wait".
 - 0.8 — 2027-01-01 — the owner's nine answers of that day, word for word, each carried into its place (the box at the head, REQ-2802, REQ-2809 to REQ-2812, REQ-2832, REQ-2849, §4a, §4c, §9, §9a); beta as a slider with 1.0 beside it for a bank outside the US, in place of the 0.40; Lion's country premium by his rule is 4.1 points, not 4.9; §3a: the memo, "Deep analysis", Monte Carlo and the peer analyst are not approved with this document, their rows marked; where each suggestion of a bank's valuation comes from, with its gaps; kept valuations as a dated library (D-788): REQ-2846 and REQ-2847 rewritten, REQ-2856 to REQ-2862, §4j, AC-2843 rewritten, AC-2852 to AC-2858. Not reviewed yet.
 - 0.7 — 2027-01-01 — a link at the head to the page of open questions for 2 January; nothing else is changed.
