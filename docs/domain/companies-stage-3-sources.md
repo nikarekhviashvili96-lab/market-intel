@@ -232,6 +232,26 @@ is the whole one, and where only the part for loans exists the page says so; (7)
 **How the report's own data file is reached:** `www.sec.gov` refuses a reader who names no contact ("Undeclared Automated Tool", 2 January). The site's job names it, from its
 secret; a script on the laptop does not, and did not try to look like a browser.
 
+## 8. The public regulatory reports of US bank holding companies, FR Y-9C (read 2 January 2027)
+
+**May a job read them? Not now: unclear.** The reports are public, but the one place with the current files, the FFIEC's "Financial Data Download"
+(https://www.ffiec.gov/npw/FinancialReport/FinancialDataDownload), answered an automated reader with HTTP 403, its robots.txt too. Its terms could not be read. It was not
+worked around. A person can download the quarterly file in a browser. The Chicago Fed's files end with the first quarter of 2021 [P].
+
+**The requirement can be read** [P]: the Federal Reserve's list, last update June 24, 2026 (https://www.federalreserve.gov/publications/files/large-bank-capital-requirements-20260624.pdf);
+"information on Board's website is in the public domain", with the Board named as the source.
+
+| Holding company | Minimum | Stress buffer | Surcharge for the largest | CET1 requirement |
+|---|---|---|---|---|
+| JPMorgan Chase & Co. | 4.5% | 2.5% | 4.5% | 11.5% |
+| M&T Bank Corporation | 4.5% | 2.7% | – | 7.2% |
+
+**Never mixed** [P, FDIC's service, records of September 30, 2026]: the holding company's number at the Federal Reserve is 1039502 (JPMorgan Chase & Co.) and 1037003 (M&T Bank Corporation);
+the main bank's is 852218 and 501105. FR Y-9C is filed by the top holding company alone; a bank files a Call Report.
+
+**Field names, if the way opens** [P, the form]: CET1 BHCAP859, for the largest banks BHCWP859; risk-weighted assets standardized BHCAA223, advanced BHCWA223; non-accrual loans BHCK1403; loans
+held for sale BHCK5369, for investment BHCKB528, together BHCK2122. Average interest-earning assets have no line of their own.
+
 ## 6. Not verified, in one list
 SAP's and Canadian National's figures against print (section 7); IFRS facts at the SEC for European companies; an insurer's tags; the group CET1 and NPL of Lion; the opening of a report package; Unilever's report; Lion's reports of 2021 to 2024 (found, not opened, so names may have changed between years);
 terms of ESMA, OpenFIGI, Companies House, FFIEC, FDIC's data service; the FCA's Acceptable Use Policy; the tangible-book version in a primary source; a lari risk-free rate; Visa's official code and its current wording.

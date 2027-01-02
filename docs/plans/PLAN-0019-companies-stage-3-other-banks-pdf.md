@@ -289,17 +289,18 @@ the second.
   owner names. No figure changes. For a bank the lab's grey views come with T5. (REQ-2845, REQ-2853; AC-2842, AC-2848) — verify: pictures before and
   after, computer and phone; `web/e2e/companies-lab-first-screen.spec.ts`
 
-## 2b. Not approved, decided separately
+## 2b. "Deep analysis" and the memo: to be built; Monte Carlo and the peer analyst: not yet
 
-**The owner, 1 January 2027:** ""Deep analysis", the memo and Monte Carlo: I decide later, separately. My approval of SPEC-0028 is NOT
-a yes to start them." **The approval of this plan starts none of the tasks below.** They are not in the one order, nothing of the
-order waits for them, and no box here is ticked before he has decided each part. The text is the draft's, kept whole. T6b stands
-here because it needs T8a's decision record; whether the peer analyst is his to decide with the others is a question to him
-(the specification's §3a).
+**The owner, 2 January 2027 (D-807):** "I decide now: YES, build both, on branches. Monte Carlo stays later. They start only when I press, and the
+exam comes first, as written." And the place: "building B after the page of the views, before the bank engine."
+
+**So T8 and T15 stand between the page of the views (SPEC-0029) and T4 (place 8), in this order:** T8a, T8b, T15a, T15b, T15c, T15d, then the exam by his press, then T8c, T8d. What does not need the exam's
+result is built before it, on made-up answers. **Building starts no agent,** and the first press waits for his word that he has read the first Research report.
+T14 and T6b stay "not approved, decided separately": nothing of them is built.
 
 - [ ] T6b — **[not approved, decided separately] The peer analyst**, by one press. Uses the closed session and the decision record of T8a, so it comes after it. Security review.
   (REQ-2836; AC-2834) — verify: `tests/test_companies_peer_analyst.py`; the owner reads the first answer
-- [ ] T8 — **[not approved, decided separately] The investment memo**, after PLAN-0018 T4 to T7; four pull requests. (REQ-2817 to REQ-2830; AC-2816 to AC-2829)
+- [ ] T8 — **The investment memo, one page**, after PLAN-0018 T4 to T7; four pull requests. (REQ-2817 to REQ-2830; AC-2816 to AC-2829)
   - T8a — the decision record on the closed sessions, for the owner's approval; the method files with their licence.
   - T8b — everything code does, without any model: the text of the reports by page or section, the facts file, the rule for the starting point, the highest confidence, the check of numbers
     and quotes, the tables that only take new rows, "Out of date, because …". A migration that only adds.
@@ -314,20 +315,20 @@ here because it needs T8a's decision record; whether the peer analyst is his to 
   what it would need (a faster short path, or a calculation that runs beside the request). No form with fewer draws. On the laptop it was about
   1.7 seconds (the ordering session's measurement of 31 December 2026, not repeated). The correctness review by a session that did not write it. (REQ-2851; AC-2846) — verify:
   `tests/test_valuation_monte_carlo.py`; the measured time
-- [ ] T15 — **[not approved, decided separately] "Deep analysis".** After T8a and T8b, before T8c; four pull requests.
-  - T15a — the method files of the four analysts and the Senior reviewer, seven parts each, and the gate that reads them. The owner reads them
+- [ ] T15 — **"Deep analysis".** After T8a and T8b, before T8c; four pull requests.
+  - T15a — the method files of the Source finder, the four analysts and the Senior reviewer, seven parts each, and the gate that reads them. The owner reads them
     before anything runs.
   - T15b — the exam: the list of six points with its written marks, the judge's method, where the result is stored, the switch that code sets
     from it. On made-up answers.
-  - T15c — the sessions and the workflow, started by the press alone; refused and partial; the result kept. Security review.
+  - T15c — the filings with their exhibits by code; the Source finder with its checks of quotes; the sessions and the workflow, started by the press alone; refused and partial; the result kept. Security review.
   - T15d — the result in the lab: the column "Analysts", the page with the texts and the reviewer's findings, "Out of date, because …".
 
   Then the exam itself, in the small form first: the owner's press, three companies, the session's points and the owner's. One point below 8
   and nothing is switched on, and the plan says so here with the date. The usage of the first real analysis and of the exam is written here
-  beside the estimates ($3 and $13). (REQ-2839 to REQ-2843; AC-2837 to AC-2840, AC-2851) — verify: `tests/test_companies_method_files.py`,
+  beside the estimates ($6 and $22). (REQ-2839 to REQ-2843; AC-2837 to AC-2840, AC-2851) — verify: `tests/test_companies_method_files.py`,
   `tests/test_companies_deep_analysis.py`, `tests/test_companies_exam.py`, `web/e2e/companies-deep-analysis.spec.ts`; the stored exam result
 
-**What the draft reckoned for them** (estimates of 31 December, kept for the day he decides): T8a one piece, T8b two, T8c two,
+**What the draft reckoned for them** (estimates of 31 December; the costs here are the draft's, the newer ones stand in the specification's §4i, and the place is the one above): T8a one piece, T8b two, T8c two,
 T8d one; T15 seven; T14 two; T6b two. "Deep analysis" and the memo are one piece of work: the team of the specification's §4i
 stands where the first draft had a single analyst's session, so T15 comes before T8c, and T8a's decision record and method files
 are written once for both. The smallest form of the memo: the small form of the specification's §4d and §4i, about $5 of usage
