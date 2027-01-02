@@ -184,10 +184,12 @@ class Store:
                                                     " order by created_at desc, id desc limit 1", company)), None)
 
     def without_record(self, source: str, most: int) -> list[str]:
-        """The SEC's numbers of its list whose record was never read for the suggestions, the largest companies first."""
+        """The SEC's numbers of its list whose record was never read for the suggestions, or showed no form of an annual report when it was last read, more
+        than a year ago (a company just listed has filed none yet); the largest companies first."""
         return [cik for cik, in self._read(
             "select n.cik from (select distinct on (l.ticker) l.* from companies.listings l where l.source = %s order by l.ticker, l.as_of desc, l.id desc) n"
-            " where n.listed and not exists (select 1 from companies.listing_records r where r.cik = n.cik)"
+            " where n.listed and not exists (select 1 from companies.listing_records r where r.cik = n.cik"
+            " and (r.annual_form is not null or r.as_of > now() - interval '1 year'))"
             " group by n.cik order by min(n.list_order), n.cik limit %s", source, most)]
 
     # ── what is stored ──

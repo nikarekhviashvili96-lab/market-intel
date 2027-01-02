@@ -1,0 +1,704 @@
+{
+ "about": "Public data of the US Securities and Exchange Commission: the main amounts of the newest year of six annual reports from other countries, from the reports' own data files (Toyota, TSMC, Novo Nordisk, SAP) and the SEC's collected figures (Alibaba, Canadian National), read on 2027-01-02 and cut. No amount was changed.",
+ "companies": {
+  "TM": {
+   "month": 3,
+   "currency": "JPY",
+   "end": "2026-03-31",
+   "cik": 1094517,
+   "facts": {
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 105522331000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "CashAndCashEquivalents": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 12659622000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "CashFlowsFromUsedInOperatingActivities": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 5472920000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10",
+         "start": "2025-04-01"
+        }
+       ]
+      }
+     },
+     "Equity": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 41020068000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "EquityAttributableToOwnersOfParent": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 39918854000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10"
+        }
+       ]
+      }
+     },
+     "ProfitLoss": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 3985761000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10",
+         "start": "2025-04-01"
+        }
+       ]
+      }
+     },
+     "ProfitLossAttributableToOwnersOfParent": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 3848098000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10",
+         "start": "2025-04-01"
+        }
+       ]
+      }
+     },
+     "ProfitLossFromOperatingActivities": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 3766216000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10",
+         "start": "2025-04-01"
+        }
+       ]
+      }
+     },
+     "Revenue": {
+      "units": {
+       "JPY": [
+        {
+         "end": "2026-03-31",
+         "val": 50684952000000,
+         "accn": "0001193125-26-264811",
+         "form": "20-F",
+         "filed": "2026-06-10",
+         "start": "2025-04-01"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "TSM": {
+   "month": 12,
+   "currency": "TWD",
+   "end": "2025-12-31",
+   "cik": 1046179,
+   "facts": {
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 7932842500000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "CashAndCashEquivalents": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 2767856400000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "CashFlowsFromUsedInOperatingActivities": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 2274975600000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "Equity": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 5396219200000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "EquityAttributableToOwnersOfParent": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 5355038700000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16"
+        }
+       ]
+      }
+     },
+     "ProfitLoss": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 1695124900000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "ProfitLossAttributableToOwnersOfParent": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 1697604000000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "ProfitLossFromOperatingActivities": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 1936091700000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "RevenueFromContractsWithCustomers": {
+      "units": {
+       "TWD": [
+        {
+         "end": "2025-12-31",
+         "val": 3809054300000,
+         "accn": "0001628280-26-025362",
+         "form": "20-F",
+         "filed": "2026-04-16",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "NVO": {
+   "month": 12,
+   "currency": "DKK",
+   "end": "2025-12-31",
+   "cik": 353278,
+   "facts": {
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 542902000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "CashAndCashEquivalents": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 26464000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "CashFlowsFromUsedInOperatingActivities": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 119102000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "Equity": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 194047000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "ProfitLoss": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 102434000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "ProfitLossFromOperatingActivities": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 127658000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "Revenue": {
+      "units": {
+       "DKK": [
+        {
+         "end": "2025-12-31",
+         "val": 309064000000,
+         "accn": "0000353278-26-000012",
+         "form": "20-F",
+         "filed": "2026-02-04",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "SAP": {
+   "month": 12,
+   "currency": "EUR",
+   "end": "2025-12-31",
+   "cik": 1000184,
+   "facts": {
+    "ifrs-full": {
+     "Assets": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 70362000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "CashAndCashEquivalents": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 8220000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "CashFlowsFromUsedInOperatingActivities": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 9156000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "Equity": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 45073000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "EquityAttributableToOwnersOfParent": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 44586000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26"
+        }
+       ]
+      }
+     },
+     "ProfitLoss": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 7326000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "ProfitLossAttributableToOwnersOfParent": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 7161000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "ProfitLossFromOperatingActivities": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 9617000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     },
+     "Revenue": {
+      "units": {
+       "EUR": [
+        {
+         "end": "2025-12-31",
+         "val": 36800000000,
+         "accn": "0001104659-26-020058",
+         "form": "20-F",
+         "filed": "2026-02-26",
+         "start": "2025-01-01"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "BABA": {
+   "month": 3,
+   "currency": "CNY",
+   "end": "2026-03-31",
+   "cik": 1577552,
+   "facts": {
+    "us-gaap": {
+     "Revenues": {
+      "units": {
+       "CNY": [
+        {
+         "start": "2025-04-01",
+         "end": "2026-03-31",
+         "val": 1023670000000,
+         "accn": "0001193125-26-231755",
+         "form": "20-F",
+         "filed": "2026-05-20"
+        }
+       ]
+      }
+     },
+     "OperatingIncomeLoss": {
+      "units": {
+       "CNY": [
+        {
+         "start": "2025-04-01",
+         "end": "2026-03-31",
+         "val": 50150000000,
+         "accn": "0001193125-26-231755",
+         "form": "20-F",
+         "filed": "2026-05-20"
+        }
+       ]
+      }
+     },
+     "NetIncomeLoss": {
+      "units": {
+       "CNY": [
+        {
+         "start": "2025-04-01",
+         "end": "2026-03-31",
+         "val": 103592000000,
+         "accn": "0001193125-26-231755",
+         "form": "20-F",
+         "filed": "2026-05-20"
+        }
+       ]
+      }
+     },
+     "ProfitLoss": {
+      "units": {
+       "CNY": [
+        {
+         "start": "2025-04-01",
+         "end": "2026-03-31",
+         "val": 102127000000,
+         "accn": "0001193125-26-231755",
+         "form": "20-F",
+         "filed": "2026-05-20"
+        }
+       ]
+      }
+     },
+     "Assets": {
+      "units": {
+       "CNY": [
+        {
+         "end": "2026-03-31",
+         "val": 1909570000000,
+         "accn": "0001193125-26-231755",
+         "form": "20-F",
+         "filed": "2026-05-20"
+        }
+       ]
+      }
+     },
+     "StockholdersEquity": {
+      "units": {
+       "CNY": [
+        {
+         "end": "2026-03-31",
+         "val": 1060886000000,
+         "accn": "0001193125-26-231755",
+         "form": "20-F",
+         "filed": "2026-05-20"
+        }
+       ]
+      }
+     },
+     "NetCashProvidedByUsedInOperatingActivities": {
+      "units": {
+       "CNY": [
+        {
+         "start": "2025-04-01",
+         "end": "2026-03-31",
+         "val": 76213000000,
+         "accn": "0001193125-26-231755",
+         "form": "20-F",
+         "filed": "2026-05-20"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "CNI": {
+   "month": 12,
+   "currency": "CAD",
+   "end": "2025-12-31",
+   "cik": 16868,
+   "facts": {
+    "us-gaap": {
+     "RevenueFromContractWithCustomerExcludingAssessedTax": {
+      "units": {
+       "CAD": [
+        {
+         "start": "2025-01-01",
+         "end": "2025-12-31",
+         "val": 17304000000,
+         "accn": "0000016868-26-000011",
+         "form": "6-K",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "OperatingIncomeLoss": {
+      "units": {
+       "CAD": [
+        {
+         "start": "2025-01-01",
+         "end": "2025-12-31",
+         "val": 6587000000,
+         "accn": "0000016868-26-000011",
+         "form": "6-K",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "NetIncomeLoss": {
+      "units": {
+       "CAD": [
+        {
+         "start": "2025-01-01",
+         "end": "2025-12-31",
+         "val": 4720000000,
+         "accn": "0000016868-26-000011",
+         "form": "6-K",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "Assets": {
+      "units": {
+       "CAD": [
+        {
+         "end": "2025-12-31",
+         "val": 58555000000,
+         "accn": "0000016868-26-000011",
+         "form": "6-K",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "StockholdersEquity": {
+      "units": {
+       "CAD": [
+        {
+         "end": "2025-12-31",
+         "val": 21568000000,
+         "accn": "0000016868-26-000011",
+         "form": "6-K",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     },
+     "NetCashProvidedByUsedInOperatingActivities": {
+      "units": {
+       "CAD": [
+        {
+         "start": "2025-01-01",
+         "end": "2025-12-31",
+         "val": 7049000000,
+         "accn": "0000016868-26-000011",
+         "form": "6-K",
+         "filed": "2026-02-04"
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

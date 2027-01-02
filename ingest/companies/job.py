@@ -454,7 +454,7 @@ class Job:
         try:
             facts, late = until(facts, today + dt.timedelta(days=1))
             rules = accounting_rules(facts)
-            us = rules == "us_gaap"  # THE RULE OF THE GROUP: its newest report is a 10-K or 10-Q, and under US rules (kinds.traits_of)
+            us = kinds.of_the_us(facts)
             self.names, self.currency, self.foreign, cover = self.us_names, CURRENCY, None, None
             if not us:
                 facts, cover = self.abroad(about, facts, cik, record, ticker, one.company)
@@ -463,17 +463,18 @@ class Job:
             accounts = kinds.accounts_of(facts)
             self.what = kinds.traits_of(record, str(cik), accounts, us, cover=cover)
             chosen = self.store.owners_kind(one.company) if one.company and self.store.has_traits() else None
-            kind = chosen or next(trait.value for trait in self.what if trait.name == "kind")
-            financial = {kinds.BANK: "bank", kinds.INSURER: "insurer", kinds.OTHER: "other"}.get(kind or "")
+            financial = kinds.financial_of(next(trait.value for trait in self.what if trait.name == "kind"), record.industry_code, chosen)
             if us and not financial:
                 found = from_sec(facts, cik, self.registry.lines, self.names, today - HISTORY)
             elif self.foreign:
-                rules = accounts.rules if accounts else "other"
-                self.names = self.us_names if rules == "us_gaap" else self.ifrs_names
+                # "us_gaap" in the company's details means the group: one that reports under US rules on another form is "other" there, as it always
+                # was; its own rules stand among its traits and with each of its reports
+                rules = "ifrs" if accounts and accounts.rules == "ifrs" else "other"
+                self.names = self.us_names if accounts and accounts.rules == "us_gaap" else self.ifrs_names
                 if accounts and not financial:
                     self.currency = accounts.currency
                     found = self.foreign.with_count(door.read(door.Company(
-                        cik, record.name, record.year_end_month or self.foreign.end_month, rules, self.currency, facts, self.registry.lines, self.names,
+                        cik, record.name, record.year_end_month or self.foreign.end_month, accounts.rules, self.currency, facts, self.registry.lines, self.names,
                         today - HISTORY, self.store.last_read(one.company) if one.company else {})))
         except (KeyError, TypeError, AttributeError):
             raise Refused(OTHER_SHAPE) from None

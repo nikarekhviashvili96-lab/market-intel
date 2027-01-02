@@ -153,7 +153,7 @@ def records(db: Store, reader: sec.Reader) -> str | None:
 
 
 def _record(reader: sec.Reader, cik: str) -> dict[str, Any]:
-    """A record that cannot be used is a row without a country or a kind: it is not asked again."""
+    """A record that cannot be used is a row without a country or a kind, and without a form: it is asked again after a year."""
     empty = {"cik": cik, "registered_country": None, "business_country": None, "kind": None, "annual_form": None, "structured": False}
     try:
         answer = sec.parsed(reader.get(sec.submissions(int(cik))))

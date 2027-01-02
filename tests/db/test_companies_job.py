@@ -166,7 +166,7 @@ def test_a_company_the_database_refuses_leaves_nothing_and_the_next_one_is_store
 
 def test_unknown_already_there_a_bank_and_the_days_limit(s) -> None:
     owner, sec = owner_of(s), Sec()
-    small: dict[str, Any] = {"sic": "6021", "facts": filings(quarter=False)}  # banks: no figures, so the test stays short
+    small = {"sic": "6021"}  # banks by code and accounts (Sec.company gives them bank_filings): no figures, so the test stays short
     for number in range(20, 41):
         sec.company(number, f"T{number}", **small)
     ask(s, owner, "NOPE", *(f"T{number}" for number in range(20, 40)))
@@ -183,7 +183,7 @@ def test_unknown_already_there_a_bank_and_the_days_limit(s) -> None:
 
 def test_a_company_given_by_hand_is_stored_with_the_jobs_rights_under_no_wish_and_no_wish_is_written(s) -> None:
     owner, sec = owner_of(s), Sec()
-    small: dict[str, Any] = {"sic": "6021", "facts": filings(quarter=False)}
+    small = {"sic": "6021"}  # banks by code and accounts, as above
     sec.company(11)
     for number in range(20, 41):
         sec.company(number, f"T{number}", **small)

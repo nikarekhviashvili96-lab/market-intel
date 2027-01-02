@@ -9,6 +9,7 @@ import { companiesTables, listMeasures, withCompared } from "@/e2e/companies-sam
 import { buildOverview, type Overview } from "@/lib/companies/build-overview";
 import { loadList, loadListFigures, type ListFigures, type Listed } from "@/lib/companies/load";
 import { arrange, choicesOf, compareMarked, LIST_MEASURES, parseView, SORTS, viewAddress, type OverviewRow } from "@/lib/companies/overview";
+import type { Trait } from "@/lib/companies/traits";
 
 // the hook of the framework stays behind on purpose: the rows follow the address itself
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
@@ -97,6 +98,15 @@ describe("what a row says", () => {
     const made = overview(listed, of);
     expect(rowOf(made, "ZZTOOL").margin).toMatchObject({ value: null, detail: { text: "Not covered yet." } });
     expect(rowOf(made, "ZZMILL").margin).toMatchObject({ value: null, detail: { text: "Could not be read." } });
+  });
+  it("the group is the stored one; without one the accounting rules tell it, as before", () => {
+    const listed = sheet();
+    const id = (ticker: string) => listed.companies.find((c) => c.ticker === ticker)!.id;
+    const group = (value: string): Trait => ({ trait: "group", value, standing: "set", source: "It reports to the SEC on form 20-F.", created_at: "2027-01-02T12:00:00Z" });
+    listed.traits = new Map([[id("ZZTOOL"), { group: group("other") }], [id("ZZFORG"), { group: group("us") }]]);
+    listed.companies.find((c) => c.ticker === "ZZFORG")!.accounting_rules = "other";
+    const made = overview(listed);
+    expect([rowOf(made, "ZZTOOL").group.id, rowOf(made, "ZZFORG").group.id, rowOf(made, "ZZMILL").group.id]).toEqual(["other", "us", "us"]);
   });
   it("the country with its flag; registered elsewhere is said; one not known yet says so", () => {
     const made = overview();

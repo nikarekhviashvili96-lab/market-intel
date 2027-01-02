@@ -51,6 +51,7 @@ export default function WhatItIs({ company, traits, open }: { company: Pick<Comp
                     ) : null}
                   </p>
                   <p className="type-meta max-w-2xl break-words text-ink-2">{source}</p>
+                  {trait === "sector" ? <p className="type-meta max-w-2xl text-ink-2">The list&rsquo;s sector follows the playbook, not these words.</p> : null}
                   {trait === "kind" && waits(company, raw) ? <p className="type-meta max-w-2xl text-ink-2">The figures of this page were read for another kind. They follow with the next reading of the company.</p> : null}
                 </div>
                 {his ? (

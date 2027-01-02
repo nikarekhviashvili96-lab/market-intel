@@ -329,7 +329,8 @@ class Memory(Store):
         return next((row["value"] for row in reversed(self._of("traits", company_id=company, trait="kind")) if row.get("created_by") is not None), None)
 
     def without_record(self, source: str, most: int) -> list[str]:
-        read = {row["cik"] for row in self.tables["listing_records"]}
+        year_ago = dt.datetime.now(dt.UTC) - dt.timedelta(days=365)
+        read = {row["cik"] for row in self.tables["listing_records"] if row["annual_form"] is not None or row.get("as_of", dt.datetime.now(dt.UTC)) > year_ago}
         newest = {row["ticker"]: row for row in self._of("listings", source=source)}
         there = [row["cik"] for row in sorted(newest.values(), key=lambda row: row["list_order"]) if row["listed"] and row["cik"] not in read]
         return list(dict.fromkeys(there))[:most]

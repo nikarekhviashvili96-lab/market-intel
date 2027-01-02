@@ -17,7 +17,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from ingest.companies.industries import FINANCIAL, NO_BANKS_CODE, NOT_FINANCIAL
+from ingest.companies.figures import accounting_rules
+from ingest.companies.industries import FINANCIAL, NO_BANKS_CODE, NOT_FINANCIAL, financial_kind
 from ingest.companies.sec import NAME_OF, Record
 from ingest.companies.sentences import percent
 
@@ -100,6 +101,19 @@ def _ends(tags: dict[str, Any], name: str) -> list[tuple[dt.date, str]]:
             for row in rows]
 
 
+def of_the_us(facts: Any) -> bool:
+    """THE ONE RULE OF THE GROUP "US companies": its newest report is a 10-K or a 10-Q, and it stands under US accounting rules. Every other company is
+    "Other", also one that reports under US rules on a 20-F (Alibaba) or a 40-F (Canadian National). The site takes the group stored by this rule."""
+    return accounting_rules(facts) == "us_gaap"
+
+
+def financial_of(kind: str | None, code: str, chosen: str | None) -> str | None:
+    """Whether the company is handled as a financial one, whose figures are not read, and as which. ONLY the owner's word or the industry code does that: a
+    kind proposed from the accounts alone stays a proposal and stops no figure."""
+    word = chosen or (kind if financial_kind(code) else None)
+    return {of: name for name, of in OF_CODE.items()}.get(word or "")
+
+
 def kind_of(cik: str, name: str, code: str, accounts: Accounts | None) -> Trait:
     """The kind by the industry code and the accounts together."""
     def said(value: str, standing: str, why: str) -> Trait:
@@ -112,7 +126,7 @@ def kind_of(cik: str, name: str, code: str, accounts: Accounts | None) -> Trait:
     ordinary = accounts is not None and accounts.current and not accounts.lends
     read = ("its accounts were not read" if accounts is None
             else f"its balance sheet of {accounts.end.isoformat()} has {'' if accounts.current else 'no '}current assets, and its accounts have "
-                 f"{'' if accounts.lends else 'no '}net interest income as a line")
+                 f"{'a' if accounts.lends else 'no'} net interest line")
     if (word := NETWORKS.get(cik)) and word in name.upper():
         checked = f"On the short list of payment networks; {read}"
         if accounts is not None and ordinary and not accounts.deposits:
@@ -134,8 +148,9 @@ def kind_of(cik: str, name: str, code: str, accounts: Accounts | None) -> Trait:
         return said(BANK if bank and accounts and accounts.deposits else OTHER, PROPOSED, f"{named} stands for services around deposits and settles nothing; {read}")
     if accounts is not None and bank and accounts.deposits:
         return said(BANK, PROPOSED, f"{named} is not a bank’s, but {read}, and customers’ deposits")
+    # with current assets a net interest line beside them changes nothing: an ordinary company may print one (a maker of cars with a finance arm)
     # some ordinary companies print no current assets (a maker of machines with a bank of its own), so this alone makes no bank
-    return said(ORDINARY, SET if code and ordinary else PROPOSED, f"{named} is no financial company’s, and {read}" if code else f"{named}; {read}")
+    return said(ORDINARY, SET if code and accounts is not None and accounts.current else PROPOSED, f"{named} is no financial company’s, and {read}" if code else f"{named}; {read}")
 
 
 def traits_of(record: Record, cik: str, accounts: Accounts | None, us: bool, *, cover: str | None = None, assets: Share | None = None) -> tuple[Trait, ...]:

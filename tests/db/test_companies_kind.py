@@ -76,6 +76,11 @@ def test_a_suggestion_carries_what_the_secs_record_says(s) -> None:
                                                      filings={"recent": {"form": ["20-F"], "filingDate": ["2026-03-01"], "isXBRL": [1]}})
     put(s, "listing_records", listings._record(there.reader(), "900001"))
     assert "900001" not in store.without_record("sec", 5_000)
+    s.admin()
+    for cik, form, age in (("900001", "20-F", "400 days"), ("900002", None, "400 days")):  # one without an annual report is asked again after a year
+        s.conn.execute("insert into companies.listing_records (cik, annual_form, structured, as_of) values (%s, %s, false, now() - %s::interval)", (cik, form, age))
+    s.role(JOB)
+    assert {"900001", "900002"} & set(store.without_record("sec", 5_000)) == {"900002"}
     become(s, "owner")
     asked = "select ticker, registered_country, business_country, kind, annual_form, structured from companies.search_companies('invented bankers')"
     assert s.rows(asked) == [("BNKX", "GB", None, "bank", "20-F", True), ("BNKY", None, None, None, None, None)]
