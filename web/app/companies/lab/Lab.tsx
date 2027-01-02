@@ -145,6 +145,11 @@ function Generated({ company, methods, sheet, onStands }: { company: string; met
             {SAY.address(v.wrong, notUsed)}
           </p>
         ) : null}
+        {shown?.cases && Object.keys(v.older).length ? (
+          <p className={"type-body"} data-testid="lab-older">
+            {SAY.olderGrowth([...new Set(Object.values(v.older))])}
+          </p>
+        ) : null}
         {shown?.cases ? <Strip valuation={shown} which={which} implied={implied} old={old} /> : null}
         <p role="status" className={cn("type-body text-ink-2", !old && "sr-only")} data-testid="lab-status">
           {old ? `${SAY.asking}${shown ? ` ${SAY.old}` : ""}` : ""}

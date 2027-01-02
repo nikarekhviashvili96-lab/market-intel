@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from ingest.valuation import Figures, InputValue, Request, Shares, value
+from ingest.valuation import Figures, History, InputValue, Request, Shares, value
 
 CONTROL = json.loads((Path(__file__).parent / "fixtures" / "valuation_control.json").read_text(encoding="utf-8"))
 COMPANIES = CONTROL["companies"]
@@ -38,7 +38,8 @@ def asked(company: dict[str, Any]) -> Request:
                            shares=Shares(cover=Decimal(str(given["cover_shares"])), cover_day=given["cover_day"],
                                          diluted_average=Decimal(str(given["weighted_shares_diluted"])), basic_average=Decimal(str(given["weighted_shares_basic"])),
                                          newest_cover=Decimal(str(given["newest_cover_shares"])), newest_cover_day=given["newest_cover_day"])),
-                   values)
+                   values, history=History(return_on_capital_values=[scaled("return", one) for one in company["history"]["after_tax_return"]],
+                                           growth_values=[scaled("growth", one) for one in company["history"]["growth"]]))
 
 
 @pytest.mark.parametrize("ticker", COMPANIES)
@@ -58,6 +59,24 @@ def test_what_the_engine_makes_itself_is_the_controls_too(ticker: str) -> None:
         assert abs(base.inputs[name].used.exact - scaled(name, company["inputs_shared"][name])) < APART, name
     for name, said in (("wacc", base.cost_of_capital.wacc), ("cost_of_equity", base.cost_of_capital.cost_of_equity)):
         assert abs(said.exact - scaled(name, company["calculated"][name])) < APART, name
+
+
+def test_every_case_starts_the_return_on_new_capital_where_the_control_does_and_boeing_has_no_part_in_rule_a() -> None:
+    for ticker, company in COMPANIES.items():
+        answer = value(asked(company))
+        for case, control in company["cases"].items():
+            assert abs(answer.cases[case].inputs["return_new_capital"].used.exact - scaled("return", control["results"]["return_new_capital"])) < APART
+        used, cost = (Decimal(company["cases"]["base"]["results"]["return_new_capital"]), Decimal(company["calculated"]["wacc"]))
+        assert (used > cost) is (ticker != "BA"), ticker
+
+
+def test_the_line_for_a_steady_company_is_the_controls_and_stands_at_walmart_alone() -> None:
+    for ticker, company in COMPANIES.items():
+        said, control = value(asked(company)).steady_line, company["growth_keeps_nine_tenths"]
+        assert (said is None) is (control is None) is (ticker != "WMT"), ticker
+        if control is not None:
+            base = company["cases"]["base"]["results"]["value_per_share_price_day_shown"]
+            assert f"Base would be ${Decimal(control).quantize(Decimal('0.01'))} in place of ${base};" in said
 
 
 def test_boeing_has_base_alone_and_the_other_two_name_what_is_missing() -> None:

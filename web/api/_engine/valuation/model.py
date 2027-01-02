@@ -120,6 +120,9 @@ class History:
     # §4d, rule A: the yearly returns on capital of the newest unbroken run of past fiscal years, in percent, oldest first; the engine
     # reads the newest five and asks for five
     return_on_capital_values: Any = None
+    # REQ-2758: the company's own yearly growth rates behind the rule's start, in percent, oldest first; the line for a steady company
+    # asks for five. None where the start is a stand-in
+    growth_values: Any = None
 
 
 @dataclass(frozen=True)
@@ -135,7 +138,7 @@ class Note:
 @dataclass(frozen=True)
 class Settings:
     years: Any = 10  # forecast years; the hand examples of §4k use 3 and 5
-    growth_years: Any = 5  # growth is held and the margin target is reached in this year
+    growth_years: Any = 5  # the margin target is reached in this year; "if the last year held" (§4l) holds growth so long
     money_digits: Any = 0  # digits of an amount in millions; the hand examples show 3
     implied_driver: Any = "growth"  # §4g: the driver searched for the price, "growth" or "margin"
     # False: the searches are left out (the implied driver of §4g and the growth of §4i's "Why they differ"), so that
@@ -145,6 +148,9 @@ class Settings:
     # this figure. Examples §4k (second), §4m (b) and (d) hold it at 12% while the cost of capital moves; in a real
     # valuation it stays None and the suggestion is the rule's, the cost of capital in use (§4d).
     return_new_capital: Any = None
+    # Also for the hand examples only: the growth of so many first years is the given one itself, and the path of §4b begins after
+    # them. §4k's examples give each year's growth; in a real valuation it stays 0 and every year is made by the path.
+    growth_held: Any = 0
     # The valuation lab (lab.py): None for none, or a list of the parts wanted, of "views", "one_at_a_time" and
     # "growth_by_margin". It stands beside the answer and changes no value of it.
     lab: Any = None
@@ -327,6 +333,9 @@ class CaseAnswer:
     days_carried: int | None = None
     per_share_price_day: Num | None = None
     difference: Num | None = None  # (value per share / price - 1) x 100
+    growth_average: Num | None = None  # the compounded average yearly growth of years 1 to 5 as used, typed years included, in percent
+    growth_line: str | None = None  # beside the slider of growth: the growth of years 1, 5 and 10 as used, and that average
+    growth_why: str | None = None  # the second sentence of the reason for the start of growth, with the growth for ever this case uses
 
 
 @dataclass(frozen=True)
@@ -458,7 +467,7 @@ class Gap:
 class Implied:
     """§4g, what the price implies: the value of one driver of Base that makes our value equal the price."""
 
-    driver: str
+    driver: str  # for "growth" every rate here is the average yearly growth over all forecast years, never the start of a path
     # "one", "none", "several", "no stored price", "no day of the price", "no value at the day of the price",
     # or "not asked" when the caller's setting left the searches out
     outcome: str
@@ -470,6 +479,11 @@ class Implied:
     value_at_high: Num | None
     between: str | None  # with several: is our value "above" or "below" the price between the first two
     sentence: str | None
+    # growth only: the revenue of the last forecast year as a multiple of year 0's, for each solution and for Base; and the starts of
+    # the paths found, which the page never shows (they are for the proof: each put back gives the price)
+    multiples: tuple[Num, ...] = ()
+    base_multiple: Num | None = None
+    starts: tuple[Num, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -514,7 +528,7 @@ class PeerLine:
     value_low: Num | None  # per share, at the lower quartile
     value: Num | None  # per share, at the median
     value_high: Num | None
-    implied_growth: Num | None = None  # the one growth rate at which the forecast's Base gives `value`, if one
+    implied_growth: Num | None = None  # the average yearly growth of the one path at which the forecast's Base gives `value`, if one
     why: str | None = None  # §4i, "Why they differ": the fixed form, when there is exactly one such rate
     why_not: str | None = None  # for a shown multiple without that sentence: the reason
     left_out: tuple[tuple[str, str], ...] = ()  # the confirmed peers not in this median, each with its reason
@@ -551,6 +565,9 @@ class Answer:
     # §4g, REQ-2734: the one line under the sensitivity table on the margin half way to the newest year. No rule: it changes no other
     # figure of the answer. None only where the answer has no cases at all
     margin_line: str | None = None
+    # REQ-2758: the one line for a steady company, Base with growth that keeps nine tenths of its distance each year. It changes no
+    # other figure of the answer. None where the company is not steady by its sentence
+    steady_line: str | None = None
 
 
 def to_plain(node: Any) -> Any:

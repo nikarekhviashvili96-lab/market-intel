@@ -27,7 +27,7 @@ def asked_whole(ticker: str, mine: dict[str, Any] | None = None, searches: bool 
     past = company["history"]
     given = replace(plain.figures, last_growth=D(past["growth"][-1]) * 100, last_sales_to_capital=D(past["sales_to_capital"][-1]), **figures)
     return replace(plain, figures=given, document=mine, settings=Settings(searches=searches),
-                   history=History(sales_to_capital_values=tuple(D(one) for one in past["sales_to_capital"])))
+                   history=replace(plain.history, sales_to_capital_values=tuple(D(one) for one in past["sales_to_capital"])))
 
 
 def around_of(request: Request) -> around.Around:
@@ -42,19 +42,20 @@ def control(ticker: str) -> dict[str, Any]:
 
 
 # ── the control figures ──────────────────────────────────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("ticker, keeps, lower, both", [("MSFT", "390.15", "384.99", "455.59"), ("WMT", "47.19", "47.41", "59.24"), ("BA", "81.38", "77.99", "117.20")])
+@pytest.mark.parametrize("ticker, keeps, lower, both", [("MSFT", "263.28", "281.02", "301.98"), ("WMT", "44.47", "48.30", "55.50"), ("BA", "64.52", "62.02", "94.55")])
 def test_the_control_figures_of_the_three_companies(ticker: str, keeps: str, lower: str, both: str) -> None:
     answer, want = value(asked_whole(ticker)), control(ticker)
     got = answer.keeps_return
     assert got.value.text == keeps and abs(got.value.exact - D(want["keeps_return"])) < APART
     assert abs(got.return_on_capital.exact - D(want["return_year_10"]) * 100) < APART
-    assert abs(got.base.exact - D(want["base"])) < APART and got.set_by == "rule"
+    assert abs(got.base.exact - D(want["base"])) < APART and got.set_by == ("rule" if ticker == "BA" else "fall")
     assert got.from_base.text == "+" + str(D(keeps) - D(got.base.text)) and got.from_price.text == "\u2212" + str(D(COMPANIES[ticker]["close"]) - D(keeps))
     lines = {line.id: line for line in answer.gap.lines}
     assert lines["wacc_direct"].value.text == lower and abs(lines["wacc_direct"].value.exact - D(want["cost_of_capital_one_point_lower"])) < APART
     assert abs(lines["return_new_capital"].value.exact - D(want["keeps_return"])) < APART
-    # the larger first: Walmart's cost of capital, carried at the cost of equity since the one rule of 2026-12-31, now closes more than its return
-    assert [line.id for line in answer.gap.lines][:2] == (["wacc_direct", "return_new_capital"] if ticker == "WMT" else ["return_new_capital", "wacc_direct"])
+    # the larger first: where the return on new capital starts above its cost (§4d, rule A) what is left of it closes less than the cost of capital
+    assert [line.id for line in answer.gap.lines if line.id != "growth"][:2] == (
+        ["return_new_capital", "wacc_direct"] if ticker == "BA" else ["wacc_direct", "return_new_capital"])
     assert [line.closes.exact for line in answer.gap.lines] == sorted((line.closes.exact for line in answer.gap.lines), reverse=True)
     assert abs(answer.gap.percent.exact - D(want["base_from_close_percent"])) < APART and answer.gap.direction == "below"
     near = around_of(asked_whole(ticker))
@@ -64,31 +65,37 @@ def test_the_control_figures_of_the_three_companies(ticker: str, keeps: str, low
     assert abs(together - D(want["both"])) < APART and f"{together:.2f}" == both
 
 
-def test_walmart_and_boeing_name_two_and_their_line_of_all_together_is_the_controls() -> None:
-    for ticker, both in (("WMT", "59.24"), ("BA", "117.20")):
-        gap = value(asked_whole(ticker)).gap
-        assert len(gap.lines) == 2 and gap.together.text == both and gap.together_line == f"All of these together: ${both} a share."
-        assert abs(gap.together.exact - D(control(ticker)["both"])) < APART
+def test_walmart_names_two_and_boeing_its_last_year_of_growth_too_and_the_line_of_all_together_is_the_controls() -> None:
+    gap = value(asked_whole("WMT")).gap
+    assert len(gap.lines) == 2 and gap.together.text == "55.50" and gap.together_line == "All of these together: $55.50 a share."
+    assert abs(gap.together.exact - D(control("WMT")["both"])) < APART
+    boeing = value(asked_whole("BA")).gap  # a start of 34.5%, by hand: 91.54 alone, 178.95 with the other two
+    assert [(line.id, line.value.text) for line in boeing.lines] == [("growth", "91.54"), ("return_new_capital", "64.52"), ("wacc_direct", "62.02")]
+    assert boeing.together.text == "178.95"
 
 
-@pytest.mark.parametrize("ticker, rid, figure, key", [("MSFT", "wacc_direct", "8.46", "cost_of_capital_alone"), ("WMT", "margin", "11.6", "margin_alone"),
-                                                      ("BA", "margin", "14.9", "margin_alone")])
+@pytest.mark.parametrize("ticker, rid, figure, key", [("MSFT", "growth", "14.6", "growth_alone_on_average"), ("WMT", "margin", "11.8", "margin_alone"),
+                                                      ("BA", "margin", "17.0", "margin_alone")])
 def test_the_one_assumption_that_alone_gives_the_price(ticker: str, rid: str, figure: str, key: str) -> None:
     reach, want = value(asked_whole(ticker)).gap.reach, control(ticker)
     assert (reach.outcome, reach.id, reach.figure.text) == ("one", rid, figure)
     assert abs(reach.figure.exact - D(want[key]) * 100) < D("0.001")  # a search: to a thousandth of a point
     if rid == "margin":  # the cost of capital was searched first and gave none
         assert want["cost_of_capital_alone"] is None
+    if rid == "growth":  # the margin too; a path is named by the average of its ten years
+        assert want["cost_of_capital_alone"] is None and want["margin_alone"] is None
+        assert reach.sentence == ("Revenue growth of about 14.6% a year on average over ten years alone would give the price of $461.84; Base gives 5.8%.")
+        return
     assert reach.sentence.endswith(f"of about {figure}% alone would give the price of ${COMPANIES[ticker]['close']}; Base uses {reach.used.text}%.")
 
 
 def test_microsoft_s_last_year_of_sales_to_capital_and_no_sentence_for_the_other_two() -> None:
     answer, want = value(asked_whole("MSFT")), control("MSFT")["sales_to_capital"]
     far = answer.as_if.sales_to_capital
-    assert (far.last.text, far.median.text, far.direction, far.percent.text, far.value.text) == ("0.87", "1.21", "below", "\u221227.5", "321.73")
+    assert (far.last.text, far.median.text, far.direction, far.percent.text, far.value.text) == ("0.87", "1.21", "below", "\u221227.5", "241.45")
     assert abs(far.value.exact - D(want["value_if_the_last_year_stood"])) < APART and abs(far.percent.exact - D(want["from_median_percent"])) < APART
     assert far.sentence == ("Last year's sales to capital of 0.87 is the lowest of this company's five years, 27.5% below their median of 1.21, which the rule "
-                            "takes; if 0.87 stood in every forecast year, Base would be $321.73 instead of $340.76 \u2014 an \u201cas if\u201d figure, not a forecast.")
+                            "takes; if 0.87 stood in every forecast year, Base would be $241.45 instead of $249.28 \u2014 an \u201cas if\u201d figure, not a forecast.")
     for ticker in ("WMT", "BA"):
         assert control(ticker)["sales_to_capital"]["far"] is False and value(asked_whole(ticker)).as_if.sales_to_capital is None
 
@@ -96,23 +103,25 @@ def test_microsoft_s_last_year_of_sales_to_capital_and_no_sentence_for_the_other
 def test_the_sentences_word_for_word_on_microsoft() -> None:
     answer = value(asked_whole("MSFT"))
     assert answer.keeps_return.sentence == (
-        "If new capital after year 10 kept earning the 36.6% that year 10 earns on the capital at its start instead of its cost of 10.79%, "
-        "Base would be $390.15 (+$49.39).")  # the lab's chart shows 36.1% for that year, on its average capital: the sentence names its own basis
+        "If new capital after year 10 kept earning the 32.7% that year 10 earns on the capital at its start instead of starting at 30.00% and "
+        "falling to its cost, Base would be $263.28 (+$14.00).")  # the lab's chart shows 32.3% for that year, on its average capital: the sentence names its own basis
     # what the short line leaves out stands beside it, as figures
-    assert (answer.keeps_return.base.text, answer.keeps_return.from_base.text, answer.keeps_return.from_price.text) == ("340.76", "+49.39", "\u221271.69")
+    assert (answer.keeps_return.base.text, answer.keeps_return.from_base.text, answer.keeps_return.from_price.text) == ("249.28", "+14.00", "\u2212198.56")
     gap = answer.gap
-    assert gap.head == "Why Base stands 26.2% below the price" and gap.price.text == "461.84"
+    assert gap.head == "Why Base stands 46.0% below the price" and gap.price.text == "461.84"
     assert gap.how == "Each assumption is changed alone, the others as Base uses them. The one that closes most of the distance stands first."
-    assert [line.what for line in gap.lines] == ["what capital earns in year 10 of Base", "one point lower, set directly", "the last fiscal year's own growth"]
+    assert [line.id for line in gap.lines] == ["wacc_direct", "return_new_capital", "margin"]
     assert [line.sentence for line in gap.lines] == [
-        "The return on new capital after year 10: Base uses 10.79%; with 36.6%, what capital earns in year 10 of Base, the value would be 390.15 dollars a share, 49.39 dollars more.",
-        "The cost of capital: Base uses 10.79%; with 9.79%, one point lower, set directly, the value would be 384.99 dollars a share, 44.23 dollars more.",
-        "Revenue growth of years 1 to 5: Base uses 15.7%; with 17.8%, the last fiscal year's own growth, the value would be 375.26 dollars a share, 34.50 dollars more."]
+        "The cost of capital: Base uses 10.79%; with 9.79%, one point lower, set directly, the value would be 281.02 dollars a share, 31.74 dollars more.",
+        "The return on new capital after year 10: Base starts at 30.00% and lets the part above its cost halve every 5 years; with 32.7% held for ever, what capital "
+        "earns in year 10 of Base, the value would be 263.28 dollars a share, 14.00 dollars more.",
+        "The operating margin reached: Base uses 44.6%; with 46.8%, the last fiscal year's own margin, in every year from now on, the value would be 260.36 dollars "
+        "a share, 11.08 dollars more."]
     assert gap.overlap == "The single effects overlap, because the assumptions work on each other: they do not add up."
-    assert gap.reach.sentence == "A cost of capital of about 8.46% alone would give the price of $461.84; Base uses 10.79%."
-    first = gap.lines[1]
-    assert (first.name, first.unit, first.used.text, first.changed_to.text, first.dollars.text, first.closes.text) == ("The cost of capital", "%", "10.79", "9.79", "+44.23", "44.23")
-    assert gap.dollars.text == "+121.08"  # 461.84 less 340.76, as the two stand on the page
+    assert gap.reach.sentence == "Revenue growth of about 14.6% a year on average over ten years alone would give the price of $461.84; Base gives 5.8%."
+    first = gap.lines[0]
+    assert (first.name, first.unit, first.used.text, first.changed_to.text, first.dollars.text, first.closes.text) == ("The cost of capital", "%", "10.79", "9.79", "+31.74", "31.74")
+    assert gap.dollars.text == "+212.56"  # 461.84 less 249.28, as the two stand on the page
 
 
 # ── no way into the headline ─────────────────────────────────────────────────────────────────────────────────────────
@@ -141,30 +150,30 @@ def test_more_than_25_percent_is_far_and_exactly_25_percent_is_not() -> None:
     assert not around.far_from_price(D(75), D(100)) and not around.far_from_price(D(125), D(100))
     assert around.far_from_price(D("74.99"), D(100)) and around.far_from_price(D("125.01"), D(100))
     assert not around.far_from_price(D(100), D(100))
-    assert value(asked_whole("MSFT", price=D("400"))).gap is None  # 14.8% below
-    assert value(asked_whole("MSFT", price=D("454.35"))).gap is None and value(asked_whole("MSFT", price=D("454.36"))).gap is not None  # 340.76 / 0.75 = 454.35...
+    assert value(asked_whole("MSFT", price=D("300"))).gap is None  # 16.9% below
+    assert value(asked_whole("MSFT", price=D("332.36"))).gap is None and value(asked_whole("MSFT", price=D("332.37"))).gap is not None  # 249.276 / 0.75 = 332.368
 
 
 def test_no_price_no_list_and_the_line_under_the_values_speaks_of_base_alone() -> None:
     answer = value(asked_whole("MSFT", price=None, price_day=None))
     assert answer.gap is None
     keeps = answer.keeps_return
-    assert keeps.from_price is None and keeps.value is not None and "price" not in keeps.sentence and keeps.sentence.endswith(f"Base would be ${keeps.value.text} (+$46.89).")
-    assert abs(keeps.value.exact - keeps.base.exact - keeps.from_base.exact) < APART and keeps.from_base.text == "+46.89"  # 370.39 less 323.50
+    assert keeps.from_price is None and keeps.value is not None and "price" not in keeps.sentence and keeps.sentence.endswith(f"Base would be ${keeps.value.text} (+$13.30).")
+    assert abs(keeps.value.exact - keeps.base.exact - keeps.from_base.exact) < APART and keeps.from_base.text == "+13.30"  # 249.95 less 236.65
 
 
 def test_base_above_the_price_the_cost_of_capital_goes_up_and_only_what_lowers_the_value_is_named() -> None:
-    gap = value(asked_whole("MSFT", price=D("200"))).gap
-    assert gap.direction == "above" and gap.percent.text == "+70.4" and gap.dollars.text == "\u2212140.76"
-    assert gap.head == "Why Base stands 70.4% above the price"
+    gap = value(asked_whole("MSFT", price=D("150"))).gap
+    assert gap.direction == "above" and gap.percent.text == "+66.2" and gap.dollars.text == "\u221299.28"
+    assert gap.head == "Why Base stands 66.2% above the price"
     ids = [line.id for line in gap.lines]
     # growth and the return of year 10 would raise the value, away from the price: neither is named
     assert ids == ["wacc_direct", "sales_to_capital"] and "growth" not in ids and "return_new_capital" not in ids
     cost = gap.lines[0]
     assert (cost.used.text, cost.changed_to.text) == ("10.79", "11.79") and "one point higher, set directly" in cost.sentence and cost.sentence.endswith("dollars less.")
     assert all(line.value.exact < gap.base.exact and line.dollars.exact < 0 and line.closes.exact > 0 for line in gap.lines)
-    assert gap.lines[1].sentence == ("Sales to capital: Base uses 1.21; with 0.87, the last fiscal year's own figure, the value would be 321.73 dollars a share, "
-                                     "19.03 dollars less.")
+    assert gap.lines[1].sentence == ("Sales to capital: Base uses 1.21; with 0.87, the last fiscal year's own figure, the value would be 241.45 dollars a share, "
+                                     "7.83 dollars less.")
     assert gap.together.exact < min(line.value.exact for line in gap.lines)
 
 
@@ -202,7 +211,7 @@ def test_the_third_is_left_out_when_it_closes_less_than_a_tenth_of_the_first(mon
     assert [line.id for line in with_effects(monkeypatch, {"margin": "100", "growth": "5"}).lines] == ["margin", "growth"]  # the tenth is asked of a third only
     one = with_effects(monkeypatch, {"growth": "50"})
     assert len(one.lines) == 1 and one.together is None and one.together_line is None  # one alone is its own line already
-    over = with_effects(monkeypatch, {"margin": "250", "growth": "50"})  # past the price by more than it was short of it: no nearer
+    over = with_effects(monkeypatch, {"margin": "450", "growth": "50"})  # past the price by more than it was short of it: no nearer
     assert [line.id for line in over.lines] == ["growth"]
     none = with_effects(monkeypatch, {})
     assert none.lines == () and none.together is None and none.together_line is None and none.how == "None of the assumptions measured, changed alone, brings the value nearer the price."
@@ -239,7 +248,7 @@ def test_a_value_below_zero_has_its_sign_before_the_dollar() -> None:
 
 def test_boeing_at_a_loss_in_its_first_years_still_gets_its_line_and_its_list() -> None:
     answer = value(asked_whole("BA"))
-    assert answer.keeps_return.value.text == "81.38" and [line.id for line in answer.gap.lines] == ["return_new_capital", "wacc_direct"]
+    assert answer.keeps_return.value.text == "64.52" and [line.id for line in answer.gap.lines] == ["growth", "return_new_capital", "wacc_direct"]
 
 
 def test_no_base_and_a_financial_company_say_why() -> None:
@@ -254,8 +263,8 @@ def test_no_base_and_a_financial_company_say_why() -> None:
 
 def test_where_the_owner_set_the_return_himself_the_line_says_what_is_compared() -> None:
     keeps = value(asked_whole("MSFT", mine={"base": {"return_new_capital": "15"}})).keeps_return
-    assert keeps.set_by == "mine" and keeps.return_used.text == "15.00" and "instead of the 15.00% you set, Base would be $390.15" in keeps.sentence
-    assert keeps.value.text == "390.15" and keeps.base.exact > D("340.77")  # the figure is the same; Base, with 15%, stands higher
+    assert keeps.set_by == "mine" and keeps.return_used.text == "15.00" and "instead of the 15.00% you set, Base would be $263.28" in keeps.sentence
+    assert keeps.value.text == "263.28" and keeps.base.text == "247.47"  # the figure is the same; Base, with 15% for ever, is another
     shared = value(asked_whole("MSFT", mine={"shared": {"return_new_capital": "15"}})).keeps_return
     assert shared == keeps
 
@@ -274,10 +283,10 @@ def typed_years(driver: str, worth: str, n: int) -> dict[str, Any]:
     return {"base": {"years": {driver: {str(year): worth for year in range(1, n + 1)}}}}
 
 
-@pytest.mark.parametrize("driver, worth, n, base", [("growth", "10", 5, "280.01"), ("margin", "40", 10, "298.52")])
+@pytest.mark.parametrize("driver, worth, n, base", [("growth", "10", 5, "265.65"), ("margin", "40", 10, "219.64")])
 def test_a_driver_with_years_he_typed_is_neither_named_nor_searched(driver: str, worth: str, n: int, base: str) -> None:
     gap = value(asked_whole("MSFT", mine=typed_years(driver, worth, n))).gap
-    assert gap.base.text == base and driver not in [line.id for line in gap.lines] and [line.id for line in gap.lines][:2] == ["return_new_capital", "wacc_direct"]
+    assert gap.base.text == base and driver not in [line.id for line in gap.lines] and [line.id for line in gap.lines][:2] == ["wacc_direct", "return_new_capital"]
     assert gap.typed == "Years you typed are left as they are."
     other = "revenue growth" if driver == "growth" else "operating margin"
     assert gap.reach.id != driver and other not in gap.reach.sentence.lower()
@@ -288,22 +297,22 @@ def test_a_driver_with_years_he_typed_is_neither_named_nor_searched(driver: str,
 
 def test_the_last_year_of_sales_to_capital_replaces_the_years_he_typed_too() -> None:
     typed = value(asked_whole("MSFT", mine=typed_years("sales_to_capital", "1.5", 10)))
-    assert typed.cases["base"].per_share_price_day.text == "350.61" and typed.as_if.sales_to_capital.value.text == "321.73"
+    assert typed.cases["base"].per_share_price_day.text == "253.19" and typed.as_if.sales_to_capital.value.text == "241.45"
 
 
 def test_none_found_names_the_ranges_that_were_searched_and_no_more() -> None:
     reach = value(asked_whole("WMT", price=D("2000"))).gap.reach
     assert reach.outcome == "none" and reach.sentence == (
         "Searched one at a time, every other assumption as in Base, none of these gives the price of $2,000.00: a cost of capital between 5.60% and 11.60% (three "
-        "points either side of Base's), an operating margin reached between \u221230% and 70%, revenue growth of years 1 to 5 between \u221220% and 60%. Nothing outside "
+        "points either side of Base's), an operating margin reached between \u221230% and 70%, average revenue growth over ten years between \u22122.3% and 25.0%. Nothing outside "
         "these ranges was searched.")
-    near_the_end = value(asked_whole("WMT", price=D("2000"), mine={"base": {"wacc_direct": "4"}})).gap.reach  # the range ends at 3%, one point below
+    near_the_end = value(asked_whole("WMT", price=D("9000"), mine={"base": {"wacc_direct": "4"}})).gap.reach  # the range ends at 3%, one point below
     assert "between 3.00% and 7.00%, an operating" in near_the_end.sentence
 
 
 def test_a_change_that_passes_the_price_says_so() -> None:
-    lines = {line.id: line for line in value(asked_whole("BA", price=D("250"))).gap.lines}
-    assert lines["growth"].value.text == "355.62" and lines["growth"].past and lines["growth"].sentence.endswith("dollars more, past the price.")
+    lines = {line.id: line for line in value(asked_whole("BA", price=D("70"))).gap.lines}
+    assert lines["growth"].value.text == "91.54" and lines["growth"].past and lines["growth"].sentence.endswith("dollars more, past the price.")
     assert not lines["wacc_direct"].past and lines["wacc_direct"].sentence.endswith("dollars more.")
 
 
@@ -322,7 +331,8 @@ def test_exactly_a_quarter_is_not_far_and_fewer_than_five_values_give_none() -> 
 
 def test_the_sentence_on_sales_to_capital_stands_beside_growth_and_margin_and_in_none_of_their_figures() -> None:
     with_it = value(asked_whole("MSFT")).as_if
-    without = value(replace(asked_whole("MSFT"), history=None)).as_if
+    whole = asked_whole("MSFT")
+    without = value(replace(whole, history=replace(whole.history, sales_to_capital_values=None))).as_if
     assert without.sales_to_capital is None and replace(with_it, sales_to_capital=None) == without
     short = replace(asked_whole("MSFT"), history=History(sales_to_capital_values=("1.2", "0.97", "0.8745")))
     assert value(short).as_if.sales_to_capital is None
@@ -337,15 +347,15 @@ def test_the_rules_pass_the_last_year_and_the_service_answers_with_the_sentence_
     known, found = sample.held(), sample.companies()
     slower = answered(sample.request(sample.asked_of(found["SLOWER"][0]), {}), known)["answer"]
     far = slower["as_if"]["sales_to_capital"]
-    assert (far["last"]["text"], far["median"]["text"], far["direction"], far["value"]["text"], far["base"]["text"]) == ("1.44", "2.18", "below", "190.64", "204.15")  # since rule A of §4d (2027-01-01): its five returns lie above its cost
+    assert (far["last"]["text"], far["median"]["text"], far["direction"], far["value"]["text"], far["base"]["text"]) == ("1.44", "2.18", "below", "165.13", "172.70")  # since rule A of §4d (2027-01-01): its five returns lie above its cost
     assert slower["as_if"]["growth"] is None and slower["as_if"]["margin"] is None and slower["as_if"]["both"] is None and slower["gap"] is None
-    assert slower["keeps_return"]["value"]["text"] == "226.77"
+    assert slower["keeps_return"]["value"]["text"] == "189.58"
     steady = answered(sample.request(sample.asked_of(found["ZZFORG"][0]), {}), known)["answer"]
     assert steady["as_if"]["sales_to_capital"] is None  # its five values lie within a quarter of their median
     below, above = (answered(sample.request(sample.asked_of(found[ticker][0]), {}), known)["answer"]["gap"] for ticker in ("FARBELOW", "FARABOVE"))
-    assert (below["direction"], [line["id"] for line in below["lines"]], below["together"]["text"]) == ("below", ["wacc_direct", "return_new_capital", "margin"], "309.77")
+    assert (below["direction"], [line["id"] for line in below["lines"]], below["together"]["text"]) == ("below", ["wacc_direct", "return_new_capital", "margin"], "257.98")
     assert (above["direction"], [line["id"] for line in above["lines"]], above["together"]) == ("above", ["wacc_direct"], None)
-    assert (below["reach"]["outcome"], below["reach"]["id"], below["reach"]["figure"]["text"], below["reach"]["used"]["text"]) == ("one", "margin", "32.9", "16.9")
+    assert (below["reach"]["outcome"], below["reach"]["id"], below["reach"]["figure"]["text"], below["reach"]["used"]["text"]) == ("one", "margin", "39.7", "16.9")
     alone = answered({**sample.request(sample.asked_of(found["FARBELOW"][0]), {}), "settings": {"searches": False}}, known)["answer"]["gap"]
     assert alone["reach"] == {"outcome": "not asked", "id": None, "figure": None, "used": None, "sentence": None}  # whoever leaves the searches out
     bank = answered(sample.request(sample.asked_of(found["BANK"][0]), {}), known)["answer"]

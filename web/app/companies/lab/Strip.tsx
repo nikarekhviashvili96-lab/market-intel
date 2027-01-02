@@ -7,7 +7,7 @@ import type { Case, Num } from "@/lib/companies/valuation";
 import { CASE_NAMES, dollars, SAY, weakShort } from "@/lib/companies/valuation-words";
 import { cn } from "@/lib/utils";
 
-const DRIVEN: Record<string, string> = { growth: "growth a year", margin: "margin" };
+const DRIVEN: Record<string, string> = { growth: "average growth a year", margin: "margin" };
 const percent = (one: Num | string | null | undefined): string | null => (one && typeof one !== "string" ? `${one.text}%` : null);
 type Cell = { id: string; name: string; value: string | null; after?: string };
 

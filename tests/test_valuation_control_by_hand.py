@@ -51,6 +51,22 @@ def test_a_loss_is_carried_and_pays_no_tax_until_it_is_used() -> None:
     assert rows[4]["taxed"] == rows[4]["operating_income"]
 
 
+def test_growth_and_rule_a_by_hand_are_the_specifications_own_examples() -> None:
+    """§4b: a start of 25 with a growth for ever of 3; §4l: 65.5 held for five years; §4d, example A1 and A2 on a profit of 205.6395."""
+    hand = by_hand()
+    case = {"growth": Decimal("0.25"), "growth_forever": Decimal("0.03")}
+    assert [hand.shown(hand.growth_of_year(case, t) * 100, 4) for t in range(1, 11)] == [
+        "18.4000", "13.7800", "10.5460", "8.2822", "6.6975", "5.5883", "4.8118", "4.2683", "3.8878", "3.6214"]
+    held = {"growth": Decimal("0.655"), "growth_forever": Decimal("0.03"), "held": 5}
+    assert [hand.shown(hand.growth_of_year(held, t) * 100, 4) for t in range(1, 11)] == ["65.5000"] * 5 + ["46.7500", "33.6250", "24.4375", "18.0063", "13.5044"]
+    profit, cost, forever = Decimal("205.6395"), Decimal("0.09"), Decimal("0.03")
+    assert hand.shown(hand.falling_terminal(profit, cost, forever, Decimal("0.21")), 3) == "2,555.693"
+    assert hand.shown(hand.falling_terminal(profit, cost, forever, Decimal("0.30")), 3) == "2,653.355"
+    own = [Decimal(one) for one in ("0.12", "0.18", "0.21", "0.24", "0.40")]
+    asked = {"own_returns": own, "growth_forever": forever, "wacc": cost}
+    assert hand.first_return(asked, Decimal("0.33")) == Decimal("0.21") and hand.first_return(dict(asked, own_returns=own[1:]), Decimal("0.33")) is None
+
+
 def test_the_second_and_the_third_way_give_the_same_value() -> None:
     hand = by_hand()
     for company in hand.COMPANIES.values():
@@ -65,5 +81,5 @@ def test_the_data_file_is_what_the_calculation_gives() -> None:
     assert stored == json.loads(json.dumps(by_hand().fixture()))
     shown = {ticker: {name: case["results"]["value_per_share_price_day_shown"] for name, case in company["cases"].items()}
              for ticker, company in stored["companies"].items()}
-    assert shown == {"MSFT": {"bear": "310.09", "base": "340.76", "bull": "383.86"}, "WMT": {"bear": "39.48", "base": "40.18", "bull": "43.27"},
-                     "BA": {"base": "57.03"}}
+    assert shown == {"MSFT": {"bear": "233.22", "base": "249.28", "bull": "262.81"}, "WMT": {"bear": "40.04", "base": "40.39", "bull": "42.36"},
+                     "BA": {"base": "44.33"}}

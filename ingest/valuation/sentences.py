@@ -47,12 +47,28 @@ ORDER_LOSS = "More revenue at a loss costs cash, so faster growth lowers the val
 ORDER_RETURN = "Each new dollar of capital earns {x}% against a cost of {y}%, so faster growth lowers the value here"
 ORDER_NEITHER = ("The values follow the assumptions above; the forecast under Assumptions shows year by year where "
                  "they part.")
-# §4g, what the price implies (revenue growth; the specification gives no form for the margin)
-IMPLIED_ONE = ("At {price} dollars the price equals our value if revenue grows {x}% a year for {n} years, the other "
-               "assumptions unchanged; the Base assumption is {base}%.")
-IMPLIED_NONE = "No growth rate between {low}% and {high}% gives today's price with the other assumptions at Base"
-IMPLIED_SEVERAL = ("{count} growth rates give today's price with the other assumptions at Base: {list}. Between "
+# §4g, what the price implies (revenue growth; the specification gives no form for the margin). Every rate is the average over the years
+IMPLIED_ONE = ("At {price} dollars the price needs revenue to grow {x}% a year for {n} years, to {k} times today's, the other assumptions "
+               "unchanged; Base gives {base}% a year, {base_k} times.")
+IMPLIED_NONE = "No growth within the limits explains this price."
+# no full stop is in the form, as in the two others: the page sets it
+IMPLIED_UNKNOWN_BETWEEN = "{count} paths of growth give today's price with the other assumptions at Base: {list} a year over {n} years"
+# after any of the forms, where the years typed leave the search no end it can reach (`MOST_STEPS`)
+IMPLIED_UP_TO = " With these years typed, only paths up to an average of {high}% a year were tried."
+IMPLIED_SEVERAL = ("{count} paths of growth give today's price with the other assumptions at Base: {list} a year over {n} years. Between "
                    "them our value is {side} the price")
+# §4m, the table, `growth`: what stands beside its slider, and the second sentence of its reason
+GROWTH_LINE = "{years} \u00b7 years 1 to {m} on average: {d}%"
+GROWTH_WHY = "Each year growth keeps seven tenths of its distance to the growth for ever ({g}%)."
+# REQ-2758, §4b: the one line for a steady company. It changes no value
+STEADY = ("Growth here has been steady: the five yearly rates lie at most 10 points apart, and the start is at least 3%. If growth kept "
+          "nine tenths of its distance to the growth for ever each year, in place of seven, Base would be {v} in place of {w}; a test "
+          "did not prove the slower fading better, so Base stays as it is.")
+# §4i, "Why they differ", against peer multiples; the number of forecast years is filled in, ten in a real valuation
+PEERS_WHY = ("The peers' multiple values this year's profit; the DCF values {n} years of forecast. At the peers' "
+             "median multiple the price of this company would imply revenue growth of {x}% a year over {n} years (Base: {y}%).")
+PEERS_WHY_NONE = ("The peers' multiple values this year's profit; the DCF values {n} years of forecast. No growth within the limits "
+                  "explains the peers' multiple.")
 # REQ-2735: what the range from Bear to Bull is worth, beside the three values
 RANGE_OWN_PAST = "The range from Bear to Bull comes from the company's own past, and in most cases it has been too narrow."
 RANGE_STAND_IN = ("Part of this range comes from the industry or the market, not from the company's own past. "
@@ -137,8 +153,8 @@ NO_DILUTION = ("The diluted and basic numbers of shares could not both be read: 
 DILUTED_BELOW_BASIC = "The diluted number of shares, {diluted}, is below the basic number, {basic}: the count is made smaller by it."
 
 # §4g with more than two solutions: the specification's form says "between them", which is true of two only
-IMPLIED_MANY = ("{count} growth rates give today's price with the other assumptions at Base: {list}. Between the "
-                "first two our value is {side} the price")
+IMPLIED_MANY = ("{count} paths of growth give today's price with the other assumptions at Base: {list} a year over {n} years. Between "
+                "the first two our value is {side} the price")
 # an answer made with the hand examples' own setting of the return on new capital says so (review, 2026-12-30)
 HAND_EXAMPLE_RETURN = ("The suggested return on new capital is held at {r}% by the setting of the hand examples, not "
                        "by the rule.")
@@ -150,9 +166,6 @@ RETURN_MEDIAN_ONE_YEAR = " of one year"
 
 # §4i, peer multiples. The first two are the specification's words (AC-2718, §4i); the others are the builder's.
 PEERS_FEWER = "fewer than three peers"
-# §4i, "Why they differ", against peer multiples; the number of forecast years is filled in, ten in a real valuation
-PEERS_WHY = ("The peers' multiple values this year's profit; the DCF values {n} years of forecast. At the peers' "
-             "median multiple the price of this company would imply revenue growth of {x}% (Base: {y}%).")
 PEERS_PREFERRED_MISSING = "the amount of the preferred shares is missing"
 PEERS_NOT_ABOVE_ZERO = "The company's own {name} is not above zero: a multiple of it gives no value."
 PEERS_NOTE = ("Independent of the forecast. From enterprise value to one share this check takes off the lines the "
@@ -168,8 +181,7 @@ PEER_LEFT_NOT_ABOVE_ZERO = "multiple at or below zero"
 PEER_LEFT_NONE_STORED = "no multiple stored"
 # why a shown multiple has no sentence of "Why they differ"
 PEERS_WHY_NO_FORECAST = "the forecast gives no value at the day of the price to compare with"
-PEERS_WHY_NONE = "no growth rate between {low}% and {high}% gives the peers' value with the other assumptions at Base"
-PEERS_WHY_SEVERAL = "more than one growth rate gives the peers' value with the other assumptions at Base"
+PEERS_WHY_SEVERAL = "more than one path of growth gives the peers' value with the other assumptions at Base"
 PEERS_WHY_NOT_ASKED = "the searches were not asked for"
 PEER_NAMES = {"ebitda": "EBITDA", "revenue": "revenue", "net_income": "net income", "net_debt": "net debt",
               "non_controlling_interests": "the amount of the non-controlling interests",
@@ -204,7 +216,7 @@ GAP_LINE_FALL = ("{name}: Base starts at {a}{unit} and lets the part above its c
                  "for ever, {what}, the value would be {v} dollars a share, {d} dollars {more}{past}.")
 GAP_TYPED = "Years you typed are left as they are."
 GAP_NAMES = {"return_new_capital": "The return on new capital after year {n}", "wacc_direct": "The cost of capital",
-             "growth": "Revenue growth of years 1 to {m}", "margin": "The operating margin reached",
+             "growth": "Revenue growth at the start", "margin": "The operating margin reached",
              "sales_to_capital": "Sales to capital"}
 GAP_WHAT = {"return_new_capital": "what capital earns in year {n} of Base",
             "wacc_direct": "one point {lower}, set directly",
@@ -214,8 +226,11 @@ GAP_WHAT = {"return_new_capital": "what capital earns in year {n} of Base",
 GAP_TOGETHER = "All of these together: {v} a share."
 GAP_OVERLAP = "The single effects overlap, because the assumptions work on each other: they do not add up."
 GAP_REACH = "{name} of about {x}% alone would give the price of ${p}; Base uses {b}%."
+# growth is named by the average of its path over all forecast years: a start by itself is a number nobody can judge (§4g)
+GAP_REACH_GROWTH = ("Revenue growth of about {x}% a year on average over {n} years alone would give the price of ${p}; Base gives "
+                    "{b}%.")
 GAP_REACH_NAMES = {"wacc_direct": "A cost of capital", "margin": "An operating margin reached",
-                   "growth": "Revenue growth of years 1 to {m}"}
+                   "growth": "Average revenue growth over {n} years"}
 GAP_REACH_NONE = ("Searched one at a time, every other assumption as in Base, none of these gives the price of ${p}: "
                   "{ranges}. Nothing outside these ranges was searched.")
 GAP_REACH_RANGE = "{name} between {low}% and {high}%"

@@ -194,18 +194,52 @@ def drivers(company: dict[str, Any]) -> dict[str, Any]:
         "share_count": D(company["cover_shares"]) * D(company["diluted"]) / D(company["basic"]),
         "days": days_between(company["balance_day"], MARKET["price_day"]),
         "carry_rate": capital_cost["cost_of_equity"],
+        "own_returns": past["after_tax_return"],  # §4d, rule A
     }
     cases = {name: dict(shared, growth=growth[name], margin=margins[name]) for name in company["scenarios"]}
     return {"history": past, "cost_of_capital": capital_cost, "cases": cases}
 
 
 # ── the valuation itself: SPEC-0027 §4b, §4d, §4e, §4f ───────────────────────────────────────────────────────────────
+def growth_of_year(case: dict[str, Any], t: int) -> Decimal:
+    """§4b, "The path of growth": what is left of the distance to the growth for ever is seven tenths of it each year. §4l's "held":
+    the first `held` years at the start itself, and the fading after them."""
+    fading = t - case.get("held", 0)
+    left = case["growth"] - case["growth_forever"]
+    for _ in range(fading):
+        left = left * case.get("keeps", D("0.7"))
+    return case["growth_forever"] + left
+
+
+def first_return(case: dict[str, Any], year_10: Decimal | None) -> Decimal | None:
+    """§4d, rule A, points 2 and 3: the return that new capital earns in year 11, or None where the rule is not used."""
+    own = case.get("own_returns", [])
+    if len(own) < 5 or case["growth_forever"] < 0:
+        return None
+    middle = sorted(own[-5:])[2]
+    if middle <= case["wacc"]:
+        return None
+    start = min([middle, D("0.30")] + ([] if year_10 is None else [year_10]))
+    return start if start > case["wacc"] else None
+
+
+def falling_terminal(profit: Decimal, wacc: Decimal, forever: Decimal, start: Decimal) -> Decimal:
+    """§4d, rule A, points 4 and 5: two hundred years one after the other, then the rest at the cost itself."""
+    a_year = (HALF.ln() / 5).exp()  # the part above the cost halves in five years
+    total, above, discount = D(0), start - wacc, ONE
+    for _ in range(200):
+        discount = discount / (1 + wacc)
+        total += profit * (1 - forever / (wacc + above)) * discount
+        profit, above = profit * (1 + forever), above * a_year
+    return total + profit / wacc * discount
+
+
 def value(case: dict[str, Any]) -> dict[str, Any]:
     wacc, forever = case["wacc"], case["growth_forever"]
     revenue, capital, losses = case["revenue_0"], case["capital_0"], D(0)
     rows, present_values = [], D(0)
     for t in range(1, YEARS + 1):
-        growth = case["growth"] if t <= 5 else case["growth"] + (forever - case["growth"]) * (t - 5) / 5
+        growth = growth_of_year(case, t)
         margin = case["margin_0"] + (case["margin"] - case["margin_0"]) * t / 5 if t <= 5 else case["margin"]
         tax_rate = case["tax_start"] + (case["tax_end"] - case["tax_start"]) * (t - 1) / (YEARS - 1)
         new_revenue = revenue * (1 + growth)
@@ -228,8 +262,11 @@ def value(case: dict[str, Any]) -> dict[str, Any]:
                      "capital_opening": opening_capital, "capital": capital, "after_tax": income - tax})
     last = rows[-1]
     terminal_profit = last["operating_income"] * (1 + forever) * (1 - case["tax_end"])
-    terminal_cash_flow = terminal_profit * (1 - forever / case["return_new_capital"])
-    terminal_value = terminal_cash_flow / (wacc - forever)
+    in_year_10 = last["operating_income"] * (1 - last["tax_rate"]) / last["capital_opening"] if last["capital_opening"] > 0 else None
+    start = first_return(case, in_year_10)
+    earns = case["return_new_capital"] if start is None else start
+    terminal_cash_flow = terminal_profit * (1 - forever / earns)
+    terminal_value = terminal_cash_flow / (wacc - forever) if start is None else falling_terminal(terminal_profit, wacc, forever, start)
     terminal_factor = 1 / (1 + wacc) ** (D(YEARS) - HALF)
     terminal_present = terminal_value * terminal_factor
     operating = present_values + terminal_present
@@ -241,7 +278,7 @@ def value(case: dict[str, Any]) -> dict[str, Any]:
             "terminal_cash_flow": terminal_cash_flow, "terminal_value": terminal_value, "terminal_factor": terminal_factor,
             "terminal_present": terminal_present, "operating": operating, "terminal_share": terminal_present / operating,
             "equity": equity, "per_share": per_share, "on_price_day": on_price_day, "losses_left": losses,
-            "return_year_10": last["operating_income"] * (1 - last["tax_rate"]) / last["capital_opening"]}
+            "return_year_10": in_year_10, "falls": start is not None, "return_new_capital": earns}
 
 
 def by_economic_profit(case: dict[str, Any], result: dict[str, Any]) -> Decimal:
@@ -260,17 +297,26 @@ def like_a_spreadsheet(case: dict[str, Any]) -> float:
     w, g_t = float(case["wacc"]), float(case["growth_forever"])
     rev, m0, m5, g, s = float(case["revenue_0"]), float(case["margin_0"]), float(case["margin"]), float(case["growth"]), float(case["sales_to_capital"])
     t1, t10 = float(case["tax_start"]), float(case["tax_end"])
-    total, carried, ebit = 0.0, 0.0, 0.0
+    total, carried, ebit, invested, opening = 0.0, 0.0, 0.0, float(case["capital_0"]), 0.0
     for year in range(1, 11):
-        rate = g if year <= 5 else g + (g_t - g) * (year - 5) / 5
+        rate = g_t + (g - g_t) * 0.7 ** year
         before, rev = rev, rev * (1 + rate)
         ebit = rev * (m0 + (m5 - m0) * min(year, 5) / 5)
         taxable = max(0.0, ebit - carried)
         carried = max(0.0, carried - ebit)
+        opening, invested = invested, invested + (rev - before) / s
         fcff = ebit - taxable * (t1 + (t10 - t1) * (year - 1) / 9) - (rev - before) / s
         total += fcff / (1 + w) ** (year - 0.5)
     r = float(case["return_new_capital"])
-    total += ebit * (1 + g_t) * (1 - t10) * (1 - g_t / r) / (w - g_t) / (1 + w) ** 9.5
+    nopat = ebit * (1 + g_t) * (1 - t10)
+    own = sorted(float(one) for one in case["own_returns"])
+    r0 = min(own[2], ebit * (1 - t10) / opening, 0.30)
+    if own[2] > w and r0 > w:  # rule A, as a sheet of 200 rows would have it
+        tv = sum(nopat * (1 + g_t) ** (k - 1) * (1 - g_t / (w + (r0 - w) * 0.5 ** ((k - 1) / 5))) / (1 + w) ** k for k in range(1, 201))
+        tv += nopat * (1 + g_t) ** 200 / w / (1 + w) ** 200
+    else:
+        tv = nopat * (1 - g_t / r) / (w - g_t)
+    total += tv / (1 + w) ** 9.5
     equity = (total + float(case["cash"]) + float(case["long_term_investments"]) - float(case["debt"]) - float(case["pension_deficit"])
               - float(case["preferred_shares"]) - float(case["minority_interests"]))
     return equity / float(case["share_count"]) * (1 + float(case["carry_rate"])) ** (case["days"] / 365)
@@ -290,12 +336,12 @@ def what_moves_it(case: dict[str, Any]) -> list[tuple[str, str, Decimal, Decimal
         return with_(wacc=rate, return_new_capital=rate)
 
     return [
-        ("growth", "revenue growth of years 1 to 5, one point", with_(growth=case["growth"] - point), with_(growth=case["growth"] + point)),
+        ("growth", "revenue growth at the start, one point", with_(growth=case["growth"] - point), with_(growth=case["growth"] + point)),
         ("margin", "operating margin reached in year 5, one point", with_(margin=case["margin"] - point), with_(margin=case["margin"] + point)),
         ("wacc_direct", "cost of capital, one point (set directly)", with_wacc(as_shown(base_wacc - point)), with_wacc(as_shown(base_wacc + point))),
         ("sales_to_capital", "sales to capital, a tenth of its value", with_(sales_to_capital=case["sales_to_capital"] * D("0.9")),
          with_(sales_to_capital=case["sales_to_capital"] * D("1.1"))),
-        ("growth_forever", "growth for ever, one point lower (2%); the return on new capital stays the cost of capital",
+        ("growth_forever", "growth for ever, one point lower (2%)",
          with_(growth_forever=case["growth_forever"] - point), case_value(case)),
         ("tax_end", "tax rate of year 10 and after, one point", with_(tax_end=case["tax_end"] - point), with_(tax_end=case["tax_end"] + point)),
     ]
@@ -309,6 +355,21 @@ def case_value(case: dict[str, Any]) -> Decimal:
 def table(head: list[str], rows: list[list[str]]) -> str:
     lines = ["| " + " | ".join(head) + " |", "|" + "|".join("---" if i == 0 else "---:" for i in range(len(head))) + "|"]
     return "\n".join(lines + ["| " + " | ".join(row) + " |" for row in rows])
+
+
+def terminal_lines(base: dict[str, Any], result: dict[str, Any]) -> list[str]:
+    forever, wacc, earns = base["growth_forever"], base["wacc"], result["return_new_capital"]
+    first = (f"- Free cash flow of year 11: {shown(result['terminal_profit'], 3)} × (1 − {pct(forever)} ÷ {pct(earns, 4)}) = "
+             f"{shown(result['terminal_cash_flow'], 3)}")
+    if not result["falls"]:
+        return [first, f"- Terminal value at the end of year 10: {shown(result['terminal_cash_flow'], 3)} ÷ ({pct(wacc, 4)} − {pct(forever)}) = "
+                f"{shown(result['terminal_value'], 3)}"]
+    middle = sorted(base["own_returns"])[2]
+    later = wacc + (earns - wacc) / 2
+    return [f"- Return on new capital (§4d, rule A): five own returns, their middle {pct(middle)} is above the cost of capital of {pct(wacc, 4)}; the start is "
+            f"the lowest of {pct(middle)}, the {pct(result['return_year_10'])} of year 10 and 30%: {pct(earns, 4)} in year 11, {pct(later, 4)} in year 16, and so on",
+            first, f"- Terminal value at the end of year 10: 200 years one by one, each with its own return, and the rest at the cost of capital = "
+            f"{shown(result['terminal_value'], 3)}"]
 
 
 def report(ticker: str) -> str:
@@ -346,7 +407,7 @@ def report(ticker: str) -> str:
         rows.insert(7, ["Risk-free rate + Baa2/BBB spread", f"{pct(D(MARKET['risk_free']))} + {pct(D(MARKET['spread_bbb']))}", pct(capital_cost["bbb_rate"], 4)])
     out += [table(["Line", "How", "Value"], rows), ""]
 
-    out += [f"**Base, the ten years** (millions of dollars; growth {pct(base['growth'])} in years 1 to 5, margin from {pct(base['margin_0'])} to {pct(base['margin'])} in year 5, "
+    out += [f"**Base, the ten years** (millions of dollars; growth {pct(base['growth'])} at the start, which keeps seven tenths of its distance to {pct(base['growth_forever'])} each year, margin from {pct(base['margin_0'])} to {pct(base['margin'])} in year 5, "
             f"sales to capital {shown(base['sales_to_capital'], 4)}, tax from {pct(base['tax_start'])} to 21.00%, cost of capital {pct(base['wacc'], 4)}).", ""]
     out.append(table(
         ["Year", "Growth", "Revenue", "Margin", "Operating income", "Losses used", "Tax rate", "Tax", "Reinvestment", "Free cash flow", "Discount factor", "Present value"],
@@ -359,8 +420,7 @@ def report(ticker: str) -> str:
     forever, wacc = base["growth_forever"], base["wacc"]
     out += ["**The terminal value.**", "",
             f"- Profit after tax of year 11: {shown(result['rows'][-1]['operating_income'], 3)} × {shown(1 + forever, 2)} × (1 − 0.21) = {shown(result['terminal_profit'], 3)}",
-            f"- Free cash flow of year 11: {shown(result['terminal_profit'], 3)} × (1 − {pct(forever)} ÷ {pct(base['return_new_capital'], 4)}) = {shown(result['terminal_cash_flow'], 3)}",
-            f"- Terminal value at the end of year 10: {shown(result['terminal_cash_flow'], 3)} ÷ ({pct(wacc, 4)} − {pct(forever)}) = {shown(result['terminal_value'], 3)}",
+            *terminal_lines(base, result),
             f"- Its present value: × {shown(result['terminal_factor'], 6)} (9.5 years) = **{shown(result['terminal_present'], 3)}**",
             f"- Value of the operating assets: {shown(result['sum_present_values'], 3)} + {shown(result['terminal_present'], 3)} = **{shown(result['operating'], 3)}**; "
             f"the terminal value is **{pct(result['terminal_share'], 1)}** of it.", ""]
@@ -401,7 +461,7 @@ def report(ticker: str) -> str:
             rows.append([name.capitalize(), pct(case["growth"]), pct(case["margin"]), shown(got["operating"]), pct(got["terminal_share"], 1), shown(got["equity"]),
                          f"{shown(got['per_share'], 2)} ({shown(got['per_share'], 6)})", f"{shown(got['on_price_day'], 2)} ({shown(got['on_price_day'], 6)})",
                          f"{'+' if gap >= 0 else '−'}{shown(abs(gap), 1)}%"])
-        out += [table(["Scenario", "Growth, years 1 to 5", "Margin in year 5", "Operating assets", "Terminal share", "Equity", "Per share, balance-sheet day",
+        out += [table(["Scenario", "Growth at the start", "Margin in year 5", "Operating assets", "Terminal share", "Equity", "Per share, balance-sheet day",
                        f"Per share, {MARKET['price_day']}", "Difference from the price"], rows), ""]
 
     out += ["**What moves it** (Base; one assumption changed, the others unchanged; dollars a share on " + MARKET["price_day"] + ").", ""]
@@ -412,10 +472,20 @@ def report(ticker: str) -> str:
 
 
 def as_if_growth(ticker: str) -> tuple[Decimal, Decimal]:
-    """SPEC-0027 §4l: the last year's growth carried for five more years, everything else at Base."""
+    """SPEC-0027 §4l: the last year's growth held for five more years and fading from there, everything else at Base."""
     found = drivers(COMPANIES[ticker])
     last = found["history"]["growth"][-1]
-    return last, value(dict(found["cases"]["base"], growth=last))["on_price_day"]
+    return last, value(dict(found["cases"]["base"], growth=last, held=5))["on_price_day"]
+
+
+def if_it_faded_slower(ticker: str) -> Decimal | None:
+    """REQ-2758: Base with nine tenths in place of seven, for a company whose five yearly rates lie at most ten points apart and whose
+    start is at least 3%; None for any other."""
+    found = drivers(COMPANIES[ticker])
+    rates, base = found["history"]["growth"], found["cases"]["base"]
+    if max(rates) - min(rates) > D("0.10") or base["growth"] < D("0.03"):
+        return None
+    return value(dict(base, keeps=D("0.9")))["on_price_day"]
 
 
 def halved(distance: Any, low: Decimal, high: Decimal) -> Decimal | None:
@@ -458,12 +528,19 @@ def far_from_the_close(ticker: str) -> dict[str, Any]:
     lower = as_shown(base["wacc"] - point)
     out: dict[str, Any] = {
         "base": result["on_price_day"], "close": close, "base_from_close_percent": (result["on_price_day"] / close - 1) * 100,
-        "return_year_10": earned, "keeps_return": at(return_new_capital=earned),
-        "cost_of_capital_one_point_lower": at_cost(lower), "both": at_cost(lower, return_new_capital=earned),
+        "return_year_10": earned, "keeps_return": at(return_new_capital=earned, own_returns=[]),
+        "cost_of_capital_one_point_lower": at_cost(lower), "both": at_cost(lower, return_new_capital=earned, own_returns=[]),
         # searched: the cost of capital no further than three points below Base's, then the margin up to 70%
         "cost_of_capital_alone": halved(lambda rate: at_cost(rate) - close, base["wacc"] - 3 * point, base["wacc"]),
         "margin_alone": halved(lambda margin: at(margin=margin) - close, base["margin"], D("0.70")),
     }
+    # the start of growth up to 100%; a path is named by the average of its ten years (§4g)
+    start = halved(lambda growth: at(growth=growth) - close, base["growth"], ONE)
+    if start is not None:
+        revenue = ONE
+        for t in range(1, YEARS + 1):
+            revenue *= 1 + growth_of_year(dict(base, growth=start), t)
+        out["growth_alone_on_average"] = (revenue.ln() / YEARS).exp() - 1
     yearly = found["history"]["sales_to_capital"]
     last, median = yearly[-1], sorted(yearly)[2]
     from_median = last / median - 1
@@ -493,7 +570,7 @@ def fixture() -> dict[str, Any]:
             "equity_premium": D(MARKET["equity_premium"]), "debt_spread": capital_cost["debt_spread"], "cost_of_debt": capital_cost["cost_of_debt"],
             "tax_capital": STATUTORY, "debt_weight": capital_cost["debt_weight"], "equity_weight": capital_cost["equity_weight"],
             "tax_start": base["tax_start"], "tax_end": base["tax_end"], "growth_forever": base["growth_forever"],
-            "return_new_capital": base["return_new_capital"], "cash": base["cash"], "long_term_investments": base["long_term_investments"],
+            "return_new_capital": value(base)["return_new_capital"], "cash": base["cash"], "long_term_investments": base["long_term_investments"],
             "debt": base["debt"], "pension_deficit": base["pension_deficit"], "preferred_shares": base["preferred_shares"],
             "minority_interests": base["minority_interests"], "share_count": base["share_count"], "timing": "middle of the year",
         }
@@ -508,7 +585,7 @@ def fixture() -> dict[str, Any]:
                             "value_per_share_price_day": got["on_price_day"], "value_per_share_price_day_shown": shown(got["on_price_day"], 2),
                             "value_per_share_balance_day_shown": shown(got["per_share"], 2),
                             "difference_from_price_percent": (got["on_price_day"] / D(company["close"]) - 1) * 100,
-                            "return_on_capital_year_10": got["return_year_10"], "losses_left_after_year_10": got["losses_left"],
+                            "return_on_capital_year_10": got["return_year_10"], "return_new_capital": got["return_new_capital"], "losses_left_after_year_10": got["losses_left"],
                             "free_cash_flow_by_year": [row["cash_flow"] for row in got["rows"]],
                             "revenue_by_year": [row["revenue"] for row in got["rows"]]},
             }
@@ -523,7 +600,8 @@ def fixture() -> dict[str, Any]:
                         "cover_shares": company["cover_shares"], "cover_day": company["cover_day"],
                         "weighted_shares_basic": company["basic"], "weighted_shares_diluted": company["diluted"],
                         "newest_cover_shares": company["newest_shares"], "newest_cover_day": company["newest_day"]},
-            "history": {"growth": found["history"]["growth"], "margin": found["history"]["margin"], "sales_to_capital": found["history"]["sales_to_capital"]},
+            "history": {"growth": found["history"]["growth"], "margin": found["history"]["margin"], "sales_to_capital": found["history"]["sales_to_capital"],
+                        "after_tax_return": found["history"]["after_tax_return"]},
             "industry_group": company["group"], "industry_margin": company["industry_margin"],
             "close": company["close"], "close_day": MARKET["price_day"], "days_from_balance_sheet_to_price": base["days"],
             "inputs_shared": shared_inputs,
@@ -534,6 +612,7 @@ def fixture() -> dict[str, Any]:
                                     "effect_higher": m[3] - base_value} for m in what_moves_it(base)],
         }
     for ticker in COMPANIES:
+        companies[ticker]["growth_keeps_nine_tenths"] = if_it_faded_slower(ticker)
         companies[ticker]["far_from_the_close"] = far_from_the_close(ticker)
     last, held = as_if_growth("BA")
     companies["BA"]["as_if_last_year_growth_held"] = {"growth": last, "value_per_share_price_day": held}
@@ -554,12 +633,16 @@ def main(argv: list[str]) -> int:
     for ticker, company in COMPANIES.items():
         far = far_from_the_close(ticker)
         alone = (f"cost of capital {pct(far['cost_of_capital_alone'])}" if far["cost_of_capital_alone"] is not None
-                 else f"margin {pct(far['margin_alone'])}" if far["margin_alone"] is not None else "none found")
+                 else f"margin {pct(far['margin_alone'])}" if far["margin_alone"] is not None
+                 else f"growth of {pct(far['growth_alone_on_average'])} a year on average over ten years" if "growth_alone_on_average" in far else "none found")
         sales = far["sales_to_capital"]
         print(f"{company['name']}, far from the close: Base {shown(far['base'], 2)}; new capital keeps the return of year 10 ({pct(far['return_year_10'], 1)}) "
               f"{shown(far['keeps_return'], 2)}; cost of capital one point lower {shown(far['cost_of_capital_one_point_lower'], 2)}; both {shown(far['both'], 2)}; "
               f"alone gives the close: {alone}; sales to capital of the last year {shown(sales['last'], 4)} against a median of {shown(sales['median'], 4)} "
               f"({shown(sales['from_median_percent'], 1)}%)" + (f": {shown(sales['value_if_the_last_year_stood'], 2)} if it stood." if sales["far"] else ": not far."))
+    for ticker, company in COMPANIES.items():
+        slower = if_it_faded_slower(ticker)
+        print(f"{company['name']}, growth keeping nine tenths: " + ("no line, it has not grown steadily." if slower is None else f"{shown(slower, 2)} dollars a share."))
     last, held = as_if_growth("BA")
     print(f"Boeing, if the growth of {pct(last)} of the last year held for five more years: {shown(held, 2)} ({shown(held, 6)}) dollars a share.")
     return 0

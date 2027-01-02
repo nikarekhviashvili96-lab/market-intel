@@ -14,9 +14,9 @@ import { Back, NumberField, useDraft } from "./ValuationField";
 
 const PAUSE_MS = 250;
 
-type Props = { slider: Slider | "growth_forever"; /** Between the slider and the line on the suggestion: the lab shows the three cases there. */ children?: React.ReactNode; own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void; cleared: number; stands: () => boolean; /** The engine's sentence where the number lies outside what two in three similar companies did (REQ-2737). */ outside?: string | null; /** A calculation runs: that sentence is from before it. */ old?: boolean };
+type Props = { slider: Slider | "growth_forever"; /** Between the slider and the line on the suggestion: the lab shows the three cases there. */ children?: React.ReactNode; own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void; cleared: number; stands: () => boolean; /** The engine's sentence where the number lies outside what two in three similar companies did (REQ-2737). */ outside?: string | null; /** Growth alone: the engine's line with the growth of years 1, 5 and 10 (§4m). */ path?: string | null; /** A calculation runs: those two are from before it. */ old?: boolean };
 
-export default function ValuationSlider({ slider, own, suggestion, refused, onSet, cleared, stands, children, outside = null, old = false }: Props) {
+export default function ValuationSlider({ slider, own, suggestion, refused, onSet, cleared, stands, children, outside = null, path = null, old = false }: Props) {
   const { name, about, unit, said } = slider === "growth_forever" ? { ...FIELD_NAMES[slider], ...FOREVER.names } : SLIDER_NAMES[slider];
   const range = slider === "growth_forever" ? FOREVER.range : RANGE[slider];
   const id = useId();
@@ -72,6 +72,11 @@ export default function ValuationSlider({ slider, own, suggestion, refused, onSe
         {/* the suggestion's mark: the middle of the thumb runs from 8 px inside one end to 8 px inside the other */}
         {suggestion ? <span aria-hidden="true" data-testid="suggestion-mark" className="pointer-events-none absolute top-[31px] h-2 w-0.5 -translate-x-1/2 bg-ink-2" style={{ left: `calc(8px + (100% - 16px) * ${onSlider(suggestion, range) / 100})` }} /> : null}
       </div>
+      {path ? (
+        <p className={cn("type-meta", old ? "text-ink-3" : "text-ink-2")} data-testid="valuation-path">
+          {path}
+        </p>
+      ) : null}
       {children}
       <div className="type-meta flex min-h-6 flex-wrap items-center gap-x-3 text-ink-2">
         <span id={`${id}note`}>

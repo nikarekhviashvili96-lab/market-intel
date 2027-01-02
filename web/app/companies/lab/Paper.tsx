@@ -148,6 +148,13 @@ function Assumptions({ valuation, which, mine }: { valuation: LabValuation; whic
                     {why} {source ? <span className="text-ink-2">{source}.</span> : null}
                   </td>
                 </tr>
+                {id === "growth" && valuation.cases![which].growthLine ? (
+                  <tr>
+                    <td colSpan={4} className="type-meta font-sans normal-nums" data-testid="valuation-path">
+                      {valuation.cases![which].growthLine}
+                    </td>
+                  </tr>
+                ) : null}
                 {outsideOf(valuation, which, id) ? (
                   <tr>
                     <td colSpan={4} className="type-meta font-sans normal-nums" data-testid="valuation-outside">

@@ -40,6 +40,10 @@ export type CaseAnswer = {
   /** SPEC-0027 §4d, rule A: the engine's sentence on the return on new capital of this case (where it starts and how it falls, or why
    *  new investment earns its cost); null in an answer made before the rule, and where the engine gives none. */
   returnWhy: string | null;
+  /** SPEC-0027 §4b, §4m: the engine's line beside the slider of growth (the growth of years 1, 5 and 10 and the average of years 1 to 5)
+   *  and the second sentence of its reason; null where the case has no forecast, and in an answer made before the path. */
+  growthLine: string | null;
+  growthWhy: string | null;
 };
 export type Far = { last: Num; direction: "above" | "below"; base: Num | null; value: Num | null; tooFar: boolean };
 /** One assumption of Base changed alone: what Base uses, what it is changed to and what that figure is, the value of one share it gives,
@@ -57,8 +61,8 @@ export type Gap = {
   /** What alone would give the price, or that nothing alone does. */
   reach: string | null;
 };
-/** §4g, what the price implies: the engine's sentence on the growth that would give the price. `ends`: no growth gives it, so the values at
- *  the two ends of the range searched stand beside the sentence. */
+/** §4g, what the price implies: the engine's sentence on the path of growth that would give the price. `ends`: none gives it, so the values at
+ *  the two ends of the search stand beside the sentence, each with the average growth of its path; null too where nothing was searched. */
 export type Implied = { sentence: string; ends: { low: Num; high: Num; atLow: Num | null; atHigh: Num | null } | null };
 /** §4g, Base's value for five costs of capital (rows) and five rates of growth for ever (columns). A cell without a value says why. */
 export type Cell = { value: Num | null; reason: string | null; nearest: boolean };
@@ -92,6 +96,8 @@ export type Valuation = {
   order: string | null;
   /** REQ-2735: the engine's one sentence on what the range from Bear to Bull is worth; null where it says none (and in an answer made before it). */
   range: string | null;
+  /** REQ-2758: the engine's one line for a company that has grown steadily; null for every other. It changes no value. */
+  steady: string | null;
   /** Under the three values: Base if new capital kept earning what it earns in the last forecast year, or why that is not made. `base`:
    *  Base has a value. */
   keeps: { base: boolean; sentence: string | null; reason: string | null } | null;
@@ -179,6 +185,8 @@ function oneCase(raw: unknown, name: Case, price: Num | null): CaseAnswer {
     difference,
     inputs,
     returnWhy: one.return_rule === undefined || one.return_rule === null ? null : str(rec(one.return_rule, `${name}.return_rule`).sentence, `${name}.return_rule`),
+    growthLine: one.growth_line === undefined ? null : maybe(one.growth_line, `${name}.growth_line`, str),
+    growthWhy: one.growth_why === undefined ? null : maybe(one.growth_why, `${name}.growth_why`, str),
   };
 }
 
@@ -249,7 +257,7 @@ function impliedOf(raw: unknown): Implied | null {
   const [outcome, sentence] = [str(one.outcome, "implied"), maybe(one.sentence, "implied", str)];
   if (outcome === "not asked") return wrong("implied"); // the site always asks for it
   if (sentence === null || outcome === "no stored price") return null; // the line on the close says that already
-  const ends = outcome === "none" ? { low: num(one.low, "implied"), high: num(one.high, "implied"), atLow: maybe(one.value_at_low, "implied", num), atHigh: maybe(one.value_at_high, "implied", num) } : null;
+  const ends = outcome === "none" && one.low !== null ? { low: num(one.low, "implied"), high: num(one.high, "implied"), atLow: maybe(one.value_at_low, "implied", num), atHigh: maybe(one.value_at_high, "implied", num) } : null;
   return { sentence, ends };
 }
 
@@ -324,6 +332,7 @@ export function readValuation(raw: unknown): Valuation {
     warnings: [...notes, ...arr(answer.warnings, "warnings").map((one) => line(one, "warnings"))],
     order: order && str(order.line, "order"),
     range: answer.range_line === undefined ? null : maybe(answer.range_line, "range_line", str),
+    steady: answer.steady_line === undefined ? null : maybe(answer.steady_line, "steady_line", str),
     keeps: keepsOf(maybe(answer.keeps_return, "keeps_return", rec)),
     gap: gapOf(maybe(answer.gap, "gap", rec)),
     implied: impliedOf(maybe(answer.implied, "implied", rec)),

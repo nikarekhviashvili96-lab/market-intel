@@ -122,15 +122,15 @@ for (const width of [375, 1440]) {
       await service(page);
       await open(page, "ZZFORG");
       for (const name of ["bear", "base", "bull"]) await expect(shown(page, name)).toHaveText(value("ZZFORG", {}, name));
-      await expect(before(page)).toContainText("the price equals our value if revenue grows 6.7% a year");
+      await expect(before(page)).toContainText("the price needs revenue to grow 5.4% a year for ten years, to 1.7 times today's");
       // REQ-2735, AC-2737: what the range is worth, once beside the three cases
       await expect(page.getByTestId("lab-cases").getByTestId("valuation-range")).toHaveText("The range from Bear to Bull comes from the company's own past, and in most cases it has been too narrow.");
       // REQ-2736, AC-2738: the line "two in three" below it, on the phone as on the computer
       await expect(page.getByTestId("lab-cases").getByTestId("valuation-two-in-three")).toBeVisible();
       await expect(page.getByTestId("lab-cases").getByTestId("valuation-two-in-three")).toHaveText("Of US companies of all sizes whose margins were about as steady and as high as ZZFORG's, two in three had a margin between 8% and 21% five years later. Of those whose revenue had grown about as fast and as steadily, two in three grew between 0% and 11% a year over the next five years. Each holds alone, not for both together: both at once held for about one in two.");
-      // each mark stands where its value does: since rule A of SPEC-0027 §4d all three lie right of the close (201.69, 210.02, 223.65 against 195.20)
+      // each mark stands where its value does: with the path of growth of SPEC-0027 §4b all three lie left of the close (172.75, 178.45, 184.95 against 195.20)
       const at = await lab(page).getByTestId("valuation-track").evaluateAll((all) => all.map((one) => Number((one as SVGElement).dataset.at) - Number((one as SVGElement).dataset.close)));
-      expect(at.map(Math.sign)).toEqual([1, 1, 1]);
+      expect(at.map(Math.sign)).toEqual([-1, -1, -1]);
       expect(at[0] < at[1] && at[1] < at[2], "Bear, Base and Bull from left to right").toBe(true);
       // AC-2725: every input of the table stands in the rail, the amounts of "to one share" behind one press
       await assumptions(page);
@@ -166,8 +166,8 @@ for (const width of [375, 1440]) {
       its.as = "FARBELOW";
       await open(page, "ZZFORG");
       await more();
-      await expect(before(page)).toContainText("Base would be $235.25 (+$26.36).");
-      await expect(before(page)).toContainText("An operating margin reached of about 32.9% alone would give the price of $410.00; Base uses 16.9%.");
+      await expect(before(page)).toContainText("Base would be $198.36 (+$20.82).");
+      await expect(before(page)).toContainText("An operating margin reached of about 39.7% alone would give the price of $410.00; Base uses 16.9%.");
       expect(its.asked).toHaveLength(1);
       await look(page, "far-below", width);
       its.as = "FARABOVE";
@@ -205,10 +205,19 @@ for (const width of [375, 1440]) {
       await assumptions(page);
       await expect(slider(page, "wacc_direct")).toContainText("Suggested 8.10%, changed by me");
       await expect(rail(page).getByTestId("valuation-cost-line")).toContainText("The parts below do not make it; they would give 8.10%.");
-      // REQ-2737, AC-2739: Bear's own growth lies below the range, and the sentence stands under that slider and no other
-      await expect(slider(page, "growth").getByTestId("valuation-outside")).toHaveText("Over the first five years this is \u22125.0% a year on average. Below this range: at most about one in six such companies of all sizes did worse.");
-      await expect(rail(page).getByTestId("valuation-outside")).toHaveCount(1);
+      // Bear starts at -5% and rises toward the growth for ever: -0.1% a year on average over five years, inside the range, so no sentence
+      await expect(rail(page).getByTestId("valuation-outside")).toHaveCount(0);
+      await expect(slider(page, "growth").getByTestId("valuation-path")).toHaveText(/^Year 1: \u22122\.6% \u00b7 year 5: 1\.7% \u00b7 year 10: 2\.8% \u00b7 years 1 to 5 on average: \u22120\.1%$/);
       await look(page, "cost-set-directly", width);
+
+      // REQ-2737, AC-2739: a start of 75% lies above the range, and the sentence stands under that slider and no other. AC-2740: the
+      // address is from before the path of growth, and says so in one sentence
+      await open(page, "ZZFORG", "?growth_base=75");
+      await assumptions(page);
+      await expect(slider(page, "growth").getByTestId("valuation-outside")).toHaveText("Over the first five years this is 30.3% a year on average. Above this range: at most about one in six such companies of all sizes did better.");
+      await expect(rail(page).getByTestId("valuation-outside")).toHaveCount(1);
+      await expect(page.getByTestId("lab-older")).toContainText("Your growth of 75% was set when growth stayed level for five years");
+      await look(page, "growth-from-an-older-address", width);
     });
   });
 }
@@ -365,7 +374,7 @@ test("a link that holds the parts' own cost of capital as shown is Base: no othe
   // with a part in the same link the cost of the company's own parts is a value of the owner's, and stays
   await open(page, "ZZFORG", "?wacc_direct=9&risk_free=2.5");
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { wacc_direct: "9", risk_free: "2.5" } }));
-  expect([...new URL(page.url()).searchParams].sort()).toEqual([["risk_free", "2.5"], ["wacc_direct", "9"]]);
+  expect([...new URL(page.url()).searchParams].sort()).toEqual([["risk_free", "2.5"], ["rules", "5"], ["wacc_direct", "9"]]);
 });
 
 test("two sliders set quickly, one of them refused: the other is used, and the refused one named", async ({ page }) => {
@@ -380,7 +389,7 @@ test("two sliders set quickly, one of them refused: the other is used, and the r
   await expect(slider(page, "wacc_direct").getByTestId("valuation-refused")).toContainText("Your other changes are used.");
   await expect(shown(page, "base")).toHaveText(value("ZZFORG", { base: { growth: "12" } }));
   await expect(slider(page, "growth")).toContainText("changed by me");
-  expect(new URL(page.url()).search).toBe("?growth_base=12");
+  expect(new URL(page.url()).search).toBe("?growth_base=12&rules=5");
   // a number typed and the switch pressed at once: the change goes to its own case
   await growth.fill("8.3");
   await rail(page).getByRole("radio", { name: "Bull" }).click();
@@ -404,7 +413,7 @@ for (const width of [375, 1440]) {
       await put("growth_forever", "10");
       await expect(row("growth_forever").getByTestId("valuation-refused")).toContainText("Growth for ever of 10.00% is at or above the cost of capital");
       await expect(shown(page, "base")).toHaveText(value("ZZFORG", { shared: { beta_unlevered: "1.1" } }));
-      expect(new URL(page.url()).search).toBe("?beta_unlevered=1.1");
+      expect(new URL(page.url()).search).toBe("?beta_unlevered=1.1&rules=5");
       await look(page, "assumptions-changed-refused", width);
       const follows = rail(page).getByTestId("valuation-follows");
       await expect(follows).toHaveAttribute("data-old", "false");

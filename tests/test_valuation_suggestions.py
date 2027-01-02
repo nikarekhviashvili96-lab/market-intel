@@ -14,6 +14,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import socket
+from decimal import Context, localcontext
 from decimal import Decimal as D
 from typing import Any
 
@@ -32,11 +33,11 @@ TEN = ("MSFT", "WMT", "BA", "AAPL", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "PG
 MARKET = {"close": "100.0000", "close_day": "2026-12-29", "risk_free": "4.31", "risk_free_day": "2026-12-29", "today": "2026-12-30"}
 CASES = ("bear", "base", "bull")
 HELD = settings.load()
-# Before the stand-ins (commit f6774d1b), the same request: the only two of the ten whose every input was the rules' own
-BEFORE = {"MSFT": ("229.65747385750262820697955586917113674354254426680", "354.22334409215027641977567561949333390700577126146",
-                   "406.43062547740385655563132626975293997150021042157"),
-          "WMT": ("44.592128872056191769394582485537907384191254828446", "46.361665971444580343379896524266614486498340225403",
-                  "50.551381961716762823653207151695140318775144467631")}
+# The only two of the ten whose every input is the rules' own. Until 2027-01-02 these were the values before the stand-ins came; with the
+# path of growth of SPEC-0027 §4b they are the separate hand calculation's (tests/valuation_control/by_hand.py, `value`), worked out from
+# the inputs of this request. Forty decimals: the last digits of the fifty are the order of the sums
+BY_HAND = {"MSFT": ("206.6435321375680823924955674624889745610263", "247.7247301081712681400103566927485236507419", "262.6461531696908898104475773884490850176716"),
+           "WMT": ("42.5285900916787471573760593581815887779655", "43.2020844194684294748918979111888726790008", "45.4767083095975304130424265732961662781635")}
 
 
 @pytest.fixture(autouse=True)
@@ -78,10 +79,11 @@ def test_every_company_of_the_ten_gives_bear_base_and_bull_without_a_value_set(t
     assert {(id_, case) for id_ in ("growth", "margin", "sales_to_capital") for case in CASES} <= drivers
 
 
-@pytest.mark.parametrize("ticker", sorted(BEFORE))
+@pytest.mark.parametrize("ticker", sorted(BY_HAND))
 def test_a_company_without_a_stand_in_keeps_its_values_to_the_last_digit_and_carries_no_mark(ticker: str) -> None:
     got = asked(ticker)
-    assert tuple(per_share(got)) == BEFORE[ticker]
+    with localcontext(Context(prec=60)):
+        assert all(abs(D(one) - D(by_hand)) < D("1e-39") for one, by_hand in zip(per_share(got), BY_HAND[ticker], strict=True))
     assert got["weak"] == {case: [] for case in CASES} and not any("weak" in one for one in got["suggestions"])
 
 

@@ -104,21 +104,31 @@ export const causeOf = <C extends Change>({ id, case: of }: Line, changes: C[], 
 const LATER = new RegExp(`^(${DRIVERS.join("|")})_(bear|base|bull)_year_\\d{1,2}$|^(${SHARED.join("|")})_(bear|base|bull)$`);
 const NAMES = new Map<string, [Field, Case]>([...SHARED.map((field): [string, [Field, Case]] => [field, [field, "base"]]), ...DRIVERS.flatMap((driver) => CASES.map((which): [string, [Field, Case]] => [`${driver}_${which}`, [driver, which]]))]);
 const CASE = "case";
+/** The version of the rules an address was made under (ingest/valuation_inputs/settings.json, `version`), so that an older link is known as one. */
+const RULES_NAME = "rules";
+export const RULES = "5";
+/** Under these versions a `growth` was a level of five years; since then it is the start of a path (SPEC-0027 §4b, §4m). */
+const BEFORE_THE_PATH = ["0", "1", "2", "3", "4"];
+/** His growth, case by case, from an address made before the path. */
+export type OlderGrowth = { [C in Case]?: string };
+/** The same as long as no growth of his changed. Once he has set or taken away one, he has read the sentence, and the address is a new one. */
+export const stillOlder = (older: OlderGrowth, mine: Mine): OlderGrowth => (CASES.every((which) => mine[which]?.growth === older[which]) ? older : {});
 
 /** Both costs of debt from outside: the mark says which counts, and without one it is the cost itself (rule 5). */
 const inUse = (mine: Mine, from: string | null): Mine => (mine.shared?.[FROM] ? { ...mine, shared: { ...mine.shared, [FROM]: from ?? "cost" } } : mine);
 
 /** What the address says, and in words what of it is not used. A name that is not of the valuation is somebody else's and stays. */
-export function readAddress(search: string): { mine: Mine; which: Case; wrong: string[] } {
+export function readAddress(search: string): { mine: Mine; which: Case; wrong: string[]; older: OlderGrowth } {
   let mine: Mine = {};
   let which: Case = "base";
   let from: string | null = null;
+  let rules: string | null = null;
   const wrong: string[] = [];
   const seen = new Set<string>();
   for (const [name, value] of new URLSearchParams(search)) {
     const known = NAMES.get(name);
     const short = value.length > 20 ? `${value.slice(0, 20)}…` : value;
-    if (!known && name !== CASE && name !== FROM && !LATER.test(name)) continue;
+    if (!known && name !== CASE && name !== FROM && name !== RULES_NAME && !LATER.test(name)) continue;
     if (seen.has(name)) wrong.push(`${name} stands there twice`);
     else if (known) {
       if (isValue(known[0], value)) mine = withMine(mine, ...known, value);
@@ -126,6 +136,9 @@ export function readAddress(search: string): { mine: Mine; which: Case; wrong: s
     } else if (name === FROM) {
       if (value === "spread" || value === "cost") from = value;
       else wrong.push(`${name}=${short} is none of the two words`);
+    } else if (name === RULES_NAME) {
+      if (/^\d{1,4}$/.test(value)) rules = value;
+      else wrong.push(`${name}=${short} is not a number`);
     } else if (name === CASE) {
       const one = CASES.find((known) => known === value);
       if (one) which = one;
@@ -133,19 +146,22 @@ export function readAddress(search: string): { mine: Mine; which: Case; wrong: s
     } else wrong.push(`${name} cannot be set on this page yet`);
     seen.add(name);
   }
-  return { mine: inUse(mine, from), which, wrong };
+  const older: OlderGrowth = rules !== null && !BEFORE_THE_PATH.includes(written(rules)) ? {} : Object.fromEntries(CASES.flatMap((one) => (mine[one]?.growth === undefined ? [] : [[one, mine[one].growth]])));
+  return { mine: inUse(mine, from), which, wrong, older };
 }
 
-/** The address with these values in it; whatever else it holds stays. */
-export function writeAddress(search: string, mine: Mine, which: Case): string {
+/** The address with these values in it; whatever else it holds stays. With a value of his it says the version of the rules, unless a growth
+ *  from before the path still stands in it (`older`): then it stays what it was, an older address, and says so again when it is opened. */
+export function writeAddress(search: string, mine: Mine, which: Case, older: OlderGrowth = {}): string {
   const params = new URLSearchParams(search);
-  for (const name of [...params.keys()]) if (NAMES.has(name) || name === CASE || name === FROM || LATER.test(name)) params.delete(name);
+  for (const name of [...params.keys()]) if (NAMES.has(name) || name === CASE || name === FROM || name === RULES_NAME || LATER.test(name)) params.delete(name);
   if (which !== "base") params.set(CASE, which);
   for (const [name, [field, of]] of NAMES) {
     const value = mineOf(mine, field, of);
     if (value !== undefined) params.set(name, value);
   }
   if (mine.shared?.[FROM]) params.set(FROM, mine.shared[FROM]);
+  if (!nothingMine(mine) && !Object.keys(stillOlder(older, mine)).length) params.set(RULES_NAME, RULES);
   const text = params.toString();
   return text ? `?${text}` : "";
 }

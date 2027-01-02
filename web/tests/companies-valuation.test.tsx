@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ValuationBlock from "@/app/companies/Valuation";
 import { SAMPLE, sampleAnswer } from "@/e2e/valuation-sample";
 import { askValuation, CASES, DRIVERS, readValuation, SHARED, type Field, type Mine, type Num } from "@/lib/companies/valuation";
-import { asShown, readAddress, readMine, typed, writeAddress } from "@/lib/companies/valuation-address";
+import { asShown, readAddress, RULES, readMine, typed, writeAddress } from "@/lib/companies/valuation-address";
 import { onSlider, places } from "@/lib/companies/valuation-picture";
 import { caseToOpen, FIELD_NAMES, GROUPS, lastYear, noValue, OTHER_METHODS, reasonOf, SAY, SLIDER_NAMES, warningLines } from "@/lib/companies/valuation-words";
 
@@ -105,8 +105,23 @@ describe("the address", () => {
     const mine: Mine = { shared: { wacc_direct: "9" }, bear: { margin: "-2.5" }, bull: { growth: "12" } };
     const search = writeAddress("?open=peers&growth_base=3", mine, "bull");
     expect(new URLSearchParams(search).get("open")).toBe("peers");
-    expect(readAddress(search)).toEqual({ mine, which: "bull", wrong: [] });
+    expect(readAddress(search)).toEqual({ mine, which: "bull", wrong: [], older: {} });
     expect(writeAddress(search, {}, "base")).toBe("?open=peers");
+  });
+  it("knows a growth from before the path by the version of the rules, and only until he changes a growth (SPEC-0027 §4m)", () => {
+    expect(readAddress("?growth_base=12&margin_bull=20").older).toEqual({ base: "12" });
+    expect(readAddress("?growth_base=12&growth_bull=20&rules=4").older).toEqual({ base: "12", bull: "20" });
+    for (const old of ["04", "0"]) expect(readAddress(`?growth_base=12&rules=${old}`).older).toEqual({ base: "12" });
+    for (const fresh of ["?growth_base=12&rules=5", "?growth_base=12&rules=17", "?growth_base=12&rules=05", "?margin_bull=20", "?wacc_direct=9&rules=3", ""]) expect(readAddress(fresh).older).toEqual({});
+    expect(readAddress("?growth_base=12&rules=new")).toMatchObject({ older: { base: "12" }, wrong: ["rules=new is not a number"] });
+    const older = { base: "12" };
+    expect(writeAddress("", { base: { growth: "12" }, shared: { debt: "4" } }, "base", older)).toBe("?debt=4&growth_base=12"); // still the older growth
+    expect(writeAddress("", { base: { growth: "13" } }, "base", older)).toBe("?growth_base=13&rules=5");
+    expect(writeAddress("", { base: { growth: "12" }, bear: { growth: "1" } }, "base", older)).toBe("?growth_bear=1&growth_base=12&rules=5");
+    expect(writeAddress("?rules=5&open=peers", {}, "base")).toBe("?open=peers");
+  });
+  it("the version it writes is that of the rules' settings file", () => {
+    expect(RULES).toBe(`${(JSON.parse(readFileSync(path.resolve(__dirname, "../../ingest/valuation_inputs/settings.json"), "utf8")) as { version: number }).version}`);
   });
   it("says in words what it does not use, and uses the rest", () => {
     const { mine, which, wrong } = readAddress("?growth_base=lots&margin_bull=20&case=best&risk_free_bull=3&growth_base_year_3=0&margin_bull=21&method=dividend&growth_bear=1e9");
@@ -341,12 +356,12 @@ describe("the block", () => {
   const gapRows = () => [...screen.getByTestId("valuation-gap").querySelectorAll("[data-gap]")].map((el) => [...el.querySelectorAll("[data-part]")].map((part) => part.textContent));
   it("one line under the three values: Base if new capital kept earning what it earns in year 10", async () => {
     await open("ZZFORG");
-    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% that year 10 earns on the capital at its start instead of starting at 28.41% and falling to its cost, Base would be $236.83 (+$26.81).");
+    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.3% that year 10 earns on the capital at its start instead of starting at 28.41% and falling to its cost, Base would be $199.62 (+$21.17).");
     expect(screen.queryByTestId("valuation-gap")).toBeNull();
   });
   it("the line says whose the return is; without a figure its reason stands there, and without a Base nothing", async () => {
     await open("FARBELOW", "?return_new_capital=12");
-    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.4% that year 10 earns on the capital at its start instead of the 12.00% you set, Base would be $235.25 (+$26.12).");
+    expect(screen.getByTestId("valuation-keeps").textContent).toBe("If new capital after year 10 kept earning the 29.3% that year 10 earns on the capital at its start instead of the 12.00% you set, Base would be $198.36 (+$20.63).");
     cleanup();
     await open("UNPRICED");
     expect(screen.queryByTestId("valuation-keeps")).toBeNull();
@@ -360,23 +375,23 @@ describe("the block", () => {
   it("Base far below the price: up to three assumptions, all of them together, and what alone would give the price, all from one request", async () => {
     await open("FARBELOW");
     const gap = screen.getByTestId("valuation-gap");
-    expect(within(gap).getByRole("heading").textContent).toBe("Why Base stands 49.1% below the price");
+    expect(within(gap).getByRole("heading").textContent).toBe("Why Base stands 56.7% below the price");
     expect(gapRows()).toEqual([
       // since rule A of SPEC-0027 §4d Base's return on new capital is only a start, and its row says so
-      ["The cost of capitalone point lower, set directly", "Base uses 8.30%", "changed to 7.30%", "Value of a share $248.81+$39.92"],
-      ["The return on new capital after year 10what capital earns in year 10 of Base, held for ever; Base's 28.41% is only where its return starts, before it falls to its cost", "Base uses 28.41%", "changed to 29.4%", "Value of a share $235.25+$26.36"],
-      ["The operating margin reachedthe last fiscal year's own margin, in every year from now on", "Base uses 16.9%", "changed to 17.8%", "Value of a share $220.19+$11.30"],
+      ["The cost of capitalone point lower, set directly", "Base uses 8.30%", "changed to 7.30%", "Value of a share $209.55+$32.01"],
+      ["The return on new capital after year 10what capital earns in year 10 of Base, held for ever; Base's 28.41% is only where its return starts, before it falls to its cost", "Base uses 28.41%", "changed to 29.3%", "Value of a share $198.36+$20.82"],
+      ["The operating margin reachedthe last fiscal year's own margin, in every year from now on", "Base uses 16.9%", "changed to 17.8%", "Value of a share $186.72+$9.18"],
     ]);
     expect(within(gap).getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Assumption", "Base uses", "Changed to", "Value of a share"]);
-    expect(gap.textContent).toContain("All of these together: $309.77 a share.");
+    expect(gap.textContent).toContain("All of these together: $257.98 a share.");
     expect(gap.textContent).toContain("they do not add up.");
-    expect(screen.getByTestId("valuation-reach").textContent).toBe("An operating margin reached of about 32.9% alone would give the price of $410.00; Base uses 16.9%.");
+    expect(screen.getByTestId("valuation-reach").textContent).toBe("An operating margin reached of about 39.7% alone would give the price of $410.00; Base uses 16.9%.");
     expect(asked).toEqual([{}]);
   });
   it("Base far above the price: one assumption is one row, without a line of all together", async () => {
     await open("FARABOVE");
-    expect(screen.getByTestId("valuation-gap").textContent).toContain("Why Base stands 120.1% above the price");
-    expect(gapRows()).toEqual([["The cost of capitalone point higher, set directly", "Base uses 8.21%", "changed to 9.21%", "Value of a share $181.38\u2212$30.76"]]);
+    expect(screen.getByTestId("valuation-gap").textContent).toContain("Why Base stands 86.9% above the price");
+    expect(gapRows()).toEqual([["The cost of capitalone point higher, set directly", "Base uses 8.21%", "changed to 9.21%", "Value of a share $155.41\u2212$24.74"]]);
     expect(screen.getByTestId("valuation-gap").textContent).not.toMatch(/together|overlap/);
   });
   it("a change that passes the price says so at its row, and years he typed are named in one line", async () => {
@@ -385,7 +400,7 @@ describe("the block", () => {
     all.answer.gap.typed = "Years you typed are left as they are.";
     vi.stubGlobal("fetch", vi.fn(async () => Response.json(all)));
     await open("FARBELOW");
-    expect(gapRows().map((parts) => parts[3])).toEqual(["Value of a share $248.81+$39.92", "Value of a share $235.25+$26.36, past the price", "Value of a share $220.19+$11.30"]);
+    expect(gapRows().map((parts) => parts[3])).toEqual(["Value of a share $209.55+$32.01", "Value of a share $198.36+$20.82, past the price", "Value of a share $186.72+$9.18"]);
     expect(screen.getByTestId("valuation-gap").textContent).toContain("Years you typed are left as they are.");
   });
   it("no assumption brings Base nearer: the engine's words, and no table", async () => {
@@ -402,7 +417,7 @@ describe("the block", () => {
     await put("return_new_capital", "12");
     const now = read("FARBELOW", { shared: { return_new_capital: "12" } });
     expect(screen.getByTestId("valuation-gap").textContent).toContain(now.gap!.head);
-    expect(now.gap!.head).toBe("Why Base stands 49.0% below the price");
+    expect(now.gap!.head).toBe("Why Base stands 56.7% below the price");
     expect(gapRows()[0][0]).toContain("The cost of capital");
     expect(screen.getByTestId("valuation-reach").textContent).toBe(now.gap!.reach);
     expect(screen.getByTestId("valuation-implied").textContent).toContain(now.implied!.sentence);
@@ -426,14 +441,14 @@ describe("the block", () => {
   const give = (all: object) => vi.stubGlobal("fetch", vi.fn(async () => Response.json(all)));
   it("the sentence on what the price implies stands under the three values, in the engine's words (AC-2711)", async () => {
     await open("ZZFORG");
-    expect(screen.getByTestId("valuation-implied").textContent).toBe("What the price implies: At 195.20 dollars the price equals our value if revenue grows 6.7% a year for five years, the other assumptions unchanged; the Base assumption is 8.2%.");
+    expect(screen.getByTestId("valuation-implied").textContent).toBe("What the price implies: At 195.20 dollars the price needs revenue to grow 5.4% a year for ten years, to 1.7 times today's, the other assumptions unchanged; Base gives 4.2% a year, 1.5 times.");
     cleanup();
     const all = answerOf("ZZFORG");
-    const none = "No growth rate between \u221220% and +60% gives today's price with the other assumptions at Base";
+    const none = "No growth within the limits explains this price.";
     Object.assign(all.answer.implied, { outcome: "none", solutions: [], sentence: none, value_at_low: { exact: "41.3", text: "41.30" }, value_at_high: null });
     give(all);
     await open("ZZFORG");
-    expect(screen.getByTestId("valuation-implied").textContent).toBe(`What the price implies: ${none}. At \u221220.0% a year the value of a share is $41.30. At 60.0% a year there is no value.`);
+    expect(screen.getByTestId("valuation-implied").textContent).toBe(`What the price implies: ${none} At \u22122.3% a year on average the value of a share is $41.30. At 25.0% a year on average there is no value.`);
     cleanup();
     give(sampleAnswer("UNPRICED"));
     await open("UNPRICED"); // the line on the close says that there is no price
@@ -479,7 +494,7 @@ describe("the block", () => {
     }
   });
   it("a last year's sales to capital far from the median stands in the box of the last year, alone or after the other sentence", async () => {
-    const said = "Last year's sales to capital of 1.44 is the lowest of this company's five years, 34.0% below their median of 2.18, which the rule takes; if 1.44 stood in every forecast year, Base would be $190.64 instead of $204.15 \u2014 an \u201cas if\u201d figure, not a forecast.";
+    const said = "Last year's sales to capital of 1.44 is the lowest of this company's five years, 34.0% below their median of 2.18, which the rule takes; if 1.44 stood in every forecast year, Base would be $165.13 instead of $172.70 \u2014 an \u201cas if\u201d figure, not a forecast.";
     await open("SLOWER");
     expect(screen.getAllByTestId("valuation-last-year").map((el) => el.textContent)).toEqual([said]);
     cleanup();
@@ -504,7 +519,7 @@ describe("the block", () => {
     expect(asked.at(-1)).toEqual({ bear: { margin: "5" } });
     expect(shownValues()[0]).toMatch(/^\u2212\$/); // the sign stands before the dollar
     expect(block().textContent).toContain(SAY.belowZero);
-    expect(new URLSearchParams(window.location.search)).toEqual(new URLSearchParams("case=bear&margin_bear=5"));
+    expect(new URLSearchParams(window.location.search)).toEqual(new URLSearchParams("case=bear&margin_bear=5&rules=5"));
   });
 
   it("a financial company gets one line and nothing to move", async () => {
@@ -549,13 +564,13 @@ describe("the block", () => {
     expect(asked).toEqual([{}, { base: { growth: "12" } }]);
     expect(screen.getByTestId("valuation-values").dataset.old).toBe("false");
     expect(shownValues()[1]).toBe(`$${read("ZZFORG", { base: { growth: "12" } }).cases!.base.value!.text}`);
-    expect(window.location.search).toBe("?growth_base=12");
+    expect(window.location.search).toBe("?growth_base=12&rules=5");
     expect(block().textContent).toContain(SAY.mine);
     // Base now stands above Bull: said, without the engine's pointer to a forecast that this page does not show before T6
     expect(read("ZZFORG", { base: { growth: "12" } }).order).toContain("the forecast under Assumptions");
     expect(screen.getByTestId("valuation-order").textContent).toBe(SAY.order);
     expect(block().textContent).not.toContain("forecast under Assumptions");
-    fireEvent.click(screen.getByRole("button", { name: `${SAY.back}: Future revenue growth` }));
+    fireEvent.click(screen.getByRole("button", { name: `${SAY.back}: Revenue growth at the start` }));
     await settle();
     expect(shownValues()).toEqual(before);
     expect(window.location.search).toBe("");
@@ -573,6 +588,20 @@ describe("the block", () => {
     expect(asked).toEqual([{}, { base: { growth: "12" } }]);
   });
 
+  it("a growth from an older address is used as it stands, with one sentence, until he sets a growth himself (AC-2740)", async () => {
+    const said = "Your growth of 12% was set when growth stayed level for five years; it is now the start of a path that fades, so this case gives another value than on the day you copied it.";
+    await open("ZZFORG", "?growth_base=12");
+    expect(screen.getAllByTestId("valuation-older").map((one) => one.textContent)).toEqual([said]);
+    expect(window.location.search).toBe("?growth_base=12"); // the page's own writing does not make it a new one
+    await type("growth", "8.3");
+    expect(screen.queryByTestId("valuation-older")).toBeNull();
+    expect(window.location.search).toBe("?growth_base=8.3&rules=5");
+    for (const without of ["?growth_base=12&rules=5", "?wacc_direct=9"]) {
+      cleanup();
+      await open("ZZFORG", without);
+      expect(screen.queryByTestId("valuation-older")).toBeNull();
+    }
+  });
   it("a newer change stops the older one, whose answer is never shown", async () => {
     await open();
     let free = () => {};
@@ -665,7 +694,7 @@ describe("the block", () => {
     const both = { base: { growth: "12" }, shared: { wacc_direct: "9" } };
     expect(asked.at(-1)).toEqual(both);
     expect(shownValues()[1]).toBe(`$${read("ZZFORG", both).cases!.base.value!.text}`);
-    expect(window.location.search).toBe("?wacc_direct=9&growth_base=12");
+    expect(window.location.search).toBe("?wacc_direct=9&growth_base=12&rules=5");
   });
   it.each<["growth" | "wacc_direct", string, "growth" | "wacc_direct", string]>([["growth", "12", "wacc_direct", "2"], ["wacc_direct", "2", "growth", "12"], ["wacc_direct", "9", "growth", "-100"]])("%s %s and %s %s in flight, one refused: the valid one is kept, the refused one named (C3)", async (one, first, two, second) => {
     await open();
@@ -678,7 +707,7 @@ describe("the block", () => {
     expect(slider(bad).getByTestId("valuation-refused").textContent).toMatch(/is not used\. .*Your other changes are used\.$/);
     expect(slider(good).queryByTestId("valuation-refused")).toBeNull();
     expect(slider(good).getByText(/changed by me/)).toBeTruthy();
-    expect(window.location.search).toBe(good === "growth" ? "?growth_base=12" : "?wacc_direct=9");
+    expect(window.location.search).toBe(good === "growth" ? "?growth_base=12&rules=5" : "?wacc_direct=9&rules=5");
     expect(shownValues()[1]).toBe(`$${read("ZZFORG", asked.at(-1)!).cases!.base.value!.text}`);
   });
   it("two in flight and both refused: both are named, the values are those from before (C3)", async () => {
@@ -688,7 +717,7 @@ describe("the block", () => {
     await type("growth", "-100");
     gate = null;
     await type("wacc_direct", "2");
-    expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Future revenue growth of \u2212100% is not used. Revenue cannot fall by 100% or more in a year. The values are those from before.");
+    expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Revenue growth at the start of \u2212100% is not used. Revenue cannot fall by 100% or more in a year. The values are those from before.");
     expect(slider("wacc_direct").getByTestId("valuation-refused").textContent).toContain("Cost of capital of 2% is not used. Growth for ever");
     expect(shownValues()).toEqual(before);
     expect(window.location.search).toBe("");
@@ -738,15 +767,15 @@ describe("the block", () => {
     answering((mine) => (mine.shared ? [{ id: "wacc_direct", case: "all three", sentence: "First words." }] : mine.base ? [{ id: "growth", case: "base", sentence: "Second words." }] : []));
     await two(["growth", "12"], ["wacc_direct", "9"]);
     expect(slider("wacc_direct").getByTestId("valuation-refused").textContent).toBe("Cost of capital of 9% is not used. First words. The values are those from before.");
-    expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Future revenue growth of 12% is not used. Second words. The values are those from before.");
+    expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Revenue growth at the start of 12% is not used. Second words. The values are those from before.");
   });
   it("when the second question is refused too, the other half is asked once before all is dropped (L3)", async () => {
     answering((mine) => (mine.base ? [{ id: "share_count", case: "all three", sentence: "The number of shares must be above zero." }] : []));
     await two(["growth", "12"], ["wacc_direct", "9"]);
     expect(asked.slice(-3)).toEqual([{ base: { growth: "12" }, shared: { wacc_direct: "9" } }, { base: { growth: "12" } }, { shared: { wacc_direct: "9" } }]);
     expect(slider("wacc_direct").queryByTestId("valuation-refused")).toBeNull();
-    expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Future revenue growth of 12% is not used. The number of shares must be above zero. Your other changes are used.");
-    expect(window.location.search).toBe("?wacc_direct=9");
+    expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Revenue growth at the start of 12% is not used. The number of shares must be above zero. Your other changes are used.");
+    expect(window.location.search).toBe("?wacc_direct=9&rules=5");
   });
   it("a number half typed when another change fails is not handed on (L2)", async () => {
     await open();
@@ -770,7 +799,7 @@ describe("the block", () => {
     await open();
     await type("growth", "12");
     expect(screen.queryByTestId("valuation-refused")).toBeNull();
-    expect(window.location.search).toBe("?growth_base=12");
+    expect(window.location.search).toBe("?growth_base=12&rules=5");
   });
 
   it("the cost of capital stands for all three cases: Bear without a value shows its suggestion too (C5)", async () => {
@@ -856,13 +885,13 @@ describe("the block", () => {
     // the cost of the changed parts is the one that counts
     await open("ZZFORG", `?beta_unlevered=1.1&wacc_direct=${its}`);
     expect(asked).toEqual([{ shared: { beta_unlevered: "1.1", wacc_direct: its } }, { shared: { beta_unlevered: "1.1" } }]);
-    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(window.location.search).toBe("?beta_unlevered=1.1&rules=5");
     expect(shownValues()[1]).toBe(`$${beta.cases!.base.value!.text}`);
     cleanup();
     asked = [];
     await open("FARBELOW", "?case=bear&return_new_capital=12&wacc_direct=8.30");
     expect(asked.at(-1)).toEqual({ shared: { return_new_capital: "12" } });
-    expect(window.location.search).toBe("?case=bear&return_new_capital=12");
+    expect(window.location.search).toBe("?case=bear&return_new_capital=12&rules=5");
     expect(shownValues()[1]).toBe(`$${read("FARBELOW", { shared: { return_new_capital: "12" } }).cases!.base.value!.text}`);
   });
   it("a cost typed while a changed part is still calculated is held against the answer of the parts in use, not the old one", async () => {
@@ -895,7 +924,7 @@ describe("the block", () => {
     expect(field("wacc_direct").value).toBe(its); // what he typed stands there while it is calculated
     await go();
     expect(asked.slice(-2)).toEqual([{ shared: { beta_unlevered: "1.1", wacc_direct: its } }, { shared: { beta_unlevered: "1.1" } }]);
-    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(window.location.search).toBe("?beta_unlevered=1.1&rules=5");
     expect(field("wacc_direct").value).toBe(its);
     expect(slider("wacc_direct").queryByText(/changed by me/)).toBeNull();
   });
@@ -968,7 +997,7 @@ describe("the block", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Bull" }));
     await settle(300);
     expect(asked).toEqual([{}, { base: { growth: "12" } }]);
-    expect(new URLSearchParams(window.location.search)).toEqual(new URLSearchParams("case=bull&growth_base=12"));
+    expect(new URLSearchParams(window.location.search)).toEqual(new URLSearchParams("case=bull&growth_base=12&rules=5"));
     expect(shownValues()[1]).toBe(`$${read("ZZFORG", { base: { growth: "12" } }).cases!.base.value!.text}`);
   });
   it("a refusal of a change of another case than the chosen one is said, with the case's name", async () => {
@@ -976,7 +1005,7 @@ describe("the block", () => {
     fireEvent.change(field("growth"), { target: { value: "-100" } });
     fireEvent.click(screen.getByRole("radio", { name: "Bull" }));
     await settle();
-    expect(screen.getByTestId("valuation-refused").textContent).toMatch(/^Base: Future revenue growth of \u2212100% is not used\. Revenue cannot fall/);
+    expect(screen.getByTestId("valuation-refused").textContent).toMatch(/^Base: Revenue growth at the start of \u2212100% is not used\. Revenue cannot fall/);
   });
   it("a page that is left asks nothing more", async () => {
     await open();
@@ -1038,7 +1067,7 @@ describe("the block", () => {
     expect(row("wacc").textContent).not.toBe(before[1]);
     expect(field("wacc_direct").value).toBe(cost.parts!.text); // the fourth slider follows
     expect(row("beta_unlevered").textContent).toContain("Suggested 0.8700, changed by me");
-    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(window.location.search).toBe("?beta_unlevered=1.1&rules=5");
     fireEvent.click(within(row("beta_unlevered")).getByRole("button", { name: `${SAY.back}: Beta without debt` }));
     await settle();
     expect(row("beta").textContent).toBe(before[0]);
@@ -1092,7 +1121,7 @@ describe("the block", () => {
     expect(within(row("debt_weight")).queryByTestId("valuation-refused")).toBeNull();
     expect(input("equity_weight").value).toBe("70.0");
     expect(shownValues()[1]).toBe(base({ shared: { debt_weight: "30" } }));
-    expect(window.location.search).toBe("?debt_weight=30");
+    expect(window.location.search).toBe("?debt_weight=30&rules=5");
     // the first suggestion typed while the other weight is his is a value of his, not the way back: it would follow to 70
     await put("equity_weight", "95.6");
     expect(asked.at(-1)).toEqual({ shared: { debt_weight: "30", equity_weight: "95.6" } });
@@ -1140,13 +1169,13 @@ describe("the block", () => {
     await put("growth_forever", "10");
     expect(within(row("growth_forever")).getByTestId("valuation-refused").textContent).toContain("Your other changes are used.");
     expect(shownValues()[1]).toBe(base({ shared: { beta_unlevered: "1.1" } }));
-    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(window.location.search).toBe("?beta_unlevered=1.1&rules=5");
   });
 
   it("an address with values of the list: the good ones used, a refused one named, and with the list closed a refusal stands above the sliders", async () => {
     await open("ZZFORG", "?beta_unlevered=1.1&growth_forever=10&timing=noon");
     expect(screen.getByTestId("valuation-address").textContent).toMatch(/^Not used from the address: growth_forever=10: Growth for ever of 10\.00% .*; timing=noon is none of the two words\.$/);
-    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(window.location.search).toBe("?beta_unlevered=1.1&rules=5");
     expect(shownValues()[1]).toBe(base({ shared: { beta_unlevered: "1.1" } }));
     await press();
     fireEvent.change(input("growth_forever"), { target: { value: "10" } });
@@ -1257,9 +1286,9 @@ describe("the block", () => {
   });
 
   it.each<[string, string, Mine, string]>([
-    ["?wacc_direct=2&beta_unlevered=1.1", "wacc_direct=2", { shared: { beta_unlevered: "1.1" } }, "beta_unlevered=1.1"],
-    ["?wacc_direct=2&beta_unlevered=1.1&debt=400", "wacc_direct=2", { shared: { beta_unlevered: "1.1", debt: "400" } }, "beta_unlevered=1.1&debt=400"],
-    ["?relever_debt_weight=100&debt_weight=30", "relever_debt_weight=100", { shared: { debt_weight: "30" } }, "debt_weight=30"],
+    ["?wacc_direct=2&beta_unlevered=1.1", "wacc_direct=2", { shared: { beta_unlevered: "1.1" } }, "beta_unlevered=1.1&rules=5"],
+    ["?wacc_direct=2&beta_unlevered=1.1&debt=400", "wacc_direct=2", { shared: { beta_unlevered: "1.1", debt: "400" } }, "beta_unlevered=1.1&debt=400&rules=5"],
+    ["?relever_debt_weight=100&debt_weight=30", "relever_debt_weight=100", { shared: { debt_weight: "30" } }, "debt_weight=30&rules=5"],
   ])("%s: the one that cannot be is named, the valid ones stay (C5)", async (search, named, kept, left) => {
     await open("ZZFORG", search);
     expect(screen.getByTestId("valuation-address").textContent).toMatch(new RegExp(`^Not used from the address: ${named}: [^;]*$`));
@@ -1275,7 +1304,7 @@ describe("the block", () => {
     fireEvent.click(within(row("share_count")).getByRole("button", { name: `${SAY.back}: Diluted shares` }));
     await settle();
     expect(asked.at(-1)).toEqual({ shared: { beta_unlevered: "1.1" } });
-    expect(window.location.search).toBe("?beta_unlevered=1.1");
+    expect(window.location.search).toBe("?beta_unlevered=1.1&rules=5");
     expect(screen.queryByTestId("valuation-refused")).toBeNull();
     expect(shownValues()).toHaveLength(0);
     expect(screen.getByTestId("valuation-no-value").textContent).toContain("the number of shares changed by a factor of 1.50 after the balance-sheet day");
