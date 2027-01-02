@@ -84,13 +84,17 @@ def peers() -> dict[str, Any]:
             "peers": [{"name": name, "quarters": quarters(lines, worth, worth - 1500, day), "closes": rows} for name, worth, day, rows in PEERS]}
 
 
-def made() -> str:
+def whole() -> tuple[dict[str, Any], dict[str, Any]]:
+    """The calculation's answer, and the request it answers."""
     stored, _ = sample.companies()[TICKER]
     stored = dataclasses.replace(stored, counts=tuple((dt.date.fromisoformat(day), D(count)) for *_, (day, count) in YEARS.values()))
     asked = {**sample.asked_of(stored), "settings": {"searches": True, "lab": list(PARTS)}, "prices": {"closes": closes()}, "peers": peers(), "own": own()}
-    whole = answer(asked, sample.held())
+    return answer(asked, sample.held()), asked
+
+
+def made() -> str:
     note = "An INVENTED company with invented peers. Made by python -m tests.valuation_lab_bars_sample with the real rules and the real engine; never typed."
-    return json.dumps({"note": note, "ticker": TICKER, "whole": whole}, ensure_ascii=False, separators=(",", ":")) + "\n"
+    return json.dumps({"note": note, "ticker": TICKER, "whole": whole()[0]}, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
 if __name__ == "__main__":

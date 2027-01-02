@@ -14,8 +14,9 @@ import pytest
 
 pytest.importorskip("xlsxwriter")
 
-from ingest.valuation_excel import writer  # noqa: E402
+from ingest.valuation_excel import methods, writer  # noqa: E402
 from ingest.valuation_excel.from_engine import LABELS, PER_CASE, NoValue, data_of, no_value  # noqa: E402
+from tests import valuation_lab_bars_sample as bars  # noqa: E402
 
 
 def sample() -> dict:
@@ -34,7 +35,11 @@ def sample() -> dict:
               "long_term_investments": 5.0, "tax_rate_used": 20.0, "return_on_capital": 25.0} for at in range(5)]
     return {"company": "Example Corp", "ticker": "EXM", "inputs": inputs, "years": years, "newest": [("Net income", "$m", 12.0)], "reported_note": "note",
             "restated_note": ["note"], "engine": {"bear": 1.0, "base": 2.0, "bull": 3.0},
-            "sensitivity": {"cost": [9.0], "growth": [3.0], "rows": [[2.0]], "second": "empty"}, "multiples": [("Peers", "Empty: none stored.")],
+            "sensitivity": {"cost": [9.0], "growth": [3.0], "rows": [[2.0]], "second": "empty"}, "field": [
+                {"id": "dcf_cases", "kind": "method", "reason": None, "forecast": True, "low": 1.0, "middle": 2.0, "high": 3.0, "figures": {}},
+                {"id": "economic_profit", "kind": "method", "reason": None, "forecast": True, "low": 2.0, "middle": 2.0, "high": 2.0, "figures": {}},
+                {"id": "peers_ev_to_ebitda", "kind": "method", "reason": "No confirmed peers.", "forecast": False, "low": None, "middle": None, "high": None, "figures": {}}],
+            "beside": {"companies": [], "peers": [], "years": [], "closes": [], "used": {}, "shown": None},
             "contents": {}, "notes": ["Sources:", "a line"]}
 
 
@@ -62,7 +67,7 @@ def test_every_case_has_its_own_block_and_the_block_in_use_follows_the_switch(ma
     formulas = set(made[1])
     for column in "CDEF":  # in use, bear, base, bull: the value of one share on the day of the price
         assert f"DCF!{column}54" in formulas
-    inputs = made[0].read("xl/worksheets/sheet2.xml").decode("utf-8")
+    inputs = sheet_of(made[0], "Inputs")
     assert "CHOOSE($D$4," in inputs and "MATCH(C4," in inputs
 
 
@@ -154,9 +159,97 @@ def test_where_the_engine_gives_no_value_no_model_is_written_and_the_reason_is_s
     assert no_value(whole) is None
     lacking = {"missing": ["The amount of the preferred shares is not stored."], "answer": {"cases": {"bear": {}, "base": {}, "bull": {}}}}
     with pytest.raises(NoValue, match="preferred shares is not stored"):  # never nought in place of an amount that is there and was not read
-        data_of(lacking, {}, "Invented", [], "1")
+        data_of(lacking, {}, "Invented")
 
 
 def test_the_small_valuations_carry_losses_as_the_forecast_does(made: tuple[zipfile.ZipFile, list[str]]) -> None:
     sensitivity = sheet_of(made[0], "Sensitivity")
     assert "MAX(0,C52-C43)" in sensitivity and "MAX(0,C43-C52)" in sensitivity  # losses carried, and the profit they leave to be taxed
+
+
+# ------------------------------------------------------------------------ Summary, Valuation and Multiples (2027-01-02)
+def invented() -> tuple[dict, dict]:
+    """ZZFORG with closes, six peers and its own five years: the calculation's answer, and its request."""
+    return bars.whole()
+
+
+def cells_of(book: zipfile.ZipFile, name: str) -> dict[str, tuple[str, str]]:
+    """Every filled cell of a sheet: what it is ("formula", "text", "number") and its formula, words or figure."""
+    words = [re.sub(r"<[^>]+>", "", one) for one in re.findall(r"<si>(.*?)</si>", book.read("xl/sharedStrings.xml").decode("utf-8"), re.S)]
+    out = {}
+    for cell, more, inside in re.findall(r'<c r="([A-Z]+[0-9]+)"((?:[^>/]|/(?!>))*)>(.*?)</c>', sheet_of(book, name), re.S):
+        formula, worth = re.search(r"<f>(.*?)</f>", inside, re.S), re.search(r"<v>(.*?)</v>", inside, re.S)
+        out[cell] = ("formula", formula.group(1)) if formula else ("text", words[int(worth.group(1))]) if 't="s"' in more else ("number", worth.group(1))
+    return out
+
+
+def test_summary_and_valuation_stand_right_after_the_cover() -> None:
+    assert writer.SHEETS[:3] == ("Cover", "Summary", "Valuation")
+
+
+def test_the_rows_of_the_football_field_are_the_sites_own_in_its_order(tmp_path: Path) -> None:
+    got, request = invented()
+    book, _ = build(tmp_path, data_of(got, request, "Invented Forge"))
+    sheet, field = cells_of(book, "Valuation"), got["lab"]["views"]["football_field"]
+    back = {name: rid for rid, name in methods.NAMES.items()}
+    listed = [back.get(sheet.get(f"A{6 + n}", ("", ""))[1]) for n in range(len(field) + 1)]
+    assert listed == [*(one["id"] for one in field), None]  # every row, in the site's order, and none more
+    for n, one in enumerate(field):
+        there = [sheet.get(f"{column}{6 + n}", ("", ""))[0] for column in "DEF"]
+        assert there == (["text"] * 3 if one["low"] is None else ["formula"] * 3), one["id"]
+        if one["low"] is None:
+            assert sheet[f"I{6 + n}"] == ("text", one["reason"])
+    chart = book.read("xl/charts/chart2.xml").decode("utf-8")
+    assert chart.count("<c:errBars>") == sum(1 for one in field if one["low"] is not None and one["low"] != one["high"])
+
+
+def test_no_figure_is_typed_on_summary_and_valuation(tmp_path: Path) -> None:
+    got, request = invented()
+    book, _ = build(tmp_path, data_of(got, request, "Invented Forge"))
+    for name in ("Summary", "Valuation"):
+        cells = cells_of(book, name)
+        assert not [cell for cell, (kind, _) in cells.items() if kind == "number"], name
+        assert sum(1 for kind, _ in cells.values() if kind == "formula") > 20
+    summary = cells_of(book, "Summary")
+    assert (summary["A5"], summary["C5"]) == (("formula", "C11-B8"), ("formula", "(C11/B8-1)*100"))
+    assert summary["C11"] == ("formula", "DCF!$E$54") and summary["B8"][1].startswith("Inputs!$J$")
+    words = " ".join(one for kind, one in (*summary.values(), *cells_of(book, "Valuation").values()) if kind == "text")
+    assert "average of the methods" in words and "From history" not in words
+
+
+def test_the_multiples_are_formulas_on_the_stored_figures(tmp_path: Path) -> None:
+    got, request = invented()
+    data = data_of(got, request, "Invented Forge")
+    book, _ = build(tmp_path, data)
+    cells = cells_of(book, "Multiples")
+    assert "QUARTILE(" in cells["C6"][1] and cells["D6"][1].startswith("MEDIAN(") and cells["I6"] == ("formula", "(C6*F6+G6)/H6")
+    assert cells["I8"] == ("formula", "C8*F8/H8")  # price to earnings: no debt and no cash on the way
+    assert [one["name"] for one in data["beside"]["peers"]][-1] == "Invented Couplings" and not data["beside"]["peers"][-1]["used"]
+    assert any(kind == "text" and "Invented Couplings: the close of Feb 27, 2026" in one for kind, one in cells.values())
+    assert any(kind == "text" and one.startswith("FY2023 left out: ") for kind, one in cells.values())
+
+
+def test_a_text_from_outside_never_becomes_a_formula(tmp_path: Path) -> None:
+    got, request = invented()
+    signs = ("=1+1", "+1", "-1", "@SUM(A1)", "=HYPERLINK(\"http://x\")")
+    data = data_of(got, request, "=2+2")
+    for peer, company, name in zip(data["beside"]["peers"], data["beside"]["companies"][1:], signs):
+        peer["name"] = company["name"] = name
+    for one in data["field"]:
+        if one["reason"]:
+            one["reason"] = "=3+3"
+    book, _ = build(tmp_path, data)
+    found = {one for sheet in writer.SHEETS for kind, one in cells_of(book, sheet).values() if kind == "text"}
+    assert {name.replace("\"", "&quot;") for name in signs} <= {one.replace("\"", "&quot;") for one in found} and "=3+3" in found
+    formulas = [one for sheet in writer.SHEETS for kind, one in cells_of(book, sheet).values() if kind == "formula"]
+    assert not [one for one in formulas if one.startswith(("1+1", "2+2", "3+3", "HYPERLINK", "@"))]
+    assert not [name for name in book.namelist() if name.endswith(".rels") and "http://x" in book.read(name).decode("utf-8")]
+
+
+def test_a_second_view_is_one_more_row(tmp_path: Path) -> None:
+    data = sample()
+    data["views"] = [{"name": "Calculation"}, {"name": "Another view", "cells": ("DCF!$D$54", "DCF!$E$54", "DCF!$F$54")}]
+    book, _ = build(tmp_path, data)
+    sheet, summary = cells_of(book, "Valuation"), cells_of(book, "Summary")
+    assert [sheet[f"B{r}"][1] for r in (6, 7)] == ["Calculation", "Another view"] and sheet["A6"] == sheet["A7"]
+    assert summary["A12"][1].endswith("(another view)")

@@ -10,11 +10,13 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from . import methods
+
 CASES = ("use", "bear", "base", "bull")
 TITLES = {"use": "In use (follows the switch)", "bear": "Bear", "base": "Base", "bull": "Bull"}
 INPUT_COLUMN = {"bear": "I", "base": "J", "bull": "K", "use": "L"}  # the figure the model uses
 SUGGESTED, OWN = {"bear": "C", "base": "D", "bull": "E"}, {"bear": "F", "base": "G", "bull": "H"}
-SHEETS = ("Cover", "Inputs", "Reported", "Restated", "Forecast", "WACC", "DCF", "Economic profit", "Multiples", "Sensitivity",
+SHEETS = ("Cover", "Summary", "Valuation", "Inputs", "Reported", "Restated", "Forecast", "WACC", "DCF", "Economic profit", "Multiples", "Sensitivity",
           "Checks", "Sources and notes")
 FOLLOWS = {"days": "={price_day}-{balance_day}", "relever_debt_weight": "={debt_weight}", "cost_of_debt": "={risk_free}+{debt_spread}",
            "growth_forever": "=MIN({risk_free},3)"}
@@ -74,8 +76,8 @@ class Book:
         ws.hide_gridlines(2)
         for at, width in enumerate(widths):
             ws.set_column(at, at, width)
-        ws.write("A1", title, self.fmt(bold=True, font_size=14))
-        ws.write("A2", unit, self.fmt(italic=True, colour="#595959"))
+        ws.write_string("A1", title, self.fmt(bold=True, font_size=14))
+        ws.write_string("A2", unit, self.fmt(italic=True, colour="#595959"))
         ws.freeze_panes(*freeze)
         ws.set_landscape() if landscape else ws.set_portrait()
         ws.set_paper(9)
@@ -109,7 +111,7 @@ class Book:
 
     def head(self, ws: Any, row: int, cells: dict[str, Any]) -> None:
         for column, words in cells.items():
-            ws.write(f"{column}{row}", words, self.fmt(bold=True, bottom=1, align="left" if column == "A" or words in ("Unit", "State", "Reason", "Source", "Date", "Weak", "Note") else "right", text_wrap=True))
+            (ws.write_string if isinstance(words, str) else ws.write)(f"{column}{row}", words, self.fmt(bold=True, bottom=1, align="left" if column == "A" or words in ("Unit", "State", "Reason", "Source", "Date", "Weak", "Note") else "right", text_wrap=True))
 
 
 def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None) -> list[str]:
@@ -155,7 +157,10 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     for at, name in enumerate(SHEETS[1:]):
         ws.write_url(f"A{32 + at}", f"internal:{q(name)}!A1", b.fmt(colour="#007A33", underline=1), string=name)
         b.text(ws, f"B{32 + at}", data["contents"].get(name, ""))
-    b.text(ws, "A44", "Colours: blue = typed (an input or a reported fact); black = formula; green = link to another sheet. Negative figures stand in brackets.", italic=True, colour="#595959")
+    b.text(ws, "A46", "Colours: blue = typed (an input or a reported fact); black = formula; green = link to another sheet. Negative figures stand in brackets.", italic=True, colour="#595959")
+    # ------------------------------------------------------------------------------ Summary and Valuation: written last, they read the others
+    summary_ws = b.sheet("Summary", f"{data['company']} ({data['ticker']}): every method beside the price", "US dollars for one share", (46, 15, 15, 15, 19, 20, 4), freeze=(2, 0))
+    valuation_ws = b.sheet("Valuation", "Valuation: which method values what, and the football field", "US dollars for one share", (30, 13, 44, 13, 13, 13, 14, 14, 70), freeze=(5, 1))
     # ------------------------------------------------------------------------------------------------ Inputs
     ws = b.sheet("Inputs", "Inputs: every assumption in one place", "Percent lines are in percent (5.06 means 5.06%); money in US$ millions; shares in millions",
                  (46, 9, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 7, 64, 80, 18), freeze=(6, 2))
@@ -543,16 +548,20 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     b.head(ws, 30, {"A": "Value of the operating assets by economic profit", "B": "Unit", **{c: TITLES[k].split(" (")[0] for c, k in zip("CDEF", CASES)}})
     for n, label in enumerate(("Capital in place at the start, at book value", "Present value of the profit above the cost, years 1 to 10",
                                "Value at the end of year 10 of all later profit (capital in place and new capital)", "Present value of that, less the capital then in place",
-                               "Value of the operating assets by economic profit", "Value of the operating assets by the DCF", "Difference (zero when both agree)")):
-        b.text(ws, f"A{31 + n}", label, bold=n == 4), b.text(ws, f"B{31 + n}", "$m")
+                               "Value of the operating assets by economic profit", "Value of the operating assets by the DCF", "Difference (zero when both agree)", "Value of one share by economic profit, on the day of the price",
+                               "Value of one share by the DCF", "Difference, one share")):
+        b.text(ws, f"A{31 + n}", label, bold=n in (4, 7)), b.text(ws, f"B{31 + n}", "$m" if n < 7 else "$")
+    for c in "CDEF":
+        b.f(ws, f"{c}38", f"=({c}35+DCF!{c}43+DCF!{c}44-DCF!{c}45-DCF!{c}46-DCF!{c}47-DCF!{c}48)/DCF!{c}50*(1+DCF!{c}52/100)^(DCF!{c}53/365)", SHARE, bold=True)
+        b.f(ws, f"{c}39", f"=DCF!{c}54", SHARE), b.f(ws, f"{c}40", f"={c}38-{c}39", SHARE)
     # ------------------------------------------------------------------------------------------------ Multiples
-    ws = b.sheet("Multiples", "Multiples: confirmed peers and the company's own past", "x = times", (62, 12, 18, 18, 18), freeze=(3, 0))
-    b.head(ws, 3, {"A": "Part", "B": "State"})
-    for n, (part, state) in enumerate(data["multiples"]):
-        b.text(ws, f"A{4 + n}", part), ws.merge_range(f"B{4 + n}:E{4 + n}", state, b.fmt(text_wrap=True)), ws.set_row(3 + n, 30)
+    ws = b.sheet("Multiples", "Multiples: confirmed peers and the company's own past", "x = times; typed (blue): what the site has stored", (62, 13, *([14] * 10), 62), freeze=(2, 1))
+    bridge = "DCF!$E$43+DCF!$E$44-DCF!$E$45-DCF!$E$46-DCF!$E$47-DCF!$E$48"
+    cells = methods.multiples_sheet(b, ws, data, given("price", "base"), bridge, "DCF!$E$50")
+    after = int(cells.pop("next")[0])
     newest_row = {label: NEWEST_TOP + n for n, (label, _unit, _amount) in enumerate(data["newest"])}
     if wide and all(srow.get(key) for key in ("revenue", "operating_income", "depreciation_amortisation", "net_income")) and "Shares on the cover of the annual report" in newest_row:
-        w, base = wide[-1], 4 + len(data["multiples"]) + 1
+        w, base = wide[-1], after
         b.head(ws, base, {"A": f"The company's own multiples at the price, FY{st['columns'][-1]['fiscal_year']} figures", "B": "Unit", "C": "Amount"})
         cover_read = any(label == "Shares on the cover of the annual report" and amount is not None for label, _unit, amount in data["newest"])
         own = (("Share price", "$", f"={given('price', 'bear')}", SHARE),
@@ -596,7 +605,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
         b.f(ws, f"{'CDEFG'[n]}19", f"={j('margin')}+{2 * (n - 2)}", RATE, bold=True), b.f(ws, f"B{20 + n}", f"={j('growth')}+{2 * (n - 2)}", RATE, bold=True)
     base_w, k = w, f"DCF!$A${first}:$A${lastk}"
 
-    def small(o: int, n: int, growth: str, margin: str, w: str, forever: str, out: str) -> None:
+    def small(o: int, n: int, growth: str, margin: str, w: str, forever: str, out: str, apart: bool = False) -> None:
         """One small valuation in one column: Base's inputs with this growth, margin, cost of capital and growth for ever."""
         c = column_name(2 + n)
         b.f(ws, f"{c}{30 + o}", f"={growth}", RATE), b.f(ws, f"{c}{31 + o}", f"={margin}", RATE)
@@ -617,7 +626,7 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
         b.f(ws, f"{c}{75 + o}", f"={c}{72 + o}*(1+{forever}/100)^{FALL_YEARS}/(1+{w}/100)^{FALL_YEARS}/({w}/100)")
         b.f(ws, f"{c}{76 + o}", f"=(SUM({c}{62 + o}:{c}{71 + o})+({c}{74 + o}+{c}{75 + o})*(1+{w}/100)^-9.5+{j('cash')}+{j('long_term_investments')}-{j('debt')}-{j('pension_deficit')}"
                                 f"-{j('preferred_shares')}-{j('minority_interests')})/{j('share_count')}*(1+{ke}/100)^({j('days')}/365)", SHARE, bold=True)
-        b.f(ws, out, f"={c}{76 + o}", SHARE)
+        b.f(ws, out, f'=IF({forever}>={w},"left out",{c}{76 + o})' if apart else f"={c}{76 + o}", SHARE)
 
     def labels(o: int, title: str) -> None:
         b.text(ws, f"A{28 + o}", title, bold=True)
@@ -638,9 +647,24 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
             b.f(ws, f"B{7 + n}", f"={base_w}" if n == 2 else f"=ROUND({base_w}+{0.5 * (n - 2)},2)", RATE, bold=True)
         for n in range(25):
             small(52, n, j("growth"), j("margin"), f"$B${7 + n // 5}", f"${'CDEFG'[n % 5]}$6", f"{'CDEFG'[n % 5]}{7 + n // 5}")
+    field_range = any(one["id"] == "dcf_cost_and_growth" and one["low"] is not None for one in data["field"])
+    if field_range:  # the nine valuations of the football field's second row, each figure moved and rounded as the calculation does it
+        b.text(ws, "I5", "Table 3: cost of capital (down) by growth for ever (across), half a point down and up: the row of the football field", bold=True)
+        labels(104, "The 9 small valuations of table 3 (US$ millions unless a line says otherwise)")
+        for n in range(3):
+            b.f(ws, f"{'JKL'[n]}6", f"={forever}" if n == 1 else f"=ROUND({forever}{'-+'[n // 2]}0.5,2)", RATE, bold=True)
+            b.f(ws, f"I{7 + n}", f"={base_w}" if n == 1 else f"=ROUND({base_w}{'-+'[n // 2]}0.5,2)", RATE, bold=True)
+        for n in range(9):
+            small(104, n, j("growth"), j("margin"), f"$I${7 + n // 3}", f"${'JKL'[n % 3]}$6", f"{'JKL'[n % 3]}{7 + n // 3}", True)
+        cells["dcf_cost_and_growth"] = ("MIN(Sensitivity!$J$7:$L$9)", "DCF!$E$54", "MAX(Sensitivity!$J$7:$L$9)")
+    cells["dcf_cases"] = ("DCF!$D$54", "DCF!$E$54", "DCF!$F$54")
+    cells["economic_profit"] = (f"'{name}'!$E$38",) * 3
+    rows_all = methods.rows_of(data, cells)
+    row_of_checks = methods.summary_sheet(b, summary_ws, data, rows_all, given("price", "base"), given("price_day", "base"))
+    where = methods.valuation_sheet(b, valuation_ws, data, rows_all, given("price", "base"), given("price_day", "base"))
     # ------------------------------------------------------------------------------------------------ Checks
-    ws = b.sheet("Checks", "Checks: each says OK or shows the difference", "", (74, 8, 14, 18, 70), freeze=(5, 0))
-    b.head(ws, 5, {"A": "Check", "B": "Unit", "C": "Result", "D": "The engine's figure", "E": "Note"})
+    ws = b.sheet("Checks", "Checks: each says OK or shows the difference", "", (74, 8, 14, 18, 70, 14, 14), freeze=(5, 0))
+    b.head(ws, 5, {"A": "Check", "B": "Unit", "C": "Result", "D": "The engine's figure", "E": "Note", "F": "Its low end", "G": "Its high end"})
     used_columns, made = [at_year[y["fiscal_year"]] for y in years if y["fiscal_year"] in at_year], set(b.formulas)
 
     def counted(key: str) -> int:
@@ -663,12 +687,20 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
     for c, case in zip("DEF", ("bear", "base", "bull")):
         checks.append((f"The file = the engine, {TITLES[case]}", "$", f"=IF(ROUND(DCF!{c}54,2)=D{{r}},\"OK\",ROUND(DCF!{c}54,2)-D{{r}})", data["engine"][case],
                        "The engine's value for the inputs the file was made with; a changed input must show a difference here"))
+    ends: dict[int, tuple[float, float]] = {}
+    of_field = methods.checks_of(rows_all, where)
+    for one in of_field:  # the ends of a range that runs from Bear to Bull are its lowest and its highest case
+        ends[len(checks)] = (one["low"], one["high"])
+        over3 = f"Valuation!D{one['row']}:F{one['row']}"
+        checks.append((one["label"], "$", f"=IF(AND(ROUND(MIN({over3}),2)=F{{r}},ROUND(Valuation!E{one['row']},2)=D{{r}},ROUND(MAX({over3}),2)=G{{r}}),\"OK\",ROUND(Valuation!E{one['row']},2)-D{{r}})",
+                       one["middle"], "The low end, the middle and the high end as the site shows them; the result is the difference of the middles"))
     checks.append(("Sensitivity, table 2: the middle cell = Base", "$", "=IF(ABS(Sensitivity!E22-DCF!E54)<0.005,\"OK\",Sensitivity!E22-DCF!E54)", None, ""))
     if data.get("first_live"):
         checks.append(("Sensitivity, table 1: the cell at Base's own cost of capital and growth for ever = Base", "$", "=IF(ABS(Sensitivity!C9-DCF!E54)<0.005,\"OK\",Sensitivity!C9-DCF!E54)", None, ""))
-    for sheet in ("Cover", "Inputs", "Reported", "Restated", "Forecast", "WACC", "DCF", name, "Multiples", "Sensitivity"):
-        # the Cover shows the result of all checks in row 13, so that row is left out of its own count
-        count = "+".join(f"SUMPRODUCT(--ISERROR({q(sheet)}!{area}))" for area in (("A1:AZ12", "A14:AZ300") if sheet == "Cover" else ("A1:AZ300",)))
+    for sheet in ("Cover", "Summary", "Valuation", "Inputs", "Reported", "Restated", "Forecast", "WACC", "DCF", name, "Multiples", "Sensitivity"):
+        # the Cover shows the result of all checks in row 13 and Summary in a row of its own: that row is left out of its own count
+        own_row = {"Cover": 13, "Summary": row_of_checks}.get(sheet)
+        count = "+".join(f"SUMPRODUCT(--ISERROR({q(sheet)}!{area}))" for area in ((f"A1:AZ{own_row - 1}", f"A{own_row + 1}:AZ300") if own_row else ("A1:AZ300",)))
         checks.append((f"No error cell on {sheet}", "cells", f"=IF({count}=0,\"OK\",{count})", None, ""))
     for n, (label, unit, formula, engine, note) in enumerate(checks):
         r = 6 + n
@@ -679,14 +711,18 @@ def build(path: str, data: dict[str, Any], values: dict[str, Any] | None = None)
             b.f(ws, f"C{r}", formula.replace("{r}", str(r)), SHARE, align="right")
         if engine is not None:
             b.typed(ws, f"D{r}", engine, SHARE)
+        for column, worth in zip("FG", ends.get(n, ())):
+            b.typed(ws, f"{column}{r}", worth, SHARE)
     over = f"C6:C{5 + len(checks)}"
     ok, unchecked, every = f'COUNTIF({over},"OK")', f'COUNTIF({over},"Not checked")', f"ROWS({over})"  # a check that was not made is never counted as passed
     # A figure of the owner's own is no fault: the line then says so, and points below only where another check differs too.
     bear = 6 + next(n for n, one in enumerate(checks) if one[0].startswith("The file = the engine"))
     own = f"COUNTA(Inputs!F7:H{6 + len(data['inputs'])})" + "".join(f"+{part}" for part in kept)
-    apart = f'(3-COUNTIF(C{bear}:C{bear + 2},"OK"))'
+    sites = 3 + len(of_field)  # the lines that compare the file with the site's figures: they stand together
+    apart = f'({sites}-COUNTIF(C{bear}:C{bear + sites - 1},"OK"))'
     others = f"({every}-{ok}-{unchecked}-{apart})"
     named = f'IF(C{bear + 1}<>"OK","Base",IF(C{bear}="OK","Bull",IF(C{bear + 2}="OK","Bear","Bear and Bull")))'
+    named = f'IF(COUNTIF(C{bear}:C{bear + 2},"OK")=3,"football field",{named})'
     b.text(ws, "A3", "Figures on Inputs changed by you"), b.f(ws, "C3", f"={own}", WHOLE)
     b.text(ws, "A4", "All checks")
     b.f(ws, "C4", f'=IF(AND(C3>0,{apart}>0),"Changed by you; the file no longer equals the site\'s "&{named}&"."&IF({others}>0," Look below: "&{others}&" of "&{every}&" differ",""),IF({ok}+{unchecked}<{every},"Look below: "&({every}-{ok}-{unchecked})&" of "&{every}&" differ",IF({unchecked}=0,"OK: all "&{every},{ok}&" of "&{every}&" OK, "&{unchecked}&" not checked")))',
