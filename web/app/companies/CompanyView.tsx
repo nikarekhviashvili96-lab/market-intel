@@ -254,7 +254,7 @@ export default function CompanyView({ page, note, peers = null, valuation = null
         </p>
 
         <div id="peers" className={JUMP}>
-          <PeersBlock peers={peers} />
+          <PeersBlock peers={peers} abroad={page.currency !== null && page.currency !== "USD"} />
         </div>
 
         <More page={page} />

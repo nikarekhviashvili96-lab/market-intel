@@ -176,6 +176,9 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
 
   // ── the periods
   const whole = stored.measures.filter((m) => m.segment === null);
+  const currency = (whole.findLast((m) => m.unit === "money" && m.currency && !m.close_day) ?? whole.findLast((m) => m.unit === "money" && m.currency))?.currency ?? null;
+  // the sentences are made for dollars (./summary, ./not-the-business): those of a company that reports in another currency name that one
+  const told = (text: string): string => (currency === null || currency === "USD" ? text : text.replaceAll("$", `${currency} `));
   const years = [...new Map(whole.flatMap((m) => (m.basis === "fiscal year" && m.fiscal_year !== null && m.period_end !== null ? [[m.fiscal_year, m] as const] : []))).values()]
     .sort((a, b) => a.fiscal_year! - b.fiscal_year!)
     .slice(-5)
@@ -193,7 +196,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
   // what each period's profit holds that is not the business itself; a figure that rests on such a period says so
   const said = (p: Period): string => (p.year === null ? `the twelve months to ${formatDate(p.end)}` : `fiscal ${p.year}`);
   const foundIn = new Map(all.map((p): [Period, Found[]] => [p, findIn((id) => cellOf.get(`${id}||${p.year ?? "twelve"}`)?.value ?? null, { ticker: stored.company.ticker, period: p.year === null ? "last twelve months" : "fiscal year", end: p.end }, reasons)]));
-  const notesOn = (line: string, p: Period): string[] => (line === "net_income" || line === "operating_income" ? (foundIn.get(p) ?? []).flatMap((found) => noteOf(found, line, { said: said(p) }) ?? []) : []);
+  const notesOn = (line: string, p: Period): string[] => (line === "net_income" || line === "operating_income" ? (foundIn.get(p) ?? []).flatMap((found) => noteOf(found, line, { said: said(p) }) ?? []).map(told) : []);
   const notesBehind = (m: MeasureRow, period: Period, used: FigureRow[]): string[] =>
     // the last twelve months are put together from three periods, and only their own total counts; a growth rests on the year before too
     m.segment !== null ? [] : [...new Set(used.flatMap((f) => {
@@ -330,7 +333,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     touches: marked(same),
     name: same[0].name,
     day: formatDate(same[0].period_end),
-    difference: same[0].difference === null ? "" : longMoney(Math.abs(same[0].difference)),
+    difference: same[0].difference === null ? "" : longMoney(Math.abs(same[0].difference), currency ?? "USD"),
     reports: same.flatMap((c) => placeOf.get(c.document_id) ?? []),
   }));
   const annual = documents.filter((d) => d.kind === "annual" && !d.is_amendment).sort((a, b) => b.period_end.localeCompare(a.period_end) || newest(b, a))[0];
@@ -418,14 +421,14 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
     tiles,
     notTheBusiness: [twelve, last].flatMap((p) => (p ? (foundIn.get(p) ?? []).filter((found, _, [first]) => found.kind === first.kind).map((found) => ({
       year: p.year,
-      sentence: sentenceOf(found, { said: said(p) }),
+      sentence: told(sentenceOf(found, { said: said(p) })),
       sources: (found.reason?.sources ?? []).map((s) => ({ text: `${s.name}${s.page === null ? "" : `, page ${s.page}`}, read on ${formatDate(s.read)}`, href: safeLink(s.link) })),
     })) : [])),
     charts: { revenue: over("revenue_shown"), growth: over("revenue_growth"), margins: MARGINS.flatMap((id) => over(id) ?? []), cashFlow: over("cash_from_business"), profit },
     main: MAIN_ROWS.flatMap((id) => (hasFigure(id) ? qualityRows.find((row) => row.id === id) ?? [] : [])),
     years, twelve, reports,
-    currency: (whole.findLast((m) => m.unit === "money" && m.currency && !m.close_day) ?? whole.findLast((m) => m.unit === "money" && m.currency))?.currency ?? null,
-    summary: writeSummary(sentences),
+    currency,
+    summary: writeSummary(sentences)?.map(told) ?? null,
     segments: buildSegments(stored, { years, measure: (id, segment, year) => cellOf.get(`${id}|${segment ?? ""}|${year}`), detail: detailOf, reportOf, byAge, line: (id) => lines.get(id) }),
     quality: rowsOf(quality.filter((d) => !isDebt(d) && !isOneOff(d)), near),
     debt: rowsOf(quality.filter(isDebt), near),
@@ -459,7 +462,7 @@ export function buildPage(stored: Stored, reasons: readonly Reason[] = REASONS):
         return {
           report: i,
           passed: mine.filter((c) => c.status === "passed").map(say),
-          failed: mine.filter((c) => c.status === "failed").map((c) => `${say(c)}: a difference of ${longMoney(Math.abs(c.difference ?? 0))}${isOpen(c) ? "" : "; a later report passed it"}`),
+          failed: mine.filter((c) => c.status === "failed").map((c) => `${say(c)}: a difference of ${longMoney(Math.abs(c.difference ?? 0), currency ?? "USD")}${isOpen(c) ? "" : "; a later report passed it"}`),
           notRun: group(mine.filter((c) => c.status === "not checked"), (c) => c.because ?? "").map((same) => ({ because: same[0].because ?? "", names: same.map(say) })),
         };
       }).filter((one) => one.passed.length + one.failed.length + one.notRun.length > 0),

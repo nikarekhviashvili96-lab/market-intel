@@ -104,6 +104,9 @@ describe("where its figures stand", () => {
     render(<CompanyView {...buildShown(abroad, "year")} formulas={{}} />);
     expect(screen.getByTestId("tiles").textContent).toMatch(/JPY [\d.]+/);
     expect(screen.getByTestId("tiles").textContent).not.toContain("$");
+    expect(screen.getByTestId("summary").textContent).toContain("JPY ");
+    expect(screen.getByTestId("summary").textContent).not.toContain("$");
+    expect(screen.getByTestId("peers").textContent).toContain("US companies only so far");
   });
   it("a figure without an exchange rate does not wait for a close", async () => {
     const measures = ["no exchange rate of TWD to the US dollar is stored for 2026-12-31", null].map((detail, id) => row({ id, measure_id: `m${id}`, basis: "fiscal year", fiscal_year: 2025, value: null, reason: "no stored price", detail, period_end: "2025-12-31" } as Partial<MeasureRow>));
