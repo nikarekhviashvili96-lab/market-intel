@@ -357,12 +357,19 @@ class Mapping:
     shown_by: dict[str, tuple[str, tuple[str, ...]]]  # line → what is missing, and the tags over a period that show the line is there
     at_a_day: dict[str, AtADay] = field(default_factory=dict)  # lines also read from an annual report's own data file, where the collected figures give no amount
     operating_sums: tuple[OperatingSum, ...] = ()  # read from that file too: one for each line that says what stands inside operating income
+    space: str = "us-gaap"  # the list a plain name is of
+    absent: dict[str, str] = field(default_factory=dict)  # lines this mapping has no name for → why
 
     @property
     def beside(self) -> set[str]:
         """The tags that make no figure, and only say something about one."""
         return {tag for total, one in self.sums.items() for tag in (total, *one.perhaps, *(name for names in one.lines for name in names))} | {
             tag for part in self.parts.values() for tag in (*part.unless, *part.not_beside, *part.not_below, *part.could_hold)} | {tag for _, tags in self.shown_by.values() for tag in tags}
+
+    @property
+    def tags_of_all(self) -> set[str]:
+        """Every tag of every line with its list's name, as a report's own data file writes them."""
+        return {tag if ":" in tag else f"{self.space}:{tag}" for tag in set().union(self.beside, *map(self.tags, self.ways.values()))}
 
     def tags(self, ways: tuple[Way, ...]) -> set[str]:
         """Every tag the ways can lead to."""
@@ -379,7 +386,10 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
         raise RegistryError(f"{path.name}: a line read from the report's own file at a day is no amount of money at a day, or has no way")
     if inside := {one.line for one in operating_sums} & set(found["lines"]):
         raise RegistryError(f"{path.name}: {', '.join(sorted(inside))} is read from the report's own sum and from names, which is one too many")
-    if wrong := (set(found["lines"]) | {one.line for one in operating_sums}) ^ set(lines):
+    absent = found.get("absent", {})
+    if (inside := set(absent) & set(found["lines"])) or not all(isinstance(why, str) and why.strip() for why in absent.values()):
+        raise RegistryError(f"{path.name}: a line is absent and has a name, or is absent without a reason: {', '.join(sorted(inside))}")
+    if wrong := (set(found["lines"]) | {one.line for one in operating_sums} | set(absent)) ^ set(lines):
         raise RegistryError(f"{path.name} and the lines differ: {', '.join(sorted(wrong))}")
     sums = {total: Sum(tuple(tuple(names.split(" | ")) for names in row["lines"]), tuple(row["perhaps"])) for total, row in found.get("sums", {}).items()}
     parts: dict[str, Part] = {}
@@ -393,10 +403,11 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
         if unknown := {*parts[part].adds_up, *parts[part].within} - set(sums):
             raise RegistryError(f"{path.name}: {part!r} names an unknown subtotal: {', '.join(sorted(unknown))}")
     ways = {line: _ways(texts, line, parts) for line, texts in found["lines"].items()}
+    ways |= {line: () for line in absent}
     for one in operating_sums:
         ways[one.line] = ()  # no name of the collected figures gives it: it is read from the report's own sum
     shown_by = {line: (row["missing"], tuple(row["tags"])) for line, row in found.get("shown_by", {}).items()}
-    names = Mapping(found["version"], found["proof"], ways, parts, found.get("notes", {}), sums, shown_by, at_a_day, operating_sums)
+    names = Mapping(found["version"], found["proof"], ways, parts, found.get("notes", {}), sums, shown_by, at_a_day, operating_sums, found.get("space", "us-gaap"), absent)
     if unknown := set(names.notes) - set().union(*map(names.tags, ways.values())):
         raise RegistryError(f"{path.name}: a note for a tag no line uses: {', '.join(sorted(unknown))}")
     proven, unproven, used = set(found.get("proven", {})), set(found.get("unproven", ())), set().union(names.beside, *(one.tags for one in operating_sums), *({how.axis, how.same_members_as} - {""} for how in at_a_day.values()), *map(names.tags, ways.values()))

@@ -37,7 +37,8 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ingest.companies import audit, daily, industries, kinds, listings, measures, own_file, peers, playbooks, quarters, registry, sec, segments
+from ingest.companies import (
+    audit, daily, door, figures, foreign, industries, kinds, listings, measures, own_file, peers, playbooks, quarters, registry, sec, segments)
 from ingest.companies.figures import (
     CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, numbers_in, until)
 from ingest.companies.prove import MAX_SEGMENT_BYTES, annuals, data_file
@@ -57,7 +58,7 @@ NAMED = ("MSFT", "WMT", "BA", "AAPL", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "
 MOST_CHECKS = 5_000  # of one reading: eight kinds over at most four periods of some 30 reports are about 1,000
 HISTORY = dt.timedelta(days=7 * 366)  # reports filed longer ago are not read: five years, and the years their growth needs
 TBILISI = ZoneInfo("Asia/Tbilisi")
-CURRENCY = "USD"
+CURRENCY = figures.UNITS["money"]
 STORED, UNKNOWN, ALREADY, LIMIT, NOT_REFRESHED, FAILED = (
     "stored", "unknown ticker", "already on the site", "day limit reached", "could not be refreshed", "failed")
 CHECKED = "checked"  # in the log of the daily check, for every good end
@@ -162,6 +163,9 @@ class Job:
     def __init__(self, store: Store, reader: sec.Reader, found: registry.Registry, names: registry.Mapping,
                  now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
         self.store, self.reader, self.registry, self.names, self.now = store, reader, found, names, now
+        self.us_names, self.ifrs_names = names, registry.mapping(found.lines, registry.FOLDER / "ifrs.json")  # `names`: of the company being read
+        self.currency = CURRENCY  # of the reports of the company being read
+        self.foreign: foreign.Report | None = None  # the newest annual report of the company being read, where it is not one a US company files
         self.what: tuple[kinds.Trait, ...] = ()  # what the company being read is
         self.industries = industries.load(found)  # a playbook that is not whole stops the run before the SEC is asked
         self.numbers: dict[str, int] | None = None  # ticker → the SEC's number, asked once in a run
@@ -335,12 +339,16 @@ class Job:
                 numbers = numbers_in(facts)
             except (KeyError, TypeError, AttributeError):
                 raise Refused(OTHER_SHAPE) from None
-            arrived = [report for report in watch.new if report.number in numbers]
+            # an annual report from another country is read from its own file where the collected figures lack it
+            arrived = [report for report in watch.new if report.number in numbers or report.form in figures.FOREIGN_FORMS]
             if not arrived:
                 self.checked(one, watch, daily.NOT_THERE)
                 return daily.NOT_THERE
-        details, found, late = self.understood(record, facts, cik, ticker, one)
-        parts = self.segments(one.company, cik, about, found, needed=watch is not None) if found else None  # before the transaction: it asks the SEC
+        details, found, late = self.understood(record, about, facts, cik, ticker, one)
+        parts = None  # before the transaction: it asks the SEC. Not for a company from another country: the yearly totals alone are read there
+        self.own = []
+        if found and not self.foreign:
+            parts = self.segments(one.company, cik, about, found, needed=watch is not None)
         with self.store.transaction():
             company = one.company
             if company is None:
@@ -349,6 +357,10 @@ class Job:
             if self.store.details(company, DETAILS) != details:
                 self.store.add("company_details", [{"company_id": company, **details}])
             self.traits(company)
+            if self.foreign and self.store.has_foreign():
+                row = self.foreign.row()
+                if next((held for held in self.store.foreign(company) if held["report_id"] == row["report_id"]), None) != row:
+                    self.store.add("foreign_reports", [{"company_id": company, **row}])
             self.about = None
             detail = self.figures(company, found, hashlib.sha256(body).hexdigest(), details["ticker"], parts) if found else (
                 BANKS if details["kind"] == "financial" else NOT_COVERED)
@@ -418,7 +430,22 @@ class Job:
             raise Refused(NO_LIST)
         return self.numbers.get(ticker)
 
-    def understood(self, record: sec.Record, facts: Any, cik: int, ticker: str, one: Asked) -> tuple[Row, Figures | None, int]:
+    def abroad(self, about: Any, facts: Any, cik: int, record: sec.Record, ticker: str, company: uuid.UUID | None) -> tuple[Any, str | None]:
+        """Reads the newest annual report of a company from another country (foreign.py) into `self.foreign`. Gives the collected figures with those of
+        the report's own file where they lack them, and the country of incorporation on its cover. What of the report cannot be read is said on the
+        page and costs nothing else; a refusal or silence of the SEC ends the reading, as everywhere."""
+        newest = foreign.newest(about)
+        if newest is None:
+            return facts, None
+        before = self.store.foreign(company) if company and self.store.has_foreign() else []
+        ratio = next((row["shares_in_one"] for row in before if row["report_id"] != newest.number and row["report_filed"] <= newest.filed
+                      and row["shares_in_one"] is not None), None)
+        self.foreign, facts = foreign.read(
+            newest, facts, cik, record.name, ticker, ratio, {*self.ifrs_names.tags_of_all, *self.us_names.tags_of_all},
+            lambda: self.data_file(cik, newest.number, newest.document), lambda: self.reader.get(sec.report_file(cik, newest.number, newest.document)))
+        return facts, sec.country_on_cover(self.foreign.country_code)
+
+    def understood(self, record: sec.Record, about: Any, facts: Any, cik: int, ticker: str, one: Asked) -> tuple[Row, Figures | None, int]:
         """What the company is, its figures where stage 1 calculates with them (REQ-2622), and how many reports were left out for their date."""
         if not record.industry_code:
             raise Refused(NO_INDUSTRY)
@@ -427,20 +454,35 @@ class Job:
         try:
             facts, late = until(facts, today + dt.timedelta(days=1))
             rules = accounting_rules(facts)
-            if rules is None:
+            us = rules == "us_gaap"  # THE RULE OF THE GROUP: its newest report is a 10-K or 10-Q, and under US rules (kinds.traits_of)
+            self.names, self.currency, self.foreign, cover = self.us_names, CURRENCY, None, None
+            if not us:
+                facts, cover = self.abroad(about, facts, cik, record, ticker, one.company)
+            if rules is None and not self.foreign:
                 raise Refused(" ".join(filter(None, (NO_REPORT, left_out(late)))))
-            self.what = kinds.traits_of(record, str(cik), kinds.accounts_of(facts), rules == "us_gaap")
+            accounts = kinds.accounts_of(facts)
+            self.what = kinds.traits_of(record, str(cik), accounts, us, cover=cover)
             chosen = self.store.owners_kind(one.company) if one.company and self.store.has_traits() else None
             kind = chosen or next(trait.value for trait in self.what if trait.name == "kind")
             financial = {kinds.BANK: "bank", kinds.INSURER: "insurer", kinds.OTHER: "other"}.get(kind or "")
-            if rules == "us_gaap" and not financial:
+            if us and not financial:
                 found = from_sec(facts, cik, self.registry.lines, self.names, today - HISTORY)
+            elif self.foreign:
+                rules = accounts.rules if accounts else "other"
+                self.names = self.us_names if rules == "us_gaap" else self.ifrs_names
+                if accounts and not financial:
+                    self.currency = accounts.currency
+                    found = self.foreign.with_count(door.read(door.Company(
+                        cik, record.name, record.year_end_month or self.foreign.end_month, rules, self.currency, facts, self.registry.lines, self.names,
+                        today - HISTORY, self.store.last_read(one.company) if one.company else {})))
         except (KeyError, TypeError, AttributeError):
             raise Refused(OTHER_SHAPE) from None
         except TwoValues as exc:  # which is right cannot be told
             raise Refused(contradiction(exc.name)) from None
         except TooMuch:
             raise Refused(TOO_MUCH) from None
+        if found is not None and self.foreign and not found.years:
+            found = None  # nothing of a whole year: the page says why (foreign_reports), and what was stored before stays
         if found is not None and not any(self.registry.lines[figure.line].unit == "money" for figure in found.all):
             raise Refused(NO_REPORT)
         if found is not None and len(audit.run(found, self.registry.lines)) > MOST_CHECKS:
@@ -534,7 +576,7 @@ class Job:
         self.store.add("figures", [{
             "company_id": company, "document_id": ids[figure.document.id], "way": "sec", "mapping_version": version, "line_id": figure.line,
             "line_version": self.registry.version[0], "segment": figure.segment, "period_start": figure.start, "period_end": figure.end, "value": figure.value,
-            "unit": (unit := self.registry.lines[figure.line].unit), "currency": CURRENCY if unit == "money" else None, "kind": "structured",
+            "unit": (unit := self.registry.lines[figure.line].unit), "currency": self.currency if unit == "money" else None, "kind": "structured",
             "place": figure.place, "note": figure.note or None} for figure in found.all if figure.document.id in ids])
         there = self.store.documents(company)  # by segment: under the report it was read from, at that report's mapping; a row that is there stays
         self.store.add("figures", [{
@@ -567,6 +609,11 @@ class Job:
         whole = Figures(numbers, [gap for gap in found.gaps if gap.document.id in kept])
         checks = self.check(company, whole)
         self.about = measures.Company("ordinary", whole, None, audit.failed(checks))  # without a close: the document holds nothing of a day
+        if self.foreign:  # the valuation reckons in dollars a share and knows no depositary share yet: it gets no inputs of this company
+            self.about, close = None, self.store.close(ticker) if ticker else None
+            self.measure(company, measures.Company("ordinary", whole, close, audit.failed(checks), self.foreign.price_of(
+                self.currency, self.store.rate(self.currency, close.day) if close else None, close.day if close else None)), numbers)
+            return f"The SEC now gives other figures for {differ} of the reports already stored; the figures stored first were kept." if differ else None
         self.measure(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers,
                      None if parts is None else min((part.start for _, part in parts), default=dt.date.max))
         no_quarters = None
@@ -582,8 +629,8 @@ class Job:
     def document(self, company: uuid.UUID, document: Document, found: Sequence[Figure], print_: str) -> Row:
         start, end = own_period(found)
         return {"company_id": company, "way": document.way, "source_id": document.id, "link": document.link, "form": document.form, "kind": document.kind,
-                "is_amendment": document.amends, "period_start": start, "period_end": end, "filed": document.filed, "accounting_rules": "us_gaap",
-                "currency": CURRENCY, "fingerprint": print_}
+                "is_amendment": document.amends, "period_start": start, "period_end": end, "filed": document.filed,
+                "accounting_rules": "us_gaap" if self.names.space == "us-gaap" else "ifrs", "currency": self.currency, "fingerprint": print_}
 
     def check(self, company: uuid.UUID, figures: Figures) -> list[audit.Check]:
         checks, stored = audit.run(figures, self.registry.lines), self.store.documents(company)
@@ -621,7 +668,7 @@ class Job:
             used = sorted({numbers[reported.last.read_from or reported.last] for reported in result.figures})
             row = {"measure_id": one.id, "measure_version": one.version, "unit": one.unit, "basis": basis,
                    "fiscal_year": column.fiscal_year if column else None, "period_start": first_day(column), "period_end": column.at if column else None,
-                   "value": result.value, "currency": CURRENCY if one.unit == "money" and result.value is not None else None,
+                   "value": result.value, "currency": (result.currency or self.currency) if one.unit == "money" and result.value is not None else None,
                    "reason": result.reason or None, "detail": result.detail or None, "restated": result.restated,
                    "notes": [*result.notes, *([SAME_AS_YEAR] if column and basis == TWELVE_MONTHS and not column.is_last_twelve_months else [])],
                    "failed_checks": list(dict.fromkeys(check.name for check in result.failed_checks))}

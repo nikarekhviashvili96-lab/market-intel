@@ -1,0 +1,337 @@
+{
+ "version": 1,
+ "space": "ifrs-full",
+ "proof": "2027-01-02, the filed annual reports of SAP, TSMC, Toyota, Novo Nordisk and HSBC (run 53270373394); name by name under `proven` and `unproven`",
+ "about": "How the structured data of reports under IFRS name our lines (SPEC-0028 REQ-2833; PLAN-0019 T2a). Read as us_gaap.json is: for a line, the first way whose tags all stand in one filing for one period is taken. A plain name is a tag of the list `space`; dei: is named in full. `absent`: lines this file gives no name for, each with the reason; the figure is then missing and never counted as none by this file. Annual figures only.",
+ "notes": {
+  "FinanceCosts": "finance costs are taken for interest expense: they can hold more than interest",
+  "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets": "the report gives the purchases of property, plant, equipment and intangible assets as one amount",
+  "DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss": "the report gives depreciation, amortisation and impairment as one amount",
+  "Borrowings": "borrowings are the report's own total: its name does not say whether it holds lease liabilities, or whether it is the nominal or the carrying amount"
+ },
+ "parts": {
+  "net_income_of_all_owners": {
+   "name": "net income of the owners",
+   "stand_in": true,
+   "unless": [
+    "ProfitLossAttributableToOwnersOfParent",
+    "ProfitLossAttributableToOrdinaryEquityHoldersOfParentEntity",
+    "ProfitLossAttributableToNoncontrollingInterests",
+    "NoncontrollingInterests"
+   ],
+   "ways": [
+    "ProfitLoss"
+   ],
+   "note": "net income is the whole profit: the report names no outside owners"
+  },
+  "equity_of_all_owners": {
+   "name": "shareholders' equity",
+   "stand_in": true,
+   "unless": [
+    "EquityAttributableToOwnersOfParent",
+    "NoncontrollingInterests"
+   ],
+   "ways": [
+    "Equity"
+   ],
+   "note": "shareholders' equity is the total equity: the report names no outside owners"
+  },
+  "cash_alone": {
+   "name": "short-term investments",
+   "stand_in": true,
+   "ways": [
+    "CashAndCashEquivalents"
+   ],
+   "note": "only cash and cash equivalents: the report's other short-term financial assets stand under names that can hold other things, so they are not added"
+  }
+ },
+ "lines": {
+  "revenue": [
+   "Revenue",
+   "RevenueFromContractsWithCustomers"
+  ],
+  "cost_of_revenue": [
+   "CostOfSales"
+  ],
+  "gross_profit": [
+   "GrossProfit"
+  ],
+  "operating_income": [
+   "ProfitLossFromOperatingActivities"
+  ],
+  "interest_expense": [
+   "InterestExpense",
+   "FinanceCosts"
+  ],
+  "pretax_income": [
+   "ProfitLossBeforeTax"
+  ],
+  "income_tax": [
+   "IncomeTaxExpenseContinuingOperations"
+  ],
+  "net_income_all": [
+   "ProfitLoss"
+  ],
+  "net_income_outside": [
+   "ProfitLossAttributableToNoncontrollingInterests"
+  ],
+  "net_income": [
+   "ProfitLossAttributableToOwnersOfParent",
+   "ProfitLossAttributableToOrdinaryEquityHoldersOfParentEntity",
+   "net_income_of_all_owners"
+  ],
+  "depreciation_amortisation": [
+   "DepreciationAndAmortisationExpense",
+   "AdjustmentsForDepreciationAndAmortisationExpense",
+   "AdjustmentsForDepreciationExpense + AdjustmentsForAmortisationExpense",
+   "DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss"
+  ],
+  "share_based_pay": [
+   "AdjustmentsForSharebasedPayments",
+   "ExpenseFromSharebasedPaymentTransactionsWithEmployees"
+  ],
+  "research_development": [
+   "ResearchAndDevelopmentExpense"
+  ],
+  "advertising": [
+   "AdvertisingExpense"
+  ],
+  "restructuring": [
+   "ExpenseOfRestructuringActivities"
+  ],
+  "goodwill_impairment": [
+   "ImpairmentLossRecognisedInProfitOrLossGoodwill"
+  ],
+  "asset_impairment": [
+   "ImpairmentLossRecognisedInProfitOrLossPropertyPlantAndEquipmentIncludingRightofuseAssets + ImpairmentLossRecognisedInProfitOrLossIntangibleAssetsOtherThanGoodwill"
+  ],
+  "all_impairments": [
+   "ImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss"
+  ],
+  "disposal_gain": [
+   "GainsLossesOnDisposalsOfNoncurrentAssets",
+   "GainsLossesOnDisposalsOfPropertyPlantAndEquipment"
+  ],
+  "equity_method_income": [
+   "ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsingEquityMethod"
+  ],
+  "cash": [
+   "CashAndCashEquivalents"
+  ],
+  "restricted_cash": [
+   "RestrictedCashAndCashEquivalents"
+  ],
+  "cash_and_investments": [
+   "cash_alone"
+  ],
+  "inventory": [
+   "Inventories"
+  ],
+  "current_assets": [
+   "CurrentAssets"
+  ],
+  "non_current_assets": [
+   "NoncurrentAssets"
+  ],
+  "equity_method_investments": [
+   "InvestmentAccountedForUsingEquityMethod",
+   "InvestmentsInAssociatesAccountedForUsingEquityMethod + InvestmentsInJointVenturesAccountedForUsingEquityMethod",
+   "InvestmentsInAssociatesAccountedForUsingEquityMethod"
+  ],
+  "goodwill": [
+   "Goodwill"
+  ],
+  "total_assets": [
+   "Assets"
+  ],
+  "current_liabilities": [
+   "CurrentLiabilities"
+  ],
+  "customer_advances": [
+   "CurrentContractLiabilities"
+  ],
+  "non_current_liabilities": [
+   "NoncurrentLiabilities"
+  ],
+  "total_liabilities": [
+   "Liabilities",
+   "EquityAndLiabilities - Equity"
+  ],
+  "borrowings": [
+   "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings + LongtermBorrowings",
+   "Borrowings"
+  ],
+  "pension_deficit": [
+   "NoncurrentRecognisedLiabilitiesDefinedBenefitPlan",
+   "RecognisedLiabilitiesDefinedBenefitPlan"
+  ],
+  "pension_surplus": [
+   "RecognisedAssetsDefinedBenefitPlan"
+  ],
+  "non_controlling_interests": [
+   "NoncontrollingInterests"
+  ],
+  "equity": [
+   "EquityAttributableToOwnersOfParent",
+   "equity_of_all_owners"
+  ],
+  "equity_all": [
+   "Equity"
+  ],
+  "liabilities_and_equity": [
+   "EquityAndLiabilities"
+  ],
+  "weighted_shares": [
+   "WeightedAverageShares",
+   "AdjustedWeightedAverageShares"
+  ],
+  "weighted_shares_basic": [
+   "WeightedAverageShares"
+  ],
+  "weighted_shares_diluted": [
+   "AdjustedWeightedAverageShares"
+  ],
+  "shares_outstanding": [
+   "dei:EntityCommonStockSharesOutstanding"
+  ],
+  "operating_cash_flow": [
+   "CashFlowsFromUsedInOperatingActivities"
+  ],
+  "investing_cash_flow": [
+   "CashFlowsFromUsedInInvestingActivities"
+  ],
+  "financing_cash_flow": [
+   "CashFlowsFromUsedInFinancingActivities"
+  ],
+  "exchange_rate_effect": [
+   "EffectOfExchangeRateChangesOnCashAndCashEquivalents"
+  ],
+  "change_in_cash": [
+   "IncreaseDecreaseInCashAndCashEquivalents",
+   "IncreaseDecreaseInCashAndCashEquivalentsBeforeEffectOfExchangeRateChanges + EffectOfExchangeRateChangesOnCashAndCashEquivalents"
+  ],
+  "cash_flow_cash": [
+   "CashAndCashEquivalents"
+  ],
+  "capital_expenditure": [
+   "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+   "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets"
+  ],
+  "debt_raised": [
+   "ProceedsFromBorrowingsClassifiedAsFinancingActivities",
+   "ProceedsFromNoncurrentBorrowings"
+  ],
+  "debt_repaid": [
+   "RepaymentsOfBorrowingsClassifiedAsFinancingActivities",
+   "RepaymentsOfNoncurrentBorrowings"
+  ],
+  "net_short_term_borrowing": [
+   "CashFlowsFromUsedInIncreaseDecreaseInCurrentBorrowings"
+  ],
+  "dividends": [
+   "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities",
+   "DividendsPaidClassifiedAsFinancingActivities"
+  ],
+  "buybacks": [
+   "PaymentsToAcquireOrRedeemEntitysShares",
+   "PurchaseOfTreasuryShares"
+  ]
+ },
+ "absent": {
+  "operating_lease_cost": "under IFRS a lessee has no operating leases",
+  "disposal_gains_inside": "the name of this line under IFRS would hold other things too, and none was proven",
+  "equity_method_income_inside": "the name of this line under IFRS would hold other things too, and none was proven",
+  "business_gain": "the name of this line under IFRS would hold other things too, and none was proven",
+  "litigation": "the name of this line under IFRS would hold other things too, and none was proven",
+  "tax_law_change": "the name of this line under IFRS would hold other things too, and none was proven",
+  "tax_allowance_change": "the name of this line under IFRS would hold other things too, and none was proven",
+  "tax_settlement": "the name of this line under IFRS would hold other things too, and none was proven",
+  "long_term_investments": "the name of this line under IFRS would hold other things too, and none was proven",
+  "unlisted_equity_investments": "the name of this line under IFRS would hold other things too, and none was proven",
+  "operating_lease_liabilities": "under IFRS a lessee has no operating leases",
+  "lease_discount_rate": "under IFRS a lessee has no operating leases",
+  "pension_deficit_current": "the name of this line under IFRS would hold other things too, and none was proven",
+  "temporary_equity": "IFRS has no such line",
+  "redeemable_interests": "IFRS has no such line",
+  "preferred_shares": "the name of this line under IFRS would hold other things too, and none was proven",
+  "cash_held_for_sale": "the name of this line under IFRS would hold other things too, and none was proven"
+ },
+ "proven": {
+  "AdjustedWeightedAverageShares": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "AdjustmentsForAmortisationExpense": "TSMC",
+  "AdjustmentsForDepreciationAndAmortisationExpense": "SAP, Toyota",
+  "AdjustmentsForDepreciationExpense": "TSMC",
+  "AdjustmentsForSharebasedPayments": "HSBC, Novo Nordisk, SAP, TSMC",
+  "Assets": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "Borrowings": "Novo Nordisk, SAP, Toyota",
+  "CashAndCashEquivalents": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "CashFlowsFromUsedInFinancingActivities": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "CashFlowsFromUsedInIncreaseDecreaseInCurrentBorrowings": "Toyota",
+  "CashFlowsFromUsedInInvestingActivities": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "CashFlowsFromUsedInOperatingActivities": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "CostOfSales": "Novo Nordisk, SAP, TSMC",
+  "CurrentAssets": "Novo Nordisk, SAP, TSMC, Toyota",
+  "CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings": "SAP, Toyota",
+  "CurrentContractLiabilities": "SAP, TSMC",
+  "CurrentLiabilities": "Novo Nordisk, SAP, TSMC, Toyota",
+  "DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss": "Novo Nordisk",
+  "DepreciationAndAmortisationExpense": "Novo Nordisk, Toyota",
+  "DividendsPaidClassifiedAsFinancingActivities": "HSBC, Novo Nordisk, TSMC",
+  "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities": "SAP, Toyota",
+  "EffectOfExchangeRateChangesOnCashAndCashEquivalents": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "Equity": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "EquityAndLiabilities": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "EquityAttributableToOwnersOfParent": "HSBC, SAP, TSMC, Toyota",
+  "ExpenseFromSharebasedPaymentTransactionsWithEmployees": "Novo Nordisk",
+  "ExpenseOfRestructuringActivities": "SAP",
+  "FinanceCosts": "Novo Nordisk, SAP, TSMC",
+  "Goodwill": "Novo Nordisk, SAP",
+  "GrossProfit": "Novo Nordisk, SAP, TSMC",
+  "ImpairmentLossRecognisedInProfitOrLossGoodwill": "TSMC",
+  "ImpairmentLossRecognisedInProfitOrLossIntangibleAssetsOtherThanGoodwill": "Novo Nordisk",
+  "ImpairmentLossRecognisedInProfitOrLossPropertyPlantAndEquipmentIncludingRightofuseAssets": "Novo Nordisk",
+  "ImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss": "Novo Nordisk",
+  "IncomeTaxExpenseContinuingOperations": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "IncreaseDecreaseInCashAndCashEquivalents": "SAP, TSMC, Toyota",
+  "IncreaseDecreaseInCashAndCashEquivalentsBeforeEffectOfExchangeRateChanges": "HSBC, Novo Nordisk",
+  "InterestExpense": "HSBC, Novo Nordisk, SAP, Toyota",
+  "Inventories": "Novo Nordisk, TSMC, Toyota",
+  "InvestmentAccountedForUsingEquityMethod": "TSMC, Toyota",
+  "InvestmentsInAssociatesAccountedForUsingEquityMethod": "Novo Nordisk, SAP, Toyota",
+  "InvestmentsInJointVenturesAccountedForUsingEquityMethod": "Toyota",
+  "Liabilities": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "LongtermBorrowings": "Novo Nordisk, SAP, TSMC, Toyota",
+  "NoncontrollingInterests": "HSBC, SAP, TSMC, Toyota",
+  "NoncurrentAssets": "Novo Nordisk, SAP, TSMC, Toyota",
+  "NoncurrentLiabilities": "Novo Nordisk, SAP, TSMC, Toyota",
+  "NoncurrentRecognisedLiabilitiesDefinedBenefitPlan": "Novo Nordisk, TSMC, Toyota",
+  "PaymentsToAcquireOrRedeemEntitysShares": "HSBC, Novo Nordisk, SAP, TSMC",
+  "ProceedsFromBorrowingsClassifiedAsFinancingActivities": "Novo Nordisk, SAP",
+  "ProceedsFromNoncurrentBorrowings": "TSMC, Toyota",
+  "ProfitLoss": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "ProfitLossAttributableToNoncontrollingInterests": "HSBC, SAP, TSMC, Toyota",
+  "ProfitLossAttributableToOrdinaryEquityHoldersOfParentEntity": "HSBC, Toyota",
+  "ProfitLossAttributableToOwnersOfParent": "SAP, TSMC, Toyota",
+  "ProfitLossBeforeTax": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "ProfitLossFromOperatingActivities": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities": "HSBC, Novo Nordisk, TSMC",
+  "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets": "SAP",
+  "PurchaseOfTreasuryShares": "Novo Nordisk, SAP, TSMC",
+  "RecognisedAssetsDefinedBenefitPlan": "HSBC, SAP",
+  "RecognisedLiabilitiesDefinedBenefitPlan": "HSBC, SAP",
+  "RepaymentsOfBorrowingsClassifiedAsFinancingActivities": "Novo Nordisk, SAP",
+  "RepaymentsOfNoncurrentBorrowings": "TSMC, Toyota",
+  "ResearchAndDevelopmentExpense": "Novo Nordisk, SAP, TSMC, Toyota",
+  "RestrictedCashAndCashEquivalents": "HSBC, Novo Nordisk",
+  "Revenue": "Novo Nordisk, SAP, Toyota",
+  "RevenueFromContractsWithCustomers": "TSMC",
+  "ShareOfProfitLossOfAssociatesAndJointVenturesAccountedForUsingEquityMethod": "HSBC, Novo Nordisk, Toyota",
+  "WeightedAverageShares": "HSBC, Novo Nordisk, SAP, TSMC, Toyota",
+  "dei:EntityCommonStockSharesOutstanding": "HSBC, SAP, TSMC, Toyota"
+ },
+ "unproven": [
+  "AdvertisingExpense",
+  "GainsLossesOnDisposalsOfNoncurrentAssets",
+  "GainsLossesOnDisposalsOfPropertyPlantAndEquipment"
+ ]
+}
