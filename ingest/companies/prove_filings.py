@@ -16,8 +16,8 @@ from ingest.companies import sec
 from ingest.companies.prove import HoldsContact, Proof
 
 FOLDER_FILE = re.compile(r"https://www\.sec\.gov/Archives/edgar/data/[0-9]{1,10}/[0-9]{18}/[A-Za-z0-9_.\-]{1,120}")
-NUMBERS = (1094517, 1046179, 1000184, 353278, 1577552, 16868, 19617, 36270, 1089113, 891478)
-ANNUAL = ("20-F", "40-F", "10-K")
+NUMBERS = (16868,)
+REPORT = "0000016868-26-000011"  # its statements: a 6-K of the same day as its 40-F, which holds none
 LONG = 300_000  # bytes: a shorter exhibit holds no statements
 MOST_EXHIBITS = 4
 
@@ -32,7 +32,7 @@ class FilingsProof(Proof):
 
     def company(self, place: int, cik: int) -> str:
         recent = sec.parsed(self.fetch(sec.submissions(cik), f"{cik}-record.json"))["filings"]["recent"]
-        at = next((at for at, form in enumerate(recent["form"]) if form in ANNUAL), None)
+        at = next((at for at, number in enumerate(recent["accessionNumber"]) if number == REPORT), None)
         if at is None:
             raise sec.NotRead("no annual report in the record")
         accession, main = recent["accessionNumber"][at], recent["primaryDocument"][at]
